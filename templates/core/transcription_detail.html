@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load transcription_tags %}
 
 {% block title %}{{ transcription.media_file.original_filename }} - Inkscriptio{% endblock %}
 
@@ -16,7 +17,16 @@
             </h2>
         </div>
     </div>
-    <div class="mt-4 flex md:ml-4 md:mt-0">
+    <div class="mt-4 flex gap-2 md:ml-4 md:mt-0">
+        {% if transcription.status == 'completed' %}
+        <a href="{% url 'core:transcription_edit' pk=transcription.id %}"
+           class="inline-flex items-center rounded-md bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">
+            <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+            Edit
+        </a>
+        {% endif %}
         <a href="{% url 'core:transcription_delete' pk=transcription.id %}"
            class="inline-flex items-center rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">
             Delete
@@ -54,7 +64,68 @@
     </div>
 </div>
 
-<!-- Audio Player -->
+<!-- Media Player -->
+{% if transcription.status == 'completed' %}
+<div class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-5 sm:p-6">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">
+            {% if transcription.media_file.mime_type|slice:":5" == "video" %}Video{% else %}Audio{% endif %}
+        </h3>
+        {% if transcription.media_file.mime_type|slice:":5" == "video" %}
+        <video id="media-player" controls class="w-full max-h-96 rounded-lg bg-black">
+            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            Your browser does not support the video element.
+        </video>
+        {% else %}
+        <audio id="media-player" controls class="w-full">
+            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            Your browser does not support the audio element.
+        </audio>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Segments with Timestamps -->
+{% if transcription.segments %}
+<div class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-medium text-gray-900">Segments</h3>
+            <span class="text-sm text-gray-500">Click on a segment to jump to that time</span>
+        </div>
+        {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Full Transcription Text -->
+<div class="bg-white shadow sm:rounded-lg">
+    <div class="px-4 py-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-medium text-gray-900">Full Transcription</h3>
+            <button onclick="copyToClipboard()"
+                    class="inline-flex items-center text-sm text-gray-500 hover:text-gray-700">
+                <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                Copy
+            </button>
+        </div>
+        <div class="prose max-w-none">
+            <p id="transcription-text" class="whitespace-pre-wrap text-gray-700">{{ transcription.text }}</p>
+        </div>
+    </div>
+</div>
+
+{% elif transcription.status == 'failed' %}
+<div class="bg-red-50 shadow sm:rounded-lg">
+    <div class="px-4 py-5 sm:p-6">
+        <h3 class="text-lg font-medium text-red-800 mb-4">Error</h3>
+        <p class="text-red-700">{{ transcription.error_message }}</p>
+    </div>
+</div>
+{% else %}
+<!-- Audio Player for pending/processing -->
 {% if transcription.media_file.mime_type|slice:":5" == "audio" %}
 <div class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
@@ -67,24 +138,6 @@
 </div>
 {% endif %}
 
-<!-- Transcription Text -->
-{% if transcription.status == 'completed' %}
-<div class="bg-white shadow sm:rounded-lg">
-    <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-medium text-gray-900 mb-4">Transcription</h3>
-        <div class="prose max-w-none">
-            <p class="whitespace-pre-wrap text-gray-700">{{ transcription.text }}</p>
-        </div>
-    </div>
-</div>
-{% elif transcription.status == 'failed' %}
-<div class="bg-red-50 shadow sm:rounded-lg">
-    <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-medium text-red-800 mb-4">Error</h3>
-        <p class="text-red-700">{{ transcription.error_message }}</p>
-    </div>
-</div>
-{% else %}
 <div class="bg-gray-50 border-2 border-dashed border-gray-200 shadow sm:rounded-lg">
     <div class="px-4 py-12 sm:p-12 text-center">
         <svg class="mx-auto h-12 w-12 text-gray-400 animate-pulse" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -92,8 +145,66 @@
         </svg>
         <h3 class="mt-4 text-sm font-semibold text-gray-900">Transcription in progress</h3>
         <p class="mt-2 text-sm text-gray-500">The transcription is being generated using the <strong>{{ transcription.get_whisper_model_display }}</strong> model.</p>
-        <p class="mt-1 text-sm text-gray-500">The page will <strong>automatically refresh</strong> to show the results once it's finished.</p>
+        <p class="mt-1 text-sm font-medium text-indigo-600">
+            {% if transcription.get_estimated_seconds %}
+                Estimated time: +- {{ transcription.get_estimated_time_display }}
+            {% else %}
+                Calculating estimated time...
+            {% endif %}
+        </p>
+        <p class="mt-4 text-xs text-gray-400 italic">The page will automatically refresh to show the results once it's finished.</p>
     </div>
 </div>
 {% endif %}
+
+<script>
+const player = document.getElementById('media-player');
+let currentSegment = null;
+
+function seekToTime(seconds) {
+    if (player) {
+        player.currentTime = seconds;
+        player.play();
+    }
+}
+
+function copyToClipboard() {
+    const text = document.getElementById('transcription-text');
+    if (text) {
+        navigator.clipboard.writeText(text.textContent).then(() => {
+            alert('Transcription copied to clipboard!');
+        });
+    }
+}
+
+if (player) {
+    const segments = document.querySelectorAll('.segment');
+
+    player.addEventListener('timeupdate', function() {
+        const currentTime = player.currentTime;
+
+        segments.forEach(segment => {
+            const start = parseFloat(segment.dataset.start);
+            const end = parseFloat(segment.dataset.end);
+
+            if (currentTime >= start && currentTime < end) {
+                if (currentSegment !== segment) {
+                    // Remove highlight from previous segment
+                    if (currentSegment) {
+                        currentSegment.classList.remove('bg-blue-100', 'border-l-4', 'border-blue-500');
+                    }
+                    // Add highlight to current segment
+                    segment.classList.add('bg-blue-100', 'border-l-4', 'border-blue-500');
+                    currentSegment = segment;
+
+                    // Scroll segment into view
+                    segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            } else {
+                segment.classList.remove('bg-blue-100', 'border-l-4', 'border-blue-500');
+            }
+        });
+    });
+}
+</script>
 {% endblock %}

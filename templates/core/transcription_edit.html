@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% load transcription_tags %}
+
+{% block title %}Edit: {{ transcription.media_file.original_filename }} - Inkscriptio{% endblock %}
+
+{% block content %}
+<div class="md:flex md:items-center md:justify-between mb-8">
+    <div class="min-w-0 flex-1">
+        <div class="flex items-center">
+            <a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="text-gray-500 hover:text-gray-700 mr-4">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+            </a>
+            <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
+                Edit: {{ transcription.media_file.original_filename }}
+            </h2>
+        </div>
+    </div>
+</div>
+
+<!-- Media Player -->
+<div class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-5 sm:p-6">
+        <h3 class="text-lg font-medium text-gray-900 mb-4">
+            {% if transcription.media_file.mime_type|slice:":5" == "video" %}Video{% else %}Audio{% endif %}
+        </h3>
+        {% if transcription.media_file.mime_type|slice:":5" == "video" %}
+        <video id="media-player" controls class="w-full max-h-64 rounded-lg bg-black">
+            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            Your browser does not support the video element.
+        </video>
+        {% else %}
+        <audio id="media-player" controls class="w-full">
+            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            Your browser does not support the audio element.
+        </audio>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Edit Mode Tabs -->
+<div class="bg-white shadow sm:rounded-lg">
+    <div class="border-b border-gray-200">
+        <nav class="flex -mb-px" aria-label="Tabs">
+            <button type="button"
+                    id="tab-segments"
+                    onclick="showTab('segments')"
+                    class="w-1/2 py-4 px-1 text-center border-b-2 border-blue-500 font-medium text-sm text-blue-600">
+                Edit Segments
+            </button>
+            <button type="button"
+                    id="tab-fulltext"
+                    onclick="showTab('fulltext')"
+                    class="w-1/2 py-4 px-1 text-center border-b-2 border-transparent font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                Edit Full Text
+            </button>
+        </nav>
+    </div>
+
+    <!-- Segments Edit Panel -->
+    <div id="panel-segments" class="px-4 py-5 sm:p-6">
+        <p class="text-sm text-gray-500 mb-4">Click on a segment text to edit it. Click the timestamp to play from that point.</p>
+        <div id="segments-edit-container" class="divide-y divide-gray-100 max-h-96 overflow-y-auto">
+            {% for segment in transcription.segments %}
+            <div class="segment-edit py-3 flex items-start gap-3" data-index="{{ forloop.counter0 }}">
+                <button type="button"
+                        onclick="seekToTime({{ segment.start }})"
+                        class="inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-blue-700 bg-blue-100 rounded hover:bg-blue-200">
+                    {{ segment.start|format_time }}
+                </button>
+                <div class="flex-1 min-w-0">
+                    <div class="segment-text cursor-pointer hover:bg-gray-50 py-1.5 px-2 rounded border border-transparent hover:border-gray-200 text-gray-700 sm:text-sm"
+                         onclick="editSegment({{ forloop.counter0 }}, this)">
+                        {{ segment.text }}
+                    </div>
+                    <form class="segment-form hidden"
+                          hx-post="{% url 'core:transcription_save' pk=transcription.id %}"
+                          hx-swap="none"
+                          hx-on::after-request="afterSegmentSave(event, {{ forloop.counter0 }})">
+                        {% csrf_token %}
+                        <input type="hidden" name="segment_index" value="{{ forloop.counter0 }}">
+                        <textarea name="text"
+                                  rows="2"
+                                  class="block w-full rounded-md border-0 py-1.5 px-2 text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">{{ segment.text }}</textarea>
+                        <div class="mt-2 flex gap-2">
+                            <button type="submit"
+                                    class="inline-flex items-center rounded-md bg-blue-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-blue-500">
+                                Save
+                            </button>
+                            <button type="button"
+                                    onclick="cancelEditSegment({{ forloop.counter0 }})"
+                                    class="inline-flex items-center rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200">
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-gray-500 text-sm py-4">No segments available to edit.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Full Text Edit Panel -->
+    <div id="panel-fulltext" class="px-4 py-5 sm:p-6 hidden">
+        <form hx-post="{% url 'core:transcription_save' pk=transcription.id %}"
+              hx-swap="none"
+              hx-indicator="#save-indicator">
+            {% csrf_token %}
+            <div class="mb-4">
+                <label for="full-text" class="block text-sm font-medium text-gray-700 mb-2">
+                    Full Transcription Text
+                </label>
+                <textarea id="full-text"
+                          name="text"
+                          rows="15"
+                          class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm font-mono">{{ transcription.text }}</textarea>
+            </div>
+            <div class="flex items-center gap-4">
+                <button type="submit"
+                        class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                    Save Changes
+                </button>
+                <span id="save-indicator" class="htmx-indicator text-sm text-gray-500">
+                    Saving...
+                </span>
+                <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
+                   class="text-sm text-gray-500 hover:text-gray-700">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const player = document.getElementById('media-player');
+
+function seekToTime(seconds) {
+    if (player) {
+        player.currentTime = seconds;
+        player.play();
+    }
+}
+
+function showTab(tab) {
+    const tabSegments = document.getElementById('tab-segments');
+    const tabFulltext = document.getElementById('tab-fulltext');
+    const panelSegments = document.getElementById('panel-segments');
+    const panelFulltext = document.getElementById('panel-fulltext');
+
+    if (tab === 'segments') {
+        tabSegments.classList.add('border-blue-500', 'text-blue-600');
+        tabSegments.classList.remove('border-transparent', 'text-gray-500');
+        tabFulltext.classList.remove('border-blue-500', 'text-blue-600');
+        tabFulltext.classList.add('border-transparent', 'text-gray-500');
+        panelSegments.classList.remove('hidden');
+        panelFulltext.classList.add('hidden');
+    } else {
+        tabFulltext.classList.add('border-blue-500', 'text-blue-600');
+        tabFulltext.classList.remove('border-transparent', 'text-gray-500');
+        tabSegments.classList.remove('border-blue-500', 'text-blue-600');
+        tabSegments.classList.add('border-transparent', 'text-gray-500');
+        panelFulltext.classList.remove('hidden');
+        panelSegments.classList.add('hidden');
+    }
+}
+
+function editSegment(index, textElement) {
+    const container = textElement.closest('.segment-edit');
+    const textDiv = container.querySelector('.segment-text');
+    const form = container.querySelector('.segment-form');
+
+    textDiv.classList.add('hidden');
+    form.classList.remove('hidden');
+    form.querySelector('textarea').focus();
+}
+
+function cancelEditSegment(index) {
+    const container = document.querySelector(`.segment-edit[data-index="${index}"]`);
+    const textDiv = container.querySelector('.segment-text');
+    const form = container.querySelector('.segment-form');
+
+    form.classList.add('hidden');
+    textDiv.classList.remove('hidden');
+}
+
+function afterSegmentSave(event, index) {
+    if (event.detail.successful) {
+        const container = document.querySelector(`.segment-edit[data-index="${index}"]`);
+        const textDiv = container.querySelector('.segment-text');
+        const form = container.querySelector('.segment-form');
+        const newText = form.querySelector('textarea').value;
+
+        textDiv.textContent = newText;
+        form.classList.add('hidden');
+        textDiv.classList.remove('hidden');
+
+        // Flash success
+        textDiv.classList.add('bg-green-100');
+        setTimeout(() => textDiv.classList.remove('bg-green-100'), 1000);
+    }
+}
+</script>
+
+<style>
+.htmx-indicator {
+    display: none;
+}
+.htmx-request .htmx-indicator {
+    display: inline;
+}
+</style>
+{% endblock %}

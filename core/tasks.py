@@ -52,6 +52,20 @@ def extract_audio_from_video(video_path: str, output_path: str) -> bool:
         return False
 
 
+def get_audio_duration(file_path: str) -> float:
+    """Get audio duration in seconds using ffprobe."""
+    cmd = [
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", file_path
+    ]
+    try:
+        result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+        return float(result.stdout.strip())
+    except (subprocess.CalledProcessError, ValueError) as e:
+        print(f"[Inkscriptio] ffprobe error: {e}")
+        return 0.0
+
+
 @shared_task(bind=True, max_retries=3)
 def transcribe_audio(self, transcription_id: str):
     """
@@ -83,6 +97,14 @@ def transcribe_audio(self, transcription_id: str):
     print(f"[Inkscriptio] Starting transcription: {transcription.media_file.original_filename}")
 
     file_path = transcription.media_file.file.path
+
+    # Update duration if missing
+    if not transcription.media_file.duration_seconds:
+        duration = get_audio_duration(file_path)
+        if duration > 0:
+            transcription.media_file.duration_seconds = int(duration)
+            transcription.media_file.save(update_fields=['duration_seconds'])
+
     audio_path = file_path
     temp_audio = None
 

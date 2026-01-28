@@ -1,0 +1,36 @@
+{% load transcription_tags %}
+
+<div class="segment-edit py-3 flex items-start gap-3" data-index="{{ index }}">
+    <button type="button"
+            onclick="seekToTime({{ segment.start }})"
+            class="inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-blue-700 bg-blue-100 rounded hover:bg-blue-200">
+        {{ segment.start|format_time }}
+    </button>
+    <div class="flex-1">
+        <div class="segment-text cursor-pointer hover:bg-gray-50 p-2 rounded border border-transparent hover:border-gray-200 bg-green-100"
+             onclick="editSegment({{ index }}, this)">
+            {{ segment.text }}
+        </div>
+        <form class="segment-form hidden"
+              hx-post="{% url 'core:transcription_save' pk=transcription.id %}"
+              hx-swap="none"
+              hx-on::after-request="afterSegmentSave(event, {{ index }})">
+            {% csrf_token %}
+            <input type="hidden" name="segment_index" value="{{ index }}">
+            <textarea name="text"
+                      rows="2"
+                      class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">{{ segment.text }}</textarea>
+            <div class="mt-2 flex gap-2">
+                <button type="submit"
+                        class="inline-flex items-center rounded-md bg-blue-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-blue-500">
+                    Save
+                </button>
+                <button type="button"
+                        onclick="cancelEditSegment({{ index }})"
+                        class="inline-flex items-center rounded-md bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200">
+                    Cancel
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

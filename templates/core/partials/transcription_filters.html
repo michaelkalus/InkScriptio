@@ -1,0 +1,60 @@
+<form method="get" class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-5 sm:p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <!-- Search -->
+            <div class="sm:col-span-2">
+                <label for="search" class="block text-sm font-medium leading-6 text-gray-900">Search</label>
+                <div class="mt-2">
+                    <input type="text"
+                           name="search"
+                           id="search"
+                           value="{{ request.GET.search|default:'' }}"
+                           placeholder="File name..."
+                           class="block w-full h-[38px] rounded-md border-0 pl-3 pr-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                </div>
+            </div>
+
+            <!-- Status Filter -->
+            <div>
+                <label for="status" class="block text-sm font-medium leading-6 text-gray-900">Status</label>
+                <div class="mt-2">
+                    <select name="status"
+                            id="status"
+                            class="block w-full h-[38px] rounded-md border-0 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                        <option value="">All statuses</option>
+                        <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="processing" {% if request.GET.status == 'processing' %}selected{% endif %}>Processing</option>
+                        <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>Completed</option>
+                        <option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>Failed</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Sort -->
+            <div>
+                <label for="sort" class="block text-sm font-medium leading-6 text-gray-900">Sort by</label>
+                <div class="mt-2">
+                    <select name="sort"
+                            id="sort"
+                            class="block w-full h-[38px] rounded-md border-0 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                        <option value="-created_at" {% if request.GET.sort == '-created_at' or not request.GET.sort %}selected{% endif %}>Newest first</option>
+                        <option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Oldest first</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-4 flex justify-between items-center">
+            <button type="submit"
+                    class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                Apply Filters
+            </button>
+            {% if request.GET.search or request.GET.status or request.GET.sort %}
+            <a href="{% url 'core:transcription_list' %}"
+               class="text-sm text-gray-500 hover:text-gray-700">
+                Clear filters
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</form>

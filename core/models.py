@@ -102,6 +102,32 @@ class Transcription(models.Model):
         self.completed_at = timezone.now()
         self.save(update_fields=['status', 'error_message', 'completed_at'])
 
+    def get_estimated_seconds(self):
+        """Estimate how many seconds the transcription will take."""
+        if not self.media_file.duration_seconds:
+            return None
+        
+        # Updated Real-time factors based on user measurements (Large-v3 ~ 1.5x)
+        rtf_map = {
+            self.WhisperModel.TINY: 0.1,
+            self.WhisperModel.BASE: 0.15,
+            self.WhisperModel.SMALL: 0.4,
+            self.WhisperModel.MEDIUM: 0.8,
+            self.WhisperModel.LARGE: 1.5,
+        }
+        
+        factor = rtf_map.get(self.whisper_model, 1.0)
+        return int(self.media_file.duration_seconds * factor)
+
+    def get_estimated_time_display(self):
+        """Return formatted estimate."""
+        seconds = self.get_estimated_seconds()
+        if not seconds:
+            return "unknown"
+        if seconds < 60:
+            return f"{seconds} seconds"
+        return f"{seconds // 60} min {seconds % 60} sec"
+
 
 class AIToolResult(models.Model):
     """Result from AI tools (summary, flashcards, etc.)."""

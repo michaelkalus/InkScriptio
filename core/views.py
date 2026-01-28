@@ -2,7 +2,9 @@ import magic
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.http import require_POST
+import json
 from django.conf import settings
 
 from .models import MediaFile, Transcription
@@ -71,6 +73,13 @@ def upload(request):
                 file_size=uploaded_file.size,
             )
 
+            # Get audio/video duration for time estimation
+            from .tasks import get_audio_duration
+            duration = get_audio_duration(media_file.file.path)
+            if duration > 0:
+                media_file.duration_seconds = int(duration)
+                media_file.save(update_fields=['duration_seconds'])
+
             # Create Transcription
             transcription = Transcription.objects.create(
                 media_file=media_file,
@@ -99,6 +108,23 @@ def transcription_list(request):
     transcriptions = Transcription.objects.filter(
         media_file__owner=request.user
     ).select_related('media_file')
+
+    # Filter by status
+    status = request.GET.get('status')
+    if status in ['pending', 'processing', 'completed', 'failed']:
+        transcriptions = transcriptions.filter(status=status)
+
+    # Search by filename
+    search = request.GET.get('search')
+    if search:
+        transcriptions = transcriptions.filter(
+            media_file__original_filename__icontains=search
+        )
+
+    # Sort
+    sort = request.GET.get('sort', '-created_at')
+    if sort in ['created_at', '-created_at']:
+        transcriptions = transcriptions.order_by(sort)
 
     return render(request, 'core/transcription_list.html', {
         'transcriptions': transcriptions,
@@ -158,3 +184,67 @@ def transcription_status(request, pk):
         response['HX-Refresh'] = 'true'
 
     return response
+
+
+@login_required
+def transcription_edit(request, pk):
+    """Edit transcription page."""
+    transcription = get_object_or_404(
+        Transcription.objects.select_related('media_file'),
+        pk=pk,
+        media_file__owner=request.user
+    )
+
+    if transcription.status != 'completed':
+        messages.error(request, 'Only completed transcriptions can be edited.')
+        return redirect('core:transcription_detail', pk=pk)
+
+    return render(request, 'core/transcription_edit.html', {
+        'transcription': transcription,
+    })
+
+
+@login_required
+@require_POST
+def transcription_save(request, pk):
+    """Save transcription changes (HTMX endpoint)."""
+    transcription = get_object_or_404(
+        Transcription,
+        pk=pk,
+        media_file__owner=request.user
+    )
+
+    if transcription.status != 'completed':
+        return HttpResponse('Only completed transcriptions can be edited.', status=400)
+
+    # Check if it's a segment update or full text update
+    segment_index = request.POST.get('segment_index')
+
+    if segment_index is not None:
+        # Update single segment
+        try:
+            idx = int(segment_index)
+            new_text = request.POST.get('text', '').strip()
+            if 0 <= idx < len(transcription.segments):
+                transcription.segments[idx]['text'] = new_text
+                transcription.save(update_fields=['segments'])
+                # Update full text from all segments
+                transcription.text = ' '.join(s['text'] for s in transcription.segments)
+                transcription.save(update_fields=['text'])
+                return render(request, 'core/partials/segment_item.html', {
+                    'segment': transcription.segments[idx],
+                    'index': idx,
+                    'transcription': transcription,
+                })
+        except (ValueError, IndexError):
+            return HttpResponse('Invalid segment index.', status=400)
+    else:
+        # Update full text
+        new_text = request.POST.get('text', '').strip()
+        if new_text:
+            transcription.text = new_text
+            transcription.save(update_fields=['text'])
+            messages.success(request, 'Transcription saved.')
+            return HttpResponse(status=200, headers={'HX-Redirect': request.build_absolute_uri()})
+
+    return HttpResponse('No changes made.', status=400)
