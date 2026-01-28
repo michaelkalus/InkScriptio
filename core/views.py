@@ -7,6 +7,7 @@ from django.conf import settings
 
 from .models import MediaFile, Transcription
 from .forms import UploadForm
+from .utils import check_whisper_configuration, is_whisper_model_available
 
 
 @login_required
@@ -24,12 +25,28 @@ def dashboard(request):
 @login_required
 def upload(request):
     """Handle file upload."""
+    # Check Whisper configuration
+    whisper_status = check_whisper_configuration()
+
     if request.method == 'POST':
         form = UploadForm(request.POST, request.FILES)
         if form.is_valid():
             uploaded_file = request.FILES['file']
             language = form.cleaned_data['language']
             whisper_model = form.cleaned_data['whisper_model']
+
+            # Check if selected model is available
+            if not is_whisper_model_available(whisper_model):
+                messages.error(
+                    request,
+                    f'Model "{whisper_model}" is not available. '
+                    f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
+                    f'Run: python scripts/download_models.py {whisper_model}'
+                )
+                return render(request, 'core/upload.html', {
+                    'form': form,
+                    'whisper_status': whisper_status,
+                })
 
             # Detect MIME type
             mime = magic.Magic(mime=True)
@@ -40,7 +57,10 @@ def upload(request):
             allowed_types = settings.ALLOWED_AUDIO_TYPES + settings.ALLOWED_VIDEO_TYPES
             if mime_type not in allowed_types:
                 messages.error(request, f'Unsupported file type: {mime_type}')
-                return render(request, 'core/upload.html', {'form': form})
+                return render(request, 'core/upload.html', {
+                    'form': form,
+                    'whisper_status': whisper_status,
+                })
 
             # Create MediaFile
             media_file = MediaFile.objects.create(
@@ -67,7 +87,10 @@ def upload(request):
     else:
         form = UploadForm()
 
-    return render(request, 'core/upload.html', {'form': form})
+    return render(request, 'core/upload.html', {
+        'form': form,
+        'whisper_status': whisper_status,
+    })
 
 
 @login_required

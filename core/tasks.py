@@ -58,11 +58,24 @@ def transcribe_audio(self, transcription_id: str):
     Celery task to transcribe audio/video file using faster-whisper.
     """
     from core.models import Transcription
+    from core.utils import is_whisper_model_available, check_whisper_configuration
 
     try:
         transcription = Transcription.objects.select_related('media_file').get(id=transcription_id)
     except Transcription.DoesNotExist:
         print(f"[Inkscriptio] Transcription {transcription_id} not found")
+        return
+
+    # Check if model is available before starting
+    if not is_whisper_model_available(transcription.whisper_model):
+        status = check_whisper_configuration()
+        error_msg = (
+            f'Model "{transcription.whisper_model}" is not available locally. '
+            f'Available: {", ".join(status["available_models"]) or "none"}. '
+            f'Run: python scripts/download_models.py {transcription.whisper_model}'
+        )
+        print(f"[Inkscriptio] {error_msg}")
+        transcription.fail(error_message=error_msg)
         return
 
     # Update status to processing
