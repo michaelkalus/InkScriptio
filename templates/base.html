@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="cs" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Inkscriptio{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+<body class="h-full bg-gray-50">
+    <div class="min-h-full">
+        {% if user.is_authenticated %}
+        <nav class="bg-white shadow-sm">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div class="flex h-16 justify-between">
+                    <div class="flex">
+                        <div class="flex flex-shrink-0 items-center">
+                            <a href="{% url 'core:dashboard' %}" class="text-xl font-bold text-gray-900">
+                                Inkscriptio
+                            </a>
+                        </div>
+                        <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                            <a href="{% url 'core:dashboard' %}"
+                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'dashboard' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                                Dashboard
+                            </a>
+                            <a href="{% url 'core:upload' %}"
+                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'upload' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                                Upload
+                            </a>
+                            <a href="{% url 'core:transcription_list' %}"
+                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'transcription_list' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                                Transcriptions
+                            </a>
+                        </div>
+                    </div>
+                    <div class="flex items-center">
+                        {% if user.is_staff %}
+                        <a href="{% url 'admin:index' %}" class="text-sm text-gray-500 hover:text-gray-700 mr-4">
+                            Administration
+                        </a>
+                        {% endif %}
+                        <span class="text-sm text-gray-500 mr-4">{{ user.username }}</span>
+                        <form method="post" action="{% url 'accounts:logout' %}" class="inline">
+                            {% csrf_token %}
+                            <button type="submit" class="text-sm text-gray-500 hover:text-gray-700">
+                                Logout
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </nav>
+        {% endif %}
+
+        <main class="py-10">
+            <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                {% if messages %}
+                <div class="mb-4">
+                    {% for message in messages %}
+                    <div class="rounded-md {% if message.tags == 'error' %}bg-red-50 text-red-800{% elif message.tags == 'success' %}bg-green-50 text-green-800{% else %}bg-blue-50 text-blue-800{% endif %} p-4 mb-2">
+                        {{ message }}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

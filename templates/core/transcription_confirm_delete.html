@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete Transcription - Inkscriptio{% endblock %}
+
+{% block content %}
+<div class="bg-white shadow sm:rounded-lg">
+    <div class="px-4 py-5 sm:p-6">
+        <h3 class="text-lg font-medium leading-6 text-gray-900">Delete Transcription</h3>
+        <div class="mt-2 max-w-xl text-sm text-gray-500">
+            <p>Are you sure you want to delete "{{ transcription.media_file.original_filename }}"?</p>
+            <p class="mt-2 font-medium text-red-600">The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone.</p>
+        </div>
+        <div class="mt-5 flex gap-x-3">
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit"
+                        class="inline-flex items-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500">
+                    Delete
+                </button>
+            </form>
+            <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
+               class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+                Cancel
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

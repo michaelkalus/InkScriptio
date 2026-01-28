@@ -1,0 +1,13 @@
+from django.urls import path
+from . import views
+
+app_name = 'core'
+
+urlpatterns = [
+    path('', views.dashboard, name='dashboard'),
+    path('upload/', views.upload, name='upload'),
+    path('transcriptions/', views.transcription_list, name='transcription_list'),
+    path('transcriptions/<uuid:pk>/', views.transcription_detail, name='transcription_detail'),
+    path('transcriptions/<uuid:pk>/delete/', views.transcription_delete, name='transcription_delete'),
+    path('transcriptions/<uuid:pk>/status/', views.transcription_status, name='transcription_status'),
+]

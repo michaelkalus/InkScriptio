@@ -1,0 +1,128 @@
+import uuid
+from django.db import models
+from django.contrib.auth.models import User
+from django.utils import timezone
+
+
+class MediaFile(models.Model):
+    """Uploaded audio/video file."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='media_files')
+    file = models.FileField(upload_to='uploads/%Y/%m/')
+    original_filename = models.CharField(max_length=255)
+    mime_type = models.CharField(max_length=100)
+    file_size = models.PositiveIntegerField(help_text='Size in bytes')
+    duration_seconds = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.original_filename
+
+
+class Transcription(models.Model):
+    """Transcription of a media file."""
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        PROCESSING = 'processing', 'Processing'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
+    class WhisperModel(models.TextChoices):
+        TINY = 'tiny', 'Tiny'
+        BASE = 'base', 'Base'
+        SMALL = 'small', 'Small'
+        MEDIUM = 'medium', 'Medium'
+        LARGE = 'large-v3', 'Large'
+
+    class Language(models.TextChoices):
+        CZECH = 'cs', 'Czech'
+        ENGLISH = 'en', 'English'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    media_file = models.OneToOneField(
+        MediaFile,
+        on_delete=models.CASCADE,
+        related_name='transcription'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING
+    )
+    whisper_model = models.CharField(
+        max_length=20,
+        choices=WhisperModel.choices,
+        default=WhisperModel.BASE
+    )
+    language = models.CharField(
+        max_length=10,
+        choices=Language.choices,
+        default=Language.CZECH
+    )
+    text = models.TextField(blank=True)
+    segments = models.JSONField(
+        default=list,
+        help_text='List of segments with timestamps: [{"start": 0.0, "end": 2.5, "text": "..."}]'
+    )
+    error_message = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    processing_started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Transcription of {self.media_file.original_filename}"
+
+    @property
+    def owner(self):
+        return self.media_file.owner
+
+    def start_processing(self):
+        self.status = self.Status.PROCESSING
+        self.processing_started_at = timezone.now()
+        self.save(update_fields=['status', 'processing_started_at'])
+
+    def complete(self, text: str, segments: list):
+        self.status = self.Status.COMPLETED
+        self.text = text
+        self.segments = segments
+        self.completed_at = timezone.now()
+        self.save(update_fields=['status', 'text', 'segments', 'completed_at'])
+
+    def fail(self, error_message: str):
+        self.status = self.Status.FAILED
+        self.error_message = error_message
+        self.completed_at = timezone.now()
+        self.save(update_fields=['status', 'error_message', 'completed_at'])
+
+
+class AIToolResult(models.Model):
+    """Result from AI tools (summary, flashcards, etc.)."""
+
+    class ToolType(models.TextChoices):
+        SUMMARY = 'summary', 'Summary'
+        FLASHCARDS = 'flashcards', 'Flashcards'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    transcription = models.ForeignKey(
+        Transcription,
+        on_delete=models.CASCADE,
+        related_name='ai_results'
+    )
+    tool_type = models.CharField(max_length=20, choices=ToolType.choices)
+    result = models.JSONField()
+    llm_provider = models.CharField(max_length=50)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.get_tool_type_display()} for {self.transcription}"

@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Upload - Inkscriptio{% endblock %}
+
+{% block content %}
+<div class="md:flex md:items-center md:justify-between mb-8">
+    <div class="min-w-0 flex-1">
+        <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
+            Upload File
+        </h2>
+        <p class="mt-1 text-sm text-gray-500">
+            Upload an audio or video file for transcription.
+        </p>
+    </div>
+</div>
+
+<div class="bg-white shadow sm:rounded-lg">
+    <div class="px-4 py-5 sm:p-6">
+        <form method="post" enctype="multipart/form-data" class="space-y-6">
+            {% csrf_token %}
+
+            <div>
+                <label for="id_file" class="block text-sm font-medium leading-6 text-gray-900">
+                    Audio/Video File
+                </label>
+                <div class="mt-2">
+                    {{ form.file }}
+                </div>
+                <p class="mt-2 text-sm text-gray-500">
+                    Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI
+                </p>
+            </div>
+
+            <div>
+                <label for="id_language" class="block text-sm font-medium leading-6 text-gray-900">
+                    Language
+                </label>
+                <div class="mt-2">
+                    <select name="language" id="id_language"
+                            class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                        <option value="cs" selected>Czech</option>
+                        <option value="en">English</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label for="id_whisper_model" class="block text-sm font-medium leading-6 text-gray-900">
+                    Transcription Model
+                </label>
+                <div class="mt-2">
+                    <select name="whisper_model" id="id_whisper_model"
+                            class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                        <option value="tiny">Tiny - Fastest, lowest accuracy</option>
+                        <option value="base" selected>Base - Fast, good accuracy</option>
+                        <option value="small">Small - Balanced</option>
+                        <option value="medium">Medium - Slower, better accuracy</option>
+                        <option value="large-v3">Large - Slowest, best accuracy</option>
+                    </select>
+                </div>
+                <p class="mt-2 text-sm text-gray-500">
+                    Larger models are more accurate but take longer to process.
+                </p>
+            </div>
+
+            <div class="flex justify-end gap-x-3">
+                <a href="{% url 'core:dashboard' %}"
+                   class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+                    Cancel
+                </a>
+                <button type="submit"
+                        class="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                    Upload & Transcribe
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

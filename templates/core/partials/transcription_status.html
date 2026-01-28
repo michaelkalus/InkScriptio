@@ -1,0 +1,20 @@
+<div id="transcription-status"
+     class="bg-white shadow sm:rounded-lg mb-6"
+     {% if transcription.status == 'pending' or transcription.status == 'processing' %}
+     hx-get="{% url 'core:transcription_status' pk=transcription.id %}"
+     hx-trigger="every 2s"
+     hx-swap="outerHTML"
+     {% endif %}>
+    <div class="px-4 py-5 sm:p-6">
+        <div class="flex items-center">
+            {% include 'core/partials/status_badge.html' with status=transcription.status %}
+            {% if transcription.status == 'processing' %}
+            <span class="ml-3 text-sm text-gray-500">Transcribing audio...</span>
+            {% elif transcription.status == 'pending' %}
+            <span class="ml-3 text-sm text-gray-500">Waiting in queue...</span>
+            {% elif transcription.status == 'completed' %}
+            <span class="ml-3 text-sm text-gray-500">Completed at {{ transcription.completed_at|date:"d.m.Y H:i" }}</span>
+            {% endif %}
+        </div>
+    </div>
+</div>
