@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
+from django.db.models import Q
 import json
 from django.conf import settings
 
@@ -114,11 +115,12 @@ def transcription_list(request):
     if status in ['pending', 'processing', 'completed', 'failed']:
         transcriptions = transcriptions.filter(status=status)
 
-    # Search by filename
+    # Search by filename or transcription text
     search = request.GET.get('search')
     if search:
         transcriptions = transcriptions.filter(
-            media_file__original_filename__icontains=search
+            Q(media_file__original_filename__icontains=search) |
+            Q(text__icontains=search)
         )
 
     # Sort
