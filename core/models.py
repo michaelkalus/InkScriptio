@@ -31,6 +31,7 @@ class Transcription(models.Model):
         PROCESSING = 'processing', 'Processing'
         COMPLETED = 'completed', 'Completed'
         FAILED = 'failed', 'Failed'
+        CANCELLED = 'cancelled', 'Cancelled'
 
     class WhisperModel(models.TextChoices):
         TINY = 'tiny', 'Tiny'
@@ -70,6 +71,7 @@ class Transcription(models.Model):
         help_text='List of segments with timestamps: [{"start": 0.0, "end": 2.5, "text": "..."}]'
     )
     error_message = models.TextField(blank=True)
+    celery_task_id = models.CharField(max_length=255, blank=True, help_text='Celery task ID for cancellation')
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -101,6 +103,19 @@ class Transcription(models.Model):
         self.error_message = error_message
         self.completed_at = timezone.now()
         self.save(update_fields=['status', 'error_message', 'completed_at'])
+
+    def cancel(self):
+        """Cancel the transcription and revoke Celery task."""
+        from celery.result import AsyncResult
+        from inkscriptio.celery import app as celery_app
+
+        # Revoke the Celery task if it exists
+        if self.celery_task_id:
+            celery_app.control.revoke(self.celery_task_id, terminate=True, signal='SIGKILL')
+
+        self.status = self.Status.CANCELLED
+        self.completed_at = timezone.now()
+        self.save(update_fields=['status', 'completed_at'])
 
     def get_estimated_seconds(self):
         """Estimate how many seconds the transcription will take."""

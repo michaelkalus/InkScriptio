@@ -90,7 +90,9 @@ def upload(request):
 
             # Trigger Celery transcription task
             from .tasks import transcribe_audio
-            transcribe_audio.delay(str(transcription.id))
+            task = transcribe_audio.delay(str(transcription.id))
+            transcription.celery_task_id = task.id
+            transcription.save(update_fields=['celery_task_id'])
 
             messages.success(request, 'File uploaded! Transcription started.')
             return redirect('core:transcription_detail', pk=transcription.id)
@@ -112,7 +114,7 @@ def transcription_list(request):
 
     # Filter by status
     status = request.GET.get('status')
-    if status in ['pending', 'processing', 'completed', 'failed']:
+    if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
         transcriptions = transcriptions.filter(status=status)
 
     # Search by filename or transcription text
@@ -250,3 +252,22 @@ def transcription_save(request, pk):
             return HttpResponse(status=200, headers={'HX-Redirect': request.build_absolute_uri()})
 
     return HttpResponse('No changes made.', status=400)
+
+
+@login_required
+@require_POST
+def transcription_cancel(request, pk):
+    """Cancel a pending or processing transcription."""
+    transcription = get_object_or_404(
+        Transcription,
+        pk=pk,
+        media_file__owner=request.user
+    )
+
+    if transcription.status not in ['pending', 'processing']:
+        messages.error(request, 'Only pending or processing transcriptions can be cancelled.')
+        return redirect('core:transcription_detail', pk=pk)
+
+    transcription.cancel()
+    messages.success(request, 'Transcription cancelled.')
+    return redirect('core:transcription_detail', pk=pk)

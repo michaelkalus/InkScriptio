@@ -12,4 +12,5 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/status/', views.transcription_status, name='transcription_status'),
     path('transcriptions/<uuid:pk>/edit/', views.transcription_edit, name='transcription_edit'),
     path('transcriptions/<uuid:pk>/save/', views.transcription_save, name='transcription_save'),
+    path('transcriptions/<uuid:pk>/cancel/', views.transcription_cancel, name='transcription_cancel'),
 ]

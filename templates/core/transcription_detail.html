@@ -18,6 +18,19 @@
         </div>
     </div>
     <div class="mt-4 flex gap-2 md:ml-4 md:mt-0">
+        {% if transcription.status == 'pending' or transcription.status == 'processing' %}
+        <form method="post" action="{% url 'core:transcription_cancel' pk=transcription.id %}" class="inline">
+            {% csrf_token %}
+            <button type="submit"
+                    onclick="return confirm('Are you sure you want to cancel this transcription?')"
+                    class="inline-flex items-center rounded-md bg-yellow-50 px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-100">
+                <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+                Cancel
+            </button>
+        </form>
+        {% endif %}
         {% if transcription.status == 'completed' %}
         <a href="{% url 'core:transcription_edit' pk=transcription.id %}"
            class="inline-flex items-center rounded-md bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">
@@ -122,6 +135,17 @@
     <div class="px-4 py-5 sm:p-6">
         <h3 class="text-lg font-medium text-red-800 mb-4">Error</h3>
         <p class="text-red-700">{{ transcription.error_message }}</p>
+    </div>
+</div>
+{% elif transcription.status == 'cancelled' %}
+<div class="bg-gray-50 border-2 border-dashed border-gray-200 shadow sm:rounded-lg">
+    <div class="px-4 py-12 sm:p-12 text-center">
+        <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+        </svg>
+        <h3 class="mt-4 text-sm font-semibold text-gray-900">Transcription cancelled</h3>
+        <p class="mt-2 text-sm text-gray-500">This transcription was cancelled by the user.</p>
+        <p class="mt-1 text-sm text-gray-500">You can delete this file or upload it again to start a new transcription.</p>
     </div>
 </div>
 {% else %}
