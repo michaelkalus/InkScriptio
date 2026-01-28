@@ -98,17 +98,10 @@
                     Transcription Model
                 </label>
                 <div class="mt-2">
-                    <select name="whisper_model" id="id_whisper_model"
-                            class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6">
-                        <option value="tiny">Tiny - Fastest, lowest accuracy</option>
-                        <option value="base" selected>Base - Fast, good accuracy</option>
-                        <option value="small">Small - Balanced</option>
-                        <option value="medium">Medium - Slower, better accuracy</option>
-                        <option value="large-v3">Large - Slowest, best accuracy</option>
-                    </select>
+                    {{ form.whisper_model }}
                 </div>
                 <p class="mt-2 text-sm text-gray-500">
-                    Larger models are more accurate but take longer to process.
+                    Larger models are more accurate but take longer to process. Cloud models are faster but share data with providers.
                 </p>
             </div>
 

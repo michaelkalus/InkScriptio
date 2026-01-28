@@ -34,11 +34,18 @@ class Transcription(models.Model):
         CANCELLED = 'cancelled', 'Cancelled'
 
     class WhisperModel(models.TextChoices):
-        TINY = 'tiny', 'Tiny'
-        BASE = 'base', 'Base'
-        SMALL = 'small', 'Small'
-        MEDIUM = 'medium', 'Medium'
-        LARGE = 'large-v3', 'Large'
+        # Local Models
+        TINY = 'tiny', 'Whisper Tiny (Local)'
+        BASE = 'base', 'Whisper Base (Local)'
+        SMALL = 'small', 'Whisper Small (Local)'
+        MEDIUM = 'medium', 'Whisper Medium (Local)'
+        LARGE = 'large-v3', 'Whisper Large v3 (Local)'
+        TURBO = 'turbo', 'Whisper Large v3 Turbo (Local - Recommended)'
+        PARAKEET = 'nvidia-parakeet', 'NVIDIA Parakeet (Local - Coming Soon)'
+        
+        # Cloud Models
+        OPENAI = 'openai-whisper', 'OpenAI Whisper v3 (Cloud)'
+        GOOGLE = 'google-stt', 'Google Cloud Speech-to-Text (Cloud)'
 
     class Language(models.TextChoices):
         CZECH = 'cs', 'Czech'
@@ -135,6 +142,9 @@ class Transcription(models.Model):
             self.WhisperModel.SMALL: 0.4,
             self.WhisperModel.MEDIUM: 0.8,
             self.WhisperModel.LARGE: 1.5,
+            self.WhisperModel.PARAKEET: 0.5, # Placeholder RTF
+            self.WhisperModel.OPENAI: 0.1,   # Cloud is very fast
+            self.WhisperModel.GOOGLE: 0.1,   # Cloud is very fast
         }
         
         factor = rtf_map.get(self.whisper_model, 1.0)

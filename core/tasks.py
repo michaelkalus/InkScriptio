@@ -19,6 +19,14 @@ def get_whisper_model(model_size: str):
     """Get or create cached Whisper model."""
     from faster_whisper import WhisperModel
 
+    # Safety check: ensure we are not trying to load a cloud model as a local one
+    supported_local_models = [
+        'tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en', 
+        'medium', 'medium.en', 'large-v1', 'large-v2', 'large-v3', 'large', 'turbo'
+    ]
+    if model_size not in supported_local_models:
+        raise ValueError(f"Model '{model_size}' is not a valid local Whisper model size.")
+
     if model_size not in _model_cache:
         print(f"[Inkscriptio] Loading Whisper model: {model_size} (device={WHISPER_DEVICE}, compute={WHISPER_COMPUTE}, local_only={WHISPER_LOCAL_FILES_ONLY})")
         
@@ -64,6 +72,91 @@ def get_audio_duration(file_path: str) -> float:
     except (subprocess.CalledProcessError, ValueError) as e:
         print(f"[Inkscriptio] ffprobe error: {e}")
         return 0.0
+
+
+def transcribe_openai(audio_path: str, language: str):
+    """Transcribe using OpenAI Whisper API."""
+    import os
+    try:
+        from openai import OpenAI
+    except ImportError:
+        raise Exception("OpenAI library not found. Run: pip install openai")
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key or "your_openai_key" in api_key:
+        raise Exception("OpenAI API key is missing. Add it to your .env file.")
+
+    client = OpenAI(api_key=api_key)
+
+    # Check file size (OpenAI limit is 25MB)
+    file_size_mb = os.path.getsize(audio_path) / (1024 * 1024)
+    if file_size_mb > 25:
+        raise Exception(f"File is too large ({file_size_mb:.1f}MB) for OpenAI API. Limit is 25MB. Please use a local model.")
+
+    print(f"[Inkscriptio] Transcribing with OpenAI (Language: {language})...")
+    
+    with open(audio_path, "rb") as audio_file:
+        response = client.audio.transcriptions.create(
+            model="whisper-1",
+            file=audio_file,
+            language=language,
+            response_format="verbose_json"
+        )
+
+    segments_list = []
+    if hasattr(response, 'segments'):
+        for segment in response.segments:
+            segments_list.append({
+                "start": round(segment['start'], 2),
+                "end": round(segment['end'], 2),
+                "text": segment['text'].strip()
+            })
+    
+    return response.text, segments_list
+
+
+def transcribe_google(audio_path: str, language: str):
+    """Transcribe using Google Cloud Speech-to-Text API."""
+    import os
+    try:
+        from google.cloud import speech
+    except ImportError:
+        raise Exception("Google Cloud Speech library not found. Run: pip install google-cloud-speech")
+
+    if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+        raise Exception("Google Cloud credentials path missing. Add GOOGLE_APPLICATION_CREDENTIALS to .env")
+
+    print(f"[Inkscriptio] Transcribing with Google Cloud (Language: {language})...")
+    client = speech.SpeechClient()
+
+    with open(audio_path, "rb") as audio_file:
+        content = audio_file.read()
+
+    audio = speech.RecognitionAudio(content=content)
+    config = speech.RecognitionConfig(
+        encoding=speech.RecognitionConfig.AudioEncoding.LINEAR16,
+        sample_rate_hertz=16000,
+        language_code=f"{language}-CZ" if language == "cs" else "en-US",
+        enable_word_time_offsets=True,
+    )
+
+    response = client.recognize(config=config, audio=audio)
+
+    text_parts = []
+    segments_list = []
+    
+    for result in response.results:
+        alternative = result.alternatives[0]
+        text_parts.append(alternative.transcript)
+        
+        # Approximate segments from results
+        segments_list.append({
+            "start": 0.0, # Google API structure is different, would need more parsing for exact timestamps
+            "end": 0.0,
+            "text": alternative.transcript.strip()
+        })
+
+    return " ".join(text_parts), segments_list
 
 
 @shared_task(bind=True, max_retries=3)
@@ -121,32 +214,46 @@ def transcribe_audio(self, transcription_id: str):
 
             audio_path = temp_audio.name
 
-        # Load model and transcribe
-        transcription.update_step(f"Loading Whisper model ({transcription.whisper_model})...")
-        model = get_whisper_model(transcription.whisper_model)
+        # Transcription dispatcher
+        model_choice = transcription.whisper_model
+        
+        if model_choice == 'openai-whisper':
+            transcription.update_step("Connecting to OpenAI Whisper API...")
+            full_text, segments_list = transcribe_openai(audio_path, transcription.language)
+        elif model_choice == 'google-stt':
+            transcription.update_step("Connecting to Google Cloud Speech-to-Text...")
+            full_text, segments_list = transcribe_google(audio_path, transcription.language)
+        elif model_choice == 'nvidia-parakeet':
+            raise Exception("NVIDIA Parakeet integration is UPCOMING. Please use a local Whisper model for now.")
+        elif model_choice in ['tiny', 'base', 'small', 'medium', 'large-v3', 'turbo']:
+            # Load local model and transcribe
+            transcription.update_step(f"Loading Whisper model ({model_choice})...")
+            model = get_whisper_model(model_choice)
 
-        transcription.update_step("Transcribing audio...")
-        print(f"[Inkscriptio] Transcribing with language={transcription.language}...")
-        segments, info = model.transcribe(
-            audio_path,
-            language=transcription.language,
-            beam_size=5,
-            word_timestamps=False
-        )
+            transcription.update_step("Transcribing locally...")
+            print(f"[Inkscriptio] Transcribing locally with model={model_choice}, language={transcription.language}...")
+            segments, info = model.transcribe(
+                audio_path,
+                language=transcription.language,
+                beam_size=5,
+                word_timestamps=False
+            )
 
-        # Collect segments
-        segments_list = []
-        text_parts = []
+            # Collect segments
+            segments_list = []
+            text_parts = []
 
-        for segment in segments:
-            segments_list.append({
-                "start": round(segment.start, 2),
-                "end": round(segment.end, 2),
-                "text": segment.text.strip()
-            })
-            text_parts.append(segment.text.strip())
+            for segment in segments:
+                segments_list.append({
+                    "start": round(segment.start, 2),
+                    "end": round(segment.end, 2),
+                    "text": segment.text.strip()
+                })
+                text_parts.append(segment.text.strip())
 
-        full_text = " ".join(text_parts)
+            full_text = " ".join(text_parts)
+        else:
+            raise Exception(f"Unknown transcription model strategy: {model_choice}")
 
         # Update transcription with results
         transcription.complete(text=full_text, segments=segments_list)

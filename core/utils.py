@@ -24,7 +24,12 @@ def is_whisper_model_available(model_size: str) -> bool:
     Returns True if:
     - local_files_only is False (models will be downloaded on demand)
     - local_files_only is True and the model exists in models_dir
+    - it is a cloud-based model or placeholder
     """
+    # Cloud models and placeholders are always "available" for the dispatcher
+    if model_size in ['openai-whisper', 'google-stt', 'nvidia-parakeet']:
+        return True
+
     config = get_whisper_config()
 
     # If not in offline mode, models will be downloaded as needed

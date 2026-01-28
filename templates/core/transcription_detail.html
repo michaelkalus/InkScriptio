@@ -102,9 +102,23 @@
 {% if transcription.segments %}
 <div class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-medium text-gray-900">Segments</h3>
-            <span class="text-sm text-gray-500">Click on a segment to jump to that time</span>
+        <div class="md:flex md:items-center md:justify-between mb-4">
+            <div>
+                <h3 class="text-lg font-medium text-gray-900">Segments</h3>
+                <p class="text-sm text-gray-500">Click on a segment to jump to that time</p>
+            </div>
+            <div class="mt-4 md:mt-0 relative">
+                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                    <svg class="h-4 w-4 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
+                    </svg>
+                </div>
+                <input type="text" 
+                       id="segment-search" 
+                       onkeyup="filterSegments()"
+                       placeholder="Search segments..."
+                       class="block w-full rounded-md border-0 py-1.5 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6">
+            </div>
         </div>
         <div id="segments-wrapper" class="relative max-h-96 overflow-hidden transition-all duration-300">
             {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
@@ -232,6 +246,35 @@ function toggleSection(wrapperId, gradientId, button) {
         gradient.classList.add('hidden');
         span.innerText = 'Show less';
         svg.style.transform = 'rotate(180deg)';
+    }
+}
+
+function filterSegments() {
+    const query = document.getElementById('segment-search').value.toLowerCase();
+    const segments = document.querySelectorAll('.segment');
+    let visibleCount = 0;
+
+    segments.forEach(segment => {
+        const text = segment.querySelector('p').innerText.toLowerCase();
+        if (text.includes(query)) {
+            segment.classList.remove('hidden');
+            visibleCount++;
+        } else {
+            segment.classList.add('hidden');
+        }
+    });
+
+    // Update the "Show more" button visibility
+    const wrapper = document.getElementById('segments-wrapper');
+    const gradient = document.getElementById('segments-gradient');
+    const button = wrapper.nextElementSibling;
+    
+    if (query.length > 0) {
+        wrapper.style.maxHeight = 'none';
+        if (gradient) gradient.classList.add('hidden');
+        if (button && button.tagName === 'BUTTON') button.classList.add('hidden');
+    } else {
+        checkContentHeight(); // Reset to default state
     }
 }
 
