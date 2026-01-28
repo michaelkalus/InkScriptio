@@ -106,7 +106,17 @@
             <h3 class="text-lg font-medium text-gray-900">Segments</h3>
             <span class="text-sm text-gray-500">Click on a segment to jump to that time</span>
         </div>
-        {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
+        <div id="segments-wrapper" class="relative max-h-96 overflow-hidden transition-all duration-300">
+            {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
+            <div id="segments-gradient" class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
+        </div>
+        <button onclick="toggleSection('segments-wrapper', 'segments-gradient', this)"
+                class="mt-4 inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-500">
+            <span>Show more</span>
+            <svg class="ml-1 w-4 h-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+        </button>
     </div>
 </div>
 {% endif %}
@@ -124,9 +134,19 @@
                 Copy
             </button>
         </div>
-        <div class="prose max-w-none">
-            <p id="transcription-text" class="whitespace-pre-wrap text-gray-700">{{ transcription.text }}</p>
+        <div id="text-wrapper" class="relative max-h-96 overflow-hidden transition-all duration-300">
+            <div class="prose max-w-none">
+                <p id="transcription-text" class="whitespace-pre-wrap text-gray-700">{{ transcription.text }}</p>
+            </div>
+            <div id="text-gradient" class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
         </div>
+        <button onclick="toggleSection('text-wrapper', 'text-gradient', this)"
+                class="mt-4 inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-500">
+            <span>Show more</span>
+            <svg class="ml-1 w-4 h-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+        </button>
     </div>
 </div>
 
@@ -172,6 +192,9 @@
         <p class="mt-1 text-sm font-medium text-indigo-600">
             {% if transcription.get_estimated_seconds %}
                 Estimated time: +- {{ transcription.get_estimated_time_display }}
+                {% if transcription.get_estimated_completion_time %}
+                    (Ready around {{ transcription.get_estimated_completion_time|date:"H:i" }})
+                {% endif %}
             {% else %}
                 Calculating estimated time...
             {% endif %}
@@ -191,6 +214,46 @@ function seekToTime(seconds) {
         player.play();
     }
 }
+
+function toggleSection(wrapperId, gradientId, button) {
+    const wrapper = document.getElementById(wrapperId);
+    const gradient = document.getElementById(gradientId);
+    const isExpanded = wrapper.style.maxHeight === 'none';
+    const span = button.querySelector('span');
+    const svg = button.querySelector('svg');
+
+    if (isExpanded) {
+        wrapper.style.maxHeight = '24rem'; // 96 units
+        gradient.classList.remove('hidden');
+        span.innerText = 'Show more';
+        svg.style.transform = 'rotate(0deg)';
+    } else {
+        wrapper.style.maxHeight = 'none';
+        gradient.classList.add('hidden');
+        span.innerText = 'Show less';
+        svg.style.transform = 'rotate(180deg)';
+    }
+}
+
+function checkContentHeight() {
+    ['segments-wrapper', 'text-wrapper'].forEach(id => {
+        const wrapper = document.getElementById(id);
+        if (wrapper) {
+            const gradient = document.getElementById(id.replace('wrapper', 'gradient'));
+            const button = wrapper.nextElementSibling;
+            
+            // If content is shorter than 24rem (384px), hide the toggle UI
+            if (wrapper.scrollHeight <= 384) {
+                if (gradient) gradient.classList.add('hidden');
+                if (button && button.tagName === 'BUTTON') button.classList.add('hidden');
+                wrapper.style.maxHeight = 'none';
+            }
+        }
+    });
+}
+
+// Check on load
+window.addEventListener('load', checkContentHeight);
 
 function copyToClipboard() {
     const text = document.getElementById('transcription-text');

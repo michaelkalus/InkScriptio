@@ -111,6 +111,7 @@ def transcribe_audio(self, transcription_id: str):
     try:
         # Check if video - extract audio first
         if transcription.media_file.mime_type.startswith('video/'):
+            transcription.update_step("Extracting audio from video...")
             print(f"[Inkscriptio] Extracting audio from video...")
             temp_audio = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
             temp_audio.close()
@@ -121,8 +122,10 @@ def transcribe_audio(self, transcription_id: str):
             audio_path = temp_audio.name
 
         # Load model and transcribe
+        transcription.update_step(f"Loading Whisper model ({transcription.whisper_model})...")
         model = get_whisper_model(transcription.whisper_model)
 
+        transcription.update_step("Transcribing audio...")
         print(f"[Inkscriptio] Transcribing with language={transcription.language}...")
         segments, info = model.transcribe(
             audio_path,

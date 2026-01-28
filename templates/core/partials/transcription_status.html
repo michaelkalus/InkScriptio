@@ -9,7 +9,7 @@
         <div class="flex items-center">
             {% include 'core/partials/status_badge.html' with status=transcription.status %}
             {% if transcription.status == 'processing' %}
-            <span class="ml-3 text-sm text-gray-500">Transcribing audio...</span>
+            <span class="ml-3 text-sm text-gray-500">{{ transcription.current_step|default:"Processing..." }}</span>
             {% elif transcription.status == 'pending' %}
             <span class="ml-3 text-sm text-gray-500">Waiting in queue...</span>
             {% elif transcription.status == 'completed' %}

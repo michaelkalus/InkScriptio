@@ -95,6 +95,13 @@ def upload(request):
             transcription.save(update_fields=['celery_task_id'])
 
             messages.success(request, 'File uploaded! Transcription started.')
+            
+            # If it's an HTMX request, we need to send HX-Redirect header
+            if request.headers.get('HX-Request'):
+                response = HttpResponse()
+                response['HX-Redirect'] = f"/transcriptions/{transcription.id}/"
+                return response
+                
             return redirect('core:transcription_detail', pk=transcription.id)
     else:
         form = UploadForm()

@@ -50,7 +50,11 @@
 
 <div class="bg-white shadow sm:rounded-lg">
     <div class="px-4 py-5 sm:p-6">
-        <form method="post" enctype="multipart/form-data" class="space-y-6" onsubmit="this.querySelector('button[type=submit]').disabled=true; this.querySelector('button[type=submit]').innerText='Uploading...'; return true;">
+        <form id="upload-form" 
+              hx-post="{% url 'core:upload' %}" 
+              hx-encoding="multipart/form-data"
+              hx-trigger="submit"
+              class="space-y-6">
             {% csrf_token %}
 
             <div>
@@ -63,6 +67,17 @@
                 <p class="mt-2 text-sm text-gray-500">
                     Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI
                 </p>
+            </div>
+
+            <!-- Progress Bar (Initially hidden) -->
+            <div id="progress-container" class="hidden">
+                <div class="flex justify-between mb-1">
+                    <span class="text-sm font-medium text-blue-700">Uploading file...</span>
+                    <span id="progress-text" class="text-sm font-medium text-blue-700">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
             </div>
 
             <div>
@@ -117,4 +132,43 @@
         </form>
     </div>
 </div>
+
+<script>
+    document.body.addEventListener('htmx:xhr:progress', function(evt) {
+        const percent = Math.round((evt.detail.loaded / evt.detail.total) * 100);
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+        const submitBtn = document.querySelector('button[type=submit]');
+        
+        // Show container on start
+        progressContainer.classList.remove('hidden');
+        
+        // Disable button
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            submitBtn.innerText = 'Uploading...';
+        }
+        
+        // Update bar and text
+        progressBar.style.width = percent + '%';
+        progressText.innerText = percent + '%';
+        
+        if (percent >= 100) {
+            progressText.innerText = 'Processing on server...';
+        }
+    });
+
+    // Handle potential errors to re-enable button
+    document.body.addEventListener('htmx:error', function(evt) {
+        const submitBtn = document.querySelector('button[type=submit]');
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            submitBtn.innerText = 'Upload & Transcribe';
+        }
+        alert('Upload failed. Please check file size and your connection.');
+    });
+</script>
 {% endblock %}

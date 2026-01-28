@@ -65,6 +65,7 @@ class Transcription(models.Model):
         choices=Language.choices,
         default=Language.CZECH
     )
+    current_step = models.CharField(max_length=100, blank=True, help_text="Current processing step (e.g. Extracting audio)")
     text = models.TextField(blank=True)
     segments = models.JSONField(
         default=list,
@@ -88,8 +89,13 @@ class Transcription(models.Model):
 
     def start_processing(self):
         self.status = self.Status.PROCESSING
+        self.current_step = "Initializing..."
         self.processing_started_at = timezone.now()
-        self.save(update_fields=['status', 'processing_started_at'])
+        self.save(update_fields=['status', 'current_step', 'processing_started_at'])
+
+    def update_step(self, step_message: str):
+        self.current_step = step_message
+        self.save(update_fields=['current_step'])
 
     def complete(self, text: str, segments: list):
         self.status = self.Status.COMPLETED
@@ -142,6 +148,16 @@ class Transcription(models.Model):
         if seconds < 60:
             return f"{seconds} seconds"
         return f"{seconds // 60} min {seconds % 60} sec"
+
+    def get_estimated_completion_time(self):
+        """Calculate the wall-clock time when transcription should finish."""
+        seconds = self.get_estimated_seconds()
+        # We need both the estimate and the start time
+        if not seconds or not self.processing_started_at:
+            return None
+        
+        from datetime import timedelta
+        return self.processing_started_at + timedelta(seconds=seconds)
 
 
 class AIToolResult(models.Model):
