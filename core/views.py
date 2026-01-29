@@ -17,13 +17,61 @@ from .utils import check_whisper_configuration, is_whisper_model_available, down
 
 @login_required
 def dashboard(request):
-    """Main dashboard showing recent transcriptions."""
-    transcriptions = Transcription.objects.filter(
+    """Main dashboard with processing queue, recent items, and stats."""
+    from django.db.models import Sum
+    from django.utils import timezone
+
+    user_transcriptions = Transcription.objects.filter(
         media_file__owner=request.user
-    ).select_related('media_file')[:10]
+    ).select_related('media_file')
+
+    # Active processing (pending + processing)
+    processing = user_transcriptions.filter(
+        status__in=['pending', 'processing']
+    ).order_by('created_at')
+
+    # Recent completed/failed (last 5)
+    recent = user_transcriptions.filter(
+        status__in=['completed', 'failed', 'cancelled']
+    ).order_by('-completed_at')[:5]
+
+    # Statistics
+    now = timezone.now()
+    this_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    total_duration = user_transcriptions.aggregate(
+        total=Sum('media_file__duration_seconds')
+    )['total'] or 0
+
+    this_month = user_transcriptions.filter(created_at__gte=this_month_start)
+    this_month_duration = this_month.aggregate(
+        total=Sum('media_file__duration_seconds')
+    )['total'] or 0
+
+    stats = {
+        'total_count': user_transcriptions.count(),
+        'total_duration_minutes': total_duration // 60,
+        'this_month_count': this_month.count(),
+        'this_month_duration_minutes': this_month_duration // 60,
+    }
 
     return render(request, 'core/dashboard.html', {
-        'transcriptions': transcriptions,
+        'processing': processing,
+        'recent': recent,
+        'stats': stats,
+    })
+
+
+@login_required
+def dashboard_processing(request):
+    """HTMX endpoint for processing queue on dashboard."""
+    processing = Transcription.objects.filter(
+        media_file__owner=request.user,
+        status__in=['pending', 'processing']
+    ).select_related('media_file').order_by('created_at')
+
+    return render(request, 'core/partials/dashboard_processing.html', {
+        'processing': processing,
     })
 
 
@@ -131,18 +179,17 @@ def upload(request):
                     file_size=uploaded_file.size,
                 )
 
-            # Get audio/video duration for time estimation
-            from .tasks import get_audio_duration
-            duration = get_audio_duration(media_file.file.path)
-            if duration > 0:
-                media_file.duration_seconds = int(duration)
-                media_file.save(update_fields=['duration_seconds'])
+            # Determine Strategy
+            strategy = Transcription.Strategy.LOCAL
+            if whisper_model in [Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
+                strategy = Transcription.Strategy.CLOUD
 
             # Create Transcription
             transcription = Transcription.objects.create(
                 media_file=media_file,
                 language=language,
                 whisper_model=whisper_model,
+                processing_strategy=strategy
             )
 
             # Trigger Celery transcription task

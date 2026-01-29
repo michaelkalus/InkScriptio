@@ -5,6 +5,7 @@ app_name = 'core'
 
 urlpatterns = [
     path('', views.dashboard, name='dashboard'),
+    path('dashboard/processing/', views.dashboard_processing, name='dashboard_processing'),
     path('upload/', views.upload, name='upload'),
     path('transcriptions/', views.transcription_list, name='transcription_list'),
     path('transcriptions/<uuid:pk>/', views.transcription_detail, name='transcription_detail'),

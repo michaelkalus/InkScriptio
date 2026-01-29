@@ -177,14 +177,51 @@
             </div>
 
             <div>
+                <label class="block text-sm font-medium leading-6 text-gray-900 mb-3">
+                    Processing Strategy
+                </label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Local Option -->
+                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none ring-2 ring-blue-600 border-transparent" id="option-local">
+                        <input type="radio" name="processing_strategy" value="local_secure" class="sr-only" checked onchange="updateStrategy('local_secure')">
+                        <span class="flex flex-1">
+                            <span class="flex flex-col">
+                                <span class="block text-sm font-medium text-gray-900">🔒 Secure Local</span>
+                                <span class="mt-1 flex items-center text-sm text-gray-500">Processing happens on this server. Data never leaves your infrastructure. 100% Private.</span>
+                            </span>
+                        </span>
+                        <svg class="h-5 w-5 text-blue-600" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                        </svg>
+                    </label>
+
+                    <!-- Cloud Option -->
+                    <label class="relative flex cursor-pointer rounded-lg border border-gray-300 bg-white p-4 shadow-sm focus:outline-none hover:bg-gray-50" id="option-cloud">
+                        <input type="radio" name="processing_strategy" value="cloud_fast" class="sr-only" onchange="updateStrategy('cloud_fast')">
+                        <span class="flex flex-1">
+                            <span class="flex flex-col">
+                                <span class="block text-sm font-medium text-gray-900">☁️ Cloud Fast</span>
+                                <span class="mt-1 flex items-center text-sm text-gray-500">Fastest processing via OpenAI/Google APIs. Data is handled according to each provider's privacy policy.</span>
+                            </span>
+                        </span>
+                        <svg class="h-5 w-5 text-transparent" id="check-cloud" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                        </svg>
+                    </label>
+                </div>
+            </div>
+
+            <div>
                 <label for="id_whisper_model" class="block text-sm font-medium leading-6 text-gray-900">
                     Transcription Model
                 </label>
                 <div class="mt-2">
-                    {{ form.whisper_model }}
+                    <select name="whisper_model" id="id_whisper_model" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                        <!-- Options filled by JS -->
+                    </select>
                 </div>
-                <p class="mt-2 text-sm text-gray-500">
-                    Larger models are more accurate but take longer to process. Cloud models are faster but share data with providers.
+                <p class="mt-2 text-sm text-gray-500" id="model-help-text">
+                    Select a local Whisper model.
                 </p>
             </div>
 
@@ -210,6 +247,69 @@
 </div>
 
 <script>
+    // Model Definitions
+    const models = {
+        'local_secure': [
+            { value: 'tiny', label: 'Whisper Tiny (Fastest)' },
+            { value: 'base', label: 'Whisper Base (Fast)' },
+            { value: 'small', label: 'Whisper Small (Balanced)' },
+            { value: 'medium', label: 'Whisper Medium (Good Accuracy)' },
+            { value: 'turbo', label: 'Whisper Turbo (Best Speed/Quality)' },
+            { value: 'large-v3', label: 'Whisper Large v3 (Best Accuracy)' },
+            { value: 'nvidia-parakeet', label: 'NVIDIA Parakeet (Upcoming)' }
+        ],
+        'cloud_fast': [
+            { value: 'openai-whisper', label: 'OpenAI Whisper v3' },
+            { value: 'google-stt', label: 'Google Cloud Speech-to-Text' }
+        ]
+    };
+
+    function updateStrategy(strategy) {
+        const localCard = document.getElementById('option-local');
+        const cloudCard = document.getElementById('option-cloud');
+        const cloudCheck = document.getElementById('check-cloud');
+        const localCheck = localCard.querySelector('svg');
+        const select = document.getElementById('id_whisper_model');
+        const helpText = document.getElementById('model-help-text');
+
+        // Reset Styles
+        localCard.className = 'relative flex cursor-pointer rounded-lg border p-4 shadow-sm focus:outline-none';
+        cloudCard.className = 'relative flex cursor-pointer rounded-lg border p-4 shadow-sm focus:outline-none';
+        localCheck.classList.add('text-transparent');
+        localCheck.classList.remove('text-blue-600');
+        cloudCheck.classList.add('text-transparent');
+        cloudCheck.classList.remove('text-blue-600');
+
+        // Apply Active Style
+        if (strategy === 'local_secure') {
+            localCard.classList.add('ring-2', 'ring-blue-600', 'border-transparent', 'bg-white');
+            cloudCard.classList.add('border-gray-300', 'bg-white', 'hover:bg-gray-50');
+            localCheck.classList.remove('text-transparent');
+            localCheck.classList.add('text-blue-600');
+            helpText.innerText = 'Select a local Whisper model based on your speed/accuracy needs.';
+        } else {
+            cloudCard.classList.add('ring-2', 'ring-blue-600', 'border-transparent', 'bg-white');
+            localCard.classList.add('border-gray-300', 'bg-white', 'hover:bg-gray-50');
+            cloudCheck.classList.remove('text-transparent');
+            cloudCheck.classList.add('text-blue-600');
+            helpText.innerText = 'Select a cloud provider. Requires configured API keys.';
+        }
+
+        // Populate Select
+        select.innerHTML = '';
+        if (models[strategy]) {
+            models[strategy].forEach(model => {
+                const option = document.createElement('option');
+                option.value = model.value;
+                option.innerText = model.label;
+                // Select defaults
+                if (strategy === 'local_secure' && model.value === 'base') option.selected = true;
+                if (strategy === 'cloud_fast' && model.value === 'openai-whisper') option.selected = true;
+                select.appendChild(option);
+            });
+        }
+    }
+
     let currentTab = 'file';
 
     function switchTab(tab) {
@@ -283,6 +383,10 @@
             submitBtn.innerText = currentTab === 'url' ? 'Download & Transcribe' : 'Upload & Transcribe';
         }
         alert(currentTab === 'url' ? 'Download failed. Please check the URL.' : 'Upload failed. Please check file size and your connection.');
+    });
+    // Initialize
+    window.addEventListener('load', () => {
+        updateStrategy('local_secure');
     });
 </script>
 {% endblock %}

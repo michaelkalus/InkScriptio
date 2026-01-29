@@ -51,6 +51,10 @@ class Transcription(models.Model):
         CZECH = 'cs', 'Czech'
         ENGLISH = 'en', 'English'
 
+    class Strategy(models.TextChoices):
+        LOCAL = 'local_secure', 'Local Secure (100% Private)'
+        CLOUD = 'cloud_fast', 'Cloud Fast (API Based)'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     media_file = models.OneToOneField(
         MediaFile,
@@ -61,6 +65,11 @@ class Transcription(models.Model):
         max_length=20,
         choices=Status.choices,
         default=Status.PENDING
+    )
+    processing_strategy = models.CharField(
+        max_length=20,
+        choices=Strategy.choices,
+        default=Strategy.LOCAL
     )
     whisper_model = models.CharField(
         max_length=20,

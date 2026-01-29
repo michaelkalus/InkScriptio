@@ -21,10 +21,18 @@ class UploadForm(forms.Form):
         choices=Transcription.Language.choices,
         initial=Transcription.Language.CZECH,
         widget=forms.Select(attrs={
-            'class': 'block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500'
+            'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+        })
+    )
+    processing_strategy = forms.ChoiceField(
+        choices=Transcription.Strategy.choices,
+        initial=Transcription.Strategy.LOCAL,
+        widget=forms.RadioSelect(attrs={
+            'class': 'h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-600'
         })
     )
     whisper_model = forms.ChoiceField(
+        # We load all choices here, but frontend will filter them
         choices=Transcription.WhisperModel.choices,
         initial=Transcription.WhisperModel.BASE,
         widget=forms.Select(attrs={
@@ -34,22 +42,8 @@ class UploadForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Group choices
-        self.fields['whisper_model'].choices = [
-            ('Secure Local (100% Private)', [
-                (Transcription.WhisperModel.TINY, 'Whisper Tiny'),
-                (Transcription.WhisperModel.BASE, 'Whisper Base'),
-                (Transcription.WhisperModel.SMALL, 'Whisper Small'),
-                (Transcription.WhisperModel.MEDIUM, 'Whisper Medium'),
-                (Transcription.WhisperModel.LARGE, 'Whisper Large v3'),
-                (Transcription.WhisperModel.TURBO, 'Whisper Large v3 Turbo'),
-                (Transcription.WhisperModel.PARAKEET, 'NVIDIA Parakeet (Upcoming)'),
-            ]),
-            ('Cloud Services (Fast & Scalable)', [
-                (Transcription.WhisperModel.OPENAI, 'OpenAI Whisper API'),
-                (Transcription.WhisperModel.GOOGLE, 'Google Cloud Speech-to-Text'),
-            ]),
-        ]
+        # We don't need grouping here anymore as JS will handle visibility
+
 
     def clean(self):
         cleaned_data = super().clean()

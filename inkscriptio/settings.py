@@ -114,6 +114,15 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 
+# Celery Routing
+CELERY_TASK_ROUTES = {
+    'core.tasks.transcribe_audio': {'queue': 'celery'}, # Default queue, will be routed dynamically
+    'core.tasks.transcribe_local': {'queue': 'local_queue'},
+    'core.tasks.transcribe_cloud': {'queue': 'celery'},
+}
+# Note: You must run a worker for local_queue specifically:
+# celery -A inkscriptio worker -Q local_queue --concurrency=1
+
 # File upload limits
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
