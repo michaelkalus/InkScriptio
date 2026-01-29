@@ -1,79 +1,55 @@
 import os
-import subprocess
-import tempfile
+import json
 import logging
+import tempfile
 from pydub import AudioSegment
 
 logger = logging.getLogger(__name__)
 
-
-def convert_to_wav(input_path: str) -> str:
-    """Convert audio file to WAV format (16kHz, mono) for Google Cloud Speech."""
-    output_file = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
-    output_file.close()
-
-    cmd = [
-        "ffmpeg", "-i", input_path,
-        "-ar", "16000",  # 16kHz sample rate
-        "-ac", "1",      # Mono
-        "-c:a", "pcm_s16le",  # 16-bit PCM
-        output_file.name,
-        "-y"  # Overwrite
-    ]
-
-    try:
-        subprocess.run(cmd, check=True, capture_output=True)
-        return output_file.name
-    except subprocess.CalledProcessError as e:
-        if os.path.exists(output_file.name):
-            os.unlink(output_file.name)
-        raise Exception(f"Failed to convert audio: {e.stderr.decode()}")
-
-
-def split_audio(file_path: str, chunk_length_ms: int = 59000, output_dir: str = None) -> list:
-
+def prepare_audio_chunks(file_path: str, chunk_length_ms: int = 59000):
     """
-    Split audio file into chunks of specified length (default 59s for safety).
-    Returns list of paths to chunk files.
+    Loads audio, converts to 16kHz Mono WAV (Linear16), and splits into chunks if needed.
+    Returns a list of tuples: (start_offset_seconds, path_to_temp_wav)
     """
-    if not output_dir:
-        output_dir = os.path.dirname(file_path)
-
     try:
+        logger.info(f"[Inkscriptio] processing audio: {file_path}")
+        # Load audio using pydub (handles various formats via ffmpeg)
         audio = AudioSegment.from_file(file_path)
+        
+        # Convert to standard format for Google STT: 16kHz, Mono, 16-bit
+        audio = audio.set_frame_rate(16000).set_channels(1).set_sample_width(2)
+        
+        duration_ms = len(audio)
+        chunks = []
+        
+        logger.info(f"[Inkscriptio] Audio duration: {duration_ms}ms. Preparing chunks...")
+
+        for i in range(0, duration_ms, chunk_length_ms):
+            chunk = audio[i:i + chunk_length_ms]
+            
+            # Create temp file
+            # We use delete=False to keep it for the API call, then we must clean it up
+            temp_chunk = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+            chunk.export(temp_chunk.name, format="wav")
+            temp_chunk.close()
+            
+            start_offset_sec = i / 1000.0
+            chunks.append((start_offset_sec, temp_chunk.name))
+            
+        logger.info(f"[Inkscriptio] Created {len(chunks)} chunks.")
+        return chunks
+
     except Exception as e:
-        # Fallback for formats pydub might struggle with directly (use ffmpeg via system if needed)
-        logger.error(f"Error loading audio for splitting: {e}")
-        return [file_path] # Return original if split fails (let the API handle/fail it)
+        logger.error(f"Failed to process audio for Google STT: {e}")
+        raise
 
-    duration_ms = len(audio)
-    chunks = []
-    
-    # If file is short enough, return it directly
-    if duration_ms <= chunk_length_ms:
-        return [file_path]
 
-    filename = os.path.basename(file_path)
-    base_name, ext = os.path.splitext(filename)
-
-    for i in range(0, duration_ms, chunk_length_ms):
-        chunk = audio[i:i + chunk_length_ms]
-        chunk_name = f"{base_name}_part{i//chunk_length_ms}{ext}"
-        chunk_path = os.path.join(output_dir, chunk_name)
-        
-        # Export chunk
-        chunk.export(chunk_path, format=ext.replace('.', ''))
-        chunks.append(chunk_path)
-        
-    return chunks
-
-def transcribe_google_v2(audio_path: str, language: str):
+def transcribe_google_v2(audio_path: str, language: str, progress_callback=None):
     """
     Transcribe using Google Cloud Speech-to-Text V2 API.
-    Uses AutoDetectDecodingConfig for automatic format detection.
+    Handles long audio files by splitting them into chunks.
+    progress_callback: optional function taking (current_chunk, total_chunks)
     """
-    import json
-
     try:
         from google.cloud.speech_v2 import SpeechClient
         from google.cloud.speech_v2.types import cloud_speech
@@ -84,7 +60,7 @@ def transcribe_google_v2(audio_path: str, language: str):
     if not creds_path:
         raise Exception("GOOGLE_APPLICATION_CREDENTIALS not set in .env")
 
-    # Get project ID from credentials file
+    # Get project ID
     try:
         with open(creds_path, 'r') as f:
             creds = json.load(f)
@@ -95,106 +71,139 @@ def transcribe_google_v2(audio_path: str, language: str):
         raise Exception(f"Could not read project_id from credentials: {e}")
 
     logger.info(f"[Inkscriptio] Google STT V2: Project={project_id}, Language={language}")
-    logger.info(f"[Inkscriptio] Google STT V2: Input file={audio_path}")
 
-    # Verify file exists and has size
-    if not os.path.exists(audio_path):
-        raise Exception(f"Audio file not found: {audio_path}")
+    # Prepare chunks (convert & split)
+    chunks = prepare_audio_chunks(audio_path)
     
-    file_size = os.path.getsize(audio_path)
-    logger.info(f"[Inkscriptio] Google STT V2: Input file size={file_size} bytes")
+    full_transcript_parts = []
+    all_segments = []
     
-    if file_size == 0:
-        raise Exception("Audio file is empty (0 bytes)")
-
-    # Ensure audio is in a supported format (WAV PCM 16kHz Mono)
-    # This avoids issues with formats like M4A/AAC which might not be supported by AutoDetect
-    converted_audio_path = None
-    final_audio_path = audio_path
+    # Initialize Client once
+    client = SpeechClient()
     
-    # Always convert if it looks like m4a or if we want to be safe
-    # Actually, let's always convert to ensure 16kHz mono which improves accuracy
-    logger.info(f"[Inkscriptio] Google STT V2: Converting to standard WAV (16kHz, Mono)...")
-    try:
-        converted_audio_path = convert_to_wav(audio_path)
-        final_audio_path = converted_audio_path
-        
-        converted_size = os.path.getsize(final_audio_path)
-        logger.info(f"[Inkscriptio] Google STT V2: Converted file size={converted_size} bytes")
-        
-        if converted_size == 0:
-             raise Exception("Converted audio file is empty")
-             
-    except Exception as e:
-        logger.error(f"[Inkscriptio] Google STT V2: Conversion failed: {e}")
-        # Clean up if partial
-        if converted_audio_path and os.path.exists(converted_audio_path):
-            os.unlink(converted_audio_path)
-        raise
+    language_code = "cs-CZ" if language == "cs" else "en-US"
+    
+    # Config is constant for all chunks since we normalized them
+    config = cloud_speech.RecognitionConfig(
+        explicit_decoding_config=cloud_speech.ExplicitDecodingConfig(
+            encoding=cloud_speech.ExplicitDecodingConfig.AudioEncoding.LINEAR16,
+            sample_rate_hertz=16000,
+            audio_channel_count=1,
+        ),
+        language_codes=[language_code],
+        model="long",
+        features=cloud_speech.RecognitionFeatures(
+            enable_word_time_offsets=True,
+            enable_automatic_punctuation=True,
+        ),
+    )
+    
+    recognizer_path = f"projects/{project_id}/locations/global/recognizers/_"
 
     try:
-        # Read audio file
-        with open(final_audio_path, "rb") as f:
-            audio_content = f.read()
+        total_chunks = len(chunks)
+        for chunk_idx, (start_offset, chunk_path) in enumerate(chunks):
+            current_num = chunk_idx + 1
+            logger.info(f"[Inkscriptio] Processing chunk {current_num}/{total_chunks} (Offset: {start_offset}s)...")
+            
+            if progress_callback:
+                progress_callback(current_num, total_chunks)
 
-        logger.info(f"[Inkscriptio] Google STT V2: Audio content read. Length={len(audio_content)} bytes")
+            with open(chunk_path, "rb") as f:
+                audio_content = f.read()
 
-        # Language code mapping
-        language_code = "cs-CZ" if language == "cs" else "en-US"
+            request = cloud_speech.RecognizeRequest(
+                recognizer=recognizer_path,
+                config=config,
+                content=audio_content,
+            )
 
-        # Create client and config
-        client = SpeechClient()
+            try:
+                response = client.recognize(request=request)
+                
+                if not response.results:
+                    logger.warning(f"[Inkscriptio] Chunk {current_num}: Google returned NO results. (Silent or unrecognized?)")
+                    continue
 
-        config = cloud_speech.RecognitionConfig(
-            auto_decoding_config=cloud_speech.AutoDetectDecodingConfig(),
-            language_codes=[language_code],
-            model="long",
-            features=cloud_speech.RecognitionFeatures(
-                enable_word_time_offsets=True,
-                enable_automatic_punctuation=True,
-            ),
-        )
+                logger.info(f"[Inkscriptio] Chunk {current_num}: Received {len(response.results)} results.")
+                
+                for result in response.results:
+                    if not result.alternatives:
+                        continue
+                    alt = result.alternatives[0]
+                    
+                    # Append text to full transcript
+                    full_transcript_parts.append(alt.transcript.strip())
 
-        request = cloud_speech.RecognizeRequest(
-            recognizer=f"projects/{project_id}/locations/global/recognizers/_",
-            config=config,
-            content=audio_content,
-        )
-
-        logger.info(f"[Inkscriptio] Google STT V2: Sending request...")
-        response = client.recognize(request=request)
-
-        full_transcript = []
-        all_segments = []
-
-        for result in response.results:
-            if not result.alternatives:
-                continue
-            alt = result.alternatives[0]
-            full_transcript.append(alt.transcript)
-
-            start_time = 0.0
-            end_time = 10.0
-            if alt.words:
-                start_time = alt.words[0].start_offset.total_seconds() if hasattr(alt.words[0], 'start_offset') else 0.0
-                end_time = alt.words[-1].end_offset.total_seconds() if hasattr(alt.words[-1], 'end_offset') else 10.0
-
-            all_segments.append({
-                "start": round(start_time, 2),
-                "end": round(end_time, 2),
-                "text": alt.transcript.strip()
-            })
-
-        if not full_transcript:
-            # It's possible to get no results if audio is silent
-            logger.warning(f"[Inkscriptio] Google STT V2: Warning - No transcription returned.")
-            return "", []
-
-        logger.info(f"[Inkscriptio] Google STT V2: Success! Got {len(all_segments)} segments")
-        return " ".join(full_transcript), all_segments
+                    # Granular segmentation based on words
+                    if alt.words:
+                        current_segment_words = []
+                        segment_start = None
+                        
+                        max_words_per_segment = 12
+                        max_gap_seconds = 1.0
+                        
+                        for i, word_info in enumerate(alt.words):
+                            w_start = word_info.start_offset.total_seconds() if hasattr(word_info, 'start_offset') else 0.0
+                            w_end = word_info.end_offset.total_seconds() if hasattr(word_info, 'end_offset') else 0.0
+                            
+                            if segment_start is None:
+                                segment_start = w_start
+                            
+                            current_segment_words.append(word_info.word)
+                            
+                            # Determine if we should close this segment
+                            should_close = False
+                            
+                            # 1. Word count limit
+                            if len(current_segment_words) >= max_words_per_segment:
+                                should_close = True
+                            
+                            # 2. Significant gap to next word
+                            if i < len(alt.words) - 1:
+                                next_start = alt.words[i+1].start_offset.total_seconds() if hasattr(alt.words[i+1], 'start_offset') else w_end
+                                if (next_start - w_end) > max_gap_seconds:
+                                    should_close = True
+                            
+                            # 3. Last word in alternative
+                            if i == len(alt.words) - 1:
+                                should_close = True
+                                
+                            if should_close:
+                                all_segments.append({
+                                    "start": round(start_offset + segment_start, 2),
+                                    "end": round(start_offset + w_end, 2),
+                                    "text": " ".join(current_segment_words).strip()
+                                })
+                                # Reset for next segment
+                                current_segment_words = []
+                                segment_start = None
+                    else:
+                        # Fallback if no word timing (unlikely) - take the whole alternative
+                        all_segments.append({
+                            "start": round(start_offset, 2),
+                            "end": round(start_offset + 10.0, 2),
+                            "text": alt.transcript.strip()
+                        })
+                    
+            except Exception as e:
+                logger.error(f"[Inkscriptio] CRITICAL: Error processing chunk {current_num} (Offset {start_offset}s): {str(e)}")
+                # We continue to next chunk to try to salvage at least partial transcript
 
     finally:
-        # Clean up temp file
-        if converted_audio_path and os.path.exists(converted_audio_path):
-            logger.info(f"[Inkscriptio] Google STT V2: Cleaning up temp file {converted_audio_path}")
-            os.unlink(converted_audio_path)
+        # Cleanup temp files
+        for _, chunk_path in chunks:
+            if os.path.exists(chunk_path):
+                try:
+                    os.unlink(chunk_path)
+                except Exception as e:
+                    logger.warning(f"Failed to delete temp chunk {chunk_path}: {e}")
+
+    full_text = " ".join(full_transcript_parts)
+    
+    if not full_text and not all_segments:
+        logger.warning("[Inkscriptio] Google STT V2: No transcription returned.")
+        return "", []
+
+    logger.info(f"[Inkscriptio] Google STT V2: Success! Total segments: {len(all_segments)}")
+    return full_text, all_segments

@@ -220,7 +220,15 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             elif model_choice in ['google-stt', Transcription.WhisperModel.GOOGLE]:
                 transcription.update_step("Processing with Google Cloud STT...")
                 from core.cloud_utils import transcribe_google_v2
-                full_text, segments_list = transcribe_google_v2(audio_path, transcription.language)
+                
+                def google_progress(current, total):
+                    transcription.update_step(f"Google Cloud: Transcribing part {current} of {total}...")
+                
+                full_text, segments_list = transcribe_google_v2(
+                    audio_path, 
+                    transcription.language,
+                    progress_callback=google_progress
+                )
             else:
                 raise Exception(f"Model {model_choice} not supported in Cloud strategy")
 
