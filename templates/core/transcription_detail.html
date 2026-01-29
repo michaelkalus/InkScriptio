@@ -60,7 +60,7 @@
 <!-- Metadata -->
 <div class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
-        <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-3">
+        <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-4">
             <div>
                 <dt class="text-sm font-medium text-gray-500">Model</dt>
                 <dd class="mt-1 text-sm text-gray-900">{{ transcription.get_whisper_model_display }}</dd>
@@ -68,6 +68,26 @@
             <div>
                 <dt class="text-sm font-medium text-gray-500">Language</dt>
                 <dd class="mt-1 text-sm text-gray-900">{{ transcription.get_language_display }}</dd>
+            </div>
+            <div>
+                <dt class="text-sm font-medium text-gray-500">Strategy</dt>
+                <dd class="mt-1 text-sm text-gray-900">
+                    {% if transcription.processing_strategy == 'cloud' %}
+                    <span class="inline-flex items-center">
+                        <svg class="w-4 h-4 mr-1 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                        </svg>
+                        Cloud
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center">
+                        <svg class="w-4 h-4 mr-1 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        Local
+                    </span>
+                    {% endif %}
+                </dd>
             </div>
             <div>
                 <dt class="text-sm font-medium text-gray-500">Created</dt>
@@ -98,69 +118,185 @@
     </div>
 </div>
 
-<!-- Segments with Timestamps -->
-{% if transcription.segments %}
-<div class="bg-white shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-5 sm:p-6">
+<!-- Tabs Navigation -->
+<div class="bg-white shadow sm:rounded-lg">
+    <div class="border-b border-gray-200">
+        <nav class="-mb-px flex" aria-label="Tabs">
+            <button onclick="switchTab('segments')"
+                    id="tab-segments"
+                    class="tab-button w-1/3 border-b-2 border-blue-500 py-4 px-1 text-center text-sm font-medium text-blue-600">
+                <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                </svg>
+                Segments
+                {% if transcription.segments %}
+                <span class="ml-1 text-xs text-gray-500">({{ transcription.segments|length }})</span>
+                {% endif %}
+            </button>
+            <button onclick="switchTab('fulltext')"
+                    id="tab-fulltext"
+                    class="tab-button w-1/3 border-b-2 border-transparent py-4 px-1 text-center text-sm font-medium text-gray-500 hover:border-gray-300 hover:text-gray-700">
+                <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                Full Text
+            </button>
+            <button onclick="switchTab('summary')"
+                    id="tab-summary"
+                    class="tab-button w-1/3 border-b-2 border-transparent py-4 px-1 text-center text-sm font-medium text-gray-500 hover:border-gray-300 hover:text-gray-700">
+                <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                Summary
+                {% comment %}TODO: Add badge when summary exists{% endcomment %}
+            </button>
+        </nav>
+    </div>
+
+    <!-- Tab: Segments -->
+    <div id="panel-segments" class="tab-panel px-4 py-5 sm:p-6">
+        {% if transcription.segments %}
         <div class="md:flex md:items-center md:justify-between mb-4">
-            <div>
-                <h3 class="text-lg font-medium text-gray-900">Segments</h3>
-                <p class="text-sm text-gray-500">Click on a segment to jump to that time</p>
-            </div>
+            <p class="text-sm text-gray-500">Click on a segment to jump to that time</p>
             <div class="mt-4 md:mt-0 relative">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <svg class="h-4 w-4 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
                     </svg>
                 </div>
-                <input type="text" 
-                       id="segment-search" 
+                <input type="text"
+                       id="segment-search"
                        onkeyup="filterSegments()"
                        placeholder="Search segments..."
                        class="block w-full rounded-md border-0 py-1.5 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6">
             </div>
         </div>
-        <div id="segments-wrapper" class="relative max-h-96 overflow-hidden transition-all duration-300">
+        <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
             {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
-            <div id="segments-gradient" class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
         </div>
-        <button onclick="toggleSection('segments-wrapper', 'segments-gradient', this)"
-                class="mt-4 inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-500">
-            <span>Show more</span>
-            <svg class="ml-1 w-4 h-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-            </svg>
-        </button>
+        {% else %}
+        <p class="text-gray-500 text-center py-8">No segments available.</p>
+        {% endif %}
     </div>
-</div>
-{% endif %}
 
-<!-- Full Transcription Text -->
-<div class="bg-white shadow sm:rounded-lg">
-    <div class="px-4 py-5 sm:p-6">
-        <div class="flex items-center justify-between mb-4">
-            <h3 class="text-lg font-medium text-gray-900">Full Transcription</h3>
+    <!-- Tab: Full Transcription -->
+    <div id="panel-fulltext" class="tab-panel hidden px-4 py-5 sm:p-6">
+        <div class="flex items-center justify-end mb-4">
             <button onclick="copyToClipboard()"
                     class="inline-flex items-center text-sm text-gray-500 hover:text-gray-700">
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
-                Copy
+                Copy to clipboard
             </button>
         </div>
-        <div id="text-wrapper" class="relative max-h-96 overflow-hidden transition-all duration-300">
-            <div class="prose max-w-none">
-                <p id="transcription-text" class="whitespace-pre-wrap text-gray-700">{{ transcription.text }}</p>
-            </div>
-            <div id="text-gradient" class="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
+        <div class="prose max-w-none max-h-[32rem] overflow-y-auto">
+            <p id="transcription-text" class="whitespace-pre-wrap text-gray-700">{{ transcription.text }}</p>
         </div>
-        <button onclick="toggleSection('text-wrapper', 'text-gradient', this)"
-                class="mt-4 inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-500">
-            <span>Show more</span>
-            <svg class="ml-1 w-4 h-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-            </svg>
-        </button>
+    </div>
+
+    <!-- Tab: Summary -->
+    <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
+        <div id="summary-content">
+            {% if transcription.ai_results.exists %}
+                {% with summary=transcription.ai_results.first %}
+                <div class="prose max-w-none">
+                    <p class="whitespace-pre-wrap text-gray-700">{{ summary.result.text }}</p>
+                </div>
+                <p class="mt-4 text-xs text-gray-400">
+                    Generated {{ summary.created_at|date:"d.m.Y H:i" }} using {{ summary.llm_provider }}
+                </p>
+                {% endwith %}
+            {% else %}
+            <!-- Empty state - Generate Summary -->
+            <div class="text-center py-8">
+                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+                <h3 class="mt-4 text-sm font-semibold text-gray-900">No summary yet</h3>
+                <p class="mt-2 text-sm text-gray-500">Generate an AI summary of this transcription.</p>
+
+                <!-- Summary Options -->
+                <div class="mt-6 max-w-md mx-auto">
+                    <div class="space-y-4">
+                        <!-- Provider Selection -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 text-left mb-2">Provider</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none hover:border-blue-500 transition-colors">
+                                    <input type="radio" name="summary_provider" value="local" class="sr-only" checked>
+                                    <span class="flex flex-1">
+                                        <span class="flex flex-col">
+                                            <span class="flex items-center text-sm font-medium text-gray-900">
+                                                <svg class="w-5 h-5 mr-2 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                                </svg>
+                                                Local
+                                            </span>
+                                            <span class="mt-1 text-xs text-gray-500">Ollama / LM Studio</span>
+                                        </span>
+                                    </span>
+                                    <svg class="h-5 w-5 text-blue-600 hidden provider-check" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                                    </svg>
+                                </label>
+                                <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none hover:border-blue-500 transition-colors">
+                                    <input type="radio" name="summary_provider" value="cloud" class="sr-only">
+                                    <span class="flex flex-1">
+                                        <span class="flex flex-col">
+                                            <span class="flex items-center text-sm font-medium text-gray-900">
+                                                <svg class="w-5 h-5 mr-2 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                                                </svg>
+                                                Cloud
+                                            </span>
+                                            <span class="mt-1 text-xs text-gray-500">OpenAI / Anthropic</span>
+                                        </span>
+                                    </span>
+                                    <svg class="h-5 w-5 text-blue-600 hidden provider-check" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                                    </svg>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Model Selection (changes based on provider) -->
+                        <div id="model-selection">
+                            <label class="block text-sm font-medium text-gray-700 text-left mb-2">Model</label>
+                            <select id="summary-model" class="block w-full rounded-md border-0 py-2 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-blue-600 sm:text-sm sm:leading-6">
+                                <optgroup label="Local" id="local-models">
+                                    <option value="llama3.2">Llama 3.2 (8B)</option>
+                                    <option value="mistral">Mistral (7B)</option>
+                                    <option value="qwen2.5">Qwen 2.5 (7B)</option>
+                                </optgroup>
+                                <optgroup label="Cloud" id="cloud-models" class="hidden">
+                                    <option value="gpt-4o-mini">GPT-4o Mini</option>
+                                    <option value="gpt-4o">GPT-4o</option>
+                                    <option value="claude-3-haiku">Claude 3 Haiku</option>
+                                    <option value="claude-3-sonnet">Claude 3.5 Sonnet</option>
+                                </optgroup>
+                            </select>
+                        </div>
+
+                        <!-- Generate Button -->
+                        <button type="button"
+                                id="generate-summary-btn"
+                                onclick="generateSummary()"
+                                class="w-full inline-flex justify-center items-center rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                            </svg>
+                            Generate Summary
+                        </button>
+
+                        <p class="text-xs text-gray-400">
+                            Summary generation is not yet implemented. Coming in Phase 4.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
     </div>
 </div>
 
@@ -219,6 +355,75 @@
 {% endif %}
 
 <script>
+// Tab switching
+function switchTab(tabName) {
+    // Hide all panels
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.add('hidden');
+    });
+
+    // Show selected panel
+    document.getElementById('panel-' + tabName).classList.remove('hidden');
+
+    // Update tab buttons
+    document.querySelectorAll('.tab-button').forEach(btn => {
+        btn.classList.remove('border-blue-500', 'text-blue-600');
+        btn.classList.add('border-transparent', 'text-gray-500');
+    });
+
+    const activeTab = document.getElementById('tab-' + tabName);
+    activeTab.classList.remove('border-transparent', 'text-gray-500');
+    activeTab.classList.add('border-blue-500', 'text-blue-600');
+}
+
+// Provider selection for summary (only if summary UI exists)
+const providerRadios = document.querySelectorAll('input[name="summary_provider"]');
+if (providerRadios.length > 0) {
+    providerRadios.forEach(radio => {
+        radio.addEventListener('change', function() {
+            const localModels = document.getElementById('local-models');
+            const cloudModels = document.getElementById('cloud-models');
+            const select = document.getElementById('summary-model');
+
+            // Update checkmarks
+            document.querySelectorAll('.provider-check').forEach(check => check.classList.add('hidden'));
+            this.closest('label').querySelector('.provider-check').classList.remove('hidden');
+
+            // Update border
+            document.querySelectorAll('input[name="summary_provider"]').forEach(r => {
+                r.closest('label').classList.remove('border-blue-500', 'ring-2', 'ring-blue-500');
+            });
+            this.closest('label').classList.add('border-blue-500', 'ring-2', 'ring-blue-500');
+
+            // Show/hide model options
+            if (this.value === 'local') {
+                localModels.classList.remove('hidden');
+                cloudModels.classList.add('hidden');
+                select.value = 'llama3.2';
+            } else {
+                localModels.classList.add('hidden');
+                cloudModels.classList.remove('hidden');
+                select.value = 'gpt-4o-mini';
+            }
+        });
+    });
+
+    // Initialize provider selection UI
+    const checkedProvider = document.querySelector('input[name="summary_provider"]:checked');
+    if (checkedProvider) {
+        checkedProvider.dispatchEvent(new Event('change'));
+    }
+}
+
+// Generate summary (placeholder)
+function generateSummary() {
+    const provider = document.querySelector('input[name="summary_provider"]:checked').value;
+    const model = document.getElementById('summary-model').value;
+
+    alert(`Summary generation coming soon!\n\nProvider: ${provider}\nModel: ${model}\n\nThis will be implemented in Phase 4.`);
+}
+
+// Media player and segments
 const player = document.getElementById('media-player');
 let currentSegment = null;
 
@@ -229,80 +434,30 @@ function seekToTime(seconds) {
     }
 }
 
-function toggleSection(wrapperId, gradientId, button) {
-    const wrapper = document.getElementById(wrapperId);
-    const gradient = document.getElementById(gradientId);
-    const isExpanded = wrapper.style.maxHeight === 'none';
-    const span = button.querySelector('span');
-    const svg = button.querySelector('svg');
-
-    if (isExpanded) {
-        wrapper.style.maxHeight = '24rem'; // 96 units
-        gradient.classList.remove('hidden');
-        span.innerText = 'Show more';
-        svg.style.transform = 'rotate(0deg)';
-    } else {
-        wrapper.style.maxHeight = 'none';
-        gradient.classList.add('hidden');
-        span.innerText = 'Show less';
-        svg.style.transform = 'rotate(180deg)';
-    }
-}
-
 function filterSegments() {
     const query = document.getElementById('segment-search').value.toLowerCase();
     const segments = document.querySelectorAll('.segment');
-    let visibleCount = 0;
 
     segments.forEach(segment => {
         const text = segment.querySelector('p').innerText.toLowerCase();
         if (text.includes(query)) {
             segment.classList.remove('hidden');
-            visibleCount++;
         } else {
             segment.classList.add('hidden');
         }
     });
-
-    // Update the "Show more" button visibility
-    const wrapper = document.getElementById('segments-wrapper');
-    const gradient = document.getElementById('segments-gradient');
-    const button = wrapper.nextElementSibling;
-    
-    if (query.length > 0) {
-        wrapper.style.maxHeight = 'none';
-        if (gradient) gradient.classList.add('hidden');
-        if (button && button.tagName === 'BUTTON') button.classList.add('hidden');
-    } else {
-        checkContentHeight(); // Reset to default state
-    }
 }
-
-function checkContentHeight() {
-    ['segments-wrapper', 'text-wrapper'].forEach(id => {
-        const wrapper = document.getElementById(id);
-        if (wrapper) {
-            const gradient = document.getElementById(id.replace('wrapper', 'gradient'));
-            const button = wrapper.nextElementSibling;
-            
-            // If content is shorter than 24rem (384px), hide the toggle UI
-            if (wrapper.scrollHeight <= 384) {
-                if (gradient) gradient.classList.add('hidden');
-                if (button && button.tagName === 'BUTTON') button.classList.add('hidden');
-                wrapper.style.maxHeight = 'none';
-            }
-        }
-    });
-}
-
-// Check on load
-window.addEventListener('load', checkContentHeight);
 
 function copyToClipboard() {
     const text = document.getElementById('transcription-text');
     if (text) {
         navigator.clipboard.writeText(text.textContent).then(() => {
-            alert('Transcription copied to clipboard!');
+            // Show toast notification
+            const toast = document.createElement('div');
+            toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+            toast.textContent = 'Copied to clipboard!';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2000);
         });
     }
 }
