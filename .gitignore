@@ -9,6 +9,7 @@ ENV/
 
 # Django
 *.log
+logs/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -39,3 +40,6 @@ docs/
 # Celery
 celerybeat-schedule
 celerybeat.pid
+
+# API files
+google_creds.json

@@ -54,6 +54,7 @@
 <div class="bg-white shadow sm:rounded-lg">
     <div class="px-4 py-5 sm:p-6">
         <form id="upload-form"
+              method="POST"
               hx-post="{% url 'core:upload' %}"
               hx-encoding="multipart/form-data"
               hx-trigger="submit"
@@ -259,8 +260,8 @@
             { value: 'nvidia-parakeet', label: 'NVIDIA Parakeet (Upcoming)' }
         ],
         'cloud_fast': [
-            { value: 'openai-whisper', label: 'OpenAI Whisper v3' },
-            { value: 'google-stt', label: 'Google Cloud Speech-to-Text' }
+            { value: 'google-stt', label: 'Google Cloud Speech-to-Text' },
+            { value: 'openai-whisper', label: 'OpenAI Whisper v3 (Upcoming)' }
         ]
     };
 
@@ -304,7 +305,7 @@
                 option.innerText = model.label;
                 // Select defaults
                 if (strategy === 'local_secure' && model.value === 'base') option.selected = true;
-                if (strategy === 'cloud_fast' && model.value === 'openai-whisper') option.selected = true;
+                if (strategy === 'cloud_fast' && model.value === 'google-stt') option.selected = true;
                 select.appendChild(option);
             });
         }
@@ -331,7 +332,11 @@
             urlTab.classList.remove('border-blue-500', 'text-blue-600');
             urlTab.classList.add('border-transparent', 'text-gray-500');
             // Clear URL input when switching to file
-            if (urlInput) urlInput.value = '';
+            if (urlInput) {
+                urlInput.value = '';
+                urlInput.removeAttribute('required');
+            }
+            if (fileInput) fileInput.setAttribute('required', 'required');
             if (submitBtn) submitBtn.innerText = 'Upload & Transcribe';
             if (progressLabel) progressLabel.innerText = 'Uploading file...';
         } else {
@@ -342,7 +347,11 @@
             fileTab.classList.remove('border-blue-500', 'text-blue-600');
             fileTab.classList.add('border-transparent', 'text-gray-500');
             // Clear file input when switching to URL
-            if (fileInput) fileInput.value = '';
+            if (fileInput) {
+                fileInput.value = '';
+                fileInput.removeAttribute('required');
+            }
+            if (urlInput) urlInput.setAttribute('required', 'required');
             if (submitBtn) submitBtn.innerText = 'Download & Transcribe';
             if (progressLabel) progressLabel.innerText = 'Downloading file...';
         }

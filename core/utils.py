@@ -13,6 +13,54 @@ from django.core.files.base import ContentFile
 import requests
 
 logger = logging.getLogger(__name__)
+security_logger = logging.getLogger('django.security')
+
+
+def log_security_event(event_type: str, message: str, request=None, level='WARNING', extra=None):
+    """
+    Log a security-related event.
+
+    Args:
+        event_type: Type of event (e.g., 'LOGIN_FAILED', 'UPLOAD_BLOCKED', 'RATE_LIMITED')
+        message: Human-readable message
+        request: Django request object (optional, for IP/user info)
+        level: Log level ('INFO', 'WARNING', 'ERROR')
+        extra: Additional context dict
+    """
+    log_data = {
+        'event_type': event_type,
+        'message': message,
+    }
+
+    if request:
+        log_data['ip'] = get_client_ip(request)
+        log_data['user'] = str(request.user) if request.user.is_authenticated else 'anonymous'
+        log_data['path'] = request.path
+        log_data['method'] = request.method
+
+    if extra:
+        log_data.update(extra)
+
+    log_message = f"[{event_type}] {message} | {log_data}"
+
+    if level == 'INFO':
+        security_logger.info(log_message)
+    elif level == 'WARNING':
+        security_logger.warning(log_message)
+    elif level == 'ERROR':
+        security_logger.error(log_message)
+    else:
+        security_logger.warning(log_message)
+
+
+def get_client_ip(request) -> str:
+    """Get client IP address from request, handling proxies."""
+    x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+    if x_forwarded_for:
+        ip = x_forwarded_for.split(',')[0].strip()
+    else:
+        ip = request.META.get('REMOTE_ADDR', 'unknown')
+    return ip
 
 
 # SharePoint/OneDrive URL patterns

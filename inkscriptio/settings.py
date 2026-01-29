@@ -16,6 +16,14 @@ DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
+# CSRF trusted origins (for ngrok, external domains)
+# Format: https://domain.com (with protocol!)
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in
+    os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
 # Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -35,6 +43,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.HtmxLoginMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -116,9 +125,9 @@ CELERY_RESULT_SERIALIZER = 'json'
 
 # Celery Routing
 CELERY_TASK_ROUTES = {
-    'core.tasks.transcribe_audio': {'queue': 'celery'}, # Default queue, will be routed dynamically
-    'core.tasks.transcribe_local': {'queue': 'local_queue'},
-    'core.tasks.transcribe_cloud': {'queue': 'celery'},
+    'core.tasks.transcribe_audio': {'queue': 'celery'},
+    'core.tasks.transcribe_local_task': {'queue': 'local_queue'},
+    'core.tasks.transcribe_cloud_task': {'queue': 'celery'},
 }
 # Note: You must run a worker for local_queue specifically:
 # celery -A inkscriptio worker -Q local_queue --concurrency=1
@@ -138,3 +147,163 @@ AZURE_AD_CLIENT_ID = os.getenv('AZURE_AD_CLIENT_ID', '')
 AZURE_AD_CLIENT_SECRET = os.getenv('AZURE_AD_CLIENT_SECRET', '')
 AZURE_AD_TENANT_ID = os.getenv('AZURE_AD_TENANT_ID', 'common')  # 'common' for multi-tenant
 AZURE_AD_REDIRECT_URI = os.getenv('AZURE_AD_REDIRECT_URI', 'http://127.0.0.1:8000/accounts/microsoft/callback/')
+
+# =============================================================================
+# SECURITY SETTINGS (Production)
+# =============================================================================
+# These settings are applied only when DEBUG=False
+
+if not DEBUG:
+    # HTTPS/TLS - redirect all HTTP to HTTPS
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+    # HSTS - tell browsers to only use HTTPS
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+    # Session cookie security
+    SESSION_COOKIE_SECURE = True  # Only send over HTTPS
+    SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access
+    SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
+
+    # CSRF cookie security
+    CSRF_COOKIE_SECURE = True
+    CSRF_COOKIE_HTTPONLY = True
+    CSRF_COOKIE_SAMESITE = 'Lax'
+
+    # Additional security headers
+    SECURE_CONTENT_TYPE_NOSNIFF = True  # Prevent MIME type sniffing
+    SECURE_BROWSER_XSS_FILTER = True  # Enable XSS filter
+    X_FRAME_OPTIONS = 'DENY'  # Prevent clickjacking
+
+# Rate limiting configuration (django-ratelimit)
+# Rates: 'X/s' (per second), 'X/m' (per minute), 'X/h' (per hour), 'X/d' (per day)
+RATELIMIT_ENABLE = True
+RATELIMIT_USE_CACHE = 'default'
+RATELIMIT_VIEW_RATE = '100/m'  # Default rate for views
+RATELIMIT_UPLOAD_RATE = '10/h'  # Upload limit per user
+RATELIMIT_LOGIN_RATE = '5/m'  # Login attempts limit
+
+# Cache configuration for rate limiting
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+    }
+}
+# For production with Redis (uncomment):
+# CACHES = {
+#     'default': {
+#         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+#         'LOCATION': os.getenv('REDIS_URL', 'redis://localhost:6379/1'),
+#     }
+# }
+
+# =============================================================================
+# ADMIN CONFIGURATION
+# =============================================================================
+# Custom admin URL path (security through obscurity - not primary defense)
+ADMIN_URL = os.getenv('ADMIN_URL', 'admin/')
+
+# =============================================================================
+# LOGGING CONFIGURATION
+# =============================================================================
+LOG_DIR = BASE_DIR / 'logs'
+LOG_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {asctime} {name} {message}',
+            'style': '{',
+        },
+        'security': {
+            'format': '{levelname} {asctime} {name} {message} [ip:{ip}] [user:{user}]',
+            'style': '{',
+        },
+    },
+    'filters': {
+        'require_debug_false': {
+            '()': 'django.utils.log.RequireDebugFalse',
+        },
+        'require_debug_true': {
+            '()': 'django.utils.log.RequireDebugTrue',
+        },
+    },
+    'handlers': {
+        'console': {
+            'level': 'DEBUG' if DEBUG else 'INFO',
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+        'file': {
+            'level': 'INFO',
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'inkscriptio.log',
+            'maxBytes': 10 * 1024 * 1024,  # 10 MB
+            'backupCount': 5,
+            'formatter': 'verbose',
+        },
+        'security_file': {
+            'level': 'WARNING',
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'security.log',
+            'maxBytes': 10 * 1024 * 1024,  # 10 MB
+            'backupCount': 10,
+            'formatter': 'verbose',
+        },
+        'error_file': {
+            'level': 'ERROR',
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'errors.log',
+            'maxBytes': 10 * 1024 * 1024,  # 10 MB
+            'backupCount': 5,
+            'formatter': 'verbose',
+        },
+        'mail_admins': {
+            'level': 'ERROR',
+            'filters': ['require_debug_false'],
+            'class': 'django.utils.log.AdminEmailHandler',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': True,
+        },
+        'django.security': {
+            'handlers': ['console', 'security_file'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console', 'error_file', 'mail_admins'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        'core': {
+            'handlers': ['console', 'file'],
+            'level': 'DEBUG' if DEBUG else 'INFO',
+            'propagate': False,
+        },
+        'accounts': {
+            'handlers': ['console', 'file', 'security_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'celery': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

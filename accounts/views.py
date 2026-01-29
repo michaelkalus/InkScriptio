@@ -1,15 +1,54 @@
 import secrets
-from django.shortcuts import redirect
-from django.contrib.auth import logout as auth_logout
+import logging
+from django.shortcuts import redirect, render
+from django.contrib.auth import logout as auth_logout, authenticate, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponseBadRequest
+from django.conf import settings
+from django_ratelimit.decorators import ratelimit
 
 from core.sharepoint import (
     is_azure_ad_configured,
     get_authorization_url,
     exchange_code_for_token,
 )
+from core.utils import log_security_event, get_client_ip
+
+logger = logging.getLogger(__name__)
+
+
+@ratelimit(key='ip', rate=getattr(settings, 'RATELIMIT_LOGIN_RATE', '5/m'), method='POST', block=True)
+def login(request):
+    """Custom login view with rate limiting."""
+    if request.user.is_authenticated:
+        return redirect(settings.LOGIN_REDIRECT_URL)
+
+    if request.method == 'POST':
+        username = request.POST.get('username')
+        password = request.POST.get('password')
+        user = authenticate(request, username=username, password=password)
+
+        if user is not None:
+            auth_login(request, user)
+            log_security_event(
+                'LOGIN_SUCCESS',
+                f'User "{username}" logged in successfully',
+                request,
+                level='INFO'
+            )
+            next_url = request.GET.get('next', settings.LOGIN_REDIRECT_URL)
+            return redirect(next_url)
+        else:
+            log_security_event(
+                'LOGIN_FAILED',
+                f'Failed login attempt for username "{username}"',
+                request,
+                level='WARNING'
+            )
+            messages.error(request, 'Invalid username or password.')
+
+    return render(request, 'accounts/login.html')
 
 
 def logout(request):
@@ -20,6 +59,7 @@ def logout(request):
     return redirect('accounts:login')
 
 
+@ratelimit(key='user', rate='10/h', method='GET', block=True)
 @login_required
 def microsoft_login(request):
     """
@@ -43,6 +83,7 @@ def microsoft_login(request):
     return redirect(auth_url)
 
 
+@ratelimit(key='user', rate='10/h', method='GET', block=True)
 @login_required
 def microsoft_callback(request):
     """

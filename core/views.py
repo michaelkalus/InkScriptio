@@ -1,4 +1,5 @@
 import magic
+import logging
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -7,12 +8,26 @@ from django.views.decorators.http import require_POST
 from django.db.models import Q
 import json
 from django.conf import settings
+from django_ratelimit.decorators import ratelimit
+from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription
 from .forms import UploadForm
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url
+from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+
+logger = logging.getLogger(__name__)
+
+
+def ratelimit_error_view(request, exception):
+    """Custom error view for rate limited requests."""
+    if request.headers.get('HX-Request'):
+        return render(request, 'core/partials/upload_error.html', {
+            'error_message': 'Too many requests. Please wait a moment and try again.',
+        }, status=429)
+    messages.error(request, 'Too many requests. Please wait a moment and try again.')
+    return redirect('core:dashboard')
 
 
 @login_required
@@ -97,6 +112,7 @@ def render_upload_error(request, error_message, form=None, whisper_status=None, 
     return render(request, 'core/upload.html', context)
 
 
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
 @login_required
 def upload(request):
     """Handle file upload or URL download."""
@@ -166,6 +182,13 @@ def upload(request):
 
                 validation = validate_content_is_media(file_content)
                 if not validation['valid']:
+                    log_security_event(
+                        'UPLOAD_BLOCKED',
+                        f"Invalid file type upload attempt: {validation.get('mime_type', 'unknown')}",
+                        request,
+                        level='WARNING',
+                        extra={'filename': uploaded_file.name}
+                    )
                     return render_upload_error(request, validation['error'], form, whisper_status)
 
                 mime_type = validation['mime_type']
@@ -179,10 +202,12 @@ def upload(request):
                     file_size=uploaded_file.size,
                 )
 
-            # Determine Strategy
-            strategy = Transcription.Strategy.LOCAL
-            if whisper_model in [Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
-                strategy = Transcription.Strategy.CLOUD
+            # Determine Strategy (prefer form value, fallback to model-based)
+            strategy = form.cleaned_data.get('processing_strategy')
+            if not strategy:
+                strategy = Transcription.Strategy.LOCAL
+                if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
+                    strategy = Transcription.Strategy.CLOUD
 
             # Create Transcription
             transcription = Transcription.objects.create(
@@ -201,6 +226,12 @@ def upload(request):
             source = 'downloaded from URL' if url else 'uploaded'
             messages.success(request, f'File {source}! Transcription started.')
 
+            # Log successful upload
+            logger.info(
+                f"Transcription started: {media_file.original_filename} "
+                f"(user={request.user}, model={whisper_model}, strategy={strategy})"
+            )
+
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
                 response = HttpResponse()
@@ -208,6 +239,10 @@ def upload(request):
                 return response
 
             return redirect('core:transcription_detail', pk=transcription.id)
+        else:
+            # Form is invalid (e.g., missing file and URL)
+            error_msg = form.non_field_errors()[0] if form.non_field_errors() else "Invalid form submission. Please check your inputs."
+            return render_upload_error(request, error_msg, form, whisper_status)
     else:
         form = UploadForm()
 
@@ -219,7 +254,9 @@ def upload(request):
 
 @login_required
 def transcription_list(request):
-    """List all transcriptions for the current user."""
+    """List all transcriptions for the current user with pagination."""
+    from django.core.paginator import Paginator
+
     transcriptions = Transcription.objects.filter(
         media_file__owner=request.user
     ).select_related('media_file')
@@ -229,7 +266,7 @@ def transcription_list(request):
     if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
         transcriptions = transcriptions.filter(status=status)
 
-    # Search by filename or transcription text
+    # Search by filename or transcription text (searches ALL records before pagination)
     search = request.GET.get('search')
     if search:
         transcriptions = transcriptions.filter(
@@ -242,8 +279,15 @@ def transcription_list(request):
     if sort in ['created_at', '-created_at']:
         transcriptions = transcriptions.order_by(sort)
 
+    # Pagination (20 items per page)
+    paginator = Paginator(transcriptions, 20)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
     return render(request, 'core/transcription_list.html', {
-        'transcriptions': transcriptions,
+        'transcriptions': page_obj,
+        'page_obj': page_obj,
+        'total_count': paginator.count,
     })
 
 
@@ -272,8 +316,13 @@ def transcription_delete(request, pk):
 
     if request.method == 'POST':
         filename = transcription.media_file.original_filename
+        transcription_id = str(transcription.id)
         transcription.media_file.file.delete()  # Delete the file
         transcription.media_file.delete()  # This also deletes transcription (CASCADE)
+
+        logger.info(
+            f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
+        )
         messages.success(request, f'Deleted: {filename}')
         return redirect('core:transcription_list')
 
@@ -282,6 +331,7 @@ def transcription_delete(request, pk):
     })
 
 
+@ratelimit(key='user', rate='60/m', method='GET', block=True)
 @login_required
 def transcription_status(request, pk):
     """Return transcription status (for HTMX polling)."""
@@ -320,6 +370,7 @@ def transcription_edit(request, pk):
     })
 
 
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
 @login_required
 @require_POST
 def transcription_save(request, pk):
@@ -366,6 +417,7 @@ def transcription_save(request, pk):
     return HttpResponse('No changes made.', status=400)
 
 
+@ratelimit(key='user', rate='10/m', method='POST', block=True)
 @login_required
 @require_POST
 def transcription_cancel(request, pk):

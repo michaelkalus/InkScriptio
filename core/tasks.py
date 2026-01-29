@@ -197,7 +197,7 @@ def transcribe_cloud_task(self, transcription_id: str):
             raise e
 
 
-@shared_task(bind=True)
+@shared_task(bind=True, queue='celery')
 def transcribe_audio(self, transcription_id: str):
     """
     Router task. Decides whether to send to local or cloud queue.
@@ -208,10 +208,10 @@ def transcribe_audio(self, transcription_id: str):
         
         # Routing logic
         if t.processing_strategy == Transcription.Strategy.CLOUD:
-            print(f"[Inkscriptio] Routing {t.id} to CLOUD queue")
+            print(f"[Inkscriptio] ROUTER: SUCCESS! Routing {t.id} to CLOUD queue (Model: {t.whisper_model})")
             transcribe_cloud_task.delay(transcription_id)
         else:
-            print(f"[Inkscriptio] Routing {t.id} to LOCAL queue")
+            print(f"[Inkscriptio] ROUTER: Routing {t.id} to LOCAL queue (Model: {t.whisper_model}, Strategy: {t.processing_strategy})")
             transcribe_local_task.delay(transcription_id)
             
     except Transcription.DoesNotExist:
@@ -268,26 +268,29 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
         # DISPATCHER
         model_choice = transcription.whisper_model
+        is_cloud_model = model_choice in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]
+        is_cloud_strategy = transcription.processing_strategy == Transcription.Strategy.CLOUD
         
         # Cloud Logic
-        if force_cloud or transcription.processing_strategy == Transcription.Strategy.CLOUD:
-            if model_choice == 'openai-whisper':
+        if force_cloud or (is_cloud_strategy and is_cloud_model):
+            print(f"[Inkscriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
+            if model_choice in ['openai-whisper', Transcription.WhisperModel.OPENAI]:
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)
-            elif model_choice == 'google-stt':
+            elif model_choice in ['google-stt', Transcription.WhisperModel.GOOGLE]:
                 transcription.update_step("Processing with Google Cloud STT...")
-                # Use our new V2 util
                 from core.cloud_utils import transcribe_google_v2
                 full_text, segments_list = transcribe_google_v2(audio_path, transcription.language)
             else:
-                # If a local model was selected but strategy is cloud -> Fallback or Error?
-                # We assume if strategy is Cloud, the model must be cloud compatible OR we force a cloud model.
-                # For now, if "Whisper Large" is selected with "Cloud Strategy", we might need to map it.
-                # But UI prevents this.
                 raise Exception(f"Model {model_choice} not supported in Cloud strategy")
 
         # Local Logic
         else:
+            print(f"[Inkscriptio] DISPATCHER: Selected LOCAL branch for {model_choice}")
+            # Final safety check: if we got here with a cloud model string, it's an error
+            if is_cloud_model:
+                raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
+
             transcription.update_step(f"Loading Whisper model ({model_choice})...")
             model = get_whisper_model(model_choice)
             transcription.update_step("Transcribing locally...")

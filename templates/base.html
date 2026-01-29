@@ -1,13 +1,16 @@
+{% load static %}
+{% load transcription_tags %}
 <!DOCTYPE html>
 <html lang="cs" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Inkscriptio{% endblock %}</title>
+    <title>{% block title %}InkScriptio{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'favicon.png' %}">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
-<body class="h-full bg-gray-50">
+<body class="h-full bg-gray-50" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <div class="min-h-full">
         {% if user.is_authenticated %}
         <nav class="bg-white shadow-sm">
@@ -15,8 +18,16 @@
                 <div class="flex h-16 justify-between">
                     <div class="flex">
                         <div class="flex flex-shrink-0 items-center">
-                            <a href="{% url 'core:dashboard' %}" class="text-xl font-bold text-gray-900">
-                                Inkscriptio
+                            <a href="{% url 'core:dashboard' %}" class="flex items-center">
+                                {% static_exists 'inkscriptio_logo_navbar.png' as navbar_logo_exists %}
+                                {% static_exists 'inkscriptio_logo.png' as logo_exists %}
+                                {% if navbar_logo_exists %}
+                                    <img src="{% static 'inkscriptio_logo_navbar.png' %}" alt="InkScriptio" class="h-8 w-auto">
+                                {% elif logo_exists %}
+                                    <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="h-8 w-auto">
+                                {% else %}
+                                    <span class="text-xl font-bold text-gray-900">InkScriptio</span>
+                                {% endif %}
                             </a>
                         </div>
                         <div class="hidden sm:ml-6 sm:flex sm:space-x-8">

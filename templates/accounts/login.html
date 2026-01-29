@@ -1,11 +1,20 @@
 {% extends 'base.html' %}
+{% load static %}
+{% load transcription_tags %}
 
-{% block title %}Login - Inkscriptio{% endblock %}
+{% block title %}Login - InkScriptio{% endblock %}
 
 {% block content %}
 <div class="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
-    <div class="sm:mx-auto sm:w-full sm:max-w-md">
-        <h1 class="text-center text-3xl font-bold text-gray-900">Inkscriptio</h1>
+    <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
+        <a href="/" class="inline-block">
+            {% static_exists 'inkscriptio_logo.png' as logo_exists %}
+            {% if logo_exists %}
+                <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="mx-auto h-32 w-auto">
+            {% else %}
+                <h1 class="text-3xl font-bold text-gray-900">InkScriptio</h1>
+            {% endif %}
+        </a>
         <h2 class="mt-6 text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
             Sign in to your account
         </h2>

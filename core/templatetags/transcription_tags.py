@@ -1,6 +1,15 @@
+import os
 from django import template
+from django.conf import settings
+from django.contrib.staticfiles import finders
 
 register = template.Library()
+
+
+@register.simple_tag
+def static_exists(path):
+    """Check if a file exists in the static directory."""
+    return finders.find(path) is not None
 
 
 @register.filter
