@@ -88,7 +88,13 @@ class Transcription(models.Model):
         help_text='List of segments with timestamps: [{"start": 0.0, "end": 2.5, "text": "..."}]'
     )
     error_message = models.TextField(blank=True)
+    processing_notes = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Notes about processing issues (e.g., chunks that needed fallback)'
+    )
     celery_task_id = models.CharField(max_length=255, blank=True, help_text='Celery task ID for cancellation')
+    processing_duration_seconds = models.FloatField(null=True, blank=True, help_text="Real time spent processing in seconds")
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -113,12 +119,21 @@ class Transcription(models.Model):
         self.current_step = step_message
         self.save(update_fields=['current_step'])
 
-    def complete(self, text: str, segments: list):
+    def complete(self, text: str, segments: list, processing_notes: list = None):
         self.status = self.Status.COMPLETED
         self.text = text
         self.segments = segments
         self.completed_at = timezone.now()
-        self.save(update_fields=['status', 'text', 'segments', 'completed_at'])
+
+        if processing_notes:
+            self.processing_notes = processing_notes
+
+        # Calculate duration if we have a start time
+        if self.processing_started_at:
+            delta = self.completed_at - self.processing_started_at
+            self.processing_duration_seconds = delta.total_seconds()
+
+        self.save(update_fields=['status', 'text', 'segments', 'completed_at', 'processing_duration_seconds', 'processing_notes'])
 
     def fail(self, error_message: str):
         self.status = self.Status.FAILED
@@ -174,9 +189,37 @@ class Transcription(models.Model):
         # We need both the estimate and the start time
         if not seconds or not self.processing_started_at:
             return None
-        
+
         from datetime import timedelta
         return self.processing_started_at + timedelta(seconds=seconds)
+
+    def get_processing_warnings(self):
+        """Return user-friendly warnings about processing issues."""
+        if not self.processing_notes:
+            return None
+
+        warnings = []
+        fallback_ranges = []
+
+        for note in self.processing_notes:
+            if isinstance(note, dict) and note.get('start') is not None:
+                start = int(note['start'])
+                end = int(note['end'])
+                recovered = note.get('recovered', False)
+
+                # Format time range
+                start_fmt = f"{start // 60}:{start % 60:02d}"
+                end_fmt = f"{end // 60}:{end % 60:02d}"
+                fallback_ranges.append(f"{start_fmt} - {end_fmt}")
+
+        if fallback_ranges:
+            ranges_str = ", ".join(fallback_ranges)
+            warnings.append(
+                f"Google Cloud failed to transcribe segments: {ranges_str}. "
+                f"These parts were transcribed locally using Whisper."
+            )
+
+        return warnings if warnings else None
 
 
 class AIToolResult(models.Model):

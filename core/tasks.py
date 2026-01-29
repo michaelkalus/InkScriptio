@@ -195,6 +195,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
     audio_path = file_path
     temp_audio = None
+    processing_notes = None  # Track any processing issues (e.g., fallback chunks)
 
     try:
         # Check if video - extract audio first
@@ -220,15 +221,23 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             elif model_choice in ['google-stt', Transcription.WhisperModel.GOOGLE]:
                 transcription.update_step("Processing with Google Cloud STT...")
                 from core.cloud_utils import transcribe_google_v2
-                
-                def google_progress(current, total):
-                    transcription.update_step(f"Google Cloud: Transcribing part {current} of {total}...")
-                
-                full_text, segments_list = transcribe_google_v2(
-                    audio_path, 
+
+                def status_update(message):
+                    transcription.update_step(message)
+
+                full_text, segments_list, fallback_chunks = transcribe_google_v2(
+                    audio_path,
                     transcription.language,
-                    progress_callback=google_progress
+                    status_callback=status_update
                 )
+
+                # Store fallback info as processing notes
+                if fallback_chunks:
+                    processing_notes = fallback_chunks
+                    # Update step to inform about fallback
+                    transcription.update_step(
+                        f"Completed with {len(fallback_chunks)} segment(s) transcribed locally (Google Cloud failed)"
+                    )
             else:
                 raise Exception(f"Model {model_choice} not supported in Cloud strategy")
 
@@ -256,7 +265,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             full_text = " ".join(text_parts)
 
         # Complete
-        transcription.complete(text=full_text, segments=segments_list)
+        transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
     except Exception as e:
         transcription.fail(error_message=str(e))

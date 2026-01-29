@@ -93,9 +93,45 @@
                 <dt class="text-sm font-medium text-gray-500">Created</dt>
                 <dd class="mt-1 text-sm text-gray-900">{{ transcription.created_at|date:"d.m.Y H:i" }}</dd>
             </div>
+            {% if transcription.processing_duration_seconds %}
+            <div>
+                <dt class="text-sm font-medium text-gray-500">Processing Time</dt>
+                <dd class="mt-1 text-sm text-gray-900">
+                    {{ transcription.processing_duration_seconds|format_processing_time }}
+                    <span class="text-xs text-gray-400 ml-1">
+                        ({% with rtf=transcription.processing_duration_seconds|default:1 %}{% with audio=transcription.media_file.duration_seconds|default:1 %}{{ audio|div:rtf }}x speed{% endwith %}{% endwith %})
+                    </span>
+                </dd>
+            </div>
+            {% endif %}
         </dl>
     </div>
 </div>
+
+<!-- Processing Warnings -->
+{% if transcription.get_processing_warnings %}
+<div class="bg-amber-50 border-l-4 border-amber-400 shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-4 sm:px-6">
+        <div class="flex">
+            <div class="flex-shrink-0">
+                <svg class="h-5 w-5 text-amber-400" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+                </svg>
+            </div>
+            <div class="ml-3">
+                <h3 class="text-sm font-medium text-amber-800">Processing Warning</h3>
+                <div class="mt-2 text-sm text-amber-700">
+                    <ul class="list-disc list-inside space-y-1">
+                        {% for warning in transcription.get_processing_warnings %}
+                        <li>{{ warning }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- Media Player -->
 {% if transcription.status == 'completed' %}
