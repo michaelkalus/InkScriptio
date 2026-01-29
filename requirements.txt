@@ -38,6 +38,7 @@ python-dotenv==1.2.1
 python-magic==0.4.27
 PyYAML==6.0.3
 redis==7.1.0
+requests>=2.31
 shellingham==1.5.4
 six==1.17.0
 sqlparse==0.5.5

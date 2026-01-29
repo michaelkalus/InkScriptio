@@ -2,10 +2,300 @@
 Utility functions for the core app.
 """
 import os
+import re
 import logging
+import tempfile
+import mimetypes
+from urllib.parse import urlparse, unquote
 from django.conf import settings
+from django.core.files.base import ContentFile
+
+import requests
 
 logger = logging.getLogger(__name__)
+
+
+# SharePoint/OneDrive URL patterns
+SHAREPOINT_PATTERNS = [
+    r'sharepoint\.com',
+    r'\.sharepoint\.com',
+    r'onedrive\.live\.com',
+    r'1drv\.ms',
+]
+
+
+def is_sharepoint_url(url: str) -> bool:
+    """Check if URL is a SharePoint or OneDrive sharing link."""
+    for pattern in SHAREPOINT_PATTERNS:
+        if re.search(pattern, url, re.IGNORECASE):
+            return True
+    return False
+
+
+def extract_filename_from_url(url: str, response: requests.Response = None) -> str:
+    """
+    Extract filename from URL or Content-Disposition header.
+    """
+    # Try Content-Disposition header first
+    if response and 'Content-Disposition' in response.headers:
+        cd = response.headers['Content-Disposition']
+        # Try to extract filename from header
+        matches = re.findall(r'filename[*]?=["\']?([^"\';]+)', cd)
+        if matches:
+            filename = unquote(matches[-1])
+            return filename.strip()
+
+    # Fall back to URL path
+    parsed = urlparse(url)
+    path = unquote(parsed.path)
+    filename = os.path.basename(path)
+
+    if filename:
+        return filename
+
+    return 'downloaded_file'
+
+
+def get_mime_type_from_response(response: requests.Response, filename: str) -> str:
+    """Get MIME type from response headers or guess from filename."""
+    content_type = response.headers.get('Content-Type', '')
+
+    # Clean up content type (remove charset etc.)
+    if ';' in content_type:
+        content_type = content_type.split(';')[0].strip()
+
+    # If we got a valid audio/video type, use it
+    if content_type and (content_type.startswith('audio/') or content_type.startswith('video/')):
+        return content_type
+
+    # Guess from filename
+    guessed, _ = mimetypes.guess_type(filename)
+    if guessed:
+        return guessed
+
+    return content_type or 'application/octet-stream'
+
+
+def get_allowed_mime_types() -> list:
+    """Get list of allowed audio/video MIME types from settings."""
+    from django.conf import settings
+    return settings.ALLOWED_AUDIO_TYPES + settings.ALLOWED_VIDEO_TYPES
+
+
+def is_allowed_mime_type(mime_type: str) -> bool:
+    """Check if MIME type is an allowed audio/video type."""
+    if not mime_type:
+        return False
+    # Clean up mime type (remove charset, etc.)
+    mime_type = mime_type.split(';')[0].strip().lower()
+    allowed = get_allowed_mime_types()
+    return mime_type in allowed or mime_type.startswith('audio/') or mime_type.startswith('video/')
+
+
+def validate_content_is_media(content: bytes) -> dict:
+    """
+    Validate that content is actually an audio/video file using magic bytes.
+
+    Returns dict with:
+    - valid: bool
+    - mime_type: str (detected)
+    - error: str (if invalid)
+    """
+    import magic
+
+    if len(content) < 12:
+        return {
+            'valid': False,
+            'mime_type': None,
+            'error': 'File too small to detect type.',
+        }
+
+    mime = magic.Magic(mime=True)
+    detected_mime = mime.from_buffer(content[:4096])
+
+    if is_allowed_mime_type(detected_mime):
+        return {
+            'valid': True,
+            'mime_type': detected_mime,
+            'error': None,
+        }
+
+    return {
+        'valid': False,
+        'mime_type': detected_mime,
+        'error': f'File type "{detected_mime}" is not supported. Only audio/video files are allowed.',
+    }
+
+
+def download_file_from_url(
+    url: str,
+    timeout: int = 60,
+    max_size_mb: int = 500,
+    microsoft_token: str = None
+) -> dict:
+    """
+    Download a file from URL with security validation.
+
+    Security measures:
+    - Validates Content-Type header before download
+    - Validates actual content (magic bytes) after first chunk
+    - Only allows audio/video files
+    - Size limit enforced
+
+    Returns dict with:
+    - success: bool
+    - error: str (if failed)
+    - filename: str
+    - content: bytes
+    - mime_type: str
+    - file_size: int
+    - needs_auth: bool (for SharePoint org links)
+    - is_sharepoint: bool
+
+    For SharePoint/OneDrive URLs, uses Microsoft Graph API.
+    """
+    # Check for SharePoint/OneDrive - use Graph API
+    if is_sharepoint_url(url):
+        from .sharepoint import download_sharepoint_file, is_azure_ad_configured
+
+        result = download_sharepoint_file(url, access_token=microsoft_token, max_size_mb=max_size_mb)
+        result['is_sharepoint'] = True
+
+        # Validate downloaded content is actually media
+        if result.get('success') and result.get('content'):
+            validation = validate_content_is_media(result['content'])
+            if not validation['valid']:
+                return {
+                    'success': False,
+                    'error': validation['error'],
+                    'is_sharepoint': True,
+                    'needs_auth': False,
+                }
+            # Use detected MIME type (more accurate than header)
+            result['mime_type'] = validation['mime_type']
+
+        # If needs auth but Azure AD is not configured, provide instructions
+        if result.get('needs_auth') and not is_azure_ad_configured():
+            result['error'] = (
+                'This SharePoint link requires authentication, but Microsoft integration '
+                'is not configured. Please download the file manually and upload it.'
+            )
+
+        return result
+
+    try:
+        # First, make a HEAD request to check size and type
+        head_response = requests.head(url, timeout=10, allow_redirects=True)
+
+        content_length = head_response.headers.get('Content-Length')
+        if content_length:
+            size_mb = int(content_length) / (1024 * 1024)
+            if size_mb > max_size_mb:
+                return {
+                    'success': False,
+                    'error': f'File too large: {size_mb:.1f} MB (max {max_size_mb} MB)',
+                }
+
+        content_type = head_response.headers.get('Content-Type', '')
+
+        # Check if it's HTML (probably an error page or login)
+        if 'text/html' in content_type.lower():
+            return {
+                'success': False,
+                'error': (
+                    'URL returns HTML instead of a media file. '
+                    'This might be a login page or sharing link that requires authentication. '
+                    'Please use a direct download URL.'
+                ),
+            }
+
+        # Early check: Content-Type should indicate audio/video
+        if content_type and not is_allowed_mime_type(content_type):
+            # Allow if we can't determine type (will validate content later)
+            if not content_type.startswith('application/octet-stream'):
+                return {
+                    'success': False,
+                    'error': f'URL does not point to an audio/video file (Content-Type: {content_type}). Only audio/video files are supported.',
+                }
+
+        # Download the file with streaming
+        response = requests.get(url, timeout=timeout, allow_redirects=True, stream=True)
+        response.raise_for_status()
+
+        # Check actual content type from response
+        actual_content_type = response.headers.get('Content-Type', '')
+        if 'text/html' in actual_content_type.lower():
+            return {
+                'success': False,
+                'error': (
+                    'URL returns HTML instead of a media file. '
+                    'Please use a direct download URL to the audio/video file.'
+                ),
+            }
+
+        # Read content with size limit and early validation
+        max_bytes = max_size_mb * 1024 * 1024
+        content = b''
+        content_validated = False
+
+        for chunk in response.iter_content(chunk_size=8192):
+            content += chunk
+
+            # After first 8KB, validate that this is actually a media file
+            if not content_validated and len(content) >= 8192:
+                validation = validate_content_is_media(content)
+                if not validation['valid']:
+                    return {
+                        'success': False,
+                        'error': validation['error'],
+                    }
+                content_validated = True
+
+            if len(content) > max_bytes:
+                return {
+                    'success': False,
+                    'error': f'File exceeds maximum size of {max_size_mb} MB',
+                }
+
+        # Final validation if file was smaller than 8KB
+        if not content_validated:
+            validation = validate_content_is_media(content)
+            if not validation['valid']:
+                return {
+                    'success': False,
+                    'error': validation['error'],
+                }
+
+        filename = extract_filename_from_url(url, response)
+
+        # Use magic-detected MIME type (more reliable)
+        final_validation = validate_content_is_media(content)
+        mime_type = final_validation.get('mime_type') or get_mime_type_from_response(response, filename)
+
+        return {
+            'success': True,
+            'filename': filename,
+            'content': content,
+            'mime_type': mime_type,
+            'file_size': len(content),
+        }
+
+    except requests.exceptions.Timeout:
+        return {
+            'success': False,
+            'error': 'Download timed out. The server might be slow or unreachable.',
+        }
+    except requests.exceptions.RequestException as e:
+        return {
+            'success': False,
+            'error': f'Download failed: {str(e)}',
+        }
+    except Exception as e:
+        logger.exception(f"Unexpected error downloading from URL: {url}")
+        return {
+            'success': False,
+            'error': f'Unexpected error: {str(e)}',
+        }
 
 
 def get_whisper_config():

@@ -33,6 +33,9 @@ Thumbs.db
 # Models
 models/
 
+# Documentation
+docs/
+
 # Celery
 celerybeat-schedule
 celerybeat.pid

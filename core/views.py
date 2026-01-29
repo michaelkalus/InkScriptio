@@ -8,9 +8,11 @@ from django.db.models import Q
 import json
 from django.conf import settings
 
+from django.core.files.base import ContentFile
+
 from .models import MediaFile, Transcription
 from .forms import UploadForm
-from .utils import check_whisper_configuration, is_whisper_model_available
+from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url
 
 
 @login_required
@@ -25,54 +27,109 @@ def dashboard(request):
     })
 
 
+def render_upload_error(request, error_message, form=None, whisper_status=None, **extra_context):
+    """
+    Render upload error, handling HTMX requests properly.
+    For HTMX requests, returns just the error partial.
+    For regular requests, renders the full page with error message.
+    """
+    if request.headers.get('HX-Request'):
+        # For HTMX: return just the error partial
+        return render(request, 'core/partials/upload_error.html', {
+            'error_message': error_message,
+        })
+
+    # For regular requests: add message and render full page
+    messages.error(request, error_message)
+    context = {
+        'form': form,
+        'whisper_status': whisper_status,
+    }
+    context.update(extra_context)
+    return render(request, 'core/upload.html', context)
+
+
 @login_required
 def upload(request):
-    """Handle file upload."""
+    """Handle file upload or URL download."""
     # Check Whisper configuration
     whisper_status = check_whisper_configuration()
 
     if request.method == 'POST':
         form = UploadForm(request.POST, request.FILES)
         if form.is_valid():
-            uploaded_file = request.FILES['file']
             language = form.cleaned_data['language']
             whisper_model = form.cleaned_data['whisper_model']
+            uploaded_file = form.cleaned_data.get('file')
+            url = form.cleaned_data.get('url')
 
             # Check if selected model is available
             if not is_whisper_model_available(whisper_model):
-                messages.error(
-                    request,
+                error_msg = (
                     f'Model "{whisper_model}" is not available. '
                     f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
                     f'Run: python scripts/download_models.py {whisper_model}'
                 )
-                return render(request, 'core/upload.html', {
-                    'form': form,
-                    'whisper_status': whisper_status,
-                })
+                return render_upload_error(request, error_msg, form, whisper_status)
 
-            # Detect MIME type
-            mime = magic.Magic(mime=True)
-            mime_type = mime.from_buffer(uploaded_file.read(2048))
-            uploaded_file.seek(0)
+            # Handle URL download
+            if url:
+                # Get Microsoft token from session if available
+                microsoft_token = request.session.get('microsoft_access_token')
 
-            # Validate MIME type
-            allowed_types = settings.ALLOWED_AUDIO_TYPES + settings.ALLOWED_VIDEO_TYPES
-            if mime_type not in allowed_types:
-                messages.error(request, f'Unsupported file type: {mime_type}')
-                return render(request, 'core/upload.html', {
-                    'form': form,
-                    'whisper_status': whisper_status,
-                })
+                download_result = download_file_from_url(url, microsoft_token=microsoft_token)
 
-            # Create MediaFile
-            media_file = MediaFile.objects.create(
-                owner=request.user,
-                file=uploaded_file,
-                original_filename=uploaded_file.name,
-                mime_type=mime_type,
-                file_size=uploaded_file.size,
-            )
+                if not download_result['success']:
+                    # If SharePoint link needs authentication, show login option
+                    if download_result.get('needs_auth') and download_result.get('is_sharepoint'):
+                        from .sharepoint import is_azure_ad_configured
+                        error_msg = (
+                            'This SharePoint link requires authentication. '
+                            'Please change the sharing settings to "Anyone with the link" or download the file manually.'
+                        )
+                        return render_upload_error(request, error_msg, form, whisper_status)
+
+                    return render_upload_error(request, download_result['error'], form, whisper_status)
+
+                # Create a file-like object from downloaded content
+                filename = download_result['filename']
+                content = download_result['content']
+                mime_type = download_result['mime_type']
+                file_size = download_result['file_size']
+
+                # Content was already validated by download_file_from_url
+                detected_mime = mime_type
+
+                # Create MediaFile with downloaded content
+                media_file = MediaFile(
+                    owner=request.user,
+                    original_filename=filename,
+                    mime_type=detected_mime,
+                    file_size=file_size,
+                )
+                media_file.file.save(filename, ContentFile(content), save=True)
+
+            # Handle file upload
+            else:
+                # Validate file content using shared validation function
+                from .utils import validate_content_is_media
+                file_content = uploaded_file.read(4096)
+                uploaded_file.seek(0)
+
+                validation = validate_content_is_media(file_content)
+                if not validation['valid']:
+                    return render_upload_error(request, validation['error'], form, whisper_status)
+
+                mime_type = validation['mime_type']
+
+                # Create MediaFile
+                media_file = MediaFile.objects.create(
+                    owner=request.user,
+                    file=uploaded_file,
+                    original_filename=uploaded_file.name,
+                    mime_type=mime_type,
+                    file_size=uploaded_file.size,
+                )
 
             # Get audio/video duration for time estimation
             from .tasks import get_audio_duration
@@ -94,14 +151,15 @@ def upload(request):
             transcription.celery_task_id = task.id
             transcription.save(update_fields=['celery_task_id'])
 
-            messages.success(request, 'File uploaded! Transcription started.')
-            
+            source = 'downloaded from URL' if url else 'uploaded'
+            messages.success(request, f'File {source}! Transcription started.')
+
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
                 response = HttpResponse()
                 response['HX-Redirect'] = f"/transcriptions/{transcription.id}/"
                 return response
-                
+
             return redirect('core:transcription_detail', pk=transcription.id)
     else:
         form = UploadForm()

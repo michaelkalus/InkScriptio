@@ -121,3 +121,11 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 # Allowed upload formats
 ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/ogg', 'audio/m4a', 'audio/x-m4a']
 ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo']
+
+# Azure AD configuration for SharePoint/OneDrive integration (optional)
+# Register app at: https://portal.azure.com -> App registrations
+# Required API permissions (Delegated): Files.Read, User.Read
+AZURE_AD_CLIENT_ID = os.getenv('AZURE_AD_CLIENT_ID', '')
+AZURE_AD_CLIENT_SECRET = os.getenv('AZURE_AD_CLIENT_SECRET', '')
+AZURE_AD_TENANT_ID = os.getenv('AZURE_AD_TENANT_ID', 'common')  # 'common' for multi-tenant
+AZURE_AD_REDIRECT_URI = os.getenv('AZURE_AD_REDIRECT_URI', 'http://127.0.0.1:8000/accounts/microsoft/callback/')

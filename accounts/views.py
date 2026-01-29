@@ -1,6 +1,15 @@
+import secrets
 from django.shortcuts import redirect
 from django.contrib.auth import logout as auth_logout
+from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.http import HttpResponseBadRequest
+
+from core.sharepoint import (
+    is_azure_ad_configured,
+    get_authorization_url,
+    exchange_code_for_token,
+)
 
 
 def logout(request):
@@ -9,3 +18,81 @@ def logout(request):
         auth_logout(request)
         messages.success(request, 'You have been logged out.')
     return redirect('accounts:login')
+
+
+@login_required
+def microsoft_login(request):
+    """
+    Initiate Microsoft OAuth2 flow for SharePoint access.
+    Stores the return URL in session to redirect back after auth.
+    """
+    if not is_azure_ad_configured():
+        messages.error(request, 'Microsoft integration is not configured.')
+        return redirect('core:upload')
+
+    # Store return URL (where to go after successful auth)
+    return_url = request.GET.get('next', request.META.get('HTTP_REFERER', '/upload/'))
+    request.session['microsoft_auth_return_url'] = return_url
+
+    # Generate state for CSRF protection
+    state = secrets.token_urlsafe(32)
+    request.session['microsoft_auth_state'] = state
+
+    # Redirect to Microsoft login
+    auth_url = get_authorization_url(state)
+    return redirect(auth_url)
+
+
+@login_required
+def microsoft_callback(request):
+    """
+    Handle OAuth2 callback from Microsoft.
+    Exchange code for tokens and store in session.
+    """
+    # Check for errors from Microsoft
+    error = request.GET.get('error')
+    if error:
+        error_description = request.GET.get('error_description', 'Unknown error')
+        messages.error(request, f'Microsoft login failed: {error_description}')
+        return redirect('core:upload')
+
+    # Verify state (CSRF protection)
+    state = request.GET.get('state')
+    expected_state = request.session.pop('microsoft_auth_state', None)
+
+    if not state or state != expected_state:
+        return HttpResponseBadRequest('Invalid state parameter')
+
+    # Get authorization code
+    code = request.GET.get('code')
+    if not code:
+        messages.error(request, 'No authorization code received.')
+        return redirect('core:upload')
+
+    # Exchange code for tokens
+    token_result = exchange_code_for_token(code)
+
+    if not token_result['success']:
+        messages.error(request, f'Failed to get access token: {token_result["error"]}')
+        return redirect('core:upload')
+
+    # Store tokens in session (encrypted by Django session backend)
+    request.session['microsoft_access_token'] = token_result['access_token']
+    request.session['microsoft_refresh_token'] = token_result.get('refresh_token')
+    request.session['microsoft_token_expires'] = token_result.get('expires_in', 3600)
+
+    messages.success(request, 'Successfully connected to Microsoft. You can now download SharePoint files.')
+
+    # Redirect back to original page
+    return_url = request.session.pop('microsoft_auth_return_url', '/upload/')
+    return redirect(return_url)
+
+
+@login_required
+def microsoft_disconnect(request):
+    """Remove Microsoft tokens from session."""
+    request.session.pop('microsoft_access_token', None)
+    request.session.pop('microsoft_refresh_token', None)
+    request.session.pop('microsoft_token_expires', None)
+    messages.info(request, 'Disconnected from Microsoft.')
+    return redirect(request.META.get('HTTP_REFERER', '/upload/'))
