@@ -204,10 +204,14 @@ def upload(request):
 
             # Determine Strategy (prefer form value, fallback to model-based)
             strategy = form.cleaned_data.get('processing_strategy')
+            logger.info(f"[Inkscriptio] VIEW: Form strategy value: {strategy!r}")
             if not strategy:
                 strategy = Transcription.Strategy.LOCAL
                 if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
                     strategy = Transcription.Strategy.CLOUD
+                logger.info(f"[Inkscriptio] VIEW: Strategy auto-detected: {strategy!r}")
+
+            logger.info(f"[Inkscriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
             # Create Transcription
             transcription = Transcription.objects.create(
@@ -216,6 +220,7 @@ def upload(request):
                 whisper_model=whisper_model,
                 processing_strategy=strategy
             )
+            logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
             # Trigger Celery transcription task
             from .tasks import transcribe_audio

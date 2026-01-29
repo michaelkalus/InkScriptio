@@ -1,9 +1,8 @@
 import os
 import subprocess
 import tempfile
-from celery import shared_task, current_app
+from celery import shared_task
 from django.conf import settings
-from django.utils import timezone
 
 # Import cloud utilities
 try:
@@ -121,50 +120,6 @@ def transcribe_openai(audio_path: str, language: str):
     return response.text, segments_list
 
 
-def transcribe_google(audio_path: str, language: str):
-    """Transcribe using Google Cloud Speech-to-Text API."""
-    import os
-    try:
-        from google.cloud import speech
-    except ImportError:
-        raise Exception("Google Cloud Speech library not found. Run: pip install google-cloud-speech")
-
-    if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-        raise Exception("Google Cloud credentials path missing. Add GOOGLE_APPLICATION_CREDENTIALS to .env")
-
-    print(f"[Inkscriptio] Transcribing with Google Cloud (Language: {language})...")
-    client = speech.SpeechClient()
-
-    with open(audio_path, "rb") as audio_file:
-        content = audio_file.read()
-
-    audio = speech.RecognitionAudio(content=content)
-    config = speech.RecognitionConfig(
-        encoding=speech.RecognitionConfig.AudioEncoding.LINEAR16,
-        sample_rate_hertz=16000,
-        language_code=f"{language}-CZ" if language == "cs" else "en-US",
-        enable_word_time_offsets=True,
-    )
-
-    response = client.recognize(config=config, audio=audio)
-
-    text_parts = []
-    segments_list = []
-    
-    for result in response.results:
-        alternative = result.alternatives[0]
-        text_parts.append(alternative.transcript)
-        
-        # Approximate segments from results
-        segments_list.append({
-            "start": 0.0, # Google API structure is different, would need more parsing for exact timestamps
-            "end": 0.0,
-            "text": alternative.transcript.strip()
-        })
-
-    return " ".join(text_parts), segments_list
-
-
 @shared_task(bind=True, queue='local_queue')
 def transcribe_local_task(self, transcription_id: str):
     """
@@ -176,25 +131,8 @@ def transcribe_local_task(self, transcription_id: str):
 
 @shared_task(bind=True, queue='celery')
 def transcribe_cloud_task(self, transcription_id: str):
-    """
-    Dedicated task for CLOUD transcription.
-    Runs in default queue. Handles fallback to local if needed.
-    """
-    try:
-        return transcribe_audio_logic(self, transcription_id, force_cloud=True)
-    except Exception as e:
-        print(f"[Inkscriptio] Cloud transcription failed: {e}. Falling back to local...")
-        from core.models import Transcription
-        try:
-            t = Transcription.objects.get(id=transcription_id)
-            t.update_step("Cloud failed. Falling back to local queue...")
-            t.processing_strategy = Transcription.Strategy.LOCAL
-            t.save()
-            # Re-queue to local queue
-            transcribe_local_task.delay(transcription_id)
-        except Exception as fallback_error:
-            print(f"[Inkscriptio] Fallback failed: {fallback_error}")
-            raise e
+    """Dedicated task for CLOUD transcription (OpenAI, Google)."""
+    return transcribe_audio_logic(self, transcription_id, force_cloud=True)
 
 
 @shared_task(bind=True, queue='celery')
@@ -205,37 +143,39 @@ def transcribe_audio(self, transcription_id: str):
     from core.models import Transcription
     try:
         t = Transcription.objects.get(id=transcription_id)
-        
+
+        # Debug logging
+        print(f"[Inkscriptio] ROUTER: Received task for {t.id}")
+        print(f"[Inkscriptio] ROUTER: Strategy={t.processing_strategy!r}, Model={t.whisper_model!r}")
+        print(f"[Inkscriptio] ROUTER: Expected CLOUD value={Transcription.Strategy.CLOUD!r}")
+        print(f"[Inkscriptio] ROUTER: Comparison result: {t.processing_strategy == Transcription.Strategy.CLOUD}")
+
         # Routing logic
         if t.processing_strategy == Transcription.Strategy.CLOUD:
-            print(f"[Inkscriptio] ROUTER: SUCCESS! Routing {t.id} to CLOUD queue (Model: {t.whisper_model})")
+            print(f"[Inkscriptio] ROUTER: -> CLOUD queue")
             transcribe_cloud_task.delay(transcription_id)
         else:
-            print(f"[Inkscriptio] ROUTER: Routing {t.id} to LOCAL queue (Model: {t.whisper_model}, Strategy: {t.processing_strategy})")
+            print(f"[Inkscriptio] ROUTER: -> LOCAL queue")
             transcribe_local_task.delay(transcription_id)
-            
+
     except Transcription.DoesNotExist:
-        print(f"Transcription {transcription_id} not found")
+        print(f"[Inkscriptio] ROUTER: Transcription {transcription_id} not found")
 
 
 def transcribe_audio_logic(self, transcription_id: str, force_local=False, force_cloud=False):
-    """
-    Core logic for transcription (previously transcribe_audio).
-    """
+    """Core transcription logic for both local and cloud processing."""
     from core.models import Transcription
-    from core.utils import is_whisper_model_available, check_whisper_configuration
+    from core.utils import is_whisper_model_available
 
     try:
         transcription = Transcription.objects.select_related('media_file').get(id=transcription_id)
     except Transcription.DoesNotExist:
         return
 
-    # ... (rest of the logic largely same, but using strategy)
-    
-    # Check if model is available before starting (only for local)
+    # Check if local model is available before starting
     if force_local and not is_whisper_model_available(transcription.whisper_model):
-        # ... error handling ...
-        pass
+        transcription.fail(error_message=f"Model '{transcription.whisper_model}' is not available locally.")
+        return
 
     # Update status to processing
     if transcription.status == Transcription.Status.PENDING:
@@ -245,8 +185,8 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
     transcription.save(update_fields=['celery_task_id'])
 
     file_path = transcription.media_file.file.path
-    
-    # ... extraction logic ...
+
+    # Get audio duration if not already set
     if not transcription.media_file.duration_seconds:
         duration = get_audio_duration(file_path)
         if duration > 0:
@@ -311,14 +251,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         transcription.complete(text=full_text, segments=segments_list)
 
     except Exception as e:
-        # If this was a cloud attempt, re-raise to trigger fallback in the wrapper task
-        if force_cloud:
-            raise e
-        
         transcription.fail(error_message=str(e))
     finally:
         if temp_audio and os.path.exists(temp_audio.name):
             os.unlink(temp_audio.name)
 
-# Keep old transcribe_audio for backward compatibility if needed, but the router replaces it.
 
