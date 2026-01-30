@@ -15,6 +15,7 @@ WHISPER_DEVICE = getattr(settings, 'WHISPER_DEVICE', 'cpu')
 WHISPER_COMPUTE = getattr(settings, 'WHISPER_COMPUTE', 'int8')
 WHISPER_MODELS_DIR = getattr(settings, 'WHISPER_MODELS_DIR', None)
 WHISPER_LOCAL_FILES_ONLY = getattr(settings, 'WHISPER_LOCAL_FILES_ONLY', False)
+WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
 
 # Model cache - load once per worker
 _model_cache = {}
@@ -47,6 +48,56 @@ def get_whisper_model(model_size: str):
             local_files_only=WHISPER_LOCAL_FILES_ONLY
         )
     return _model_cache[model_size]
+
+
+def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large-v3"):
+    """
+    Transcribe using WhisperX for better alignment and potential diarization.
+    """
+    try:
+        import whisperx
+        import gc
+    except ImportError:
+        raise Exception("WhisperX library not found. Run: pip install whisperx")
+
+    device = WHISPER_DEVICE
+    compute_type = WHISPER_COMPUTE
+    batch_size = 16 # reduce if low on GPU mem
+    
+    print(f"[Inkscriptio] WhisperX: Loading model {model_size}...")
+    model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+
+    print(f"[Inkscriptio] WhisperX: Transcribing...")
+    audio = whisperx.load_audio(audio_path)
+    result = model.transcribe(audio, batch_size=batch_size, language=language)
+    
+    # 2. Align whisper output
+    print(f"[Inkscriptio] WhisperX: Aligning...")
+    model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
+    result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+
+    # Optional: Diarization could be added here if WHISPERX_HF_TOKEN is present
+    
+    segments_list = []
+    for segment in result["segments"]:
+        segments_list.append({
+            "start": round(segment["start"], 2),
+            "end": round(segment["end"], 2),
+            "text": segment["text"].strip(),
+            # "speaker": segment.get("speaker", "Unknown") # If diarization enabled
+        })
+    
+    full_text = " ".join([s["text"] for s in segments_list])
+    
+    # Cleanup to free memory
+    del model
+    del model_a
+    gc.collect()
+    if device == "cuda":
+        import torch
+        torch.cuda.empty_cache()
+        
+    return full_text, segments_list
 
 
 def extract_audio_from_video(video_path: str, output_path: str) -> bool:
@@ -248,21 +299,25 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             if is_cloud_model:
                 raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
 
-            transcription.update_step(f"Loading Whisper model ({model_choice})...")
-            model = get_whisper_model(model_choice)
-            transcription.update_step("Transcribing locally...")
-            segments, info = model.transcribe(audio_path, language=transcription.language, beam_size=5)
-            
-            segments_list = []
-            text_parts = []
-            for segment in segments:
-                segments_list.append({
-                    "start": round(segment.start, 2),
-                    "end": round(segment.end, 2),
-                    "text": segment.text.strip()
-                })
-                text_parts.append(segment.text.strip())
-            full_text = " ".join(text_parts)
+            if model_choice == Transcription.WhisperModel.WHISPERX or model_choice == 'whisperx-large-v3':
+                transcription.update_step("Processing with WhisperX (Alignment)...")
+                full_text, segments_list = transcribe_whisperx(audio_path, transcription.language, model_size="large-v3")
+            else:
+                transcription.update_step(f"Loading Whisper model ({model_choice})...")
+                model = get_whisper_model(model_choice)
+                transcription.update_step("Transcribing locally...")
+                segments, info = model.transcribe(audio_path, language=transcription.language, beam_size=5)
+                
+                segments_list = []
+                text_parts = []
+                for segment in segments:
+                    segments_list.append({
+                        "start": round(segment.start, 2),
+                        "end": round(segment.end, 2),
+                        "text": segment.text.strip()
+                    })
+                    text_parts.append(segment.text.strip())
+                full_text = " ".join(text_parts)
 
         # Complete
         transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
