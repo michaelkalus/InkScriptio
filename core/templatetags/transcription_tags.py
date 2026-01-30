@@ -54,6 +54,25 @@ def format_duration(seconds):
 
 
 @register.filter
+def format_processing_time(seconds):
+    """Format processing duration (e.g., '12.4s' or '1m 15s')."""
+    if seconds is None:
+        return ""
+    
+    try:
+        val = float(seconds)
+    except (ValueError, TypeError):
+        return ""
+
+    if val < 60:
+        return f"{val:.1f}s"
+    
+    minutes = int(val // 60)
+    secs = int(val % 60)
+    return f"{minutes}m {secs}s"
+
+
+@register.filter
 def mod(value, arg):
     """Return value modulo arg."""
     try:

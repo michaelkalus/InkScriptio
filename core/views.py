@@ -415,9 +415,23 @@ def transcription_save(request, pk):
         new_text = request.POST.get('text', '').strip()
         if new_text:
             transcription.text = new_text
-            transcription.save(update_fields=['text'])
-            messages.success(request, 'Transcription saved.')
-            return HttpResponse(status=200, headers={'HX-Redirect': request.build_absolute_uri()})
+            
+            # Reset segments to a single segment covering the whole duration 
+            # to avoid desynchronization between full text and segments.
+            duration = transcription.media_file.duration_seconds or 0
+            transcription.segments = [{
+                "start": 0.0,
+                "end": float(duration),
+                "text": new_text
+            }]
+            
+            transcription.save(update_fields=['text', 'segments'])
+            messages.success(request, 'Transcription saved. Segments were updated to match the full text.')
+            
+            # Redirect back to the edit page, not the save endpoint
+            from django.urls import reverse
+            edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
+            return HttpResponse(status=200, headers={'HX-Location': edit_url})
 
     return HttpResponse('No changes made.', status=400)
 
