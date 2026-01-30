@@ -20,11 +20,17 @@
                class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
                 Go to Dashboard
             </a>
-            <button onclick="history.back()"
+            <button id="go-back-btn"
                     class="inline-flex items-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
                 Go Back
             </button>
         </div>
     </div>
 </div>
+
+<script nonce="{{ request.csp_nonce }}">
+document.getElementById('go-back-btn').addEventListener('click', function() {
+    history.back();
+});
+</script>
 {% endblock %}

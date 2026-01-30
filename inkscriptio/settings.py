@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # Third-party apps
+    'auditlog',
     # Local apps
     'core',
     'accounts',
@@ -39,10 +41,12 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'csp.middleware.CSPMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'auditlog.middleware.AuditlogMiddleware',
     'core.middleware.HtmxLoginMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -177,6 +181,46 @@ if not DEBUG:
     SECURE_CONTENT_TYPE_NOSNIFF = True  # Prevent MIME type sniffing
     SECURE_BROWSER_XSS_FILTER = True  # Enable XSS filter
     X_FRAME_OPTIONS = 'DENY'  # Prevent clickjacking
+
+# =============================================================================
+# CONTENT SECURITY POLICY (CSP)
+# =============================================================================
+# Using django-csp 4.0+ with nonces for inline scripts
+from csp.constants import NONE, SELF, NONCE
+
+CONTENT_SECURITY_POLICY = {
+    "DIRECTIVES": {
+        # Default: block everything not explicitly allowed
+        "default-src": [SELF],
+
+        # Scripts: self + CDNs + nonce for inline scripts
+        "script-src": [SELF, NONCE, "https://cdn.tailwindcss.com", "https://unpkg.com"],
+
+        # Styles: self + CDNs + unsafe-inline (Tailwind generates inline styles)
+        "style-src": [SELF, "'unsafe-inline'", "https://cdn.tailwindcss.com"],
+
+        # Images: self + data URIs (for inline images)
+        "img-src": [SELF, "data:", "blob:"],
+
+        # Media: self (for audio/video playback)
+        "media-src": [SELF, "blob:"],
+
+        # Fonts: self
+        "font-src": [SELF],
+
+        # Connect: self (for HTMX/fetch requests)
+        "connect-src": [SELF],
+
+        # Frame ancestors: none (prevent clickjacking - same as X-Frame-Options)
+        "frame-ancestors": [NONE],
+
+        # Form actions: self only
+        "form-action": [SELF],
+
+        # Base URI: self
+        "base-uri": [SELF],
+    },
+}
 
 # Rate limiting configuration (django-ratelimit)
 # Rates: 'X/s' (per second), 'X/m' (per minute), 'X/h' (per hour), 'X/d' (per day)

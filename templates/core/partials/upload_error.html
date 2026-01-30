@@ -15,7 +15,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
     // Re-enable submit button
     const submitBtn = document.querySelector('#upload-form button[type=submit]');
     if (submitBtn) {

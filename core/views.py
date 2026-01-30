@@ -16,6 +16,7 @@ from django.core.files.base import ContentFile
 from .models import MediaFile, Transcription
 from .forms import UploadForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+from accounts.models import AuditEvent
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +238,20 @@ def upload(request):
                 f"(user={request.user}, model={whisper_model}, strategy={strategy})"
             )
 
+            # Audit log
+            AuditEvent.log(
+                AuditEvent.EventType.UPLOAD_URL if url else AuditEvent.EventType.UPLOAD_FILE,
+                request=request,
+                details={
+                    'filename': media_file.original_filename,
+                    'file_size': media_file.file_size,
+                    'mime_type': media_file.mime_type,
+                    'whisper_model': whisper_model,
+                    'strategy': strategy,
+                    'transcription_id': str(transcription.id),
+                }
+            )
+
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
                 response = HttpResponse()
@@ -322,6 +337,18 @@ def transcription_delete(request, pk):
     if request.method == 'POST':
         filename = transcription.media_file.original_filename
         transcription_id = str(transcription.id)
+
+        # Audit log (before deletion)
+        AuditEvent.log(
+            AuditEvent.EventType.TRANSCRIPTION_DELETE,
+            request=request,
+            details={
+                'filename': filename,
+                'transcription_id': transcription_id,
+                'status': transcription.status,
+            }
+        )
+
         transcription.media_file.file.delete()  # Delete the file
         transcription.media_file.delete()  # This also deletes transcription (CASCADE)
 
@@ -450,6 +477,17 @@ def transcription_cancel(request, pk):
     if transcription.status not in ['pending', 'processing']:
         messages.error(request, 'Only pending or processing transcriptions can be cancelled.')
         return redirect('core:transcription_detail', pk=pk)
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.TRANSCRIPTION_CANCEL,
+        request=request,
+        details={
+            'filename': transcription.media_file.original_filename,
+            'transcription_id': str(transcription.id),
+            'previous_status': transcription.status,
+        }
+    )
 
     transcription.cancel()
     messages.success(request, 'Transcription cancelled.')

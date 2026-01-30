@@ -67,12 +67,12 @@
             <div class="border-b border-gray-200">
                 <nav class="-mb-px flex space-x-8" aria-label="Source">
                     <button type="button" id="tab-file"
-                            onclick="switchTab('file')"
+                            data-tab="file"
                             class="tab-button border-blue-500 text-blue-600 whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
                         Upload File
                     </button>
                     <button type="button" id="tab-url"
-                            onclick="switchTab('url')"
+                            data-tab="url"
                             class="tab-button border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
                         Download from URL
                     </button>
@@ -184,7 +184,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Local Option -->
                     <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none ring-2 ring-blue-600 border-transparent" id="option-local">
-                        <input type="radio" name="processing_strategy" value="local_secure" class="sr-only" checked onchange="updateStrategy('local_secure')">
+                        <input type="radio" name="processing_strategy" value="local_secure" class="sr-only" checked>
                         <span class="flex flex-1">
                             <span class="flex flex-col">
                                 <span class="flex items-center text-sm font-medium text-gray-900">
@@ -203,7 +203,7 @@
 
                     <!-- Cloud Option -->
                     <label class="relative flex cursor-pointer rounded-lg border border-gray-300 bg-white p-4 shadow-sm focus:outline-none hover:bg-gray-50" id="option-cloud">
-                        <input type="radio" name="processing_strategy" value="cloud_fast" class="sr-only" onchange="updateStrategy('cloud_fast')">
+                        <input type="radio" name="processing_strategy" value="cloud_fast" class="sr-only">
                         <span class="flex flex-1">
                             <span class="flex flex-col">
                                 <span class="flex items-center text-sm font-medium text-gray-900">
@@ -257,7 +257,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
     // Model Definitions
     const models = {
         'local_secure': [
@@ -403,7 +403,26 @@
         }
         alert(currentTab === 'url' ? 'Download failed. Please check the URL.' : 'Upload failed. Please check file size and your connection.');
     });
-    // Initialize
+
+    // =============================================================================
+    // Event Listeners (CSP compliant - no inline handlers)
+    // =============================================================================
+
+    // Tab switching
+    document.querySelectorAll('.tab-button[data-tab]').forEach(btn => {
+        btn.addEventListener('click', function() {
+            switchTab(this.dataset.tab);
+        });
+    });
+
+    // Strategy radio buttons
+    document.querySelectorAll('input[name="processing_strategy"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            updateStrategy(this.value);
+        });
+    });
+
+    // Initialize on load
     window.addEventListener('load', () => {
         updateStrategy('local_secure');
     });

@@ -14,6 +14,7 @@ from core.sharepoint import (
     exchange_code_for_token,
 )
 from core.utils import log_security_event, get_client_ip
+from accounts.models import AuditEvent
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,12 @@ def login(request):
                 request,
                 level='INFO'
             )
+            # Audit log
+            AuditEvent.log(
+                AuditEvent.EventType.LOGIN_SUCCESS,
+                request=request,
+                user=user,
+            )
             next_url = request.GET.get('next', settings.LOGIN_REDIRECT_URL)
             return redirect(next_url)
         else:
@@ -46,6 +53,12 @@ def login(request):
                 request,
                 level='WARNING'
             )
+            # Audit log (no user, just username)
+            AuditEvent.log(
+                AuditEvent.EventType.LOGIN_FAILED,
+                request=request,
+                username=username,
+            )
             messages.error(request, 'Invalid username or password.')
 
     return render(request, 'accounts/login.html')
@@ -54,6 +67,13 @@ def login(request):
 def logout(request):
     """Handle logout - POST logs out, GET redirects to login."""
     if request.method == 'POST':
+        # Log before logout (while user is still available)
+        if request.user.is_authenticated:
+            AuditEvent.log(
+                AuditEvent.EventType.LOGOUT,
+                request=request,
+                user=request.user,
+            )
         auth_logout(request)
         messages.success(request, 'You have been logged out.')
     return redirect('accounts:login')

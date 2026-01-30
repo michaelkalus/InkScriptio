@@ -4,8 +4,7 @@
     {% for segment in segments %}
     <div class="segment py-3 px-2 hover:bg-blue-50 cursor-pointer rounded transition-colors duration-150"
          data-start="{{ segment.start }}"
-         data-end="{{ segment.end }}"
-         onclick="seekToTime({{ segment.start }})">
+         data-end="{{ segment.end }}">
         <div class="flex items-start gap-3">
             <span class="inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-blue-700 bg-blue-100 rounded">
                 {{ segment.start|format_time }}

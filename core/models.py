@@ -2,6 +2,7 @@ import uuid
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from auditlog.registry import auditlog
 
 
 class MediaFile(models.Model):
@@ -245,3 +246,27 @@ class AIToolResult(models.Model):
 
     def __str__(self):
         return f"{self.get_tool_type_display()} for {self.transcription}"
+
+
+# =============================================================================
+# AUDIT LOG REGISTRATION
+# =============================================================================
+# Track changes to models for security and debugging purposes
+
+# MediaFile: track all changes (uploads, deletions)
+auditlog.register(MediaFile)
+
+# Transcription: track meaningful changes, exclude processing noise
+auditlog.register(
+    Transcription,
+    exclude_fields=[
+        'current_step',           # Changes frequently during processing
+        'celery_task_id',         # Internal task tracking
+        'processing_started_at',  # Auto-updated timestamp
+        'completed_at',           # Auto-updated timestamp
+        'processing_duration_seconds',  # Calculated field
+    ]
+)
+
+# AIToolResult: track all changes
+auditlog.register(AIToolResult)

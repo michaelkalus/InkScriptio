@@ -22,7 +22,7 @@
         <form method="post" action="{% url 'core:transcription_cancel' pk=transcription.id %}" class="inline">
             {% csrf_token %}
             <button type="submit"
-                    onclick="return confirm('Are you sure you want to cancel this transcription?')"
+                    id="cancel-btn"
                     class="inline-flex items-center rounded-md bg-yellow-50 px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-100">
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -158,8 +158,8 @@
 <div class="bg-white shadow sm:rounded-lg">
     <div class="border-b border-gray-200">
         <nav class="-mb-px flex" aria-label="Tabs">
-            <button onclick="switchTab('segments')"
-                    id="tab-segments"
+            <button id="tab-segments"
+                    data-tab="segments"
                     class="tab-button w-1/3 border-b-2 border-blue-500 py-4 px-1 text-center text-sm font-medium text-blue-600">
                 <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
@@ -169,16 +169,16 @@
                 <span class="ml-1 text-xs text-gray-500">({{ transcription.segments|length }})</span>
                 {% endif %}
             </button>
-            <button onclick="switchTab('fulltext')"
-                    id="tab-fulltext"
+            <button id="tab-fulltext"
+                    data-tab="fulltext"
                     class="tab-button w-1/3 border-b-2 border-transparent py-4 px-1 text-center text-sm font-medium text-gray-500 hover:border-gray-300 hover:text-gray-700">
                 <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 Full Text
             </button>
-            <button onclick="switchTab('summary')"
-                    id="tab-summary"
+            <button id="tab-summary"
+                    data-tab="summary"
                     class="tab-button w-1/3 border-b-2 border-transparent py-4 px-1 text-center text-sm font-medium text-gray-500 hover:border-gray-300 hover:text-gray-700">
                 <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
@@ -202,7 +202,6 @@
                 </div>
                 <input type="text"
                        id="segment-search"
-                       onkeyup="filterSegments()"
                        placeholder="Search segments..."
                        class="block w-full rounded-md border-0 py-1.5 pl-10 pr-3 text-gray-900 ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6">
             </div>
@@ -218,7 +217,7 @@
     <!-- Tab: Full Transcription -->
     <div id="panel-fulltext" class="tab-panel hidden px-4 py-5 sm:p-6">
         <div class="flex items-center justify-end mb-4">
-            <button onclick="copyToClipboard()"
+            <button id="copy-btn"
                     class="inline-flex items-center text-sm text-gray-500 hover:text-gray-700">
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -317,7 +316,6 @@
                         <!-- Generate Button -->
                         <button type="button"
                                 id="generate-summary-btn"
-                                onclick="generateSummary()"
                                 class="w-full inline-flex justify-center items-center rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 disabled:cursor-not-allowed">
                             <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
@@ -390,8 +388,10 @@
 </div>
 {% endif %}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
+// =============================================================================
 // Tab switching
+// =============================================================================
 function switchTab(tabName) {
     // Hide all panels
     document.querySelectorAll('.tab-panel').forEach(panel => {
@@ -412,7 +412,130 @@ function switchTab(tabName) {
     activeTab.classList.add('border-blue-500', 'text-blue-600');
 }
 
-// Provider selection for summary (only if summary UI exists)
+// Tab button event listeners
+document.querySelectorAll('.tab-button[data-tab]').forEach(btn => {
+    btn.addEventListener('click', function() {
+        switchTab(this.dataset.tab);
+    });
+});
+
+// =============================================================================
+// Cancel button confirmation
+// =============================================================================
+const cancelBtn = document.getElementById('cancel-btn');
+if (cancelBtn) {
+    cancelBtn.addEventListener('click', function(e) {
+        if (!confirm('Are you sure you want to cancel this transcription?')) {
+            e.preventDefault();
+        }
+    });
+}
+
+// =============================================================================
+// Segment search
+// =============================================================================
+function filterSegments() {
+    const searchInput = document.getElementById('segment-search');
+    if (!searchInput) return;
+
+    const query = searchInput.value.toLowerCase();
+    const segments = document.querySelectorAll('.segment');
+
+    segments.forEach(segment => {
+        const text = segment.querySelector('p').innerText.toLowerCase();
+        if (text.includes(query)) {
+            segment.classList.remove('hidden');
+        } else {
+            segment.classList.add('hidden');
+        }
+    });
+}
+
+const segmentSearch = document.getElementById('segment-search');
+if (segmentSearch) {
+    segmentSearch.addEventListener('keyup', filterSegments);
+}
+
+// =============================================================================
+// Copy to clipboard
+// =============================================================================
+function copyToClipboard() {
+    const text = document.getElementById('transcription-text');
+    if (text) {
+        navigator.clipboard.writeText(text.textContent).then(() => {
+            // Show toast notification
+            const toast = document.createElement('div');
+            toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+            toast.textContent = 'Copied to clipboard!';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2000);
+        });
+    }
+}
+
+const copyBtn = document.getElementById('copy-btn');
+if (copyBtn) {
+    copyBtn.addEventListener('click', copyToClipboard);
+}
+
+// =============================================================================
+// Media player and segments
+// =============================================================================
+const player = document.getElementById('media-player');
+let currentSegment = null;
+
+function seekToTime(seconds) {
+    if (player) {
+        player.currentTime = seconds;
+        player.play();
+    }
+}
+
+// Segment click event listeners (using event delegation)
+const segmentsContainer = document.getElementById('segments-container');
+if (segmentsContainer) {
+    segmentsContainer.addEventListener('click', function(e) {
+        const segment = e.target.closest('.segment');
+        if (segment && segment.dataset.start) {
+            seekToTime(parseFloat(segment.dataset.start));
+        }
+    });
+}
+
+// Player timeupdate for segment highlighting
+if (player) {
+    const segments = document.querySelectorAll('.segment');
+
+    player.addEventListener('timeupdate', function() {
+        const currentTime = player.currentTime;
+
+        segments.forEach(segment => {
+            const start = parseFloat(segment.dataset.start);
+            const end = parseFloat(segment.dataset.end);
+
+            if (currentTime >= start && currentTime < end) {
+                if (currentSegment !== segment) {
+                    // Remove highlight from previous segment
+                    if (currentSegment) {
+                        currentSegment.classList.remove('bg-blue-100', 'border-l-4', 'border-blue-500');
+                    }
+                    // Add highlight to current segment
+                    segment.classList.add('bg-blue-100', 'border-l-4', 'border-blue-500');
+                    currentSegment = segment;
+
+                    // Scroll segment into view
+                    segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            } else {
+                segment.classList.remove('bg-blue-100', 'border-l-4', 'border-blue-500');
+            }
+        });
+    });
+}
+
+// =============================================================================
+// Summary generation (provider selection + generate button)
+// =============================================================================
 const providerRadios = document.querySelectorAll('input[name="summary_provider"]');
 if (providerRadios.length > 0) {
     providerRadios.forEach(radio => {
@@ -451,80 +574,18 @@ if (providerRadios.length > 0) {
     }
 }
 
-// Generate summary (placeholder)
-function generateSummary() {
-    const provider = document.querySelector('input[name="summary_provider"]:checked').value;
-    const model = document.getElementById('summary-model').value;
+// Generate summary button
+const generateSummaryBtn = document.getElementById('generate-summary-btn');
+if (generateSummaryBtn) {
+    generateSummaryBtn.addEventListener('click', function() {
+        const providerInput = document.querySelector('input[name="summary_provider"]:checked');
+        const modelSelect = document.getElementById('summary-model');
 
-    alert(`Summary generation coming soon!\n\nProvider: ${provider}\nModel: ${model}\n\nThis will be implemented in Phase 4.`);
-}
-
-// Media player and segments
-const player = document.getElementById('media-player');
-let currentSegment = null;
-
-function seekToTime(seconds) {
-    if (player) {
-        player.currentTime = seconds;
-        player.play();
-    }
-}
-
-function filterSegments() {
-    const query = document.getElementById('segment-search').value.toLowerCase();
-    const segments = document.querySelectorAll('.segment');
-
-    segments.forEach(segment => {
-        const text = segment.querySelector('p').innerText.toLowerCase();
-        if (text.includes(query)) {
-            segment.classList.remove('hidden');
-        } else {
-            segment.classList.add('hidden');
+        if (providerInput && modelSelect) {
+            const provider = providerInput.value;
+            const model = modelSelect.value;
+            alert(`Summary generation coming soon!\n\nProvider: ${provider}\nModel: ${model}\n\nThis will be implemented in Phase 4.`);
         }
-    });
-}
-
-function copyToClipboard() {
-    const text = document.getElementById('transcription-text');
-    if (text) {
-        navigator.clipboard.writeText(text.textContent).then(() => {
-            // Show toast notification
-            const toast = document.createElement('div');
-            toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50';
-            toast.textContent = 'Copied to clipboard!';
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 2000);
-        });
-    }
-}
-
-if (player) {
-    const segments = document.querySelectorAll('.segment');
-
-    player.addEventListener('timeupdate', function() {
-        const currentTime = player.currentTime;
-
-        segments.forEach(segment => {
-            const start = parseFloat(segment.dataset.start);
-            const end = parseFloat(segment.dataset.end);
-
-            if (currentTime >= start && currentTime < end) {
-                if (currentSegment !== segment) {
-                    // Remove highlight from previous segment
-                    if (currentSegment) {
-                        currentSegment.classList.remove('bg-blue-100', 'border-l-4', 'border-blue-500');
-                    }
-                    // Add highlight to current segment
-                    segment.classList.add('bg-blue-100', 'border-l-4', 'border-blue-500');
-                    currentSegment = segment;
-
-                    // Scroll segment into view
-                    segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-            } else {
-                segment.classList.remove('bg-blue-100', 'border-l-4', 'border-blue-500');
-            }
-        });
     });
 }
 </script>
