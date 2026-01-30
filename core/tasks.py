@@ -1,8 +1,11 @@
 import os
 import subprocess
 import tempfile
+import logging
 from celery import shared_task
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 # Import cloud utilities
 try:
@@ -16,6 +19,7 @@ WHISPER_COMPUTE = getattr(settings, 'WHISPER_COMPUTE', 'int8')
 WHISPER_MODELS_DIR = getattr(settings, 'WHISPER_MODELS_DIR', None)
 WHISPER_LOCAL_FILES_ONLY = getattr(settings, 'WHISPER_LOCAL_FILES_ONLY', False)
 WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
+PYANNOTE_MODELS_DIR = getattr(settings, 'PYANNOTE_MODELS_DIR', None)
 
 # Model cache - load once per worker
 _model_cache = {}
@@ -28,7 +32,8 @@ def get_whisper_model(model_size: str):
     # Safety check: ensure we are not trying to load a cloud model as a local one
     supported_local_models = [
         'tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en', 
-        'medium', 'medium.en', 'large-v1', 'large-v2', 'large-v3', 'large', 'turbo'
+        'medium', 'medium.en', 'large-v1', 'large-v2', 'large-v3', 'large', 'turbo',
+        'whisperx-large-v3'
     ]
     if model_size not in supported_local_models:
         raise ValueError(f"Model '{model_size}' is not a valid local Whisper model size.")
@@ -50,6 +55,66 @@ def get_whisper_model(model_size: str):
     return _model_cache[model_size]
 
 
+def _merge_speaker_segments(segments: list) -> list:
+    """
+    Merge consecutive segments from the same speaker.
+    Only used when multiple speakers are detected.
+    """
+    if not segments:
+        return segments
+
+    merged = []
+    current = None
+
+    for seg in segments:
+        if current is None:
+            current = seg.copy()
+        elif seg["speaker"] == current["speaker"] and seg["speaker"] is not None:
+            # Same speaker - merge
+            current["end"] = seg["end"]
+            current["text"] = current["text"] + " " + seg["text"]
+        else:
+            # Different speaker - save current and start new
+            merged.append(current)
+            current = seg.copy()
+
+    # Don't forget the last segment
+    if current is not None:
+        merged.append(current)
+
+    return merged
+
+
+def _patch_torch_load_for_pyannote():
+    """
+    Context manager to temporarily allow weights_only=False for pyannote models.
+    PyTorch 2.6+ defaults to weights_only=True which breaks loading pyannote checkpoints.
+
+    Security: This patch is only active during transcribe_whisperx() execution,
+    and only affects model files from HuggingFace (trusted source).
+    """
+    import torch
+    from contextlib import contextmanager
+
+    @contextmanager
+    def patched_load():
+        original_load = torch.load
+
+        def safe_load(*args, **kwargs):
+            # Always allow weights_only=False within this context
+            # Safe because this is only used for loading HuggingFace models
+            kwargs['weights_only'] = False
+            return original_load(*args, **kwargs)
+
+        torch.load = safe_load
+        try:
+            yield
+        finally:
+            torch.load = original_load
+
+    return patched_load()
+
+
 def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large-v3"):
     """
     Transcribe using WhisperX for better alignment and potential diarization.
@@ -57,26 +122,89 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
     try:
         import whisperx
         import gc
+        import torch
     except ImportError:
-        raise Exception("WhisperX library not found. Run: pip install whisperx")
+        raise Exception("WhisperX or required dependencies not found. Run: pip install whisperx torch")
 
     device = WHISPER_DEVICE
     compute_type = WHISPER_COMPUTE
-    batch_size = 16 # reduce if low on GPU mem
-    
-    print(f"[Inkscriptio] WhisperX: Loading model {model_size}...")
-    model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+    batch_size = 16  # reduce if low on GPU mem
 
-    print(f"[Inkscriptio] WhisperX: Transcribing...")
-    audio = whisperx.load_audio(audio_path)
-    result = model.transcribe(audio, batch_size=batch_size, language=language)
-    
-    # 2. Align whisper output
-    print(f"[Inkscriptio] WhisperX: Aligning...")
-    model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
-    result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+    # Configure HuggingFace cache for pyannote models
+    if PYANNOTE_MODELS_DIR:
+        os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
+        os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
+        os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
+        logger.info(f"Pyannote models cache: {PYANNOTE_MODELS_DIR}")
 
-    # Optional: Diarization could be added here if WHISPERX_HF_TOKEN is present
+    # Use patched torch.load to handle PyTorch 2.6+ weights_only default change
+    with _patch_torch_load_for_pyannote():
+        # 1. Transcribe
+        logger.info(f"WhisperX: Loading model {model_size}...")
+        model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+
+        logger.info("WhisperX: Transcribing...")
+        audio = whisperx.load_audio(audio_path)
+        result = model.transcribe(audio, batch_size=batch_size, language=language)
+
+        # Cleanup model to free VRAM for alignment/diarization
+        del model
+        gc.collect()
+
+        # 2. Align whisper output
+        logger.info("WhisperX: Aligning...")
+        model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
+        result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+
+        del model_a
+        gc.collect()
+
+        # 3. Diarization (Optional, only if HF token is present)
+        logger.info(f"WhisperX: HF Token present: {bool(WHISPERX_HF_TOKEN)}, length: {len(WHISPERX_HF_TOKEN) if WHISPERX_HF_TOKEN else 0}")
+        if WHISPERX_HF_TOKEN:
+            logger.info("WhisperX: Starting diarization...")
+            try:
+                # Use pyannote directly
+                from pyannote.audio import Pipeline
+                import torch as torch_diarize
+                import pandas as pd
+
+                diarize_pipeline = Pipeline.from_pretrained(
+                    "pyannote/speaker-diarization-3.1",
+                    use_auth_token=WHISPERX_HF_TOKEN
+                )
+                if device == "cuda":
+                    diarize_pipeline.to(torch_diarize.device("cuda"))
+
+                # Pass audio as waveform tensor (pyannote expects mono float32 at any sample rate)
+                # whisperx.load_audio returns float32 numpy array at 16kHz
+                audio_tensor = torch_diarize.from_numpy(audio).unsqueeze(0)  # Add channel dimension
+                audio_input = {"waveform": audio_tensor, "sample_rate": 16000}
+
+                diarization = diarize_pipeline(audio_input)
+
+                # Convert pyannote Annotation to DataFrame for whisperx
+                diarize_df = pd.DataFrame([
+                    {"start": segment.start, "end": segment.end, "speaker": speaker}
+                    for segment, _, speaker in diarization.itertracks(yield_label=True)
+                ])
+                logger.info(f"WhisperX: Found {len(diarize_df)} diarization segments, speakers: {diarize_df['speaker'].unique().tolist() if len(diarize_df) > 0 else []}")
+
+                # Assign speaker labels to whisperx result
+                if len(diarize_df) > 0:
+                    result = whisperx.assign_word_speakers(diarize_df, result)
+                    logger.info("WhisperX: Diarization completed successfully")
+                else:
+                    logger.warning("WhisperX: No speakers detected by diarization")
+
+                del diarize_pipeline
+                gc.collect()
+            except Exception as e:
+                import traceback
+                logger.error(f"WhisperX Diarization Error: {type(e).__name__}: {e}")
+                logger.error(f"Traceback: {traceback.format_exc()}")
+        else:
+            logger.warning("WhisperX: Skipping diarization (No HF Token in .env)")
     
     segments_list = []
     for segment in result["segments"]:
@@ -84,15 +212,19 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
             "start": round(segment["start"], 2),
             "end": round(segment["end"], 2),
             "text": segment["text"].strip(),
-            # "speaker": segment.get("speaker", "Unknown") # If diarization enabled
+            "speaker": segment.get("speaker")  # Will be None if diarization was skipped
         })
-    
+
+    # Smart merging: merge consecutive same-speaker segments only if multiple speakers
+    unique_speakers = set(s["speaker"] for s in segments_list if s["speaker"])
+    if len(unique_speakers) > 1:
+        logger.info(f"WhisperX: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
+        segments_list = _merge_speaker_segments(segments_list)
+    elif len(unique_speakers) == 1:
+        logger.info("WhisperX: Single speaker detected, keeping original time-based segmentation")
+
     full_text = " ".join([s["text"] for s in segments_list])
     
-    # Cleanup to free memory
-    del model
-    del model_a
-    gc.collect()
     if device == "cuda":
         import torch
         torch.cuda.empty_cache()

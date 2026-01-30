@@ -2,14 +2,36 @@
 
 <div id="segments-container" class="divide-y divide-gray-100">
     {% for segment in segments %}
-    <div class="segment py-3 px-2 hover:bg-blue-50 cursor-pointer rounded transition-colors duration-150"
+    <div class="segment py-3 px-2 hover:bg-blue-50 rounded transition-colors duration-150"
          data-start="{{ segment.start }}"
-         data-end="{{ segment.end }}">
+         data-end="{{ segment.end }}"
+         data-index="{{ forloop.counter0 }}">
         <div class="flex items-start gap-3">
-            <span class="inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-blue-700 bg-blue-100 rounded">
-                {{ segment.start|format_time }}
-            </span>
-            <p class="text-gray-700 flex-1">{{ segment.text }}</p>
+            <div class="flex flex-col gap-1 min-w-[70px]">
+                <span class="segment-time cursor-pointer inline-flex items-center justify-center px-2 py-1 text-xs font-mono text-blue-700 bg-blue-100 rounded hover:bg-blue-200"
+                      title="Click to play from this time">
+                    {{ segment.start|format_time }}
+                </span>
+                {% if segment.speaker %}
+                <button type="button"
+                        class="segment-speaker-btn inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-colors
+                               {% if 'SPEAKER_' in segment.speaker %}text-gray-600 bg-gray-200 hover:bg-gray-300{% else %}text-blue-600 bg-blue-100 hover:bg-blue-200{% endif %}"
+                        data-speaker="{{ segment.speaker }}"
+                        data-index="{{ forloop.counter0 }}"
+                        title="Click to edit speaker">
+                    {{ segment.speaker }}
+                </button>
+                {% else %}
+                <button type="button"
+                        class="segment-speaker-btn inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-medium rounded cursor-pointer transition-colors text-gray-400 bg-gray-100 hover:bg-gray-200 border border-dashed border-gray-300"
+                        data-speaker=""
+                        data-index="{{ forloop.counter0 }}"
+                        title="Click to assign speaker">
+                    + Speaker
+                </button>
+                {% endif %}
+            </div>
+            <p class="segment-text text-gray-700 flex-1 cursor-pointer" title="Click to play">{{ segment.text }}</p>
         </div>
     </div>
     {% empty %}

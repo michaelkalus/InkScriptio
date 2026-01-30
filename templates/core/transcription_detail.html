@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load transcription_tags %}
 
-{% block title %}{{ transcription.media_file.original_filename }} - Inkscriptio{% endblock %}
+{% block title %}{{ transcription.title|default:transcription.media_file.original_filename }} - Inkscriptio{% endblock %}
 
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
@@ -13,7 +13,7 @@
                 </svg>
             </a>
             <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
-                {{ transcription.media_file.original_filename }}
+                {{ transcription.title|default:transcription.media_file.original_filename }}
             </h2>
         </div>
     </div>
@@ -192,6 +192,18 @@
     <!-- Tab: Segments -->
     <div id="panel-segments" class="tab-panel px-4 py-5 sm:p-6">
         {% if transcription.segments %}
+        <!-- Speakers list -->
+        {% with speakers=transcription.get_unique_speakers %}
+        {% if speakers %}
+        <div class="mb-4 pb-4 border-b border-gray-100"
+             id="speakers-container"
+             hx-target="#speakers-container"
+             hx-swap="innerHTML">
+            {% include 'core/partials/speakers_list.html' with speakers=speakers %}
+        </div>
+        {% endif %}
+        {% endwith %}
+
         <div class="md:flex md:items-center md:justify-between mb-4">
             <p class="text-sm text-gray-500">Click on a segment to jump to that time</p>
             <div class="mt-4 md:mt-0 relative">
@@ -491,16 +503,8 @@ function seekToTime(seconds) {
     }
 }
 
-// Segment click event listeners (using event delegation)
+// Segment click event listeners are handled in the speaker rename section below
 const segmentsContainer = document.getElementById('segments-container');
-if (segmentsContainer) {
-    segmentsContainer.addEventListener('click', function(e) {
-        const segment = e.target.closest('.segment');
-        if (segment && segment.dataset.start) {
-            seekToTime(parseFloat(segment.dataset.start));
-        }
-    });
-}
 
 // Player timeupdate for segment highlighting
 if (player) {
@@ -585,6 +589,209 @@ if (generateSummaryBtn) {
             const provider = providerInput.value;
             const model = modelSelect.value;
             alert(`Summary generation coming soon!\n\nProvider: ${provider}\nModel: ${model}\n\nThis will be implemented in Phase 4.`);
+        }
+    });
+}
+
+// =============================================================================
+// Speaker rename functionality
+// =============================================================================
+
+// Helper function to rename speaker
+function renameSpeaker(oldName, newName, scope, segmentIndex) {
+    const formData = new FormData();
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    let url;
+    if (scope === 'all') {
+        // Rename all segments with this speaker
+        url = '{% url "core:transcription_rename_speaker" pk=transcription.id %}';
+        formData.append('old_name', oldName);
+        formData.append('new_name', newName);
+    } else {
+        // Rename single segment
+        url = '{% url "core:transcription_save" pk=transcription.id %}';
+        formData.append('segment_index', segmentIndex);
+        formData.append('speaker', newName);
+    }
+
+    fetch(url, {
+        method: 'POST',
+        body: formData,
+        headers: { 'HX-Request': 'true' }
+    })
+    .then(response => {
+        if (response.ok) {
+            location.reload();
+        } else {
+            alert('Failed to rename speaker. Please try again.');
+        }
+    })
+    .catch(err => {
+        console.error('Error renaming speaker:', err);
+        alert('Failed to rename speaker. Please try again.');
+    });
+}
+
+// Speaker modal state
+let speakerModalState = { oldName: '', segmentIndex: -1, isFromList: false };
+
+// Show speaker edit modal
+function showSpeakerEditModal(oldName, segmentIndex, isFromList) {
+    // Store state for submit handler
+    speakerModalState = { oldName, segmentIndex, isFromList };
+
+    // Only show scope options if:
+    // - NOT from speakers list (isFromList = false)
+    // - Has multiple segments with this speaker
+    // - Has an existing speaker name
+    const allBtns = document.querySelectorAll('.segment-speaker-btn[data-speaker="' + oldName + '"]');
+    const showScopeOptions = !isFromList && oldName && allBtns.length > 1;
+
+    // Escape oldName for display
+    const displayName = oldName ? oldName.replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
+
+    // Create modal
+    const modal = document.createElement('div');
+    modal.id = 'speaker-modal';
+    modal.className = 'fixed inset-0 z-50 overflow-y-auto';
+    modal.innerHTML = `
+        <div class="flex min-h-full items-center justify-center p-4">
+            <div class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity modal-backdrop"></div>
+            <div class="relative bg-white rounded-lg shadow-xl max-w-sm w-full p-6">
+                <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                    ${isFromList ? 'Rename Speaker (All Segments)' : (oldName ? 'Edit Speaker' : 'Assign Speaker')}
+                </h3>
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Speaker name</label>
+                    <input type="text" id="new-speaker-name" value="${displayName}"
+                           class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm px-3 py-2"
+                           placeholder="e.g., Michael, Host, Guest 1">
+                </div>
+                ${showScopeOptions ? `
+                <div class="mb-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Apply to</label>
+                    <div class="space-y-2">
+                        <label class="flex items-center">
+                            <input type="radio" name="rename-scope" value="single" checked
+                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500">
+                            <span class="ml-2 text-sm text-gray-700">Just this segment</span>
+                        </label>
+                        <label class="flex items-center">
+                            <input type="radio" name="rename-scope" value="all"
+                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500">
+                            <span class="ml-2 text-sm text-gray-700">All "${displayName}" segments</span>
+                        </label>
+                    </div>
+                </div>
+                ` : ''}
+                <div class="flex gap-2 justify-end">
+                    <button type="button" id="speaker-modal-cancel"
+                            class="px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200">
+                        Cancel
+                    </button>
+                    <button type="button" id="speaker-modal-save"
+                            class="px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500">
+                        Save
+                    </button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    // Add event listeners (not inline onclick)
+    modal.querySelector('.modal-backdrop').addEventListener('click', closeSpeakerModal);
+    modal.querySelector('#speaker-modal-cancel').addEventListener('click', closeSpeakerModal);
+    modal.querySelector('#speaker-modal-save').addEventListener('click', submitSpeakerRename);
+
+    // Focus input and select text
+    const input = document.getElementById('new-speaker-name');
+    setTimeout(() => {
+        input.focus();
+        input.select();
+    }, 100);
+
+    // Enter key to submit, Escape to cancel
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            submitSpeakerRename();
+        } else if (e.key === 'Escape') {
+            closeSpeakerModal();
+        }
+    });
+}
+
+function closeSpeakerModal() {
+    const modal = document.getElementById('speaker-modal');
+    if (modal) modal.remove();
+}
+
+function submitSpeakerRename() {
+    const { oldName, segmentIndex, isFromList } = speakerModalState;
+    const newName = document.getElementById('new-speaker-name').value.trim();
+    const scopeInput = document.querySelector('input[name="rename-scope"]:checked');
+
+    // Determine scope: from list = always "all", otherwise check radio or default to "single"
+    let scope;
+    if (isFromList) {
+        scope = 'all';
+    } else {
+        scope = scopeInput ? scopeInput.value : 'single';
+    }
+
+    if (!newName && oldName && !isFromList) {
+        // Removing speaker from single segment
+        closeSpeakerModal();
+        if (confirm('Remove speaker label from this segment?')) {
+            renameSpeaker(oldName, '', 'single', segmentIndex);
+        }
+        return;
+    }
+
+    if (!newName) {
+        closeSpeakerModal();
+        return;
+    }
+
+    if (newName !== oldName) {
+        closeSpeakerModal();
+        renameSpeaker(oldName, newName, scope, segmentIndex);
+    } else {
+        closeSpeakerModal();
+    }
+}
+
+// Speakers list (rename all) - from the list above segments
+const speakersContainer = document.getElementById('speakers-container');
+if (speakersContainer) {
+    speakersContainer.addEventListener('click', function(e) {
+        const badge = e.target.closest('.speaker-badge');
+        if (badge) {
+            const oldName = badge.dataset.speaker;
+            showSpeakerEditModal(oldName, -1, true); // isFromList = true
+        }
+    });
+}
+
+// Individual segment speaker buttons
+if (segmentsContainer) {
+    segmentsContainer.addEventListener('click', function(e) {
+        const speakerBtn = e.target.closest('.segment-speaker-btn');
+        if (speakerBtn) {
+            e.stopPropagation();
+            const oldName = speakerBtn.dataset.speaker;
+            const segmentIndex = parseInt(speakerBtn.dataset.index);
+            showSpeakerEditModal(oldName, segmentIndex, false); // isFromList = false
+            return;
+        }
+
+        // Handle segment click for playback (time or text)
+        const segment = e.target.closest('.segment');
+        if (segment && (e.target.closest('.segment-time') || e.target.closest('.segment-text'))) {
+            const startTime = parseFloat(segment.dataset.start);
+            seekToTime(startTime);
         }
     });
 }

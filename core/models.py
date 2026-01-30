@@ -63,6 +63,7 @@ class Transcription(models.Model):
         on_delete=models.CASCADE,
         related_name='transcription'
     )
+    title = models.CharField(max_length=255, blank=True, help_text="Custom title for this transcription")
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -105,7 +106,7 @@ class Transcription(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"Transcription of {self.media_file.original_filename}"
+        return self.title or f"Transcription of {self.media_file.original_filename}"
 
     @property
     def owner(self):
@@ -224,6 +225,47 @@ class Transcription(models.Model):
             )
 
         return warnings if warnings else None
+
+    def get_unique_speakers(self):
+        """Return list of unique speakers with segment counts."""
+        if not self.segments:
+            return []
+
+        speaker_counts = {}
+        for segment in self.segments:
+            speaker = segment.get('speaker')
+            if speaker:
+                speaker_counts[speaker] = speaker_counts.get(speaker, 0) + 1
+
+        # Sort by speaker name (SPEAKER_00 before SPEAKER_01, custom names alphabetically)
+        return [
+            {'name': name, 'count': count}
+            for name, count in sorted(speaker_counts.items())
+        ]
+
+    def rename_speaker(self, old_name: str, new_name: str) -> int:
+        """
+        Rename a speaker across all segments.
+        Returns the number of segments updated.
+        """
+        if not self.segments:
+            return 0
+
+        updated_count = 0
+        new_segments = []
+
+        for segment in self.segments:
+            new_segment = segment.copy()
+            if new_segment.get('speaker') == old_name:
+                new_segment['speaker'] = new_name
+                updated_count += 1
+            new_segments.append(new_segment)
+
+        if updated_count > 0:
+            self.segments = new_segments
+            self.save(update_fields=['segments'])
+
+        return updated_count
 
 
 class AIToolResult(models.Model):

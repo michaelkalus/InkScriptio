@@ -119,7 +119,8 @@ WHISPER_COMPUTE = os.getenv('WHISPER_COMPUTE', 'int8')
 WHISPER_DEFAULT_MODEL = os.getenv('WHISPER_DEFAULT_MODEL', 'base')
 WHISPER_MODELS_DIR = os.getenv('WHISPER_MODELS_DIR', str(BASE_DIR / 'models' / 'whisper'))
 WHISPER_LOCAL_FILES_ONLY = os.getenv('WHISPER_LOCAL_FILES_ONLY', 'False').lower() == 'true'
-WHISPERX_HF_TOKEN = os.getenv('WHISPERX_HF_TOKEN', '') # Optional: for diarization
+WHISPERX_HF_TOKEN = os.getenv('WHISPERX_HF_TOKEN', '')  # Required for pyannote model download
+PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' / 'pyannote'))
 
 # Celery configuration
 CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')

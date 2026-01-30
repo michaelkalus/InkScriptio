@@ -66,9 +66,9 @@
                 {% endif %}
             </div>
 
-            <!-- Filename -->
-            <p class="text-sm font-medium text-gray-900 truncate" title="{{ t.media_file.original_filename }}">
-                {{ t.media_file.original_filename }}
+            <!-- Filename / Title -->
+            <p class="text-sm font-medium text-gray-900 truncate" title="{{ t.title|default:t.media_file.original_filename }}">
+                {{ t.title|default:t.media_file.original_filename }}
             </p>
 
             <!-- Duration and date -->

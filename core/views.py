@@ -416,20 +416,36 @@ def transcription_save(request, pk):
     if transcription.status != 'completed':
         return HttpResponse('Only completed transcriptions can be edited.', status=400)
 
-    # Check if it's a segment update or full text update
+    # Check if it's a title update, segment update or full text update
+    title = request.POST.get('title')
     segment_index = request.POST.get('segment_index')
+
+    if title is not None:
+        transcription.title = title.strip()
+        transcription.save(update_fields=['title'])
+        return HttpResponse('Title updated successfully.', status=200)
 
     if segment_index is not None:
         # Update single segment
         try:
             idx = int(segment_index)
-            new_text = request.POST.get('text', '').strip()
+            new_text = request.POST.get('text')
+            new_speaker = request.POST.get('speaker')
+
             if 0 <= idx < len(transcription.segments):
-                transcription.segments[idx]['text'] = new_text
-                transcription.save(update_fields=['segments'])
-                # Update full text from all segments
-                transcription.text = ' '.join(s['text'] for s in transcription.segments)
-                transcription.save(update_fields=['text'])
+                # Update text if provided
+                if new_text is not None:
+                    transcription.segments[idx]['text'] = new_text.strip()
+                    # Update full text from all segments
+                    transcription.text = ' '.join(s['text'] for s in transcription.segments)
+
+                # Update speaker if provided
+                if new_speaker is not None:
+                    # Empty string means remove speaker, otherwise set it
+                    transcription.segments[idx]['speaker'] = new_speaker.strip() if new_speaker.strip() else None
+
+                transcription.save(update_fields=['segments', 'text'])
+
                 return render(request, 'core/partials/segment_item.html', {
                     'segment': transcription.segments[idx],
                     'index': idx,
@@ -461,6 +477,42 @@ def transcription_save(request, pk):
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
 
     return HttpResponse('No changes made.', status=400)
+
+
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+@login_required
+@require_POST
+def transcription_rename_speaker(request, pk):
+    """Rename a speaker across all segments (HTMX endpoint)."""
+    transcription = get_object_or_404(
+        Transcription,
+        pk=pk,
+        media_file__owner=request.user
+    )
+
+    if transcription.status != 'completed':
+        return HttpResponse('Only completed transcriptions can be edited.', status=400)
+
+    old_name = request.POST.get('old_name', '').strip()
+    new_name = request.POST.get('new_name', '').strip()
+
+    if not old_name or not new_name:
+        return HttpResponse('Both old and new speaker names are required.', status=400)
+
+    if old_name == new_name:
+        return HttpResponse('Names are the same, no changes made.', status=200)
+
+    updated_count = transcription.rename_speaker(old_name, new_name)
+
+    if updated_count > 0:
+        # Return updated speakers list partial
+        return render(request, 'core/partials/speakers_list.html', {
+            'transcription': transcription,
+            'speakers': transcription.get_unique_speakers(),
+            'message': f'Renamed "{old_name}" to "{new_name}" in {updated_count} segment(s).'
+        })
+    else:
+        return HttpResponse(f'Speaker "{old_name}" not found.', status=404)
 
 
 @ratelimit(key='user', rate='10/m', method='POST', block=True)
