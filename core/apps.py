@@ -6,7 +6,10 @@ class CoreConfig(AppConfig):
     name = 'core'
 
     def ready(self):
-        """Run checks when the app starts."""
+        """Run initialization when the app starts."""
+        # Import signals to register them
+        import core.signals  # noqa
+
         # Avoid running during migrations or management commands
         import sys
         if 'runserver' in sys.argv or 'celery' in ' '.join(sys.argv):

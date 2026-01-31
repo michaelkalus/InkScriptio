@@ -98,6 +98,10 @@ class Transcription(models.Model):
     )
     celery_task_id = models.CharField(max_length=255, blank=True, help_text='Celery task ID for cancellation')
     processing_duration_seconds = models.FloatField(null=True, blank=True, help_text="Real time spent processing in seconds")
+    delete_file_after_transcription = models.BooleanField(
+        default=False,
+        help_text='Delete media file after transcription completes'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -293,6 +297,201 @@ class AIToolResult(models.Model):
         return f"{self.get_tool_type_display()} for {self.transcription}"
 
 
+class SiteSettings(models.Model):
+    """
+    Singleton model for organization-wide settings.
+    Managed via Django Admin.
+    """
+    # Defaults for new users
+    default_model = models.CharField(
+        max_length=30,
+        default='base',
+        choices=Transcription.WhisperModel.choices,
+        help_text='Default Whisper model for new users'
+    )
+    default_strategy = models.CharField(
+        max_length=20,
+        default='local_secure',
+        choices=Transcription.Strategy.choices,
+        help_text='Default processing strategy for new users'
+    )
+    default_retention_files_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Default file retention in days (null = never delete)'
+    )
+    default_retention_transcriptions_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Default transcription retention in days (null = never delete)'
+    )
+
+    # Org-wide maximums (enforced limits)
+    max_retention_files_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Maximum file retention allowed (null = no limit)'
+    )
+    max_retention_transcriptions_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Maximum transcription retention allowed (null = no limit)'
+    )
+
+    class Meta:
+        verbose_name = 'Site Settings'
+        verbose_name_plural = 'Site Settings'
+
+    def __str__(self):
+        return 'Site Settings'
+
+    def save(self, *args, **kwargs):
+        self.pk = 1  # Singleton pattern
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        pass  # Prevent deletion
+
+    @classmethod
+    def get(cls):
+        """Get or create the singleton instance."""
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
+class UserProfile(models.Model):
+    """
+    Per-user settings and preferences.
+    Auto-created when User is created via signal.
+    """
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='profile'
+    )
+
+    # User preferences (null = use site default)
+    default_model = models.CharField(
+        max_length=30,
+        null=True,
+        blank=True,
+        choices=Transcription.WhisperModel.choices,
+        help_text='Preferred Whisper model (null = use site default)'
+    )
+    default_strategy = models.CharField(
+        max_length=20,
+        null=True,
+        blank=True,
+        choices=Transcription.Strategy.choices,
+        help_text='Preferred processing strategy (null = use site default)'
+    )
+    retention_files_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='File retention preference in days (null = use site default)'
+    )
+    retention_transcriptions_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Transcription retention preference in days (null = use site default)'
+    )
+    delete_file_after_transcription = models.BooleanField(
+        default=False,
+        help_text='Delete media file immediately after transcription completes'
+    )
+
+    # Secure mode (dual control)
+    secure_mode_enforced = models.BooleanField(
+        default=False,
+        help_text='Admin-enforced secure mode (user cannot disable)'
+    )
+    secure_mode_user = models.BooleanField(
+        default=False,
+        help_text='User-enabled secure mode'
+    )
+
+    # Admin per-user overrides
+    max_retention_files_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Admin override: max file retention for this user (null = use org-wide)'
+    )
+    max_retention_transcriptions_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Admin override: max transcription retention for this user (null = use org-wide)'
+    )
+
+    class Meta:
+        verbose_name = 'User Profile'
+        verbose_name_plural = 'User Profiles'
+
+    def __str__(self):
+        return f'Profile for {self.user.username}'
+
+    @property
+    def is_secure_mode(self):
+        """True if admin enforced OR user enabled."""
+        return self.secure_mode_enforced or self.secure_mode_user
+
+    @property
+    def effective_default_model(self):
+        """User preference or site default."""
+        if self.default_model:
+            return self.default_model
+        return SiteSettings.get().default_model
+
+    @property
+    def effective_default_strategy(self):
+        """User preference or site default; forced to 'local_secure' if secure mode."""
+        if self.is_secure_mode:
+            return 'local_secure'
+        if self.default_strategy:
+            return self.default_strategy
+        return SiteSettings.get().default_strategy
+
+    @property
+    def effective_retention_files_days(self):
+        """User preference, capped by admin/org limits."""
+        site = SiteSettings.get()
+
+        # Start with user preference or site default
+        value = self.retention_files_days
+        if value is None:
+            value = site.default_retention_files_days
+
+        # Apply per-user max (if set)
+        if self.max_retention_files_days is not None:
+            if value is None or value > self.max_retention_files_days:
+                value = self.max_retention_files_days
+
+        # Apply org-wide max (if set)
+        if site.max_retention_files_days is not None:
+            if value is None or value > site.max_retention_files_days:
+                value = site.max_retention_files_days
+
+        return value  # None = never delete
+
+    @property
+    def effective_retention_transcriptions_days(self):
+        """User preference, capped by admin/org limits."""
+        site = SiteSettings.get()
+
+        value = self.retention_transcriptions_days
+        if value is None:
+            value = site.default_retention_transcriptions_days
+
+        if self.max_retention_transcriptions_days is not None:
+            if value is None or value > self.max_retention_transcriptions_days:
+                value = self.max_retention_transcriptions_days
+
+        if site.max_retention_transcriptions_days is not None:
+            if value is None or value > site.max_retention_transcriptions_days:
+                value = site.max_retention_transcriptions_days
+
+        return value
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -315,3 +514,14 @@ auditlog.register(
 
 # AIToolResult: track all changes
 auditlog.register(AIToolResult)
+
+# SiteSettings: track all changes (org-wide settings are important)
+auditlog.register(SiteSettings)
+
+# UserProfile: track meaningful changes
+auditlog.register(
+    UserProfile,
+    exclude_fields=[
+        'id',  # Internal
+    ]
+)

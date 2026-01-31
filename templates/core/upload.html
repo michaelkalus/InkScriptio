@@ -236,6 +236,20 @@
                 </p>
             </div>
 
+            <div class="flex items-start">
+                <div class="flex h-6 items-center">
+                    {{ form.delete_after_transcription }}
+                </div>
+                <div class="ml-3">
+                    <label for="id_delete_after_transcription" class="text-sm font-medium text-gray-700">
+                        Delete file after transcription
+                    </label>
+                    <p class="text-xs text-gray-500">
+                        The uploaded file will be permanently deleted once transcription is complete.
+                    </p>
+                </div>
+            </div>
+
             <div class="flex justify-end gap-x-3">
                 <a href="{% url 'core:dashboard' %}"
                    class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
@@ -426,6 +440,16 @@
     // Initialize on load
     window.addEventListener('load', () => {
         updateStrategy('local_secure');
+
+        // Check if secure mode (only local_secure option available)
+        const strategyOptions = document.querySelectorAll('input[name="processing_strategy"]');
+        if (strategyOptions.length === 1 && strategyOptions[0].value === 'local_secure') {
+            // Hide cloud card in secure mode
+            const cloudCard = document.getElementById('option-cloud');
+            if (cloudCard) {
+                cloudCard.style.display = 'none';
+            }
+        }
     });
 </script>
 {% endblock %}

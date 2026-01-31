@@ -1,5 +1,5 @@
 from django import forms
-from .models import Transcription
+from .models import Transcription, UserProfile
 
 
 class UploadForm(forms.Form):
@@ -40,10 +40,29 @@ class UploadForm(forms.Form):
             'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
         })
     )
+    delete_after_transcription = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={
+            'class': 'h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600'
+        })
+    )
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        # We don't need grouping here anymore as JS will handle visibility
+
+        if user and hasattr(user, 'profile'):
+            profile = user.profile
+
+            # Set defaults from profile
+            self.fields['whisper_model'].initial = profile.effective_default_model
+            self.fields['processing_strategy'].initial = profile.effective_default_strategy
+            self.fields['delete_after_transcription'].initial = profile.delete_file_after_transcription
+
+            # Hide cloud options if secure mode
+            if profile.is_secure_mode:
+                self.fields['processing_strategy'].choices = [
+                    ('local_secure', 'Local Secure (100% Private)')
+                ]
 
 
     def clean(self):
@@ -62,3 +81,53 @@ class UploadForm(forms.Form):
             )
 
         return cleaned_data
+
+
+class UserSettingsForm(forms.ModelForm):
+    """Form for user self-service settings at /settings/."""
+
+    class Meta:
+        model = UserProfile
+        fields = [
+            'default_model',
+            'default_strategy',
+            'retention_files_days',
+            'retention_transcriptions_days',
+            'delete_file_after_transcription',
+            'secure_mode_user',
+        ]
+        widgets = {
+            'default_model': forms.Select(attrs={
+                'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+            }),
+            'default_strategy': forms.Select(attrs={
+                'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+            }),
+            'retention_files_days': forms.NumberInput(attrs={
+                'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6',
+                'min': '1',
+                'placeholder': 'Leave empty for default'
+            }),
+            'retention_transcriptions_days': forms.NumberInput(attrs={
+                'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6',
+                'min': '1',
+                'placeholder': 'Leave empty for default'
+            }),
+        }
+
+    def __init__(self, *args, site_settings=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.site_settings = site_settings
+        instance = kwargs.get('instance')
+
+        # Add empty option for "use default" fields
+        self.fields['default_model'].choices = [('', '-- Use site default --')] + list(Transcription.WhisperModel.choices)
+        self.fields['default_strategy'].choices = [('', '-- Use site default --')] + list(Transcription.Strategy.choices)
+
+        # Hide/disable fields based on admin enforcement
+        if instance and instance.secure_mode_enforced:
+            # Remove strategy field if secure mode is enforced
+            del self.fields['default_strategy']
+            # Disable secure_mode_user toggle
+            self.fields['secure_mode_user'].disabled = True
+            self.fields['secure_mode_user'].help_text = 'Secure mode is enforced by administrator'

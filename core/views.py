@@ -13,8 +13,8 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription
-from .forms import UploadForm
+from .models import MediaFile, Transcription, SiteSettings
+from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
 from accounts.models import AuditEvent
 
@@ -121,7 +121,7 @@ def upload(request):
     whisper_status = check_whisper_configuration()
 
     if request.method == 'POST':
-        form = UploadForm(request.POST, request.FILES)
+        form = UploadForm(request.POST, request.FILES, user=request.user)
         if form.is_valid():
             language = form.cleaned_data['language']
             whisper_model = form.cleaned_data['whisper_model']
@@ -219,7 +219,8 @@ def upload(request):
                 media_file=media_file,
                 language=language,
                 whisper_model=whisper_model,
-                processing_strategy=strategy
+                processing_strategy=strategy,
+                delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False)
             )
             logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
@@ -264,7 +265,7 @@ def upload(request):
             error_msg = form.non_field_errors()[0] if form.non_field_errors() else "Invalid form submission. Please check your inputs."
             return render_upload_error(request, error_msg, form, whisper_status)
     else:
-        form = UploadForm()
+        form = UploadForm(user=request.user)
 
     return render(request, 'core/upload.html', {
         'form': form,
@@ -544,3 +545,25 @@ def transcription_cancel(request, pk):
     transcription.cancel()
     messages.success(request, 'Transcription cancelled.')
     return redirect('core:transcription_detail', pk=pk)
+
+
+@login_required
+def user_settings(request):
+    """User settings page."""
+    profile = request.user.profile
+    site = SiteSettings.get()
+
+    if request.method == 'POST':
+        form = UserSettingsForm(request.POST, instance=profile, site_settings=site)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Settings saved successfully.')
+            return redirect('core:user_settings')
+    else:
+        form = UserSettingsForm(instance=profile, site_settings=site)
+
+    return render(request, 'core/user_settings.html', {
+        'form': form,
+        'profile': profile,
+        'site': site,
+    })

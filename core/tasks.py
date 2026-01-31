@@ -462,10 +462,67 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         # Complete
         transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
+        # Delete file if requested
+        if transcription.delete_file_after_transcription:
+            media_file = transcription.media_file
+            if media_file.file:
+                logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
+                media_file.file.delete(save=False)
+                media_file.file = None
+                media_file.save(update_fields=['file'])
+
     except Exception as e:
         transcription.fail(error_message=str(e))
     finally:
         if temp_audio and os.path.exists(temp_audio.name):
             os.unlink(temp_audio.name)
 
+
+@shared_task
+def cleanup_expired_files():
+    """
+    Delete expired files and transcriptions based on retention settings.
+    Run daily via Celery Beat.
+    """
+    from django.utils import timezone
+    from datetime import timedelta
+    from core.models import MediaFile, Transcription, UserProfile
+
+    now = timezone.now()
+    deleted_files = 0
+    deleted_transcriptions = 0
+
+    for profile in UserProfile.objects.select_related('user'):
+        user = profile.user
+
+        # Delete expired media files
+        retention_files = profile.effective_retention_files_days
+        if retention_files is not None:
+            cutoff = now - timedelta(days=retention_files)
+            expired = MediaFile.objects.filter(
+                owner=user,
+                created_at__lt=cutoff
+            )
+            count = expired.count()
+            if count > 0:
+                logger.info(f"[Inkscriptio] Deleting {count} expired files for user {user.username}")
+                expired.delete()  # Cascades to Transcription
+                deleted_files += count
+
+        # Delete expired transcriptions (keeps file, deletes transcription record)
+        retention_trans = profile.effective_retention_transcriptions_days
+        if retention_trans is not None:
+            cutoff = now - timedelta(days=retention_trans)
+            expired = Transcription.objects.filter(
+                media_file__owner=user,
+                created_at__lt=cutoff
+            )
+            count = expired.count()
+            if count > 0:
+                logger.info(f"[Inkscriptio] Deleting {count} expired transcriptions for user {user.username}")
+                expired.delete()
+                deleted_transcriptions += count
+
+    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions deleted")
+    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions"
 
