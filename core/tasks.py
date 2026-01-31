@@ -188,6 +188,14 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
                     {"start": segment.start, "end": segment.end, "speaker": speaker}
                     for segment, _, speaker in diarization.itertracks(yield_label=True)
                 ])
+
+                # Relabel speakers by order of first appearance (SPEAKER_00 = first to speak)
+                if len(diarize_df) > 0:
+                    first_appearance = diarize_df.groupby('speaker')['start'].min().sort_values()
+                    speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
+                    diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
+                    logger.info(f"WhisperX: Relabeled speakers by appearance order: {speaker_mapping}")
+
                 logger.info(f"WhisperX: Found {len(diarize_df)} diarization segments, speakers: {diarize_df['speaker'].unique().tolist() if len(diarize_df) > 0 else []}")
 
                 # Assign speaker labels to whisperx result
