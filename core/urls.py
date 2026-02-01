@@ -10,6 +10,7 @@ urlpatterns = [
     path('transcriptions/', views.transcription_list, name='transcription_list'),
     path('transcriptions/<uuid:pk>/', views.transcription_detail, name='transcription_detail'),
     path('transcriptions/<uuid:pk>/delete/', views.transcription_delete, name='transcription_delete'),
+    path('transcriptions/<uuid:pk>/delete-media/', views.delete_media_file, name='delete_media_file'),
     path('transcriptions/<uuid:pk>/status/', views.transcription_status, name='transcription_status'),
     path('transcriptions/<uuid:pk>/edit/', views.transcription_edit, name='transcription_edit'),
     path('transcriptions/<uuid:pk>/save/', views.transcription_save, name='transcription_save'),

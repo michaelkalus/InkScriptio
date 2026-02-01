@@ -64,7 +64,7 @@ def dashboard(request):
     from django.utils import timezone
 
     user_transcriptions = Transcription.objects.filter(
-        media_file__owner=request.user
+        owner=request.user
     ).select_related('media_file')
 
     # Active processing (pending + processing)
@@ -81,13 +81,29 @@ def dashboard(request):
     now = timezone.now()
     this_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
+    from django.db.models import Case, When, F, IntegerField
+
     total_duration = user_transcriptions.aggregate(
-        total=Sum('media_file__duration_seconds')
+        total=Sum(
+            Case(
+                When(media_file__isnull=False, then=F('media_file__duration_seconds')),
+                When(media_file__isnull=True, then=F('original_duration_snapshot')),
+                default=0,
+                output_field=IntegerField()
+            )
+        )
     )['total'] or 0
 
     this_month = user_transcriptions.filter(created_at__gte=this_month_start)
     this_month_duration = this_month.aggregate(
-        total=Sum('media_file__duration_seconds')
+        total=Sum(
+            Case(
+                When(media_file__isnull=False, then=F('media_file__duration_seconds')),
+                When(media_file__isnull=True, then=F('original_duration_snapshot')),
+                default=0,
+                output_field=IntegerField()
+            )
+        )
     )['total'] or 0
 
     stats = {
@@ -109,7 +125,7 @@ def dashboard(request):
 def dashboard_processing(request):
     """HTMX endpoint for processing queue on dashboard."""
     processing = Transcription.objects.filter(
-        media_file__owner=request.user,
+        owner=request.user,
         status__in=['pending', 'processing']
     ).select_related('media_file').order_by('created_at')
 
@@ -244,6 +260,7 @@ def upload(request):
             # Create Transcription
             transcription = Transcription.objects.create(
                 media_file=media_file,
+                owner=request.user,
                 language=language,
                 whisper_model=whisper_model,
                 processing_strategy=strategy,
@@ -317,7 +334,7 @@ def transcription_list(request):
     from django.core.paginator import Paginator
 
     transcriptions = Transcription.objects.filter(
-        media_file__owner=request.user
+        owner=request.user
     ).select_related('media_file')
 
     # Filter by status
@@ -356,7 +373,7 @@ def transcription_detail(request, pk):
     transcription = get_object_or_404(
         Transcription.objects.select_related('media_file'),
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     return render(request, 'core/transcription_detail.html', {
@@ -370,7 +387,7 @@ def transcription_delete(request, pk):
     transcription = get_object_or_404(
         Transcription,
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     if request.method == 'POST':
@@ -402,6 +419,50 @@ def transcription_delete(request, pk):
     })
 
 
+@login_required
+@require_POST
+def delete_media_file(request, pk):
+    """Delete only the media file, keep the transcription."""
+    transcription = get_object_or_404(
+        Transcription,
+        pk=pk,
+    )
+
+    # Check ownership via media_file
+    if not transcription.media_file or transcription.media_file.owner != request.user:
+        messages.error(request, 'Media file not found or access denied.')
+        return redirect('core:transcription_detail', pk=pk)
+
+    media_file = transcription.media_file
+    filename = media_file.original_filename
+
+    # Snapshot metadata to ALL transcriptions from this file
+    for t in media_file.transcriptions.all():
+        t.snapshot_media_metadata()
+
+    # Delete physical file from disk
+    if media_file.file:
+        media_file.file.delete(save=False)
+
+    # Delete MediaFile record (SET_NULL will disconnect transcriptions)
+    media_file.delete()
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.DELETE_MEDIA,
+        request=request,
+        details={
+            'filename': filename,
+            'transcription_id': str(pk),
+        }
+    )
+
+    logger.info(f"Media file deleted: {filename} (transcription={pk}, user={request.user})")
+    messages.success(request, f'Media file "{filename}" deleted. Transcription preserved.')
+
+    return redirect('core:transcription_detail', pk=pk)
+
+
 @ratelimit(key='user', rate='60/m', method='GET', block=True)
 @login_required
 def transcription_status(request, pk):
@@ -409,7 +470,7 @@ def transcription_status(request, pk):
     transcription = get_object_or_404(
         Transcription,
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     context = {'transcription': transcription}
@@ -441,7 +502,7 @@ def transcription_edit(request, pk):
     transcription = get_object_or_404(
         Transcription.objects.select_related('media_file'),
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     if transcription.status != 'completed':
@@ -461,7 +522,7 @@ def transcription_save(request, pk):
     transcription = get_object_or_404(
         Transcription,
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     if transcription.status != 'completed':
@@ -538,7 +599,7 @@ def transcription_rename_speaker(request, pk):
     transcription = get_object_or_404(
         Transcription,
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     if transcription.status != 'completed':
@@ -574,7 +635,7 @@ def transcription_cancel(request, pk):
     transcription = get_object_or_404(
         Transcription,
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     if transcription.status not in ['pending', 'processing']:
@@ -628,7 +689,7 @@ def retry_failed_chunk(request, pk, chunk_index):
     transcription = get_object_or_404(
         Transcription,
         pk=pk,
-        media_file__owner=request.user
+        owner=request.user
     )
 
     # Verify chunk is actually failed
