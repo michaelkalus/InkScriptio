@@ -88,3 +88,20 @@ def div(value, arg):
         return int(value) // int(arg)
     except (ValueError, TypeError, ZeroDivisionError):
         return 0
+
+
+@register.filter
+def duration_format(seconds):
+    """Format seconds as MM:SS or HH:MM:SS."""
+    if seconds is None:
+        return "unknown"
+    try:
+        seconds = int(seconds)
+    except (ValueError, TypeError):
+        return "unknown"
+    if seconds < 3600:
+        return f"{seconds // 60}:{seconds % 60:02d}"
+    hours = seconds // 3600
+    minutes = (seconds % 3600) // 60
+    secs = seconds % 60
+    return f"{hours}:{minutes:02d}:{secs:02d}"

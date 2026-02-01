@@ -41,7 +41,7 @@
                 <div class="px-4 py-4 sm:px-6">
                     <div class="flex items-center justify-between">
                         <p class="truncate text-sm font-medium text-blue-600">
-                            {{ t.title|default:t.media_file.original_filename }}
+                            {{ t.title|default:t.display_filename }}
                         </p>
                         <div class="ml-2 flex flex-shrink-0">
                             {% include 'core/partials/status_badge.html' with status=t.status %}
