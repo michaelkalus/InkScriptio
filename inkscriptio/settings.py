@@ -195,39 +195,51 @@ if not DEBUG:
 # Using django-csp 4.0+ with nonces for inline scripts
 from csp.constants import NONE, SELF, NONCE
 
-CONTENT_SECURITY_POLICY = {
-    "DIRECTIVES": {
-        # Default: block everything not explicitly allowed
-        "default-src": [SELF],
+CONTENT_SECURITY_POLICY = None  # Deprecated config format removed
 
-        # Scripts: self + CDNs + nonce for inline scripts
-        "script-src": [SELF, NONCE, "https://cdn.tailwindcss.com", "https://unpkg.com"],
+# Directives
+# Default: block everything not explicitly allowed
+CSP_DEFAULT_SRC = (SELF,)
 
-        # Styles: self + CDNs + unsafe-inline (Tailwind generates inline styles)
-        "style-src": [SELF, "'unsafe-inline'", "https://cdn.tailwindcss.com"],
+# Scripts: self + CDNs + nonce for inline scripts + unsafe-eval (required for standard Alpine.js)
+CSP_SCRIPT_SRC = (
+    SELF,
+    NONCE,
+    "https://cdn.tailwindcss.com",
+    "https://unpkg.com",
+    "'unsafe-eval'"
+)
 
-        # Images: self + data URIs (for inline images)
-        "img-src": [SELF, "data:", "blob:"],
+# Styles: self + CDNs + unsafe-inline (Tailwind generates inline styles)
+CSP_STYLE_SRC = (
+    SELF,
+    "'unsafe-inline'",
+    "https://cdn.tailwindcss.com"
+)
 
-        # Media: self (for audio/video playback)
-        "media-src": [SELF, "blob:"],
+# Images: self + data URIs (for inline images)
+CSP_IMG_SRC = (SELF, "data:", "blob:")
 
-        # Fonts: self
-        "font-src": [SELF],
+# Media: self (for audio/video playback)
+CSP_MEDIA_SRC = (SELF, "blob:")
 
-        # Connect: self (for HTMX/fetch requests)
-        "connect-src": [SELF],
+# Fonts: self
+CSP_FONT_SRC = (SELF,)
 
-        # Frame ancestors: none (prevent clickjacking - same as X-Frame-Options)
-        "frame-ancestors": [NONE],
+# Connect: self (for HTMX/fetch requests)
+CSP_CONNECT_SRC = (SELF,)
 
-        # Form actions: self only
-        "form-action": [SELF],
+# Frame ancestors: none (prevent clickjacking - same as X-Frame-Options)
+CSP_FRAME_ANCESTORS = (NONE,)
 
-        # Base URI: self
-        "base-uri": [SELF],
-    },
-}
+# Form actions: self only
+CSP_FORM_ACTION = (SELF,)
+
+# Base URI: self
+CSP_BASE_URI = (SELF,)
+
+# Include nonce in script-src
+CSP_INCLUDE_NONCE_IN = ('script-src',)
 
 # Rate limiting configuration (django-ratelimit)
 # Rates: 'X/s' (per second), 'X/m' (per minute), 'X/h' (per hour), 'X/d' (per day)
