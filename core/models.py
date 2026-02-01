@@ -58,10 +58,12 @@ class Transcription(models.Model):
         CLOUD = 'cloud_fast', 'Cloud Fast (API Based)'
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    media_file = models.OneToOneField(
+    media_file = models.ForeignKey(
         MediaFile,
-        on_delete=models.CASCADE,
-        related_name='transcription'
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='transcriptions'
     )
     title = models.CharField(max_length=255, blank=True, help_text="Custom title for this transcription")
     status = models.CharField(
@@ -101,6 +103,33 @@ class Transcription(models.Model):
     delete_file_after_transcription = models.BooleanField(
         default=False,
         help_text='Delete media file after transcription completes'
+    )
+
+    # Snapshot of media file metadata (preserved when file is deleted)
+    original_filename_snapshot = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text='Original filename (preserved when media file is deleted)'
+    )
+    original_mime_type_snapshot = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Original MIME type (preserved when media file is deleted)'
+    )
+    original_file_size_snapshot = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Original file size in bytes (preserved when media file is deleted)'
+    )
+    original_duration_snapshot = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Original duration in seconds (preserved when media file is deleted)'
+    )
+    original_uploaded_at_snapshot = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Original upload timestamp (preserved when media file is deleted)'
     )
 
     # Chunking state
@@ -313,6 +342,56 @@ class Transcription(models.Model):
             self.save(update_fields=['segments'])
 
         return updated_count
+
+    def snapshot_media_metadata(self):
+        """Save media file metadata before deletion."""
+        if self.media_file:
+            self.original_filename_snapshot = self.media_file.original_filename
+            self.original_mime_type_snapshot = self.media_file.mime_type
+            self.original_file_size_snapshot = self.media_file.file_size
+            self.original_duration_snapshot = self.media_file.duration_seconds
+            self.original_uploaded_at_snapshot = self.media_file.created_at
+            self.save(update_fields=[
+                'original_filename_snapshot',
+                'original_mime_type_snapshot',
+                'original_file_size_snapshot',
+                'original_duration_snapshot',
+                'original_uploaded_at_snapshot'
+            ])
+
+    def get_sibling_transcriptions(self):
+        """Return other transcriptions from the same media file."""
+        if not self.media_file:
+            return Transcription.objects.none()
+        return self.media_file.transcriptions.exclude(pk=self.pk)
+
+    @property
+    def display_filename(self):
+        """Return filename from file or snapshot."""
+        if self.media_file:
+            return self.media_file.original_filename
+        return self.original_filename_snapshot or "Unknown file"
+
+    @property
+    def display_duration(self):
+        """Return duration from file or snapshot."""
+        if self.media_file:
+            return self.media_file.duration_seconds
+        return self.original_duration_snapshot
+
+    @property
+    def display_file_size(self):
+        """Return file size from file or snapshot."""
+        if self.media_file:
+            return self.media_file.file_size
+        return self.original_file_size_snapshot
+
+    @property
+    def display_mime_type(self):
+        """Return MIME type from file or snapshot."""
+        if self.media_file:
+            return self.media_file.mime_type
+        return self.original_mime_type_snapshot
 
 
 class AIToolResult(models.Model):
