@@ -478,6 +478,12 @@ def transcribe_whisperx_chunked(transcription, audio_path: str):
         diarization_df_loaded = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
 
         for i, chunk_info in enumerate(chunks):
+            # Check for cancellation
+            transcription.refresh_from_db()
+            if transcription.status == 'cancelled':
+                logger.info(f"Transcription {transcription.id} cancelled by user. Stopping chunked processing.")
+                raise RuntimeError("Transcription cancelled by user")
+
             success = process_chunk_with_retry(
                 transcription, chunk_info, i,
                 diarization_df_loaded, transcription.language,
@@ -729,20 +735,28 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 full_text = " ".join(text_parts)
 
         # Complete
-        transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
+        transcription.refresh_from_db()
+        if transcription.status != 'cancelled':
+            transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
-        # Delete file if requested
-        if transcription.delete_file_after_transcription and transcription.media_file:
-            media_file = transcription.media_file
-            # Snapshot metadata before deletion
-            transcription.snapshot_media_metadata()
-            if media_file.file:
-                logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
-                media_file.file.delete(save=False)
-            media_file.delete()
+            # Delete file if requested
+            if transcription.delete_file_after_transcription and transcription.media_file:
+                media_file = transcription.media_file
+                # Snapshot metadata before deletion
+                transcription.snapshot_media_metadata()
+                if media_file.file:
+                    logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
+                    media_file.file.delete(save=False)
+                media_file.delete()
+        else:
+            logger.info(f"Transcription {transcription.id} was cancelled. Skipping completion.")
 
     except Exception as e:
-        transcription.fail(error_message=str(e))
+        transcription.refresh_from_db()
+        if transcription.status == 'cancelled' or str(e) == "Transcription cancelled by user":
+            logger.info(f"Transcription {transcription.id} cancelled. Ignoring failure.")
+        else:
+            transcription.fail(error_message=str(e))
     finally:
         if temp_audio and os.path.exists(temp_audio.name):
             os.unlink(temp_audio.name)
