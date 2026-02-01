@@ -122,6 +122,11 @@ WHISPER_LOCAL_FILES_ONLY = os.getenv('WHISPER_LOCAL_FILES_ONLY', 'False').lower(
 WHISPERX_HF_TOKEN = os.getenv('WHISPERX_HF_TOKEN', '')  # Required for pyannote model download
 PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' / 'pyannote'))
 
+# Chunking configuration for large files
+CHUNKING_THRESHOLD_MINUTES = 15      # Activate chunking for files > 15 min
+CHUNK_MAX_RETRIES = 3                # Number of retry attempts per chunk
+CHUNK_RETRY_BACKOFF = [10, 30, 60]   # Seconds between retries
+
 # Celery configuration
 CELERY_BROKER_URL = os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')
 CELERY_RESULT_BACKEND = os.getenv('CELERY_RESULT_BACKEND', 'redis://localhost:6379/0')

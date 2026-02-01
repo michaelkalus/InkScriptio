@@ -236,8 +236,276 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
     if device == "cuda":
         import torch
         torch.cuda.empty_cache()
-        
+
     return full_text, segments_list
+
+
+def run_diarization_only(audio_path: str):
+    """
+    Run pyannote diarization on full audio file without transcription.
+
+    Returns:
+        DataFrame with columns: start, end, speaker (or empty DataFrame if no HF token)
+    """
+    import pandas as pd
+
+    if not WHISPERX_HF_TOKEN:
+        logger.warning("No HF token - skipping diarization")
+        return pd.DataFrame()
+
+    with _patch_torch_load_for_pyannote():
+        try:
+            import torch
+            import whisperx
+            from pyannote.audio import Pipeline
+
+            # Configure HuggingFace cache for pyannote models
+            if PYANNOTE_MODELS_DIR:
+                os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
+                os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
+                os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
+
+            logger.info("Loading diarization pipeline...")
+            diarize_pipeline = Pipeline.from_pretrained(
+                "pyannote/speaker-diarization-3.1",
+                use_auth_token=WHISPERX_HF_TOKEN
+            )
+
+            device = WHISPER_DEVICE
+            if device == "cuda":
+                diarize_pipeline.to(torch.device("cuda"))
+
+            # Load audio
+            audio = whisperx.load_audio(audio_path)
+            audio_tensor = torch.from_numpy(audio).unsqueeze(0)
+            audio_input = {"waveform": audio_tensor, "sample_rate": 16000}
+
+            logger.info("Running diarization on full audio...")
+            diarization = diarize_pipeline(audio_input)
+
+            # Convert to DataFrame
+            diarize_df = pd.DataFrame([
+                {"start": segment.start, "end": segment.end, "speaker": speaker}
+                for segment, _, speaker in diarization.itertracks(yield_label=True)
+            ])
+
+            # Relabel speakers by order of first appearance
+            if len(diarize_df) > 0:
+                first_appearance = diarize_df.groupby('speaker')['start'].min().sort_values()
+                speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
+                diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
+                logger.info(f"Diarization complete: {len(diarize_df)} segments, {len(speaker_mapping)} speakers")
+
+            return diarize_df
+
+        except Exception as e:
+            logger.error(f"Diarization failed: {e}")
+            return pd.DataFrame()
+
+
+def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3") -> list:
+    """
+    Transcribe a single audio chunk using WhisperX (without diarization).
+
+    Returns:
+        List of segment dicts with 'start', 'end', 'text' (chunk-local timestamps)
+    """
+    import whisperx
+    import gc
+
+    device = WHISPER_DEVICE
+    compute_type = WHISPER_COMPUTE
+    batch_size = 16
+
+    # Load and transcribe
+    model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+    audio = whisperx.load_audio(chunk_path)
+    result = model.transcribe(audio, batch_size=batch_size, language=language)
+
+    del model
+    gc.collect()
+
+    # Align
+    model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
+    result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+
+    del model_a
+    gc.collect()
+
+    # Extract segments (chunk-local timestamps)
+    segments = []
+    for seg in result["segments"]:
+        segments.append({
+            "start": round(seg["start"], 2),
+            "end": round(seg["end"], 2),
+            "text": seg["text"].strip()
+        })
+
+    if device == "cuda":
+        import torch
+        torch.cuda.empty_cache()
+
+    return segments
+
+
+def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
+                             diarization_df, language: str, max_retries: int = 3) -> bool:
+    """
+    Process a single chunk with retry logic.
+
+    Args:
+        transcription: Transcription model instance
+        chunk_info: Tuple of (chunk_path, start_seconds, end_seconds)
+        chunk_index: Index of this chunk
+        diarization_df: DataFrame with global speaker info
+        language: Language code
+        max_retries: Maximum retry attempts
+
+    Returns:
+        True if successful, False if all retries failed
+    """
+    from django.conf import settings
+    from core.utils import map_speakers_to_diarization
+    import time
+
+    chunk_path, chunk_start, chunk_end = chunk_info
+    backoff_delays = getattr(settings, 'CHUNK_RETRY_BACKOFF', [10, 30, 60])
+
+    for attempt in range(max_retries):
+        try:
+            transcription.update_step(f"Transcribing chunk {chunk_index + 1}/{transcription.total_chunks}...")
+
+            # Transcribe chunk (returns chunk-local timestamps)
+            segments = transcribe_chunk(chunk_path, language)
+
+            # Map speakers from global diarization and adjust timestamps to global
+            segments = map_speakers_to_diarization(segments, diarization_df, chunk_start)
+
+            # Store result - append to existing list
+            current_results = list(transcription.chunk_results)
+            current_results.append(segments)
+            transcription.chunk_results = current_results
+            transcription.save(update_fields=['chunk_results'])
+
+            return True
+
+        except Exception as e:
+            logger.error(f"Chunk {chunk_index} attempt {attempt + 1} failed: {e}")
+
+            if attempt < max_retries - 1:
+                delay = backoff_delays[min(attempt, len(backoff_delays) - 1)]
+                transcription.update_step(
+                    f"Chunk {chunk_index + 1} failed, retry {attempt + 2}/{max_retries} in {delay}s..."
+                )
+                time.sleep(delay)
+            else:
+                # All retries exhausted
+                failed_info = {
+                    "index": chunk_index,
+                    "start": chunk_start,
+                    "end": chunk_end,
+                    "error": str(e),
+                    "retries": max_retries
+                }
+                current_failed = list(transcription.failed_chunks)
+                current_failed.append(failed_info)
+                transcription.failed_chunks = current_failed
+                transcription.save(update_fields=['failed_chunks'])
+                return False
+
+
+def transcribe_whisperx_chunked(transcription, audio_path: str):
+    """
+    Chunked WhisperX transcription with diarization-first approach.
+
+    Used for files > CHUNKING_THRESHOLD_MINUTES.
+    Returns: (full_text, segments_list)
+    """
+    import tempfile
+    import shutil
+    from django.conf import settings
+    from core.models import SiteSettings
+    from core.utils import split_audio, merge_chunk_results, get_audio_duration
+    import pandas as pd
+
+    threshold_minutes = getattr(settings, 'CHUNKING_THRESHOLD_MINUTES', 15)
+    max_retries = getattr(settings, 'CHUNK_MAX_RETRIES', 3)
+
+    # Check duration - if under threshold, use standard processing
+    duration = get_audio_duration(audio_path)
+    if duration <= threshold_minutes * 60:
+        return transcribe_whisperx(audio_path, transcription.language)
+
+    logger.info(f"Using chunked processing for {duration/60:.1f} minute file")
+
+    # Mark as chunked
+    transcription.is_chunked = True
+    transcription.save(update_fields=['is_chunked'])
+
+    # Create temp directory for chunks
+    chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_chunks_')
+
+    try:
+        # 1. Run diarization on full audio
+        transcription.update_step("Analyzing speakers (this may take a few minutes)...")
+        diarization_df = run_diarization_only(audio_path)
+
+        # Store diarization result as JSON-serializable format
+        if len(diarization_df) > 0:
+            transcription.diarization_result = diarization_df.to_dict('records')
+        else:
+            transcription.diarization_result = []
+        transcription.save(update_fields=['diarization_result'])
+
+        # 2. Split audio into chunks
+        site_settings = SiteSettings.get()
+        transcription.update_step("Splitting audio into chunks...")
+        chunks = split_audio(
+            audio_path,
+            site_settings.chunk_duration_minutes,
+            site_settings.chunk_overlap_seconds,
+            chunk_dir
+        )
+
+        transcription.total_chunks = len(chunks)
+        transcription.chunk_results = []
+        transcription.save(update_fields=['total_chunks', 'chunk_results'])
+
+        logger.info(f"Split into {len(chunks)} chunks")
+
+        # 3. Process each chunk
+        # Reload diarization as DataFrame for mapping
+        diarization_df_loaded = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
+
+        for i, chunk_info in enumerate(chunks):
+            success = process_chunk_with_retry(
+                transcription, chunk_info, i,
+                diarization_df_loaded, transcription.language,
+                max_retries=max_retries
+            )
+
+            transcription.completed_chunks = i + 1
+            transcription.save(update_fields=['completed_chunks'])
+
+            if not success:
+                logger.warning(f"Chunk {i} failed after {max_retries} retries")
+
+        # 4. Merge results
+        transcription.update_step("Merging chunk results...")
+
+        # Reload chunk_results from DB to ensure we have all data
+        transcription.refresh_from_db()
+
+        full_text, merged_segments = merge_chunk_results(
+            transcription.chunk_results,
+            site_settings.chunk_overlap_seconds
+        )
+
+        return full_text, merged_segments
+
+    finally:
+        # Cleanup chunk files
+        shutil.rmtree(chunk_dir, ignore_errors=True)
 
 
 def extract_audio_from_video(video_path: str, output_path: str) -> bool:
@@ -440,8 +708,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
 
             if model_choice == Transcription.WhisperModel.WHISPERX or model_choice == 'whisperx-large-v3':
-                transcription.update_step("Processing with WhisperX (Alignment)...")
-                full_text, segments_list = transcribe_whisperx(audio_path, transcription.language, model_size="large-v3")
+                transcription.update_step("Processing with WhisperX...")
+                # Use chunked processing for long files
+                full_text, segments_list = transcribe_whisperx_chunked(transcription, audio_path)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)
@@ -525,4 +794,67 @@ def cleanup_expired_files():
 
     logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions deleted")
     return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions"
+
+
+@shared_task(bind=True, queue='local_queue')
+def retry_single_chunk(self, transcription_id: str, chunk_index: int):
+    """Retry a specific failed chunk."""
+    from django.utils import timezone
+    from core.models import Transcription, SiteSettings
+    from core.utils import split_audio, merge_chunk_results
+    import tempfile
+    import shutil
+    import pandas as pd
+
+    transcription = Transcription.objects.get(id=transcription_id)
+    audio_path = transcription.media_file.file.path
+
+    # Re-split to get chunk info
+    site_settings = SiteSettings.get()
+    chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_retry_')
+
+    try:
+        chunks = split_audio(
+            audio_path,
+            site_settings.chunk_duration_minutes,
+            site_settings.chunk_overlap_seconds,
+            chunk_dir
+        )
+
+        if chunk_index >= len(chunks):
+            logger.error(f"Chunk index {chunk_index} out of range")
+            return
+
+        chunk_info = chunks[chunk_index]
+        diarization_df = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
+
+        transcription.status = Transcription.Status.PROCESSING
+        transcription.update_step(f"Retrying chunk {chunk_index + 1}...")
+        transcription.save(update_fields=['status'])
+
+        success = process_chunk_with_retry(
+            transcription, chunk_info, chunk_index,
+            diarization_df, transcription.language,
+            max_retries=3
+        )
+
+        if success:
+            # Re-merge all results
+            transcription.refresh_from_db()
+            full_text, merged_segments = merge_chunk_results(
+                transcription.chunk_results,
+                site_settings.chunk_overlap_seconds
+            )
+            transcription.text = full_text
+            transcription.segments = merged_segments
+
+            # Check if all chunks now complete
+            if not transcription.failed_chunks:
+                transcription.status = Transcription.Status.COMPLETED
+                transcription.completed_at = timezone.now()
+
+            transcription.save()
+
+    finally:
+        shutil.rmtree(chunk_dir, ignore_errors=True)
 

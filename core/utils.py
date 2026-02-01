@@ -4,6 +4,7 @@ Utility functions for the core app.
 import os
 import re
 import logging
+import subprocess
 import tempfile
 import mimetypes
 from urllib.parse import urlparse, unquote
@@ -487,3 +488,153 @@ def log_whisper_status():
         logger.error(f"[Inkscriptio] Whisper configuration error: {status['message']}")
 
     return status
+
+
+# =============================================================================
+# Audio Splitting and Merging Utilities
+# =============================================================================
+
+def get_audio_duration(file_path: str) -> float:
+    """Get audio duration in seconds using ffprobe."""
+    cmd = [
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", file_path
+    ]
+    try:
+        result = subprocess.run(cmd, check=True, capture_output=True, text=True)
+        return float(result.stdout.strip())
+    except (subprocess.CalledProcessError, ValueError) as e:
+        logger.warning(f"[Inkscriptio] ffprobe error getting duration: {e}")
+        return 0.0
+
+
+def split_audio(audio_path: str, chunk_minutes: int, overlap_seconds: int, output_dir: str) -> list:
+    """
+    Split audio file into chunks using FFmpeg.
+
+    Args:
+        audio_path: Path to input audio file
+        chunk_minutes: Duration of each chunk in minutes
+        overlap_seconds: Overlap between chunks in seconds
+        output_dir: Directory to store chunk files
+
+    Returns:
+        List of tuples: [(chunk_path, start_seconds, end_seconds), ...]
+    """
+    # Get total duration using ffprobe
+    duration = get_audio_duration(audio_path)
+    if duration <= 0:
+        raise ValueError("Could not determine audio duration")
+
+    chunk_duration = chunk_minutes * 60
+    chunks = []
+    start = 0
+    chunk_index = 0
+
+    while start < duration:
+        end = min(start + chunk_duration + overlap_seconds, duration)
+        chunk_path = os.path.join(output_dir, f"chunk_{chunk_index:03d}.wav")
+
+        # Extract chunk using FFmpeg
+        cmd = [
+            "ffmpeg", "-i", audio_path,
+            "-ss", str(start),
+            "-t", str(end - start),
+            "-ar", "16000", "-ac", "1",
+            "-c:a", "pcm_s16le",
+            chunk_path, "-y"
+        ]
+        subprocess.run(cmd, check=True, capture_output=True)
+
+        chunks.append((chunk_path, start, end))
+        start += chunk_duration  # Next chunk starts where this one ends (minus overlap already included)
+        chunk_index += 1
+
+    return chunks
+
+
+def map_speakers_to_diarization(segments: list, diarization_df, chunk_start_seconds: float) -> list:
+    """
+    Map transcription segments to global speaker IDs from diarization.
+
+    Args:
+        segments: List of segment dicts with 'start', 'end', 'text'
+        diarization_df: DataFrame with 'start', 'end', 'speaker' columns (or None)
+        chunk_start_seconds: Offset of this chunk in the original audio
+
+    Returns:
+        Segments with 'speaker' field mapped to global IDs
+    """
+    if diarization_df is None or len(diarization_df) == 0:
+        # No diarization - just adjust timestamps
+        return [
+            {
+                'start': round(chunk_start_seconds + seg['start'], 2),
+                'end': round(chunk_start_seconds + seg['end'], 2),
+                'text': seg['text'],
+                'speaker': seg.get('speaker')
+            }
+            for seg in segments
+        ]
+
+    result = []
+    for seg in segments:
+        # Convert chunk-local timestamps to global timestamps
+        global_start = chunk_start_seconds + seg['start']
+        global_end = chunk_start_seconds + seg['end']
+        seg_midpoint = (global_start + global_end) / 2
+
+        # Find overlapping diarization segment
+        speaker = None
+        for _, diar_row in diarization_df.iterrows():
+            if diar_row['start'] <= seg_midpoint <= diar_row['end']:
+                speaker = diar_row['speaker']
+                break
+
+        result.append({
+            'start': round(global_start, 2),
+            'end': round(global_end, 2),
+            'text': seg['text'],
+            'speaker': speaker
+        })
+
+    return result
+
+
+def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
+    """
+    Merge chunk results, de-duplicating overlapping segments.
+
+    Args:
+        chunk_results: List of segment lists from each chunk
+        overlap_seconds: Overlap duration used when splitting
+
+    Returns:
+        Tuple of (full_text, merged_segments)
+    """
+    if not chunk_results:
+        return "", []
+
+    all_segments = []
+
+    for i, chunk_segments in enumerate(chunk_results):
+        if i == 0:
+            # First chunk - take all segments
+            all_segments.extend(chunk_segments)
+        else:
+            # Subsequent chunks - skip segments in overlap region
+            prev_end = all_segments[-1]['end'] if all_segments else 0
+
+            for seg in chunk_segments:
+                # Skip if segment starts before previous end (in overlap)
+                if seg['start'] < prev_end - 0.5:  # 0.5s tolerance
+                    continue
+                all_segments.append(seg)
+
+    # Sort by start time
+    all_segments.sort(key=lambda x: x['start'])
+
+    # Build full text
+    full_text = " ".join(seg['text'] for seg in all_segments)
+
+    return full_text, all_segments

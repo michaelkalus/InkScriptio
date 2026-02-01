@@ -48,6 +48,10 @@ class SiteSettingsAdmin(admin.ModelAdmin):
             ),
             'description': 'Maximum retention allowed. Overrides user preferences if exceeded.'
         }),
+        ('Chunking Configuration', {
+            'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds'),
+            'description': 'Settings for processing large audio files (>15 min) in chunks'
+        }),
     )
 
     def has_add_permission(self, request):

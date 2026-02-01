@@ -21,6 +21,32 @@ from accounts.models import AuditEvent
 logger = logging.getLogger(__name__)
 
 
+def get_queue_stats():
+    """Get queue statistics for both local and cloud queues."""
+    from core.models import Transcription
+
+    stats = {}
+
+    for strategy, label in [('local_secure', 'local'), ('cloud_fast', 'cloud')]:
+        pending = Transcription.objects.filter(
+            status=Transcription.Status.PENDING,
+            processing_strategy=strategy
+        ).order_by('created_at')
+
+        total_wait = sum(
+            t.get_estimated_seconds() or 300  # Default 5 min if unknown
+            for t in pending
+        )
+
+        stats[label] = {
+            'count': pending.count(),
+            'estimated_seconds': total_wait,
+            'estimated_minutes': total_wait // 60
+        }
+
+    return stats
+
+
 def ratelimit_error_view(request, exception):
     """Custom error view for rate limited requests."""
     if request.headers.get('HX-Request'):
@@ -75,6 +101,7 @@ def dashboard(request):
         'processing': processing,
         'recent': recent,
         'stats': stats,
+        'queue_stats': get_queue_stats(),
     })
 
 
@@ -262,7 +289,18 @@ def upload(request):
             return redirect('core:transcription_detail', pk=transcription.id)
         else:
             # Form is invalid (e.g., missing file and URL)
-            error_msg = form.non_field_errors()[0] if form.non_field_errors() else "Invalid form submission. Please check your inputs."
+            logger.warning(f"[Inkscriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
+            
+            if form.non_field_errors():
+                error_msg = form.non_field_errors()[0]
+            else:
+                # Construct detailed error message from field errors
+                field_errors = []
+                for field, errors in form.errors.items():
+                    field_label = form.fields[field].label or field
+                    field_errors.append(f"{field_label}: {', '.join(errors)}")
+                error_msg = f"Invalid form submission. {'; '.join(field_errors)}"
+                
             return render_upload_error(request, error_msg, form, whisper_status)
     else:
         form = UploadForm(user=request.user)
@@ -374,9 +412,21 @@ def transcription_status(request, pk):
         media_file__owner=request.user
     )
 
-    response = render(request, 'core/partials/transcription_status.html', {
-        'transcription': transcription,
-    })
+    context = {'transcription': transcription}
+
+    # Calculate remaining time for chunked transcriptions
+    if (transcription.is_chunked and
+        transcription.completed_chunks and
+        transcription.completed_chunks > 0 and
+        transcription.processing_started_at):
+        from django.utils import timezone
+        elapsed = (timezone.now() - transcription.processing_started_at).total_seconds()
+        avg_per_chunk = elapsed / transcription.completed_chunks
+        remaining_chunks = (transcription.total_chunks or 0) - transcription.completed_chunks
+        remaining_seconds = avg_per_chunk * remaining_chunks
+        context['remaining_minutes'] = int(remaining_seconds / 60)
+
+    response = render(request, 'core/partials/transcription_status.html', context)
 
     # If completed or failed, tell HTMX to refresh the full page to show results
     if transcription.status in ['completed', 'failed']:
@@ -567,3 +617,32 @@ def user_settings(request):
         'profile': profile,
         'site': site,
     })
+
+
+@login_required
+@require_POST
+def retry_failed_chunk(request, pk, chunk_index):
+    """Retry a specific failed chunk."""
+    from core.tasks import retry_single_chunk
+
+    transcription = get_object_or_404(
+        Transcription,
+        pk=pk,
+        media_file__owner=request.user
+    )
+
+    # Verify chunk is actually failed
+    failed_indices = [c['index'] for c in transcription.failed_chunks]
+    if chunk_index not in failed_indices:
+        messages.error(request, "This chunk is not marked as failed.")
+        return redirect('core:transcription_detail', pk=pk)
+
+    # Remove from failed list
+    transcription.failed_chunks = [c for c in transcription.failed_chunks if c['index'] != chunk_index]
+    transcription.save(update_fields=['failed_chunks'])
+
+    # Trigger retry task
+    retry_single_chunk.delay(str(transcription.id), chunk_index)
+
+    messages.info(request, f"Retrying chunk {chunk_index + 1}...")
+    return redirect('core:transcription_detail', pk=pk)

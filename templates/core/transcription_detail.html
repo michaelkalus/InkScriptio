@@ -133,6 +133,40 @@
 </div>
 {% endif %}
 
+<!-- Failed Chunks Warning -->
+{% if transcription.failed_chunks %}
+<div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 shadow sm:rounded-lg">
+    <div class="flex items-start">
+        <svg class="w-5 h-5 text-yellow-400 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+        </svg>
+        <div class="flex-1">
+            <h3 class="text-sm font-medium text-yellow-800">
+                Partial Transcription ({{ transcription.failed_chunks|length }} chunk{% if transcription.failed_chunks|length > 1 %}s{% endif %} failed)
+            </h3>
+            <div class="mt-2 space-y-2">
+                {% for chunk in transcription.failed_chunks %}
+                <div class="flex items-center justify-between bg-white rounded p-2 text-sm">
+                    <div>
+                        <span class="text-gray-700">
+                            Missing: {{ chunk.start|floatformat:0 }}s - {{ chunk.end|floatformat:0 }}s
+                        </span>
+                        <span class="text-gray-500 text-xs ml-2">({{ chunk.error|truncatechars:50 }})</span>
+                    </div>
+                    <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
+                        {% csrf_token %}
+                        <button type="submit" class="text-blue-600 hover:text-blue-800 text-sm font-medium">
+                            Retry
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <!-- Media Player -->
 {% if transcription.status == 'completed' %}
 <div class="bg-white shadow sm:rounded-lg mb-6">

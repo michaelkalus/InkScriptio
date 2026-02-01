@@ -102,6 +102,49 @@ class Transcription(models.Model):
         default=False,
         help_text='Delete media file after transcription completes'
     )
+
+    # Chunking state
+    is_chunked = models.BooleanField(
+        default=False,
+        help_text='Whether this transcription uses chunked processing'
+    )
+    total_chunks = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Total number of chunks for this transcription'
+    )
+    completed_chunks = models.PositiveIntegerField(
+        default=0,
+        help_text='Number of chunks completed'
+    )
+    failed_chunks = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='List of failed chunks with error info'
+    )
+    diarization_result = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='Pyannote diarization result for speaker mapping'
+    )
+    chunk_results = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Partial results from each chunk'
+    )
+
+    # Queue visibility
+    queue_position = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Position in processing queue'
+    )
+    estimated_wait_seconds = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Estimated wait time before processing starts'
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -338,6 +381,16 @@ class SiteSettings(models.Model):
         help_text='Maximum transcription retention allowed (null = no limit)'
     )
 
+    # Chunking configuration
+    chunk_duration_minutes = models.PositiveIntegerField(
+        default=10,
+        help_text='Duration of each chunk in minutes for large file processing'
+    )
+    chunk_overlap_seconds = models.PositiveIntegerField(
+        default=5,
+        help_text='Overlap between chunks in seconds to avoid word cutoff'
+    )
+
     class Meta:
         verbose_name = 'Site Settings'
         verbose_name_plural = 'Site Settings'
@@ -509,6 +562,10 @@ auditlog.register(
         'processing_started_at',  # Auto-updated timestamp
         'completed_at',           # Auto-updated timestamp
         'processing_duration_seconds',  # Calculated field
+        'completed_chunks',       # Changes frequently during chunked processing
+        'chunk_results',          # Large data, changes frequently
+        'queue_position',         # Changes frequently as queue processes
+        'estimated_wait_seconds', # Calculated field, changes frequently
     ]
 )
 
