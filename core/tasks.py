@@ -732,13 +732,14 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
         # Delete file if requested
-        if transcription.delete_file_after_transcription:
+        if transcription.delete_file_after_transcription and transcription.media_file:
             media_file = transcription.media_file
+            # Snapshot metadata before deletion
+            transcription.snapshot_media_metadata()
             if media_file.file:
                 logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
                 media_file.file.delete(save=False)
-                media_file.file = None
-                media_file.save(update_fields=['file'])
+            media_file.delete()
 
     except Exception as e:
         transcription.fail(error_message=str(e))
