@@ -190,7 +190,7 @@ class Transcription(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return self.title or f"Transcription of {self.media_file.original_filename}"
+        return self.title or f"Transcription of {self.display_filename}"
 
     def start_processing(self):
         self.status = self.Status.PROCESSING
