@@ -47,3 +47,6 @@ google_creds.json
 # Debug files
 debug_*.wav
 debug_*.mp3
+
+# Worktrees
+.worktrees/
