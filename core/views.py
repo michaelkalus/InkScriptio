@@ -391,7 +391,7 @@ def transcription_delete(request, pk):
     )
 
     if request.method == 'POST':
-        filename = transcription.media_file.original_filename
+        filename = transcription.display_filename
         transcription_id = str(transcription.id)
 
         # Audit log (before deletion)
@@ -405,8 +405,14 @@ def transcription_delete(request, pk):
             }
         )
 
-        transcription.media_file.file.delete()  # Delete the file
-        transcription.media_file.delete()  # This also deletes transcription (CASCADE)
+        # Delete media file if it exists
+        if transcription.media_file:
+            if transcription.media_file.file:
+                transcription.media_file.file.delete(save=False)
+            transcription.media_file.delete()
+        
+        # Explicitly delete the transcription record
+        transcription.delete()
 
         logger.info(
             f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
