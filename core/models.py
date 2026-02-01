@@ -65,6 +65,14 @@ class Transcription(models.Model):
         blank=True,
         related_name='transcriptions'
     )
+    owner = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='owned_transcriptions',
+        null=True,
+        blank=True,
+        help_text='Direct owner reference (for when media_file is deleted)'
+    )
     title = models.CharField(max_length=255, blank=True, help_text="Custom title for this transcription")
     status = models.CharField(
         max_length=20,
@@ -183,10 +191,6 @@ class Transcription(models.Model):
 
     def __str__(self):
         return self.title or f"Transcription of {self.media_file.original_filename}"
-
-    @property
-    def owner(self):
-        return self.media_file.owner
 
     def start_processing(self):
         self.status = self.Status.PROCESSING

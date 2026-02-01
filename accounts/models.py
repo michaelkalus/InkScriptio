@@ -16,6 +16,7 @@ class AuditEvent(models.Model):
         UPLOAD_URL = 'upload_url', 'URL Download'
         TRANSCRIPTION_CANCEL = 'transcription_cancel', 'Transcription Cancelled'
         TRANSCRIPTION_DELETE = 'transcription_delete', 'Transcription Deleted'
+        DELETE_MEDIA = 'delete_media', 'Media File Deleted'
 
     user = models.ForeignKey(
         User,
