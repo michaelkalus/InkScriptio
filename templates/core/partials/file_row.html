@@ -1,0 +1,156 @@
+{% load transcription_tags %}
+<tr id="file-row-{{ file.pk }}" x-data="{ editing: false, playing: false }">
+    <!-- Play button -->
+    <td class="px-3 py-4 whitespace-nowrap">
+        <button @click="playing = !playing; if(playing) { $nextTick(() => $refs.player.play()); } else { $refs.player.pause(); }"
+                class="text-gray-400 hover:text-blue-600">
+            <svg x-show="!playing" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+            </svg>
+            <svg x-show="playing" x-cloak class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+            </svg>
+        </button>
+    </td>
+
+    <!-- Filename (editable) -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        <div x-show="!editing">
+            <button @click="editing = true" class="text-sm font-medium text-gray-900 hover:text-blue-600 text-left truncate max-w-xs" :title="'{{ file.original_filename|escapejs }}'">
+                {{ file.original_filename|truncatechars:40 }}
+            </button>
+        </div>
+        <div x-show="editing" x-cloak class="flex items-center gap-2">
+            <form hx-post="{% url 'core:file_rename' pk=file.pk %}"
+                  hx-target="#file-row-{{ file.pk }}"
+                  hx-swap="outerHTML"
+                  @submit="editing = false"
+                  class="flex items-center gap-2">
+                {% csrf_token %}
+                <input type="text" name="filename" value="{{ file.original_filename }}"
+                       class="text-sm rounded border-gray-300 focus:border-blue-500 focus:ring-blue-500 py-1 px-2"
+                       x-ref="filenameInput"
+                       @keydown.escape="editing = false"
+                       x-init="$watch('editing', v => { if(v) $nextTick(() => $refs.filenameInput.select()) })">
+                <button type="submit" class="text-green-600 hover:text-green-800">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                </button>
+                <button type="button" @click="editing = false" class="text-gray-400 hover:text-gray-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </form>
+        </div>
+    </td>
+
+    <!-- Type -->
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+        {% if file.mime_type|slice:":5" == "audio" %}
+            <span class="inline-flex items-center gap-1">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+                Audio
+            </span>
+        {% else %}
+            <span class="inline-flex items-center gap-1">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+                Video
+            </span>
+        {% endif %}
+    </td>
+
+    <!-- Size -->
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+        {{ file.file_size|filesizeformat }}
+    </td>
+
+    <!-- Duration -->
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+        {% if file.duration_seconds %}
+            {{ file.duration_seconds|duration_format }}
+        {% else %}
+            —
+        {% endif %}
+    </td>
+
+    <!-- Uploaded -->
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+        {{ file.created_at|date:"d.m.Y H:i" }}
+    </td>
+
+    <!-- Transcriptions count -->
+    <td class="px-6 py-4 whitespace-nowrap">
+        {% if file.transcription_count > 0 %}
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                {{ file.transcription_count }}
+            </span>
+        {% else %}
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                0
+            </span>
+        {% endif %}
+    </td>
+
+    <!-- Actions dropdown -->
+    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+        <div class="relative inline-block text-left" x-data="{ open: false }">
+            <button @click="open = !open" type="button"
+                    class="inline-flex items-center px-2 py-1 text-gray-400 hover:text-gray-600">
+                <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
+                </svg>
+            </button>
+            <div x-show="open" @click.away="open = false" x-cloak
+                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5">
+                <div class="py-1">
+                    <!-- Create transcription -->
+                    <button @click="open = false; $dispatch('open-transcription-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
+                            class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                        Create transcription
+                    </button>
+
+                    <!-- Download -->
+                    <a href="{% url 'core:file_download' pk=file.pk %}"
+                       class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                        Download
+                    </a>
+
+                    <hr class="my-1">
+
+                    <!-- Delete -->
+                    <button hx-post="{% url 'core:file_delete' pk=file.pk %}"
+                            hx-target="#file-row-{{ file.pk }}"
+                            hx-swap="outerHTML swap:1s"
+                            hx-confirm="{% if file.transcription_count > 0 %}This file has {{ file.transcription_count }} transcription(s). Deleting it will remove playback capability. Transcriptions will be preserved. Continue?{% else %}Delete file '{{ file.original_filename }}'?{% endif %}"
+                            @click="open = false"
+                            class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+                        Delete file
+                    </button>
+                </div>
+            </div>
+        </div>
+    </td>
+</tr>
+
+<!-- Inline audio/video player (shown when playing) -->
+<tr x-show="playing" x-cloak id="file-player-{{ file.pk }}">
+    <td colspan="8" class="px-6 py-4 bg-gray-50">
+        {% if file.mime_type|slice:":5" == "audio" %}
+        <audio x-ref="player" controls class="w-full" @ended="playing = false">
+            <source src="{{ file.file.url }}" type="{{ file.mime_type }}">
+            Your browser does not support the audio element.
+        </audio>
+        {% else %}
+        <video x-ref="player" controls class="w-full max-h-64" @ended="playing = false">
+            <source src="{{ file.file.url }}" type="{{ file.mime_type }}">
+            Your browser does not support the video element.
+        </video>
+        {% endif %}
+    </td>
+</tr>
