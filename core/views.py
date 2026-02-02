@@ -114,11 +114,18 @@ def dashboard(request):
         'this_month_duration_minutes': this_month_duration // 60,
     }
 
+    # Storage stats
+    storage_stats = MediaFile.objects.filter(owner=request.user).aggregate(
+        file_count=Count('id'),
+        total_size=Sum('file_size')
+    )
+
     return render(request, 'core/dashboard.html', {
         'processing': processing,
         'recent': recent,
         'stats': stats,
         'queue_stats': get_queue_stats(),
+        'storage_stats': storage_stats,
     })
 
 
