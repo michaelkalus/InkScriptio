@@ -17,6 +17,7 @@ class AuditEvent(models.Model):
         TRANSCRIPTION_CANCEL = 'transcription_cancel', 'Transcription Cancelled'
         TRANSCRIPTION_DELETE = 'transcription_delete', 'Transcription Deleted'
         DELETE_MEDIA = 'delete_media', 'Media File Deleted'
+        RENAME_MEDIA = 'rename_media', 'Media File Renamed'
 
     user = models.ForeignKey(
         User,
