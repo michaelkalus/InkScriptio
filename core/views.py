@@ -3,7 +3,7 @@ import logging
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, JsonResponse, FileResponse, Http404
 from django.views.decorators.http import require_POST
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
@@ -775,3 +775,84 @@ def files_list(request):
         'user_profile': user_profile,
     }
     return render(request, 'core/files_list.html', context)
+
+
+@login_required
+@require_POST
+def file_rename(request, pk):
+    """Rename a media file (HTMX)."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+
+    new_name = request.POST.get('filename', '').strip()
+    if not new_name:
+        return HttpResponse('Filename cannot be empty', status=400)
+    if len(new_name) > 255:
+        return HttpResponse('Filename too long (max 255 characters)', status=400)
+
+    old_name = media_file.original_filename
+    media_file.original_filename = new_name
+    media_file.save(update_fields=['original_filename'])
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.RENAME_MEDIA,
+        request=request,
+        details={'file_id': str(pk), 'old_name': old_name, 'new_name': new_name}
+    )
+
+    # Return updated row for HTMX
+    return render(request, 'core/partials/file_row.html', {
+        'file': media_file,
+        'site_settings': SiteSettings.get(),
+        'user_profile': request.user.profile,
+    })
+
+
+@login_required
+def file_download(request, pk):
+    """Download a media file."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+
+    if not media_file.file:
+        raise Http404("File not found")
+
+    response = FileResponse(
+        media_file.file.open('rb'),
+        as_attachment=True,
+        filename=media_file.original_filename
+    )
+    return response
+
+
+@login_required
+@require_POST
+def file_delete(request, pk):
+    """Delete a media file from /files/ page."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+
+    filename = media_file.original_filename
+
+    # Snapshot metadata for all transcriptions before delete
+    for t in media_file.transcriptions.all():
+        t.snapshot_media_metadata()
+
+    # Delete physical file
+    if media_file.file:
+        media_file.file.delete(save=False)
+
+    # Delete record (SET_NULL will disconnect transcriptions)
+    media_file.delete()
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.DELETE_MEDIA,
+        request=request,
+        details={'filename': filename, 'file_id': str(pk)}
+    )
+
+    # For HTMX, return empty to remove row
+    if request.headers.get('HX-Request'):
+        return HttpResponse('')
+
+    messages.success(request, f"File '{filename}' has been deleted.")
+    return redirect('core:files_list')
