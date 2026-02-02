@@ -474,6 +474,18 @@ class SiteSettings(models.Model):
         help_text='Overlap between chunks in seconds to avoid word cutoff'
     )
 
+    # Enabled models configuration
+    enabled_local_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Local models available to users, e.g. ["whisperx-large-v3", "large-v3", "turbo"]'
+    )
+    enabled_cloud_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Cloud models available to users, e.g. ["google-stt"]'
+    )
+
     class Meta:
         verbose_name = 'Site Settings'
         verbose_name_plural = 'Site Settings'
@@ -493,6 +505,28 @@ class SiteSettings(models.Model):
         """Get or create the singleton instance."""
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+    def get_local_model_choices(self):
+        """Return enabled local models as form choices."""
+        if not self.enabled_local_models:
+            # Return all local models if none configured
+            return [
+                (k, v) for k, v in Transcription.WhisperModel.choices
+                if k not in ['openai-whisper', 'google-stt']
+            ]
+        all_choices = dict(Transcription.WhisperModel.choices)
+        return [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
+
+    def get_cloud_model_choices(self):
+        """Return enabled cloud models as form choices."""
+        if not self.enabled_cloud_models:
+            # Return all cloud models if none configured
+            return [
+                (k, v) for k, v in Transcription.WhisperModel.choices
+                if k in ['openai-whisper', 'google-stt']
+            ]
+        all_choices = dict(Transcription.WhisperModel.choices)
+        return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
 
 
 class UserProfile(models.Model):
