@@ -18,4 +18,10 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/cancel/', views.transcription_cancel, name='transcription_cancel'),
     path('transcriptions/<uuid:pk>/retry-chunk/<int:chunk_index>/', views.retry_failed_chunk, name='retry_failed_chunk'),
     path('settings/', views.user_settings, name='user_settings'),
+    # Files management
+    path('files/', views.files_list, name='files_list'),
+    path('files/<uuid:pk>/rename/', views.file_rename, name='file_rename'),
+    path('files/<uuid:pk>/download/', views.file_download, name='file_download'),
+    path('files/<uuid:pk>/delete/', views.file_delete, name='file_delete'),
+    path('files/<uuid:pk>/create-transcription/', views.file_create_transcription, name='file_create_transcription'),
 ]
