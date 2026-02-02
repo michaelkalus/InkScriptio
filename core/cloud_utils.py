@@ -175,7 +175,13 @@ def transcribe_google_v2(audio_path: str, language: str, progress_callback=None,
 
                 if response is None or not response.results:
                     # Calculate chunk time range
-                    chunk_duration = 59.0  # chunk_length_ms / 1000
+                    try:
+                        # Get actual duration of the chunk file
+                        chunk_seg = AudioSegment.from_file(chunk_path)
+                        chunk_duration = len(chunk_seg) / 1000.0
+                    except Exception:
+                        chunk_duration = 59.0  # Fallback to default max chunk size if read fails
+
                     chunk_end = start_offset + chunk_duration
 
                     # Format time for display
