@@ -856,3 +856,77 @@ def file_delete(request, pk):
 
     messages.success(request, f"File '{filename}' has been deleted.")
     return redirect('core:files_list')
+
+
+@login_required
+@require_POST
+def file_create_transcription(request, pk):
+    """Create a new transcription from an existing file."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    user_profile = request.user.profile
+    site_settings = SiteSettings.get()
+
+    # Get form data
+    strategy = request.POST.get('strategy', 'local_secure')
+    model = request.POST.get('model', site_settings.default_model)
+    language = request.POST.get('language', 'cs')
+    delete_after = request.POST.get('delete_after') == 'on'
+
+    # Validate secure mode
+    if user_profile.is_secure_mode and strategy == 'cloud_fast':
+        return HttpResponse('Cloud processing is disabled in secure mode', status=403)
+
+    # Validate model is enabled
+    if strategy == 'local_secure':
+        valid_models = [m[0] for m in site_settings.get_local_model_choices()]
+    else:
+        valid_models = [m[0] for m in site_settings.get_cloud_model_choices()]
+
+    if model not in valid_models:
+        return HttpResponse(f'Model {model} is not available', status=400)
+
+    # Create transcription
+    transcription = Transcription.objects.create(
+        media_file=media_file,
+        owner=request.user,
+        status=Transcription.Status.PENDING,
+        processing_strategy=strategy,
+        whisper_model=model,
+        language=language,
+        delete_file_after_transcription=delete_after,
+    )
+
+    # Start Celery task
+    from core.tasks import transcribe_audio
+    task = transcribe_audio.delay(str(transcription.id))
+    transcription.celery_task_id = task.id
+    transcription.save(update_fields=['celery_task_id'])
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.UPLOAD_FILE,
+        request=request,
+        details={
+            'transcription_id': str(transcription.id),
+            'filename': media_file.original_filename,
+            'model': model,
+            'strategy': strategy,
+            'source': 'files_page'
+        }
+    )
+
+    if request.headers.get('HX-Request'):
+        # Return updated file row
+        media_file.refresh_from_db()
+        # Re-annotate for template
+        from django.db.models import Count, Q
+        media_file.transcription_count = media_file.transcriptions.count()
+        media_file.has_failed = media_file.transcriptions.filter(status='failed').count()
+        return render(request, 'core/partials/file_row.html', {
+            'file': media_file,
+            'site_settings': site_settings,
+            'user_profile': user_profile,
+        })
+
+    messages.success(request, f"Transcription started for '{media_file.original_filename}'")
+    return redirect('core:files_list')
