@@ -151,4 +151,33 @@
 </div>
 {% endif %}
 
+<!-- Storage Widget -->
+<div class="{% if stats.total_count > 0 %}mt-6{% endif %}">
+    <div class="bg-white rounded-lg shadow px-6 py-5">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center">
+                <div class="flex-shrink-0">
+                    <svg class="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                    </svg>
+                </div>
+                <div class="ml-4">
+                    <h3 class="text-base font-semibold text-gray-900">Storage</h3>
+                    <div class="mt-1 flex items-center gap-4 text-sm text-gray-500">
+                        <span>{{ storage_stats.file_count|default:0 }} file{{ storage_stats.file_count|pluralize }}</span>
+                        <span class="text-gray-300">|</span>
+                        <span>{{ storage_stats.total_size|default:0|filesizeformat }}</span>
+                    </div>
+                </div>
+            </div>
+            <a href="{% url 'core:files_list' %}" class="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800">
+                Manage files
+                <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                </svg>
+            </a>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
