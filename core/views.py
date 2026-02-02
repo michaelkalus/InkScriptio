@@ -5,7 +5,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
-from django.db.models import Q
+from django.db.models import Count, Q
+from django.core.paginator import Paginator
 import json
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
@@ -331,8 +332,6 @@ def upload(request):
 @login_required
 def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
-    from django.core.paginator import Paginator
-
     transcriptions = Transcription.objects.filter(
         owner=request.user
     ).select_related('media_file')
@@ -713,3 +712,66 @@ def retry_failed_chunk(request, pk, chunk_index):
 
     messages.info(request, f"Retrying chunk {chunk_index + 1}...")
     return redirect('core:transcription_detail', pk=pk)
+
+
+@login_required
+def files_list(request):
+    """List all media files for the current user."""
+    files = MediaFile.objects.filter(owner=request.user)
+
+    # Annotate with transcription counts
+    files = files.annotate(
+        transcription_count=Count('transcriptions'),
+        has_failed=Count('transcriptions', filter=Q(transcriptions__status='failed'))
+    )
+
+    # Search
+    search_query = request.GET.get('search', '').strip()
+    if search_query:
+        files = files.filter(original_filename__icontains=search_query)
+
+    # Filter by status
+    status_filter = request.GET.get('status', '')
+    if status_filter == 'no_transcription':
+        files = files.filter(transcription_count=0)
+    elif status_filter == 'with_transcription':
+        files = files.filter(transcription_count__gt=0)
+    elif status_filter == 'failed':
+        files = files.filter(has_failed__gt=0)
+
+    # Filter by type
+    type_filter = request.GET.get('type', '')
+    if type_filter == 'audio':
+        files = files.filter(mime_type__startswith='audio/')
+    elif type_filter == 'video':
+        files = files.filter(mime_type__startswith='video/')
+
+    # Sorting
+    sort = request.GET.get('sort', '-created_at')
+    valid_sorts = ['created_at', '-created_at', 'file_size', '-file_size', 'original_filename', '-original_filename', 'duration_seconds', '-duration_seconds']
+    if sort in valid_sorts:
+        files = files.order_by(sort)
+    else:
+        files = files.order_by('-created_at')
+
+    # Pagination
+    paginator = Paginator(files, 20)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
+    # Get settings for modal
+    site_settings = SiteSettings.get()
+    user_profile = request.user.profile
+
+    context = {
+        'files': page_obj,
+        'page_obj': page_obj,
+        'total_count': paginator.count,
+        'search_query': search_query,
+        'status_filter': status_filter,
+        'type_filter': type_filter,
+        'current_sort': sort,
+        'site_settings': site_settings,
+        'user_profile': user_profile,
+    }
+    return render(request, 'core/files_list.html', context)
