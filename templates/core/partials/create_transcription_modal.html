@@ -1,0 +1,113 @@
+<!-- Create Transcription Modal -->
+<div x-data="{
+    open: false,
+    fileId: '',
+    fileName: '',
+    strategy: '{{ user_profile.effective_default_strategy|default:"local_secure" }}',
+    isSecureMode: {{ user_profile.is_secure_mode|yesno:'true,false' }}
+}"
+     @open-transcription-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName"
+     @keydown.escape.window="open = false">
+
+    <!-- Backdrop -->
+    <div x-show="open" x-cloak
+         class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity z-40"
+         @click="open = false"></div>
+
+    <!-- Modal -->
+    <div x-show="open" x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg"
+                 @click.away="open = false">
+
+                <form :action="'/files/' + fileId + '/create-transcription/'" method="post">
+                    {% csrf_token %}
+
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <h3 class="text-lg font-semibold leading-6 text-gray-900 mb-4">
+                            New Transcription
+                        </h3>
+
+                        <p class="text-sm text-gray-500 mb-4">
+                            File: <span class="font-medium text-gray-900" x-text="fileName"></span>
+                        </p>
+
+                        <!-- Strategy -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Strategy</label>
+                            <div class="flex gap-4">
+                                <label class="inline-flex items-center">
+                                    <input type="radio" name="strategy" value="local_secure" x-model="strategy"
+                                           class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm text-gray-700">Local (Private)</span>
+                                </label>
+                                <label class="inline-flex items-center" x-show="!isSecureMode">
+                                    <input type="radio" name="strategy" value="cloud_fast" x-model="strategy"
+                                           class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm text-gray-700">Cloud (Fast)</span>
+                                </label>
+                            </div>
+                            <p x-show="isSecureMode" class="mt-1 text-xs text-amber-600">
+                                Cloud processing is disabled in secure mode.
+                            </p>
+                        </div>
+
+                        <!-- Model -->
+                        <div class="mb-4">
+                            <label for="modal-model" class="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                            <select name="model" id="modal-model"
+                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                <template x-if="strategy === 'local_secure'">
+                                    <template x-for="(label, value) in {
+                                        {% for value, label in site_settings.get_local_model_choices %}'{{ value }}': '{{ label }}'{% if not forloop.last %}, {% endif %}{% endfor %}
+                                    }">
+                                        <option :value="value" x-text="label" :selected="value === '{{ user_profile.effective_default_model|default:"base" }}'"></option>
+                                    </template>
+                                </template>
+                                <template x-if="strategy === 'cloud_fast'">
+                                    <template x-for="(label, value) in {
+                                        {% for value, label in site_settings.get_cloud_model_choices %}'{{ value }}': '{{ label }}'{% if not forloop.last %}, {% endif %}{% endfor %}
+                                    }">
+                                        <option :value="value" x-text="label"></option>
+                                    </template>
+                                </template>
+                            </select>
+                        </div>
+
+                        <!-- Language -->
+                        <div class="mb-4">
+                            <label for="modal-language" class="block text-sm font-medium text-gray-700 mb-1">Language</label>
+                            <select name="language" id="modal-language"
+                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                <option value="cs" selected>Czech</option>
+                                <option value="en">English</option>
+                            </select>
+                        </div>
+
+                        <!-- Delete after transcription -->
+                        <div class="flex items-center">
+                            <input type="checkbox" name="delete_after" id="modal-delete-after"
+                                   class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                   {% if user_profile.delete_file_after_transcription %}checked{% endif %}>
+                            <label for="modal-delete-after" class="ml-2 text-sm text-gray-700">
+                                Delete file after transcription completes
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                        <button type="submit"
+                                class="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto">
+                            Start Transcription
+                        </button>
+                        <button type="button" @click="open = false"
+                                class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
