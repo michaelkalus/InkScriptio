@@ -447,35 +447,19 @@ class AIToolResult(models.Model):
 
 
 class SummaryTemplate(models.Model):
-    """
-    Templates for AI summarization with customizable prompts and settings.
-    Can be global (for all users) or user-specific.
-    """
-
-    class Scope(models.TextChoices):
-        GLOBAL = 'global', 'Global (All Users)'
-        USER = 'user', 'User-Specific'
+    """Šablona pro generování sumarizace."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(
         max_length=100,
-        help_text='Template name (e.g., "Meeting Notes", "Executive Summary")'
+        help_text='Název šablony (např. "Obchodní schůzka")'
     )
-    description = models.TextField(
-        blank=True,
-        help_text='Optional description of what this template does'
+    prompt = models.TextField(
+        help_text='Instrukce pro LLM - co má shrnutí obsahovat'
     )
-    system_prompt = models.TextField(
-        help_text='System instruction for the LLM (role, style, constraints)'
-    )
-    user_prompt_template = models.TextField(
-        help_text='User prompt with {transcript} placeholder for the transcription text'
-    )
-    scope = models.CharField(
-        max_length=10,
-        choices=Scope.choices,
-        default=Scope.USER,
-        help_text='Global templates available to all users, user templates only to owner'
+    is_global = models.BooleanField(
+        default=False,
+        help_text='True = viditelné všem uživatelům (pouze admin může vytvořit)'
     )
     owner = models.ForeignKey(
         User,
@@ -483,49 +467,19 @@ class SummaryTemplate(models.Model):
         null=True,
         blank=True,
         related_name='summary_templates',
-        help_text='Owner for user-specific templates (null for global templates)'
-    )
-    is_default = models.BooleanField(
-        default=False,
-        help_text='Pre-select this template in the UI'
-    )
-    sort_order = models.PositiveIntegerField(
-        default=0,
-        help_text='Display order (lower numbers first)'
+        help_text='Null = globální šablona vytvořená adminem'
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['sort_order', 'name']
+        ordering = ['-is_global', '-created_at']
         verbose_name = 'Summary Template'
         verbose_name_plural = 'Summary Templates'
-        constraints = [
-            models.CheckConstraint(
-                check=(
-                    models.Q(scope='global', owner__isnull=True) |
-                    models.Q(scope='user', owner__isnull=False)
-                ),
-                name='global_templates_have_no_owner'
-            )
-        ]
 
     def __str__(self):
-        if self.scope == self.Scope.GLOBAL:
+        if self.is_global:
             return f"{self.name} (Global)"
         return f"{self.name} ({self.owner.username if self.owner else 'No Owner'})"
-
-    def clean(self):
-        """Validate that global templates have no owner and user templates have an owner."""
-        from django.core.exceptions import ValidationError
-        if self.scope == self.Scope.GLOBAL and self.owner is not None:
-            raise ValidationError("Global templates cannot have an owner.")
-        if self.scope == self.Scope.USER and self.owner is None:
-            raise ValidationError("User-specific templates must have an owner.")
-
-    def get_rendered_prompt(self, transcript_text: str) -> str:
-        """Render the user prompt with the actual transcript text."""
-        return self.user_prompt_template.format(transcript=transcript_text)
 
 
 class SiteSettings(models.Model):
@@ -650,16 +604,10 @@ class SiteSettings(models.Model):
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
 
     def get_enabled_summary_providers(self):
-        """Return enabled summary providers with labels."""
-        provider_map = {
-            'ollama': 'Ollama (Local)',
-            'openai': 'OpenAI GPT',
-            'anthropic': 'Anthropic Claude',
-        }
+        """Vrátí povolené providery nebo výchozí."""
         if not self.enabled_summary_providers:
-            # Default to Ollama only
-            return [('ollama', 'Ollama (Local)')]
-        return [(k, provider_map.get(k, k)) for k in self.enabled_summary_providers if k in provider_map]
+            return ["ollama"]  # Výchozí pouze local
+        return self.enabled_summary_providers
 
 
 class UserProfile(models.Model):

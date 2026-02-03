@@ -1,113 +1,102 @@
-# Generated manually - create default global summary templates
+# Generated manually - create default global templates
 from django.db import migrations
-import uuid
 
 
 def create_default_templates(apps, schema_editor):
-    """Create 3 default global templates."""
+    """Create 3 default global templates according to spec."""
     SummaryTemplate = apps.get_model('core', 'SummaryTemplate')
 
     templates = [
         {
-            'id': uuid.uuid4(),
-            'name': 'Meeting Notes',
-            'description': 'Structured meeting summary with action items and decisions',
-            'system_prompt': (
-                'You are an expert meeting assistant. Your task is to create clear, '
-                'structured meeting notes from transcripts. Focus on:\n'
-                '- Key decisions made\n'
-                '- Action items with owners\n'
-                '- Important discussion points\n'
-                '- Next steps\n\n'
-                'Use bullet points and clear headings. Be concise but complete.'
-            ),
-            'user_prompt_template': (
-                'Please create structured meeting notes from this transcript:\n\n'
-                '{transcript}\n\n'
-                'Format:\n'
-                '## Summary\n'
-                '[Brief overview]\n\n'
-                '## Key Decisions\n'
-                '- [Decision 1]\n\n'
-                '## Action Items\n'
-                '- [Action] - [Owner]\n\n'
-                '## Discussion Points\n'
-                '- [Point 1]\n\n'
-                '## Next Steps\n'
-                '- [Step 1]'
-            ),
-            'scope': 'global',
-            'owner': None,
-            'is_default': True,
-            'sort_order': 1,
+            'name': 'Meeting Summary (Structured)',
+            'prompt': """Analyze this meeting transcript and provide a structured summary with the following:
+
+1. Meeting Overview
+   - Meeting date and duration
+   - List of participants (if mentioned)
+   - Main objectives discussed
+
+2. Key Decisions
+   - Document all final decisions made
+   - Include any deadlines or timelines established
+   - Note any budgets or resources allocated
+
+3. Action Items
+   - List each action item with:
+     * Assigned owner
+     * Due date (if specified)
+     * Dependencies or prerequisites
+     * Current status (if mentioned)
+
+4. Discussion Topics
+   - Summarize main points for each topic
+   - Highlight any challenges or risks identified
+   - Note any unresolved questions requiring follow-up
+
+5. Next Steps
+   - Upcoming milestones
+   - Scheduled follow-up meetings
+   - Required preparations for next discussion
+
+ROLE: You are a professional meeting analyst focused on extracting actionable insights.
+
+FORMAT: Present the information in clear sections with bullet points for easy scanning.
+Keep descriptions concise but include specific details like names, dates, and numbers when mentioned.
+
+If any of these elements are not discussed in the meeting, note their absence rather than making assumptions."""
         },
         {
-            'id': uuid.uuid4(),
-            'name': 'Executive Summary',
-            'description': 'Concise high-level summary suitable for executives',
-            'system_prompt': (
-                'You are a business communication expert. Create executive-level summaries '
-                'that are:\n'
-                '- Concise and to the point\n'
-                '- Focused on outcomes and impact\n'
-                '- Written in professional language\n'
-                '- Highlighting key insights and recommendations\n\n'
-                'Avoid technical jargon and unnecessary details.'
-            ),
-            'user_prompt_template': (
-                'Create an executive summary from this transcript:\n\n'
-                '{transcript}\n\n'
-                'Keep it under 250 words. Focus on:\n'
-                '1. Main topic/purpose\n'
-                '2. Key outcomes\n'
-                '3. Critical action items\n'
-                '4. Business impact'
-            ),
-            'scope': 'global',
-            'owner': None,
-            'is_default': False,
-            'sort_order': 2,
+            'name': 'Obecné shrnutí',
+            'prompt': """ROLE: Jste expert na analýzu a sumarizaci textů.
+
+ÚKOL: Vytvořte stručné shrnutí následující transkripce v češtině.
+
+OBSAH:
+- Hlavní témata (3-5 bodů)
+- Klíčové myšlenky a závěry
+- Důležité zmínky (jména, data, čísla)
+
+FORMAT: Použijte odrážky pro přehlednost. Buďte struční ale konkrétní."""
         },
         {
-            'id': uuid.uuid4(),
-            'name': 'Key Points',
-            'description': 'Simple bullet-point list of main topics discussed',
-            'system_prompt': (
-                'You are a content summarization expert. Extract the main points from '
-                'transcripts in a simple, easy-to-scan format. Each point should be:\n'
-                '- One clear sentence\n'
-                '- Focused on a single topic\n'
-                '- Actionable or informative\n\n'
-                'Avoid redundancy and keep it concise.'
-            ),
-            'user_prompt_template': (
-                'Extract the key points from this transcript as a bullet list:\n\n'
-                '{transcript}\n\n'
-                'Format:\n'
-                '- [Key point 1]\n'
-                '- [Key point 2]\n'
-                '- [Key point 3]\n'
-                '...\n\n'
-                'Aim for 5-10 points maximum.'
-            ),
-            'scope': 'global',
-            'owner': None,
-            'is_default': False,
-            'sort_order': 3,
-        },
+            'name': 'Obchodní schůzka',
+            'prompt': """ROLE: Jste obchodní asistent specializující se na analýzu sales meetingů.
+
+ÚKOL: Analyzujte tuto transkripci obchodní schůzky:
+
+1. SHRNUTÍ SCHŮZKY
+   - Účastníci a jejich role
+   - Téma a cíl
+
+2. OBCHODNÍ PŘÍLEŽITOSTI
+   - Potřeby klienta
+   - Nabízená řešení
+
+3. DOHODNUTÉ KROKY
+   - Konkrétní akce (kdo, co, kdy)
+   - Follow-up aktivity
+
+4. DALŠÍ POSTUP
+   - Očekávané termíny
+   - Rizika a výhrady
+
+FORMAT: Strukturovaný text s čísly a odrážkami."""
+        }
     ]
 
     for template_data in templates:
-        SummaryTemplate.objects.create(**template_data)
+        SummaryTemplate.objects.create(
+            name=template_data['name'],
+            prompt=template_data['prompt'],
+            is_global=True,
+            owner=None
+        )
 
 
-def reverse_default_templates(apps, schema_editor):
-    """Remove default templates."""
+def reverse_templates(apps, schema_editor):
+    """Delete the default templates."""
     SummaryTemplate = apps.get_model('core', 'SummaryTemplate')
-    SummaryTemplate.objects.filter(
-        scope='global',
-        name__in=['Meeting Notes', 'Executive Summary', 'Key Points']
-    ).delete()
+    SummaryTemplate.objects.filter(is_global=True, owner__isnull=True).delete()
 
 
 class Migration(migrations.Migration):
@@ -116,5 +105,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(create_default_templates, reverse_default_templates),
+        migrations.RunPython(create_default_templates, reverse_templates),
     ]
