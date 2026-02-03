@@ -414,6 +414,29 @@ class AIToolResult(models.Model):
     tool_type = models.CharField(max_length=20, choices=ToolType.choices)
     result = models.JSONField()
     llm_provider = models.CharField(max_length=50)
+    template = models.ForeignKey(
+        'SummaryTemplate',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='results',
+        help_text='Template used for this summary (null for flashcards)'
+    )
+    model_name = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Specific model used (e.g., llama3.2, gpt-4o-mini)'
+    )
+    tokens_used = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Total tokens consumed (if available)'
+    )
+    generation_time_seconds = models.FloatField(
+        null=True,
+        blank=True,
+        help_text='Time taken to generate result'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -421,6 +444,88 @@ class AIToolResult(models.Model):
 
     def __str__(self):
         return f"{self.get_tool_type_display()} for {self.transcription}"
+
+
+class SummaryTemplate(models.Model):
+    """
+    Templates for AI summarization with customizable prompts and settings.
+    Can be global (for all users) or user-specific.
+    """
+
+    class Scope(models.TextChoices):
+        GLOBAL = 'global', 'Global (All Users)'
+        USER = 'user', 'User-Specific'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(
+        max_length=100,
+        help_text='Template name (e.g., "Meeting Notes", "Executive Summary")'
+    )
+    description = models.TextField(
+        blank=True,
+        help_text='Optional description of what this template does'
+    )
+    system_prompt = models.TextField(
+        help_text='System instruction for the LLM (role, style, constraints)'
+    )
+    user_prompt_template = models.TextField(
+        help_text='User prompt with {transcript} placeholder for the transcription text'
+    )
+    scope = models.CharField(
+        max_length=10,
+        choices=Scope.choices,
+        default=Scope.USER,
+        help_text='Global templates available to all users, user templates only to owner'
+    )
+    owner = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='summary_templates',
+        help_text='Owner for user-specific templates (null for global templates)'
+    )
+    is_default = models.BooleanField(
+        default=False,
+        help_text='Pre-select this template in the UI'
+    )
+    sort_order = models.PositiveIntegerField(
+        default=0,
+        help_text='Display order (lower numbers first)'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['sort_order', 'name']
+        verbose_name = 'Summary Template'
+        verbose_name_plural = 'Summary Templates'
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(scope='global', owner__isnull=True) |
+                    models.Q(scope='user', owner__isnull=False)
+                ),
+                name='global_templates_have_no_owner'
+            )
+        ]
+
+    def __str__(self):
+        if self.scope == self.Scope.GLOBAL:
+            return f"{self.name} (Global)"
+        return f"{self.name} ({self.owner.username if self.owner else 'No Owner'})"
+
+    def clean(self):
+        """Validate that global templates have no owner and user templates have an owner."""
+        from django.core.exceptions import ValidationError
+        if self.scope == self.Scope.GLOBAL and self.owner is not None:
+            raise ValidationError("Global templates cannot have an owner.")
+        if self.scope == self.Scope.USER and self.owner is None:
+            raise ValidationError("User-specific templates must have an owner.")
+
+    def get_rendered_prompt(self, transcript_text: str) -> str:
+        """Render the user prompt with the actual transcript text."""
+        return self.user_prompt_template.format(transcript=transcript_text)
 
 
 class SiteSettings(models.Model):
@@ -486,6 +591,22 @@ class SiteSettings(models.Model):
         help_text='Cloud models available to users, e.g. ["google-stt"]'
     )
 
+    # Ollama configuration
+    ollama_base_url = models.URLField(
+        default='http://localhost:11434',
+        help_text='Ollama API base URL'
+    )
+    ollama_model = models.CharField(
+        max_length=100,
+        default='llama3.2',
+        help_text='Default Ollama model for summarization'
+    )
+    enabled_summary_providers = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Enabled AI providers for summarization, e.g. ["ollama", "openai"]'
+    )
+
     class Meta:
         verbose_name = 'Site Settings'
         verbose_name_plural = 'Site Settings'
@@ -527,6 +648,18 @@ class SiteSettings(models.Model):
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
+
+    def get_enabled_summary_providers(self):
+        """Return enabled summary providers with labels."""
+        provider_map = {
+            'ollama': 'Ollama (Local)',
+            'openai': 'OpenAI GPT',
+            'anthropic': 'Anthropic Claude',
+        }
+        if not self.enabled_summary_providers:
+            # Default to Ollama only
+            return [('ollama', 'Ollama (Local)')]
+        return [(k, provider_map.get(k, k)) for k in self.enabled_summary_providers if k in provider_map]
 
 
 class UserProfile(models.Model):
@@ -688,6 +821,9 @@ auditlog.register(
 
 # AIToolResult: track all changes
 auditlog.register(AIToolResult)
+
+# SummaryTemplate: track all changes
+auditlog.register(SummaryTemplate)
 
 # SiteSettings: track all changes (org-wide settings are important)
 auditlog.register(SiteSettings)

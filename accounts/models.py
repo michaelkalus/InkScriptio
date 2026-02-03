@@ -18,6 +18,10 @@ class AuditEvent(models.Model):
         TRANSCRIPTION_DELETE = 'transcription_delete', 'Transcription Deleted'
         DELETE_MEDIA = 'delete_media', 'Media File Deleted'
         RENAME_MEDIA = 'rename_media', 'Media File Renamed'
+        GENERATE_SUMMARY = 'generate_summary', 'Summary Generated'
+        CREATE_TEMPLATE = 'create_template', 'Template Created'
+        EDIT_TEMPLATE = 'edit_template', 'Template Edited'
+        DELETE_TEMPLATE = 'delete_template', 'Template Deleted'
 
     user = models.ForeignKey(
         User,
