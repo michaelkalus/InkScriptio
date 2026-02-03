@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate
 
 
 @admin.register(MediaFile)
@@ -22,9 +22,61 @@ class TranscriptionAdmin(admin.ModelAdmin):
 
 @admin.register(AIToolResult)
 class AIToolResultAdmin(admin.ModelAdmin):
-    list_display = ['transcription', 'tool_type', 'llm_provider', 'created_at']
+    list_display = ['transcription', 'tool_type', 'template', 'llm_provider', 'model_name', 'created_at']
     list_filter = ['tool_type', 'llm_provider', 'created_at']
     readonly_fields = ['id', 'created_at']
+
+    fieldsets = [
+        (None, {
+            'fields': ['transcription', 'tool_type', 'template']
+        }),
+        ('Model Info', {
+            'fields': ['llm_provider', 'model_name', 'tokens_used', 'generation_time_seconds']
+        }),
+        ('Result', {
+            'fields': ['result']
+        }),
+        ('Metadata', {
+            'fields': ['created_at'],
+            'classes': ['collapse']
+        }),
+    ]
+
+
+@admin.register(SummaryTemplate)
+class SummaryTemplateAdmin(admin.ModelAdmin):
+    list_display = ['name', 'is_global', 'owner', 'created_at']
+    list_filter = ['is_global', 'created_at']
+    search_fields = ['name', 'prompt']
+    readonly_fields = ['created_at']
+
+    fieldsets = [
+        (None, {
+            'fields': ['name', 'prompt']
+        }),
+        ('Permissions', {
+            'fields': ['is_global', 'owner']
+        }),
+        ('Metadata', {
+            'fields': ['created_at'],
+            'classes': ['collapse']
+        }),
+    ]
+
+    def get_queryset(self, request):
+        """Non-superusers can only see their own templates + global ones."""
+        qs = super().get_queryset(request)
+        if request.user.is_superuser:
+            return qs
+        # Show global templates + user's own templates
+        from django.db.models import Q
+        return qs.filter(Q(is_global=True) | Q(owner=request.user))
+
+    def save_model(self, request, obj, form, change):
+        """Auto-set owner if not set and not global."""
+        if not obj.is_global and not obj.owner:
+            obj.owner = request.user
+        super().save_model(request, obj, form, change)
 
 
 @admin.register(SiteSettings)
@@ -51,6 +103,14 @@ class SiteSettingsAdmin(admin.ModelAdmin):
         ('Chunking Configuration', {
             'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds'),
             'description': 'Settings for processing large audio files (>15 min) in chunks'
+        }),
+        ('AI Summarization (Ollama)', {
+            'fields': (
+                'ollama_base_url',
+                'ollama_model',
+                'enabled_summary_providers',
+            ),
+            'description': 'Configuration for AI-powered summarization using Ollama'
         }),
     )
 
