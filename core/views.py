@@ -3,7 +3,7 @@ import logging
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse, FileResponse, Http404
+from django.http import HttpResponse, JsonResponse, FileResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
@@ -14,7 +14,8 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings
+from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult
+from .tasks import generate_summary_task
 from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
 from accounts.models import AuditEvent
@@ -937,3 +938,140 @@ def file_create_transcription(request, pk):
 
     messages.success(request, f"Transcription started for '{media_file.original_filename}'")
     return redirect('core:files_list')
+
+
+# =============================================
+# Summary Generation Views
+# =============================================
+
+@login_required
+@ratelimit(key='user', rate='10/h', method='POST')
+def generate_summary(request, pk):
+    """
+    Spustí generování sumarizace.
+
+    POST /transcriptions/<pk>/generate-summary/
+    Body: {
+        "template_id": "uuid",
+        "provider": "ollama" | "openai" | "anthropic"
+    }
+    """
+    was_limited = getattr(request, 'limited', False)
+    if was_limited:
+        return JsonResponse(
+            {"error": "Rate limit exceeded. Max 10 summaries per hour."},
+            status=429
+        )
+
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+
+    if transcription.status != Transcription.Status.COMPLETED:
+        return JsonResponse(
+            {"error": "Transcription must be completed first"},
+            status=400
+        )
+
+    template_id = request.POST.get('template_id')
+    provider = request.POST.get('provider', 'ollama')
+
+    if not template_id:
+        return JsonResponse(
+            {"error": "template_id is required"},
+            status=400
+        )
+
+    # Validate template exists and user has access
+    try:
+        template = SummaryTemplate.objects.get(pk=template_id)
+    except SummaryTemplate.DoesNotExist:
+        return JsonResponse(
+            {"error": "Template not found"},
+            status=404
+        )
+
+    # Check template access (global or owned by user)
+    if not template.is_global and template.owner != request.user:
+        return HttpResponseForbidden("You don't have access to this template")
+
+    # Secure mode check
+    if request.user.profile.is_secure_mode and provider != 'ollama':
+        return HttpResponseForbidden(
+            "Cloud providers are disabled in secure mode"
+        )
+
+    # Launch Celery task
+    task = generate_summary_task.delay(
+        transcription_id=str(transcription.id),
+        template_id=str(template.id),
+        provider=provider
+    )
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.GENERATE_SUMMARY,
+        request=request,
+        details={
+            'transcription_id': str(transcription.id),
+            'template_name': template.name,
+            'provider': provider,
+            'task_id': task.id
+        }
+    )
+
+    return JsonResponse({
+        "success": True,
+        "task_id": task.id,
+        "message": "Summary generation started"
+    })
+
+
+@login_required
+def get_summaries(request, pk):
+    """
+    Vrátí seznam sumarizací pro přepis.
+
+    GET /transcriptions/<pk>/summaries/
+    """
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+
+    summaries = transcription.ai_results.filter(
+        tool_type=AIToolResult.ToolType.SUMMARY
+    ).select_related('template').order_by('-created_at')
+
+    data = []
+    for summary in summaries:
+        data.append({
+            'id': str(summary.id),
+            'template_name': summary.template.name if summary.template else 'Unknown',
+            'provider': summary.llm_provider,
+            'model': summary.model_name,
+            'tokens': summary.tokens_used,
+            'generation_time': summary.generation_time_seconds,
+            'created_at': summary.created_at.isoformat(),
+            'text': summary.result.get('text', ''),
+            'status': summary.result.get('status', 'unknown')
+        })
+
+    return JsonResponse({'summaries': data})
+
+
+@login_required
+def delete_summary(request, pk, summary_id):
+    """
+    Smaže sumarizaci.
+
+    DELETE /transcriptions/<pk>/summaries/<summary_id>/
+    """
+    if request.method != 'DELETE':
+        return JsonResponse({"error": "Method not allowed"}, status=405)
+
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    summary = get_object_or_404(
+        AIToolResult,
+        pk=summary_id,
+        transcription=transcription
+    )
+
+    summary.delete()
+
+    return JsonResponse({"success": True})

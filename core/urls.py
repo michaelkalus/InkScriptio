@@ -17,6 +17,10 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/rename-speaker/', views.transcription_rename_speaker, name='transcription_rename_speaker'),
     path('transcriptions/<uuid:pk>/cancel/', views.transcription_cancel, name='transcription_cancel'),
     path('transcriptions/<uuid:pk>/retry-chunk/<int:chunk_index>/', views.retry_failed_chunk, name='retry_failed_chunk'),
+    # Summary endpoints
+    path('transcriptions/<uuid:pk>/generate-summary/', views.generate_summary, name='generate_summary'),
+    path('transcriptions/<uuid:pk>/summaries/', views.get_summaries, name='get_summaries'),
+    path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/', views.delete_summary, name='delete_summary'),
     path('settings/', views.user_settings, name='user_settings'),
     # Files management
     path('files/', views.files_list, name='files_list'),

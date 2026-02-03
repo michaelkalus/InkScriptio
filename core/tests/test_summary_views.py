@@ -1,0 +1,119 @@
+from django.test import TestCase, Client
+from django.contrib.auth.models import User
+from django.urls import reverse
+from core.models import MediaFile, Transcription, SummaryTemplate, AIToolResult, SiteSettings
+from unittest.mock import patch
+
+
+class SummaryViewsTest(TestCase):
+    def setUp(self):
+        """Create test user, transcription, and template."""
+        self.client = Client()
+        self.user = User.objects.create_user('testuser', 'test@example.com', 'password')
+        self.client.login(username='testuser', password='password')
+
+        # Create site settings
+        SiteSettings.objects.get_or_create(pk=1)
+
+        self.media_file = MediaFile.objects.create(
+            owner=self.user,
+            file='test.mp3',
+            original_filename='test.mp3',
+            mime_type='audio/mpeg',
+            file_size=1024,
+            duration_seconds=60
+        )
+
+        self.transcription = Transcription.objects.create(
+            media_file=self.media_file,
+            owner=self.user,
+            status=Transcription.Status.COMPLETED,
+            text="Test transcription content."
+        )
+
+        self.template = SummaryTemplate.objects.create(
+            name="Test Template",
+            prompt="Summarize this.",
+            is_global=True
+        )
+
+    @patch('core.views.generate_summary_task')
+    def test_generate_summary_success(self, mock_task):
+        """Test successful summary generation request."""
+        mock_task.delay.return_value.id = 'test-task-id'
+
+        url = reverse('core:generate_summary', kwargs={'pk': self.transcription.id})
+        response = self.client.post(url, {
+            'template_id': str(self.template.id),
+            'provider': 'ollama'
+        })
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data['success'])
+        self.assertEqual(data['task_id'], 'test-task-id')
+
+        # Verify task was called
+        mock_task.delay.assert_called_once_with(
+            transcription_id=str(self.transcription.id),
+            template_id=str(self.template.id),
+            provider='ollama'
+        )
+
+    def test_generate_summary_not_completed(self):
+        """Test request fails if transcription not completed."""
+        self.transcription.status = Transcription.Status.PENDING
+        self.transcription.save()
+
+        url = reverse('core:generate_summary', kwargs={'pk': self.transcription.id})
+        response = self.client.post(url, {
+            'template_id': str(self.template.id),
+            'provider': 'ollama'
+        })
+
+        self.assertEqual(response.status_code, 400)
+        data = response.json()
+        self.assertIn('must be completed', data['error'])
+
+    def test_get_summaries(self):
+        """Test getting summaries list."""
+        # Create a summary
+        AIToolResult.objects.create(
+            transcription=self.transcription,
+            tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template,
+            llm_provider='ollama',
+            model_name='llama3.2-120k',
+            tokens_used=100,
+            generation_time_seconds=15.5,
+            result={'status': 'completed', 'text': 'Test summary'}
+        )
+
+        url = reverse('core:get_summaries', kwargs={'pk': self.transcription.id})
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data['summaries']), 1)
+        self.assertEqual(data['summaries'][0]['template_name'], 'Test Template')
+        self.assertEqual(data['summaries'][0]['provider'], 'ollama')
+        self.assertEqual(data['summaries'][0]['tokens'], 100)
+
+    def test_delete_summary(self):
+        """Test deleting a summary."""
+        summary = AIToolResult.objects.create(
+            transcription=self.transcription,
+            tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template,
+            llm_provider='ollama',
+            result={'status': 'completed', 'text': 'Test'}
+        )
+
+        url = reverse('core:delete_summary', kwargs={
+            'pk': self.transcription.id,
+            'summary_id': summary.id
+        })
+        response = self.client.delete(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(AIToolResult.objects.filter(id=summary.id).exists())
