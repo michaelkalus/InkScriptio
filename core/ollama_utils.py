@@ -7,11 +7,14 @@ Provides functions to:
 - Generate summaries using Ollama API (OpenAI-compatible)
 """
 
+import os
+import re
 import subprocess
-import requests
+import tempfile
 import time
 import logging
-from django.conf import settings
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -55,35 +58,35 @@ def create_ollama_model_with_context(base_model="llama3.2", context_window=12000
         modelfile += f"\nPARAMETER num_ctx {context_window}\n"
     else:
         # Replace existing num_ctx
-        import re
         modelfile = re.sub(
             r'PARAMETER num_ctx \d+',
             f'PARAMETER num_ctx {context_window}',
             modelfile
         )
 
-    # 3. Uložit do dočasného souboru
-    modelfile_path = "Modelfile.tmp"
-    with open(modelfile_path, "w") as f:
+    # 3. Uložit do dočasného souboru a vytvořit model
+    # Používáme tempfile pro bezpečné vytvoření dočasného souboru
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.modelfile', delete=False) as f:
         f.write(modelfile)
+        modelfile_path = f.name
 
-    # 4. Vytvořit nový model
-    result = subprocess.run(
-        ["ollama", "create", "-f", modelfile_path, model_name],
-        capture_output=True,
-        text=True
-    )
+    # 4. Vytvořit nový model (s cleanup v případě chyby)
+    try:
+        result = subprocess.run(
+            ["ollama", "create", "-f", modelfile_path, model_name],
+            capture_output=True,
+            text=True
+        )
 
-    # Cleanup
-    import os
-    if os.path.exists(modelfile_path):
-        os.remove(modelfile_path)
+        if result.returncode != 0:
+            raise Exception(f"Failed to create model {model_name}: {result.stderr}")
 
-    if result.returncode != 0:
-        raise Exception(f"Failed to create model {model_name}: {result.stderr}")
-
-    logger.info(f"Successfully created model {model_name}")
-    return model_name
+        logger.info(f"Successfully created model {model_name}")
+        return model_name
+    finally:
+        # Cleanup - garantujeme smazání i při chybě
+        if os.path.exists(modelfile_path):
+            os.remove(modelfile_path)
 
 
 def check_ollama_available(base_url):
