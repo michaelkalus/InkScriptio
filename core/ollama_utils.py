@@ -1,0 +1,170 @@
+"""
+Ollama integration utilities for AI summarization.
+
+Provides functions to:
+- Create Ollama models with custom context windows
+- Check Ollama server availability
+- Generate summaries using Ollama API (OpenAI-compatible)
+"""
+
+import subprocess
+import requests
+import time
+import logging
+from django.conf import settings
+
+logger = logging.getLogger(__name__)
+
+
+def create_ollama_model_with_context(base_model="llama3.2", context_window=120000):
+    """
+    Vytvoří Ollama model s rozšířeným context window.
+
+    Kroky:
+    1. ollama show --modelfile {base_model} > Modelfile
+    2. Přidá řádek: PARAMETER num_ctx {context_window}
+    3. ollama create -f Modelfile {base_model}-120k
+
+    Args:
+        base_model: Základní model (např. "llama3.2")
+        context_window: Velikost context window (120000 = 120k tokens)
+
+    Returns:
+        str: Název vytvořeného modelu (např. "llama3.2-120k")
+
+    Raises:
+        Exception: Pokud se nepodaří vytvořit model
+    """
+    model_name = f"{base_model}-120k"
+
+    logger.info(f"Creating Ollama model {model_name} with {context_window} context window")
+
+    # 1. Export modelfile
+    result = subprocess.run(
+        ["ollama", "show", "--modelfile", base_model],
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        raise Exception(f"Failed to get modelfile for {base_model}: {result.stderr}")
+
+    # 2. Přidat num_ctx parametr
+    modelfile = result.stdout
+    if f"PARAMETER num_ctx" not in modelfile:
+        modelfile += f"\nPARAMETER num_ctx {context_window}\n"
+    else:
+        # Replace existing num_ctx
+        import re
+        modelfile = re.sub(
+            r'PARAMETER num_ctx \d+',
+            f'PARAMETER num_ctx {context_window}',
+            modelfile
+        )
+
+    # 3. Uložit do dočasného souboru
+    modelfile_path = "Modelfile.tmp"
+    with open(modelfile_path, "w") as f:
+        f.write(modelfile)
+
+    # 4. Vytvořit nový model
+    result = subprocess.run(
+        ["ollama", "create", "-f", modelfile_path, model_name],
+        capture_output=True,
+        text=True
+    )
+
+    # Cleanup
+    import os
+    if os.path.exists(modelfile_path):
+        os.remove(modelfile_path)
+
+    if result.returncode != 0:
+        raise Exception(f"Failed to create model {model_name}: {result.stderr}")
+
+    logger.info(f"Successfully created model {model_name}")
+    return model_name
+
+
+def check_ollama_available(base_url):
+    """
+    Zkontroluje zda je Ollama server dostupný.
+
+    Args:
+        base_url: URL Ollama serveru (např. "http://localhost:11434/v1")
+
+    Returns:
+        bool: True pokud server odpovídá
+    """
+    try:
+        # OpenAI-compatible endpoint má /v1 suffix
+        # Ollama native API je na /api/tags
+        api_url = base_url.rstrip('/v1') + '/api/tags'
+        response = requests.get(api_url, timeout=5)
+        return response.status_code == 200
+    except requests.RequestException as e:
+        logger.warning(f"Ollama server not available at {base_url}: {e}")
+        return False
+
+
+def generate_summary_with_ollama(text, template_prompt, model_name, base_url):
+    """
+    Vygeneruje shrnutí pomocí Ollama API.
+
+    Args:
+        text: Text k sumarizaci (transcription.text)
+        template_prompt: Prompt ze šablony
+        model_name: Název modelu (např. "llama3.2-120k")
+        base_url: URL Ollama serveru
+
+    Returns:
+        dict: {
+            "text": "vygenerované shrnutí",
+            "model": "llama3.2-120k",
+            "tokens": 1234,
+            "generation_time": 45.2
+        }
+
+    Raises:
+        requests.RequestException: Pokud API volání selže
+    """
+    logger.info(f"Generating summary with {model_name} (text length: {len(text)} chars)")
+    start_time = time.time()
+
+    # OpenAI-compatible chat completions endpoint
+    url = f"{base_url}/chat/completions"
+
+    payload = {
+        "model": model_name,
+        "messages": [
+            {
+                "role": "system",
+                "content": template_prompt
+            },
+            {
+                "role": "user",
+                "content": f"Transkripce k sumarizaci:\n\n{text}"
+            }
+        ],
+        "temperature": 0.7,
+        "stream": False
+    }
+
+    response = requests.post(
+        url,
+        json=payload,
+        timeout=300  # 5 minut max
+    )
+    response.raise_for_status()
+
+    data = response.json()
+    generation_time = time.time() - start_time
+
+    logger.info(f"Summary generated in {generation_time:.1f}s, {data.get('usage', {}).get('total_tokens', 0)} tokens")
+
+    return {
+        "text": data["choices"][0]["message"]["content"],
+        "model": model_name,
+        "tokens": data.get("usage", {}).get("total_tokens", 0),
+        "generation_time": generation_time
+    }
