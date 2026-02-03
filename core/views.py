@@ -383,8 +383,21 @@ def transcription_detail(request, pk):
         owner=request.user
     )
 
+    # Summary-related context
+    global_templates = SummaryTemplate.objects.filter(is_global=True)
+    user_templates = SummaryTemplate.objects.filter(owner=request.user)
+    summaries = transcription.ai_results.filter(
+        tool_type=AIToolResult.ToolType.SUMMARY
+    ).select_related('template').order_by('-created_at')
+    latest_summary = summaries.first()
+    other_summaries = summaries[1:] if summaries.count() > 1 else []
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
+        'global_templates': global_templates,
+        'user_templates': user_templates,
+        'latest_summary': latest_summary,
+        'other_summaries': other_summaries,
     })
 
 

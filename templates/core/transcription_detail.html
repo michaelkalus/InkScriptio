@@ -373,105 +373,96 @@
 
     <!-- Tab: Summary -->
     <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
-        <div id="summary-content">
-            {% if transcription.ai_results.exists %}
-                {% with summary=transcription.ai_results.first %}
-                <div class="prose max-w-none">
-                    <p class="whitespace-pre-wrap text-gray-700">{{ summary.result.text }}</p>
+        {% if latest_summary %}
+        <!-- Zobrazeni sumarizace -->
+        <div class="mb-6">
+            <div class="flex items-center justify-between mb-2">
+                <div>
+                    <h4 class="text-sm font-medium text-gray-900">
+                        {{ latest_summary.template.name|default:"Summary" }}
+                    </h4>
+                    <p class="text-xs text-gray-500">
+                        Generated {{ latest_summary.created_at|date:"d.m.Y H:i" }}
+                        {% if latest_summary.model_name %} &bull; {{ latest_summary.model_name }}{% endif %}
+                        {% if latest_summary.tokens_used %} &bull; {{ latest_summary.tokens_used }} tokens{% endif %}
+                        {% if latest_summary.generation_time_seconds %} &bull; {{ latest_summary.generation_time_seconds|floatformat:1 }}s{% endif %}
+                    </p>
                 </div>
-                <p class="mt-4 text-xs text-gray-400">
-                    Generated {{ summary.created_at|date:"d.m.Y H:i" }} using {{ summary.llm_provider }}
-                </p>
-                {% endwith %}
-            {% else %}
-            <!-- Empty state - Generate Summary -->
-            <div class="text-center py-8">
-                <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                <h3 class="mt-4 text-sm font-semibold text-gray-900">No summary yet</h3>
-                <p class="mt-2 text-sm text-gray-500">Generate an AI summary of this transcription.</p>
-
-                <!-- Summary Options -->
-                <div class="mt-6 max-w-md mx-auto">
-                    <div class="space-y-4">
-                        <!-- Provider Selection -->
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 text-left mb-2">Provider</label>
-                            <div class="grid grid-cols-2 gap-3">
-                                <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none hover:border-blue-500 transition-colors">
-                                    <input type="radio" name="summary_provider" value="local" class="sr-only" checked>
-                                    <span class="flex flex-1">
-                                        <span class="flex flex-col">
-                                            <span class="flex items-center text-sm font-medium text-gray-900">
-                                                <svg class="w-5 h-5 mr-2 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                                                </svg>
-                                                Local
-                                            </span>
-                                            <span class="mt-1 text-xs text-gray-500">Ollama / LM Studio</span>
-                                        </span>
-                                    </span>
-                                    <svg class="h-5 w-5 text-blue-600 hidden provider-check" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
-                                    </svg>
-                                </label>
-                                <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none hover:border-blue-500 transition-colors">
-                                    <input type="radio" name="summary_provider" value="cloud" class="sr-only">
-                                    <span class="flex flex-1">
-                                        <span class="flex flex-col">
-                                            <span class="flex items-center text-sm font-medium text-gray-900">
-                                                <svg class="w-5 h-5 mr-2 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
-                                                </svg>
-                                                Cloud
-                                            </span>
-                                            <span class="mt-1 text-xs text-gray-500">OpenAI / Anthropic</span>
-                                        </span>
-                                    </span>
-                                    <svg class="h-5 w-5 text-blue-600 hidden provider-check" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
-                                    </svg>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Model Selection (changes based on provider) -->
-                        <div id="model-selection">
-                            <label class="block text-sm font-medium text-gray-700 text-left mb-2">Model</label>
-                            <select id="summary-model" class="block w-full rounded-md border-0 py-2 pl-3 pr-10 text-gray-900 ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-blue-600 sm:text-sm sm:leading-6">
-                                <optgroup label="Local" id="local-models">
-                                    <option value="llama3.2">Llama 3.2 (8B)</option>
-                                    <option value="mistral">Mistral (7B)</option>
-                                    <option value="qwen2.5">Qwen 2.5 (7B)</option>
-                                </optgroup>
-                                <optgroup label="Cloud" id="cloud-models" class="hidden">
-                                    <option value="gpt-4o-mini">GPT-4o Mini</option>
-                                    <option value="gpt-4o">GPT-4o</option>
-                                    <option value="claude-3-haiku">Claude 3 Haiku</option>
-                                    <option value="claude-3-sonnet">Claude 3.5 Sonnet</option>
-                                </optgroup>
-                            </select>
-                        </div>
-
-                        <!-- Generate Button -->
-                        <button type="button"
-                                id="generate-summary-btn"
-                                class="w-full inline-flex justify-center items-center rounded-md bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50 disabled:cursor-not-allowed">
-                            <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-                            </svg>
-                            Generate Summary
-                        </button>
-
-                        <p class="text-xs text-gray-400">
-                            Summary generation is not yet implemented. Coming in Phase 4.
-                        </p>
-                    </div>
+                <div class="flex gap-2">
+                    <button onclick="copySummary('{{ latest_summary.id }}')"
+                            class="text-sm text-gray-600 hover:text-gray-900" title="Copy to clipboard">
+                        Copy
+                    </button>
+                    <button onclick="showGenerateForm()"
+                            class="text-sm text-blue-600 hover:text-blue-800" title="Generate new summary">
+                        New
+                    </button>
+                    <button onclick="deleteSummary('{{ latest_summary.id }}')"
+                            class="text-sm text-red-600 hover:text-red-800" title="Delete this summary">
+                        Delete
+                    </button>
                 </div>
             </div>
-            {% endif %}
+
+            <div class="prose max-w-none bg-gray-50 rounded-lg p-4">
+                <div id="summary-{{ latest_summary.id }}" class="whitespace-pre-wrap text-gray-700">{{ latest_summary.result.text }}</div>
+            </div>
         </div>
+
+        <!-- Previous summaries -->
+        {% if other_summaries %}
+        <details class="mt-4">
+            <summary class="cursor-pointer text-sm font-medium text-gray-700 hover:text-gray-900">
+                Previous summaries ({{ other_summaries|length }})
+            </summary>
+            <div class="mt-4 space-y-3">
+                {% for summary in other_summaries %}
+                <div class="border-l-4 border-gray-300 pl-4 py-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-sm font-medium text-gray-700">{{ summary.template.name|default:"Summary" }}</p>
+                            <p class="text-xs text-gray-500">
+                                {{ summary.created_at|date:"d.m.Y H:i" }}
+                                {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
+                            </p>
+                        </div>
+                        <button onclick="deleteSummary('{{ summary.id }}')"
+                                class="text-xs text-red-600 hover:text-red-800">
+                            Delete
+                        </button>
+                    </div>
+                    <details class="mt-2">
+                        <summary class="cursor-pointer text-xs text-blue-600 hover:text-blue-800">
+                            Show content
+                        </summary>
+                        <div id="summary-{{ summary.id }}" class="mt-2 text-sm text-gray-600 whitespace-pre-wrap bg-gray-50 rounded p-2">{{ summary.result.text }}</div>
+                    </details>
+                </div>
+                {% endfor %}
+            </div>
+        </details>
+        {% endif %}
+
+        <!-- Hidden generate form -->
+        <div id="generate-summary-form-container" class="hidden mt-6 border-t pt-6">
+            <h4 class="text-sm font-medium text-gray-900 mb-4">Generate New Summary</h4>
+            {% include 'core/partials/summary_generate_form.html' %}
+        </div>
+
+        {% else %}
+        <!-- Empty state - No summary yet -->
+        <div id="summary-empty-state" class="text-center py-8">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+            </svg>
+            <h3 class="mt-4 text-sm font-semibold text-gray-900">No summary yet</h3>
+            <p class="mt-2 text-sm text-gray-500">Generate an AI summary of this transcription.</p>
+
+            <div class="mt-6 max-w-md mx-auto">
+                {% include 'core/partials/summary_generate_form.html' %}
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 
@@ -944,6 +935,127 @@ if (segmentsContainer) {
             seekToTime(startTime);
         }
     });
+}
+
+// =============================================================================
+// Summary generation
+// =============================================================================
+function showGenerateForm() {
+    const container = document.getElementById('generate-summary-form-container');
+    if (container) {
+        container.classList.remove('hidden');
+        container.scrollIntoView({ behavior: 'smooth' });
+    }
+}
+
+function copySummary(summaryId) {
+    const el = document.getElementById('summary-' + summaryId);
+    if (!el) return;
+    const text = el.textContent;
+    navigator.clipboard.writeText(text).then(() => {
+        // Show toast
+        const toast = document.createElement('div');
+        toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50';
+        toast.textContent = 'Summary copied to clipboard!';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 2000);
+    });
+}
+
+function deleteSummary(summaryId) {
+    if (confirm('Delete this summary? This cannot be undone.')) {
+        fetch('{% url "core:get_summaries" pk=transcription.id %}'.replace('/summaries/', '/summaries/' + summaryId + '/'), {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        });
+    }
+}
+
+// Summary generation form submit
+const summaryForm = document.getElementById('generate-summary-form');
+if (summaryForm) {
+    summaryForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        const formData = new FormData(this);
+        const btn = document.getElementById('generate-summary-btn');
+
+        // Disable button and show loading
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="animate-spin h-5 w-5 mr-2" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...';
+
+        // Call API
+        fetch('{% url "core:generate_summary" pk=transcription.id %}', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Poll for completion
+                pollSummaryStatus();
+            } else {
+                alert('Failed to start summary generation: ' + (data.error || 'Unknown error'));
+                btn.disabled = false;
+                btn.innerHTML = '<svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate Summary';
+            }
+        })
+        .catch(err => {
+            console.error('Error:', err);
+            alert('Failed to generate summary. Please try again.');
+            btn.disabled = false;
+            btn.innerHTML = '<svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate Summary';
+        });
+    });
+}
+
+// Poll for summary completion
+function pollSummaryStatus() {
+    const interval = setInterval(() => {
+        fetch('{% url "core:get_summaries" pk=transcription.id %}')
+            .then(response => response.json())
+            .then(data => {
+                const latestSummary = data.summaries[0];
+                if (latestSummary && latestSummary.status === 'completed') {
+                    clearInterval(interval);
+                    location.reload(); // Reload to show summary
+                } else if (latestSummary && latestSummary.status === 'failed') {
+                    clearInterval(interval);
+                    alert('Summary generation failed. Please try again.');
+                    location.reload();
+                }
+            });
+    }, 2000); // Poll every 2 seconds
+}
+
+// Provider selection UI
+document.querySelectorAll('.summary-provider-option input[type="radio"]').forEach(radio => {
+    radio.addEventListener('change', function() {
+        // Update border styling
+        document.querySelectorAll('.summary-provider-option').forEach(label => {
+            label.classList.remove('border-blue-500', 'ring-2', 'ring-blue-500');
+        });
+        if (this.checked) {
+            this.closest('.summary-provider-option').classList.add('border-blue-500', 'ring-2', 'ring-blue-500');
+        }
+    });
+});
+
+// Initialize provider selection UI
+const checkedProvider = document.querySelector('.summary-provider-option input[type="radio"]:checked');
+if (checkedProvider) {
+    checkedProvider.dispatchEvent(new Event('change'));
 }
 </script>
 {% endblock %}
