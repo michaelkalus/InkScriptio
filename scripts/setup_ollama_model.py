@@ -3,11 +3,17 @@
 Setup Ollama model with 120k context window for Inkscriptio.
 
 Usage:
-    python scripts/setup_ollama_model.py
+    python scripts/setup_ollama_model.py [base_model]
+
+Examples:
+    python scripts/setup_ollama_model.py              # Lists available models
+    python scripts/setup_ollama_model.py gemma3:12B   # Creates gemma3-12B-120k
+    python scripts/setup_ollama_model.py llama3.2     # Creates llama3.2-120k (will pull if needed)
 """
 
 import sys
 import os
+import subprocess
 import django
 
 # Django setup
@@ -19,50 +25,92 @@ django.setup()
 from core.ollama_utils import create_ollama_model_with_context, check_ollama_available
 
 
+def get_installed_models():
+    """Get list of installed Ollama models."""
+    result = subprocess.run(["ollama", "list"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return []
+
+    models = []
+    for line in result.stdout.strip().split('\n')[1:]:  # Skip header
+        if line.strip():
+            parts = line.split()
+            if parts:
+                models.append(parts[0])
+    return models
+
+
 def main():
-    print("🚀 Setting up Ollama model for Inkscriptio...")
+    print("Ollama Model Setup for Inkscriptio")
     print()
 
     # 1. Check Ollama is running
-    print("1️⃣  Checking if Ollama server is running...")
+    print("1. Checking Ollama server...")
     if not check_ollama_available("http://localhost:11434/v1"):
-        print("❌ Ollama server is not running!")
+        print("   ERROR: Ollama server is not running!")
         print()
         print("   Start it with: ollama serve")
         print()
         return 1
 
-    print("✅ Ollama server is running")
+    print("   OK - Ollama server is running")
     print()
 
-    # 2. Pull base model if needed
-    print("2️⃣  Ensuring llama3.2 is installed...")
-    import subprocess
-    result = subprocess.run(["ollama", "pull", "llama3.2"], capture_output=True, text=True)
-    if result.returncode != 0:
-        print(f"❌ Failed to pull llama3.2: {result.stderr}")
-        return 1
-
-    print("✅ Base model llama3.2 is ready")
+    # 2. Get installed models
+    installed = get_installed_models()
+    print(f"2. Installed models: {', '.join(installed) if installed else 'none'}")
     print()
 
-    # 3. Create 120k context version
-    print("3️⃣  Creating llama3.2-120k with extended context window...")
+    # 3. Determine base model
+    if len(sys.argv) > 1:
+        base_model = sys.argv[1]
+    else:
+        # No argument - show usage and suggest models
+        print("Usage: python scripts/setup_ollama_model.py <base_model>")
+        print()
+        if installed:
+            print("Suggested (already installed):")
+            for m in installed:
+                if not m.endswith('-120k'):
+                    print(f"  python scripts/setup_ollama_model.py {m}")
+        else:
+            print("No models installed. Example:")
+            print("  python scripts/setup_ollama_model.py llama3.2")
+            print("  (will download ~4GB)")
+        print()
+        return 0
+
+    # 4. Check if model exists, pull if needed
+    print(f"3. Checking base model: {base_model}")
+    if base_model not in installed:
+        print(f"   Model not installed. Pulling {base_model}...")
+        print("   (This may take a while for large models)")
+        result = subprocess.run(["ollama", "pull", base_model])
+        if result.returncode != 0:
+            print(f"   ERROR: Failed to pull {base_model}")
+            return 1
+        print(f"   OK - Downloaded {base_model}")
+    else:
+        print(f"   OK - {base_model} already installed")
+    print()
+
+    # 5. Create 120k context version
+    output_name = f"{base_model.replace(':', '-')}-120k"
+    print(f"4. Creating {output_name} with 120k context window...")
     try:
-        model_name = create_ollama_model_with_context("llama3.2", 120000)
-        print(f"✅ Created model: {model_name}")
+        model_name = create_ollama_model_with_context(base_model, 120000)
+        print(f"   OK - Created model: {model_name}")
     except Exception as e:
-        print(f"❌ Failed to create model: {e}")
+        print(f"   ERROR: Failed to create model: {e}")
         return 1
 
-    # 4. Done
+    # 6. Done
     print()
-    print("✨ Setup complete!")
+    print("Setup complete!")
     print()
     print("Next steps:")
-    print("1. Update your .env file (or leave defaults):")
-    print("   OLLAMA_BASE_URL=http://localhost:11434/v1")
-    print("   OLLAMA_MODEL=llama3.2-120k")
+    print(f"1. Update SiteSettings in Django Admin:")
+    print(f"   ollama_model = {model_name}")
     print()
     print("2. Start the summary worker:")
     print("   celery -A inkscriptio worker -Q summary_queue --concurrency=1")
