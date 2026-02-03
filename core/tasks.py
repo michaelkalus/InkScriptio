@@ -873,3 +873,113 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
     finally:
         shutil.rmtree(chunk_dir, ignore_errors=True)
 
+
+@shared_task(bind=True, max_retries=0)
+def generate_summary_task(self, transcription_id, template_id, provider="ollama"):
+    """
+    Vygeneruje sumarizaci přepisu pomocí AI modelu.
+
+    Args:
+        transcription_id: UUID transcription (string)
+        template_id: UUID summary template (string)
+        provider: "ollama" | "openai" | "anthropic"
+
+    Returns:
+        dict: {"success": True, "result_id": uuid}
+
+    Raises:
+        Exception: Pokud generování selže
+    """
+    from django.utils import timezone
+    from core.models import Transcription, SiteSettings, SummaryTemplate, AIToolResult
+    from core.ollama_utils import generate_summary_with_ollama
+
+    logger.info(
+        f"Starting summary generation: transcription={transcription_id}, "
+        f"template={template_id}, provider={provider}"
+    )
+
+    try:
+        # 1. Load objects
+        transcription = Transcription.objects.get(id=transcription_id)
+        template = SummaryTemplate.objects.get(id=template_id)
+        site_settings = SiteSettings.get()
+
+        # Validate transcription is completed
+        if transcription.status != Transcription.Status.COMPLETED:
+            raise ValueError(
+                f"Transcription must be completed (current status: {transcription.status})"
+            )
+
+        # Validate transcription has text
+        if not transcription.text:
+            raise ValueError("Transcription has no text content")
+
+        # 2. Create AIToolResult in processing state
+        result = AIToolResult.objects.create(
+            transcription=transcription,
+            tool_type=AIToolResult.ToolType.SUMMARY,
+            template=template,
+            llm_provider=provider,
+            result={"status": "processing"}
+        )
+
+        logger.info(f"Created AIToolResult {result.id} for summary generation")
+
+        # 3. Generate summary based on provider
+        if provider == "ollama":
+            summary_data = generate_summary_with_ollama(
+                text=transcription.text,
+                template_prompt=template.prompt,
+                model_name=site_settings.ollama_model,
+                base_url=site_settings.ollama_base_url
+            )
+            result.model_name = summary_data["model"]
+            result.tokens_used = summary_data["tokens"]
+            result.generation_time_seconds = summary_data["generation_time"]
+            result.result = {
+                "status": "completed",
+                "text": summary_data["text"]
+            }
+
+        elif provider == "openai":
+            # TODO: Implementovat v budoucnu
+            raise NotImplementedError("OpenAI provider not yet implemented")
+
+        elif provider == "anthropic":
+            # TODO: Implementovat v budoucnu
+            raise NotImplementedError("Anthropic provider not yet implemented")
+
+        else:
+            raise ValueError(f"Unknown provider: {provider}")
+
+        # 4. Save result
+        result.save()
+
+        logger.info(
+            f"Summary generated successfully: {result.id} "
+            f"({result.tokens_used} tokens, {result.generation_time_seconds:.1f}s)"
+        )
+
+        return {
+            "success": True,
+            "result_id": str(result.id),
+            "tokens": result.tokens_used,
+            "generation_time": result.generation_time_seconds
+        }
+
+    except Exception as e:
+        logger.error(f"Failed to generate summary: {e}", exc_info=True)
+
+        # Mark result as failed if it exists
+        if 'result' in locals():
+            result.result = {
+                "status": "failed",
+                "error": str(e)
+            }
+            result.save()
+            logger.info(f"Marked AIToolResult {result.id} as failed")
+
+        # Re-raise to mark Celery task as failed
+        raise
+
