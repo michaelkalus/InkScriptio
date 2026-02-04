@@ -135,7 +135,12 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url):
     start_time = time.time()
 
     # OpenAI-compatible chat completions endpoint
-    url = f"{base_url}/chat/completions"
+    # base_url is typically http://localhost:11434, endpoint is /v1/chat/completions
+    base = base_url.rstrip('/')
+    if base.endswith('/v1'):
+        url = f"{base}/chat/completions"
+    else:
+        url = f"{base}/v1/chat/completions"
 
     payload = {
         "model": model_name,

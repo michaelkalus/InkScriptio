@@ -971,7 +971,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
     except Exception as e:
         logger.error(f"Failed to generate summary: {e}", exc_info=True)
 
-        # Mark result as failed if it exists
+        # Mark result as failed - frontend will show error and auto-delete
         if 'result' in locals():
             result.result = {
                 "status": "failed",
