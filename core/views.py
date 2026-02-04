@@ -16,6 +16,7 @@ from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult
 from .tasks import generate_summary_task
+from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
 from accounts.models import AuditEvent
@@ -1012,6 +1013,15 @@ def generate_summary(request, pk):
             "Cloud providers are disabled in secure mode"
         )
 
+    # Check provider availability before queuing task
+    if provider == 'ollama':
+        site_settings = SiteSettings.get()
+        if not check_ollama_available(site_settings.ollama_base_url):
+            return JsonResponse({
+                "error": "Ollama server is not running. Start it with: ollama serve",
+                "error_code": "ollama_unavailable"
+            }, status=503)
+
     # Launch Celery task
     task = generate_summary_task.delay(
         transcription_id=str(transcription.id),
@@ -1053,7 +1063,7 @@ def get_summaries(request, pk):
 
     data = []
     for summary in summaries:
-        data.append({
+        summary_data = {
             'id': str(summary.id),
             'template_name': summary.template.name if summary.template else 'Unknown',
             'provider': summary.llm_provider,
@@ -1063,7 +1073,11 @@ def get_summaries(request, pk):
             'created_at': summary.created_at.isoformat(),
             'text': summary.result.get('text', ''),
             'status': summary.result.get('status', 'unknown')
-        })
+        }
+        # Include error message if failed
+        if summary.result.get('status') == 'failed':
+            summary_data['error'] = summary.result.get('error', 'Unknown error')
+        data.append(summary_data)
 
     return JsonResponse({'summaries': data})
 
@@ -1088,3 +1102,107 @@ def delete_summary(request, pk, summary_id):
     summary.delete()
 
     return JsonResponse({"success": True})
+
+
+# =============================================
+# Export Views
+# =============================================
+
+@login_required
+def export_transcription(request, pk, format):
+    """Export transcription in TXT, PDF, or DOCX format."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+
+    # Validate format
+    if format not in ('txt', 'pdf', 'docx'):
+        raise Http404("Invalid format")
+
+    # Import export utils
+    from .export_utils import (
+        generate_transcription_txt, generate_transcription_pdf,
+        generate_transcription_docx, sanitize_filename
+    )
+
+    # Generate filename
+    base_name = sanitize_filename(transcription.display_filename)
+
+    # Generate content based on format
+    if format == 'txt':
+        content = generate_transcription_txt(transcription)
+        response = HttpResponse(content, content_type='text/plain; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
+    elif format == 'pdf':
+        content = generate_transcription_pdf(transcription)
+        response = HttpResponse(content.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
+    else:  # docx
+        content = generate_transcription_docx(transcription)
+        response = HttpResponse(
+            content.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        )
+        response['Content-Disposition'] = f'attachment; filename="{base_name}.docx"'
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.EXPORT_TRANSCRIPTION,
+        request=request,
+        details={'transcription_id': str(pk), 'format': format}
+    )
+
+    return response
+
+
+@login_required
+def export_summary(request, pk, summary_id, format):
+    """Export summary in TXT, PDF, or DOCX format."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    summary = get_object_or_404(
+        AIToolResult,
+        pk=summary_id,
+        transcription=transcription,
+        tool_type=AIToolResult.ToolType.SUMMARY
+    )
+
+    # Validate format
+    if format not in ('txt', 'pdf', 'docx'):
+        raise Http404("Invalid format")
+
+    # Import export utils
+    from .export_utils import (
+        generate_summary_txt, generate_summary_pdf,
+        generate_summary_docx, sanitize_filename
+    )
+
+    # Generate filename
+    base_name = sanitize_filename(transcription.display_filename)
+
+    # Generate content based on format
+    if format == 'txt':
+        content = generate_summary_txt(summary, transcription)
+        response = HttpResponse(content, content_type='text/plain; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.txt"'
+    elif format == 'pdf':
+        content = generate_summary_pdf(summary, transcription)
+        response = HttpResponse(content.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.pdf"'
+    else:  # docx
+        content = generate_summary_docx(summary, transcription)
+        response = HttpResponse(
+            content.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        )
+        response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.docx"'
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.EXPORT_SUMMARY,
+        request=request,
+        details={
+            'transcription_id': str(pk),
+            'summary_id': str(summary_id),
+            'format': format
+        }
+    )
+
+    return response

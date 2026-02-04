@@ -22,6 +22,8 @@ class AuditEvent(models.Model):
         CREATE_TEMPLATE = 'create_template', 'Template Created'
         EDIT_TEMPLATE = 'edit_template', 'Template Edited'
         DELETE_TEMPLATE = 'delete_template', 'Template Deleted'
+        EXPORT_SUMMARY = 'export_summary', 'Summary Exported'
+        EXPORT_TRANSCRIPTION = 'export_transcription', 'Transcription Exported'
 
     user = models.ForeignKey(
         User,

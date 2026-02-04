@@ -21,6 +21,9 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/generate-summary/', views.generate_summary, name='generate_summary'),
     path('transcriptions/<uuid:pk>/summaries/', views.get_summaries, name='get_summaries'),
     path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/', views.delete_summary, name='delete_summary'),
+    # Export endpoints
+    path('transcriptions/<uuid:pk>/export/<str:format>/', views.export_transcription, name='export_transcription'),
+    path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/export/<str:format>/', views.export_summary, name='export_summary'),
     path('settings/', views.user_settings, name='user_settings'),
     # Files management
     path('files/', views.files_list, name='files_list'),
