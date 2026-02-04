@@ -4,6 +4,7 @@ Export utilities for generating transcription and summary documents.
 This module provides functions to export transcriptions and AI summaries
 in various formats: TXT, PDF, and DOCX.
 """
+import os
 import re
 from io import BytesIO
 from typing import TYPE_CHECKING
@@ -11,12 +12,68 @@ from typing import TYPE_CHECKING
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas as pdf_canvas
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from docx import Document
 from docx.shared import Pt, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 if TYPE_CHECKING:
     from core.models import Transcription, AIToolResult
+
+
+# =============================================================================
+# Font Registration for PDF (Unicode/Czech support)
+# =============================================================================
+
+def _get_pdf_fonts():
+    """
+    Get font names for PDF generation.
+
+    Tries to register a Unicode font for Czech diacritics support.
+    Falls back to Helvetica if no suitable font found.
+
+    Returns:
+        tuple: (font_normal, font_bold)
+    """
+    # Font paths to try (in order of preference)
+    font_paths = [
+        # Linux (DejaVu Sans - best Unicode support)
+        ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+         '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'),
+        # macOS
+        ('/System/Library/Fonts/Supplemental/Arial Unicode.ttf', None),
+        ('/Library/Fonts/Arial Unicode.ttf', None),
+        # Windows
+        ('C:/Windows/Fonts/arial.ttf', 'C:/Windows/Fonts/arialbd.ttf'),
+    ]
+
+    for regular_path, bold_path in font_paths:
+        if os.path.exists(regular_path):
+            try:
+                # Check if already registered
+                try:
+                    pdfmetrics.getFont('UnicodeFont')
+                except KeyError:
+                    pdfmetrics.registerFont(TTFont('UnicodeFont', regular_path))
+
+                font_normal = 'UnicodeFont'
+
+                if bold_path and os.path.exists(bold_path):
+                    try:
+                        pdfmetrics.getFont('UnicodeFontBold')
+                    except KeyError:
+                        pdfmetrics.registerFont(TTFont('UnicodeFontBold', bold_path))
+                    font_bold = 'UnicodeFontBold'
+                else:
+                    font_bold = 'UnicodeFont'  # Use regular as fallback
+
+                return font_normal, font_bold
+            except Exception:
+                continue  # Try next font
+
+    # No Unicode font found, use Helvetica (limited character support)
+    return 'Helvetica', 'Helvetica-Bold'
 
 
 # =============================================================================
@@ -278,9 +335,8 @@ def generate_transcription_pdf(transcription: 'Transcription') -> BytesIO:
     margin_bottom = 25 * mm
     text_width = width - margin_left - margin_right
 
-    # Font settings
-    font_title = "Helvetica-Bold"
-    font_normal = "Helvetica"
+    # Font settings (use Unicode font if available for Czech diacritics)
+    font_normal, font_title = _get_pdf_fonts()
     font_size_title = 14
     font_size_normal = 10
     font_size_small = 9
@@ -423,9 +479,8 @@ def generate_summary_pdf(summary: 'AIToolResult', transcription: 'Transcription'
     margin_bottom = 25 * mm
     text_width = width - margin_left - margin_right
 
-    # Font settings
-    font_title = "Helvetica-Bold"
-    font_normal = "Helvetica"
+    # Font settings (use Unicode font if available for Czech diacritics)
+    font_normal, font_title = _get_pdf_fonts()
     font_size_title = 14
     font_size_subtitle = 12
     font_size_normal = 10
