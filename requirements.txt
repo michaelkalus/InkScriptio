@@ -62,3 +62,4 @@ torch
 torchaudio
 reportlab
 python-docx
+django-unfold

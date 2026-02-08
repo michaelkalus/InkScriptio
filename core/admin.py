@@ -1,11 +1,13 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from unfold.admin import ModelAdmin as UnfoldModelAdmin
+from unfold.admin import StackedInline as UnfoldStackedInline
 from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate
 
 
 @admin.register(MediaFile)
-class MediaFileAdmin(admin.ModelAdmin):
+class MediaFileAdmin(UnfoldModelAdmin):
     list_display = ['original_filename', 'owner', 'mime_type', 'file_size', 'created_at']
     list_filter = ['mime_type', 'created_at']
     search_fields = ['original_filename', 'owner__username']
@@ -13,7 +15,7 @@ class MediaFileAdmin(admin.ModelAdmin):
 
 
 @admin.register(Transcription)
-class TranscriptionAdmin(admin.ModelAdmin):
+class TranscriptionAdmin(UnfoldModelAdmin):
     list_display = ['media_file', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     search_fields = ['media_file__original_filename', 'text']
@@ -21,7 +23,7 @@ class TranscriptionAdmin(admin.ModelAdmin):
 
 
 @admin.register(AIToolResult)
-class AIToolResultAdmin(admin.ModelAdmin):
+class AIToolResultAdmin(UnfoldModelAdmin):
     list_display = ['transcription', 'tool_type', 'template', 'llm_provider', 'model_name', 'created_at']
     list_filter = ['tool_type', 'llm_provider', 'created_at']
     readonly_fields = ['id', 'created_at']
@@ -44,7 +46,7 @@ class AIToolResultAdmin(admin.ModelAdmin):
 
 
 @admin.register(SummaryTemplate)
-class SummaryTemplateAdmin(admin.ModelAdmin):
+class SummaryTemplateAdmin(UnfoldModelAdmin):
     list_display = ['name', 'is_global', 'owner', 'created_at']
     list_filter = ['is_global', 'created_at']
     search_fields = ['name', 'prompt']
@@ -80,7 +82,7 @@ class SummaryTemplateAdmin(admin.ModelAdmin):
 
 
 @admin.register(SiteSettings)
-class SiteSettingsAdmin(admin.ModelAdmin):
+class SiteSettingsAdmin(UnfoldModelAdmin):
     """Admin for organization-wide settings (singleton)."""
 
     fieldsets = (
@@ -127,7 +129,7 @@ class SiteSettingsAdmin(admin.ModelAdmin):
         return False
 
 
-class UserProfileInline(admin.StackedInline):
+class UserProfileInline(UnfoldStackedInline):
     """Inline UserProfile on User admin page."""
     model = UserProfile
     can_delete = False
@@ -160,7 +162,7 @@ class UserProfileInline(admin.StackedInline):
     )
 
 
-class UserAdmin(BaseUserAdmin):
+class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     """Extended User admin with UserProfile inline."""
     inlines = [UserProfileInline]
 

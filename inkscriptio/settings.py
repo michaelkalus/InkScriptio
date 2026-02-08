@@ -26,6 +26,7 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Application definition
 INSTALLED_APPS = [
+    'unfold',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -107,6 +108,41 @@ MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Django Unfold admin theme
+from django.templatetags.static import static
+
+UNFOLD = {
+    "SITE_TITLE": "Inkscriptio",
+    "SITE_HEADER": "Inkscriptio",
+    "SITE_LOGO": {
+        "light": lambda request: static("inkscriptio_logo_navbar.png"),
+        "dark": lambda request: static("inkscriptio_logo_navbar.png"),
+    },
+    "SITE_FAVICONS": [
+        {
+            "rel": "icon",
+            "sizes": "32x32",
+            "type": "image/png",
+            "href": lambda request: static("favicon.png"),
+        },
+    ],
+    "COLORS": {
+        "primary": {
+            "50": "oklch(0.970 0.014 254.604)",
+            "100": "oklch(0.932 0.032 254.940)",
+            "200": "oklch(0.882 0.059 254.128)",
+            "300": "oklch(0.809 0.105 251.813)",
+            "400": "oklch(0.720 0.148 254.328)",
+            "500": "oklch(0.623 0.209 259.532)",
+            "600": "oklch(0.546 0.236 264.052)",
+            "700": "oklch(0.488 0.217 264.376)",
+            "800": "oklch(0.424 0.183 265.638)",
+            "900": "oklch(0.379 0.153 265.522)",
+            "950": "oklch(0.282 0.105 267.935)",
+        },
+    },
+}
 
 # Login URLs
 LOGIN_URL = 'accounts:login'
