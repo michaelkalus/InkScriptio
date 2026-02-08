@@ -135,18 +135,38 @@ def test_redis_celery():
         results.append(f'Redis: {e}')
         return {'ok': False, 'message': '. '.join(results)}
 
-    # Test Celery workers
+    # Test Celery workers and queues
     try:
         from inkscriptio.celery import app
-        inspect = app.control.inspect(timeout=3)
-        active = inspect.active()
-        if active:
-            worker_count = len(active)
-            task_count = sum(len(tasks) for tasks in active.values())
-            worker_names = ', '.join(active.keys())
-            results.append(f'Celery: {worker_count} worker(s) active ({worker_names}), {task_count} running task(s)')
-        else:
+        insp = app.control.inspect(timeout=3)
+        active = insp.active()
+        if not active:
             results.append('Celery: no workers responding')
+            return {'ok': False, 'message': '. '.join(results)}
+
+        # Get queues per worker
+        active_queues = insp.active_queues() or {}
+
+        worker_details = []
+        for worker_name, tasks in active.items():
+            short_name = worker_name.split('@')[0] if '@' in worker_name else worker_name
+            queues = active_queues.get(worker_name, [])
+            queue_names = [q.get('name', '?') for q in queues]
+            queue_str = ', '.join(queue_names) if queue_names else 'unknown'
+            running = len(tasks)
+            worker_details.append(f'{short_name} [{queue_str}] ({running} task(s))')
+
+        results.append(f'Celery: {len(active)} worker(s) — ' + ' | '.join(worker_details))
+
+        # Check expected queues
+        expected = {'celery', 'local_queue'}
+        served = set()
+        for queues in active_queues.values():
+            for q in queues:
+                served.add(q.get('name', ''))
+        missing = expected - served
+        if missing:
+            results.append(f'Missing queues: {", ".join(sorted(missing))}')
             return {'ok': False, 'message': '. '.join(results)}
     except Exception as e:
         results.append(f'Celery: {e}')
