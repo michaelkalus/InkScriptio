@@ -43,6 +43,7 @@ class Transcription(models.Model):
         LARGE = 'large-v3', 'Whisper Large v3 (Local)'
         TURBO = 'turbo', 'Whisper Large v3 Turbo (Local - Recommended)'
         WHISPERX = 'whisperx-large-v3', 'WhisperX Large v3 (Local + Alignment)'
+        QWEN3_ASR = 'qwen3-asr-1.7b', 'Qwen3-ASR 1.7B (Local + Diarization)'
         PARAKEET = 'nvidia-parakeet', 'NVIDIA Parakeet (Local - Coming Soon)'
         
         # Cloud Models
@@ -251,6 +252,7 @@ class Transcription(models.Model):
             self.WhisperModel.LARGE: 1.5,
             self.WhisperModel.TURBO: 1.2,
             self.WhisperModel.WHISPERX: 2.5, # WhisperX is slower due to alignment pass
+            self.WhisperModel.QWEN3_ASR: 0.3, # includes model loading + diarization overhead
             self.WhisperModel.PARAKEET: 0.5,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,

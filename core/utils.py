@@ -371,6 +371,16 @@ def is_whisper_model_available(model_size: str) -> bool:
 
     config = get_whisper_config()
 
+    # Qwen3-ASR: check its own model directory
+    if model_size == 'qwen3-asr-1.7b':
+        if not config['local_files_only']:
+            return True
+        qwen3_dir = getattr(settings, 'QWEN3_MODELS_DIR', None)
+        if qwen3_dir:
+            local_path = os.path.join(qwen3_dir, "Qwen3-ASR-1.7B")
+            return os.path.isdir(local_path)
+        return False
+
     # If not in offline mode, models will be downloaded as needed
     if not config['local_files_only']:
         return True

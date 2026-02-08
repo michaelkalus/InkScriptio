@@ -274,23 +274,18 @@
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
-    // Model Definitions
+    // Model Definitions (loaded from SiteSettings)
     const models = {
         'local_secure': [
-            { value: 'tiny', label: 'Whisper Tiny (Fastest)' },
-            { value: 'base', label: 'Whisper Base (Fast)' },
-            { value: 'small', label: 'Whisper Small (Balanced)' },
-            { value: 'medium', label: 'Whisper Medium (Good Accuracy)' },
-            { value: 'turbo', label: 'Whisper Turbo (Best Speed/Quality)' },
-            { value: 'large-v3', label: 'Whisper Large v3 (Best Accuracy)' },
-            { value: 'whisperx-large-v3', label: 'WhisperX Large v3 (Best Alignment)' },
-            { value: 'nvidia-parakeet', label: 'NVIDIA Parakeet (Upcoming)' }
+            {% for value, label in site_settings.get_local_model_choices %}{ value: '{{ value }}', label: '{{ label }}' }{% if not forloop.last %},
+            {% endif %}{% endfor %}
         ],
         'cloud_fast': [
-            { value: 'google-stt', label: 'Google Cloud Speech-to-Text' },
-            { value: 'openai-whisper', label: 'OpenAI Whisper v3 (Upcoming)' }
+            {% for value, label in site_settings.get_cloud_model_choices %}{ value: '{{ value }}', label: '{{ label }}' }{% if not forloop.last %},
+            {% endif %}{% endfor %}
         ]
     };
+    const defaultModel = '{{ user_profile.effective_default_model|default:"base" }}';
 
     function updateStrategy(strategy) {
         const localCard = document.getElementById('option-local');
@@ -343,9 +338,8 @@
                     const option = document.createElement('option');
                     option.value = model.value;
                     option.innerText = model.label;
-                    // Select defaults
-                    if (strategy === 'local_secure' && model.value === 'base') option.selected = true;
-                    if (strategy === 'cloud_fast' && model.value === 'google-stt') option.selected = true;
+                    // Select user's default model
+                    if (model.value === defaultModel) option.selected = true;
                     select.appendChild(option);
                 });
             }

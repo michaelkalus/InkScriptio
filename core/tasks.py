@@ -20,6 +20,7 @@ WHISPER_MODELS_DIR = getattr(settings, 'WHISPER_MODELS_DIR', None)
 WHISPER_LOCAL_FILES_ONLY = getattr(settings, 'WHISPER_LOCAL_FILES_ONLY', False)
 WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
 PYANNOTE_MODELS_DIR = getattr(settings, 'PYANNOTE_MODELS_DIR', None)
+QWEN3_MODELS_DIR = getattr(settings, 'QWEN3_MODELS_DIR', None)
 
 # Model cache - load once per worker
 _model_cache = {}
@@ -31,9 +32,9 @@ def get_whisper_model(model_size: str):
 
     # Safety check: ensure we are not trying to load a cloud model as a local one
     supported_local_models = [
-        'tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en', 
+        'tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en',
         'medium', 'medium.en', 'large-v1', 'large-v2', 'large-v3', 'large', 'turbo',
-        'whisperx-large-v3'
+        'whisperx-large-v3', 'qwen3-asr-1.7b',
     ]
     if model_size not in supported_local_models:
         raise ValueError(f"Model '{model_size}' is not a valid local Whisper model size.")
@@ -83,6 +84,36 @@ def _merge_speaker_segments(segments: list) -> list:
         merged.append(current)
 
     return merged
+
+
+def assign_speakers_to_segments(segments: list, diarize_df) -> list:
+    """
+    Assign speakers to segments based on maximum time overlap (segment-level).
+    Used by Qwen3-ASR which does not have word-level timestamps for Czech.
+    """
+    import pandas as pd
+
+    if diarize_df is None or len(diarize_df) == 0:
+        return segments
+
+    for seg in segments:
+        seg_start = seg["start"]
+        seg_end = seg["end"]
+        best_speaker = None
+        best_overlap = 0
+
+        for _, row in diarize_df.iterrows():
+            overlap_start = max(seg_start, row["start"])
+            overlap_end = min(seg_end, row["end"])
+            overlap = max(0, overlap_end - overlap_start)
+
+            if overlap > best_overlap:
+                best_overlap = overlap
+                best_speaker = row["speaker"]
+
+        seg["speaker"] = best_speaker
+
+    return segments
 
 
 def _patch_torch_load_for_pyannote():
@@ -240,6 +271,167 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
     return full_text, segments_list
 
 
+def transcribe_qwen3(audio_path: str, language: str):
+    """
+    Transcribe using Qwen3-ASR 1.7B with pyannote diarization.
+    Segment-level timestamps and speaker assignment.
+    """
+    try:
+        import torch
+        import gc
+        from qwen_asr import Qwen3ASRModel
+    except ImportError:
+        raise Exception("qwen-asr not found. Run: pip install qwen-asr")
+
+    device = WHISPER_DEVICE
+
+    # Language mapping for Qwen3-ASR
+    lang_map = {"cs": "Czech", "en": "English"}
+    qwen_language = lang_map.get(language, language)
+
+    # Configure pyannote cache
+    if PYANNOTE_MODELS_DIR:
+        os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
+        os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
+        os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
+
+    # 1. Transcribe with Qwen3-ASR
+    model_path = "Qwen/Qwen3-ASR-1.7B"
+    if QWEN3_MODELS_DIR:
+        os.makedirs(QWEN3_MODELS_DIR, exist_ok=True)
+        local_model_path = os.path.join(QWEN3_MODELS_DIR, "Qwen3-ASR-1.7B")
+        if os.path.isdir(local_model_path):
+            model_path = local_model_path
+
+    logger.info(f"Qwen3-ASR: Loading model from {model_path}...")
+    model = Qwen3ASRModel.from_pretrained(
+        model_path,
+        dtype=torch.bfloat16,
+        device_map=f"cuda:0" if device == "cuda" else "cpu",
+    )
+
+    logger.info("Qwen3-ASR: Transcribing...")
+    results = model.transcribe(
+        audio=audio_path,
+        language=qwen_language,
+    )
+
+    # Extract segments from Qwen3 results
+    segments_list = []
+    if results:
+        result = results[0]
+        # Qwen3-ASR returns text; segment boundaries come from the model output
+        if hasattr(result, 'segments') and result.segments:
+            for seg in result.segments:
+                segments_list.append({
+                    "start": round(seg.start_time, 2),
+                    "end": round(seg.end_time, 2),
+                    "text": seg.text.strip(),
+                    "speaker": None,
+                })
+        else:
+            # Fallback: single segment with full text
+            segments_list.append({
+                "start": 0.0,
+                "end": 0.0,
+                "text": result.text.strip(),
+                "speaker": None,
+            })
+
+    # Cleanup model VRAM
+    del model
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+
+    logger.info(f"Qwen3-ASR: Transcription complete, {len(segments_list)} segments")
+
+    # 2. Diarization with pyannote (reuse shared function)
+    if WHISPERX_HF_TOKEN:
+        logger.info("Qwen3-ASR: Starting diarization...")
+        diarize_df = run_diarization_only(audio_path)
+
+        if len(diarize_df) > 0:
+            segments_list = assign_speakers_to_segments(segments_list, diarize_df)
+            logger.info("Qwen3-ASR: Diarization completed successfully")
+        else:
+            logger.warning("Qwen3-ASR: No speakers detected by diarization")
+    else:
+        logger.warning("Qwen3-ASR: Skipping diarization (No HF Token in .env)")
+
+    # 3. Smart merging
+    unique_speakers = set(s["speaker"] for s in segments_list if s["speaker"])
+    if len(unique_speakers) > 1:
+        logger.info(f"Qwen3-ASR: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
+        segments_list = _merge_speaker_segments(segments_list)
+    elif len(unique_speakers) == 1:
+        logger.info("Qwen3-ASR: Single speaker detected, keeping original segmentation")
+
+    full_text = " ".join([s["text"] for s in segments_list])
+
+    if device == "cuda":
+        import torch
+        torch.cuda.empty_cache()
+
+    return full_text, segments_list
+
+
+def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
+    """
+    Transcribe a single audio chunk using Qwen3-ASR (without diarization).
+    Returns list of segment dicts with chunk-local timestamps.
+    """
+    try:
+        import torch
+        import gc
+        from qwen_asr import Qwen3ASRModel
+    except ImportError:
+        raise Exception("qwen-asr not found. Run: pip install qwen-asr")
+
+    device = WHISPER_DEVICE
+    lang_map = {"cs": "Czech", "en": "English"}
+    qwen_language = lang_map.get(language, language)
+
+    model_path = "Qwen/Qwen3-ASR-1.7B"
+    if QWEN3_MODELS_DIR:
+        local_model_path = os.path.join(QWEN3_MODELS_DIR, "Qwen3-ASR-1.7B")
+        if os.path.isdir(local_model_path):
+            model_path = local_model_path
+
+    model = Qwen3ASRModel.from_pretrained(
+        model_path,
+        dtype=torch.bfloat16,
+        device_map=f"cuda:0" if device == "cuda" else "cpu",
+    )
+
+    results = model.transcribe(audio=chunk_path, language=qwen_language)
+
+    del model
+    gc.collect()
+
+    segments = []
+    if results:
+        result = results[0]
+        if hasattr(result, 'segments') and result.segments:
+            for seg in result.segments:
+                segments.append({
+                    "start": round(seg.start_time, 2),
+                    "end": round(seg.end_time, 2),
+                    "text": seg.text.strip(),
+                })
+        elif result.text.strip():
+            segments.append({
+                "start": 0.0,
+                "end": 0.0,
+                "text": result.text.strip(),
+            })
+
+    if device == "cuda":
+        torch.cuda.empty_cache()
+
+    return segments
+
+
 def run_diarization_only(audio_path: str):
     """
     Run pyannote diarization on full audio file without transcription.
@@ -256,7 +448,7 @@ def run_diarization_only(audio_path: str):
     with _patch_torch_load_for_pyannote():
         try:
             import torch
-            import whisperx
+            import torchaudio
             from pyannote.audio import Pipeline
 
             # Configure HuggingFace cache for pyannote models
@@ -275,10 +467,14 @@ def run_diarization_only(audio_path: str):
             if device == "cuda":
                 diarize_pipeline.to(torch.device("cuda"))
 
-            # Load audio
-            audio = whisperx.load_audio(audio_path)
-            audio_tensor = torch.from_numpy(audio).unsqueeze(0)
-            audio_input = {"waveform": audio_tensor, "sample_rate": 16000}
+            # Load audio using torchaudio (no whisperx dependency)
+            waveform, sample_rate = torchaudio.load(audio_path)
+            # Resample to 16kHz mono if needed
+            if sample_rate != 16000:
+                waveform = torchaudio.functional.resample(waveform, sample_rate, 16000)
+            if waveform.shape[0] > 1:
+                waveform = waveform.mean(dim=0, keepdim=True)
+            audio_input = {"waveform": waveform, "sample_rate": 16000}
 
             logger.info("Running diarization on full audio...")
             diarization = diarize_pipeline(audio_input)
@@ -295,6 +491,12 @@ def run_diarization_only(audio_path: str):
                 speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
                 diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
                 logger.info(f"Diarization complete: {len(diarize_df)} segments, {len(speaker_mapping)} speakers")
+
+            del diarize_pipeline
+            import gc
+            gc.collect()
+            if device == "cuda":
+                torch.cuda.empty_cache()
 
             return diarize_df
 
@@ -514,6 +716,155 @@ def transcribe_whisperx_chunked(transcription, audio_path: str):
         shutil.rmtree(chunk_dir, ignore_errors=True)
 
 
+def process_qwen3_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
+                                    diarization_df, language: str, max_retries: int = 3) -> bool:
+    """Process a single chunk with Qwen3-ASR and retry logic."""
+    from core.utils import map_speakers_to_diarization
+    import time
+
+    chunk_path, chunk_start, chunk_end = chunk_info
+    backoff_delays = getattr(settings, 'CHUNK_RETRY_BACKOFF', [10, 30, 60])
+
+    for attempt in range(max_retries):
+        try:
+            transcription.update_step(f"Transcribing chunk {chunk_index + 1}/{transcription.total_chunks} (Qwen3)...")
+
+            segments = transcribe_qwen3_chunk(chunk_path, language)
+
+            # Use segment-level speaker assignment instead of word-level
+            segments_with_global_ts = []
+            for seg in segments:
+                segments_with_global_ts.append({
+                    'start': round(chunk_start + seg['start'], 2),
+                    'end': round(chunk_start + seg['end'], 2),
+                    'text': seg['text'],
+                    'speaker': None,
+                })
+
+            if diarization_df is not None and len(diarization_df) > 0:
+                segments_with_global_ts = assign_speakers_to_segments(segments_with_global_ts, diarization_df)
+
+            current_results = list(transcription.chunk_results)
+            current_results.append(segments_with_global_ts)
+            transcription.chunk_results = current_results
+            transcription.save(update_fields=['chunk_results'])
+
+            return True
+
+        except Exception as e:
+            logger.error(f"Qwen3 chunk {chunk_index} attempt {attempt + 1} failed: {e}")
+
+            if attempt < max_retries - 1:
+                delay = backoff_delays[min(attempt, len(backoff_delays) - 1)]
+                transcription.update_step(
+                    f"Chunk {chunk_index + 1} failed, retry {attempt + 2}/{max_retries} in {delay}s..."
+                )
+                time.sleep(delay)
+            else:
+                failed_info = {
+                    "index": chunk_index,
+                    "start": chunk_start,
+                    "end": chunk_end,
+                    "error": str(e),
+                    "retries": max_retries
+                }
+                current_failed = list(transcription.failed_chunks)
+                current_failed.append(failed_info)
+                transcription.failed_chunks = current_failed
+                transcription.save(update_fields=['failed_chunks'])
+                return False
+
+
+def transcribe_qwen3_chunked(transcription, audio_path: str):
+    """
+    Chunked Qwen3-ASR transcription with diarization-first approach.
+    Used for files > CHUNKING_THRESHOLD_MINUTES.
+    Returns: (full_text, segments_list)
+    """
+    import tempfile
+    import shutil
+    from django.conf import settings
+    from core.models import SiteSettings
+    from core.utils import split_audio, merge_chunk_results, get_audio_duration
+    import pandas as pd
+
+    threshold_minutes = getattr(settings, 'CHUNKING_THRESHOLD_MINUTES', 15)
+    max_retries = getattr(settings, 'CHUNK_MAX_RETRIES', 3)
+
+    duration = get_audio_duration(audio_path)
+    if duration <= threshold_minutes * 60:
+        return transcribe_qwen3(audio_path, transcription.language)
+
+    logger.info(f"Qwen3-ASR: Using chunked processing for {duration/60:.1f} minute file")
+
+    transcription.is_chunked = True
+    transcription.save(update_fields=['is_chunked'])
+
+    chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_qwen3_chunks_')
+
+    try:
+        # 1. Diarization on full audio
+        transcription.update_step("Analyzing speakers (this may take a few minutes)...")
+        diarization_df = run_diarization_only(audio_path)
+
+        if len(diarization_df) > 0:
+            transcription.diarization_result = diarization_df.to_dict('records')
+        else:
+            transcription.diarization_result = []
+        transcription.save(update_fields=['diarization_result'])
+
+        # 2. Split audio
+        site_settings = SiteSettings.get()
+        transcription.update_step("Splitting audio into chunks...")
+        chunks = split_audio(
+            audio_path,
+            site_settings.chunk_duration_minutes,
+            site_settings.chunk_overlap_seconds,
+            chunk_dir
+        )
+
+        transcription.total_chunks = len(chunks)
+        transcription.chunk_results = []
+        transcription.save(update_fields=['total_chunks', 'chunk_results'])
+
+        logger.info(f"Qwen3-ASR: Split into {len(chunks)} chunks")
+
+        # 3. Process each chunk
+        diarization_df_loaded = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
+
+        for i, chunk_info in enumerate(chunks):
+            transcription.refresh_from_db()
+            if transcription.status == 'cancelled':
+                logger.info(f"Transcription {transcription.id} cancelled. Stopping.")
+                raise RuntimeError("Transcription cancelled by user")
+
+            success = process_qwen3_chunk_with_retry(
+                transcription, chunk_info, i,
+                diarization_df_loaded, transcription.language,
+                max_retries=max_retries
+            )
+
+            transcription.completed_chunks = i + 1
+            transcription.save(update_fields=['completed_chunks'])
+
+            if not success:
+                logger.warning(f"Qwen3-ASR: Chunk {i} failed after {max_retries} retries")
+
+        # 4. Merge results
+        transcription.update_step("Merging chunk results...")
+        transcription.refresh_from_db()
+
+        full_text, merged_segments = merge_chunk_results(
+            transcription.chunk_results,
+            site_settings.chunk_overlap_seconds
+        )
+
+        return full_text, merged_segments
+
+    finally:
+        shutil.rmtree(chunk_dir, ignore_errors=True)
+
+
 def extract_audio_from_video(video_path: str, output_path: str) -> bool:
     """Extract audio from video file using FFmpeg."""
     cmd = [
@@ -715,8 +1066,10 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
             if model_choice == Transcription.WhisperModel.WHISPERX or model_choice == 'whisperx-large-v3':
                 transcription.update_step("Processing with WhisperX...")
-                # Use chunked processing for long files
                 full_text, segments_list = transcribe_whisperx_chunked(transcription, audio_path)
+            elif model_choice == Transcription.WhisperModel.QWEN3_ASR or model_choice == 'qwen3-asr-1.7b':
+                transcription.update_step("Processing with Qwen3-ASR...")
+                full_text, segments_list = transcribe_qwen3_chunked(transcription, audio_path)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)

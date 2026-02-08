@@ -161,6 +161,7 @@ def render_upload_error(request, error_message, form=None, whisper_status=None, 
     context = {
         'form': form,
         'whisper_status': whisper_status,
+        'site_settings': SiteSettings.get(),
     }
     context.update(extra_context)
     return render(request, 'core/upload.html', context)
@@ -332,9 +333,13 @@ def upload(request):
     else:
         form = UploadForm(user=request.user)
 
+    site_settings = SiteSettings.get()
+    user_profile = request.user.profile
     return render(request, 'core/upload.html', {
         'form': form,
         'whisper_status': whisper_status,
+        'site_settings': site_settings,
+        'user_profile': user_profile,
     })
 
 

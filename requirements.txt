@@ -57,6 +57,7 @@ wcwidth==0.5.0
 google-cloud-speech
 pydub
 whisperx
+qwen-asr
 torch
 torchaudio
 reportlab
