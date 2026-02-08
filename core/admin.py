@@ -2,7 +2,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
 from django.http import JsonResponse
-from django.urls import path
+from django.shortcuts import redirect
+from django.urls import path, reverse
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate
@@ -130,6 +131,13 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
     def has_delete_permission(self, request, obj=None):
         """Prevent deletion of settings."""
         return False
+
+    def changelist_view(self, request, extra_context=None):
+        """Redirect list view directly to the singleton change form."""
+        obj = SiteSettings.get()
+        return redirect(
+            reverse('admin:core_sitesettings_change', args=[obj.pk])
+        )
 
     def get_urls(self):
         custom_urls = [
