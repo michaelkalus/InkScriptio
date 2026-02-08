@@ -6,6 +6,7 @@
     strategy: '{{ user_profile.effective_default_strategy|default:"local_secure" }}',
     isSecureMode: {{ user_profile.is_secure_mode|yesno:'true,false' }}
 }"
+     x-cloak
      @open-transcription-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName"
      @keydown.escape.window="open = false">
 

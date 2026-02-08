@@ -19,58 +19,83 @@
 </div>
 
 <!-- Filters -->
-<div class="bg-white shadow rounded-lg p-4 mb-6">
-    <form method="get" class="flex flex-wrap gap-4 items-end">
-        <!-- Search -->
-        <div class="flex-1 min-w-[200px]">
-            <label for="search" class="block text-sm font-medium text-gray-700 mb-1">Search</label>
-            <input type="text" name="search" id="search" value="{{ search_query }}"
-                   placeholder="Search by filename..."
-                   class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+<form method="get" class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-5 sm:p-6">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <!-- Search -->
+            <div>
+                <label for="search" class="block text-sm font-medium leading-6 text-gray-900">Search</label>
+                <div class="mt-2">
+                    <input type="text"
+                           name="search"
+                           id="search"
+                           value="{{ search_query|default:'' }}"
+                           placeholder="Search by filename..."
+                           class="block w-full h-[38px] rounded-md border-0 pl-3 pr-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                </div>
+            </div>
+
+            <!-- Status filter -->
+            <div>
+                <label for="status" class="block text-sm font-medium leading-6 text-gray-900">Status</label>
+                <div class="mt-2">
+                    <select name="status"
+                            id="status"
+                            class="block w-full h-[38px] rounded-md border-0 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                        <option value="">All files</option>
+                        <option value="no_transcription" {% if status_filter == 'no_transcription' %}selected{% endif %}>No transcription</option>
+                        <option value="with_transcription" {% if status_filter == 'with_transcription' %}selected{% endif %}>With transcription</option>
+                        <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Has failed</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Type filter -->
+            <div>
+                <label for="type" class="block text-sm font-medium leading-6 text-gray-900">Type</label>
+                <div class="mt-2">
+                    <select name="type"
+                            id="type"
+                            class="block w-full h-[38px] rounded-md border-0 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                        <option value="">All types</option>
+                        <option value="audio" {% if type_filter == 'audio' %}selected{% endif %}>Audio</option>
+                        <option value="video" {% if type_filter == 'video' %}selected{% endif %}>Video</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Sort -->
+            <div>
+                <label for="sort" class="block text-sm font-medium leading-6 text-gray-900">Sort by</label>
+                <div class="mt-2">
+                    <select name="sort"
+                            id="sort"
+                            class="block w-full h-[38px] rounded-md border-0 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm">
+                        <option value="-created_at" {% if current_sort == '-created_at' %}selected{% endif %}>Newest first</option>
+                        <option value="created_at" {% if current_sort == 'created_at' %}selected{% endif %}>Oldest first</option>
+                        <option value="-file_size" {% if current_sort == '-file_size' %}selected{% endif %}>Largest first</option>
+                        <option value="file_size" {% if current_sort == 'file_size' %}selected{% endif %}>Smallest first</option>
+                        <option value="original_filename" {% if current_sort == 'original_filename' %}selected{% endif %}>Name A-Z</option>
+                        <option value="-original_filename" {% if current_sort == '-original_filename' %}selected{% endif %}>Name Z-A</option>
+                    </select>
+                </div>
+            </div>
         </div>
 
-        <!-- Status filter -->
-        <div>
-            <label for="status" class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-            <select name="status" id="status" onchange="this.form.submit()"
-                    class="block rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
-                <option value="">All files</option>
-                <option value="no_transcription" {% if status_filter == 'no_transcription' %}selected{% endif %}>No transcription</option>
-                <option value="with_transcription" {% if status_filter == 'with_transcription' %}selected{% endif %}>With transcription</option>
-                <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Has failed</option>
-            </select>
+        <div class="mt-4 flex justify-between items-center">
+            <button type="submit"
+                    class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                Apply Filters
+            </button>
+            {% if search_query or status_filter or type_filter or current_sort != '-created_at' %}
+            <a href="{% url 'core:files_list' %}"
+               class="text-sm text-gray-500 hover:text-gray-700">
+                Clear filters
+            </a>
+            {% endif %}
         </div>
-
-        <!-- Type filter -->
-        <div>
-            <label for="type" class="block text-sm font-medium text-gray-700 mb-1">Type</label>
-            <select name="type" id="type" onchange="this.form.submit()"
-                    class="block rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
-                <option value="">All types</option>
-                <option value="audio" {% if type_filter == 'audio' %}selected{% endif %}>Audio</option>
-                <option value="video" {% if type_filter == 'video' %}selected{% endif %}>Video</option>
-            </select>
-        </div>
-
-        <!-- Sort -->
-        <div>
-            <label for="sort" class="block text-sm font-medium text-gray-700 mb-1">Sort by</label>
-            <select name="sort" id="sort" onchange="this.form.submit()"
-                    class="block rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
-                <option value="-created_at" {% if current_sort == '-created_at' %}selected{% endif %}>Newest first</option>
-                <option value="created_at" {% if current_sort == 'created_at' %}selected{% endif %}>Oldest first</option>
-                <option value="-file_size" {% if current_sort == '-file_size' %}selected{% endif %}>Largest first</option>
-                <option value="file_size" {% if current_sort == 'file_size' %}selected{% endif %}>Smallest first</option>
-                <option value="original_filename" {% if current_sort == 'original_filename' %}selected{% endif %}>Name A-Z</option>
-                <option value="-original_filename" {% if current_sort == '-original_filename' %}selected{% endif %}>Name Z-A</option>
-            </select>
-        </div>
-
-        <button type="submit" class="inline-flex items-center rounded-md bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200">
-            Apply
-        </button>
-    </form>
-</div>
+    </div>
+</form>
 
 {% if files %}
 <!-- Results count -->
@@ -94,11 +119,11 @@
                 <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-20">Actions</th>
             </tr>
         </thead>
-        <tbody id="files-table-body" class="bg-white divide-y divide-gray-200">
-            {% for file in files %}
-                {% include 'core/partials/file_row.html' %}
-            {% endfor %}
-        </tbody>
+        <template x-if="true"> <!-- Placeholder if needed for Alpine, but not required -->
+        </template>
+        {% for file in files %}
+            {% include 'core/partials/file_row.html' %}
+        {% endfor %}
     </table>
 </div>
 

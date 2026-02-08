@@ -1,13 +1,15 @@
 {% load transcription_tags %}
-<tr id="file-row-{{ file.pk }}" x-data="{ editing: false, playing: false }">
+<tbody x-data="{ editing: false, playing: false }" id="file-group-{{ file.pk }}" class="bg-white divide-y divide-gray-200 border-b border-gray-200 last:border-0">
+<tr id="file-row-{{ file.pk }}">
     <!-- Play button -->
     <td class="px-3 py-4 whitespace-nowrap">
         <button @click="playing = !playing; if(playing) { $nextTick(() => $refs.player.play()); } else { $refs.player.pause(); }"
-                class="text-gray-400 hover:text-blue-600">
+                class="text-gray-400 hover:text-blue-600 transition-colors"
+                title="Preview file">
             <svg x-show="!playing" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
             </svg>
-            <svg x-show="playing" x-cloak class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
+            <svg x-show="playing" x-cloak class="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
             </svg>
         </button>
@@ -22,7 +24,7 @@
         </div>
         <div x-show="editing" x-cloak class="flex items-center gap-2">
             <form hx-post="{% url 'core:file_rename' pk=file.pk %}"
-                  hx-target="#file-row-{{ file.pk }}"
+                  hx-target="#file-group-{{ file.pk }}"
                   hx-swap="outerHTML"
                   @submit="editing = false"
                   class="flex items-center gap-2">
@@ -125,7 +127,7 @@
 
                     <!-- Delete -->
                     <button hx-post="{% url 'core:file_delete' pk=file.pk %}"
-                            hx-target="#file-row-{{ file.pk }}"
+                            hx-target="#file-group-{{ file.pk }}"
                             hx-swap="outerHTML swap:1s"
                             hx-confirm="{% if file.transcription_count > 0 %}This file has {{ file.transcription_count }} transcription(s). Deleting it will remove playback capability. Transcriptions will be preserved. Continue?{% else %}Delete file '{{ file.original_filename }}'?{% endif %}"
                             @click="open = false"
@@ -140,17 +142,25 @@
 
 <!-- Inline audio/video player (shown when playing) -->
 <tr x-show="playing" x-cloak id="file-player-{{ file.pk }}">
-    <td colspan="8" class="px-6 py-4 bg-gray-50">
-        {% if file.mime_type|slice:":5" == "audio" %}
-        <audio x-ref="player" controls class="w-full" @ended="playing = false">
-            <source src="{{ file.file.url }}" type="{{ file.mime_type }}">
-            Your browser does not support the audio element.
-        </audio>
-        {% else %}
-        <video x-ref="player" controls class="w-full max-h-64" @ended="playing = false">
-            <source src="{{ file.file.url }}" type="{{ file.mime_type }}">
-            Your browser does not support the video element.
-        </video>
-        {% endif %}
+    <td colspan="8" class="px-6 py-4 bg-gray-50 border-t border-gray-100">
+        <div class="max-w-3xl mx-auto">
+            {% if file.mime_type|slice:":5" == "audio" %}
+            <audio x-ref="player" controls class="w-full" @ended="playing = false" preload="none">
+                <source src="{{ file.file.url }}" type="{{ file.mime_type }}">
+                Your browser does not support the audio element.
+            </audio>
+            {% else %}
+            <video x-ref="player" controls class="w-full max-h-96 rounded-lg bg-black shadow-inner" @ended="playing = false" preload="none">
+                <source src="{{ file.file.url }}" type="{{ file.mime_type }}">
+                Your browser does not support the video element.
+            </video>
+            {% endif %}
+            <div class="mt-2 text-right">
+                <button @click="playing = false; $refs.player.pause()" class="text-xs text-gray-500 hover:text-gray-700">
+                    Close preview
+                </button>
+            </div>
+        </div>
     </td>
 </tr>
+</tbody>
