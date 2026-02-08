@@ -5,18 +5,24 @@
 
 {% if original %}
 <div class="border border-base-200 dark:border-base-700 mb-8 rounded-default">
-    <div class="border-b border-base-200 dark:border-base-700 px-4 py-3">
-        <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">System Diagnostics</h2>
-        <p class="text-sm text-base-500 dark:text-base-400 mt-1">Test connectivity to external services and verify configuration.</p>
+    <div class="border-b border-base-200 dark:border-base-700 px-4 py-3 flex items-center justify-between">
+        <div>
+            <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">System Diagnostics</h2>
+            <p class="text-sm text-base-500 dark:text-base-400 mt-1">Test connectivity to external services and verify configuration.</p>
+        </div>
+        <button type="button" onclick="runAllDiagnostics()"
+                class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+            <span class="material-symbols-outlined text-sm">refresh</span> Run All
+        </button>
     </div>
     <div class="divide-y divide-base-200 dark:divide-base-700" id="diagnostics-panel">
 
         <div class="flex items-center justify-between px-4 py-3" data-test="smtp">
             <div class="flex items-center gap-3">
-                <span class="diag-icon material-symbols-outlined text-base-400">mail</span>
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">mail</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">SMTP Email</div>
-                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Send a test email to your address ({{ user.email|default:"no email set" }})</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Send a test email to your address ({{ user.email|default:"no email set" }})</div>
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('smtp', this)" {% if not user.email %}disabled title="Set your email first"{% endif %}
@@ -25,12 +31,12 @@
             </button>
         </div>
 
-        <div class="flex items-center justify-between px-4 py-3" data-test="ollama">
+        <div class="flex items-center justify-between px-4 py-3" data-test="ollama" data-autorun="true">
             <div class="flex items-center gap-3">
-                <span class="diag-icon material-symbols-outlined text-base-400">smart_toy</span>
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">smart_toy</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Ollama (AI Summarization)</div>
-                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Check connectivity and model availability</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Check connectivity and model availability</div>
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('ollama', this)"
@@ -39,12 +45,12 @@
             </button>
         </div>
 
-        <div class="flex items-center justify-between px-4 py-3" data-test="openai">
+        <div class="flex items-center justify-between px-4 py-3" data-test="openai" data-autorun="true">
             <div class="flex items-center gap-3">
-                <span class="diag-icon material-symbols-outlined text-base-400">cloud</span>
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">OpenAI API</div>
-                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Validate API key for OpenAI Whisper</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for OpenAI Whisper</div>
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('openai', this)"
@@ -53,12 +59,12 @@
             </button>
         </div>
 
-        <div class="flex items-center justify-between px-4 py-3" data-test="google_cloud">
+        <div class="flex items-center justify-between px-4 py-3" data-test="google_cloud" data-autorun="true">
             <div class="flex items-center gap-3">
-                <span class="diag-icon material-symbols-outlined text-base-400">cloud</span>
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Google Cloud STT</div>
-                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Verify Google Cloud credentials</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Verify Google Cloud credentials</div>
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('google_cloud', this)"
@@ -67,12 +73,12 @@
             </button>
         </div>
 
-        <div class="flex items-center justify-between px-4 py-3" data-test="redis_celery">
+        <div class="flex items-center justify-between px-4 py-3" data-test="redis_celery" data-autorun="true">
             <div class="flex items-center gap-3">
-                <span class="diag-icon material-symbols-outlined text-base-400">hub</span>
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">hub</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Redis / Celery</div>
-                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Check message broker and task workers</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Check message broker and task workers</div>
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('redis_celery', this)"
@@ -81,12 +87,12 @@
             </button>
         </div>
 
-        <div class="flex items-center justify-between px-4 py-3" data-test="whisper_models">
+        <div class="flex items-center justify-between px-4 py-3" data-test="whisper_models" data-autorun="true">
             <div class="flex items-center gap-3">
-                <span class="diag-icon material-symbols-outlined text-base-400">mic</span>
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">mic</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Whisper Models</div>
-                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Check locally available transcription models</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Check locally available transcription models</div>
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('whisper_models', this)"
@@ -100,49 +106,62 @@
 
 <script nonce="{{ request.csp_nonce }}">
 function runDiagnostic(testName, btn) {
-    const row = btn.closest('[data-test]');
+    const row = document.querySelector('[data-test="' + testName + '"]');
+    if (!btn) btn = row.querySelector('.diag-btn');
     const icon = row.querySelector('.diag-icon');
     const msg = row.querySelector('.diag-message');
 
-    // Loading state
     btn.disabled = true;
-    btn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">progress_activity</span> Testing...';
+    btn.innerHTML = '<span class="material-symbols-outlined text-sm" style="animation: spin 1s linear infinite;">progress_activity</span> Testing...';
     icon.textContent = 'pending';
-    icon.className = 'diag-icon material-symbols-outlined text-base-400 animate-spin';
+    icon.style.color = '#9ca3af';
+    icon.style.animation = 'spin 1s linear infinite';
     msg.textContent = 'Running test...';
-    msg.className = 'text-sm text-base-500 dark:text-base-400 diag-message';
+    msg.style.color = '#6b7280';
 
-    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-
-    fetch(`../../diagnostics/${testName}/`, {
+    fetch('../../diagnostics/' + testName + '/', {
         method: 'GET',
-        headers: {'X-CSRFToken': csrfToken},
+        headers: {'X-Requested-With': 'XMLHttpRequest'},
     })
-    .then(r => r.json())
-    .then(data => {
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        icon.style.animation = '';
         if (data.ok) {
             icon.textContent = 'check_circle';
-            icon.className = 'diag-icon material-symbols-outlined text-green-500';
+            icon.style.color = '#16a34a';
             msg.textContent = data.message;
-            msg.className = 'text-sm text-green-600 dark:text-green-400 diag-message';
+            msg.style.color = '#16a34a';
         } else {
             icon.textContent = 'cancel';
-            icon.className = 'diag-icon material-symbols-outlined text-red-500';
+            icon.style.color = '#dc2626';
             msg.textContent = data.message;
-            msg.className = 'text-sm text-red-600 dark:text-red-400 diag-message';
+            msg.style.color = '#dc2626';
         }
     })
-    .catch(err => {
+    .catch(function(err) {
+        icon.style.animation = '';
         icon.textContent = 'error';
-        icon.className = 'diag-icon material-symbols-outlined text-red-500';
+        icon.style.color = '#dc2626';
         msg.textContent = 'Request failed: ' + err.message;
-        msg.className = 'text-sm text-red-600 dark:text-red-400 diag-message';
+        msg.style.color = '#dc2626';
     })
-    .finally(() => {
+    .finally(function() {
         btn.disabled = false;
-        btn.innerHTML = '<span class="material-symbols-outlined text-sm">play_arrow</span> Test';
+        btn.innerHTML = '<span class="material-symbols-outlined text-sm">refresh</span> Retest';
     });
 }
+
+function runAllDiagnostics() {
+    document.querySelectorAll('[data-test]').forEach(function(row) {
+        var testName = row.getAttribute('data-test');
+        runDiagnostic(testName, null);
+    });
+}
+
 </script>
+
+<style nonce="{{ request.csp_nonce }}">
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>
 {% endif %}
 {% endblock %}
