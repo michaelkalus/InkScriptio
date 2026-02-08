@@ -114,7 +114,7 @@ function runDiagnostic(testName, btn) {
 
     const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-    fetch(`diagnostics/${testName}/`, {
+    fetch(`../../diagnostics/${testName}/`, {
         method: 'GET',
         headers: {'X-CSRFToken': csrfToken},
     })
