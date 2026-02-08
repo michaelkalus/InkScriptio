@@ -69,29 +69,44 @@ def send_notification_email(self, notification_type, user_id, context=None):
     from accounts.models import AuditEvent
     from core.models import SiteSettings
 
+    def _log_skipped(reason, user=None):
+        """Log skipped email to both logger and AuditEvent."""
+        logger.warning(f"Email skipped: {notification_type} for user {user_id} — {reason}")
+        if user:
+            AuditEvent.objects.create(
+                user=user,
+                event_type=AuditEvent.EventType.EMAIL_SENT,
+                details={
+                    'type': notification_type,
+                    'recipient': user.email or '',
+                    'success': False,
+                    'skipped': True,
+                    'reason': reason,
+                }
+            )
+
     if not _check_email_configured():
-        logger.info(f"Email not configured, skipping {notification_type} for user {user_id}")
+        _log_skipped('EMAIL_HOST is not configured')
         return
 
     site_settings = SiteSettings.get()
     if not site_settings.email_notifications_enabled:
-        logger.info(f"Email notifications disabled globally, skipping {notification_type}")
+        _log_skipped('email notifications disabled globally')
         return
 
     try:
         user = User.objects.select_related('profile').get(pk=user_id)
     except User.DoesNotExist:
-        logger.warning(f"User {user_id} not found, skipping {notification_type}")
+        logger.warning(f"Email skipped: {notification_type} — user {user_id} not found")
         return
 
     if not user.email:
-        logger.info(f"User {user.username} has no email, skipping {notification_type}")
+        _log_skipped('user has no email address', user)
         return
 
-    # For non-welcome emails, check user-level notification preference
-    if notification_type != 'welcome' and not user.profile.email_notifications:
-        logger.info(f"User {user.username} has notifications disabled, skipping {notification_type}")
-        return
+    # Note: user.profile.email_notifications is ONLY used as default checkbox value on upload form
+    # The actual decision to send email is controlled by transcription.notify_on_completion
+    # (i.e., what the user explicitly checked when uploading)
 
     ctx = context or {}
     ctx['username'] = user.username
@@ -104,7 +119,7 @@ def send_notification_email(self, notification_type, user_id, context=None):
         elif notification_type == 'transcription_failed':
             _send_transcription_failed_email(user, ctx)
         else:
-            logger.warning(f"Unknown notification type: {notification_type}")
+            logger.warning(f"Email skipped: unknown notification type '{notification_type}'")
             return
 
         AuditEvent.objects.create(
@@ -116,7 +131,7 @@ def send_notification_email(self, notification_type, user_id, context=None):
                 'success': True,
             }
         )
-        logger.info(f"Sent {notification_type} email to {user.email}")
+        logger.info(f"Email sent: {notification_type} to {user.email}")
 
     except Exception as e:
         AuditEvent.objects.create(
@@ -129,7 +144,7 @@ def send_notification_email(self, notification_type, user_id, context=None):
                 'error': str(e),
             }
         )
-        logger.error(f"Failed to send {notification_type} email to {user.email}: {e}")
+        logger.error(f"Email failed: {notification_type} to {user.email} — {e}")
         raise  # Let Celery retry
 
 

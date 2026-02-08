@@ -415,5 +415,10 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
+        'inkscriptio': {
+            'handlers': ['console', 'file'],
+            'level': 'DEBUG' if DEBUG else 'INFO',
+            'propagate': False,
+        },
     },
 }

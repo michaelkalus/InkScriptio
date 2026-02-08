@@ -8,6 +8,9 @@ app = Celery('inkscriptio')
 app.config_from_object('django.conf:settings', namespace='CELERY')
 app.autodiscover_tasks()
 
+# Explicitly import tasks from non-standard modules (not tasks.py)
+app.autodiscover_tasks(['core'], related_name='notifications')
+
 # Celery Beat schedule for periodic tasks
 app.conf.beat_schedule = {
     'cleanup-expired-files': {
