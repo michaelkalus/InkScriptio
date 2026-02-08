@@ -1,0 +1,182 @@
+"""
+System diagnostics for Inkscriptio admin.
+Each function returns a dict with 'ok' (bool) and 'message' (str).
+"""
+import json
+import logging
+import os
+
+from django.conf import settings
+
+logger = logging.getLogger('inkscriptio')
+
+
+def test_smtp(recipient_email):
+    """Send a test email via configured SMTP."""
+    if not settings.EMAIL_HOST:
+        return {'ok': False, 'message': 'EMAIL_HOST is not configured in .env'}
+
+    try:
+        from django.core.mail import send_mail
+        send_mail(
+            subject='Inkscriptio — SMTP Test',
+            message='This is a test email from Inkscriptio. Your SMTP configuration is working correctly.',
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient_email],
+            fail_silently=False,
+        )
+        return {'ok': True, 'message': f'Test email sent to {recipient_email}'}
+    except Exception as e:
+        return {'ok': False, 'message': f'SMTP error: {e}'}
+
+
+def test_ollama():
+    """Check Ollama connectivity and model availability."""
+    from core.models import SiteSettings
+    site = SiteSettings.get()
+    base_url = site.ollama_base_url.rstrip('/')
+    model_name = site.ollama_model
+
+    if not base_url:
+        return {'ok': False, 'message': 'Ollama base URL is not configured in Site Settings'}
+
+    try:
+        import requests
+        # Ping Ollama
+        resp = requests.get(f'{base_url}/../api/tags', timeout=5)
+        resp.raise_for_status()
+        data = resp.json()
+        available_models = [m.get('name', '') for m in data.get('models', [])]
+
+        # Check if configured model is available
+        model_found = any(model_name in m for m in available_models)
+
+        if model_found:
+            return {
+                'ok': True,
+                'message': f'Connected. Model "{model_name}" available. '
+                           f'{len(available_models)} model(s) total.'
+            }
+        else:
+            return {
+                'ok': False,
+                'message': f'Connected, but model "{model_name}" not found. '
+                           f'Available: {", ".join(available_models) or "none"}'
+            }
+    except requests.ConnectionError:
+        return {'ok': False, 'message': f'Cannot connect to Ollama at {base_url}'}
+    except Exception as e:
+        return {'ok': False, 'message': f'Ollama error: {e}'}
+
+
+def test_openai():
+    """Validate OpenAI API key."""
+    api_key = os.getenv('OPENAI_API_KEY', '')
+    if not api_key or 'your_openai_key' in api_key:
+        return {'ok': False, 'message': 'OPENAI_API_KEY is not configured in .env'}
+
+    try:
+        from openai import OpenAI
+        client = OpenAI(api_key=api_key)
+        models = client.models.list()
+        whisper_models = [m.id for m in models.data if 'whisper' in m.id]
+        return {
+            'ok': True,
+            'message': f'API key valid. Whisper models: {", ".join(whisper_models) or "none found"}'
+        }
+    except ImportError:
+        return {'ok': False, 'message': 'openai package not installed. Run: pip install openai'}
+    except Exception as e:
+        return {'ok': False, 'message': f'OpenAI error: {e}'}
+
+
+def test_google_cloud():
+    """Validate Google Cloud credentials."""
+    creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS', '')
+    if not creds_path:
+        return {'ok': False, 'message': 'GOOGLE_APPLICATION_CREDENTIALS is not set in .env'}
+
+    if not os.path.isfile(creds_path):
+        return {'ok': False, 'message': f'Credentials file not found: {creds_path}'}
+
+    try:
+        with open(creds_path, 'r') as f:
+            creds = json.load(f)
+        project_id = creds.get('project_id', '')
+        client_email = creds.get('client_email', '')
+
+        if not project_id:
+            return {'ok': False, 'message': 'No project_id in credentials file'}
+
+        return {
+            'ok': True,
+            'message': f'Credentials valid. Project: {project_id}, Account: {client_email}'
+        }
+    except json.JSONDecodeError:
+        return {'ok': False, 'message': 'Credentials file is not valid JSON'}
+    except Exception as e:
+        return {'ok': False, 'message': f'Google Cloud error: {e}'}
+
+
+def test_redis_celery():
+    """Check Redis connectivity and Celery workers."""
+    results = []
+
+    # Test Redis
+    try:
+        import redis
+        r = redis.from_url(settings.CELERY_BROKER_URL)
+        r.ping()
+        results.append('Redis: connected')
+    except ImportError:
+        results.append('Redis: redis package not installed')
+        return {'ok': False, 'message': '. '.join(results)}
+    except Exception as e:
+        results.append(f'Redis: {e}')
+        return {'ok': False, 'message': '. '.join(results)}
+
+    # Test Celery workers
+    try:
+        from inkscriptio.celery import app
+        inspect = app.control.inspect(timeout=3)
+        active = inspect.active()
+        if active:
+            worker_count = len(active)
+            task_count = sum(len(tasks) for tasks in active.values())
+            worker_names = ', '.join(active.keys())
+            results.append(f'Celery: {worker_count} worker(s) active ({worker_names}), {task_count} running task(s)')
+        else:
+            results.append('Celery: no workers responding')
+            return {'ok': False, 'message': '. '.join(results)}
+    except Exception as e:
+        results.append(f'Celery: {e}')
+        return {'ok': False, 'message': '. '.join(results)}
+
+    return {'ok': True, 'message': '. '.join(results)}
+
+
+def test_whisper_models():
+    """Check which Whisper models are available locally."""
+    from core.utils import check_whisper_configuration
+
+    status = check_whisper_configuration()
+
+    # Also check for additional model types
+    extras = []
+
+    # Qwen3-ASR
+    qwen_dir = getattr(settings, 'QWEN3_MODELS_DIR', '')
+    if qwen_dir and os.path.isdir(qwen_dir) and os.listdir(qwen_dir):
+        extras.append('qwen3-asr-1.7b')
+
+    # Pyannote (diarization)
+    pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')
+    if pyannote_dir and os.path.isdir(pyannote_dir) and os.listdir(pyannote_dir):
+        extras.append('pyannote (diarization)')
+
+    extra_msg = f'. Additional: {", ".join(extras)}' if extras else ''
+
+    return {
+        'ok': status['ok'],
+        'message': status['message'] + extra_msg,
+    }

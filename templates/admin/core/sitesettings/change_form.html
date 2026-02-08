@@ -1,0 +1,148 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_field_sets %}
+{{ block.super }}
+
+{% if original %}
+<div class="border border-base-200 dark:border-base-700 mb-8 rounded-default">
+    <div class="border-b border-base-200 dark:border-base-700 px-4 py-3">
+        <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">System Diagnostics</h2>
+        <p class="text-sm text-base-500 dark:text-base-400 mt-1">Test connectivity to external services and verify configuration.</p>
+    </div>
+    <div class="divide-y divide-base-200 dark:divide-base-700" id="diagnostics-panel">
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="smtp">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined text-base-400">mail</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">SMTP Email</div>
+                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Send a test email to your address ({{ user.email|default:"no email set" }})</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('smtp', this)" {% if not user.email %}disabled title="Set your email first"{% endif %}
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="ollama">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined text-base-400">smart_toy</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">Ollama (AI Summarization)</div>
+                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Check connectivity and model availability</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('ollama', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="openai">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined text-base-400">cloud</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">OpenAI API</div>
+                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Validate API key for OpenAI Whisper</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('openai', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="google_cloud">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined text-base-400">cloud</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">Google Cloud STT</div>
+                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Verify Google Cloud credentials</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('google_cloud', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="redis_celery">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined text-base-400">hub</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">Redis / Celery</div>
+                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Check message broker and task workers</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('redis_celery', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="whisper_models">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined text-base-400">mic</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">Whisper Models</div>
+                    <div class="text-sm text-base-500 dark:text-base-400 diag-message">Check locally available transcription models</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('whisper_models', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+function runDiagnostic(testName, btn) {
+    const row = btn.closest('[data-test]');
+    const icon = row.querySelector('.diag-icon');
+    const msg = row.querySelector('.diag-message');
+
+    // Loading state
+    btn.disabled = true;
+    btn.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">progress_activity</span> Testing...';
+    icon.textContent = 'pending';
+    icon.className = 'diag-icon material-symbols-outlined text-base-400 animate-spin';
+    msg.textContent = 'Running test...';
+    msg.className = 'text-sm text-base-500 dark:text-base-400 diag-message';
+
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+    fetch(`diagnostics/${testName}/`, {
+        method: 'GET',
+        headers: {'X-CSRFToken': csrfToken},
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) {
+            icon.textContent = 'check_circle';
+            icon.className = 'diag-icon material-symbols-outlined text-green-500';
+            msg.textContent = data.message;
+            msg.className = 'text-sm text-green-600 dark:text-green-400 diag-message';
+        } else {
+            icon.textContent = 'cancel';
+            icon.className = 'diag-icon material-symbols-outlined text-red-500';
+            msg.textContent = data.message;
+            msg.className = 'text-sm text-red-600 dark:text-red-400 diag-message';
+        }
+    })
+    .catch(err => {
+        icon.textContent = 'error';
+        icon.className = 'diag-icon material-symbols-outlined text-red-500';
+        msg.textContent = 'Request failed: ' + err.message;
+        msg.className = 'text-sm text-red-600 dark:text-red-400 diag-message';
+    })
+    .finally(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<span class="material-symbols-outlined text-sm">play_arrow</span> Test';
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

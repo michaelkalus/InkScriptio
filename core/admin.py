@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from django.http import JsonResponse
+from django.urls import path
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate
@@ -84,6 +86,7 @@ class SummaryTemplateAdmin(UnfoldModelAdmin):
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(UnfoldModelAdmin):
     """Admin for organization-wide settings (singleton)."""
+    change_form_template = 'admin/core/sitesettings/change_form.html'
 
     fieldsets = (
         ('Default Values for New Users', {
@@ -127,6 +130,37 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
     def has_delete_permission(self, request, obj=None):
         """Prevent deletion of settings."""
         return False
+
+    def get_urls(self):
+        custom_urls = [
+            path('diagnostics/<str:test_name>/',
+                 self.admin_site.admin_view(self.run_diagnostic),
+                 name='sitesettings_diagnostic'),
+        ]
+        return custom_urls + super().get_urls()
+
+    def run_diagnostic(self, request, test_name):
+        """AJAX endpoint for running diagnostic tests. Superuser only."""
+        if not request.user.is_superuser:
+            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+
+        from core import diagnostics
+
+        tests = {
+            'smtp': lambda: diagnostics.test_smtp(request.user.email),
+            'ollama': diagnostics.test_ollama,
+            'openai': diagnostics.test_openai,
+            'google_cloud': diagnostics.test_google_cloud,
+            'redis_celery': diagnostics.test_redis_celery,
+            'whisper_models': diagnostics.test_whisper_models,
+        }
+
+        test_fn = tests.get(test_name)
+        if not test_fn:
+            return JsonResponse({'ok': False, 'message': f'Unknown test: {test_name}'}, status=400)
+
+        result = test_fn()
+        return JsonResponse(result)
 
 
 class UserProfileInline(UnfoldStackedInline):
