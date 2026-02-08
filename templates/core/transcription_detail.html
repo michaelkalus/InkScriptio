@@ -694,12 +694,7 @@ function copyToClipboard() {
     const text = document.getElementById('transcription-text');
     if (text) {
         navigator.clipboard.writeText(text.textContent).then(() => {
-            // Show toast notification
-            const toast = document.createElement('div');
-            toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50';
-            toast.textContent = 'Copied to clipboard!';
-            document.body.appendChild(toast);
-            setTimeout(() => toast.remove(), 2000);
+            window.showToast('success', 'Copied to clipboard!');
         });
     }
 }
@@ -807,7 +802,7 @@ if (generateSummaryBtn) {
         if (providerInput && modelSelect) {
             const provider = providerInput.value;
             const model = modelSelect.value;
-            alert(`Summary generation coming soon!\n\nProvider: ${provider}\nModel: ${model}\n\nThis will be implemented in Phase 4.`);
+            window.showToast('info', 'Summary generation coming soon! Provider: ' + provider + ', Model: ' + model);
         }
     });
 }
@@ -843,12 +838,12 @@ function renameSpeaker(oldName, newName, scope, segmentIndex) {
         if (response.ok) {
             location.reload();
         } else {
-            alert('Failed to rename speaker. Please try again.');
+            window.showToast('error', 'Failed to rename speaker. Please try again.');
         }
     })
     .catch(err => {
         console.error('Error renaming speaker:', err);
-        alert('Failed to rename speaker. Please try again.');
+        window.showToast('error', 'Failed to rename speaker. Please try again.');
     });
 }
 
@@ -1031,12 +1026,7 @@ function copySummary(summaryId) {
     if (!el) return;
     const text = el.textContent;
     navigator.clipboard.writeText(text).then(() => {
-        // Show toast
-        const toast = document.createElement('div');
-        toast.className = 'fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-2 rounded-lg shadow-lg z-50';
-        toast.textContent = 'Summary copied to clipboard!';
-        document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 2000);
+        window.showToast('success', 'Summary copied to clipboard!');
     });
 }
 
@@ -1087,15 +1077,15 @@ if (summaryForm) {
                 // Show specific error message
                 let errorMsg = data.error || 'Unknown error';
                 if (data.error_code === 'ollama_unavailable') {
-                    errorMsg = 'Ollama server is not running.\n\nStart it with: ollama serve';
+                    errorMsg = 'Ollama server is not running. Start it with: ollama serve';
                 }
-                alert('Failed to start summary generation:\n\n' + errorMsg);
+                window.showToast('error', errorMsg);
                 resetGenerateButton();
             }
         })
         .catch(err => {
             console.error('Error:', err);
-            alert('Failed to generate summary. Network error - please try again.');
+            window.showToast('error', 'Failed to generate summary. Network error — please try again.');
             resetGenerateButton();
         });
     });
@@ -1113,7 +1103,7 @@ function pollSummaryStatus() {
         if (pollCount > maxPolls) {
             clearInterval(interval);
             resetGenerateButton();
-            alert('Summary generation timed out. The task may still be running - check back later or try again.');
+            window.showToast('warning', 'Summary generation timed out. The task may still be running — check back later or try again.');
             return;
         }
 
@@ -1127,7 +1117,7 @@ function pollSummaryStatus() {
                 } else if (latestSummary && latestSummary.status === 'failed') {
                     clearInterval(interval);
                     const errorMsg = latestSummary.error || 'Unknown error';
-                    alert('Summary generation failed:\n\n' + errorMsg);
+                    window.showToast('error', 'Summary generation failed: ' + errorMsg);
 
                     // Auto-delete the failed summary to keep UI clean
                     fetch('{% url "core:get_summaries" pk=transcription.id %}'.replace('/summaries/', '/summaries/' + latestSummary.id + '/'), {

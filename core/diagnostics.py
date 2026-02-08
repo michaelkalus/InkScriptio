@@ -12,10 +12,14 @@ logger = logging.getLogger('inkscriptio')
 
 
 def test_smtp(recipient_email):
-    """Send a test email via configured SMTP."""
+    """Send a test email via configured SMTP and verify Celery delivery queue."""
     if not settings.EMAIL_HOST:
         return {'ok': False, 'message': 'EMAIL_HOST is not configured in .env'}
 
+    if not recipient_email:
+        return {'ok': False, 'message': 'No email address set on your account. Update it in your user profile.'}
+
+    # Test SMTP connection by sending a real email
     try:
         from django.core.mail import send_mail
         send_mail(
@@ -25,9 +29,25 @@ def test_smtp(recipient_email):
             recipient_list=[recipient_email],
             fail_silently=False,
         )
-        return {'ok': True, 'message': f'Test email sent to {recipient_email}'}
     except Exception as e:
         return {'ok': False, 'message': f'SMTP error: {e}'}
+
+    # Verify Celery worker serves the default queue (email notifications route there)
+    warning = ''
+    try:
+        from inkscriptio.celery import app
+        insp = app.control.inspect(timeout=3)
+        active_queues = insp.active_queues() or {}
+        served = set()
+        for queues in active_queues.values():
+            for q in queues:
+                served.add(q.get('name', ''))
+        if 'celery' not in served:
+            warning = ' Warning: no Celery worker serving the default queue — app notifications will not be delivered.'
+    except Exception:
+        warning = ' Warning: could not verify Celery worker status.'
+
+    return {'ok': True, 'message': f'Test email sent to {recipient_email}.{warning}'}
 
 
 def test_ollama():

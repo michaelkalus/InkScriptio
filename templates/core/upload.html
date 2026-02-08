@@ -442,7 +442,7 @@
             submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
             submitBtn.innerText = currentTab === 'url' ? 'Download & Transcribe' : 'Upload & Transcribe';
         }
-        alert(currentTab === 'url' ? 'Download failed. Please check the URL.' : 'Upload failed. Please check file size and your connection.');
+        window.showToast('error', currentTab === 'url' ? 'Download failed. Please check the URL.' : 'Upload failed. Please check file size and your connection.');
     });
 
     // =============================================================================
