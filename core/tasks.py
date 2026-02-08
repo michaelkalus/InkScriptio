@@ -978,6 +978,28 @@ def transcribe_audio(self, transcription_id: str):
         print(f"[Inkscriptio] ROUTER: Transcription {transcription_id} not found")
 
 
+def _send_transcription_notification(transcription, notification_type, error_message=None):
+    """Send email notification for transcription events if enabled."""
+    try:
+        if not transcription.notify_on_completion:
+            return
+        from core.notifications import send_notification_email
+        ctx = {
+            'transcription_id': str(transcription.id),
+            'filename': transcription.display_filename,
+            'model': transcription.get_whisper_model_display(),
+        }
+        if transcription.processing_duration_seconds:
+            minutes = int(transcription.processing_duration_seconds // 60)
+            seconds = int(transcription.processing_duration_seconds % 60)
+            ctx['duration'] = f"{minutes}m {seconds}s" if minutes else f"{seconds}s"
+        if error_message:
+            ctx['error_message'] = error_message
+        send_notification_email.delay(notification_type, transcription.owner_id, ctx)
+    except Exception as e:
+        logger.warning(f"Could not queue {notification_type} email for transcription {transcription.id}: {e}")
+
+
 def transcribe_audio_logic(self, transcription_id: str, force_local=False, force_cloud=False):
     """Core transcription logic for both local and cloud processing."""
     from core.models import Transcription
@@ -1092,6 +1114,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         if transcription.status != 'cancelled':
             transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
+            # Send completion notification
+            _send_transcription_notification(transcription, 'transcription_completed')
+
             # Delete file if requested
             if transcription.delete_file_after_transcription and transcription.media_file:
                 media_file = transcription.media_file
@@ -1110,6 +1135,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             logger.info(f"Transcription {transcription.id} cancelled. Ignoring failure.")
         else:
             transcription.fail(error_message=str(e))
+            _send_transcription_notification(transcription, 'transcription_failed', error_message=str(e))
     finally:
         if temp_audio and os.path.exists(temp_audio.name):
             os.unlink(temp_audio.name)

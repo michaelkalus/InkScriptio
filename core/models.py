@@ -113,6 +113,10 @@ class Transcription(models.Model):
         default=False,
         help_text='Delete media file after transcription completes'
     )
+    notify_on_completion = models.BooleanField(
+        default=False,
+        help_text='Send email notification when transcription completes or fails'
+    )
 
     # Snapshot of media file metadata (preserved when file is deleted)
     original_filename_snapshot = models.CharField(
@@ -563,6 +567,12 @@ class SiteSettings(models.Model):
         help_text='Enabled AI providers for summarization, e.g. ["ollama", "openai"]'
     )
 
+    # Email notifications
+    email_notifications_enabled = models.BooleanField(
+        default=False,
+        help_text='Global kill-switch for email notifications'
+    )
+
     class Meta:
         verbose_name = 'Site Settings'
         verbose_name_plural = 'Site Settings'
@@ -661,6 +671,16 @@ class UserProfile(models.Model):
     secure_mode_user = models.BooleanField(
         default=False,
         help_text='User-enabled secure mode'
+    )
+
+    # Email notifications
+    email_notifications = models.BooleanField(
+        default=False,
+        help_text='Receive email notifications (transcription completed/failed)'
+    )
+    is_sso_user = models.BooleanField(
+        default=False,
+        help_text='SSO user (Azure AD, Google) — welcome email without password-reset link'
     )
 
     # Admin per-user overrides

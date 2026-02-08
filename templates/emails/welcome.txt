@@ -1,0 +1,16 @@
+Welcome to Inkscriptio
+======================
+
+Hello {{ username }},
+
+Your account has been created. Inkscriptio is an audio and video transcription tool that converts speech to text using advanced AI models.
+
+{% if is_sso %}You can sign in using your organization's SSO credentials:
+{{ login_url }}{% else %}To get started, please set your password:
+{{ password_reset_url }}
+
+This link will expire in {{ token_expiry_days }} day{{ token_expiry_days|pluralize }}. If it expires, contact your administrator.{% endif %}
+
+---
+You received this email because you have an account on Inkscriptio.
+Manage notification settings: {{ settings_url }}

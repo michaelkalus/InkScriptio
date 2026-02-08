@@ -252,6 +252,22 @@
                 </div>
             </div>
 
+            {% if site_settings.email_notifications_enabled and user.email %}
+            <div class="flex items-start">
+                <div class="flex h-6 items-center">
+                    {{ form.notify_on_completion }}
+                </div>
+                <div class="ml-3">
+                    <label for="id_notify_on_completion" class="text-sm font-medium text-gray-700">
+                        Email me when done
+                    </label>
+                    <p class="text-xs text-gray-500">
+                        Receive an email notification when this transcription completes or fails.
+                    </p>
+                </div>
+            </div>
+            {% endif %}
+
             <div class="flex justify-end gap-x-3">
                 <a href="{% url 'core:dashboard' %}"
                    class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">

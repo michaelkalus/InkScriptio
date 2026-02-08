@@ -46,6 +46,12 @@ class UploadForm(forms.Form):
             'class': 'h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600'
         })
     )
+    notify_on_completion = forms.BooleanField(
+        required=False,
+        widget=forms.CheckboxInput(attrs={
+            'class': 'h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600'
+        })
+    )
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -57,6 +63,7 @@ class UploadForm(forms.Form):
             self.fields['whisper_model'].initial = profile.effective_default_model
             self.fields['processing_strategy'].initial = profile.effective_default_strategy
             self.fields['delete_after_transcription'].initial = profile.delete_file_after_transcription
+            self.fields['notify_on_completion'].initial = profile.email_notifications
 
             # Hide cloud options if secure mode
             if profile.is_secure_mode:
@@ -94,6 +101,7 @@ class UserSettingsForm(forms.ModelForm):
             'retention_files_days',
             'retention_transcriptions_days',
             'delete_file_after_transcription',
+            'email_notifications',
             'secure_mode_user',
         ]
         widgets = {

@@ -275,7 +275,8 @@ def upload(request):
                 language=language,
                 whisper_model=whisper_model,
                 processing_strategy=strategy,
-                delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False)
+                delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
+                notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
             logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
@@ -898,6 +899,7 @@ def file_create_transcription(request, pk):
     model = request.POST.get('model', site_settings.default_model)
     language = request.POST.get('language', 'cs')
     delete_after = request.POST.get('delete_after') == 'on'
+    notify = request.POST.get('notify_on_completion') == 'on'
 
     # Validate secure mode
     if user_profile.is_secure_mode and strategy == 'cloud_fast':
@@ -921,6 +923,7 @@ def file_create_transcription(request, pk):
         whisper_model=model,
         language=language,
         delete_file_after_transcription=delete_after,
+        notify_on_completion=notify,
     )
 
     # Start Celery task

@@ -95,6 +95,18 @@
                                 Delete file after transcription completes
                             </label>
                         </div>
+
+                        {% if site_settings.email_notifications_enabled and user.email %}
+                        <!-- Email notification -->
+                        <div class="flex items-center mt-3">
+                            <input type="checkbox" name="notify_on_completion" id="modal-notify"
+                                   class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                   {% if user_profile.email_notifications %}checked{% endif %}>
+                            <label for="modal-notify" class="ml-2 text-sm text-gray-700">
+                                Email me when done
+                            </label>
+                        </div>
+                        {% endif %}
                     </div>
 
                     <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">

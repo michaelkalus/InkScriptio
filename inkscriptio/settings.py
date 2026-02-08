@@ -123,6 +123,16 @@ WHISPERX_HF_TOKEN = os.getenv('WHISPERX_HF_TOKEN', '')  # Required for pyannote 
 PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' / 'pyannote'))
 QWEN3_MODELS_DIR = os.getenv('QWEN3_MODELS_DIR', str(BASE_DIR / 'models' / 'qwen3'))
 
+# Email configuration
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() == 'true'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Inkscriptio <noreply@example.com>')
+SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000')
+
 # Chunking configuration for large files
 CHUNKING_THRESHOLD_MINUTES = 15      # Activate chunking for files > 15 min
 CHUNK_MAX_RETRIES = 3                # Number of retry attempts per chunk

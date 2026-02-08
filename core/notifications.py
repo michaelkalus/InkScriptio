@@ -1,0 +1,186 @@
+"""
+Email notification system for Inkscriptio.
+Sends notifications via Celery task for non-blocking delivery.
+"""
+import logging
+import smtplib
+
+from celery import shared_task
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import EmailMultiAlternatives
+from django.template.loader import render_to_string
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+
+logger = logging.getLogger('inkscriptio')
+
+
+def _check_email_configured():
+    """Return True if SMTP is configured (not using console backend for real sends)."""
+    return bool(settings.EMAIL_HOST)
+
+
+def _build_absolute_url(path):
+    """Build absolute URL from relative path using SITE_URL."""
+    site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000').rstrip('/')
+    return f"{site_url}{path}"
+
+
+def _send_email(subject, template_name, context, recipient_email):
+    """
+    Render and send HTML + plain text email.
+    Raises exception on failure (handled by Celery retry).
+    """
+    context['site_url'] = _build_absolute_url('')
+    context['settings_url'] = _build_absolute_url('/settings/')
+
+    text_content = render_to_string(f'emails/{template_name}.txt', context)
+    html_content = render_to_string(f'emails/{template_name}.html', context)
+
+    msg = EmailMultiAlternatives(
+        subject=subject,
+        body=text_content,
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=[recipient_email],
+    )
+    msg.attach_alternative(html_content, 'text/html')
+    msg.send()
+    return True
+
+
+@shared_task(
+    bind=True,
+    autoretry_for=(smtplib.SMTPException, ConnectionError, OSError),
+    max_retries=3,
+    retry_backoff=60,
+    ignore_result=True,
+)
+def send_notification_email(self, notification_type, user_id, context=None):
+    """
+    Celery task to send notification emails.
+
+    Args:
+        notification_type: 'welcome', 'transcription_completed', 'transcription_failed'
+        user_id: ID of the recipient User
+        context: Additional template context (dict)
+    """
+    from accounts.models import AuditEvent
+    from core.models import SiteSettings
+
+    if not _check_email_configured():
+        logger.info(f"Email not configured, skipping {notification_type} for user {user_id}")
+        return
+
+    site_settings = SiteSettings.get()
+    if not site_settings.email_notifications_enabled:
+        logger.info(f"Email notifications disabled globally, skipping {notification_type}")
+        return
+
+    try:
+        user = User.objects.select_related('profile').get(pk=user_id)
+    except User.DoesNotExist:
+        logger.warning(f"User {user_id} not found, skipping {notification_type}")
+        return
+
+    if not user.email:
+        logger.info(f"User {user.username} has no email, skipping {notification_type}")
+        return
+
+    # For non-welcome emails, check user-level notification preference
+    if notification_type != 'welcome' and not user.profile.email_notifications:
+        logger.info(f"User {user.username} has notifications disabled, skipping {notification_type}")
+        return
+
+    ctx = context or {}
+    ctx['username'] = user.username
+
+    try:
+        if notification_type == 'welcome':
+            _send_welcome_email(user, ctx)
+        elif notification_type == 'transcription_completed':
+            _send_transcription_completed_email(user, ctx)
+        elif notification_type == 'transcription_failed':
+            _send_transcription_failed_email(user, ctx)
+        else:
+            logger.warning(f"Unknown notification type: {notification_type}")
+            return
+
+        AuditEvent.objects.create(
+            user=user,
+            event_type=AuditEvent.EventType.EMAIL_SENT,
+            details={
+                'type': notification_type,
+                'recipient': user.email,
+                'success': True,
+            }
+        )
+        logger.info(f"Sent {notification_type} email to {user.email}")
+
+    except Exception as e:
+        AuditEvent.objects.create(
+            user=user,
+            event_type=AuditEvent.EventType.EMAIL_SENT,
+            details={
+                'type': notification_type,
+                'recipient': user.email,
+                'success': False,
+                'error': str(e),
+            }
+        )
+        logger.error(f"Failed to send {notification_type} email to {user.email}: {e}")
+        raise  # Let Celery retry
+
+
+def _send_welcome_email(user, ctx):
+    """Send welcome email with password-reset link or SSO login link."""
+    profile = user.profile
+
+    if profile.is_sso_user:
+        ctx['login_url'] = _build_absolute_url('/accounts/login/')
+        ctx['is_sso'] = True
+    else:
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+        timeout_seconds = getattr(settings, 'PASSWORD_RESET_TIMEOUT', 259200)
+        ctx['token_expiry_days'] = timeout_seconds // 86400
+        ctx['password_reset_url'] = _build_absolute_url(
+            f'/accounts/reset/{uid}/{token}/'
+        )
+        ctx['is_sso'] = False
+
+    _send_email(
+        subject='Welcome to Inkscriptio',
+        template_name='welcome',
+        context=ctx,
+        recipient_email=user.email,
+    )
+
+
+def _send_transcription_completed_email(user, ctx):
+    """Send transcription completed notification."""
+    transcription_id = ctx.get('transcription_id')
+    if transcription_id:
+        ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
+
+    _send_email(
+        subject=f"Transcription Complete: {ctx.get('filename', 'Your file')}",
+        template_name='transcription_completed',
+        context=ctx,
+        recipient_email=user.email,
+    )
+
+
+def _send_transcription_failed_email(user, ctx):
+    """Send transcription failed notification."""
+    transcription_id = ctx.get('transcription_id')
+    if transcription_id:
+        ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
+
+    _send_email(
+        subject=f"Transcription Failed: {ctx.get('filename', 'Your file')}",
+        template_name='transcription_failed',
+        context=ctx,
+        recipient_email=user.email,
+    )

@@ -1,0 +1,16 @@
+Transcription Complete
+=====================
+
+Hello {{ username }},
+
+Your transcription has been completed successfully.
+
+File: {{ filename }}
+{% if model %}Model: {{ model }}
+{% endif %}{% if duration %}Processing time: {{ duration }}
+{% endif %}
+View transcription: {{ detail_url }}
+
+---
+You received this email because you have an account on Inkscriptio.
+Manage notification settings: {{ settings_url }}

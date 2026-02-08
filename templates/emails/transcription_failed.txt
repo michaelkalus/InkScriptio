@@ -1,0 +1,17 @@
+Transcription Failed
+====================
+
+Hello {{ username }},
+
+Unfortunately, your transcription could not be completed.
+
+File: {{ filename }}
+{% if error_message %}Error: {{ error_message }}
+{% endif %}
+View details: {{ detail_url }}
+
+You can try again from the transcription detail page or contact your administrator if the issue persists.
+
+---
+You received this email because you have an account on Inkscriptio.
+Manage notification settings: {{ settings_url }}

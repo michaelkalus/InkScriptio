@@ -127,6 +127,32 @@
                 </div>
             </div>
 
+            <!-- Notifications -->
+            {% if site.email_notifications_enabled %}
+            <div class="border-b border-gray-200 pb-6">
+                <h3 class="text-lg font-medium leading-6 text-gray-900">Notifications</h3>
+
+                <div class="mt-6">
+                    <div class="flex items-start">
+                        <div class="flex h-6 items-center">
+                            <input type="checkbox" name="email_notifications" id="id_email_notifications"
+                                   {% if form.instance.email_notifications %}checked{% endif %}
+                                   class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600">
+                        </div>
+                        <div class="ml-3">
+                            <label for="id_email_notifications" class="text-sm font-medium text-gray-700">
+                                Email notifications
+                            </label>
+                            <p class="text-xs text-gray-500">
+                                Receive email when transcriptions complete or fail.
+                                This also sets the default for the "Email me when done" checkbox on upload.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
             <!-- Security -->
             <div class="pb-6">
                 <h3 class="text-lg font-medium leading-6 text-gray-900">Security</h3>

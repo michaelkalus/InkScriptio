@@ -14,8 +14,8 @@ class MediaFileAdmin(admin.ModelAdmin):
 
 @admin.register(Transcription)
 class TranscriptionAdmin(admin.ModelAdmin):
-    list_display = ['media_file', 'status', 'whisper_model', 'language', 'created_at']
-    list_filter = ['status', 'whisper_model', 'language', 'created_at']
+    list_display = ['media_file', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
+    list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     search_fields = ['media_file__original_filename', 'text']
     readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at']
 
@@ -112,6 +112,10 @@ class SiteSettingsAdmin(admin.ModelAdmin):
             ),
             'description': 'Configuration for AI-powered summarization using Ollama'
         }),
+        ('Email Notifications', {
+            'fields': ('email_notifications_enabled',),
+            'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
+        }),
     )
 
     def has_add_permission(self, request):
@@ -138,6 +142,7 @@ class UserProfileInline(admin.StackedInline):
                 'retention_files_days',
                 'retention_transcriptions_days',
                 'delete_file_after_transcription',
+                'email_notifications',
                 'secure_mode_user',
             ),
             'description': 'Values the user can change at /settings/'
@@ -145,6 +150,7 @@ class UserProfileInline(admin.StackedInline):
         ('Admin Controls', {
             'fields': (
                 'secure_mode_enforced',
+                'is_sso_user',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
             ),
