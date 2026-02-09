@@ -1,11 +1,16 @@
-from django.contrib import admin
+import logging
+
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
 from django.http import JsonResponse
 from django.shortcuts import redirect
 from django.urls import path, reverse
+
+logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
+from unfold.forms import UserChangeForm, UserCreationForm
 from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate
 
 
@@ -194,7 +199,6 @@ class UserProfileInline(UnfoldStackedInline):
         ('Admin Controls', {
             'fields': (
                 'secure_mode_enforced',
-                'is_sso_user',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
             ),
@@ -206,7 +210,100 @@ class UserProfileInline(UnfoldStackedInline):
 
 class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     """Extended User admin with UserProfile inline."""
+    form = UserChangeForm
+    add_form = UserCreationForm
+    change_form_template = 'admin/auth/user/change_form.html'
     inlines = [UserProfileInline]
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('username', 'email', 'usable_password', 'password1', 'password2'),
+        }),
+    )
+
+    def get_urls(self):
+        custom_urls = [
+            path('<id>/send-password-reset/',
+                 self.admin_site.admin_view(self.send_password_reset),
+                 name='auth_user_send_password_reset'),
+        ]
+        return custom_urls + super().get_urls()
+
+    def send_password_reset(self, request, id):
+        """Send password reset email to a user."""
+        user = User.objects.get(pk=id)
+
+        if not user.email:
+            messages.error(request, f'User "{user.username}" has no email address.')
+            return redirect(reverse('admin:auth_user_change', args=[id]))
+
+        if not user.has_usable_password():
+            messages.error(request, f'User "{user.username}" does not use password authentication (SSO).')
+            return redirect(reverse('admin:auth_user_change', args=[id]))
+
+        from django.conf import settings as django_settings
+        if not django_settings.EMAIL_HOST:
+            messages.error(request, 'SMTP is not configured (EMAIL_HOST).')
+            return redirect(reverse('admin:auth_user_change', args=[id]))
+
+        try:
+            from core.notifications import send_notification_email
+            send_notification_email.delay('password_reset', user.id)
+            messages.success(request, f'Password reset email queued for {user.email}.')
+        except Exception as e:
+            messages.error(request, f'Failed to queue password reset email: {e}')
+
+        return redirect(reverse('admin:auth_user_change', args=[id]))
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        extra_context = extra_context or {}
+        user = User.objects.get(pk=object_id)
+        extra_context['show_password_reset_button'] = bool(user.email and user.has_usable_password())
+        extra_context['password_reset_url'] = reverse('admin:auth_user_send_password_reset', args=[object_id])
+        return super().change_view(request, object_id, form_url, extra_context)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+
+        # Only send welcome email for newly created users
+        if change:
+            return
+
+        if not obj.email:
+            messages.warning(request, f'User "{obj.username}" created without email — no welcome email sent.')
+            return
+
+        from core.models import SiteSettings
+        site_settings = SiteSettings.get()
+        if not site_settings.email_notifications_enabled:
+            messages.info(request, f'User "{obj.username}" created. Email notifications are disabled globally — no welcome email sent.')
+            return
+
+        from django.conf import settings as django_settings
+        if not django_settings.EMAIL_HOST:
+            messages.warning(request, f'User "{obj.username}" created. SMTP is not configured (EMAIL_HOST) — no welcome email sent.')
+            return
+
+        # Queue welcome email
+        try:
+            from core.notifications import send_notification_email
+            send_notification_email.delay('welcome', obj.id)
+        except Exception as e:
+            logger.error(f"Failed to queue welcome email for {obj.username}: {e}")
+            messages.error(request, f'User "{obj.username}" created, but failed to queue welcome email: {e}')
+            return
+
+        # Check if any Celery worker is alive
+        worker_warning = ''
+        try:
+            from inkscriptio.celery import app
+            ping = app.control.inspect(timeout=2).ping()
+            if not ping:
+                worker_warning = ' No Celery workers detected — email will be delivered when a worker starts.'
+        except Exception:
+            pass
+
+        messages.success(request, f'User "{obj.username}" created. Welcome email queued for {obj.email}.{worker_warning}')
 
 
 # Re-register User with new admin

@@ -1,0 +1,29 @@
+{% extends "admin/change_form.html" %}
+
+{% block field_sets %}
+    {% with has_conditional_display=adminform.model_admin.conditional_fields %}
+        {% for fieldset in adminform %}
+            {% if "tab" not in fieldset.classes %}
+                {% include 'admin/includes/fieldset.html' %}
+            {% endif %}
+
+            {% if forloop.counter == 2 and show_password_reset_button %}
+                <div class="border border-base-200 dark:border-base-700 rounded-default">
+                    <div class="px-4 py-3 flex items-center justify-between">
+                        <div>
+                            <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">Password Reset</h2>
+                            <p class="text-sm text-base-500 dark:text-base-400 mt-1">Send a password reset link to the user's email address.</p>
+                        </div>
+                        <a href="{{ password_reset_url }}"
+                           class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700"
+                           onclick="return confirm('Send password reset email to this user?')">
+                            <span class="material-symbols-outlined text-sm">mail</span> Send Reset Email
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        {% endfor %}
+
+        {% include "unfold/helpers/fieldsets_tabs.html" %}
+    {% endwith %}
+{% endblock %}

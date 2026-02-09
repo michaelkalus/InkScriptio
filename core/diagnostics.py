@@ -32,18 +32,13 @@ def test_smtp(recipient_email):
     except Exception as e:
         return {'ok': False, 'message': f'SMTP error: {e}'}
 
-    # Verify Celery worker serves the default queue (email notifications route there)
+    # Verify at least one Celery worker is alive (emails are delivered via Celery)
     warning = ''
     try:
         from inkscriptio.celery import app
-        insp = app.control.inspect(timeout=3)
-        active_queues = insp.active_queues() or {}
-        served = set()
-        for queues in active_queues.values():
-            for q in queues:
-                served.add(q.get('name', ''))
-        if 'celery' not in served:
-            warning = ' Warning: no Celery worker serving the default queue — app notifications will not be delivered.'
+        ping = app.control.inspect(timeout=2).ping()
+        if not ping:
+            warning = ' Warning: no Celery workers detected — app notifications will not be delivered until a worker starts.'
     except Exception:
         warning = ' Warning: could not verify Celery worker status.'
 
@@ -159,12 +154,17 @@ def test_redis_celery():
     try:
         from inkscriptio.celery import app
         insp = app.control.inspect(timeout=3)
-        active = insp.active()
-        if not active:
+
+        # Use ping() for reliable worker count (not affected by hostname conflicts)
+        ping = insp.ping() or {}
+        if not ping:
             results.append('Celery: no workers responding')
             return {'ok': False, 'message': '. '.join(results)}
 
-        # Get queues per worker
+        worker_count = len(ping)
+
+        # Get queues per worker (may undercount if workers share hostname)
+        active = insp.active() or {}
         active_queues = insp.active_queues() or {}
 
         worker_details = []
@@ -176,16 +176,24 @@ def test_redis_celery():
             running = len(tasks)
             worker_details.append(f'{short_name} [{queue_str}] ({running} task(s))')
 
-        results.append(f'Celery: {len(active)} worker(s) — ' + ' | '.join(worker_details))
+        results.append(f'Celery: {worker_count} worker(s) — ' + ' | '.join(worker_details))
 
-        # Check expected queues
+        # Warn about hostname conflicts (more workers than unique hostnames)
+        if worker_count > len(active_queues):
+            results.append(
+                f'Note: {worker_count} workers detected but only {len(active_queues)} unique hostname(s). '
+                f'Use -n flag to set unique names (e.g. celery -A inkscriptio worker -n email@%h)'
+            )
+
+        # Check expected queues (informational, not a failure)
         expected = {'celery', 'local_queue'}
         served = set()
         for queues in active_queues.values():
             for q in queues:
                 served.add(q.get('name', ''))
         missing = expected - served
-        if missing:
+        if missing and worker_count <= len(active_queues):
+            # Only warn about missing queues if there's no hostname conflict
             results.append(f'Missing queues: {", ".join(sorted(missing))}')
             return {'ok': False, 'message': '. '.join(results)}
     except Exception as e:

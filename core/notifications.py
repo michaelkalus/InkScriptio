@@ -114,6 +114,8 @@ def send_notification_email(self, notification_type, user_id, context=None):
     try:
         if notification_type == 'welcome':
             _send_welcome_email(user, ctx)
+        elif notification_type == 'password_reset':
+            _send_password_reset_email(user, ctx)
         elif notification_type == 'transcription_completed':
             _send_transcription_completed_email(user, ctx)
         elif notification_type == 'transcription_failed':
@@ -150,9 +152,7 @@ def send_notification_email(self, notification_type, user_id, context=None):
 
 def _send_welcome_email(user, ctx):
     """Send welcome email with password-reset link or SSO login link."""
-    profile = user.profile
-
-    if profile.is_sso_user:
+    if not user.has_usable_password():
         ctx['login_url'] = _build_absolute_url('/accounts/login/')
         ctx['is_sso'] = True
     else:
@@ -168,6 +168,24 @@ def _send_welcome_email(user, ctx):
     _send_email(
         subject='Welcome to Inkscriptio',
         template_name='welcome',
+        context=ctx,
+        recipient_email=user.email,
+    )
+
+
+def _send_password_reset_email(user, ctx):
+    """Send password reset email with token link."""
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    timeout_seconds = getattr(settings, 'PASSWORD_RESET_TIMEOUT', 259200)
+    ctx['token_expiry_days'] = timeout_seconds // 86400
+    ctx['password_reset_url'] = _build_absolute_url(
+        f'/accounts/reset/{uid}/{token}/'
+    )
+
+    _send_email(
+        subject='Inkscriptio — Password Reset',
+        template_name='password_reset',
         context=ctx,
         recipient_email=user.email,
     )
