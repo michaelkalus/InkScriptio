@@ -765,6 +765,35 @@ class UserProfile(models.Model):
         return value
 
 
+class TranscriptionLog(models.Model):
+    """Append-only log for persistent transcription statistics.
+    Survives deletion of Transcription records (retention, manual delete).
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='transcription_logs')
+    username = models.CharField(max_length=150)
+    created_at = models.DateTimeField(db_index=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    audio_duration_seconds = models.FloatField(null=True, blank=True)
+    processing_duration_seconds = models.FloatField(null=True, blank=True)
+    processing_strategy = models.CharField(max_length=20)
+    whisper_model = models.CharField(max_length=50)
+    status = models.CharField(max_length=20)
+    original_filename = models.CharField(max_length=500, blank=True, default='')
+    language = models.CharField(max_length=20, blank=True, default='')
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'created_at']),
+            models.Index(fields=['processing_strategy', 'created_at']),
+            models.Index(fields=['status', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.username} - {self.whisper_model} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
