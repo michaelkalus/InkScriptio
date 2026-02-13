@@ -11,7 +11,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog
 
 
 @admin.register(MediaFile)
@@ -37,6 +37,26 @@ class TranscriptionLogAdmin(UnfoldModelAdmin):
     search_fields = ['username', 'original_filename']
     readonly_fields = ['id', 'user', 'username', 'created_at', 'completed_at', 'audio_duration_seconds', 'processing_duration_seconds', 'processing_strategy', 'whisper_model', 'status', 'original_filename', 'language']
     ordering = ['-created_at']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+@admin.register(SummaryLog)
+class SummaryLogAdmin(UnfoldModelAdmin):
+    list_display = ['username', 'llm_provider', 'model_name', 'status', 'tokens_used', 'generation_time_seconds', 'created_at']
+    list_filter = ['status', 'llm_provider', 'model_name', 'created_at']
+    search_fields = ['username', 'transcription_filename']
+    readonly_fields = [
+        'id', 'user', 'username', 'created_at', 'llm_provider', 'model_name',
+        'tokens_used', 'generation_time_seconds', 'status', 'transcription_filename',
+    ]
 
     def has_add_permission(self, request):
         return False
@@ -206,7 +226,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         from django.db.models import Sum, Count, Avg, Q
         from django.utils import timezone
-        from core.models import TranscriptionLog
+        from core.models import TranscriptionLog, SummaryLog
 
         # Parse date filters
         period = request.GET.get('period', 'all')
@@ -259,6 +279,34 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             cloud_count=Count('id', filter=Q(processing_strategy='cloud_fast')),
         ).order_by('-count')
 
+        # ====== AI Summary Statistics ======
+        summary_logs = SummaryLog.objects.all()
+        if date_from:
+            summary_logs = summary_logs.filter(created_at__gte=date_from)
+
+        # Summary overall
+        summary_stats = summary_logs.aggregate(
+            total_count=Count('id'),
+            completed_count=Count('id', filter=Q(status='completed')),
+            failed_count=Count('id', filter=Q(status='failed')),
+            total_tokens=Sum('tokens_used', filter=Q(status='completed')),
+            total_generation_seconds=Sum('generation_time_seconds', filter=Q(status='completed')),
+        )
+
+        # By provider
+        by_provider = summary_logs.filter(status='completed').values('llm_provider').annotate(
+            count=Count('id'),
+            total_tokens=Sum('tokens_used'),
+            total_generation=Sum('generation_time_seconds'),
+        ).order_by('-count')
+
+        # Summary counts per user
+        summary_by_user = summary_logs.filter(status='completed').values('username').annotate(
+            summary_count=Count('id'),
+            summary_tokens=Sum('tokens_used'),
+        )
+        summary_by_user_dict = {r['username']: r for r in summary_by_user}
+
         context = {
             **self.admin_site.each_context(request),
             'title': 'Usage Report',
@@ -267,6 +315,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'by_strategy': by_strategy,
             'by_model': by_model,
             'by_user': by_user,
+            'summary_stats': summary_stats,
+            'by_provider': by_provider,
+            'summary_by_user_dict': summary_by_user_dict,
         }
         return render(request, 'admin/core/sitesettings/usage_report.html', context)
 
