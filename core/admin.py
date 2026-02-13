@@ -187,6 +187,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'google_cloud': diagnostics.test_google_cloud,
             'redis_celery': diagnostics.test_redis_celery,
             'whisper_models': diagnostics.test_whisper_models,
+            'celery_monitor': diagnostics.test_celery_monitor,
         }
 
         test_fn = tests.get(test_name)
