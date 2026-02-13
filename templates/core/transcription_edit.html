@@ -60,15 +60,23 @@
 
     <!-- Segments Edit Panel -->
     <div id="panel-segments" class="px-4 py-5 sm:p-6">
-        <p class="text-sm text-stone-500 mb-4">Click on a segment text to edit it. Click the timestamp to play from that point.</p>
+        <p class="text-sm text-stone-500 mb-4">Click on a segment text to edit it. Click the timestamp to play from that point. Speaker names can be changed when editing a segment.</p>
         <div id="segments-edit-container" class="divide-y divide-stone-100 max-h-96 overflow-y-auto">
             {% for segment in transcription.segments %}
             <div class="segment-edit py-3 flex items-start gap-3" data-index="{{ forloop.counter0 }}">
-                <button type="button"
-                        class="seek-time-btn inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-ink-700 bg-ink-100 rounded hover:bg-ink-200"
-                        data-time="{{ segment.start }}">
-                    {{ segment.start|format_time }}
-                </button>
+                <div class="flex flex-col items-center gap-1">
+                    <button type="button"
+                            class="seek-time-btn inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-ink-700 bg-ink-100 rounded hover:bg-ink-200"
+                            data-time="{{ segment.start }}">
+                        {{ segment.start|format_time }}
+                    </button>
+                    {% if segment.speaker %}
+                    <span class="segment-speaker-badge inline-flex items-center justify-center min-w-[70px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded {% if 'SPEAKER_' in segment.speaker %}text-stone-600 bg-stone-200{% else %}text-ink-600 bg-ink-100{% endif %}"
+                          data-speaker="{{ segment.speaker }}">
+                        {{ segment.speaker }}
+                    </span>
+                    {% endif %}
+                </div>
                 <div class="flex-1 min-w-0">
                     <div class="segment-text cursor-pointer hover:bg-stone-50 py-1.5 px-2 rounded border border-transparent hover:border-stone-200 text-stone-700 sm:text-sm">
                         {{ segment.text }}
@@ -78,6 +86,13 @@
                           hx-swap="none">
                         {% csrf_token %}
                         <input type="hidden" name="segment_index" value="{{ forloop.counter0 }}">
+                        <div class="mb-2">
+                            <label class="block text-xs font-medium text-stone-500 mb-1">Speaker</label>
+                            <input type="text" name="speaker"
+                                   value="{{ segment.speaker|default:'' }}"
+                                   placeholder="e.g. SPEAKER_00"
+                                   class="block w-full max-w-xs rounded-md border-0 py-1 px-2 text-stone-700 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 text-xs">
+                        </div>
                         <textarea name="text"
                                   rows="2"
                                   class="block w-full rounded-md border-0 py-1.5 px-2 text-stone-700 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm">{{ segment.text }}</textarea>
@@ -198,6 +213,29 @@ function afterSegmentSave(event, index) {
         textDiv.textContent = newText;
         form.classList.add('hidden');
         textDiv.classList.remove('hidden');
+
+        // Update speaker badge
+        const newSpeaker = (form.querySelector('input[name="speaker"]').value || '').trim();
+        const columnDiv = container.querySelector('.flex.flex-col');
+        let badge = container.querySelector('.segment-speaker-badge');
+        if (newSpeaker) {
+            const isGeneric = newSpeaker.indexOf('SPEAKER_') === 0;
+            if (badge) {
+                badge.textContent = newSpeaker;
+                badge.dataset.speaker = newSpeaker;
+                badge.className = 'segment-speaker-badge inline-flex items-center justify-center min-w-[70px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded ' +
+                    (isGeneric ? 'text-stone-600 bg-stone-200' : 'text-ink-600 bg-ink-100');
+            } else if (columnDiv) {
+                badge = document.createElement('span');
+                badge.className = 'segment-speaker-badge inline-flex items-center justify-center min-w-[70px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded ' +
+                    (isGeneric ? 'text-stone-600 bg-stone-200' : 'text-ink-600 bg-ink-100');
+                badge.dataset.speaker = newSpeaker;
+                badge.textContent = newSpeaker;
+                columnDiv.appendChild(badge);
+            }
+        } else if (badge) {
+            badge.remove();
+        }
 
         // Flash success - green ring like title
         textDiv.classList.add('ring-2', 'ring-green-500', 'bg-green-50');
