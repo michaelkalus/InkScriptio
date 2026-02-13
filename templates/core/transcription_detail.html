@@ -173,17 +173,17 @@
 
 <!-- Processing Warnings -->
 {% if transcription.get_processing_warnings %}
-<div class="bg-amber-50 border-l-4 border-amber-400 shadow sm:rounded-lg mb-6">
+<div class="bg-yellow-50 border-l-4 border-yellow-400 shadow sm:rounded-lg mb-6">
     <div class="px-4 py-4 sm:px-6">
         <div class="flex">
             <div class="flex-shrink-0">
-                <svg class="h-5 w-5 text-amber-400" viewBox="0 0 20 20" fill="currentColor">
+                <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
                 </svg>
             </div>
             <div class="ml-3">
-                <h3 class="text-sm font-medium text-amber-800">Processing Warning</h3>
-                <div class="mt-2 text-sm text-amber-700">
+                <h3 class="text-sm font-medium text-yellow-800">Processing Warning</h3>
+                <div class="mt-2 text-sm text-yellow-700">
                     <ul class="list-disc list-inside space-y-1">
                         {% for warning in transcription.get_processing_warnings %}
                         <li>{{ warning }}</li>
@@ -421,11 +421,11 @@
                     </p>
                 </div>
                 <div class="flex gap-2">
-                    <button onclick="copySummary('{{ latest_summary.id }}')"
+                    <button data-copy-summary="{{ latest_summary.id }}"
                             class="text-sm text-gray-600 hover:text-gray-900" title="Copy to clipboard">
                         Copy
                     </button>
-                    <button onclick="showGenerateForm()"
+                    <button data-action="show-generate-form"
                             class="text-sm text-blue-600 hover:text-blue-800" title="Generate new summary">
                         New
                     </button>
@@ -451,7 +451,7 @@
                             </div>
                         </div>
                     </div>
-                    <button onclick="deleteSummary('{{ latest_summary.id }}')"
+                    <button data-delete-summary="{{ latest_summary.id }}"
                             class="text-sm text-red-600 hover:text-red-800" title="Delete this summary">
                         Delete
                     </button>
@@ -503,7 +503,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <button onclick="deleteSummary('{{ summary.id }}')"
+                            <button data-delete-summary="{{ summary.id }}"
                                     class="text-xs text-red-600 hover:text-red-800">
                                 Delete
                             </button>
@@ -583,7 +583,7 @@
         </svg>
         <h3 class="mt-4 text-sm font-semibold text-gray-900">Transcription in progress</h3>
         <p class="mt-2 text-sm text-gray-500">The transcription is being generated using the <strong>{{ transcription.get_whisper_model_display }}</strong> model.</p>
-        <p class="mt-1 text-sm font-medium text-indigo-600">
+        <p class="mt-1 text-sm font-medium text-blue-600">
             {% if transcription.get_estimated_seconds %}
                 Estimated time: +- {{ transcription.get_estimated_time_display }}
                 {% if transcription.get_estimated_completion_time %}
@@ -1164,5 +1164,28 @@ const checkedProvider = document.querySelector('.summary-provider-option input[t
 if (checkedProvider) {
     checkedProvider.dispatchEvent(new Event('change'));
 }
+
+// =============================================================================
+// Summary action buttons (CSP-compliant delegation)
+// =============================================================================
+document.addEventListener('click', function(e) {
+    const copyBtn = e.target.closest('[data-copy-summary]');
+    if (copyBtn) {
+        copySummary(copyBtn.dataset.copySummary);
+        return;
+    }
+
+    const deleteBtn = e.target.closest('[data-delete-summary]');
+    if (deleteBtn) {
+        deleteSummary(deleteBtn.dataset.deleteSummary);
+        return;
+    }
+
+    const showFormBtn = e.target.closest('[data-action="show-generate-form"]');
+    if (showFormBtn) {
+        showGenerateForm();
+        return;
+    }
+});
 </script>
 {% endblock %}
