@@ -11,7 +11,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog
 
 
 @admin.register(MediaFile)
@@ -28,6 +28,24 @@ class TranscriptionAdmin(UnfoldModelAdmin):
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     search_fields = ['media_file__original_filename', 'text']
     readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at']
+
+
+@admin.register(TranscriptionLog)
+class TranscriptionLogAdmin(UnfoldModelAdmin):
+    list_display = ['username', 'whisper_model', 'processing_strategy', 'status', 'audio_duration_seconds', 'processing_duration_seconds', 'language', 'created_at']
+    list_filter = ['status', 'processing_strategy', 'whisper_model', 'language', 'created_at']
+    search_fields = ['username', 'original_filename']
+    readonly_fields = ['id', 'user', 'username', 'created_at', 'completed_at', 'audio_duration_seconds', 'processing_duration_seconds', 'processing_strategy', 'whisper_model', 'status', 'original_filename', 'language']
+    ordering = ['-created_at']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 
 @admin.register(AIToolResult)
