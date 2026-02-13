@@ -80,40 +80,26 @@ def dashboard(request):
         status__in=['completed', 'failed', 'cancelled']
     ).order_by('-completed_at')[:5]
 
-    # Statistics
+    # Statistics (from TranscriptionLog - survives transcription deletion)
+    from core.models import TranscriptionLog
     now = timezone.now()
     this_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    from django.db.models import Case, When, F, IntegerField
-
-    total_duration = user_transcriptions.aggregate(
-        total=Sum(
-            Case(
-                When(media_file__isnull=False, then=F('media_file__duration_seconds')),
-                When(media_file__isnull=True, then=F('original_duration_snapshot')),
-                default=0,
-                output_field=IntegerField()
-            )
-        )
+    user_logs = TranscriptionLog.objects.filter(user=request.user, status='completed')
+    total_duration = user_logs.aggregate(
+        total=Sum('audio_duration_seconds')
     )['total'] or 0
 
-    this_month = user_transcriptions.filter(created_at__gte=this_month_start)
-    this_month_duration = this_month.aggregate(
-        total=Sum(
-            Case(
-                When(media_file__isnull=False, then=F('media_file__duration_seconds')),
-                When(media_file__isnull=True, then=F('original_duration_snapshot')),
-                default=0,
-                output_field=IntegerField()
-            )
-        )
+    this_month_logs = user_logs.filter(created_at__gte=this_month_start)
+    this_month_duration = this_month_logs.aggregate(
+        total=Sum('audio_duration_seconds')
     )['total'] or 0
 
     stats = {
-        'total_count': user_transcriptions.count(),
-        'total_duration_minutes': total_duration // 60,
-        'this_month_count': this_month.count(),
-        'this_month_duration_minutes': this_month_duration // 60,
+        'total_count': user_logs.count(),
+        'total_duration_minutes': int(total_duration) // 60,
+        'this_month_count': this_month_logs.count(),
+        'this_month_duration_minutes': int(this_month_duration) // 60,
     }
 
     # Storage stats
