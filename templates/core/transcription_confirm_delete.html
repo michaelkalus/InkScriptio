@@ -5,8 +5,8 @@
 {% block content %}
 <div class="bg-white shadow sm:rounded-lg">
     <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-medium leading-6 text-gray-900">Delete Transcription</h3>
-        <div class="mt-2 max-w-xl text-sm text-gray-500">
+        <h3 class="text-lg font-display font-medium leading-6 text-stone-900">Delete Transcription</h3>
+        <div class="mt-2 max-w-xl text-sm text-stone-500">
             <p>Are you sure you want to delete "{{ transcription.media_file.original_filename }}"?</p>
             <p class="mt-2 font-medium text-red-600">The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone.</p>
         </div>
@@ -19,7 +19,7 @@
                 </button>
             </form>
             <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
-               class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+               class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
                 Cancel
             </a>
         </div>

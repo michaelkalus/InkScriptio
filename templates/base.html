@@ -7,73 +7,104 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}InkScriptio{% endblock %}</title>
     <link rel="icon" type="image/png" href="{% static 'favicon.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com" nonce="{{ request.csp_nonce }}"></script>
+    <script nonce="{{ request.csp_nonce }}">
+    tailwind.config = {
+        theme: {
+            extend: {
+                fontFamily: {
+                    display: ['Lora', 'Georgia', 'serif'],
+                    body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+                },
+                colors: {
+                    ink: {
+                        50:  '#f0f3f7',
+                        100: '#d9e2ec',
+                        200: '#b3c5d7',
+                        300: '#8da8c2',
+                        400: '#678bac',
+                        500: '#4a6e91',
+                        600: '#385573',
+                        700: '#2b4059',
+                        800: '#1e2d40',
+                        900: '#141d2b',
+                        950: '#0b1018',
+                    },
+                },
+            },
+        },
+    }
+    </script>
     <script src="https://unpkg.com/htmx.org@1.9.10" nonce="{{ request.csp_nonce }}"></script>
     <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer nonce="{{ request.csp_nonce }}"></script>
     <style nonce="{{ request.csp_nonce }}">
         [x-cloak] { display: none !important; }
+        html { scroll-behavior: smooth; }
     </style>
 </head>
-<body class="h-full bg-gray-50" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body class="h-full bg-stone-50 font-body" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <div class="min-h-full">
         {% if user.is_authenticated %}
-        <nav class="bg-white shadow-sm" x-data="{ mobileMenuOpen: false }">
+        <nav class="bg-ink-900 border-b border-ink-800" x-data="{ mobileMenuOpen: false }">
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="flex h-16 justify-between">
-                    <div class="flex">
-                        <div class="flex flex-shrink-0 items-center">
+                <div class="flex h-16 items-center justify-between">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
                             <a href="{% url 'core:dashboard' %}" class="flex items-center">
                                 {% static_exists 'inkscriptio_logo_navbar.png' as navbar_logo_exists %}
                                 {% static_exists 'inkscriptio_logo.png' as logo_exists %}
                                 {% if navbar_logo_exists %}
-                                    <img src="{% static 'inkscriptio_logo_navbar.png' %}" alt="InkScriptio" class="h-8 w-auto">
+                                    <img src="{% static 'inkscriptio_logo_navbar.png' %}" alt="InkScriptio" class="h-8 w-auto brightness-0 invert">
                                 {% elif logo_exists %}
-                                    <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="h-8 w-auto">
+                                    <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="h-8 w-auto brightness-0 invert">
                                 {% else %}
-                                    <span class="text-xl font-bold text-gray-900">InkScriptio</span>
+                                    <span class="font-display text-lg font-semibold text-white tracking-tight">InkScriptio</span>
                                 {% endif %}
                             </a>
                         </div>
-                        <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+                        <div class="hidden sm:ml-8 sm:flex sm:items-center sm:space-x-1">
                             <a href="{% url 'core:dashboard' %}"
-                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'dashboard' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'dashboard' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Dashboard
                             </a>
                             <a href="{% url 'core:upload' %}"
-                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'upload' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Upload
                             </a>
                             <a href="{% url 'core:transcription_list' %}"
-                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'transcription_list' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Transcriptions
                             </a>
                             <a href="{% url 'core:files_list' %}"
-                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'files_list' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Files
                             </a>
                             <a href="{% url 'core:user_settings' %}"
-                               class="inline-flex items-center border-b-2 {% if request.resolver_match.url_name == 'user_settings' %}border-blue-500 text-gray-900{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700{% endif %} px-1 pt-1 text-sm font-medium">
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'user_settings' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Settings
                             </a>
                         </div>
                     </div>
-                    <div class="hidden sm:flex sm:items-center">
+                    <div class="hidden sm:flex sm:items-center sm:space-x-4">
                         {% if user.is_staff %}
-                        <a href="{% url 'admin:index' %}" class="text-sm text-gray-500 hover:text-gray-700 mr-4">
-                            Administration
+                        <a href="{% url 'admin:index' %}" class="text-sm text-ink-300 hover:text-white transition-colors">
+                            Admin
                         </a>
                         {% endif %}
-                        <span class="text-sm text-gray-500 mr-4">{{ user.username }}</span>
+                        <span class="text-sm text-ink-400">{{ user.username }}</span>
                         <form method="post" action="{% url 'accounts:logout' %}" class="inline">
                             {% csrf_token %}
-                            <button type="submit" class="text-sm text-gray-500 hover:text-gray-700">
+                            <button type="submit" class="text-sm text-ink-300 hover:text-white transition-colors">
                                 Logout
                             </button>
                         </form>
                     </div>
                     <div class="flex items-center sm:hidden">
                         <button @click="mobileMenuOpen = !mobileMenuOpen" type="button"
-                                class="inline-flex items-center justify-center rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-500">
+                                class="inline-flex items-center justify-center rounded-md p-2 text-ink-300 hover:bg-ink-800 hover:text-white transition-colors">
                             <svg x-show="!mobileMenuOpen" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
                             </svg>
@@ -92,43 +123,43 @@
                  x-transition:leave="transition ease-in duration-150"
                  x-transition:leave-start="opacity-100 translate-y-0"
                  x-transition:leave-end="opacity-0 -translate-y-1"
-                 class="sm:hidden border-t border-gray-200">
-                <div class="space-y-1 pb-3 pt-2">
+                 class="sm:hidden border-t border-ink-800">
+                <div class="space-y-1 px-3 pb-3 pt-2">
                     <a @click="mobileMenuOpen = false" href="{% url 'core:dashboard' %}"
-                       class="block border-l-4 {% if request.resolver_match.url_name == 'dashboard' %}border-blue-500 bg-blue-50 text-blue-700{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700{% endif %} py-2 pl-3 pr-4 text-base font-medium">
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'dashboard' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Dashboard
                     </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:upload' %}"
-                       class="block border-l-4 {% if request.resolver_match.url_name == 'upload' %}border-blue-500 bg-blue-50 text-blue-700{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700{% endif %} py-2 pl-3 pr-4 text-base font-medium">
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Upload
                     </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:transcription_list' %}"
-                       class="block border-l-4 {% if request.resolver_match.url_name == 'transcription_list' %}border-blue-500 bg-blue-50 text-blue-700{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700{% endif %} py-2 pl-3 pr-4 text-base font-medium">
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Transcriptions
                     </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:files_list' %}"
-                       class="block border-l-4 {% if request.resolver_match.url_name == 'files_list' %}border-blue-500 bg-blue-50 text-blue-700{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700{% endif %} py-2 pl-3 pr-4 text-base font-medium">
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Files
                     </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:user_settings' %}"
-                       class="block border-l-4 {% if request.resolver_match.url_name == 'user_settings' %}border-blue-500 bg-blue-50 text-blue-700{% else %}border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700{% endif %} py-2 pl-3 pr-4 text-base font-medium">
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'user_settings' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Settings
                     </a>
                 </div>
-                <div class="border-t border-gray-200 pb-3 pt-3">
-                    <div class="flex items-center px-4">
-                        <span class="text-sm font-medium text-gray-500">{{ user.username }}</span>
+                <div class="border-t border-ink-800 px-3 pb-3 pt-3">
+                    <div class="flex items-center px-3">
+                        <span class="text-sm font-medium text-ink-300">{{ user.username }}</span>
                     </div>
                     <div class="mt-2 space-y-1">
                         {% if user.is_staff %}
                         <a @click="mobileMenuOpen = false" href="{% url 'admin:index' %}"
-                           class="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-700">
-                            Administration
+                           class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
+                            Admin
                         </a>
                         {% endif %}
                         <form method="post" action="{% url 'accounts:logout' %}">
                             {% csrf_token %}
-                            <button type="submit" class="block w-full text-left px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-50 hover:text-gray-700">
+                            <button type="submit" class="block w-full text-left rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
                                 Logout
                             </button>
                         </form>
@@ -162,7 +193,7 @@
                      'bg-green-50 text-green-800 border-green-200': toast.type === 'success',
                      'bg-red-50 text-red-800 border-red-200': toast.type === 'error',
                      'bg-yellow-50 text-yellow-800 border-yellow-200': toast.type === 'warning',
-                     'bg-blue-50 text-blue-800 border-blue-200': toast.type === 'info',
+                     'bg-ink-50 text-ink-800 border-ink-200': toast.type === 'info',
                  }">
                 <!-- Icons -->
                 <svg x-show="toast.type === 'success'" class="h-5 w-5 flex-shrink-0 text-green-400" viewBox="0 0 20 20" fill="currentColor">
@@ -174,7 +205,7 @@
                 <svg x-show="toast.type === 'warning'" class="h-5 w-5 flex-shrink-0 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
                 </svg>
-                <svg x-show="toast.type === 'info'" class="h-5 w-5 flex-shrink-0 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+                <svg x-show="toast.type === 'info'" class="h-5 w-5 flex-shrink-0 text-ink-400" viewBox="0 0 20 20" fill="currentColor">
                     <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
                 </svg>
                 <span x-text="toast.message"></span>

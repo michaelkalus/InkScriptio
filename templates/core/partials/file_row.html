@@ -1,15 +1,15 @@
 {% load transcription_tags %}
-<tbody x-data="{ editing: false, playing: false }" id="file-group-{{ file.pk }}" class="bg-white divide-y divide-gray-200 border-b border-gray-200 last:border-0">
+<tbody x-data="{ editing: false, playing: false }" id="file-group-{{ file.pk }}" class="bg-white divide-y divide-stone-200 border-b border-stone-200 last:border-0">
 <tr id="file-row-{{ file.pk }}">
     <!-- Play button -->
     <td class="px-3 py-4 whitespace-nowrap">
         <button @click="playing = !playing; if(playing) { $nextTick(() => $refs.player.play()); } else { $refs.player.pause(); }"
-                class="text-gray-400 hover:text-blue-600 transition-colors"
+                class="text-stone-400 hover:text-ink-600 transition-colors"
                 title="Preview file">
             <svg x-show="!playing" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
             </svg>
-            <svg x-show="playing" x-cloak class="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
+            <svg x-show="playing" x-cloak class="h-5 w-5 text-ink-600" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
             </svg>
         </button>
@@ -18,7 +18,7 @@
     <!-- Filename (editable) -->
     <td class="px-6 py-4 whitespace-nowrap">
         <div x-show="!editing">
-            <button @click="editing = true" class="text-sm font-medium text-gray-900 hover:text-blue-600 text-left truncate max-w-xs" :title="'{{ file.original_filename|escapejs }}'">
+            <button @click="editing = true" class="text-sm font-medium text-stone-900 hover:text-ink-600 text-left truncate max-w-xs" :title="'{{ file.original_filename|escapejs }}'">
                 {{ file.original_filename|truncatechars:40 }}
             </button>
         </div>
@@ -30,7 +30,7 @@
                   class="flex items-center gap-2">
                 {% csrf_token %}
                 <input type="text" name="filename" value="{{ file.original_filename }}"
-                       class="text-sm rounded border-gray-300 focus:border-blue-500 focus:ring-blue-500 py-1 px-2"
+                       class="text-sm rounded border-stone-300 focus:border-ink-500 focus:ring-ink-500 py-1 px-2"
                        x-ref="filenameInput"
                        @keydown.escape="editing = false"
                        x-init="$watch('editing', v => { if(v) $nextTick(() => $refs.filenameInput.select()) })">
@@ -39,7 +39,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                     </svg>
                 </button>
-                <button type="button" @click="editing = false" class="text-gray-400 hover:text-gray-600">
+                <button type="button" @click="editing = false" class="text-stone-400 hover:text-stone-600">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                     </svg>
@@ -49,7 +49,7 @@
     </td>
 
     <!-- Type -->
-    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-stone-500">
         {% if file.mime_type|slice:":5" == "audio" %}
             <span class="inline-flex items-center gap-1">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -68,12 +68,12 @@
     </td>
 
     <!-- Size -->
-    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-stone-500">
         {{ file.file_size|filesizeformat }}
     </td>
 
     <!-- Duration -->
-    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-stone-500">
         {% if file.duration_seconds %}
             {{ file.duration_seconds|duration_format }}
         {% else %}
@@ -82,18 +82,18 @@
     </td>
 
     <!-- Uploaded -->
-    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+    <td class="px-6 py-4 whitespace-nowrap text-sm text-stone-500">
         {{ file.created_at|date:"d.m.Y H:i" }}
     </td>
 
     <!-- Transcriptions count -->
     <td class="px-6 py-4 whitespace-nowrap">
         {% if file.transcription_count > 0 %}
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-ink-100 text-ink-800">
                 {{ file.transcription_count }}
             </span>
         {% else %}
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-600">
                 0
             </span>
         {% endif %}
@@ -103,7 +103,7 @@
     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
         <div class="relative inline-block text-left" x-data="{ open: false }">
             <button @click="open = !open" type="button"
-                    class="inline-flex items-center px-2 py-1 text-gray-400 hover:text-gray-600">
+                    class="inline-flex items-center px-2 py-1 text-stone-400 hover:text-stone-600">
                 <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z" />
                 </svg>
@@ -113,13 +113,13 @@
                 <div class="py-1">
                     <!-- Create transcription -->
                     <button @click="open = false; $dispatch('open-transcription-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
-                            class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                            class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         Create transcription
                     </button>
 
                     <!-- Download -->
                     <a href="{% url 'core:file_download' pk=file.pk %}"
-                       class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                       class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         Download
                     </a>
 
@@ -142,7 +142,7 @@
 
 <!-- Inline audio/video player (shown when playing) -->
 <tr x-show="playing" x-cloak id="file-player-{{ file.pk }}">
-    <td colspan="8" class="px-6 py-4 bg-gray-50 border-t border-gray-100">
+    <td colspan="8" class="px-6 py-4 bg-stone-50 border-t border-stone-100">
         <div class="max-w-3xl mx-auto">
             {% if file.mime_type|slice:":5" == "audio" %}
             <audio x-ref="player" controls class="w-full" @ended="playing = false" preload="none">
@@ -156,7 +156,7 @@
             </video>
             {% endif %}
             <div class="mt-2 text-right">
-                <button @click="playing = false; $refs.player.pause()" class="text-xs text-gray-500 hover:text-gray-700">
+                <button @click="playing = false; $refs.player.pause()" class="text-xs text-stone-500 hover:text-stone-700">
                     Close preview
                 </button>
             </div>

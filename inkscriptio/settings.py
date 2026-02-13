@@ -129,17 +129,17 @@ UNFOLD = {
     ],
     "COLORS": {
         "primary": {
-            "50": "oklch(0.970 0.014 254.604)",
-            "100": "oklch(0.932 0.032 254.940)",
-            "200": "oklch(0.882 0.059 254.128)",
-            "300": "oklch(0.809 0.105 251.813)",
-            "400": "oklch(0.720 0.148 254.328)",
-            "500": "oklch(0.623 0.209 259.532)",
-            "600": "oklch(0.546 0.236 264.052)",
-            "700": "oklch(0.488 0.217 264.376)",
-            "800": "oklch(0.424 0.183 265.638)",
-            "900": "oklch(0.379 0.153 265.522)",
-            "950": "oklch(0.282 0.105 267.935)",
+            "50": "oklch(0.963 0.006 255.582)",
+            "100": "oklch(0.909 0.017 250.913)",
+            "200": "oklch(0.815 0.032 248.258)",
+            "300": "oklch(0.720 0.048 247.531)",
+            "400": "oklch(0.622 0.064 246.709)",
+            "500": "oklch(0.526 0.069 248.597)",
+            "600": "oklch(0.440 0.061 250.165)",
+            "700": "oklch(0.366 0.051 253.397)",
+            "800": "oklch(0.293 0.040 254.754)",
+            "900": "oklch(0.229 0.030 259.040)",
+            "950": "oklch(0.172 0.019 259.669)",
         },
     },
 }
@@ -257,11 +257,12 @@ CSP_SCRIPT_SRC = (
     "'unsafe-eval'"
 )
 
-# Styles: self + CDNs + unsafe-inline (Tailwind generates inline styles)
+# Styles: self + CDNs + unsafe-inline (Tailwind generates inline styles) + Google Fonts
 CSP_STYLE_SRC = (
     SELF,
     "'unsafe-inline'",
-    "https://cdn.tailwindcss.com"
+    "https://cdn.tailwindcss.com",
+    "https://fonts.googleapis.com",
 )
 
 # Images: self + data URIs (for inline images)
@@ -270,8 +271,8 @@ CSP_IMG_SRC = (SELF, "data:", "blob:")
 # Media: self (for audio/video playback)
 CSP_MEDIA_SRC = (SELF, "blob:")
 
-# Fonts: self
-CSP_FONT_SRC = (SELF,)
+# Fonts: self + Google Fonts
+CSP_FONT_SRC = (SELF, "https://fonts.gstatic.com")
 
 # Connect: self (for HTMX/fetch requests)
 CSP_CONNECT_SRC = (SELF,)

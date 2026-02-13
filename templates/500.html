@@ -4,16 +4,39 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>500 - Server Error | Inkscriptio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                fontFamily: {
+                    display: ['Lora', 'Georgia', 'serif'],
+                    body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+                },
+                colors: {
+                    ink: {
+                        50: '#f0f3f7', 100: '#d9e2ec', 200: '#b3c5d7',
+                        300: '#8da8c2', 400: '#678bac', 500: '#4a6e91',
+                        600: '#385573', 700: '#2b4059', 800: '#1e2d40',
+                        900: '#141d2b', 950: '#0b1018',
+                    },
+                },
+            },
+        },
+    }
+    </script>
 </head>
-<body class="h-full bg-gray-50">
+<body class="h-full bg-stone-50 font-body">
     <div class="min-h-full flex flex-col justify-center py-12 sm:px-6 lg:px-8">
         <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
-            <h1 class="text-9xl font-bold text-gray-300">500</h1>
-            <h2 class="mt-6 text-2xl font-bold text-gray-900">Server Error</h2>
-            <p class="mt-2 text-gray-600">Something went wrong on our end. Please try again later.</p>
+            <h1 class="text-9xl font-bold text-stone-300">500</h1>
+            <h2 class="mt-6 text-2xl font-bold text-stone-900 font-display">Server Error</h2>
+            <p class="mt-2 text-stone-600">Something went wrong on our end. Please try again later.</p>
             <div class="mt-8">
-                <a href="/" class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                <a href="/" class="inline-flex items-center rounded-md bg-ink-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                     Go to Dashboard
                 </a>
             </div>

@@ -1,34 +1,34 @@
 {% extends "emails/base.html" %}
 
 {% block content %}
-<h2 style="margin: 0 0 16px; font-size: 22px; color: #111827;">Transcription Complete</h2>
+<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">Transcription Complete</h2>
 
-<p style="margin: 0 0 16px; font-size: 15px; color: #374151; line-height: 1.6;">
+<p style="margin: 0 0 16px; font-size: 15px; color: #44403c; line-height: 1.6;">
     Hello <strong>{{ username }}</strong>,
 </p>
 
-<p style="margin: 0 0 20px; font-size: 15px; color: #374151; line-height: 1.6;">
+<p style="margin: 0 0 20px; font-size: 15px; color: #44403c; line-height: 1.6;">
     Your transcription has been completed successfully.
 </p>
 
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 24px; background-color: #f9fafb; border-radius: 6px; border: 1px solid #e5e7eb;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 24px; background-color: #fafaf9; border-radius: 6px; border: 1px solid #e7e5e4;">
     <tr>
         <td style="padding: 16px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #6b7280; width: 120px;">File:</td>
-                    <td style="padding: 4px 0; font-size: 14px; color: #111827; font-weight: 500;">{{ filename }}</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; width: 120px;">File:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917; font-weight: 500;">{{ filename }}</td>
                 </tr>
                 {% if model %}
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #6b7280;">Model:</td>
-                    <td style="padding: 4px 0; font-size: 14px; color: #111827;">{{ model }}</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c;">Model:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{{ model }}</td>
                 </tr>
                 {% endif %}
                 {% if duration %}
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #6b7280;">Processing time:</td>
-                    <td style="padding: 4px 0; font-size: 14px; color: #111827;">{{ duration }}</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c;">Processing time:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{{ duration }}</td>
                 </tr>
                 {% endif %}
             </table>
@@ -38,7 +38,7 @@
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 16px;">
     <tr>
-        <td style="background-color: #2563eb; border-radius: 6px;">
+        <td style="background-color: #385573; border-radius: 6px;">
             <a href="{{ detail_url }}" style="display: inline-block; padding: 12px 24px; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none;">
                 View Transcription
             </a>

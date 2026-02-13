@@ -12,55 +12,55 @@
             {% if logo_exists %}
                 <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="mx-auto h-32 w-auto">
             {% else %}
-                <h1 class="text-3xl font-bold text-gray-900">InkScriptio</h1>
+                <h1 class="font-display text-4xl font-bold text-stone-900 tracking-tight">InkScriptio</h1>
             {% endif %}
         </a>
-        <h2 class="mt-6 text-center text-2xl font-bold leading-9 tracking-tight text-gray-900">
+        <h2 class="mt-6 text-center text-xl font-medium leading-9 text-stone-600">
             Sign in to your account
         </h2>
     </div>
 
-    <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-[480px]">
-        <div class="bg-white px-6 py-12 shadow sm:rounded-lg sm:px-12">
+    <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-md">
+        <div class="bg-white px-6 py-12 border border-stone-200 sm:rounded-lg sm:px-12">
             <form class="space-y-6" method="post">
                 {% csrf_token %}
 
                 {% if form.errors %}
-                <div class="rounded-md bg-red-50 p-4">
+                <div class="rounded-md bg-red-50 p-4 border border-red-100">
                     <p class="text-sm text-red-800">Invalid username or password.</p>
                 </div>
                 {% endif %}
 
                 <div>
-                    <label for="id_username" class="block text-sm font-medium leading-6 text-gray-900">
+                    <label for="id_username" class="block text-sm font-medium leading-6 text-stone-900">
                         Username
                     </label>
                     <div class="mt-2">
                         <input id="id_username" name="username" type="text" required
-                               class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6 px-3">
+                               class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 px-3">
                     </div>
                 </div>
 
                 <div>
-                    <label for="id_password" class="block text-sm font-medium leading-6 text-gray-900">
+                    <label for="id_password" class="block text-sm font-medium leading-6 text-stone-900">
                         Password
                     </label>
                     <div class="mt-2">
                         <input id="id_password" name="password" type="password" required
-                               class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6 px-3">
+                               class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 px-3">
                     </div>
                 </div>
 
                 <div>
                     <button type="submit"
-                            class="flex w-full justify-center rounded-md bg-blue-600 px-3 py-1.5 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+                            class="flex w-full justify-center rounded-md bg-ink-700 px-3 py-2 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-ink-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-600 transition-colors">
                         Sign in
                     </button>
                 </div>
             </form>
         </div>
 
-        <p class="mt-10 text-center text-sm text-gray-500">
+        <p class="mt-10 text-center text-sm text-stone-500">
             Don't have an account? Contact your administrator.
         </p>
     </div>

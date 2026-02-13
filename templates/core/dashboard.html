@@ -7,13 +7,13 @@
 <!-- Header with Quick Upload -->
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
             Dashboard
         </h2>
     </div>
     <div class="mt-4 flex md:ml-4 md:mt-0">
         <a href="{% url 'core:upload' %}"
-           class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+           class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
             <svg class="-ml-0.5 mr-1.5 h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                 <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
                 <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
@@ -32,9 +32,9 @@
 <!-- Recent Transcriptions -->
 <div class="mb-6">
     <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-semibold text-gray-900">Recent</h3>
+        <h3 class="text-base font-display font-semibold text-stone-900">Recent</h3>
         {% if recent %}
-        <a href="{% url 'core:transcription_list' %}" class="text-sm text-blue-600 hover:text-blue-800">
+        <a href="{% url 'core:transcription_list' %}" class="text-sm text-ink-600 hover:text-ink-800">
             View all &rarr;
         </a>
         {% endif %}
@@ -52,7 +52,7 @@
                 {% elif t.status == 'failed' %}
                 <span class="inline-flex h-2 w-2 rounded-full bg-red-400"></span>
                 {% else %}
-                <span class="inline-flex h-2 w-2 rounded-full bg-gray-400"></span>
+                <span class="inline-flex h-2 w-2 rounded-full bg-stone-400"></span>
                 {% endif %}
             </div>
 
@@ -63,19 +63,19 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
                 {% else %}
-                <svg class="h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="h-8 w-8 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
                 </svg>
                 {% endif %}
             </div>
 
             <!-- Filename / Title -->
-            <p class="text-sm font-medium text-gray-900 truncate" title="{{ t.title|default:t.display_filename }}">
+            <p class="text-sm font-medium text-stone-900 truncate" title="{{ t.title|default:t.display_filename }}">
                 {{ t.title|default:t.display_filename }}
             </p>
 
             <!-- Duration and date -->
-            <div class="mt-2 flex items-center justify-between text-xs text-gray-500">
+            <div class="mt-2 flex items-center justify-between text-xs text-stone-500">
                 <span>
                     {% if t.display_duration %}
                         {{ t.display_duration|format_duration }}
@@ -96,14 +96,14 @@
     {% else %}
     <!-- Empty state -->
     <div class="text-center py-12 bg-white rounded-lg shadow">
-        <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
         </svg>
-        <h3 class="mt-2 text-sm font-semibold text-gray-900">No transcriptions yet</h3>
-        <p class="mt-1 text-sm text-gray-500">Get started by uploading an audio or video file.</p>
+        <h3 class="mt-2 text-sm font-semibold text-stone-900">No transcriptions yet</h3>
+        <p class="mt-1 text-sm text-stone-500">Get started by uploading an audio or video file.</p>
         <div class="mt-6">
             <a href="{% url 'core:upload' %}"
-               class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+               class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                 <svg class="-ml-0.5 mr-1.5 h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                     <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
                     <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
@@ -117,15 +117,15 @@
 
 <!-- Statistics Footer -->
 {% if stats.total_count > 0 %}
-<div class="border-t border-gray-200 pt-6">
+<div class="border-t border-stone-200 pt-6">
     <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-gray-500 truncate">Total Transcriptions</dt>
-            <dd class="mt-1 text-2xl font-semibold text-gray-900">{{ stats.total_count }}</dd>
+            <dt class="text-xs font-medium text-stone-500 truncate">Total Transcriptions</dt>
+            <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">{{ stats.total_count }}</dd>
         </div>
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-gray-500 truncate">Total Audio</dt>
-            <dd class="mt-1 text-2xl font-semibold text-gray-900">
+            <dt class="text-xs font-medium text-stone-500 truncate">Total Audio</dt>
+            <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">
                 {% if stats.total_duration_minutes >= 60 %}
                     {{ stats.total_duration_minutes|div:60 }}h {{ stats.total_duration_minutes|mod:60 }}m
                 {% else %}
@@ -134,12 +134,12 @@
             </dd>
         </div>
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-gray-500 truncate">This Month</dt>
-            <dd class="mt-1 text-2xl font-semibold text-gray-900">{{ stats.this_month_count }}</dd>
+            <dt class="text-xs font-medium text-stone-500 truncate">This Month</dt>
+            <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">{{ stats.this_month_count }}</dd>
         </div>
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-gray-500 truncate">This Month Audio</dt>
-            <dd class="mt-1 text-2xl font-semibold text-gray-900">
+            <dt class="text-xs font-medium text-stone-500 truncate">This Month Audio</dt>
+            <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">
                 {% if stats.this_month_duration_minutes >= 60 %}
                     {{ stats.this_month_duration_minutes|div:60 }}h {{ stats.this_month_duration_minutes|mod:60 }}m
                 {% else %}
@@ -157,20 +157,20 @@
         <div class="flex items-center justify-between">
             <div class="flex items-center">
                 <div class="flex-shrink-0">
-                    <svg class="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg class="h-8 w-8 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                     </svg>
                 </div>
                 <div class="ml-4">
-                    <h3 class="text-base font-semibold text-gray-900">Storage</h3>
-                    <div class="mt-1 flex items-center gap-4 text-sm text-gray-500">
+                    <h3 class="text-base font-display font-semibold text-stone-900">Storage</h3>
+                    <div class="mt-1 flex items-center gap-4 text-sm text-stone-500">
                         <span>{{ storage_stats.file_count|default:0 }} file{{ storage_stats.file_count|pluralize }}</span>
-                        <span class="text-gray-300">|</span>
+                        <span class="text-stone-300">|</span>
                         <span>{{ storage_stats.total_size|default:0|filesizeformat }}</span>
                     </div>
                 </div>
             </div>
-            <a href="{% url 'core:files_list' %}" class="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-800">
+            <a href="{% url 'core:files_list' %}" class="inline-flex items-center text-sm font-medium text-ink-600 hover:text-ink-800">
                 Manage files
                 <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />

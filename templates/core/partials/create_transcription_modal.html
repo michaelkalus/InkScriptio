@@ -12,7 +12,7 @@
 
     <!-- Backdrop -->
     <div x-show="open" x-cloak
-         class="fixed inset-0 bg-gray-500 bg-opacity-75 transition-opacity z-40"
+         class="fixed inset-0 bg-stone-500 bg-opacity-75 transition-opacity z-40"
          @click="open = false"></div>
 
     <!-- Modal -->
@@ -26,27 +26,27 @@
                     {% csrf_token %}
 
                     <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
-                        <h3 class="text-lg font-semibold leading-6 text-gray-900 mb-4">
+                        <h3 class="text-lg font-semibold leading-6 text-stone-900 mb-4 font-display">
                             New Transcription
                         </h3>
 
-                        <p class="text-sm text-gray-500 mb-4">
-                            File: <span class="font-medium text-gray-900" x-text="fileName"></span>
+                        <p class="text-sm text-stone-500 mb-4">
+                            File: <span class="font-medium text-stone-900" x-text="fileName"></span>
                         </p>
 
                         <!-- Strategy -->
                         <div class="mb-4">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">Strategy</label>
+                            <label class="block text-sm font-medium text-stone-700 mb-2">Strategy</label>
                             <div class="flex gap-4">
                                 <label class="inline-flex items-center">
                                     <input type="radio" name="strategy" value="local_secure" x-model="strategy"
-                                           class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
-                                    <span class="ml-2 text-sm text-gray-700">Local (Private)</span>
+                                           class="h-4 w-4 text-ink-600 border-stone-300 focus:ring-ink-500">
+                                    <span class="ml-2 text-sm text-stone-700">Local (Private)</span>
                                 </label>
                                 <label class="inline-flex items-center" x-show="!isSecureMode">
                                     <input type="radio" name="strategy" value="cloud_fast" x-model="strategy"
-                                           class="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500">
-                                    <span class="ml-2 text-sm text-gray-700">Cloud (Fast)</span>
+                                           class="h-4 w-4 text-ink-600 border-stone-300 focus:ring-ink-500">
+                                    <span class="ml-2 text-sm text-stone-700">Cloud (Fast)</span>
                                 </label>
                             </div>
                             <p x-show="isSecureMode" class="mt-1 text-xs text-yellow-600">
@@ -56,9 +56,9 @@
 
                         <!-- Model -->
                         <div class="mb-4">
-                            <label for="modal-model" class="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                            <label for="modal-model" class="block text-sm font-medium text-stone-700 mb-1">Model</label>
                             <select name="model" id="modal-model"
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                    class="block w-full rounded-md border-stone-300 shadow-sm focus:border-ink-500 focus:ring-ink-500 sm:text-sm">
                                 <template x-if="strategy === 'local_secure'">
                                     <template x-for="(label, value) in {
                                         {% for value, label in site_settings.get_local_model_choices %}'{{ value }}': '{{ label }}'{% if not forloop.last %}, {% endif %}{% endfor %}
@@ -78,9 +78,9 @@
 
                         <!-- Language -->
                         <div class="mb-4">
-                            <label for="modal-language" class="block text-sm font-medium text-gray-700 mb-1">Language</label>
+                            <label for="modal-language" class="block text-sm font-medium text-stone-700 mb-1">Language</label>
                             <select name="language" id="modal-language"
-                                    class="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                    class="block w-full rounded-md border-stone-300 shadow-sm focus:border-ink-500 focus:ring-ink-500 sm:text-sm">
                                 <option value="cs" selected>Czech</option>
                                 <option value="en">English</option>
                             </select>
@@ -89,9 +89,9 @@
                         <!-- Delete after transcription -->
                         <div class="flex items-center">
                             <input type="checkbox" name="delete_after" id="modal-delete-after"
-                                   class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-500"
                                    {% if user_profile.delete_file_after_transcription %}checked{% endif %}>
-                            <label for="modal-delete-after" class="ml-2 text-sm text-gray-700">
+                            <label for="modal-delete-after" class="ml-2 text-sm text-stone-700">
                                 Delete file after transcription completes
                             </label>
                         </div>
@@ -100,22 +100,22 @@
                         <!-- Email notification -->
                         <div class="flex items-center mt-3">
                             <input type="checkbox" name="notify_on_completion" id="modal-notify"
-                                   class="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-500"
                                    {% if user_profile.email_notifications %}checked{% endif %}>
-                            <label for="modal-notify" class="ml-2 text-sm text-gray-700">
+                            <label for="modal-notify" class="ml-2 text-sm text-stone-700">
                                 Email me when done
                             </label>
                         </div>
                         {% endif %}
                     </div>
 
-                    <div class="bg-gray-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                    <div class="bg-stone-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
                         <button type="submit"
-                                class="inline-flex w-full justify-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 sm:ml-3 sm:w-auto">
+                                class="inline-flex w-full justify-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 sm:ml-3 sm:w-auto">
                             Start Transcription
                         </button>
                         <button type="button" @click="open = false"
-                                class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:mt-0 sm:w-auto">
+                                class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 sm:mt-0 sm:w-auto">
                             Cancel
                         </button>
                     </div>

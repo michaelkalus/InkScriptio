@@ -5,10 +5,10 @@
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
             New Transcription
         </h2>
-        <p class="mt-1 text-sm text-gray-500">
+        <p class="mt-1 text-sm text-stone-500">
             Upload a file or provide a URL to an audio/video for transcription.
         </p>
     </div>
@@ -31,16 +31,16 @@
     </div>
 </div>
 {% elif whisper_status and whisper_status.offline_mode %}
-<div class="rounded-md bg-blue-50 p-4 mb-6">
+<div class="rounded-md bg-ink-50 p-4 mb-6">
     <div class="flex">
         <div class="flex-shrink-0">
-            <svg class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+            <svg class="h-5 w-5 text-ink-400" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clip-rule="evenodd" />
             </svg>
         </div>
         <div class="ml-3">
-            <h3 class="text-sm font-medium text-blue-800">Offline mode</h3>
-            <div class="mt-2 text-sm text-blue-700">
+            <h3 class="text-sm font-medium text-ink-800">Offline mode</h3>
+            <div class="mt-2 text-sm text-ink-700">
                 <p>Available models: {{ whisper_status.available_models|join:", " }}</p>
             </div>
         </div>
@@ -64,16 +64,16 @@
             {% csrf_token %}
 
             <!-- Source Selection Tabs -->
-            <div class="border-b border-gray-200">
+            <div class="border-b border-stone-200">
                 <nav class="-mb-px flex space-x-8" aria-label="Source">
                     <button type="button" id="tab-file"
                             data-tab="file"
-                            class="tab-button border-blue-500 text-blue-600 whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
+                            class="tab-button border-ink-500 text-ink-600 whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
                         Upload File
                     </button>
                     <button type="button" id="tab-url"
                             data-tab="url"
-                            class="tab-button border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
+                            class="tab-button border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700 whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
                         Download from URL
                     </button>
                 </nav>
@@ -81,26 +81,26 @@
 
             <!-- File Upload Section -->
             <div id="section-file">
-                <label for="id_file" class="block text-sm font-medium leading-6 text-gray-900">
+                <label for="id_file" class="block text-sm font-medium leading-6 text-stone-900">
                     Audio/Video File
                 </label>
                 <div class="mt-2">
                     {{ form.file }}
                 </div>
-                <p class="mt-2 text-sm text-gray-500">
+                <p class="mt-2 text-sm text-stone-500">
                     Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI
                 </p>
             </div>
 
             <!-- URL Download Section -->
             <div id="section-url" class="hidden">
-                <label for="id_url" class="block text-sm font-medium leading-6 text-gray-900">
+                <label for="id_url" class="block text-sm font-medium leading-6 text-stone-900">
                     File URL
                 </label>
                 <div class="mt-2">
                     {{ form.url }}
                 </div>
-                <p class="mt-2 text-sm text-gray-500">
+                <p class="mt-2 text-sm text-stone-500">
                     Enter a direct link to an audio/video file. SharePoint/OneDrive links are supported.
                 </p>
 
@@ -111,7 +111,7 @@
                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                     </svg>
                     <span>Connected to Microsoft</span>
-                    <a href="{% url 'accounts:microsoft_disconnect' %}" class="text-gray-500 hover:text-gray-700 ml-2">(disconnect)</a>
+                    <a href="{% url 'accounts:microsoft_disconnect' %}" class="text-stone-500 hover:text-stone-700 ml-2">(disconnect)</a>
                 </div>
                 {% endif %}
             </div>
@@ -133,7 +133,7 @@
                         {% if azure_ad_configured %}
                         <div class="mt-4">
                             <a href="{% url 'accounts:microsoft_login' %}?next={% url 'core:upload' %}"
-                               class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+                               class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
                                 <svg class="w-4 h-4 mr-2" viewBox="0 0 23 23" fill="none">
                                     <path fill="#f35325" d="M1 1h10v10H1z"/>
                                     <path fill="#81bc06" d="M12 1h10v10H12z"/>
@@ -156,21 +156,21 @@
             <!-- Progress Bar (Initially hidden) -->
             <div id="progress-container" class="hidden">
                 <div class="flex justify-between mb-1">
-                    <span class="text-sm font-medium text-blue-700">Uploading file...</span>
-                    <span id="progress-text" class="text-sm font-medium text-blue-700">0%</span>
+                    <span class="text-sm font-medium text-ink-700">Uploading file...</span>
+                    <span id="progress-text" class="text-sm font-medium text-ink-700">0%</span>
                 </div>
-                <div class="w-full bg-gray-200 rounded-full h-2.5">
-                    <div id="progress-bar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                <div class="w-full bg-stone-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
                 </div>
             </div>
 
             <div>
-                <label for="id_language" class="block text-sm font-medium leading-6 text-gray-900">
+                <label for="id_language" class="block text-sm font-medium leading-6 text-stone-900">
                     Language
                 </label>
                 <div class="mt-2">
                     <select name="language" id="id_language"
-                            class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                            class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
                         <option value="cs" selected>Czech</option>
                         <option value="en">English</option>
                     </select>
@@ -178,42 +178,42 @@
             </div>
 
             <div>
-                <label class="block text-sm font-medium leading-6 text-gray-900 mb-3">
+                <label class="block text-sm font-medium leading-6 text-stone-900 mb-3">
                     Processing Strategy
                 </label>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Local Option -->
-                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none ring-2 ring-blue-600 border-transparent" id="option-local">
+                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none ring-2 ring-ink-600 border-transparent" id="option-local">
                         <input type="radio" name="processing_strategy" value="local_secure" class="sr-only" checked>
                         <span class="flex flex-1">
                             <span class="flex flex-col">
-                                <span class="flex items-center text-sm font-medium text-gray-900">
+                                <span class="flex items-center text-sm font-medium text-stone-900">
                                     <svg class="w-5 h-5 mr-2 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                                     </svg>
                                     Secure Local
                                 </span>
-                                <span class="mt-1 flex items-center text-sm text-gray-500">Processing happens on this server. Data never leaves your infrastructure. 100% Private.</span>
+                                <span class="mt-1 flex items-center text-sm text-stone-500">Processing happens on this server. Data never leaves your infrastructure. 100% Private.</span>
                             </span>
                         </span>
-                        <svg class="h-5 w-5 text-blue-600" id="check-local" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                        <svg class="h-5 w-5 text-ink-600" id="check-local" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
                         </svg>
                     </label>
 
                     <!-- Cloud Option -->
                     {% if not request.user.profile.is_secure_mode %}
-                    <label class="relative flex cursor-pointer rounded-lg border border-gray-300 bg-white p-4 shadow-sm focus:outline-none hover:bg-gray-50" id="option-cloud">
+                    <label class="relative flex cursor-pointer rounded-lg border border-stone-300 bg-white p-4 shadow-sm focus:outline-none hover:bg-stone-50" id="option-cloud">
                         <input type="radio" name="processing_strategy" value="cloud_fast" class="sr-only">
                         <span class="flex flex-1">
                             <span class="flex flex-col">
-                                <span class="flex items-center text-sm font-medium text-gray-900">
-                                    <svg class="w-5 h-5 mr-2 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <span class="flex items-center text-sm font-medium text-stone-900">
+                                    <svg class="w-5 h-5 mr-2 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
                                     </svg>
                                     Cloud Fast
                                 </span>
-                                <span class="mt-1 flex items-center text-sm text-gray-500">Fastest processing via OpenAI/Google APIs. Data is handled according to each provider's privacy policy.</span>
+                                <span class="mt-1 flex items-center text-sm text-stone-500">Fastest processing via OpenAI/Google APIs. Data is handled according to each provider's privacy policy.</span>
                             </span>
                         </span>
                         <svg class="h-5 w-5 text-transparent" id="check-cloud" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -225,15 +225,15 @@
             </div>
 
             <div>
-                <label for="id_whisper_model" class="block text-sm font-medium leading-6 text-gray-900">
+                <label for="id_whisper_model" class="block text-sm font-medium leading-6 text-stone-900">
                     Transcription Model
                 </label>
                 <div class="mt-2">
-                    <select name="whisper_model" id="id_whisper_model" class="block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                    <select name="whisper_model" id="id_whisper_model" class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
                         <!-- Options filled by JS -->
                     </select>
                 </div>
-                <p class="mt-2 text-sm text-gray-500" id="model-help-text">
+                <p class="mt-2 text-sm text-stone-500" id="model-help-text">
                     Select a local Whisper model.
                 </p>
             </div>
@@ -243,10 +243,10 @@
                     {{ form.delete_after_transcription }}
                 </div>
                 <div class="ml-3">
-                    <label for="id_delete_after_transcription" class="text-sm font-medium text-gray-700">
+                    <label for="id_delete_after_transcription" class="text-sm font-medium text-stone-700">
                         Delete file after transcription
                     </label>
-                    <p class="text-xs text-gray-500">
+                    <p class="text-xs text-stone-500">
                         The uploaded file will be permanently deleted once transcription is complete.
                     </p>
                 </div>
@@ -258,10 +258,10 @@
                     {{ form.notify_on_completion }}
                 </div>
                 <div class="ml-3">
-                    <label for="id_notify_on_completion" class="text-sm font-medium text-gray-700">
+                    <label for="id_notify_on_completion" class="text-sm font-medium text-stone-700">
                         Email me when done
                     </label>
-                    <p class="text-xs text-gray-500">
+                    <p class="text-xs text-stone-500">
                         Receive an email notification when this transcription completes or fails.
                     </p>
                 </div>
@@ -270,17 +270,17 @@
 
             <div class="flex justify-end gap-x-3">
                 <a href="{% url 'core:dashboard' %}"
-                   class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+                   class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
                     Cancel
                 </a>
                 {% if whisper_status and not whisper_status.ok %}
                 <button type="button" disabled
-                        class="rounded-md bg-gray-300 px-3 py-2 text-sm font-semibold text-gray-500 shadow-sm cursor-not-allowed">
+                        class="rounded-md bg-stone-300 px-3 py-2 text-sm font-semibold text-stone-500 shadow-sm cursor-not-allowed">
                     Upload & Transcribe
                 </button>
                 {% else %}
                 <button type="submit"
-                        class="rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                        class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                     Upload & Transcribe
                 </button>
                 {% endif %}
@@ -317,31 +317,31 @@
         
         if (localCheck) {
             localCheck.classList.add('text-transparent');
-            localCheck.classList.remove('text-blue-600');
+            localCheck.classList.remove('text-ink-600');
         }
         
         if (cloudCheck) {
             cloudCheck.classList.add('text-transparent');
-            cloudCheck.classList.remove('text-blue-600');
+            cloudCheck.classList.remove('text-ink-600');
         }
 
         // Apply Active Style
         if (strategy === 'local_secure') {
-            if (localCard) localCard.classList.add('ring-2', 'ring-blue-600', 'border-transparent', 'bg-white');
-            if (cloudCard) cloudCard.classList.add('border-gray-300', 'bg-white', 'hover:bg-gray-50');
+            if (localCard) localCard.classList.add('ring-2', 'ring-ink-600', 'border-transparent', 'bg-white');
+            if (cloudCard) cloudCard.classList.add('border-stone-300', 'bg-white', 'hover:bg-stone-50');
             
             if (localCheck) {
                 localCheck.classList.remove('text-transparent');
-                localCheck.classList.add('text-blue-600');
+                localCheck.classList.add('text-ink-600');
             }
             if (helpText) helpText.innerText = 'Select a local Whisper model based on your speed/accuracy needs.';
         } else {
-            if (cloudCard) cloudCard.classList.add('ring-2', 'ring-blue-600', 'border-transparent', 'bg-white');
-            if (localCard) localCard.classList.add('border-gray-300', 'bg-white', 'hover:bg-gray-50');
+            if (cloudCard) cloudCard.classList.add('ring-2', 'ring-ink-600', 'border-transparent', 'bg-white');
+            if (localCard) localCard.classList.add('border-stone-300', 'bg-white', 'hover:bg-stone-50');
             
             if (cloudCheck) {
                 cloudCheck.classList.remove('text-transparent');
-                cloudCheck.classList.add('text-blue-600');
+                cloudCheck.classList.add('text-ink-600');
             }
             if (helpText) helpText.innerText = 'Select a cloud provider. Requires configured API keys.';
         }
@@ -373,15 +373,15 @@
         const fileInput = document.getElementById('id_file');
         const urlInput = document.getElementById('id_url');
         const submitBtn = document.querySelector('#upload-form button[type=submit]');
-        const progressLabel = document.querySelector('#progress-container .text-sm.font-medium.text-blue-700');
+        const progressLabel = document.querySelector('#progress-container .text-sm.font-medium.text-ink-700');
 
         if (tab === 'file') {
             fileSection.classList.remove('hidden');
             urlSection.classList.add('hidden');
-            fileTab.classList.add('border-blue-500', 'text-blue-600');
-            fileTab.classList.remove('border-transparent', 'text-gray-500');
-            urlTab.classList.remove('border-blue-500', 'text-blue-600');
-            urlTab.classList.add('border-transparent', 'text-gray-500');
+            fileTab.classList.add('border-ink-500', 'text-ink-600');
+            fileTab.classList.remove('border-transparent', 'text-stone-500');
+            urlTab.classList.remove('border-ink-500', 'text-ink-600');
+            urlTab.classList.add('border-transparent', 'text-stone-500');
             // Clear URL input when switching to file
             if (urlInput) {
                 urlInput.value = '';
@@ -393,10 +393,10 @@
         } else {
             urlSection.classList.remove('hidden');
             fileSection.classList.add('hidden');
-            urlTab.classList.add('border-blue-500', 'text-blue-600');
-            urlTab.classList.remove('border-transparent', 'text-gray-500');
-            fileTab.classList.remove('border-blue-500', 'text-blue-600');
-            fileTab.classList.add('border-transparent', 'text-gray-500');
+            urlTab.classList.add('border-ink-500', 'text-ink-600');
+            urlTab.classList.remove('border-transparent', 'text-stone-500');
+            fileTab.classList.remove('border-ink-500', 'text-ink-600');
+            fileTab.classList.add('border-transparent', 'text-stone-500');
             // Clear file input when switching to URL
             if (fileInput) {
                 fileInput.value = '';

@@ -7,7 +7,7 @@ class UploadForm(forms.Form):
         required=False,
         widget=forms.FileInput(attrs={
             'accept': 'audio/*,video/*',
-            'class': 'block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100',
+            'class': 'block w-full text-sm text-stone-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-ink-50 file:text-ink-700 hover:file:bg-ink-100',
             'required': 'required'
         })
     )
@@ -15,21 +15,21 @@ class UploadForm(forms.Form):
         required=False,
         widget=forms.URLInput(attrs={
             'placeholder': 'https://example.com/audio.mp3',
-            'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6'
+            'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6'
         })
     )
     language = forms.ChoiceField(
         choices=Transcription.Language.choices,
         initial=Transcription.Language.CZECH,
         widget=forms.Select(attrs={
-            'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+            'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
         })
     )
     processing_strategy = forms.ChoiceField(
         choices=Transcription.Strategy.choices,
         initial=Transcription.Strategy.LOCAL,
         widget=forms.RadioSelect(attrs={
-            'class': 'h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-600'
+            'class': 'h-4 w-4 border-stone-300 text-ink-600 focus:ring-ink-600'
         })
     )
     whisper_model = forms.ChoiceField(
@@ -37,19 +37,19 @@ class UploadForm(forms.Form):
         choices=Transcription.WhisperModel.choices,
         initial=Transcription.WhisperModel.BASE,
         widget=forms.Select(attrs={
-            'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+            'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
         })
     )
     delete_after_transcription = forms.BooleanField(
         required=False,
         widget=forms.CheckboxInput(attrs={
-            'class': 'h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600'
+            'class': 'h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600'
         })
     )
     notify_on_completion = forms.BooleanField(
         required=False,
         widget=forms.CheckboxInput(attrs={
-            'class': 'h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-600'
+            'class': 'h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600'
         })
     )
 
@@ -106,18 +106,18 @@ class UserSettingsForm(forms.ModelForm):
         ]
         widgets = {
             'default_model': forms.Select(attrs={
-                'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+                'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
             }),
             'default_strategy': forms.Select(attrs={
-                'class': 'block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6'
+                'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
             }),
             'retention_files_days': forms.NumberInput(attrs={
-                'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6',
+                'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6',
                 'min': '1',
                 'placeholder': 'Leave empty for default'
             }),
             'retention_transcriptions_days': forms.NumberInput(attrs={
-                'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:max-w-xs sm:text-sm sm:leading-6',
+                'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6',
                 'min': '1',
                 'placeholder': 'Leave empty for default'
             }),

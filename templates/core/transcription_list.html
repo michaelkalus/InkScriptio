@@ -5,13 +5,13 @@
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-bold leading-7 text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
             All Transcriptions
         </h2>
     </div>
     <div class="mt-4 flex md:ml-4 md:mt-0">
         <a href="{% url 'core:upload' %}"
-           class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+           class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
             + New Transcription
         </a>
     </div>
@@ -22,7 +22,7 @@
 
 {% if transcriptions %}
 <!-- Results count -->
-<p class="text-sm text-gray-500 mb-4">
+<p class="text-sm text-stone-500 mb-4">
     {% if total_count == 1 %}
         1 transcription
     {% else %}
@@ -34,13 +34,13 @@
 </p>
 
 <div class="bg-white shadow overflow-hidden sm:rounded-md">
-    <ul role="list" class="divide-y divide-gray-200">
+    <ul role="list" class="divide-y divide-stone-200">
         {% for t in transcriptions %}
         <li>
-            <a href="{% url 'core:transcription_detail' pk=t.id %}" class="block hover:bg-gray-50">
+            <a href="{% url 'core:transcription_detail' pk=t.id %}" class="block hover:bg-stone-50">
                 <div class="px-4 py-4 sm:px-6">
                     <div class="flex items-center justify-between">
-                        <p class="truncate text-sm font-medium text-blue-600">
+                        <p class="truncate text-sm font-medium text-ink-600">
                             {{ t.title|default:t.display_filename }}
                         </p>
                         <div class="ml-2 flex flex-shrink-0">
@@ -49,16 +49,16 @@
                     </div>
                     <div class="mt-2 sm:flex sm:justify-between">
                         <div class="sm:flex">
-                            <p class="flex items-center text-sm text-gray-500">
+                            <p class="flex items-center text-sm text-stone-500">
                                 Model: {{ t.get_whisper_model_display }}
                             </p>
                             {% if t.language %}
-                            <p class="mt-2 flex items-center text-sm text-gray-500 sm:ml-6 sm:mt-0">
+                            <p class="mt-2 flex items-center text-sm text-stone-500 sm:ml-6 sm:mt-0">
                                 Language: {{ t.get_language_display }}
                             </p>
                             {% endif %}
                         </div>
-                        <div class="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
+                        <div class="mt-2 flex items-center text-sm text-stone-500 sm:mt-0">
                             {{ t.created_at|date:"d.m.Y H:i" }}
                         </div>
                     </div>
@@ -71,9 +71,9 @@
 
 <!-- Pagination -->
 {% if page_obj.has_other_pages %}
-<nav class="flex items-center justify-between border-t border-gray-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-md shadow" aria-label="Pagination">
+<nav class="flex items-center justify-between border-t border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-md shadow" aria-label="Pagination">
     <div class="hidden sm:block">
-        <p class="text-sm text-gray-700">
+        <p class="text-sm text-stone-700">
             Showing
             <span class="font-medium">{{ page_obj.start_index }}</span>
             to
@@ -86,7 +86,7 @@
     <div class="flex flex-1 justify-between sm:justify-end gap-2">
         {% if page_obj.has_previous %}
         <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}"
-           class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+           class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
             Previous
         </a>
         {% endif %}
@@ -95,23 +95,23 @@
         <div class="hidden sm:flex gap-1">
             {% for num in page_obj.paginator.page_range %}
                 {% if num == page_obj.number %}
-                <span class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-md">
+                <span class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-ink-600 rounded-md">
                     {{ num }}
                 </span>
                 {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
                 <a href="?page={{ num }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}"
-                   class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 rounded-md">
+                   class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50 rounded-md">
                     {{ num }}
                 </a>
                 {% elif num == 2 and page_obj.number > 4 or num == page_obj.paginator.num_pages|add:"-1" and page_obj.number < page_obj.paginator.num_pages|add:"-3" %}
-                <span class="relative inline-flex items-center px-3 py-2 text-sm text-gray-500">...</span>
+                <span class="relative inline-flex items-center px-3 py-2 text-sm text-stone-500">...</span>
                 {% endif %}
             {% endfor %}
         </div>
 
         {% if page_obj.has_next %}
         <a href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}"
-           class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-gray-900 ring-1 ring-inset ring-gray-300 hover:bg-gray-50">
+           class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
             Next
         </a>
         {% endif %}
@@ -121,24 +121,24 @@
 
 {% else %}
 <div class="text-center py-12">
-    <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
     </svg>
     {% if request.GET.search or request.GET.status %}
-    <h3 class="mt-2 text-sm font-semibold text-gray-900">No matching transcriptions</h3>
-    <p class="mt-1 text-sm text-gray-500">Try adjusting your filters or search term.</p>
+    <h3 class="mt-2 text-sm font-semibold text-stone-900">No matching transcriptions</h3>
+    <p class="mt-1 text-sm text-stone-500">Try adjusting your filters or search term.</p>
     <div class="mt-6">
         <a href="{% url 'core:transcription_list' %}"
-           class="inline-flex items-center rounded-md bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200">
+           class="inline-flex items-center rounded-md bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200">
             Clear filters
         </a>
     </div>
     {% else %}
-    <h3 class="mt-2 text-sm font-semibold text-gray-900">No transcriptions</h3>
-    <p class="mt-1 text-sm text-gray-500">Get started by uploading an audio or video file.</p>
+    <h3 class="mt-2 text-sm font-semibold text-stone-900">No transcriptions</h3>
+    <p class="mt-1 text-sm text-stone-500">Get started by uploading an audio or video file.</p>
     <div class="mt-6">
         <a href="{% url 'core:upload' %}"
-           class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+           class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
             + Upload File
         </a>
     </div>

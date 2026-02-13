@@ -3,24 +3,24 @@
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <!-- Search -->
             <div class="sm:col-span-2">
-                <label for="search" class="block text-sm font-medium leading-6 text-gray-900">Search</label>
+                <label for="search" class="block text-sm font-medium leading-6 text-stone-900">Search</label>
                 <div class="mt-2">
                     <input type="text"
                            name="search"
                            id="search"
                            value="{{ request.GET.search|default:'' }}"
                            placeholder="Search in filename or text..."
-                           class="block w-full rounded-md border-0 py-1.5 pl-3 pr-3 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6">
+                           class="block w-full rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                 </div>
             </div>
 
             <!-- Status Filter -->
             <div>
-                <label for="status" class="block text-sm font-medium leading-6 text-gray-900">Status</label>
+                <label for="status" class="block text-sm font-medium leading-6 text-stone-900">Status</label>
                 <div class="mt-2">
                     <select name="status"
                             id="status"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6">
+                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="">All statuses</option>
                         <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>Pending</option>
                         <option value="processing" {% if request.GET.status == 'processing' %}selected{% endif %}>Processing</option>
@@ -33,11 +33,11 @@
 
             <!-- Sort -->
             <div>
-                <label for="sort" class="block text-sm font-medium leading-6 text-gray-900">Sort by</label>
+                <label for="sort" class="block text-sm font-medium leading-6 text-stone-900">Sort by</label>
                 <div class="mt-2">
                     <select name="sort"
                             id="sort"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 focus:ring-2 focus:ring-inset focus:ring-blue-600 sm:text-sm sm:leading-6">
+                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="-created_at" {% if request.GET.sort == '-created_at' or not request.GET.sort %}selected{% endif %}>Newest first</option>
                         <option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Oldest first</option>
                     </select>
@@ -47,12 +47,12 @@
 
         <div class="mt-4 flex justify-between items-center">
             <button type="submit"
-                    class="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                    class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                 Apply Filters
             </button>
             {% if request.GET.search or request.GET.status or request.GET.sort %}
             <a href="{% url 'core:transcription_list' %}"
-               class="text-sm text-gray-500 hover:text-gray-700">
+               class="text-sm text-stone-500 hover:text-stone-700">
                 Clear filters
             </a>
             {% endif %}

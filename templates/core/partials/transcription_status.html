@@ -9,11 +9,11 @@
         <div class="flex items-center">
             {% include 'core/partials/status_badge.html' with status=transcription.status %}
             {% if transcription.status == 'processing' %}
-            <span class="ml-3 text-sm text-gray-500">{{ transcription.current_step|default:"Processing..." }}</span>
+            <span class="ml-3 text-sm text-stone-500">{{ transcription.current_step|default:"Processing..." }}</span>
             {% elif transcription.status == 'pending' %}
-            <span class="ml-3 text-sm text-gray-500">Waiting in queue...</span>
+            <span class="ml-3 text-sm text-stone-500">Waiting in queue...</span>
             {% elif transcription.status == 'completed' %}
-            <span class="ml-3 text-sm text-gray-500">Completed at {{ transcription.completed_at|date:"d.m.Y H:i" }}</span>
+            <span class="ml-3 text-sm text-stone-500">Completed at {{ transcription.completed_at|date:"d.m.Y H:i" }}</span>
             {% endif %}
         </div>
 
@@ -22,18 +22,18 @@
             <!-- Progress bar -->
             {% with progress=transcription.completed_chunks|default:0 total=transcription.total_chunks|default:1 %}
             {% widthratio progress total 100 as percent %}
-            <div class="w-full bg-gray-200 rounded-full h-2.5">
-                <div class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: {{ percent }}%"></div>
+            <div class="w-full bg-stone-200 rounded-full h-2.5">
+                <div class="bg-ink-600 h-2.5 rounded-full transition-all duration-300" style="width: {{ percent }}%"></div>
             </div>
 
             <!-- Chunk count display -->
-            <div class="text-sm text-gray-600">
+            <div class="text-sm text-stone-600">
                 Processing chunk {{ progress }}/{{ total }}
             </div>
 
             <!-- Time info -->
             {% if transcription.processing_started_at %}
-            <div class="text-xs text-gray-500 flex justify-between">
+            <div class="text-xs text-stone-500 flex justify-between">
                 <span>Elapsed: {{ transcription.processing_started_at|timesince }}</span>
                 {% if remaining_minutes %}
                 <span>~{{ remaining_minutes }} min remaining</span>
