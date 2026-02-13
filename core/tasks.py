@@ -1239,8 +1239,24 @@ def cleanup_expired_files():
                 expired.delete()
                 deleted_transcriptions += count
 
-    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions"
+    # Delete expired AI summaries (global setting, not per-user)
+    deleted_summaries = 0
+    try:
+        from core.models import AIToolResult, SiteSettings
+        site = SiteSettings.get()
+        if site.default_retention_summaries_days is not None:
+            cutoff = now - timedelta(days=site.default_retention_summaries_days)
+            expired_summaries = AIToolResult.objects.filter(created_at__lt=cutoff)
+            count = expired_summaries.count()
+            if count > 0:
+                logger.info(f"[Inkscriptio] Deleting {count} expired AI summaries")
+                expired_summaries.delete()
+                deleted_summaries = count
+    except Exception as e:
+        logger.warning(f"[Inkscriptio] Failed to clean up expired summaries: {e}")
+
+    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries deleted")
+    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries"
 
 
 @shared_task(bind=True, queue='local_queue')

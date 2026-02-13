@@ -528,6 +528,11 @@ class SiteSettings(models.Model):
         blank=True,
         help_text='Maximum transcription retention allowed (null = no limit)'
     )
+    default_retention_summaries_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        help_text='Delete AI summaries older than N days (null = never delete). Global setting for security cleanup.'
+    )
 
     # Chunking configuration
     chunk_duration_minutes = models.PositiveIntegerField(

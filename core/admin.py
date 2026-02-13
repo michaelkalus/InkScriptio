@@ -126,6 +126,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'fields': (
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
+                'default_retention_summaries_days',
             ),
             'description': 'Maximum retention allowed. Overrides user preferences if exceeded.'
         }),
