@@ -731,7 +731,7 @@ def retry_failed_chunk(request, pk, chunk_index):
 @login_required
 def files_list(request):
     """List all media files for the current user."""
-    files = MediaFile.objects.filter(owner=request.user)
+    files = MediaFile.objects.filter(owner=request.user).prefetch_related('transcriptions')
 
     # Annotate with transcription counts
     files = files.annotate(
