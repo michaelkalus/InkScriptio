@@ -15,11 +15,16 @@
         </button>
     </td>
 
-    <!-- Filename (editable) -->
+    <!-- Filename (with pencil icon to edit) -->
     <td class="px-6 py-4 whitespace-nowrap">
-        <div x-show="!editing">
-            <button @click="editing = true" class="text-sm font-medium text-stone-900 hover:text-ink-600 text-left truncate max-w-xs" :title="'{{ file.original_filename|escapejs }}'">
+        <div x-show="!editing" class="flex items-center gap-1.5">
+            <span class="text-sm font-medium text-stone-900 truncate max-w-xs" title="{{ file.original_filename }}">
                 {{ file.original_filename|truncatechars:40 }}
+            </span>
+            <button @click="editing = true" class="text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="Rename">
+                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
             </button>
         </div>
         <div x-show="editing" x-cloak class="flex items-center gap-2">
