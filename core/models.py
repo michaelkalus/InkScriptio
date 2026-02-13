@@ -794,6 +794,32 @@ class TranscriptionLog(models.Model):
         return f"{self.username} - {self.whisper_model} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
+class SummaryLog(models.Model):
+    """Append-only log for persistent AI summary statistics.
+    Survives deletion of AIToolResult records (retention, cascade).
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='summary_logs')
+    username = models.CharField(max_length=150)
+    created_at = models.DateTimeField(db_index=True)
+    llm_provider = models.CharField(max_length=50)
+    model_name = models.CharField(max_length=100, blank=True, default='')
+    tokens_used = models.PositiveIntegerField(null=True, blank=True)
+    generation_time_seconds = models.FloatField(null=True, blank=True)
+    status = models.CharField(max_length=20)
+    transcription_filename = models.CharField(max_length=500, blank=True, default='')
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'created_at']),
+            models.Index(fields=['llm_provider', 'created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.username} - {self.llm_provider}/{self.model_name} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
