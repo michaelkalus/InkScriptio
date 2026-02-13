@@ -6,15 +6,65 @@
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <div class="flex items-center">
+        <div class="flex items-center" x-data="{ editingTitle: false, titleValue: '{{ transcription.title|default:''|escapejs }}', displayTitle: '{{ transcription.title|default:transcription.display_filename|escapejs }}' }">
             <a href="{% url 'core:transcription_list' %}" class="text-stone-500 hover:text-stone-700 mr-4">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
             </a>
-            <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
-                {{ transcription.title|default:transcription.display_filename }}
-            </h2>
+            <!-- Title display mode -->
+            <h2 x-show="!editingTitle" class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight" x-text="displayTitle"></h2>
+            {% if transcription.status == 'completed' %}
+            <button x-show="!editingTitle" @click="editingTitle = true" class="ml-2 text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="Rename">
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                </svg>
+            </button>
+            {% endif %}
+            <!-- Title edit mode -->
+            <div x-show="editingTitle" x-cloak class="flex items-center gap-2">
+                <input type="text" x-model="titleValue"
+                       x-ref="titleInput"
+                       x-init="$watch('editingTitle', v => { if(v) $nextTick(() => $refs.titleInput.select()) })"
+                       @keydown.escape="editingTitle = false"
+                       @keydown.enter.prevent="
+                           fetch('{% url 'core:transcription_save' pk=transcription.id %}', {
+                               method: 'POST',
+                               headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
+                               body: 'title=' + encodeURIComponent(titleValue)
+                           }).then(r => {
+                               if(r.ok) {
+                                   displayTitle = titleValue || '{{ transcription.display_filename|escapejs }}';
+                                   editingTitle = false;
+                                   if(window.showToast) window.showToast('success', 'Title updated');
+                               }
+                           })
+                       "
+                       class="text-lg rounded border-stone-300 focus:border-ink-500 focus:ring-ink-500 py-1 px-2"
+                       placeholder="{{ transcription.display_filename }}">
+                <button @click="
+                    fetch('{% url 'core:transcription_save' pk=transcription.id %}', {
+                        method: 'POST',
+                        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
+                        body: 'title=' + encodeURIComponent(titleValue)
+                    }).then(r => {
+                        if(r.ok) {
+                            displayTitle = titleValue || '{{ transcription.display_filename|escapejs }}';
+                            editingTitle = false;
+                            if(window.showToast) window.showToast('success', 'Title updated');
+                        }
+                    })
+                " class="text-green-600 hover:text-green-800">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                </button>
+                <button @click="editingTitle = false" class="text-stone-400 hover:text-stone-600">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
         </div>
     </div>
     <div class="mt-4 flex gap-2 md:ml-4 md:mt-0">
