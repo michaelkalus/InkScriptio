@@ -55,6 +55,26 @@ def _create_transcription_log(transcription, status):
         logger.warning(f"Failed to create TranscriptionLog for {transcription.id}: {e}")
 
 
+def _create_summary_log(ai_result, transcription, status):
+    """Create a SummaryLog entry. Best-effort - failures don't affect summary processing."""
+    try:
+        from core.models import SummaryLog
+        owner = transcription.owner
+        SummaryLog.objects.create(
+            user=owner,
+            username=owner.username if owner else 'unknown',
+            created_at=ai_result.created_at,
+            llm_provider=ai_result.llm_provider or '',
+            model_name=ai_result.model_name or '',
+            tokens_used=ai_result.tokens_used,
+            generation_time_seconds=ai_result.generation_time_seconds,
+            status=status,
+            transcription_filename=transcription.display_filename or '',
+        )
+    except Exception as e:
+        logger.warning(f"Failed to create SummaryLog for AIToolResult {ai_result.id}: {e}")
+
+
 def get_whisper_model(model_size: str):
     """Get or create cached Whisper model."""
     from faster_whisper import WhisperModel
@@ -1367,6 +1387,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         # 4. Save result
         result.save()
+        _create_summary_log(result, transcription, 'completed')
 
         logger.info(
             f"Summary generated successfully: {result.id} "
@@ -1390,6 +1411,8 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 "error": str(e)
             }
             result.save()
+            if 'transcription' in locals():
+                _create_summary_log(result, transcription, 'failed')
             logger.info(f"Marked AIToolResult {result.id} as failed")
 
         # Re-raise to mark Celery task as failed
