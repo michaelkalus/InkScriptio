@@ -1,0 +1,140 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Usage Report{% endblock %}
+{% block content_title %}<h1>Usage Report</h1>{% endblock %}
+
+{% block content %}
+<div style="max-width: 1200px;">
+
+    <!-- Period Filter -->
+    <div style="margin-bottom: 24px; display: flex; gap: 8px;">
+        <a href="?period=all"
+           style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'all' %}background: #2563eb; color: white;{% endif %}">
+            All Time
+        </a>
+        <a href="?period=year"
+           style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'year' %}background: #2563eb; color: white;{% endif %}">
+            This Year
+        </a>
+        <a href="?period=quarter"
+           style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'quarter' %}background: #2563eb; color: white;{% endif %}">
+            This Quarter
+        </a>
+        <a href="?period=month"
+           style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'month' %}background: #2563eb; color: white;{% endif %}">
+            This Month
+        </a>
+    </div>
+
+    <!-- Summary Cards -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px;">
+        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 0.875rem; color: #6b7280;">Total Transcriptions</div>
+            <div style="font-size: 1.5rem; font-weight: 600;">{{ summary.total_count|default:0 }}</div>
+        </div>
+        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 0.875rem; color: #6b7280;">Completed</div>
+            <div style="font-size: 1.5rem; font-weight: 600; color: #059669;">{{ summary.completed_count|default:0 }}</div>
+        </div>
+        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 0.875rem; color: #6b7280;">Failed</div>
+            <div style="font-size: 1.5rem; font-weight: 600; color: #dc2626;">{{ summary.failed_count|default:0 }}</div>
+        </div>
+        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 0.875rem; color: #6b7280;">Total Audio</div>
+            <div style="font-size: 1.5rem; font-weight: 600;">
+                {% with hours=summary.total_audio_seconds|default:0 %}
+                {{ hours|floatformat:0 }}s
+                {% endwith %}
+            </div>
+        </div>
+        <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
+            <div style="font-size: 0.875rem; color: #6b7280;">Avg Processing Time</div>
+            <div style="font-size: 1.5rem; font-weight: 600;">
+                {% if summary.avg_processing_seconds %}{{ summary.avg_processing_seconds|floatformat:0 }}s{% else %}-{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- By Strategy -->
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By Strategy</h2>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
+        <thead>
+            <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">Strategy</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Count</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Audio (s)</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Processing (s)</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Avg Processing (s)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in by_strategy %}
+            <tr style="border-bottom: 1px solid #e5e7eb;">
+                <td style="padding: 10px 16px;">{{ row.processing_strategy }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{{ row.count }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{% if row.total_audio %}{{ row.total_audio|floatformat:0 }}{% else %}0{% endif %}</td>
+                <td style="padding: 10px 16px; text-align: right;">{% if row.total_processing %}{{ row.total_processing|floatformat:0 }}{% else %}0{% endif %}</td>
+                <td style="padding: 10px 16px; text-align: right;">{% if row.avg_processing %}{{ row.avg_processing|floatformat:0 }}{% else %}-{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- By Model -->
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By Model</h2>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
+        <thead>
+            <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">Model</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Count</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Audio (s)</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Avg Processing (s)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in by_model %}
+            <tr style="border-bottom: 1px solid #e5e7eb;">
+                <td style="padding: 10px 16px;">{{ row.whisper_model }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{{ row.count }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{% if row.total_audio %}{{ row.total_audio|floatformat:0 }}{% else %}0{% endif %}</td>
+                <td style="padding: 10px 16px; text-align: right;">{% if row.avg_processing %}{{ row.avg_processing|floatformat:0 }}{% else %}-{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- By User -->
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By User</h2>
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
+        <thead>
+            <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">User</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Transcriptions</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Audio (s)</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Local</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Cloud</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in by_user %}
+            <tr style="border-bottom: 1px solid #e5e7eb;">
+                <td style="padding: 10px 16px;">{{ row.username }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{{ row.count }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{% if row.total_audio %}{{ row.total_audio|floatformat:0 }}{% else %}0{% endif %}</td>
+                <td style="padding: 10px 16px; text-align: right;">{{ row.local_count }}</td>
+                <td style="padding: 10px 16px; text-align: right;">{{ row.cloud_count }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</div>
+{% endblock %}

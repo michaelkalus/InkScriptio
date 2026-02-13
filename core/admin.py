@@ -4,7 +4,7 @@ from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
 from django.http import JsonResponse
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import path, reverse
 
 logger = logging.getLogger('inkscriptio')
@@ -167,6 +167,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             path('diagnostics/<str:test_name>/',
                  self.admin_site.admin_view(self.run_diagnostic),
                  name='sitesettings_diagnostic'),
+            path('usage-report/',
+                 self.admin_site.admin_view(self.usage_report),
+                 name='sitesettings_usage_report'),
         ]
         return custom_urls + super().get_urls()
 
@@ -192,6 +195,78 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         result = test_fn()
         return JsonResponse(result)
+
+    def usage_report(self, request):
+        """Usage report view. Superuser only."""
+        if not request.user.is_superuser:
+            from django.http import HttpResponseForbidden
+            return HttpResponseForbidden('Permission denied')
+
+        from django.db.models import Sum, Count, Avg, Q
+        from django.utils import timezone
+        from core.models import TranscriptionLog
+
+        # Parse date filters
+        period = request.GET.get('period', 'all')
+        now = timezone.now()
+
+        if period == 'month':
+            date_from = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        elif period == 'quarter':
+            quarter_month = ((now.month - 1) // 3) * 3 + 1
+            date_from = now.replace(month=quarter_month, day=1, hour=0, minute=0, second=0, microsecond=0)
+        elif period == 'year':
+            date_from = now.replace(month=1, day=1, hour=0, minute=0, second=0, microsecond=0)
+        else:
+            date_from = None
+
+        logs = TranscriptionLog.objects.all()
+        if date_from:
+            logs = logs.filter(created_at__gte=date_from)
+
+        # Overall summary
+        summary = logs.aggregate(
+            total_count=Count('id'),
+            completed_count=Count('id', filter=Q(status='completed')),
+            failed_count=Count('id', filter=Q(status='failed')),
+            total_audio_seconds=Sum('audio_duration_seconds', filter=Q(status='completed')),
+            total_processing_seconds=Sum('processing_duration_seconds', filter=Q(status='completed')),
+            avg_processing_seconds=Avg('processing_duration_seconds', filter=Q(status='completed')),
+        )
+
+        # By strategy
+        by_strategy = logs.filter(status='completed').values('processing_strategy').annotate(
+            count=Count('id'),
+            total_audio=Sum('audio_duration_seconds'),
+            total_processing=Sum('processing_duration_seconds'),
+            avg_processing=Avg('processing_duration_seconds'),
+        ).order_by('processing_strategy')
+
+        # By model
+        by_model = logs.filter(status='completed').values('whisper_model').annotate(
+            count=Count('id'),
+            total_audio=Sum('audio_duration_seconds'),
+            avg_processing=Avg('processing_duration_seconds'),
+        ).order_by('-count')
+
+        # By user
+        by_user = logs.filter(status='completed').values('username').annotate(
+            count=Count('id'),
+            total_audio=Sum('audio_duration_seconds'),
+            local_count=Count('id', filter=Q(processing_strategy='local_secure')),
+            cloud_count=Count('id', filter=Q(processing_strategy='cloud_fast')),
+        ).order_by('-count')
+
+        context = {
+            **self.admin_site.each_context(request),
+            'title': 'Usage Report',
+            'period': period,
+            'summary': summary,
+            'by_strategy': by_strategy,
+            'by_model': by_model,
+            'by_user': by_user,
+        }
+        return render(request, 'admin/core/sitesettings/usage_report.html', context)
 
 
 class UserProfileInline(UnfoldStackedInline):
