@@ -228,3 +228,95 @@ def test_whisper_models():
         'ok': status['ok'],
         'message': status['message'] + extra_msg,
     }
+
+
+def test_celery_monitor():
+    """Return structured data about Celery workers, queues, and active transcriptions."""
+    from django.utils import timezone
+
+    data = {
+        'ok': True,
+        'workers': [],
+        'queues': [],
+        'active_transcriptions': [],
+    }
+
+    # 1. Inspect Celery workers
+    try:
+        from inkscriptio.celery import app
+        insp = app.control.inspect(timeout=3)
+        ping = insp.ping() or {}
+        active = insp.active() or {}
+        active_queues = insp.active_queues() or {}
+
+        for worker_name in ping:
+            short_name = worker_name.split('@')[0] if '@' in worker_name else worker_name
+            queues = active_queues.get(worker_name, [])
+            queue_names = [q.get('name', '?') for q in queues]
+            tasks = active.get(worker_name, [])
+
+            active_task = None
+            active_task_detail = None
+            if tasks:
+                task = tasks[0]
+                active_task = task.get('name', '').split('.')[-1]
+                active_task_detail = active_task
+
+            data['workers'].append({
+                'name': short_name,
+                'status': 'online',
+                'queues': queue_names,
+                'active_task': active_task,
+                'active_task_detail': active_task_detail,
+            })
+
+    except Exception as e:
+        data['ok'] = False
+        data['workers'] = [{'name': 'error', 'status': 'offline', 'queues': [], 'active_task': None, 'active_task_detail': str(e)}]
+
+    # 2. Queue depths from Redis
+    try:
+        import redis
+        r = redis.from_url(settings.CELERY_BROKER_URL)
+        for queue_name in ['celery', 'local_queue', 'summary_queue']:
+            pending = r.llen(queue_name)
+            # Count processing from active tasks
+            processing = 0
+            for w in data['workers']:
+                if queue_name in w.get('queues', []) and w.get('active_task'):
+                    processing += 1
+            data['queues'].append({
+                'name': queue_name,
+                'pending': pending,
+                'processing': processing,
+            })
+    except Exception as e:
+        logger.warning(f"Failed to get queue depths: {e}")
+        for queue_name in ['celery', 'local_queue', 'summary_queue']:
+            data['queues'].append({'name': queue_name, 'pending': '?', 'processing': '?'})
+
+    # 3. Active transcriptions from DB
+    try:
+        from core.models import Transcription
+        now = timezone.now()
+        active = Transcription.objects.filter(
+            status__in=['pending', 'processing']
+        ).select_related('media_file').order_by('created_at')
+
+        for t in active[:20]:  # Limit to 20
+            running_seconds = None
+            if t.processing_started_at and t.status == 'processing':
+                running_seconds = int((now - t.processing_started_at).total_seconds())
+
+            data['active_transcriptions'].append({
+                'filename': t.display_filename or 'Unknown',
+                'model': t.whisper_model,
+                'strategy': t.processing_strategy,
+                'status': t.status,
+                'running_seconds': running_seconds,
+                'current_step': t.current_step or '',
+            })
+    except Exception as e:
+        logger.warning(f"Failed to get active transcriptions: {e}")
+
+    return data
