@@ -26,6 +26,35 @@ QWEN3_MODELS_DIR = getattr(settings, 'QWEN3_MODELS_DIR', None)
 _model_cache = {}
 
 
+def _create_transcription_log(transcription, status):
+    """Create a TranscriptionLog entry. Best-effort - failures don't affect transcription."""
+    try:
+        from core.models import TranscriptionLog
+        media_file = transcription.media_file
+
+        audio_duration = None
+        if media_file and media_file.duration_seconds:
+            audio_duration = float(media_file.duration_seconds)
+        elif transcription.original_duration_snapshot:
+            audio_duration = float(transcription.original_duration_snapshot)
+
+        TranscriptionLog.objects.create(
+            user=transcription.owner,
+            username=transcription.owner.username if transcription.owner else 'unknown',
+            created_at=transcription.created_at,
+            completed_at=transcription.completed_at,
+            audio_duration_seconds=audio_duration,
+            processing_duration_seconds=transcription.processing_duration_seconds,
+            processing_strategy=transcription.processing_strategy,
+            whisper_model=transcription.whisper_model,
+            status=status,
+            original_filename=transcription.display_filename or '',
+            language=transcription.language or '',
+        )
+    except Exception as e:
+        logger.warning(f"Failed to create TranscriptionLog for {transcription.id}: {e}")
+
+
 def get_whisper_model(model_size: str):
     """Get or create cached Whisper model."""
     from faster_whisper import WhisperModel
@@ -1013,6 +1042,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
     # Check if local model is available before starting
     if force_local and not is_whisper_model_available(transcription.whisper_model):
         transcription.fail(error_message=f"Model '{transcription.whisper_model}' is not available locally.")
+        _create_transcription_log(transcription, 'failed')
         return
 
     # Update status to processing
@@ -1114,6 +1144,8 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         if transcription.status != 'cancelled':
             transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
+            _create_transcription_log(transcription, 'completed')
+
             # Send completion notification
             _send_transcription_notification(transcription, 'transcription_completed')
 
@@ -1135,6 +1167,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             logger.info(f"Transcription {transcription.id} cancelled. Ignoring failure.")
         else:
             transcription.fail(error_message=str(e))
+            _create_transcription_log(transcription, 'failed')
             _send_transcription_notification(transcription, 'transcription_failed', error_message=str(e))
     finally:
         if temp_audio and os.path.exists(temp_audio.name):
