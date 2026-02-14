@@ -63,3 +63,5 @@ torchaudio
 reportlab
 python-docx
 django-unfold
+gunicorn
+whitenoise
