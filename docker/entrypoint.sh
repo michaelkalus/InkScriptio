@@ -11,6 +11,11 @@ python manage.py migrate --noinput
 echo "Collecting static files..."
 python manage.py collectstatic --noinput
 
+# Create superuser if env vars are set and user doesn't exist yet
+if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
+    python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."
+fi
+
 # Download default Whisper model if not present
 MODEL_DIR="/app/models/whisper"
 DEFAULT_MODEL="${WHISPER_DEFAULT_MODEL:-base}"
