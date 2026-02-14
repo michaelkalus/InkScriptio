@@ -94,7 +94,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # Internationalization
-LANGUAGE_CODE = 'cs'
+LANGUAGE_CODE = 'en'
 TIME_ZONE = 'Europe/Prague'
 USE_I18N = True
 USE_TZ = True
@@ -121,6 +121,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Django Unfold admin theme
 from django.templatetags.static import static
+from django.urls import reverse_lazy
 
 UNFOLD = {
     "SITE_TITLE": "Inkscriptio",
@@ -137,6 +138,76 @@ UNFOLD = {
             "href": lambda request: static("favicon.png"),
         },
     ],
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "System",
+                "items": [
+                    {
+                        "title": "Site Settings",
+                        "link": reverse_lazy("admin:core_sitesettings_changelist"),
+                    },
+                    {
+                        "title": "Users",
+                        "link": reverse_lazy("admin:auth_user_changelist"),
+                    },
+                    {
+                        "title": "Groups",
+                        "link": reverse_lazy("admin:auth_group_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Content",
+                "items": [
+                    {
+                        "title": "Transcriptions",
+                        "link": reverse_lazy("admin:core_transcription_changelist"),
+                    },
+                    {
+                        "title": "Media Files",
+                        "link": reverse_lazy("admin:core_mediafile_changelist"),
+                    },
+                    {
+                        "title": "Generated Content",
+                        "link": reverse_lazy("admin:core_aitoolresult_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "AI & Templates",
+                "items": [
+                    {
+                        "title": "Summary Templates",
+                        "link": reverse_lazy("admin:core_summarytemplate_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Statistics & Logs",
+                "items": [
+                    {
+                        "title": "Transcription Logs",
+                        "link": reverse_lazy("admin:core_transcriptionlog_changelist"),
+                    },
+                    {
+                        "title": "Summary Logs",
+                        "link": reverse_lazy("admin:core_summarylog_changelist"),
+                    },
+                    {
+                        "title": "Audit Events",
+                        "link": reverse_lazy("admin:accounts_auditevent_changelist"),
+                    },
+                    {
+                        "title": "Usage Report",
+                        "link": "/admin/core/sitesettings/usage-report/",
+                    },
+                ],
+            },
+        ],
+    },
     "COLORS": {
         "primary": {
             "50": "oklch(0.963 0.006 255.582)",
