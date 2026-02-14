@@ -447,6 +447,8 @@ class AIToolResult(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = 'Generated Content'
+        verbose_name_plural = 'Generated Content'
 
     def __str__(self):
         return f"{self.get_tool_type_display()} for {self.transcription}"
@@ -563,7 +565,7 @@ class SiteSettings(models.Model):
     )
     ollama_model = models.CharField(
         max_length=100,
-        default='llama3.2',
+        default='qwen3-8b-120k',
         help_text='Default Ollama model for summarization'
     )
     enabled_summary_providers = models.JSONField(
