@@ -365,27 +365,48 @@ def transcribe_qwen3(audio_path: str, language: str):
         language=qwen_language,
     )
 
-    # Extract segments from Qwen3 results
+    # Get audio duration for timestamp estimation
+    import whisperx
+    audio_np = whisperx.load_audio(audio_path)
+    audio_duration = len(audio_np) / 16000.0  # whisperx loads at 16kHz
+
+    # Extract text from Qwen3 results and split into sentence-level segments.
+    # Qwen3-ASR API only provides result.text (no segments/timestamps).
+    # ForcedAligner exists but doesn't support Czech.
+    # We estimate timestamps proportionally by character count.
     segments_list = []
     if results:
         result = results[0]
-        # Qwen3-ASR returns text; segment boundaries come from the model output
-        if hasattr(result, 'segments') and result.segments:
-            for seg in result.segments:
+        full_text = result.text.strip()
+
+        if full_text:
+            # Split on sentence-ending punctuation, keeping the delimiter
+            import re
+            sentences = re.split(r'(?<=[.!?])\s+', full_text)
+            sentences = [s.strip() for s in sentences if s.strip()]
+
+            if len(sentences) > 1:
+                # Estimate timestamps proportionally by character count
+                total_chars = sum(len(s) for s in sentences)
+                current_time = 0.0
+                for sentence in sentences:
+                    char_ratio = len(sentence) / total_chars if total_chars > 0 else 1.0 / len(sentences)
+                    duration = audio_duration * char_ratio
+                    segments_list.append({
+                        "start": round(current_time, 2),
+                        "end": round(current_time + duration, 2),
+                        "text": sentence,
+                        "speaker": None,
+                    })
+                    current_time += duration
+            else:
+                # Single sentence — one segment spanning full audio
                 segments_list.append({
-                    "start": round(seg.start_time, 2),
-                    "end": round(seg.end_time, 2),
-                    "text": seg.text.strip(),
+                    "start": 0.0,
+                    "end": round(audio_duration, 2),
+                    "text": full_text,
                     "speaker": None,
                 })
-        else:
-            # Fallback: single segment with full text
-            segments_list.append({
-                "start": 0.0,
-                "end": 0.0,
-                "text": result.text.strip(),
-                "speaker": None,
-            })
 
     # Cleanup model VRAM
     del model
@@ -458,22 +479,38 @@ def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
     del model
     gc.collect()
 
+    # Get chunk duration for timestamp estimation
+    import whisperx
+    audio_np = whisperx.load_audio(chunk_path)
+    chunk_duration = len(audio_np) / 16000.0
+
     segments = []
     if results:
         result = results[0]
-        if hasattr(result, 'segments') and result.segments:
-            for seg in result.segments:
+        full_text = result.text.strip()
+        if full_text:
+            import re
+            sentences = re.split(r'(?<=[.!?])\s+', full_text)
+            sentences = [s.strip() for s in sentences if s.strip()]
+
+            if len(sentences) > 1:
+                total_chars = sum(len(s) for s in sentences)
+                current_time = 0.0
+                for sentence in sentences:
+                    char_ratio = len(sentence) / total_chars if total_chars > 0 else 1.0 / len(sentences)
+                    duration = chunk_duration * char_ratio
+                    segments.append({
+                        "start": round(current_time, 2),
+                        "end": round(current_time + duration, 2),
+                        "text": sentence,
+                    })
+                    current_time += duration
+            else:
                 segments.append({
-                    "start": round(seg.start_time, 2),
-                    "end": round(seg.end_time, 2),
-                    "text": seg.text.strip(),
+                    "start": 0.0,
+                    "end": round(chunk_duration, 2),
+                    "text": full_text,
                 })
-        elif result.text.strip():
-            segments.append({
-                "start": 0.0,
-                "end": 0.0,
-                "text": result.text.strip(),
-            })
 
     if device == "cuda":
         torch.cuda.empty_cache()
