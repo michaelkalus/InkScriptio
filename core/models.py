@@ -1,3 +1,4 @@
+import os
 import uuid
 from django.db import models
 from django.contrib.auth.models import User
@@ -596,8 +597,20 @@ class SiteSettings(models.Model):
 
     @classmethod
     def get(cls):
-        """Get or create the singleton instance."""
-        obj, _ = cls.objects.get_or_create(pk=1)
+        """Get or create the singleton instance.
+
+        On first creation, uses environment variables as defaults for
+        ollama_base_url and ollama_model so Docker deployments pick up
+        .env values automatically.
+        """
+        defaults = {}
+        ollama_url = os.environ.get('OLLAMA_BASE_URL')
+        if ollama_url:
+            defaults['ollama_base_url'] = ollama_url
+        ollama_model = os.environ.get('OLLAMA_MODEL')
+        if ollama_model:
+            defaults['ollama_model'] = ollama_model
+        obj, _ = cls.objects.get_or_create(pk=1, defaults=defaults)
         return obj
 
     def get_local_model_choices(self):
