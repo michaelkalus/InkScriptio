@@ -1,14 +1,13 @@
-FROM nvidia/cuda:12.2.2-runtime-ubuntu22.04
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
 
 # Prevent Python from buffering stdout/stderr
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install CUDA libraries needed for CTranslate2/faster-whisper
+# Install cuBLAS (not included in cudnn-runtime image)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libcublas-12-2 \
-    libcudnn9-cuda-12 \
+    libcublas-12-4 \
     && rm -rf /var/lib/apt/lists/*
 
 ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64:/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}
