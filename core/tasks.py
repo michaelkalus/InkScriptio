@@ -601,20 +601,22 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
     compute_type = WHISPER_COMPUTE
     batch_size = 16
 
-    # Load and transcribe
-    model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
-    audio = whisperx.load_audio(chunk_path)
-    result = model.transcribe(audio, batch_size=batch_size, language=language)
+    # Patch torch.load for pyannote/whisperx model compatibility (PyTorch 2.6+)
+    with _patch_torch_load_for_pyannote():
+        # Load and transcribe
+        model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+        audio = whisperx.load_audio(chunk_path)
+        result = model.transcribe(audio, batch_size=batch_size, language=language)
 
-    del model
-    gc.collect()
+        del model
+        gc.collect()
 
-    # Align
-    model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
-    result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+        # Align
+        model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
+        result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
 
-    del model_a
-    gc.collect()
+        del model_a
+        gc.collect()
 
     # Extract segments (chunk-local timestamps)
     segments = []
