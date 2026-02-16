@@ -248,17 +248,19 @@ class Transcription(models.Model):
         if not self.media_file.duration_seconds:
             return None
         
-        # Updated Real-time factors based on user measurements (Large-v3 ~ 1.5x)
+        # Real-time factors (RTF) measured on RTX 3060 12GB.
+        # RTF = processing_time / audio_duration (lower = faster).
+        # Benchmark: WhisperX large-v3, 65m39s audio → 6m00s = RTF 0.09
         rtf_map = {
-            self.WhisperModel.TINY: 0.1,
-            self.WhisperModel.BASE: 0.15,
-            self.WhisperModel.SMALL: 0.4,
-            self.WhisperModel.MEDIUM: 0.8,
-            self.WhisperModel.LARGE: 1.5,
-            self.WhisperModel.TURBO: 1.2,
-            self.WhisperModel.WHISPERX: 2.5, # WhisperX is slower due to alignment pass
-            self.WhisperModel.QWEN3_ASR: 0.3, # includes model loading + diarization overhead
-            self.WhisperModel.PARAKEET: 0.5,
+            self.WhisperModel.TINY: 0.02,
+            self.WhisperModel.BASE: 0.03,
+            self.WhisperModel.SMALL: 0.05,
+            self.WhisperModel.MEDIUM: 0.07,
+            self.WhisperModel.LARGE: 0.08,
+            self.WhisperModel.TURBO: 0.06,
+            self.WhisperModel.WHISPERX: 0.09,  # measured: 3939s audio / 360s = 0.091
+            self.WhisperModel.QWEN3_ASR: 0.07,
+            self.WhisperModel.PARAKEET: 0.05,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
         }
