@@ -16,14 +16,36 @@ if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; t
     python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."
 fi
 
-# Download default Whisper model if not present
+# Download Whisper models (comma-separated list, e.g. "base,large-v3,turbo")
 MODEL_DIR="/app/models/whisper"
-DEFAULT_MODEL="${WHISPER_DEFAULT_MODEL:-base}"
-if [ ! -d "$MODEL_DIR" ] || [ -z "$(ls -A $MODEL_DIR 2>/dev/null)" ]; then
-    echo "Whisper models not found. Downloading default model: $DEFAULT_MODEL ..."
-    python scripts/download_models.py "$DEFAULT_MODEL" || echo "WARNING: Model download failed. You can download manually later."
-else
-    echo "Whisper models found in $MODEL_DIR"
+DOWNLOAD_MODELS="${WHISPER_DOWNLOAD_MODELS:-${WHISPER_DEFAULT_MODEL:-base}}"
+IFS=',' read -ra MODELS <<< "$DOWNLOAD_MODELS"
+for model in "${MODELS[@]}"; do
+    model=$(echo "$model" | xargs)  # trim whitespace
+    echo "Checking Whisper model: $model ..."
+    python scripts/download_models.py "$model" || echo "WARNING: Whisper model '$model' download failed."
+done
+
+# Download Pyannote models if HF token is set and models not present
+PYANNOTE_DIR="/app/models/pyannote"
+if [ -n "$WHISPERX_HF_TOKEN" ]; then
+    if [ ! -d "$PYANNOTE_DIR" ] || [ -z "$(ls -A $PYANNOTE_DIR 2>/dev/null)" ]; then
+        echo "Pyannote models not found. Downloading (diarization support)..."
+        python scripts/download_pyannote_models.py || echo "WARNING: Pyannote model download failed. You can download manually later."
+    else
+        echo "Pyannote models found in $PYANNOTE_DIR"
+    fi
+fi
+
+# Download Qwen3-ASR model if enabled and not present
+QWEN3_DIR="/app/models/qwen3"
+if [ "${DOWNLOAD_QWEN3_MODEL:-false}" = "true" ]; then
+    if [ ! -d "$QWEN3_DIR/Qwen3-ASR-1.7B" ]; then
+        echo "Qwen3-ASR model not found. Downloading..."
+        python scripts/download_qwen3_models.py || echo "WARNING: Qwen3-ASR model download failed. You can download manually later."
+    else
+        echo "Qwen3-ASR model found in $QWEN3_DIR"
+    fi
 fi
 
 # Execute the command passed to docker run

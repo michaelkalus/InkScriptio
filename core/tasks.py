@@ -497,7 +497,6 @@ def run_diarization_only(audio_path: str):
     with _patch_torch_load_for_pyannote():
         try:
             import torch
-            import torchaudio
             from pyannote.audio import Pipeline
 
             # Configure HuggingFace cache for pyannote models
@@ -516,13 +515,10 @@ def run_diarization_only(audio_path: str):
             if device == "cuda":
                 diarize_pipeline.to(torch.device("cuda"))
 
-            # Load audio using torchaudio (no whisperx dependency)
-            waveform, sample_rate = torchaudio.load(audio_path)
-            # Resample to 16kHz mono if needed
-            if sample_rate != 16000:
-                waveform = torchaudio.functional.resample(waveform, sample_rate, 16000)
-            if waveform.shape[0] > 1:
-                waveform = waveform.mean(dim=0, keepdim=True)
+            # Load audio using whisperx (ffmpeg-based, handles all formats including m4a)
+            import whisperx
+            audio_np = whisperx.load_audio(audio_path)
+            waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
             audio_input = {"waveform": waveform, "sample_rate": 16000}
 
             logger.info("Running diarization on full audio...")
