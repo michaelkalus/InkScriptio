@@ -1194,9 +1194,18 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                     text_parts.append(segment.text.strip())
                 full_text = " ".join(text_parts)
 
-        # Complete
+        # Complete or fail based on results
         transcription.refresh_from_db()
         if transcription.status != 'cancelled':
+            # If chunked and ALL chunks failed, mark as failed
+            if transcription.is_chunked and transcription.failed_chunks and not full_text.strip():
+                failed_count = len(transcription.failed_chunks)
+                error_msg = f"All {failed_count} chunks failed to transcribe. First error: {transcription.failed_chunks[0].get('error', 'Unknown')[:200]}"
+                transcription.fail(error_message=error_msg)
+                _create_transcription_log(transcription, 'failed')
+                _send_transcription_notification(transcription, 'transcription_failed', error_message=error_msg)
+                return
+
             transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
             _create_transcription_log(transcription, 'completed')
