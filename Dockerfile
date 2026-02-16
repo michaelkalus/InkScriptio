@@ -5,6 +5,15 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV DEBIAN_FRONTEND=noninteractive
 
+# Install CUDA libraries needed for CTranslate2/faster-whisper
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libcublas-12-2 \
+    libcublaslt-12-2 \
+    libcudnn8 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV LD_LIBRARY_PATH=/usr/local/cuda/lib64:/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH}
+
 # Install Python 3.11 and system dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     software-properties-common \
