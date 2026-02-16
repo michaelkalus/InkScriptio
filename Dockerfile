@@ -8,7 +8,6 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Install CUDA libraries needed for CTranslate2/faster-whisper
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libcublas-12-2 \
-    libcublaslt-12-2 \
     libcudnn8 \
     && rm -rf /var/lib/apt/lists/*
 
