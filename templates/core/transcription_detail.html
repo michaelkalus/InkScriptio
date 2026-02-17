@@ -395,7 +395,6 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
                 Summary
-                {% comment %}TODO: Add badge when summary exists{% endcomment %}
             </button>
         </nav>
     </div>
@@ -455,140 +454,74 @@
 
     <!-- Tab: Summary -->
     <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
-        {% if latest_summary %}
-        <!-- Zobrazeni sumarizace -->
+        <!-- Generate form (always visible at top) -->
         <div class="mb-6">
-            <div class="flex items-center justify-between mb-2">
-                <div>
-                    <h4 class="text-sm font-medium text-stone-900">
-                        {{ latest_summary.template.name|default:"Summary" }}
-                    </h4>
-                    <p class="text-xs text-stone-500">
-                        Generated {{ latest_summary.created_at|date:"d.m.Y H:i" }}
-                        {% if latest_summary.model_name %} &bull; {{ latest_summary.model_name }}{% endif %}
-                        {% if latest_summary.tokens_used %} &bull; {{ latest_summary.tokens_used }} tokens{% endif %}
-                        {% if latest_summary.generation_time_seconds %} &bull; {{ latest_summary.generation_time_seconds|floatformat:1 }}s{% endif %}
-                    </p>
-                </div>
-                <div class="flex gap-2">
-                    <button data-copy-summary="{{ latest_summary.id }}"
-                            class="text-sm text-stone-600 hover:text-stone-900" title="Copy to clipboard">
-                        Copy
-                    </button>
-                    <button data-action="show-generate-form"
-                            class="text-sm text-ink-600 hover:text-ink-800" title="Generate new summary">
-                        New
-                    </button>
-                    <div class="relative inline-block" x-data="{ open: false }">
-                        <button @click="open = !open"
-                                class="text-sm text-green-600 hover:text-green-800" title="Export summary">
-                            Export
-                            <svg class="inline w-3 h-3 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        <div x-show="open"
-                             @click.away="open = false"
-                             x-transition
-                             class="absolute right-0 mt-1 w-32 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
-                            <div class="py-1">
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=latest_summary.id format='txt' %}"
-                                   class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=latest_summary.id format='pdf' %}"
-                                   class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=latest_summary.id format='docx' %}"
-                                   class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
-                            </div>
-                        </div>
-                    </div>
-                    <button data-delete-summary="{{ latest_summary.id }}"
-                            class="text-sm text-red-600 hover:text-red-800" title="Delete this summary">
-                        Delete
-                    </button>
-                </div>
-            </div>
-
-            <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
-                <div id="summary-{{ latest_summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ latest_summary.result.text }}</div>
-            </div>
-        </div>
-
-        <!-- Previous summaries -->
-        {% if other_summaries %}
-        <details class="mt-4">
-            <summary class="cursor-pointer text-sm font-medium text-stone-700 hover:text-stone-900">
-                Previous summaries ({{ other_summaries|length }})
-            </summary>
-            <div class="mt-4 space-y-3">
-                {% for summary in other_summaries %}
-                <div class="border-l-4 border-stone-300 pl-4 py-2">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm font-medium text-stone-700">{{ summary.template.name|default:"Summary" }}</p>
-                            <p class="text-xs text-stone-500">
-                                {{ summary.created_at|date:"d.m.Y H:i" }}
-                                {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
-                            </p>
-                        </div>
-                        <div class="flex gap-2 items-center">
-                            <div class="relative inline-block" x-data="{ open: false }">
-                                <button @click="open = !open"
-                                        class="text-xs text-green-600 hover:text-green-800" title="Export summary">
-                                    Export
-                                    <svg class="inline w-2.5 h-2.5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </button>
-                                <div x-show="open"
-                                     @click.away="open = false"
-                                     x-transition
-                                     class="absolute right-0 mt-1 w-28 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
-                                    <div class="py-1">
-                                        <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}"
-                                           class="block px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
-                                        <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}"
-                                           class="block px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
-                                        <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}"
-                                           class="block px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
-                                    </div>
-                                </div>
-                            </div>
-                            <button data-delete-summary="{{ summary.id }}"
-                                    class="text-xs text-red-600 hover:text-red-800">
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                    <details class="mt-2">
-                        <summary class="cursor-pointer text-xs text-ink-600 hover:text-ink-800">
-                            Show content
-                        </summary>
-                        <div id="summary-{{ summary.id }}" class="mt-2 text-sm text-stone-600 whitespace-pre-wrap bg-stone-50 rounded p-2">{{ summary.result.text }}</div>
-                    </details>
-                </div>
-                {% endfor %}
-            </div>
-        </details>
-        {% endif %}
-
-        <!-- Hidden generate form -->
-        <div id="generate-summary-form-container" class="hidden mt-6 border-t pt-6">
-            <h4 class="text-sm font-medium text-stone-900 mb-4">Generate New Summary</h4>
             {% include 'core/partials/summary_generate_form.html' %}
         </div>
 
+        <!-- Progress container (hidden, shown during generation) -->
+        <div id="summary-progress-container" class="hidden mb-6"></div>
+
+        {% if summaries %}
+        <div class="space-y-6">
+            {% for summary in summaries %}
+            <div>
+                <!-- Metadata row -->
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h4 class="text-sm font-medium text-stone-900">
+                            {{ summary.template.name|default:"Summary" }}
+                        </h4>
+                        <p class="text-xs text-stone-500">
+                            {{ summary.created_at|date:"d.m.Y H:i" }}
+                            {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
+                            {% if summary.tokens_used %} &bull; {{ summary.tokens_used }} tokens{% endif %}
+                            {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button data-copy-summary="{{ summary.id }}"
+                                class="text-sm text-stone-600 hover:text-stone-900" title="Copy to clipboard">Copy</button>
+                        <!-- Export dropdown (Alpine.js) -->
+                        <div class="relative inline-block" x-data="{ open: false }">
+                            <button @click="open = !open"
+                                    class="text-sm text-green-600 hover:text-green-800" title="Export">
+                                Export
+                                <svg class="inline w-3 h-3 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div x-show="open" @click.away="open = false" x-transition
+                                 class="absolute right-0 mt-1 w-32 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
+                                <div class="py-1">
+                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}"
+                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
+                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}"
+                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
+                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}"
+                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
+                                </div>
+                            </div>
+                        </div>
+                        <button data-delete-summary="{{ summary.id }}"
+                                class="text-sm text-red-600 hover:text-red-800" title="Delete">Delete</button>
+                    </div>
+                </div>
+                <!-- Summary text -->
+                <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
+                    <div id="summary-{{ summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ summary.result.text }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
         {% else %}
-        <!-- Empty state - No summary yet -->
+        <!-- Empty state -->
         <div id="summary-empty-state" class="text-center py-8">
             <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
             </svg>
             <h3 class="mt-4 text-sm font-semibold text-stone-900">No summary yet</h3>
-            <p class="mt-2 text-sm text-stone-500">Generate an AI summary of this transcription.</p>
-
-            <div class="mt-6 max-w-md mx-auto">
-                {% include 'core/partials/summary_generate_form.html' %}
-            </div>
+            <p class="mt-2 text-sm text-stone-500">Select a template above and generate an AI summary.</p>
         </div>
         {% endif %}
     </div>
@@ -1063,14 +996,6 @@ if (segmentsContainer) {
 // =============================================================================
 // Summary generation
 // =============================================================================
-function showGenerateForm() {
-    const container = document.getElementById('generate-summary-form-container');
-    if (container) {
-        container.classList.remove('hidden');
-        container.scrollIntoView({ behavior: 'smooth' });
-    }
-}
-
 function copySummary(summaryId) {
     const el = document.getElementById('summary-' + summaryId);
     if (!el) return;
@@ -1191,27 +1116,8 @@ function resetGenerateButton() {
     const btn = document.getElementById('generate-summary-btn');
     if (btn) {
         btn.disabled = false;
-        btn.innerHTML = '<svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate Summary';
+        btn.innerHTML = '<svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate';
     }
-}
-
-// Provider selection UI
-document.querySelectorAll('.summary-provider-option input[type="radio"]').forEach(radio => {
-    radio.addEventListener('change', function() {
-        // Update border styling
-        document.querySelectorAll('.summary-provider-option').forEach(label => {
-            label.classList.remove('border-ink-500', 'ring-2', 'ring-ink-500');
-        });
-        if (this.checked) {
-            this.closest('.summary-provider-option').classList.add('border-ink-500', 'ring-2', 'ring-ink-500');
-        }
-    });
-});
-
-// Initialize provider selection UI
-const checkedProvider = document.querySelector('.summary-provider-option input[type="radio"]:checked');
-if (checkedProvider) {
-    checkedProvider.dispatchEvent(new Event('change'));
 }
 
 // =============================================================================
@@ -1227,12 +1133,6 @@ document.addEventListener('click', function(e) {
     const deleteBtn = e.target.closest('[data-delete-summary]');
     if (deleteBtn) {
         deleteSummary(deleteBtn.dataset.deleteSummary);
-        return;
-    }
-
-    const showFormBtn = e.target.closest('[data-action="show-generate-form"]');
-    if (showFormBtn) {
-        showGenerateForm();
         return;
     }
 });
