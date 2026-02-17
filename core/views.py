@@ -1,5 +1,9 @@
 import magic
 import logging
+import os
+import subprocess
+import tempfile
+from pathlib import Path
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -847,6 +851,56 @@ def file_download(request, pk):
         as_attachment=True,
         filename=media_file.original_filename
     )
+    return response
+
+
+@login_required
+def file_extract_audio(request, pk):
+    """Extract and download audio from a video file as MP3."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+
+    if not media_file.file:
+        raise Http404("File not found")
+
+    if not media_file.mime_type.startswith('video/'):
+        return HttpResponse("Not a video file", status=400)
+
+    # Extract audio to temp MP3
+    tmp = tempfile.NamedTemporaryFile(suffix='.mp3', delete=False)
+    tmp.close()
+
+    cmd = [
+        'ffmpeg', '-i', media_file.file.path,
+        '-vn', '-c:a', 'libmp3lame', '-q:a', '4',
+        tmp.name, '-y'
+    ]
+
+    try:
+        subprocess.run(cmd, check=True, capture_output=True)
+    except subprocess.CalledProcessError as e:
+        logger.error(f"FFmpeg audio extraction failed: {e.stderr.decode()}")
+        os.unlink(tmp.name)
+        return HttpResponse("Audio extraction failed", status=500)
+
+    # Build filename: replace video extension with .mp3
+    audio_filename = Path(media_file.original_filename).stem + '.mp3'
+
+    response = FileResponse(
+        open(tmp.name, 'rb'),
+        as_attachment=True,
+        filename=audio_filename,
+    )
+    # Clean up temp file after response is sent
+    original_close = response.close
+
+    def cleanup_close():
+        original_close()
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
+
+    response.close = cleanup_close
     return response
 
 

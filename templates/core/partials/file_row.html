@@ -133,6 +133,14 @@
                         Download
                     </a>
 
+                    <!-- Download audio (video files only) -->
+                    {% if file.mime_type|slice:":5" == "video" %}
+                    <a href="{% url 'core:file_extract_audio' pk=file.pk %}"
+                       class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                        Download audio
+                    </a>
+                    {% endif %}
+
                     <hr class="my-1">
 
                     <!-- Delete -->

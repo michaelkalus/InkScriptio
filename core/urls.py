@@ -30,6 +30,7 @@ urlpatterns = [
     path('files/<uuid:pk>/rename/', views.file_rename, name='file_rename'),
     path('files/<uuid:pk>/stream/', views.file_stream, name='file_stream'),
     path('files/<uuid:pk>/download/', views.file_download, name='file_download'),
+    path('files/<uuid:pk>/extract-audio/', views.file_extract_audio, name='file_extract_audio'),
     path('files/<uuid:pk>/delete/', views.file_delete, name='file_delete'),
     path('files/<uuid:pk>/create-transcription/', views.file_create_transcription, name='file_create_transcription'),
 ]
