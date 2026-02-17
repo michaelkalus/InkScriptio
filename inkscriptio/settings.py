@@ -269,9 +269,10 @@ CELERY_TASK_ROUTES = {
     'core.tasks.transcribe_cloud_task': {'queue': 'celery'},
     'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
 }
-# Note: You must run workers for each queue:
-# celery -A inkscriptio worker -Q local_queue,summary_queue --concurrency=1
-# celery -A inkscriptio worker -Q celery --concurrency=4
+# Note: Docker runs 3 workers (see docker-compose.yml):
+# celery-local:   -Q local_queue --concurrency=1    (GPU transcription)
+# celery-summary: -Q summary_queue --concurrency=1  (Ollama summarization)
+# celery-cloud:   -Q celery --concurrency=4          (cloud APIs)
 
 # File upload limits
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
