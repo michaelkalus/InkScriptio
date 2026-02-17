@@ -207,6 +207,10 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url, la
     )
     response.raise_for_status()
 
+    # Force UTF-8 encoding (Ollama may not set charset in Content-Type header,
+    # causing requests to default to Latin-1 which breaks Czech diacritics)
+    response.encoding = 'utf-8'
+
     # Process streaming response (SSE format)
     fragments = []
     tokens_generated = 0
