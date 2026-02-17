@@ -385,9 +385,9 @@ def generate_transcription_pdf(transcription: 'Transcription') -> BytesIO:
     title = get_document_title(transcription)
     c.setFont(font_title, font_size_title)
 
-    # Draw horizontal line
-    c.line(margin_left, y_position + 5, width - margin_right, y_position + 5)
-    y_position -= 5
+    # Draw horizontal line above title
+    c.line(margin_left, y_position, width - margin_right, y_position)
+    y_position -= font_size_title + 8
 
     # Center title
     title_width = c.stringWidth(title, font_title, font_size_title)
@@ -395,7 +395,7 @@ def generate_transcription_pdf(transcription: 'Transcription') -> BytesIO:
     c.drawString(title_x, y_position, title)
     y_position -= font_size_title + 5
 
-    # Draw horizontal line
+    # Draw horizontal line below title
     c.line(margin_left, y_position, width - margin_right, y_position)
     y_position -= 20
 
@@ -536,9 +536,9 @@ def generate_summary_pdf(summary: 'AIToolResult', transcription: 'Transcription'
     title = get_document_title(transcription)
     c.setFont(font_title, font_size_title)
 
-    # Draw horizontal line
-    c.line(margin_left, y_position + 5, width - margin_right, y_position + 5)
-    y_position -= 5
+    # Draw horizontal line above title
+    c.line(margin_left, y_position, width - margin_right, y_position)
+    y_position -= font_size_title + 8
 
     # Center title
     title_width = c.stringWidth(title, font_title, font_size_title)
