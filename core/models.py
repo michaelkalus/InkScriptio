@@ -1,3 +1,4 @@
+import os
 import uuid
 from django.db import models
 from django.contrib.auth.models import User
@@ -247,17 +248,19 @@ class Transcription(models.Model):
         if not self.media_file.duration_seconds:
             return None
         
-        # Updated Real-time factors based on user measurements (Large-v3 ~ 1.5x)
+        # Real-time factors (RTF) measured on RTX 3060 12GB.
+        # RTF = processing_time / audio_duration (lower = faster).
+        # Benchmark: WhisperX large-v3, 65m39s audio → 6m00s = RTF 0.09
         rtf_map = {
-            self.WhisperModel.TINY: 0.1,
-            self.WhisperModel.BASE: 0.15,
-            self.WhisperModel.SMALL: 0.4,
-            self.WhisperModel.MEDIUM: 0.8,
-            self.WhisperModel.LARGE: 1.5,
-            self.WhisperModel.TURBO: 1.2,
-            self.WhisperModel.WHISPERX: 2.5, # WhisperX is slower due to alignment pass
-            self.WhisperModel.QWEN3_ASR: 0.3, # includes model loading + diarization overhead
-            self.WhisperModel.PARAKEET: 0.5,
+            self.WhisperModel.TINY: 0.02,
+            self.WhisperModel.BASE: 0.03,
+            self.WhisperModel.SMALL: 0.05,
+            self.WhisperModel.MEDIUM: 0.07,
+            self.WhisperModel.LARGE: 0.08,
+            self.WhisperModel.TURBO: 0.06,
+            self.WhisperModel.WHISPERX: 0.09,  # measured: 3939s audio / 360s = 0.091
+            self.WhisperModel.QWEN3_ASR: 0.07,
+            self.WhisperModel.PARAKEET: 0.05,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
         }
@@ -447,6 +450,8 @@ class AIToolResult(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = 'Generated Content'
+        verbose_name_plural = 'Generated Content'
 
     def __str__(self):
         return f"{self.get_tool_type_display()} for {self.transcription}"
@@ -563,8 +568,14 @@ class SiteSettings(models.Model):
     )
     ollama_model = models.CharField(
         max_length=100,
-        default='llama3.2',
-        help_text='Default Ollama model for summarization'
+        default='qwen3-8b-120k',
+        help_text='Default Ollama model for summarization (GPU — fast, smaller context)'
+    )
+    ollama_model_large = models.CharField(
+        max_length=100,
+        blank=True,
+        default='',
+        help_text='Fallback model for long texts (CPU — slower, large context). Leave empty to always use default model.'
     )
     enabled_summary_providers = models.JSONField(
         default=list,
@@ -594,8 +605,23 @@ class SiteSettings(models.Model):
 
     @classmethod
     def get(cls):
-        """Get or create the singleton instance."""
-        obj, _ = cls.objects.get_or_create(pk=1)
+        """Get or create the singleton instance.
+
+        On first creation, uses environment variables as defaults for
+        ollama_base_url and ollama_model so Docker deployments pick up
+        .env values automatically.
+        """
+        defaults = {}
+        ollama_url = os.environ.get('OLLAMA_BASE_URL')
+        if ollama_url:
+            defaults['ollama_base_url'] = ollama_url
+        ollama_model = os.environ.get('OLLAMA_MODEL')
+        if ollama_model:
+            defaults['ollama_model'] = ollama_model
+        ollama_model_large = os.environ.get('OLLAMA_MODEL_LARGE')
+        if ollama_model_large:
+            defaults['ollama_model_large'] = ollama_model_large
+        obj, _ = cls.objects.get_or_create(pk=1, defaults=defaults)
         return obj
 
     def get_local_model_choices(self):

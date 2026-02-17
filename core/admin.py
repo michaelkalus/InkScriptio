@@ -21,6 +21,9 @@ class MediaFileAdmin(UnfoldModelAdmin):
     search_fields = ['original_filename', 'owner__username']
     readonly_fields = ['id', 'created_at']
 
+    def has_add_permission(self, request):
+        return False
+
 
 @admin.register(Transcription)
 class TranscriptionAdmin(UnfoldModelAdmin):
@@ -28,6 +31,9 @@ class TranscriptionAdmin(UnfoldModelAdmin):
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     search_fields = ['media_file__original_filename', 'text']
     readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at']
+
+    def has_add_permission(self, request):
+        return False
 
 
 @admin.register(TranscriptionLog)
@@ -73,6 +79,9 @@ class AIToolResultAdmin(UnfoldModelAdmin):
     list_display = ['transcription', 'tool_type', 'template', 'llm_provider', 'model_name', 'created_at']
     list_filter = ['tool_type', 'llm_provider', 'created_at']
     readonly_fields = ['id', 'created_at']
+
+    def has_add_permission(self, request):
+        return False
 
     fieldsets = [
         (None, {
@@ -158,9 +167,12 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'fields': (
                 'ollama_base_url',
                 'ollama_model',
+                'ollama_model_large',
                 'enabled_summary_providers',
             ),
-            'description': 'Configuration for AI-powered summarization using Ollama'
+            'description': 'Configuration for AI-powered summarization using Ollama. '
+                           'Default model runs on GPU (fast, limited context). '
+                           'Large model is CPU fallback for long transcriptions.'
         }),
         ('Email Notifications', {
             'fields': ('email_notifications_enabled',),

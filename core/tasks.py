@@ -365,27 +365,48 @@ def transcribe_qwen3(audio_path: str, language: str):
         language=qwen_language,
     )
 
-    # Extract segments from Qwen3 results
+    # Get audio duration for timestamp estimation
+    import whisperx
+    audio_np = whisperx.load_audio(audio_path)
+    audio_duration = len(audio_np) / 16000.0  # whisperx loads at 16kHz
+
+    # Extract text from Qwen3 results and split into sentence-level segments.
+    # Qwen3-ASR API only provides result.text (no segments/timestamps).
+    # ForcedAligner exists but doesn't support Czech.
+    # We estimate timestamps proportionally by character count.
     segments_list = []
     if results:
         result = results[0]
-        # Qwen3-ASR returns text; segment boundaries come from the model output
-        if hasattr(result, 'segments') and result.segments:
-            for seg in result.segments:
+        full_text = result.text.strip()
+
+        if full_text:
+            # Split on sentence-ending punctuation, keeping the delimiter
+            import re
+            sentences = re.split(r'(?<=[.!?])\s+', full_text)
+            sentences = [s.strip() for s in sentences if s.strip()]
+
+            if len(sentences) > 1:
+                # Estimate timestamps proportionally by character count
+                total_chars = sum(len(s) for s in sentences)
+                current_time = 0.0
+                for sentence in sentences:
+                    char_ratio = len(sentence) / total_chars if total_chars > 0 else 1.0 / len(sentences)
+                    duration = audio_duration * char_ratio
+                    segments_list.append({
+                        "start": round(current_time, 2),
+                        "end": round(current_time + duration, 2),
+                        "text": sentence,
+                        "speaker": None,
+                    })
+                    current_time += duration
+            else:
+                # Single sentence — one segment spanning full audio
                 segments_list.append({
-                    "start": round(seg.start_time, 2),
-                    "end": round(seg.end_time, 2),
-                    "text": seg.text.strip(),
+                    "start": 0.0,
+                    "end": round(audio_duration, 2),
+                    "text": full_text,
                     "speaker": None,
                 })
-        else:
-            # Fallback: single segment with full text
-            segments_list.append({
-                "start": 0.0,
-                "end": 0.0,
-                "text": result.text.strip(),
-                "speaker": None,
-            })
 
     # Cleanup model VRAM
     del model
@@ -458,22 +479,38 @@ def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
     del model
     gc.collect()
 
+    # Get chunk duration for timestamp estimation
+    import whisperx
+    audio_np = whisperx.load_audio(chunk_path)
+    chunk_duration = len(audio_np) / 16000.0
+
     segments = []
     if results:
         result = results[0]
-        if hasattr(result, 'segments') and result.segments:
-            for seg in result.segments:
+        full_text = result.text.strip()
+        if full_text:
+            import re
+            sentences = re.split(r'(?<=[.!?])\s+', full_text)
+            sentences = [s.strip() for s in sentences if s.strip()]
+
+            if len(sentences) > 1:
+                total_chars = sum(len(s) for s in sentences)
+                current_time = 0.0
+                for sentence in sentences:
+                    char_ratio = len(sentence) / total_chars if total_chars > 0 else 1.0 / len(sentences)
+                    duration = chunk_duration * char_ratio
+                    segments.append({
+                        "start": round(current_time, 2),
+                        "end": round(current_time + duration, 2),
+                        "text": sentence,
+                    })
+                    current_time += duration
+            else:
                 segments.append({
-                    "start": round(seg.start_time, 2),
-                    "end": round(seg.end_time, 2),
-                    "text": seg.text.strip(),
+                    "start": 0.0,
+                    "end": round(chunk_duration, 2),
+                    "text": full_text,
                 })
-        elif result.text.strip():
-            segments.append({
-                "start": 0.0,
-                "end": 0.0,
-                "text": result.text.strip(),
-            })
 
     if device == "cuda":
         torch.cuda.empty_cache()
@@ -497,7 +534,6 @@ def run_diarization_only(audio_path: str):
     with _patch_torch_load_for_pyannote():
         try:
             import torch
-            import torchaudio
             from pyannote.audio import Pipeline
 
             # Configure HuggingFace cache for pyannote models
@@ -516,13 +552,10 @@ def run_diarization_only(audio_path: str):
             if device == "cuda":
                 diarize_pipeline.to(torch.device("cuda"))
 
-            # Load audio using torchaudio (no whisperx dependency)
-            waveform, sample_rate = torchaudio.load(audio_path)
-            # Resample to 16kHz mono if needed
-            if sample_rate != 16000:
-                waveform = torchaudio.functional.resample(waveform, sample_rate, 16000)
-            if waveform.shape[0] > 1:
-                waveform = waveform.mean(dim=0, keepdim=True)
+            # Load audio using whisperx (ffmpeg-based, handles all formats including m4a)
+            import whisperx
+            audio_np = whisperx.load_audio(audio_path)
+            waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
             audio_input = {"waveform": waveform, "sample_rate": 16000}
 
             logger.info("Running diarization on full audio...")
@@ -568,20 +601,22 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
     compute_type = WHISPER_COMPUTE
     batch_size = 16
 
-    # Load and transcribe
-    model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
-    audio = whisperx.load_audio(chunk_path)
-    result = model.transcribe(audio, batch_size=batch_size, language=language)
+    # Patch torch.load for pyannote/whisperx model compatibility (PyTorch 2.6+)
+    with _patch_torch_load_for_pyannote():
+        # Load and transcribe
+        model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+        audio = whisperx.load_audio(chunk_path)
+        result = model.transcribe(audio, batch_size=batch_size, language=language)
 
-    del model
-    gc.collect()
+        del model
+        gc.collect()
 
-    # Align
-    model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
-    result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+        # Align
+        model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
+        result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
 
-    del model_a
-    gc.collect()
+        del model_a
+        gc.collect()
 
     # Extract segments (chunk-local timestamps)
     segments = []
@@ -1159,9 +1194,18 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                     text_parts.append(segment.text.strip())
                 full_text = " ".join(text_parts)
 
-        # Complete
+        # Complete or fail based on results
         transcription.refresh_from_db()
         if transcription.status != 'cancelled':
+            # If chunked and ALL chunks failed, mark as failed
+            if transcription.is_chunked and transcription.failed_chunks and not full_text.strip():
+                failed_count = len(transcription.failed_chunks)
+                error_msg = f"All {failed_count} chunks failed to transcribe. First error: {transcription.failed_chunks[0].get('error', 'Unknown')[:200]}"
+                transcription.fail(error_message=error_msg)
+                _create_transcription_log(transcription, 'failed')
+                _send_transcription_notification(transcription, 'transcription_failed', error_message=error_msg)
+                return
+
             transcription.complete(text=full_text, segments=segments_list, processing_notes=processing_notes)
 
             _create_transcription_log(transcription, 'completed')
@@ -1374,12 +1418,25 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         logger.info(f"Created AIToolResult {result.id} for summary generation")
 
-        # 3. Generate summary based on provider
+        # 3. Select model: use large (CPU) model for long texts, default (GPU) otherwise
+        ollama_model_name = site_settings.ollama_model
+        if site_settings.ollama_model_large:
+            # Czech averages ~2.5 chars/token; reserve 4k tokens for prompt+response
+            estimated_tokens = len(transcription.text) / 2.5
+            gpu_context_limit = 20000
+            if estimated_tokens > gpu_context_limit:
+                ollama_model_name = site_settings.ollama_model_large
+                logger.info(
+                    f"Text ~{int(estimated_tokens)} tokens exceeds GPU limit ({gpu_context_limit}), "
+                    f"using large model: {ollama_model_name}"
+                )
+
+        # 4. Generate summary based on provider
         if provider == "ollama":
             summary_data = generate_summary_with_ollama(
                 text=transcription.text,
                 template_prompt=template.prompt,
-                model_name=site_settings.ollama_model,
+                model_name=ollama_model_name,
                 base_url=site_settings.ollama_base_url
             )
             result.model_name = summary_data["model"]
@@ -1401,7 +1458,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         else:
             raise ValueError(f"Unknown provider: {provider}")
 
-        # 4. Save result
+        # 5. Save result
         result.save()
         _create_summary_log(result, transcription, 'completed')
 

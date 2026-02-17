@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(os.getenv('ENV_FILE', '.env'))
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -42,6 +42,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'csp.middleware.CSPMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -93,7 +94,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 # Internationalization
-LANGUAGE_CODE = 'cs'
+LANGUAGE_CODE = 'en'
 TIME_ZONE = 'Europe/Prague'
 USE_I18N = True
 USE_TZ = True
@@ -103,6 +104,15 @@ STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
 # Media files (uploads)
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
@@ -111,6 +121,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Django Unfold admin theme
 from django.templatetags.static import static
+from django.urls import reverse_lazy
 
 UNFOLD = {
     "SITE_TITLE": "Inkscriptio",
@@ -127,6 +138,76 @@ UNFOLD = {
             "href": lambda request: static("favicon.png"),
         },
     ],
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "System",
+                "items": [
+                    {
+                        "title": "Site Settings",
+                        "link": reverse_lazy("admin:core_sitesettings_changelist"),
+                    },
+                    {
+                        "title": "Users",
+                        "link": reverse_lazy("admin:auth_user_changelist"),
+                    },
+                    {
+                        "title": "Groups",
+                        "link": reverse_lazy("admin:auth_group_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Content",
+                "items": [
+                    {
+                        "title": "Transcriptions",
+                        "link": reverse_lazy("admin:core_transcription_changelist"),
+                    },
+                    {
+                        "title": "Media Files",
+                        "link": reverse_lazy("admin:core_mediafile_changelist"),
+                    },
+                    {
+                        "title": "Generated Content",
+                        "link": reverse_lazy("admin:core_aitoolresult_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "AI & Templates",
+                "items": [
+                    {
+                        "title": "Summary Templates",
+                        "link": reverse_lazy("admin:core_summarytemplate_changelist"),
+                    },
+                ],
+            },
+            {
+                "title": "Statistics & Logs",
+                "items": [
+                    {
+                        "title": "Transcription Logs",
+                        "link": reverse_lazy("admin:core_transcriptionlog_changelist"),
+                    },
+                    {
+                        "title": "Summary Logs",
+                        "link": reverse_lazy("admin:core_summarylog_changelist"),
+                    },
+                    {
+                        "title": "Audit Events",
+                        "link": reverse_lazy("admin:accounts_auditevent_changelist"),
+                    },
+                    {
+                        "title": "Usage Report",
+                        "link": "/admin/core/sitesettings/usage-report/",
+                    },
+                ],
+            },
+        ],
+    },
     "COLORS": {
         "primary": {
             "50": "oklch(0.963 0.006 255.582)",
@@ -186,9 +267,11 @@ CELERY_TASK_ROUTES = {
     'core.tasks.transcribe_audio': {'queue': 'celery'},
     'core.tasks.transcribe_local_task': {'queue': 'local_queue'},
     'core.tasks.transcribe_cloud_task': {'queue': 'celery'},
+    'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
 }
-# Note: You must run a worker for local_queue specifically:
-# celery -A inkscriptio worker -Q local_queue --concurrency=1
+# Note: You must run workers for each queue:
+# celery -A inkscriptio worker -Q local_queue,summary_queue --concurrency=1
+# celery -A inkscriptio worker -Q celery --concurrency=4
 
 # File upload limits
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
@@ -213,7 +296,7 @@ AZURE_AD_REDIRECT_URI = os.getenv('AZURE_AD_REDIRECT_URI', 'http://127.0.0.1:800
 
 if not DEBUG:
     # HTTPS/TLS - redirect all HTTP to HTTPS
-    SECURE_SSL_REDIRECT = True
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 'yes')
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
     # HSTS - tell browsers to only use HTTPS
@@ -221,13 +304,13 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-    # Session cookie security
-    SESSION_COOKIE_SECURE = True  # Only send over HTTPS
+    # Cookie security - follows SECURE_SSL_REDIRECT (no HTTPS = no secure cookies)
+    SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
     SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access
     SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
 
     # CSRF cookie security
-    CSRF_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
     CSRF_COOKIE_HTTPONLY = True
     CSRF_COOKIE_SAMESITE = 'Lax'
 
