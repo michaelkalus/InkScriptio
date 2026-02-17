@@ -132,8 +132,8 @@ class UserSettingsForm(forms.ModelForm):
         self.fields['default_model'].choices = [('', '-- Use site default --')] + list(Transcription.WhisperModel.choices)
         self.fields['default_strategy'].choices = [('', '-- Use site default --')] + list(Transcription.Strategy.choices)
 
-        # Hide/disable fields based on admin or global enforcement
-        global_secure = SiteSettings.get().secure_mode_global
+        # Hide/disable fields based on admin or global enforcement (superusers exempt from global)
+        global_secure = SiteSettings.get().secure_mode_global and not instance.user.is_superuser
         if instance and (instance.secure_mode_enforced or global_secure):
             # Remove strategy field if secure mode is enforced
             if 'default_strategy' in self.fields:

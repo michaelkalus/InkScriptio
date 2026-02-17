@@ -741,8 +741,9 @@ class UserProfile(models.Model):
 
     @property
     def is_secure_mode(self):
-        """True if global, admin enforced, OR user enabled."""
-        return SiteSettings.get().secure_mode_global or self.secure_mode_enforced or self.secure_mode_user
+        """True if global (except superusers), admin enforced, OR user enabled."""
+        global_secure = SiteSettings.get().secure_mode_global and not self.user.is_superuser
+        return global_secure or self.secure_mode_enforced or self.secure_mode_user
 
     @property
     def effective_default_model(self):
