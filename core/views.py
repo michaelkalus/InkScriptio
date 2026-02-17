@@ -1,13 +1,14 @@
 import magic
 import logging
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse, FileResponse, Http404, HttpResponseForbidden
+from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
@@ -825,16 +826,48 @@ def file_rename(request, pk):
 
 @login_required
 def file_stream(request, pk):
-    """Stream a media file for inline playback (supports Range requests)."""
+    """Stream a media file for inline playback (supports HTTP Range requests for seeking)."""
     media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
 
     if not media_file.file:
         raise Http404("File not found")
 
-    response = FileResponse(
-        media_file.file.open('rb'),
-        content_type=media_file.mime_type,
-    )
+    file_path = media_file.file.path
+    file_size = os.path.getsize(file_path)
+    content_type = media_file.mime_type
+
+    range_header = request.META.get('HTTP_RANGE')
+    if range_header:
+        range_match = re.match(r'bytes=(\d+)-(\d*)', range_header)
+        if range_match:
+            start = int(range_match.group(1))
+            end = int(range_match.group(2)) if range_match.group(2) else file_size - 1
+            end = min(end, file_size - 1)
+            if start > end or start >= file_size:
+                response = HttpResponse(status=416)
+                response['Content-Range'] = f'bytes */{file_size}'
+                return response
+            length = end - start + 1
+
+            def file_range_iterator():
+                with open(file_path, 'rb') as f:
+                    f.seek(start)
+                    remaining = length
+                    while remaining > 0:
+                        chunk = f.read(min(8192, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                        yield chunk
+
+            response = StreamingHttpResponse(file_range_iterator(), content_type=content_type, status=206)
+            response['Content-Range'] = f'bytes {start}-{end}/{file_size}'
+            response['Content-Length'] = length
+            response['Accept-Ranges'] = 'bytes'
+            return response
+
+    response = FileResponse(open(file_path, 'rb'), content_type=content_type)
+    response['Accept-Ranges'] = 'bytes'
     return response
 
 
