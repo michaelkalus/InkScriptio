@@ -750,49 +750,127 @@ if (copyBtn) {
 // =============================================================================
 // Media player and segments
 // =============================================================================
-const player = document.getElementById('media-player');
+const videoPlayer = document.getElementById('media-player');
+const waveformContainer = document.getElementById('waveform');
+let wavesurfer = null;
 let currentSegment = null;
 
+// Format seconds to M:SS
+function formatTime(seconds) {
+    if (isNaN(seconds) || seconds < 0) return '0:00';
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+// Initialize WaveSurfer for audio files
+if (waveformContainer) {
+    const audioUrl = '{% url "core:file_stream" transcription.media_file.pk %}';
+
+    wavesurfer = WaveSurfer.create({
+        container: '#waveform',
+        waveColor: '#b3c5d7',
+        progressColor: '#385573',
+        cursorColor: '#4a6e91',
+        height: 80,
+        barWidth: 2,
+        barGap: 1,
+        barRadius: 2,
+        url: audioUrl,
+    });
+
+    const loadingEl = document.getElementById('waveform-loading');
+    const controlsEl = document.getElementById('waveform-controls');
+    const playBtn = document.getElementById('waveform-play');
+    const iconPlay = document.getElementById('icon-play');
+    const iconPause = document.getElementById('icon-pause');
+    const timeDisplay = document.getElementById('waveform-time');
+    const volumeSlider = document.getElementById('waveform-volume');
+
+    // Hide loading, show controls when ready
+    wavesurfer.on('ready', function() {
+        loadingEl.classList.add('hidden');
+        controlsEl.classList.remove('hidden');
+        timeDisplay.textContent = '0:00 / ' + formatTime(wavesurfer.getDuration());
+    });
+
+    // Update time display and segment highlighting
+    wavesurfer.on('timeupdate', function(currentTime) {
+        timeDisplay.textContent = formatTime(currentTime) + ' / ' + formatTime(wavesurfer.getDuration());
+        highlightSegment(currentTime);
+    });
+
+    // Play/pause button icons
+    wavesurfer.on('play', function() {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+    });
+    wavesurfer.on('pause', function() {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+    });
+
+    // Play/pause button click
+    playBtn.addEventListener('click', function() {
+        wavesurfer.playPause();
+    });
+
+    // Volume slider
+    volumeSlider.addEventListener('input', function() {
+        wavesurfer.setVolume(parseFloat(this.value));
+    });
+
+    // Keyboard: space to play/pause when not in input
+    document.addEventListener('keydown', function(e) {
+        if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
+            e.preventDefault();
+            wavesurfer.playPause();
+        }
+    });
+}
+
+// Seek function — works for both WaveSurfer (audio) and native player (video)
 function seekToTime(seconds) {
-    if (player) {
-        player.currentTime = seconds;
-        player.play();
+    if (wavesurfer) {
+        wavesurfer.setTime(seconds);
+        wavesurfer.play();
+    } else if (videoPlayer) {
+        videoPlayer.currentTime = seconds;
+        videoPlayer.play();
     }
 }
 
-// Segment click event listeners are handled in the speaker rename section below
-const segmentsContainer = document.getElementById('segments-container');
-
-// Player timeupdate for segment highlighting
-if (player) {
+// Segment highlighting
+function highlightSegment(currentTime) {
     const segments = document.querySelectorAll('.segment');
 
-    player.addEventListener('timeupdate', function() {
-        const currentTime = player.currentTime;
+    segments.forEach(function(segment) {
+        const start = parseFloat(segment.dataset.start);
+        const end = parseFloat(segment.dataset.end);
 
-        segments.forEach(segment => {
-            const start = parseFloat(segment.dataset.start);
-            const end = parseFloat(segment.dataset.end);
-
-            if (currentTime >= start && currentTime < end) {
-                if (currentSegment !== segment) {
-                    // Remove highlight from previous segment
-                    if (currentSegment) {
-                        currentSegment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
-                    }
-                    // Add highlight to current segment
-                    segment.classList.add('bg-ink-100', 'border-l-4', 'border-ink-500');
-                    currentSegment = segment;
-
-                    // Scroll segment into view
-                    segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        if (currentTime >= start && currentTime < end) {
+            if (currentSegment !== segment) {
+                if (currentSegment) {
+                    currentSegment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
                 }
-            } else {
-                segment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
+                segment.classList.add('bg-ink-100', 'border-l-4', 'border-ink-500');
+                currentSegment = segment;
+                segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
-        });
+        } else {
+            segment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
+        }
     });
 }
+
+// Video player: keep native timeupdate for segment highlighting
+if (videoPlayer) {
+    videoPlayer.addEventListener('timeupdate', function() {
+        highlightSegment(videoPlayer.currentTime);
+    });
+}
+
+const segmentsContainer = document.getElementById('segments-container');
 
 // =============================================================================
 // Speaker rename functionality
