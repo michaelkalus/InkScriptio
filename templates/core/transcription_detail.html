@@ -4,6 +4,7 @@
 {% block title %}{{ transcription.title|default:transcription.display_filename }} - Inkscriptio{% endblock %}
 
 {% block content %}
+<script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <div class="flex items-center" x-data="{ editingTitle: false, titleValue: '{{ transcription.title|default:''|escapejs }}', displayTitle: '{{ transcription.title|default:transcription.display_filename|escapejs }}' }">
@@ -335,10 +336,39 @@
             Your browser does not support the video element.
         </video>
         {% else %}
-        <audio id="media-player" controls class="w-full">
-            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            Your browser does not support the audio element.
-        </audio>
+        <div id="waveform-container">
+            <!-- Loading state -->
+            <div id="waveform-loading" class="flex items-center justify-center py-6">
+                <svg class="animate-spin h-6 w-6 text-ink-400 mr-3" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-sm text-stone-500">Loading waveform...</span>
+            </div>
+            <!-- Waveform -->
+            <div id="waveform" class="rounded-lg overflow-hidden"></div>
+            <!-- Custom controls -->
+            <div id="waveform-controls" class="hidden flex items-center gap-4 mt-3">
+                <button id="waveform-play" type="button"
+                        class="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-ink-600 text-white hover:bg-ink-500 transition-colors">
+                    <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                    </svg>
+                </button>
+                <span id="waveform-time" class="text-sm font-mono text-stone-600 min-w-[100px]">0:00 / 0:00</span>
+                <div class="flex-1"></div>
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-stone-400" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+                    </svg>
+                    <input id="waveform-volume" type="range" min="0" max="1" step="0.05" value="1"
+                           class="w-20 h-1.5 accent-ink-600 cursor-pointer">
+                </div>
+            </div>
+        </div>
         {% endif %}
         {% else %}
         <!-- File was deleted -->
