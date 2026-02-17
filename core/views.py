@@ -823,6 +823,21 @@ def file_rename(request, pk):
 
 
 @login_required
+def file_stream(request, pk):
+    """Stream a media file for inline playback (supports Range requests)."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+
+    if not media_file.file:
+        raise Http404("File not found")
+
+    response = FileResponse(
+        media_file.file.open('rb'),
+        content_type=media_file.mime_type,
+    )
+    return response
+
+
+@login_required
 def file_download(request, pk):
     """Download a media file."""
     media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)

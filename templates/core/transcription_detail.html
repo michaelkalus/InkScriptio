@@ -331,12 +331,12 @@
         </h3>
         {% if transcription.media_file.mime_type|slice:":5" == "video" %}
         <video id="media-player" controls class="w-full max-h-96 rounded-lg bg-black">
-            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
             Your browser does not support the video element.
         </video>
         {% else %}
         <audio id="media-player" controls class="w-full">
-            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
             Your browser does not support the audio element.
         </audio>
         {% endif %}
@@ -619,7 +619,7 @@
     <div class="px-4 py-5 sm:p-6">
         <h3 class="text-lg font-display font-medium text-stone-900 mb-4">Audio</h3>
         <audio controls class="w-full">
-            <source src="{{ transcription.media_file.file.url }}" type="{{ transcription.media_file.mime_type }}">
+            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
             Your browser does not support the audio element.
         </audio>
     </div>
