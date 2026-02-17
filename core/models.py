@@ -569,7 +569,13 @@ class SiteSettings(models.Model):
     ollama_model = models.CharField(
         max_length=100,
         default='qwen3-8b-120k',
-        help_text='Default Ollama model for summarization'
+        help_text='Default Ollama model for summarization (GPU — fast, smaller context)'
+    )
+    ollama_model_large = models.CharField(
+        max_length=100,
+        blank=True,
+        default='',
+        help_text='Fallback model for long texts (CPU — slower, large context). Leave empty to always use default model.'
     )
     enabled_summary_providers = models.JSONField(
         default=list,
@@ -612,6 +618,9 @@ class SiteSettings(models.Model):
         ollama_model = os.environ.get('OLLAMA_MODEL')
         if ollama_model:
             defaults['ollama_model'] = ollama_model
+        ollama_model_large = os.environ.get('OLLAMA_MODEL_LARGE')
+        if ollama_model_large:
+            defaults['ollama_model_large'] = ollama_model_large
         obj, _ = cls.objects.get_or_create(pk=1, defaults=defaults)
         return obj
 

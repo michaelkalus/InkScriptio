@@ -1418,12 +1418,25 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         logger.info(f"Created AIToolResult {result.id} for summary generation")
 
-        # 3. Generate summary based on provider
+        # 3. Select model: use large (CPU) model for long texts, default (GPU) otherwise
+        ollama_model_name = site_settings.ollama_model
+        if site_settings.ollama_model_large:
+            # Czech averages ~2.5 chars/token; reserve 4k tokens for prompt+response
+            estimated_tokens = len(transcription.text) / 2.5
+            gpu_context_limit = 20000
+            if estimated_tokens > gpu_context_limit:
+                ollama_model_name = site_settings.ollama_model_large
+                logger.info(
+                    f"Text ~{int(estimated_tokens)} tokens exceeds GPU limit ({gpu_context_limit}), "
+                    f"using large model: {ollama_model_name}"
+                )
+
+        # 4. Generate summary based on provider
         if provider == "ollama":
             summary_data = generate_summary_with_ollama(
                 text=transcription.text,
                 template_prompt=template.prompt,
-                model_name=site_settings.ollama_model,
+                model_name=ollama_model_name,
                 base_url=site_settings.ollama_base_url
             )
             result.model_name = summary_data["model"]
@@ -1445,7 +1458,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         else:
             raise ValueError(f"Unknown provider: {provider}")
 
-        # 4. Save result
+        # 5. Save result
         result.save()
         _create_summary_log(result, transcription, 'completed')
 

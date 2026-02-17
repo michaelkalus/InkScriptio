@@ -167,9 +167,12 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'fields': (
                 'ollama_base_url',
                 'ollama_model',
+                'ollama_model_large',
                 'enabled_summary_providers',
             ),
-            'description': 'Configuration for AI-powered summarization using Ollama'
+            'description': 'Configuration for AI-powered summarization using Ollama. '
+                           'Default model runs on GPU (fast, limited context). '
+                           'Large model is CPU fallback for long transcriptions.'
         }),
         ('Email Notifications', {
             'fields': ('email_notifications_enabled',),

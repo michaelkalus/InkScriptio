@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-Setup Ollama model with 120k context window for Inkscriptio.
+Setup Ollama model with custom context window for Inkscriptio.
 
 Standalone script — no Django or pip dependencies required.
 Run directly on the host where Ollama is installed.
 
 Usage:
-    python3 scripts/setup_ollama_model.py [base_model]
+    python3 scripts/setup_ollama_model.py [base_model] [context_size]
 
 Examples:
-    python3 scripts/setup_ollama_model.py              # Lists available models
-    python3 scripts/setup_ollama_model.py qwen3:8b     # Creates qwen3-8b-120k
-    python3 scripts/setup_ollama_model.py gemma3:12b   # Creates gemma3-12b-120k
+    python3 scripts/setup_ollama_model.py                      # Lists available models
+    python3 scripts/setup_ollama_model.py qwen3:8b             # Creates qwen3-8b-120k (default)
+    python3 scripts/setup_ollama_model.py qwen3:8b 24000       # Creates qwen3-8b-24k (GPU)
+    python3 scripts/setup_ollama_model.py qwen3:8b 120000      # Creates qwen3-8b-120k (CPU)
 """
 
 import sys
@@ -33,9 +34,15 @@ def check_ollama_available():
         return False
 
 
+def context_label(context_window):
+    """Convert context window size to human label (e.g. 24000 -> '24k')."""
+    return f"{context_window // 1000}k"
+
+
 def create_ollama_model_with_context(base_model, context_window=120000):
-    """Create Ollama model with extended context window."""
-    model_name = f"{base_model.replace(':', '-')}-120k"
+    """Create Ollama model with custom context window."""
+    label = context_label(context_window)
+    model_name = f"{base_model.replace(':', '-')}-{label}"
 
     # 1. Export modelfile
     result = subprocess.run(
@@ -110,24 +117,35 @@ def main():
     print(f"2. Installed models: {', '.join(installed) if installed else 'none'}")
     print()
 
-    # 3. Determine base model
+    # 3. Determine base model and context size
     if len(sys.argv) > 1:
         base_model = sys.argv[1]
     else:
         # No argument - show usage and suggest models
-        print("Usage: python3 scripts/setup_ollama_model.py <base_model>")
+        print("Usage: python3 scripts/setup_ollama_model.py <base_model> [context_size]")
+        print()
+        print("  context_size  Context window in tokens (default: 120000)")
+        print()
+        print("Examples:")
+        print("  python3 scripts/setup_ollama_model.py qwen3:8b          # 120k (CPU)")
+        print("  python3 scripts/setup_ollama_model.py qwen3:8b 24000    # 24k (GPU)")
         print()
         if installed:
-            print("Suggested (already installed):")
+            print("Installed models:")
             for m in installed:
-                if not m.endswith('-120k'):
-                    print(f"  python3 scripts/setup_ollama_model.py {m}")
+                print(f"  {m}")
         else:
-            print("No models installed. Example:")
-            print("  python3 scripts/setup_ollama_model.py qwen3:8b")
-            print("  (will download ~5GB)")
+            print("No models installed.")
         print()
         return 0
+
+    context_window = 120000
+    if len(sys.argv) > 2:
+        try:
+            context_window = int(sys.argv[2])
+        except ValueError:
+            print(f"   ERROR: Invalid context size: {sys.argv[2]} (must be integer)")
+            return 1
 
     # 4. Check if model exists, pull if needed
     print(f"3. Checking base model: {base_model}")
@@ -143,11 +161,12 @@ def main():
         print(f"   OK - {base_model} already installed")
     print()
 
-    # 5. Create 120k context version
-    output_name = f"{base_model.replace(':', '-')}-120k"
-    print(f"4. Creating {output_name} with 120k context window...")
+    # 5. Create model with custom context
+    label = context_label(context_window)
+    output_name = f"{base_model.replace(':', '-')}-{label}"
+    print(f"4. Creating {output_name} with {label} context window...")
     try:
-        model_name = create_ollama_model_with_context(base_model, 120000)
+        model_name = create_ollama_model_with_context(base_model, context_window)
         print(f"   OK - Created model: {model_name}")
     except Exception as e:
         print(f"   ERROR: Failed to create model: {e}")
