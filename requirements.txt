@@ -199,6 +199,7 @@ urllib3==2.6.3
 uvicorn==0.40.0
 vine==5.1.0
 wcwidth==0.5.0
+websockets==16.0
 werkzeug==3.1.5
 whisperx==3.7.6
 whitenoise==6.11.0
