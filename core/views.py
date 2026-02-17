@@ -1068,6 +1068,7 @@ def get_summaries(request, pk):
     ).select_related('template').order_by('-created_at')
 
     data = []
+    progress = None
     for summary in summaries:
         summary_data = {
             'id': str(summary.id),
@@ -1083,9 +1084,25 @@ def get_summaries(request, pk):
         # Include error message if failed
         if summary.result.get('status') == 'failed':
             summary_data['error'] = summary.result.get('error', 'Unknown error')
+
+        # Include progress data for processing summaries
+        if summary.result.get('status') == 'processing' and not progress:
+            try:
+                import redis as redis_lib
+                r = redis_lib.from_url(settings.CELERY_BROKER_URL)
+                progress_data = r.get(f"summary_progress:{summary.id}")
+                if progress_data:
+                    progress = json.loads(progress_data)
+                    progress['status'] = 'generating'
+            except Exception:
+                pass
+
         data.append(summary_data)
 
-    return JsonResponse({'summaries': data})
+    response_data = {'summaries': data}
+    if progress:
+        response_data['progress'] = progress
+    return JsonResponse(response_data)
 
 
 @login_required

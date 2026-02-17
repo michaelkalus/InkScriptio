@@ -1418,6 +1418,9 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         logger.info(f"Created AIToolResult {result.id} for summary generation")
 
+        # Construct progress key for Redis tracking
+        progress_key = f"summary_progress:{result.id}"
+
         # 3. Select model: use large (CPU) model for long texts, default (GPU) otherwise
         ollama_model_name = site_settings.ollama_model
         if site_settings.ollama_model_large:
@@ -1438,7 +1441,8 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 template_prompt=template.prompt,
                 model_name=ollama_model_name,
                 base_url=site_settings.ollama_base_url,
-                language=transcription.language
+                language=transcription.language,
+                progress_key=progress_key
             )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]
