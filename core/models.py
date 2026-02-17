@@ -583,6 +583,12 @@ class SiteSettings(models.Model):
         help_text='Enabled AI providers for summarization, e.g. ["ollama", "openai"]'
     )
 
+    # Security
+    secure_mode_global = models.BooleanField(
+        default=False,
+        help_text='Force secure mode for all users — disables cloud processing site-wide'
+    )
+
     # Email notifications
     email_notifications_enabled = models.BooleanField(
         default=False,
@@ -735,8 +741,8 @@ class UserProfile(models.Model):
 
     @property
     def is_secure_mode(self):
-        """True if admin enforced OR user enabled."""
-        return self.secure_mode_enforced or self.secure_mode_user
+        """True if global, admin enforced, OR user enabled."""
+        return SiteSettings.get().secure_mode_global or self.secure_mode_enforced or self.secure_mode_user
 
     @property
     def effective_default_model(self):

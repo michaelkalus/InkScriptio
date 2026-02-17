@@ -1,5 +1,5 @@
 from django import forms
-from .models import Transcription, UserProfile
+from .models import SiteSettings, Transcription, UserProfile
 
 
 class UploadForm(forms.Form):
@@ -132,10 +132,15 @@ class UserSettingsForm(forms.ModelForm):
         self.fields['default_model'].choices = [('', '-- Use site default --')] + list(Transcription.WhisperModel.choices)
         self.fields['default_strategy'].choices = [('', '-- Use site default --')] + list(Transcription.Strategy.choices)
 
-        # Hide/disable fields based on admin enforcement
-        if instance and instance.secure_mode_enforced:
+        # Hide/disable fields based on admin or global enforcement
+        global_secure = SiteSettings.get().secure_mode_global
+        if instance and (instance.secure_mode_enforced or global_secure):
             # Remove strategy field if secure mode is enforced
-            del self.fields['default_strategy']
+            if 'default_strategy' in self.fields:
+                del self.fields['default_strategy']
             # Disable secure_mode_user toggle
             self.fields['secure_mode_user'].disabled = True
-            self.fields['secure_mode_user'].help_text = 'Secure mode is enforced by administrator'
+            if global_secure:
+                self.fields['secure_mode_user'].help_text = 'Secure mode is enabled globally by administrator'
+            else:
+                self.fields['secure_mode_user'].help_text = 'Secure mode is enforced by administrator'

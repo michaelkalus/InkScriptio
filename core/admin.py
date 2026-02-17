@@ -183,6 +183,10 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'Default model runs on GPU (fast, limited context). '
                            'Large model is CPU fallback for long transcriptions.'
         }),
+        ('Security', {
+            'fields': ('secure_mode_global',),
+            'description': 'Force secure mode for all users — disables cloud processing site-wide'
+        }),
         ('Email Notifications', {
             'fields': ('email_notifications_enabled',),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
