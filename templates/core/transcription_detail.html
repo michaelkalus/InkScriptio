@@ -395,6 +395,9 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
                 Summary
+                {% if summaries %}
+                <span class="ml-1 inline-flex items-center justify-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">{{ summaries|length }}</span>
+                {% endif %}
             </button>
         </nav>
     </div>
@@ -463,9 +466,26 @@
         <div id="summary-progress-container" class="hidden mb-6"></div>
 
         {% if summaries %}
-        <div class="space-y-6">
+        <div x-data="{ activeTab: 0 }">
+            {% if summaries|length > 1 %}
+            <!-- Sub-tab bar -->
+            <div class="border-b border-stone-200 mb-4">
+                <nav class="-mb-px flex space-x-4 overflow-x-auto" aria-label="Summary tabs">
+                    {% for summary in summaries %}
+                    <button @click="activeTab = {{ forloop.counter0 }}"
+                            :class="activeTab === {{ forloop.counter0 }} ? 'border-ink-500 text-ink-700' : 'border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300'"
+                            class="whitespace-nowrap border-b-2 py-2 px-3 text-sm font-medium transition-colors">
+                        {{ summary.template.name|default:"Summary"|truncatechars:20 }}
+                        ({{ summary.created_at|date:"j.n." }})
+                    </button>
+                    {% endfor %}
+                </nav>
+            </div>
+            {% endif %}
+
+            <!-- Tab content panels -->
             {% for summary in summaries %}
-            <div>
+            <div x-show="activeTab === {{ forloop.counter0 }}" x-cloak>
                 <!-- Metadata row -->
                 <div class="flex items-center justify-between mb-3">
                     <div>
@@ -731,62 +751,6 @@ if (player) {
                 segment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
             }
         });
-    });
-}
-
-// =============================================================================
-// Summary generation (provider selection + generate button)
-// =============================================================================
-const providerRadios = document.querySelectorAll('input[name="summary_provider"]');
-if (providerRadios.length > 0) {
-    providerRadios.forEach(radio => {
-        radio.addEventListener('change', function() {
-            const localModels = document.getElementById('local-models');
-            const cloudModels = document.getElementById('cloud-models');
-            const select = document.getElementById('summary-model');
-
-            // Update checkmarks
-            document.querySelectorAll('.provider-check').forEach(check => check.classList.add('hidden'));
-            this.closest('label').querySelector('.provider-check').classList.remove('hidden');
-
-            // Update border
-            document.querySelectorAll('input[name="summary_provider"]').forEach(r => {
-                r.closest('label').classList.remove('border-ink-500', 'ring-2', 'ring-ink-500');
-            });
-            this.closest('label').classList.add('border-ink-500', 'ring-2', 'ring-ink-500');
-
-            // Show/hide model options
-            if (this.value === 'local') {
-                localModels.classList.remove('hidden');
-                cloudModels.classList.add('hidden');
-                select.value = 'llama3.2';
-            } else {
-                localModels.classList.add('hidden');
-                cloudModels.classList.remove('hidden');
-                select.value = 'gpt-4o-mini';
-            }
-        });
-    });
-
-    // Initialize provider selection UI
-    const checkedProvider = document.querySelector('input[name="summary_provider"]:checked');
-    if (checkedProvider) {
-        checkedProvider.dispatchEvent(new Event('change'));
-    }
-}
-
-// Generate summary button
-const generateSummaryBtn = document.getElementById('generate-summary-btn');
-if (generateSummaryBtn) {
-    generateSummaryBtn.addEventListener('click', function() {
-        const providerInput = document.querySelector('input[name="summary_provider"]:checked');
-        const modelSelect = document.getElementById('summary-model');
-
-        if (providerInput && modelSelect) {
-            const provider = providerInput.value;
-            const model = modelSelect.value;
-            window.showToast('info', 'Summary generation coming soon! Provider: ' + provider + ', Model: ' + model);
-        }
     });
 }
 

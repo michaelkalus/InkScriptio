@@ -37,8 +37,9 @@ class SummaryViewsTest(TestCase):
             is_global=True
         )
 
+    @patch('core.views.check_ollama_available', return_value=True)
     @patch('core.views.generate_summary_task')
-    def test_generate_summary_success(self, mock_task):
+    def test_generate_summary_success(self, mock_task, mock_ollama_check):
         """Test successful summary generation request."""
         mock_task.delay.return_value.id = 'test-task-id'
 
