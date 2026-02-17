@@ -40,6 +40,8 @@ services:
       - /data/inkscriptio/media:/app/media
       - /data/inkscriptio/static:/app/staticfiles
       - /data/inkscriptio/logs:/app/logs
+      # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
+      # - ./google_creds.json:/app/google_creds.json:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,6 +86,8 @@ services:
     volumes:
       - /data/inkscriptio/media:/app/media
       - /data/inkscriptio/logs:/app/logs
+      # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
+      # - ./google_creds.json:/app/google_creds.json:ro
     depends_on:
       postgres:
         condition: service_healthy
