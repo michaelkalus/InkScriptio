@@ -109,6 +109,23 @@ services:
 
   # === Optional Profiles ===
 
+  ollama:
+    image: ollama/ollama
+    restart: unless-stopped
+    profiles:
+      - ollama
+    environment:
+      - OLLAMA_NUM_PARALLEL=1  # Single request at a time — full GPU offload on 12GB cards
+    volumes:
+      - /data/inkscriptio/ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
   nginx:
     image: nginx:alpine
     restart: unless-stopped
