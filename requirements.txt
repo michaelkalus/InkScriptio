@@ -41,6 +41,7 @@ django-unfold==0.78.1
 docopt==0.6.2
 DyNet38==2.2
 einops==0.8.2
+elevenlabs==2.36.0
 faster-whisper==1.2.1
 fastapi==0.129.0
 ffmpy==1.0.0

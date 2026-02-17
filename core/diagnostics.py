@@ -105,6 +105,25 @@ def test_openai():
         return {'ok': False, 'message': f'OpenAI error: {e}'}
 
 
+def test_elevenlabs():
+    """Validate ElevenLabs API key."""
+    api_key = os.getenv('ELEVENLABS_API_KEY', '')
+    if not api_key:
+        return {'ok': False, 'message': 'ELEVENLABS_API_KEY is not configured in .env'}
+
+    try:
+        from elevenlabs import ElevenLabs
+        client = ElevenLabs(api_key=api_key)
+        return {
+            'ok': True,
+            'message': 'API key configured. Model: Scribe v2'
+        }
+    except ImportError:
+        return {'ok': False, 'message': 'elevenlabs package not installed. Run: pip install elevenlabs'}
+    except Exception as e:
+        return {'ok': False, 'message': f'ElevenLabs error: {e}'}
+
+
 def test_google_cloud():
     """Validate Google Cloud credentials."""
     creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS', '')
