@@ -560,7 +560,7 @@ class SiteSettings(models.Model):
     enabled_cloud_models = models.JSONField(
         default=list,
         blank=True,
-        help_text='Cloud models available to users, e.g. ["google-stt"]'
+        help_text='Cloud models available to users, e.g. ["google-stt", "elevenlabs-stt"]'
     )
 
     # Ollama configuration
