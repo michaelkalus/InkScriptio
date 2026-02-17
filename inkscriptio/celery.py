@@ -19,9 +19,5 @@ app.conf.beat_schedule = {
     },
 }
 
-# Task routing - different queues for different workloads
-app.conf.task_routes = {
-    'core.tasks.transcribe_local_task': {'queue': 'local_queue'},
-    'core.tasks.transcribe_cloud_task': {'queue': 'celery'},
-    'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
-}
+# Task routing is defined in settings.py (CELERY_TASK_ROUTES)
+# loaded via config_from_object() above

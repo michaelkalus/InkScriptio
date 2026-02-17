@@ -91,7 +91,7 @@
                     <div class="hidden sm:flex sm:items-center sm:space-x-4">
                         {% if user.is_staff %}
                         <a href="{% url 'admin:index' %}" class="text-sm text-ink-300 hover:text-white transition-colors">
-                            Admin
+                            Administration
                         </a>
                         {% endif %}
                         <span class="text-sm text-ink-400">{{ user.username }}</span>
@@ -154,7 +154,7 @@
                         {% if user.is_staff %}
                         <a @click="mobileMenuOpen = false" href="{% url 'admin:index' %}"
                            class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
-                            Admin
+                            Administration
                         </a>
                         {% endif %}
                         <form method="post" action="{% url 'accounts:logout' %}">
