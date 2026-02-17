@@ -86,3 +86,32 @@ class SummaryTaskTest(TestCase):
             )
 
         self.assertIn('must be completed', str(context.exception))
+
+    @patch('core.ollama_utils.generate_summary_with_ollama')
+    @patch('core.models.SiteSettings.get')
+    def test_generate_summary_passes_language(self, mock_settings, mock_ollama):
+        """Test that transcription language is passed to Ollama."""
+        mock_settings.return_value = MagicMock(
+            ollama_base_url='http://localhost:11434/v1',
+            ollama_model='qwen3-8b-24k',
+            ollama_model_large=None
+        )
+        mock_ollama.return_value = {
+            'text': 'Summary text.',
+            'model': 'qwen3-8b-24k',
+            'tokens': 50,
+            'generation_time': 10.5
+        }
+
+        self.transcription.language = 'en'
+        self.transcription.save()
+
+        generate_summary_task(
+            transcription_id=str(self.transcription.id),
+            template_id=str(self.template.id),
+            provider='ollama'
+        )
+
+        call_kwargs = mock_ollama.call_args.kwargs
+        self.assertIn('language', call_kwargs)
+        self.assertEqual(call_kwargs['language'], 'en')

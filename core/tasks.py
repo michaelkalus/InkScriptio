@@ -1437,7 +1437,8 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 text=transcription.text,
                 template_prompt=template.prompt,
                 model_name=ollama_model_name,
-                base_url=site_settings.ollama_base_url
+                base_url=site_settings.ollama_base_url,
+                language=transcription.language
             )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]

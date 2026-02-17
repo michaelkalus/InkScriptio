@@ -110,7 +110,7 @@ def check_ollama_available(base_url):
         return False
 
 
-def generate_summary_with_ollama(text, template_prompt, model_name, base_url):
+def generate_summary_with_ollama(text, template_prompt, model_name, base_url, language='cs'):
     """
     Vygeneruje shrnutí pomocí Ollama API.
 
@@ -119,6 +119,7 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url):
         template_prompt: Prompt ze šablony
         model_name: Název modelu (např. "llama3.2-120k")
         base_url: URL Ollama serveru
+        language: Kód jazyka ('cs', 'en', ...). Default 'cs'.
 
     Returns:
         dict: {
@@ -131,7 +132,7 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url):
     Raises:
         requests.RequestException: Pokud API volání selže
     """
-    logger.info(f"Generating summary with {model_name} (text length: {len(text)} chars)")
+    logger.info(f"Generating summary with {model_name} (text length: {len(text)} chars, language: {language})")
     start_time = time.time()
 
     # OpenAI-compatible chat completions endpoint
@@ -142,16 +143,36 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url):
     else:
         url = f"{base}/v1/chat/completions"
 
+    # Language instruction - prepend to template prompt
+    language_instructions = {
+        'cs': 'IMPORTANT: You MUST write your entire response in Czech (čeština). Do not use English.',
+        'en': 'IMPORTANT: You MUST write your entire response in English. Do not use Czech.',
+    }
+    lang_instruction = language_instructions.get(language)
+    if lang_instruction is None:
+        logger.warning(
+            f"Unknown language code '{language}' for summary generation, "
+            f"defaulting to Czech instruction"
+        )
+        lang_instruction = language_instructions['cs']
+    system_content = f"{lang_instruction}\n\n{template_prompt}"
+
+    user_prefixes = {
+        'cs': 'Transkripce k sumarizaci:\n\n',
+        'en': 'Transcript to summarize:\n\n',
+    }
+    user_prefix = user_prefixes.get(language, user_prefixes['cs'])
+
     payload = {
         "model": model_name,
         "messages": [
             {
                 "role": "system",
-                "content": template_prompt
+                "content": system_content
             },
             {
                 "role": "user",
-                "content": f"Transkripce k sumarizaci:\n\n{text}"
+                "content": f"{user_prefix}{text}"
             }
         ],
         "temperature": 0.7,
