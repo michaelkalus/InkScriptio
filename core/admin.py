@@ -151,6 +151,15 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             ),
             'description': 'These values are used when a user has not set their own preference.'
         }),
+        ('Enabled Models', {
+            'fields': (
+                'enabled_local_models',
+                'enabled_cloud_models',
+            ),
+            'description': 'Models available in the upload form dropdown. '
+                           'Empty list = all models shown. '
+                           'Example: ["whisperx-large-v3", "qwen3-asr-1.7b"] for local, ["google-stt"] for cloud.'
+        }),
         ('Organization-wide Limits', {
             'fields': (
                 'max_retention_files_days',
