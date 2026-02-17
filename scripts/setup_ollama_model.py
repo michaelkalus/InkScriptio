@@ -1,28 +1,77 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Setup Ollama model with 120k context window for Inkscriptio.
 
+Standalone script — no Django or pip dependencies required.
+Run directly on the host where Ollama is installed.
+
 Usage:
-    python scripts/setup_ollama_model.py [base_model]
+    python3 scripts/setup_ollama_model.py [base_model]
 
 Examples:
-    python scripts/setup_ollama_model.py              # Lists available models
-    python scripts/setup_ollama_model.py gemma3:12B   # Creates gemma3-12B-120k
-    python scripts/setup_ollama_model.py llama3.2     # Creates llama3.2-120k (will pull if needed)
+    python3 scripts/setup_ollama_model.py              # Lists available models
+    python3 scripts/setup_ollama_model.py qwen3:8b     # Creates qwen3-8b-120k
+    python3 scripts/setup_ollama_model.py gemma3:12b   # Creates gemma3-12b-120k
 """
 
 import sys
 import os
+import re
 import subprocess
-import django
+import tempfile
+import urllib.request
+import urllib.error
 
-# Django setup
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'inkscriptio.settings')
-os.environ.setdefault('DJANGO_SECRET_KEY', 'temp-key-for-setup')
-django.setup()
 
-from core.ollama_utils import create_ollama_model_with_context, check_ollama_available
+def check_ollama_available():
+    """Check if Ollama server is running."""
+    try:
+        req = urllib.request.Request("http://localhost:11434/api/tags", method="GET")
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status == 200
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+def create_ollama_model_with_context(base_model, context_window=120000):
+    """Create Ollama model with extended context window."""
+    model_name = f"{base_model.replace(':', '-')}-120k"
+
+    # 1. Export modelfile
+    result = subprocess.run(
+        ["ollama", "show", "--modelfile", base_model],
+        capture_output=True, text=True
+    )
+    if result.returncode != 0:
+        raise Exception(f"Failed to get modelfile for {base_model}: {result.stderr}")
+
+    # 2. Set num_ctx parameter
+    modelfile = result.stdout
+    if "PARAMETER num_ctx" not in modelfile:
+        modelfile += f"\nPARAMETER num_ctx {context_window}\n"
+    else:
+        modelfile = re.sub(
+            r'PARAMETER num_ctx \d+',
+            f'PARAMETER num_ctx {context_window}',
+            modelfile
+        )
+
+    # 3. Write to temp file and create model
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.modelfile', delete=False) as f:
+        f.write(modelfile)
+        modelfile_path = f.name
+
+    try:
+        result = subprocess.run(
+            ["ollama", "create", "-f", modelfile_path, model_name],
+            capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            raise Exception(f"Failed to create model {model_name}: {result.stderr}")
+        return model_name
+    finally:
+        if os.path.exists(modelfile_path):
+            os.remove(modelfile_path)
 
 
 def get_installed_models():
@@ -46,7 +95,7 @@ def main():
 
     # 1. Check Ollama is running
     print("1. Checking Ollama server...")
-    if not check_ollama_available("http://localhost:11434/v1"):
+    if not check_ollama_available():
         print("   ERROR: Ollama server is not running!")
         print()
         print("   Start it with: ollama serve")
@@ -66,17 +115,17 @@ def main():
         base_model = sys.argv[1]
     else:
         # No argument - show usage and suggest models
-        print("Usage: python scripts/setup_ollama_model.py <base_model>")
+        print("Usage: python3 scripts/setup_ollama_model.py <base_model>")
         print()
         if installed:
             print("Suggested (already installed):")
             for m in installed:
                 if not m.endswith('-120k'):
-                    print(f"  python scripts/setup_ollama_model.py {m}")
+                    print(f"  python3 scripts/setup_ollama_model.py {m}")
         else:
             print("No models installed. Example:")
-            print("  python scripts/setup_ollama_model.py llama3.2")
-            print("  (will download ~4GB)")
+            print("  python3 scripts/setup_ollama_model.py qwen3:8b")
+            print("  (will download ~5GB)")
         print()
         return 0
 
@@ -108,12 +157,7 @@ def main():
     print()
     print("Setup complete!")
     print()
-    print("Next steps:")
-    print(f"1. Update SiteSettings in Django Admin:")
-    print(f"   ollama_model = {model_name}")
-    print()
-    print("2. Start the summary worker:")
-    print("   celery -A inkscriptio worker -Q summary_queue --concurrency=1")
+    print(f"Set OLLAMA_MODEL={model_name} in your .env file.")
     print()
 
     return 0
