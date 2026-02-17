@@ -255,6 +255,11 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url, la
                     logger.warning(f"Failed to update Redis progress: {e}")
 
     final_text = ''.join(fragments)
+
+    # Strip Qwen3 <think>...</think> reasoning blocks from output
+    final_text = re.sub(r'<think>.*?</think>\s*', '', final_text, flags=re.DOTALL)
+    final_text = final_text.strip()
+
     generation_time = time.time() - start_time
 
     # Use token count from usage if available, otherwise use fragment count
