@@ -1168,6 +1168,7 @@ function pollSummaryStatus() {
                     clearInterval(interval);
                     const errorMsg = latestSummary.error || 'Unknown error';
                     window.showToast('error', 'Summary generation failed: ' + errorMsg);
+                    resetGenerateButton();
 
                     // Auto-delete the failed summary to keep UI clean
                     fetch('{% url "core:get_summaries" pk=transcription.id %}'.replace('/summaries/', '/summaries/' + latestSummary.id + '/'), {
@@ -1175,8 +1176,6 @@ function pollSummaryStatus() {
                         headers: {
                             'X-CSRFToken': '{{ csrf_token }}'
                         }
-                    }).finally(() => {
-                        location.reload();
                     });
                 }
             })

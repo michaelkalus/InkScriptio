@@ -267,9 +267,11 @@ CELERY_TASK_ROUTES = {
     'core.tasks.transcribe_audio': {'queue': 'celery'},
     'core.tasks.transcribe_local_task': {'queue': 'local_queue'},
     'core.tasks.transcribe_cloud_task': {'queue': 'celery'},
+    'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
 }
-# Note: You must run a worker for local_queue specifically:
-# celery -A inkscriptio worker -Q local_queue --concurrency=1
+# Note: You must run workers for each queue:
+# celery -A inkscriptio worker -Q local_queue,summary_queue --concurrency=1
+# celery -A inkscriptio worker -Q celery --concurrency=4
 
 # File upload limits
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
