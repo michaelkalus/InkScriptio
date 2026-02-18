@@ -31,7 +31,7 @@
                            id="search"
                            value="{{ search_query|default:'' }}"
                            placeholder="Search by filename..."
-                           class="block w-full rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                           class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                 </div>
             </div>
 
@@ -41,7 +41,7 @@
                 <div class="mt-2">
                     <select name="status"
                             id="status"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="">All files</option>
                         <option value="no_transcription" {% if status_filter == 'no_transcription' %}selected{% endif %}>No transcription</option>
                         <option value="with_transcription" {% if status_filter == 'with_transcription' %}selected{% endif %}>With transcription</option>
@@ -56,7 +56,7 @@
                 <div class="mt-2">
                     <select name="type"
                             id="type"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="">All types</option>
                         <option value="audio" {% if type_filter == 'audio' %}selected{% endif %}>Audio</option>
                         <option value="video" {% if type_filter == 'video' %}selected{% endif %}>Video</option>
@@ -70,7 +70,7 @@
                 <div class="mt-2">
                     <select name="sort"
                             id="sort"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="-created_at" {% if current_sort == '-created_at' %}selected{% endif %}>Newest first</option>
                         <option value="created_at" {% if current_sort == 'created_at' %}selected{% endif %}>Oldest first</option>
                         <option value="-file_size" {% if current_sort == '-file_size' %}selected{% endif %}>Largest first</option>
