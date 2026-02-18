@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}Templates - Inkscriptio{% endblock %}
+
+{% block content %}
+<div class="md:flex md:items-center md:justify-between mb-8">
+    <div class="min-w-0 flex-1">
+        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+            Summary Templates
+        </h2>
+        <p class="mt-1 text-sm text-stone-500">
+            Manage your custom templates for AI summarization.
+        </p>
+    </div>
+</div>
+
+<!-- My Templates -->
+<div class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-display font-medium text-stone-900">My Templates</h3>
+            <button id="show-create-form" type="button"
+                    onclick="document.getElementById('create-form').classList.toggle('hidden')"
+                    class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+                <svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                New Template
+            </button>
+        </div>
+
+        <!-- Create form (hidden by default) -->
+        <div id="create-form" class="hidden mb-6 bg-stone-50 rounded-lg p-4">
+            <form method="POST" action="{% url 'core:template_create' %}">
+                {% csrf_token %}
+                <div class="space-y-4">
+                    <div>
+                        <label for="new-name" class="block text-sm font-medium text-stone-700">Name</label>
+                        <input type="text" name="name" id="new-name" required maxlength="100"
+                               placeholder="e.g. Business Meeting"
+                               class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                    </div>
+                    <div>
+                        <label for="new-prompt" class="block text-sm font-medium text-stone-700">Prompt</label>
+                        <textarea name="prompt" id="new-prompt" rows="4" required
+                                  placeholder="Instructions for the AI — what should the summary contain?"
+                                  class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('create-form').classList.add('hidden')"
+                                class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+                            Cancel
+                        </button>
+                        <button type="submit"
+                                class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+                            Create
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- User templates list -->
+        <div id="user-templates-list">
+            {% if user_templates %}
+            <div class="space-y-4">
+                {% for template in user_templates %}
+                <div class="border border-stone-200 rounded-lg p-4" x-data="{ editing: false }">
+                    <!-- View mode -->
+                    <div x-show="!editing">
+                        <div class="flex items-start justify-between">
+                            <div class="flex-1 min-w-0">
+                                <h4 class="text-sm font-semibold text-stone-900">{{ template.name }}</h4>
+                                <p class="mt-1 text-sm text-stone-600 whitespace-pre-wrap">{{ template.prompt }}</p>
+                                <p class="mt-2 text-xs text-stone-400">Created {{ template.created_at|date:"d.m.Y" }}</p>
+                            </div>
+                            <div class="flex items-center gap-2 ml-4 flex-shrink-0">
+                                <button @click="editing = true"
+                                        class="text-sm text-ink-600 hover:text-ink-800">Edit</button>
+                                <form method="POST" action="{% url 'core:template_delete' template.pk %}"
+                                      onsubmit="return confirm('Delete template \'{{ template.name|escapejs }}\'?')">
+                                    {% csrf_token %}
+                                    <button type="submit" class="text-sm text-red-600 hover:text-red-800">Delete</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Edit mode -->
+                    <div x-show="editing" x-cloak>
+                        <form method="POST" action="{% url 'core:template_edit' template.pk %}">
+                            {% csrf_token %}
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-stone-700">Name</label>
+                                    <input type="text" name="name" value="{{ template.name }}" required maxlength="100"
+                                           class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-stone-700">Prompt</label>
+                                    <textarea name="prompt" rows="4" required
+                                              class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">{{ template.prompt }}</textarea>
+                                </div>
+                                <div class="flex justify-end gap-2">
+                                    <button type="button" @click="editing = false"
+                                            class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+                                        Cancel
+                                    </button>
+                                    <button type="submit"
+                                            class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+                                        Save
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="text-center py-8">
+                <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                </svg>
+                <h3 class="mt-4 text-sm font-semibold text-stone-900">No custom templates</h3>
+                <p class="mt-2 text-sm text-stone-500">Create your first template or duplicate a global one below.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Global Templates -->
+<div class="bg-white shadow sm:rounded-lg">
+    <div class="px-4 py-5 sm:p-6">
+        <h3 class="text-lg font-display font-medium text-stone-900 mb-4">Global Templates</h3>
+        <p class="text-sm text-stone-500 mb-4">
+            These templates are available to all users. Duplicate one to customize it.
+        </p>
+
+        {% if global_templates %}
+        <div class="space-y-4">
+            {% for template in global_templates %}
+            <div class="border border-stone-200 rounded-lg p-4 bg-stone-50">
+                <div class="flex items-start justify-between">
+                    <div class="flex-1 min-w-0">
+                        <h4 class="text-sm font-semibold text-stone-900">
+                            {{ template.name }}
+                            <span class="ml-2 inline-flex items-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">Global</span>
+                        </h4>
+                        <p class="mt-1 text-sm text-stone-600 whitespace-pre-wrap">{{ template.prompt }}</p>
+                    </div>
+                    <div class="ml-4 flex-shrink-0">
+                        <form method="POST" action="{% url 'core:template_duplicate' template.pk %}">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="inline-flex items-center text-sm text-ink-600 hover:text-ink-800">
+                                <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                </svg>
+                                Duplicate
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-sm text-stone-500">No global templates available.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
