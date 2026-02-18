@@ -756,15 +756,15 @@ def template_edit(request, pk):
 
     template.name = name[:100]
     template.prompt = prompt
-    template.save()
+    template.save(update_fields=['name', 'prompt'])
 
     AuditEvent.log(
         AuditEvent.EventType.EDIT_TEMPLATE,
         request=request,
-        details={'template_id': str(template.id), 'template_name': name}
+        details={'template_id': str(template.id), 'template_name': template.name}
     )
 
-    messages.success(request, f'Template "{name}" updated.')
+    messages.success(request, f'Template "{template.name}" updated.')
     return redirect('core:template_list')
 
 
@@ -793,7 +793,7 @@ def template_duplicate(request, pk):
     source = get_object_or_404(SummaryTemplate, pk=pk, is_global=True)
 
     template = SummaryTemplate.objects.create(
-        name=f"{source.name} (copy)",
+        name=f"{source.name} (copy)"[:100],
         prompt=source.prompt,
         owner=request.user,
         is_global=False,
