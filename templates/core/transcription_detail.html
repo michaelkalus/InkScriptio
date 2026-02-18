@@ -765,7 +765,7 @@ function formatTime(seconds) {
 
 // Initialize WaveSurfer for audio files
 if (waveformContainer) {
-    const audioUrl = '{% url "core:file_stream" transcription.media_file.pk %}';
+    const audioUrl = '{% if transcription.media_file %}{% url "core:file_stream" transcription.media_file.pk %}{% endif %}';
 
     wavesurfer = WaveSurfer.create({
         container: '#waveform',
