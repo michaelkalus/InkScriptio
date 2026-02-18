@@ -25,6 +25,12 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/export/<str:format>/', views.export_transcription, name='export_transcription'),
     path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/export/<str:format>/', views.export_summary, name='export_summary'),
     path('settings/', views.user_settings, name='user_settings'),
+    # Template management
+    path('templates/', views.template_list, name='template_list'),
+    path('templates/create/', views.template_create, name='template_create'),
+    path('templates/<uuid:pk>/edit/', views.template_edit, name='template_edit'),
+    path('templates/<uuid:pk>/delete/', views.template_delete, name='template_delete'),
+    path('templates/<uuid:pk>/duplicate/', views.template_duplicate, name='template_duplicate'),
     # Files management
     path('files/', views.files_list, name='files_list'),
     path('files/<uuid:pk>/rename/', views.file_rename, name='file_rename'),

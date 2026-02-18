@@ -702,6 +702,18 @@ def user_settings(request):
 
 
 @login_required
+def template_list(request):
+    """List global and user templates."""
+    global_templates = SummaryTemplate.objects.filter(is_global=True)
+    user_templates = SummaryTemplate.objects.filter(owner=request.user)
+
+    return render(request, 'core/template_list.html', {
+        'global_templates': global_templates,
+        'user_templates': user_templates,
+    })
+
+
+@login_required
 @require_POST
 def retry_failed_chunk(request, pk, chunk_index):
     """Retry a specific failed chunk."""
