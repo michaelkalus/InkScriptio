@@ -17,6 +17,15 @@ class MediaFile(models.Model):
     file_size = models.PositiveIntegerField(help_text='Size in bytes')
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    extraction_task_id = models.CharField(
+        max_length=255, null=True, blank=True,
+        help_text='Celery task ID for audio extraction in progress'
+    )
+    extracted_from = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='extracted_files',
+        help_text='Source video file this audio was extracted from'
+    )
 
     class Meta:
         ordering = ['-created_at']
