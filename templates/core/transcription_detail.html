@@ -672,6 +672,14 @@ document.querySelectorAll('.tab-button[data-tab]').forEach(btn => {
     });
 });
 
+// Restore tab from URL hash (e.g. #summary after generation completes)
+if (window.location.hash) {
+    const tab = window.location.hash.substring(1);
+    if (document.getElementById('tab-' + tab)) {
+        switchTab(tab);
+    }
+}
+
 // =============================================================================
 // Cancel button confirmation
 // =============================================================================
@@ -1191,8 +1199,11 @@ function pollSummaryStatus() {
                     progressBar.classList.remove('bg-ink-600');
                     progressBar.classList.add('bg-green-500');
                     progressStats.textContent = 'Done!';
-                    // Reload after brief delay to show completion
-                    setTimeout(function() { location.reload(); }, 1000);
+                    // Reload after brief delay to show completion, switch to summary tab
+                    setTimeout(function() {
+                        window.location.hash = 'summary';
+                        location.reload();
+                    }, 1000);
                 } else if (latestSummary && latestSummary.status === 'failed') {
                     clearInterval(interval);
                     progressContainer.classList.add('hidden');
