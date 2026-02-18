@@ -915,6 +915,119 @@ def files_list(request):
     return render(request, 'core/files_list.html', context)
 
 
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@login_required
+@require_POST
+def file_upload(request):
+    """Upload a file without creating a transcription."""
+    uploaded_file = request.FILES.get('file')
+    url = request.POST.get('url', '').strip()
+
+    if not uploaded_file and not url:
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">Please provide a file or URL.</div>',
+                status=400
+            )
+        messages.error(request, 'Please provide a file or URL.')
+        return redirect('core:files_list')
+
+    if uploaded_file and url:
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">Please provide either a file or URL, not both.</div>',
+                status=400
+            )
+        messages.error(request, 'Please provide either a file or URL, not both.')
+        return redirect('core:files_list')
+
+    if url:
+        download_result = download_file_from_url(url, microsoft_token=request.session.get('microsoft_access_token'))
+        if not download_result['success']:
+            if request.headers.get('HX-Request'):
+                error = download_result['error']
+                return HttpResponse(
+                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>',
+                    status=400
+                )
+            messages.error(request, download_result['error'])
+            return redirect('core:files_list')
+
+        media_file = MediaFile(
+            owner=request.user,
+            original_filename=download_result['filename'],
+            mime_type=download_result['mime_type'],
+            file_size=download_result['file_size'],
+        )
+        media_file.file.save(download_result['filename'], ContentFile(download_result['content']), save=True)
+    else:
+        from .utils import validate_content_is_media
+        file_content = uploaded_file.read(4096)
+        uploaded_file.seek(0)
+
+        validation = validate_content_is_media(file_content)
+        if not validation['valid']:
+            log_security_event(
+                'UPLOAD_BLOCKED',
+                f"Invalid file type upload attempt: {validation.get('mime_type', 'unknown')}",
+                request, level='WARNING', extra={'filename': uploaded_file.name}
+            )
+            if request.headers.get('HX-Request'):
+                return HttpResponse(
+                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{validation["error"]}</div>',
+                    status=400
+                )
+            messages.error(request, validation['error'])
+            return redirect('core:files_list')
+
+        media_file = MediaFile.objects.create(
+            owner=request.user,
+            file=uploaded_file,
+            original_filename=uploaded_file.name,
+            mime_type=validation['mime_type'],
+            file_size=uploaded_file.size,
+        )
+
+    # Extract duration via ffprobe
+    try:
+        result = subprocess.run(
+            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+             '-of', 'default=noprint_wrappers=1:nokey=1', media_file.file.path],
+            capture_output=True, text=True, timeout=30
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            media_file.duration_seconds = int(float(result.stdout.strip()))
+            media_file.save(update_fields=['duration_seconds'])
+    except Exception as e:
+        logger.warning(f"Could not extract duration for {media_file.original_filename}: {e}")
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.UPLOAD_URL if url else AuditEvent.EventType.UPLOAD_FILE,
+        request=request,
+        details={
+            'filename': media_file.original_filename,
+            'file_size': media_file.file_size,
+            'mime_type': media_file.mime_type,
+            'source': 'files_page',
+        }
+    )
+
+    logger.info(f"File uploaded (no transcription): {media_file.original_filename} (user={request.user})")
+
+    if request.headers.get('HX-Request'):
+        response = HttpResponse()
+        response['HX-Trigger'] = json.dumps({
+            'showToast': {'type': 'success', 'message': f'File "{media_file.original_filename}" uploaded.'},
+            'fileUploaded': {'fileId': str(media_file.pk)}
+        })
+        response['HX-Redirect'] = '/files/'
+        return response
+
+    messages.success(request, f'File "{media_file.original_filename}" uploaded.')
+    return redirect('core:files_list')
+
+
 @login_required
 @require_POST
 def file_rename(request, pk):
