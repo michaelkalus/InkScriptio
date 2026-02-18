@@ -25,6 +25,7 @@ class AuditEvent(models.Model):
         EXPORT_SUMMARY = 'export_summary', 'Summary Exported'
         EXPORT_TRANSCRIPTION = 'export_transcription', 'Transcription Exported'
         EMAIL_SENT = 'email_sent', 'Email Sent'
+        EXTRACT_AUDIO = 'extract_audio', 'Audio Extracted'
 
     user = models.ForeignKey(
         User,
