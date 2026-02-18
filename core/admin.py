@@ -11,7 +11,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession
 
 
 @admin.register(MediaFile)
@@ -72,6 +72,14 @@ class SummaryLogAdmin(UnfoldModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(LiveSession)
+class LiveSessionAdmin(UnfoldModelAdmin):
+    list_display = ('id', 'owner', 'status', 'model_name', 'language', 'started_at', 'audio_duration_seconds')
+    list_filter = ('status', 'strategy', 'model_name')
+    readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
+    search_fields = ('owner__username',)
 
 
 @admin.register(AIToolResult)

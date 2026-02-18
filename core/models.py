@@ -27,6 +27,18 @@ class MediaFile(models.Model):
         help_text='Source video file this audio was extracted from'
     )
 
+    class Source(models.TextChoices):
+        UPLOAD = 'upload', 'File Upload'
+        URL = 'url', 'URL Download'
+        RECORDING = 'recording', 'Live Recording'
+
+    source = models.CharField(
+        max_length=20,
+        choices=Source.choices,
+        default=Source.UPLOAD,
+        help_text='How the file was created'
+    )
+
     class Meta:
         ordering = ['-created_at']
 
@@ -134,6 +146,22 @@ class Transcription(models.Model):
     notify_on_completion = models.BooleanField(
         default=False,
         help_text='Send email notification when transcription completes or fails'
+    )
+
+    # Live transcription fields
+    is_live = models.BooleanField(
+        default=False,
+        help_text='Whether this transcription was created from live recording'
+    )
+    live_segments = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Streaming preview segments from live transcription session'
+    )
+    live_session_id = models.UUIDField(
+        null=True,
+        blank=True,
+        help_text='ID of the LiveSession that created this transcription'
     )
 
     # Snapshot of media file metadata (preserved when file is deleted)
@@ -613,6 +641,16 @@ class SiteSettings(models.Model):
         help_text='Global kill-switch for email notifications'
     )
 
+    # Live transcription
+    live_streaming_enabled = models.BooleanField(
+        default=True,
+        help_text='Enable live transcription feature'
+    )
+    max_concurrent_live_sessions = models.PositiveIntegerField(
+        default=3,
+        help_text='Maximum number of simultaneous live sessions across all users'
+    )
+
     class Meta:
         verbose_name = 'Site Settings'
         verbose_name_plural = 'Site Settings'
@@ -876,6 +914,43 @@ class SummaryLog(models.Model):
         return f"{self.username} - {self.llm_provider}/{self.model_name} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
+class LiveSession(models.Model):
+    """Tracks active and completed live recording sessions."""
+
+    class Status(models.TextChoices):
+        ACTIVE = 'active', 'Active'
+        STOPPED = 'stopped', 'Stopped'
+        UPLOADING = 'uploading', 'Uploading'
+        PROCESSING = 'processing', 'Processing'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='live_sessions')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    strategy = models.CharField(max_length=20, choices=Transcription.Strategy.choices)
+    model_name = models.CharField(max_length=50)
+    language = models.CharField(max_length=10, choices=Transcription.Language.choices, default='cs')
+    transcription = models.OneToOneField(
+        Transcription, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='live_session'
+    )
+    streaming_segments = models.JSONField(default=list, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    audio_duration_seconds = models.FloatField(null=True, blank=True)
+    total_chunks_received = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['-started_at']
+        verbose_name = 'Live Session'
+        verbose_name_plural = 'Live Sessions'
+
+    def __str__(self):
+        return f"LiveSession {self.id} ({self.status})"
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -916,3 +991,6 @@ auditlog.register(
         'id',  # Internal
     ]
 )
+
+# LiveSession: track all changes
+auditlog.register(LiveSession)
