@@ -715,6 +715,106 @@ def template_list(request):
 
 @login_required
 @require_POST
+def template_create(request):
+    """Create a new user template."""
+    name = request.POST.get('name', '').strip()
+    prompt = request.POST.get('prompt', '').strip()
+
+    if not name or not prompt:
+        messages.error(request, 'Name and prompt are required.')
+        return redirect('core:template_list')
+
+    template = SummaryTemplate.objects.create(
+        name=name[:100],
+        prompt=prompt,
+        owner=request.user,
+        is_global=False,
+    )
+
+    AuditEvent.log(
+        AuditEvent.EventType.CREATE_TEMPLATE,
+        request=request,
+        details={'template_id': str(template.id), 'template_name': name}
+    )
+
+    messages.success(request, f'Template "{name}" created.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
+def template_edit(request, pk):
+    """Edit a user template."""
+    template = get_object_or_404(SummaryTemplate, pk=pk, owner=request.user)
+
+    name = request.POST.get('name', '').strip()
+    prompt = request.POST.get('prompt', '').strip()
+
+    if not name or not prompt:
+        messages.error(request, 'Name and prompt are required.')
+        return redirect('core:template_list')
+
+    template.name = name[:100]
+    template.prompt = prompt
+    template.save()
+
+    AuditEvent.log(
+        AuditEvent.EventType.EDIT_TEMPLATE,
+        request=request,
+        details={'template_id': str(template.id), 'template_name': name}
+    )
+
+    messages.success(request, f'Template "{name}" updated.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
+def template_delete(request, pk):
+    """Delete a user template."""
+    template = get_object_or_404(SummaryTemplate, pk=pk, owner=request.user)
+    name = template.name
+
+    AuditEvent.log(
+        AuditEvent.EventType.DELETE_TEMPLATE,
+        request=request,
+        details={'template_id': str(template.id), 'template_name': name}
+    )
+
+    template.delete()
+    messages.success(request, f'Template "{name}" deleted.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
+def template_duplicate(request, pk):
+    """Duplicate a global template into user's collection."""
+    source = get_object_or_404(SummaryTemplate, pk=pk, is_global=True)
+
+    template = SummaryTemplate.objects.create(
+        name=f"{source.name} (copy)",
+        prompt=source.prompt,
+        owner=request.user,
+        is_global=False,
+    )
+
+    AuditEvent.log(
+        AuditEvent.EventType.CREATE_TEMPLATE,
+        request=request,
+        details={
+            'template_id': str(template.id),
+            'template_name': template.name,
+            'duplicated_from': str(source.id),
+        }
+    )
+
+    messages.success(request, f'Template "{source.name}" duplicated to your collection.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
 def retry_failed_chunk(request, pk, chunk_index):
     """Retry a specific failed chunk."""
     from core.tasks import retry_single_chunk
