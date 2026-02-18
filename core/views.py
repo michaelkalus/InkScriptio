@@ -1136,12 +1136,8 @@ def file_extract_audio(request, pk):
         return HttpResponse("Not a video file", status=400)
 
     if media_file.extraction_task_id:
-        if request.headers.get('HX-Request'):
-            return HttpResponse(
-                '<div class="rounded-md bg-yellow-50 p-3 text-sm text-yellow-700">Audio extraction is already in progress.</div>',
-                status=409
-            )
-        return HttpResponse("Extraction already in progress", status=409)
+        messages.warning(request, 'Audio extraction is already in progress for this file.')
+        return redirect('core:files_list')
 
     action = request.POST.get('action', 'save')
     if action not in ('save', 'download'):
@@ -1163,28 +1159,8 @@ def file_extract_audio(request, pk):
         }
     )
 
-    if request.headers.get('HX-Request'):
-        site_settings = SiteSettings.get()
-        user_profile = request.user.profile
-        media_file.refresh_from_db()
-        media_file.transcription_count = media_file.transcriptions.count()
-        media_file.has_failed = media_file.transcriptions.filter(status='failed').count()
-        response = render(request, 'core/partials/file_row.html', {
-            'file': media_file,
-            'site_settings': site_settings,
-            'user_profile': user_profile,
-        })
-        response['HX-Trigger'] = json.dumps({
-            'showToast': {
-                'type': 'info',
-                'message': f'Audio extraction started for "{media_file.original_filename}". ' +
-                           ('New file will appear in your library.' if action == 'save' else 'Download will be available shortly.')
-            }
-        })
-        return response
-
-    action_msg = 'will be saved to your library' if action == 'save' else 'will be available for download'
-    messages.info(request, f'Audio extraction started. The MP3 {action_msg}.')
+    action_msg = 'will be saved to your library' if action == 'save' else 'will be available for download shortly'
+    messages.success(request, f'Audio extraction started for "{media_file.original_filename}". The MP3 {action_msg}.')
     return redirect('core:files_list')
 
 
