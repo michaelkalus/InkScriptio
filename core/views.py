@@ -429,6 +429,9 @@ def transcription_delete(request, pk):
 
         # Delete media file if it exists
         if transcription.media_file:
+            # Snapshot metadata for sibling transcriptions before deleting the file
+            for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
+                t.snapshot_media_metadata()
             if transcription.media_file.file:
                 transcription.media_file.file.delete(save=False)
             transcription.media_file.delete()
