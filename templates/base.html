@@ -82,6 +82,10 @@
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Files
                             </a>
+                            <a href="{% url 'core:template_list' %}"
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'template_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                                Templates
+                            </a>
                             <a href="{% url 'core:user_settings' %}"
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'user_settings' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Settings
@@ -140,6 +144,10 @@
                     <a @click="mobileMenuOpen = false" href="{% url 'core:files_list' %}"
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Files
+                    </a>
+                    <a @click="mobileMenuOpen = false" href="{% url 'core:template_list' %}"
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'template_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                        Templates
                     </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:user_settings' %}"
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'user_settings' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
