@@ -38,7 +38,7 @@
                             <!-- Save option -->
                             <label class="relative flex cursor-pointer rounded-lg border p-3 shadow-sm focus:outline-none transition-all"
                                    :class="action === 'save' ? 'ring-2 ring-ink-600 border-transparent bg-ink-50/50' : 'border-stone-300 bg-white hover:bg-stone-50'">
-                                <input type="radio" name="action_radio" value="save" x-model="action" class="sr-only">
+                                <input type="radio" name="action_display" value="save" x-model="action" class="sr-only">
                                 <span class="flex flex-1">
                                     <span class="flex flex-col">
                                         <span class="text-sm font-medium text-stone-900">Save in library</span>
@@ -53,7 +53,7 @@
                             <!-- Download option -->
                             <label class="relative flex cursor-pointer rounded-lg border p-3 shadow-sm focus:outline-none transition-all"
                                    :class="action === 'download' ? 'ring-2 ring-ink-600 border-transparent bg-ink-50/50' : 'border-stone-300 bg-white hover:bg-stone-50'">
-                                <input type="radio" name="action_radio" value="download" x-model="action" class="sr-only">
+                                <input type="radio" name="action_display" value="download" x-model="action" class="sr-only">
                                 <span class="flex flex-1">
                                     <span class="flex flex-col">
                                         <span class="text-sm font-medium text-stone-900">Download MP3</span>
