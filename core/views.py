@@ -388,11 +388,18 @@ def transcription_detail(request, pk):
         tool_type=AIToolResult.ToolType.SUMMARY
     ).select_related('template').order_by('-created_at'))
 
+    # Detect if any summary is currently being generated
+    processing_summary = next(
+        (s for s in summaries if s.result.get('status') == 'processing'),
+        None
+    )
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'global_templates': global_templates,
         'user_templates': user_templates,
         'summaries': summaries,
+        'processing_summary': processing_summary,
     })
 
 
@@ -1278,7 +1285,8 @@ def get_summaries(request, pk):
             'generation_time': summary.generation_time_seconds,
             'created_at': summary.created_at.isoformat(),
             'text': summary.result.get('text', ''),
-            'status': summary.result.get('status', 'unknown')
+            'status': summary.result.get('status', 'unknown'),
+            'is_large_model': summary.result.get('is_large_model', False),
         }
         # Include error message if failed
         if summary.result.get('status') == 'failed':

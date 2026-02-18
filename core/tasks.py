@@ -1445,6 +1445,19 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                     f"using large model: {ollama_model_name}"
                 )
 
+        # 3b. Save model info early so polling endpoint can return it
+        is_large = (
+            site_settings.ollama_model_large
+            and ollama_model_name == site_settings.ollama_model_large
+        )
+        result.model_name = ollama_model_name
+        result.result = {
+            "status": "processing",
+            "model": ollama_model_name,
+            "is_large_model": is_large,
+        }
+        result.save(update_fields=['model_name', 'result'])
+
         # 4. Generate summary based on provider
         if provider == "ollama":
             summary_data = generate_summary_with_ollama(
