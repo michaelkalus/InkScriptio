@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import tempfile
 import logging
@@ -1336,7 +1337,7 @@ def extract_audio_task(self, file_id, action, user_id):
         download_dir = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions')
         os.makedirs(download_dir, exist_ok=True)
         download_path = os.path.join(download_dir, f'{file_id}.mp3')
-        os.rename(tmp.name, download_path)
+        shutil.move(tmp.name, download_path)
         logger.info(f"[Inkscriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
 
     # Clean up temp file if it still exists (save action)

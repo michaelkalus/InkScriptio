@@ -24,6 +24,7 @@ from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+from django.utils.html import escape
 from accounts.models import AuditEvent
 
 logger = logging.getLogger(__name__)
@@ -945,9 +946,8 @@ def file_upload(request):
         download_result = download_file_from_url(url, microsoft_token=request.session.get('microsoft_access_token'))
         if not download_result['success']:
             if request.headers.get('HX-Request'):
-                error = download_result['error']
                 return HttpResponse(
-                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>',
+                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(download_result["error"])}</div>',
                     status=400
                 )
             messages.error(request, download_result['error'])
@@ -974,7 +974,7 @@ def file_upload(request):
             )
             if request.headers.get('HX-Request'):
                 return HttpResponse(
-                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{validation["error"]}</div>',
+                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(validation["error"])}</div>',
                     status=400
                 )
             messages.error(request, validation['error'])
