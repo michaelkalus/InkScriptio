@@ -1249,6 +1249,107 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             os.unlink(temp_audio.name)
 
 
+@shared_task(bind=True, max_retries=0)
+def extract_audio_task(self, file_id, action, user_id):
+    """
+    Extract audio from a video file as MP3.
+    action: 'save' creates a new MediaFile, 'download' creates a temp file.
+    """
+    from core.models import MediaFile
+    from django.contrib.auth.models import User
+    from django.core.files.base import ContentFile
+    from pathlib import Path
+
+    try:
+        media_file = MediaFile.objects.get(pk=file_id)
+    except MediaFile.DoesNotExist:
+        logger.error(f"[Inkscriptio] extract_audio_task: MediaFile {file_id} not found")
+        return
+
+    if not media_file.file or not media_file.mime_type.startswith('video/'):
+        logger.error(f"[Inkscriptio] extract_audio_task: {file_id} is not a video file")
+        media_file.extraction_task_id = None
+        media_file.save(update_fields=['extraction_task_id'])
+        return
+
+    # Extract audio via FFmpeg
+    tmp = tempfile.NamedTemporaryFile(suffix='.mp3', delete=False)
+    tmp.close()
+
+    cmd = [
+        'ffmpeg', '-i', media_file.file.path,
+        '-vn', '-c:a', 'libmp3lame', '-q:a', '4',
+        tmp.name, '-y'
+    ]
+
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, timeout=600)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        logger.error(f"[Inkscriptio] FFmpeg audio extraction failed for {file_id}: {e}")
+        media_file.extraction_task_id = None
+        media_file.save(update_fields=['extraction_task_id'])
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
+        return
+
+    audio_filename = Path(media_file.original_filename).stem + '.mp3'
+
+    if action == 'save':
+        # Create a new MediaFile with the extracted audio
+        try:
+            user = User.objects.get(pk=user_id)
+        except User.DoesNotExist:
+            os.unlink(tmp.name)
+            return
+
+        with open(tmp.name, 'rb') as f:
+            audio_content = f.read()
+
+        new_file = MediaFile(
+            owner=user,
+            original_filename=audio_filename,
+            mime_type='audio/mpeg',
+            file_size=len(audio_content),
+            extracted_from=media_file,
+        )
+        new_file.file.save(audio_filename, ContentFile(audio_content), save=True)
+
+        # Extract duration
+        try:
+            result = subprocess.run(
+                ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+                 '-of', 'default=noprint_wrappers=1:nokey=1', new_file.file.path],
+                capture_output=True, text=True, timeout=30
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                new_file.duration_seconds = int(float(result.stdout.strip()))
+                new_file.save(update_fields=['duration_seconds'])
+        except Exception:
+            pass
+
+        logger.info(f"[Inkscriptio] Audio extracted and saved: {audio_filename} from {media_file.original_filename}")
+
+    else:  # action == 'download'
+        # Move temp file to a known location for download
+        download_dir = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions')
+        os.makedirs(download_dir, exist_ok=True)
+        download_path = os.path.join(download_dir, f'{file_id}.mp3')
+        os.rename(tmp.name, download_path)
+        logger.info(f"[Inkscriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
+
+    # Clean up temp file if it still exists (save action)
+    try:
+        os.unlink(tmp.name)
+    except OSError:
+        pass
+
+    # Clear extraction_task_id
+    media_file.extraction_task_id = None
+    media_file.save(update_fields=['extraction_task_id'])
+
+
 @shared_task
 def cleanup_expired_files():
     """
