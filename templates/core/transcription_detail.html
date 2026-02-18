@@ -1159,7 +1159,7 @@ if (summaryForm) {
 
 // Poll for summary completion with progress bar
 function pollSummaryStatus() {
-    const maxPolls = 90; // 90 * 2s = 3 minutes timeout
+    const maxPolls = 900; // 900 * 2s = 30 minutes timeout (CPU model for long texts needs time)
     let pollCount = 0;
     const progressContainer = document.getElementById('summary-progress-container');
     const progressBar = document.getElementById('progress-bar');
@@ -1171,7 +1171,7 @@ function pollSummaryStatus() {
     const interval = setInterval(() => {
         pollCount++;
 
-        // Timeout after 3 minutes
+        // Timeout after 30 minutes
         if (pollCount > maxPolls) {
             clearInterval(interval);
             progressContainer.classList.add('hidden');

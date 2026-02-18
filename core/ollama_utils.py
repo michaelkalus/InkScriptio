@@ -202,7 +202,7 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url, la
     response = requests.post(
         url,
         json=payload,
-        timeout=300,  # 5 minut max
+        timeout=(10, 1800),  # 10s connect, 30min read (CPU model needs time for prompt processing)
         stream=True
     )
     response.raise_for_status()
