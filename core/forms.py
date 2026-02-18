@@ -128,8 +128,10 @@ class UserSettingsForm(forms.ModelForm):
         self.site_settings = site_settings
         instance = kwargs.get('instance')
 
-        # Add empty option for "use default" fields
-        self.fields['default_model'].choices = [('', '-- Use site default --')] + list(Transcription.WhisperModel.choices)
+        # Add empty option for "use default" fields, filtered by enabled models
+        ss = site_settings or SiteSettings.get()
+        enabled_models = ss.get_local_model_choices() + ss.get_cloud_model_choices()
+        self.fields['default_model'].choices = [('', '-- Use site default --')] + enabled_models
         self.fields['default_strategy'].choices = [('', '-- Use site default --')] + list(Transcription.Strategy.choices)
 
         # Hide/disable fields based on admin or global enforcement (superusers exempt from global)
