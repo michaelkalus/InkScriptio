@@ -1411,8 +1411,24 @@ def cleanup_expired_files():
     except Exception as e:
         logger.warning(f"[Inkscriptio] Failed to clean up expired summaries: {e}")
 
-    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries"
+    # Delete expired temporary audio extractions (older than 1 hour)
+    deleted_extractions = 0
+    try:
+        extractions_dir = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions')
+        if os.path.isdir(extractions_dir):
+            one_hour_ago = now.timestamp() - 3600
+            for filename in os.listdir(extractions_dir):
+                filepath = os.path.join(extractions_dir, filename)
+                if os.path.isfile(filepath) and os.path.getmtime(filepath) < one_hour_ago:
+                    os.unlink(filepath)
+                    deleted_extractions += 1
+            if deleted_extractions:
+                logger.info(f"[Inkscriptio] Deleted {deleted_extractions} expired audio extractions")
+    except Exception as e:
+        logger.warning(f"[Inkscriptio] Failed to clean up temp extractions: {e}")
+
+    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions deleted")
+    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions"
 
 
 @shared_task(bind=True, queue='local_queue')
