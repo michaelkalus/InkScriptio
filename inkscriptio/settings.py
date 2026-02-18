@@ -26,6 +26,7 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Application definition
 INSTALLED_APPS = [
+    'daphne',    # ASGI server — must be first
     'unfold',
     'django.contrib.admin',
     'django.contrib.auth',
@@ -35,6 +36,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # Third-party apps
     'auditlog',
+    'channels',  # Django Channels
     # Local apps
     'core',
     'accounts',
@@ -274,6 +276,17 @@ CELERY_TASK_ROUTES = {
 # celery-local:   -Q local_queue --concurrency=1    (GPU transcription)
 # celery-summary: -Q summary_queue --concurrency=1  (Ollama summarization)
 # celery-cloud:   -Q celery --concurrency=4          (cloud APIs)
+
+# Django Channels (ASGI / WebSocket)
+ASGI_APPLICATION = 'inkscriptio.asgi.application'
+CHANNEL_LAYERS = {
+    'default': {
+        'BACKEND': 'channels_redis.core.RedisChannelLayer',
+        'CONFIG': {
+            'hosts': [os.getenv('CELERY_BROKER_URL', 'redis://localhost:6379/0')],
+        },
+    },
+}
 
 # File upload limits
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
