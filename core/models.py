@@ -43,8 +43,8 @@ class Transcription(models.Model):
         MEDIUM = 'medium', 'Whisper Medium (Local)'
         LARGE = 'large-v3', 'Whisper Large v3 (Local)'
         TURBO = 'turbo', 'Whisper Large v3 Turbo (Local - Recommended)'
-        WHISPERX = 'whisperx-large-v3', 'WhisperX Large v3 (Local + Alignment)'
-        QWEN3_ASR = 'qwen3-asr-1.7b', 'Qwen3-ASR 1.7B (Local + Diarization)'
+        WHISPERX = 'whisperx-large-v3', 'WhisperX Large v3 (Local)'
+        QWEN3_ASR = 'qwen3-asr-1.7b', 'Qwen3-ASR 1.7B (Local)'
         PARAKEET = 'nvidia-parakeet', 'NVIDIA Parakeet (Local - Coming Soon)'
         
         # Cloud Models
