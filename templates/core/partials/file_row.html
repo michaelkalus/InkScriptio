@@ -35,7 +35,7 @@
                   class="flex items-center gap-2">
                 {% csrf_token %}
                 <input type="text" name="filename" value="{{ file.original_filename }}"
-                       class="text-sm rounded border-stone-300 focus:border-ink-500 focus:ring-ink-500 py-1 px-2"
+                       class="text-sm rounded-md border-0 py-1 px-2 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"
                        x-ref="filenameInput"
                        @keydown.escape="editing = false"
                        x-init="$watch('editing', v => { if(v) $nextTick(() => $refs.filenameInput.select()) })">
