@@ -1123,8 +1123,9 @@ def file_download(request, pk):
 
 
 @login_required
+@require_POST
 def file_extract_audio(request, pk):
-    """Extract and download audio from a video file as MP3."""
+    """Start async audio extraction from a video file."""
     media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
 
     if not media_file.file:
@@ -1133,42 +1134,74 @@ def file_extract_audio(request, pk):
     if not media_file.mime_type.startswith('video/'):
         return HttpResponse("Not a video file", status=400)
 
-    # Extract audio to temp MP3
-    tmp = tempfile.NamedTemporaryFile(suffix='.mp3', delete=False)
-    tmp.close()
+    if media_file.extraction_task_id:
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-yellow-50 p-3 text-sm text-yellow-700">Audio extraction is already in progress.</div>',
+                status=409
+            )
+        return HttpResponse("Extraction already in progress", status=409)
 
-    cmd = [
-        'ffmpeg', '-i', media_file.file.path,
-        '-vn', '-c:a', 'libmp3lame', '-q:a', '4',
-        tmp.name, '-y'
-    ]
+    action = request.POST.get('action', 'save')
+    if action not in ('save', 'download'):
+        action = 'save'
 
-    try:
-        subprocess.run(cmd, check=True, capture_output=True)
-    except subprocess.CalledProcessError as e:
-        logger.error(f"FFmpeg audio extraction failed: {e.stderr.decode()}")
-        os.unlink(tmp.name)
-        return HttpResponse("Audio extraction failed", status=500)
+    from .tasks import extract_audio_task
+    task = extract_audio_task.delay(str(media_file.pk), action, request.user.pk)
+    media_file.extraction_task_id = task.id
+    media_file.save(update_fields=['extraction_task_id'])
 
-    # Build filename: replace video extension with .mp3
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.EXTRACT_AUDIO,
+        request=request,
+        details={
+            'filename': media_file.original_filename,
+            'action': action,
+            'file_id': str(media_file.pk),
+        }
+    )
+
+    if request.headers.get('HX-Request'):
+        site_settings = SiteSettings.get()
+        user_profile = request.user.profile
+        media_file.refresh_from_db()
+        media_file.transcription_count = media_file.transcriptions.count()
+        media_file.has_failed = media_file.transcriptions.filter(status='failed').count()
+        response = render(request, 'core/partials/file_row.html', {
+            'file': media_file,
+            'site_settings': site_settings,
+            'user_profile': user_profile,
+        })
+        response['HX-Trigger'] = json.dumps({
+            'showToast': {
+                'type': 'info',
+                'message': f'Audio extraction started for "{media_file.original_filename}". ' +
+                           ('New file will appear in your library.' if action == 'save' else 'Download will be available shortly.')
+            }
+        })
+        return response
+
+    action_msg = 'will be saved to your library' if action == 'save' else 'will be available for download'
+    messages.info(request, f'Audio extraction started. The MP3 {action_msg}.')
+    return redirect('core:files_list')
+
+
+@login_required
+def file_download_extraction(request, pk):
+    """Download a previously extracted audio file."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    download_path = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions', f'{pk}.mp3')
+
+    if not os.path.isfile(download_path):
+        raise Http404("Extracted audio not found or has expired.")
+
     audio_filename = Path(media_file.original_filename).stem + '.mp3'
-
     response = FileResponse(
-        open(tmp.name, 'rb'),
+        open(download_path, 'rb'),
         as_attachment=True,
         filename=audio_filename,
     )
-    # Clean up temp file after response is sent
-    original_close = response.close
-
-    def cleanup_close():
-        original_close()
-        try:
-            os.unlink(tmp.name)
-        except OSError:
-            pass
-
-    response.close = cleanup_close
     return response
 
 
