@@ -133,13 +133,18 @@
                         Download
                     </a>
 
-                    <!-- Download audio (video files only) -->
+                    <!-- Extract audio (video files only) -->
                     {% if file.mime_type|slice:":5" == "video" %}
-                    <a href="{% url 'core:file_extract_audio' pk=file.pk %}"
-                       @click="open = false; window.showToast('info', 'Extracting audio — download will start automatically.')"
-                       class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        Download audio
-                    </a>
+                        {% if file.extraction_task_id %}
+                        <span class="block px-4 py-2 text-sm text-stone-400 cursor-not-allowed">
+                            Extracting audio...
+                        </span>
+                        {% else %}
+                        <button @click="open = false; $dispatch('open-extract-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
+                                class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                            Extract audio
+                        </button>
+                        {% endif %}
                     {% endif %}
 
                     <hr class="my-1">
