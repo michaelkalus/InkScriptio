@@ -142,9 +142,26 @@ def test_google_cloud():
         if not project_id:
             return {'ok': False, 'message': 'No project_id in credentials file'}
 
+        # Check GCS bucket configuration
+        bucket_name = os.getenv('GOOGLE_STT_BUCKET', '')
+        bucket_status = ''
+        if bucket_name:
+            try:
+                from google.cloud import storage as gcs
+                gcs_client = gcs.Client()
+                bucket = gcs_client.bucket(bucket_name)
+                if bucket.exists():
+                    bucket_status = f', Bucket: {bucket_name} (accessible)'
+                else:
+                    bucket_status = f', Bucket: {bucket_name} (NOT FOUND)'
+            except Exception as e:
+                bucket_status = f', Bucket: {bucket_name} (error: {e})'
+        else:
+            bucket_status = ', Bucket: NOT SET (GOOGLE_STT_BUCKET required for Chirp 3)'
+
         return {
             'ok': True,
-            'message': f'Credentials valid. Project: {project_id}, Account: {client_email}'
+            'message': f'Credentials valid. Project: {project_id}, Account: {client_email}{bucket_status}'
         }
     except json.JSONDecodeError:
         return {'ok': False, 'message': 'Credentials file is not valid JSON'}

@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 try:
     from core.cloud_utils import transcribe_google_v2
 except ImportError:
-    pass # Handle gracefully if pydub/google not installed yet
+    pass  # Handle gracefully if google-cloud-speech not installed
 
 # Whisper configuration from environment
 WHISPER_DEVICE = getattr(settings, 'WHISPER_DEVICE', 'cpu')
@@ -1145,25 +1145,29 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)
             elif model_choice in ['google-stt', Transcription.WhisperModel.GOOGLE]:
-                transcription.update_step("Processing with Google Cloud STT...")
+                transcription.update_step("Processing with Google Cloud STT (Chirp 3)...")
                 from core.cloud_utils import transcribe_google_v2
 
                 def status_update(message):
                     transcription.update_step(message)
 
-                full_text, segments_list, fallback_chunks = transcribe_google_v2(
+                full_text, segments_list = transcribe_google_v2(
                     audio_path,
                     transcription.language,
                     status_callback=status_update
                 )
 
-                # Store fallback info as processing notes
-                if fallback_chunks:
-                    processing_notes = fallback_chunks
-                    # Update step to inform about fallback
-                    transcription.update_step(
-                        f"Completed with {len(fallback_chunks)} segment(s) transcribed locally (Google Cloud failed)"
-                    )
+                # Run pyannote diarization (same as WhisperX/Qwen3)
+                if segments_list:
+                    transcription.update_step("Running speaker diarization...")
+                    diarize_df = run_diarization_only(audio_path)
+                    if len(diarize_df) > 0:
+                        segments_list = assign_speakers_to_segments(segments_list, diarize_df)
+                        unique_speakers = diarize_df['speaker'].nunique()
+                        logger.info(f"[Inkscriptio] Google STT: Diarization assigned {unique_speakers} speakers")
+                        # Merge consecutive same-speaker segments
+                        if unique_speakers > 1:
+                            segments_list = _merge_speaker_segments(segments_list)
             elif model_choice in ['elevenlabs-stt', Transcription.WhisperModel.ELEVENLABS]:
                 transcription.update_step("Processing with ElevenLabs Scribe v2...")
                 from core.cloud_utils import transcribe_elevenlabs
