@@ -73,8 +73,12 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
         # Configure BatchRecognize
         update_status("Sending to Google Cloud Chirp 3 for transcription...")
 
-        speech_client = SpeechClient()
-        recognizer_path = f"projects/{project_id}/locations/global/recognizers/_"
+        # Chirp 3 requires a specific region (not "global")
+        stt_region = os.getenv("GOOGLE_STT_REGION", "eu")
+        speech_client = SpeechClient(
+            client_options={"api_endpoint": f"{stt_region}-speech.googleapis.com"}
+        )
+        recognizer_path = f"projects/{project_id}/locations/{stt_region}/recognizers/_"
 
         config = cloud_speech.RecognitionConfig(
             auto_decoding_config=cloud_speech.AutoDetectDecodingConfig(),
