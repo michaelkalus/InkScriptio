@@ -23,7 +23,8 @@
 
                 <form :action="'/files/' + fileId + '/extract-audio/'" method="post"
                       :hx-post="'/files/' + fileId + '/extract-audio/'"
-                      hx-swap="none">
+                      :hx-target="'#file-group-' + fileId"
+                      hx-swap="outerHTML">
                     {% csrf_token %}
                     <input type="hidden" name="action" :value="action">
 

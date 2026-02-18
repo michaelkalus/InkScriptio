@@ -1267,6 +1267,10 @@ def extract_audio_task(self, file_id, action, user_id):
         logger.error(f"[Inkscriptio] extract_audio_task: MediaFile {file_id} not found")
         return
 
+    if media_file.owner_id != user_id:
+        logger.error(f"[Inkscriptio] extract_audio_task: User {user_id} does not own MediaFile {file_id}")
+        return
+
     if not media_file.file or not media_file.mime_type.startswith('video/'):
         logger.error(f"[Inkscriptio] extract_audio_task: {file_id} is not a video file")
         media_file.extraction_task_id = None

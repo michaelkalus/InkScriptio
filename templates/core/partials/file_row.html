@@ -145,6 +145,12 @@
                             Extract audio
                         </button>
                         {% endif %}
+                        {% if file.has_pending_extraction_download %}
+                        <a href="{% url 'core:file_download_extraction' pk=file.pk %}"
+                           class="block px-4 py-2 text-sm text-green-700 hover:bg-green-50">
+                            Download extracted audio
+                        </a>
+                        {% endif %}
                     {% endif %}
 
                     <hr class="my-1">

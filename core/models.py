@@ -33,6 +33,13 @@ class MediaFile(models.Model):
     def __str__(self):
         return self.original_filename
 
+    @property
+    def has_pending_extraction_download(self):
+        """Check if a temporary extracted audio file is available for download."""
+        from django.conf import settings
+        path = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions', f'{self.pk}.mp3')
+        return os.path.isfile(path)
+
 
 class Transcription(models.Model):
     """Transcription of a media file."""
