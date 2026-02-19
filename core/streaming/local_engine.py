@@ -33,7 +33,7 @@ class LocalStreamingEngine(StreamingEngine):
         self.segments: list[dict] = []
         self.segment_index = 0
         self._running = False
-        self._segment_start_time = 0.0
+        self._total_decoded_seconds = 0.0
 
         self._decoder = AudioDecoder()
         self._vad = VoiceActivityDetector()
@@ -52,9 +52,17 @@ class LocalStreamingEngine(StreamingEngine):
         if not self._running:
             return
 
-        pcm = await self._decoder.decode_chunk(chunk)
+        try:
+            pcm = await self._decoder.decode_chunk(chunk)
+        except BrokenPipeError:
+            logger.warning('[Inkscriptio] AudioDecoder ffmpeg pipe broken, stopping engine')
+            self._running = False
+            return
+
         if len(pcm) == 0:
             return
+
+        self._total_decoded_seconds += len(pcm) / SAMPLE_RATE
 
         completed_segments = self._vad.process_pcm(pcm)
         for speech_pcm in completed_segments:
@@ -63,8 +71,9 @@ class LocalStreamingEngine(StreamingEngine):
     async def _handle_speech_segment(self, speech_pcm: np.ndarray):
         """Transcribe a single VAD speech segment and emit a transcript_final message."""
         segment_duration = len(speech_pcm) / SAMPLE_RATE
-        segment_start = self._segment_start_time
-        self._segment_start_time += segment_duration
+        # Use wall-clock audio time for timestamps (includes silence gaps)
+        segment_end = self._total_decoded_seconds
+        segment_start = max(0.0, segment_end - segment_duration)
 
         try:
             loop = asyncio.get_running_loop()
@@ -77,7 +86,7 @@ class LocalStreamingEngine(StreamingEngine):
                 self.segments.append({
                     'text': text,
                     'start': round(segment_start, 2),
-                    'end': round(segment_start + segment_duration, 2),
+                    'end': round(segment_end, 2),
                     'segment_index': self.segment_index,
                 })
                 self.segment_index += 1
@@ -87,7 +96,7 @@ class LocalStreamingEngine(StreamingEngine):
                     'text': text,
                     'is_final': True,
                     'start': round(segment_start, 2),
-                    'end': round(segment_start + segment_duration, 2),
+                    'end': round(segment_end, 2),
                     'segment_index': self.segment_index - 1,
                 })
 
@@ -157,6 +166,7 @@ class LocalStreamingEngine(StreamingEngine):
         # Flush remaining audio from decoder
         remaining_pcm = await self._decoder.flush()
         if len(remaining_pcm) > 0:
+            self._total_decoded_seconds += len(remaining_pcm) / SAMPLE_RATE
             completed_segments = self._vad.process_pcm(remaining_pcm)
             for speech_pcm in completed_segments:
                 await self._handle_speech_segment(speech_pcm)

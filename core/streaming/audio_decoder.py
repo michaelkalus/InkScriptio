@@ -86,8 +86,12 @@ class AudioDecoder:
             raise RuntimeError('AudioDecoder not started — call start() first')
 
         # Feed chunk to ffmpeg
-        self._process.stdin.write(webm_chunk)
-        await self._process.stdin.drain()
+        try:
+            self._process.stdin.write(webm_chunk)
+            await self._process.stdin.drain()
+        except (BrokenPipeError, ConnectionResetError):
+            logger.warning('[Inkscriptio] AudioDecoder: ffmpeg pipe broken')
+            raise BrokenPipeError('ffmpeg process exited unexpectedly')
 
         # Read whatever PCM is available (non-blocking, 50 ms timeout)
         pcm_bytes = await self._read_available(timeout=0.05)
@@ -164,17 +168,24 @@ class AudioDecoder:
     async def _read_available(self, timeout: float = 0.05) -> bytes:
         """Read whatever PCM bytes are available on ffmpeg stdout.
 
-        Uses a short timeout so we don't block the event loop waiting for
-        data that ffmpeg hasn't produced yet.
+        Drains all available data using a short timeout so we don't block
+        the event loop waiting for data that ffmpeg hasn't produced yet.
         """
         if self._process is None or self._process.stdout is None:
             return b''
+        chunks: list[bytes] = []
+        read_timeout = timeout
         try:
-            # Read up to 64 KB at a time (non-blocking with timeout)
-            data = await asyncio.wait_for(
-                self._process.stdout.read(65536),
-                timeout=timeout,
-            )
-            return data if data else b''
+            while True:
+                data = await asyncio.wait_for(
+                    self._process.stdout.read(65536),
+                    timeout=read_timeout,
+                )
+                if not data:
+                    break
+                chunks.append(data)
+                # Subsequent reads: quick check for more buffered data
+                read_timeout = 0.001
         except asyncio.TimeoutError:
-            return b''
+            pass
+        return b''.join(chunks)

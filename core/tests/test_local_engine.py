@@ -182,7 +182,6 @@ class LocalStreamingEngineTest(SimpleTestCase):
 
         # Create speech segments
         speech_pcm_1 = np.ones(SAMPLE_RATE, dtype=np.float32) * 0.5
-        speech_pcm_2 = np.ones(SAMPLE_RATE * 2, dtype=np.float32) * 0.3
         remaining_pcm = np.ones(SAMPLE_RATE, dtype=np.float32) * 0.4
 
         mock_decoder = self._make_mock_decoder()
