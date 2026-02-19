@@ -195,6 +195,18 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'fields': ('secure_mode_global',),
             'description': 'Force secure mode for all users — disables cloud processing site-wide'
         }),
+        ('Live Transcription', {
+            'fields': (
+                'live_streaming_enabled',
+                'max_concurrent_live_sessions',
+                'enabled_live_local_models',
+                'enabled_live_cloud_models',
+            ),
+            'description': 'Live recording and real-time transcription settings. '
+                           'For cloud, only Deepgram Nova-3 supports real-time streaming — '
+                           'other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only. '
+                           'For local, Turbo is recommended for best real-time performance.'
+        }),
         ('Email Notifications', {
             'fields': ('email_notifications_enabled',),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'

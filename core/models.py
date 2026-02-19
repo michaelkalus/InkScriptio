@@ -652,6 +652,18 @@ class SiteSettings(models.Model):
         default=3,
         help_text='Maximum number of simultaneous live sessions across all users'
     )
+    enabled_live_local_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Local models available for live streaming. Empty list = all enabled local models. '
+                  'Example: ["turbo", "large-v3"]. Turbo recommended for best real-time performance.'
+    )
+    enabled_live_cloud_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Cloud models available for live streaming. Only deepgram-nova3 supports real-time streaming. '
+                  'Other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only and cannot stream.'
+    )
 
     class Meta:
         verbose_name = 'Site Settings'
@@ -709,6 +721,36 @@ class SiteSettings(models.Model):
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
+
+    # Models that actually support real-time streaming
+    LIVE_CAPABLE_CLOUD_MODELS = {'deepgram-nova3'}
+
+    def get_live_local_model_choices(self):
+        """Return local models available for live streaming."""
+        if not self.enabled_live_local_models:
+            # Default: all enabled local models
+            return self.get_local_model_choices()
+        all_choices = dict(Transcription.WhisperModel.choices)
+        return [(k, all_choices[k]) for k in self.enabled_live_local_models if k in all_choices]
+
+    def get_live_cloud_model_choices(self):
+        """Return cloud models available for live streaming.
+
+        Only models that actually support real-time streaming are returned.
+        Other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only.
+        """
+        if not self.enabled_live_cloud_models:
+            # Default: only models that actually support streaming
+            return [
+                (k, v) for k, v in self.get_cloud_model_choices()
+                if k in self.LIVE_CAPABLE_CLOUD_MODELS
+            ]
+        all_choices = dict(Transcription.WhisperModel.choices)
+        # Still enforce: only return models that are actually live-capable
+        return [
+            (k, all_choices[k]) for k in self.enabled_live_cloud_models
+            if k in all_choices and k in self.LIVE_CAPABLE_CLOUD_MODELS
+        ]
 
     def get_enabled_summary_providers(self):
         """Vrátí povolené providery nebo výchozí."""

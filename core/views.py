@@ -1578,9 +1578,9 @@ def record(request):
         messages.error(request, 'Live transcription is not enabled.')
         return redirect('core:dashboard')
 
-    # Build model choices for the template
-    local_models = site_settings.get_local_model_choices()
-    cloud_models = site_settings.get_cloud_model_choices()
+    # Build model choices for the template (only live-capable models)
+    local_models = site_settings.get_live_local_model_choices()
+    cloud_models = site_settings.get_live_cloud_model_choices()
 
     # Check if user is in secure mode (no cloud)
     is_secure = False
