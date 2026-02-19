@@ -243,3 +243,70 @@ class LocalStreamingEngineTest(SimpleTestCase):
 
             # Engine should no longer be running
             self.assertFalse(engine._running)
+
+    # ------------------------------------------------------------------
+    # Test 5: model name mapping (whisperx-large-v3 -> large-v3)
+    # ------------------------------------------------------------------
+
+    def test_model_name_mapping(self):
+        """whisperx-large-v3 is mapped to large-v3 for faster-whisper."""
+        asyncio.run(self._test_model_name_mapping_async())
+
+    async def _test_model_name_mapping_async(self):
+        from core.streaming.local_engine import LocalStreamingEngine
+
+        mock_decoder = self._make_mock_decoder()
+        mock_vad = self._make_mock_vad()
+        on_transcript = AsyncMock()
+
+        patch_decoder, patch_vad = self._get_patches(mock_decoder, mock_vad)
+        with patch_decoder, patch_vad:
+            engine = LocalStreamingEngine(
+                language='cs', on_transcript=on_transcript,
+                model_name='whisperx-large-v3',
+            )
+            self.assertEqual(engine.model_name, 'large-v3')
+
+            # Regular model names pass through unchanged
+            engine2 = LocalStreamingEngine(
+                language='cs', on_transcript=on_transcript,
+                model_name='turbo',
+            )
+            self.assertEqual(engine2.model_name, 'turbo')
+
+    # ------------------------------------------------------------------
+    # Test 6: BrokenPipeError sends error to client
+    # ------------------------------------------------------------------
+
+    def test_broken_pipe_sends_error(self):
+        """BrokenPipeError in feed_audio sends error notification via on_transcript."""
+        asyncio.run(self._test_broken_pipe_sends_error_async())
+
+    async def _test_broken_pipe_sends_error_async(self):
+        from core.streaming.local_engine import LocalStreamingEngine
+
+        mock_decoder = self._make_mock_decoder()
+        mock_decoder.decode_chunk = AsyncMock(
+            side_effect=BrokenPipeError('ffmpeg pipe broken'),
+        )
+        mock_vad = self._make_mock_vad()
+        on_transcript = AsyncMock()
+
+        patch_decoder, patch_vad = self._get_patches(mock_decoder, mock_vad)
+        with patch_decoder, patch_vad:
+            engine = LocalStreamingEngine(
+                language='cs', on_transcript=on_transcript, model_name='turbo',
+            )
+            await engine.start()
+            self.assertTrue(engine._running)
+
+            await engine.feed_audio(b'\x00' * 1024)
+
+            # Engine should have stopped
+            self.assertFalse(engine._running)
+
+            # Error notification should have been sent
+            on_transcript.assert_awaited_once()
+            msg = on_transcript.call_args[0][0]
+            self.assertEqual(msg['type'], 'error')
+            self.assertFalse(msg['recoverable'])

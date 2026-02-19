@@ -40,6 +40,8 @@ services:
       - /data/inkscriptio/media:/app/media
       - /data/inkscriptio/static:/app/staticfiles
       - /data/inkscriptio/logs:/app/logs
+      # Persist Silero-VAD model cache (required for live local transcription):
+      - /data/inkscriptio/torch_cache:/root/.cache/torch
       # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
       # - ./google_creds.json:/app/google_creds.json:ro
     depends_on:
