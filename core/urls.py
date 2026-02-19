@@ -31,6 +31,9 @@ urlpatterns = [
     path('templates/<uuid:pk>/edit/', views.template_edit, name='template_edit'),
     path('templates/<uuid:pk>/delete/', views.template_delete, name='template_delete'),
     path('templates/<uuid:pk>/duplicate/', views.template_duplicate, name='template_duplicate'),
+    # Live recording
+    path('record/', views.record, name='record'),
+    path('record/upload/', views.record_upload, name='record_upload'),
     # Files management
     path('files/', views.files_list, name='files_list'),
     path('files/upload/', views.file_upload, name='file_upload'),

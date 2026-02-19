@@ -1562,3 +1562,156 @@ def export_summary(request, pk, summary_id, format):
     )
 
     return response
+
+
+# =============================================
+# Live Recording Views
+# =============================================
+
+@login_required
+def record(request):
+    """Live recording page."""
+    site_settings = SiteSettings.get()
+
+    if not site_settings.live_streaming_enabled:
+        messages.error(request, 'Live transcription is not enabled.')
+        return redirect('core:dashboard')
+
+    # Build model choices for the template
+    local_models = site_settings.get_local_model_choices()
+    cloud_models = site_settings.get_cloud_model_choices()
+
+    # Check if user is in secure mode (no cloud)
+    is_secure = False
+    if hasattr(request.user, 'profile'):
+        is_secure = request.user.profile.is_secure_mode
+
+    return render(request, 'core/record.html', {
+        'site_settings': site_settings,
+        'local_models': json.dumps(local_models),
+        'cloud_models': json.dumps(cloud_models),
+        'is_secure': is_secure,
+        'languages': Transcription.Language.choices,
+    })
+
+
+@require_POST
+@login_required
+def record_upload(request):
+    """Handle upload of recorded audio after live session ends."""
+    session_id = request.POST.get('session_id', '').strip()
+    audio_file = request.FILES.get('audio')
+    language = request.POST.get('language', 'cs')
+    mode = request.POST.get('mode', 'live')
+
+    if not audio_file:
+        return JsonResponse({'error': 'No audio file provided'}, status=400)
+
+    # Validate file type
+    file_bytes = audio_file.read(2048)
+    audio_file.seek(0)
+    detected_mime = magic.from_buffer(file_bytes, mime=True)
+    allowed = settings.ALLOWED_AUDIO_TYPES + settings.ALLOWED_VIDEO_TYPES + ['audio/webm', 'video/webm']
+    if detected_mime not in allowed:
+        return JsonResponse({'error': f'Invalid file type: {detected_mime}'}, status=400)
+
+    # Get or create LiveSession
+    from core.models import LiveSession
+    session = None
+    if session_id:
+        try:
+            session = LiveSession.objects.get(id=session_id, owner=request.user)
+        except LiveSession.DoesNotExist:
+            return JsonResponse({'error': 'Session not found'}, status=404)
+    else:
+        # Record-only mode -- no WebSocket session was created
+        session = LiveSession.objects.create(
+            owner=request.user,
+            status='stopped',
+            strategy='local_secure',
+            model_name='',
+            language=language,
+        )
+
+    # Detect duration via ffprobe
+    duration = None
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
+            for chunk in audio_file.chunks():
+                tmp.write(chunk)
+            tmp_path = tmp.name
+        audio_file.seek(0)
+        result = subprocess.run(
+            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+             '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
+            capture_output=True, text=True, timeout=30
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            duration = int(float(result.stdout.strip()))
+    except Exception:
+        pass
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+    # Create MediaFile
+    filename = f'recording_{str(session.id)[:8]}.webm'
+    media_file = MediaFile.objects.create(
+        owner=request.user,
+        file=audio_file,
+        original_filename=filename,
+        mime_type=detected_mime,
+        file_size=audio_file.size,
+        duration_seconds=duration,
+        source='recording',
+    )
+
+    # Build transcription fields
+    streaming_segments = session.streaming_segments or []
+    initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+
+    transcription = Transcription.objects.create(
+        media_file=media_file,
+        owner=request.user,
+        is_live=True,
+        live_session_id=session.id,
+        language=session.language,
+        whisper_model=session.model_name if session.model_name else '',
+        processing_strategy=session.strategy,
+        text=initial_text,
+        segments=streaming_segments,
+        status='processing' if streaming_segments else 'pending',
+    )
+
+    # Update session
+    session.transcription = transcription
+    session.status = 'uploading'
+    session.audio_duration_seconds = duration
+    session.save()
+
+    # Trigger transcription task (handles both live post-processing and record-only)
+    from core.tasks import transcribe_audio
+    task = transcribe_audio.delay(str(transcription.id))
+    transcription.celery_task_id = task.id
+    transcription.save(update_fields=['celery_task_id'])
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.UPLOAD_FILE,
+        request=request,
+        details={
+            'filename': filename,
+            'file_size': audio_file.size,
+            'mime_type': detected_mime,
+            'source': 'recording',
+            'mode': mode,
+            'session_id': str(session.id),
+            'transcription_id': str(transcription.id),
+        }
+    )
+
+    return JsonResponse({
+        'transcription_id': str(transcription.id),
+        'redirect_url': f'/transcriptions/{transcription.id}/',
+    })

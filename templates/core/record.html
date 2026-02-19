@@ -1,0 +1,723 @@
+{% extends 'base.html' %}
+
+{% block title %}Record - Inkscriptio{% endblock %}
+
+{% block content %}
+<div x-data="liveRecorder()" x-on:beforeunload.window="handleBeforeUnload($event)" class="max-w-4xl mx-auto">
+    <!-- Page header -->
+    <div class="md:flex md:items-center md:justify-between mb-8">
+        <div class="min-w-0 flex-1">
+            <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+                Record
+            </h2>
+            <p class="mt-1 text-sm text-stone-500">
+                Record audio from your microphone with optional live transcription.
+            </p>
+        </div>
+    </div>
+
+    <!-- Setup Panel (shown when idle) -->
+    <div x-show="state === 'idle'" class="bg-white shadow sm:rounded-lg">
+        <div class="px-4 py-5 sm:p-6 space-y-6">
+            <!-- Mode selector -->
+            <div>
+                <label class="block text-sm font-medium leading-6 text-stone-900 mb-3">Recording Mode</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Record only -->
+                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none"
+                           :class="mode === 'record_only' ? 'ring-2 ring-ink-600 border-transparent' : 'border-stone-300 hover:border-stone-400'">
+                        <input type="radio" x-model="mode" value="record_only" class="sr-only">
+                        <span class="flex flex-1">
+                            <span class="flex flex-col">
+                                <span class="flex items-center text-sm font-medium text-stone-900">
+                                    <svg class="w-5 h-5 mr-2 text-stone-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                                    </svg>
+                                    Record Only
+                                </span>
+                                <span class="mt-1 text-sm text-stone-500">Simple dictaphone. Audio is saved for later transcription.</span>
+                            </span>
+                        </span>
+                    </label>
+                    <!-- Live transcription -->
+                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none"
+                           :class="mode === 'live' ? 'ring-2 ring-ink-600 border-transparent' : 'border-stone-300 hover:border-stone-400'">
+                        <input type="radio" x-model="mode" value="live" class="sr-only">
+                        <span class="flex flex-1">
+                            <span class="flex flex-col">
+                                <span class="flex items-center text-sm font-medium text-stone-900">
+                                    <svg class="w-5 h-5 mr-2 text-ink-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                                    </svg>
+                                    Live Transcription
+                                </span>
+                                <span class="mt-1 text-sm text-stone-500">See text in real-time while recording. Requires active connection.</span>
+                            </span>
+                        </span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Model selector (only for live mode) -->
+            <div x-show="mode === 'live'" x-cloak>
+                <label class="block text-sm font-medium leading-6 text-stone-900 mb-3">Transcription Model</label>
+                <!-- Strategy tabs -->
+                <div class="border-b border-stone-200 mb-4" x-show="!isSecure">
+                    <nav class="-mb-px flex space-x-8">
+                        <button type="button" @click="strategy = 'cloud_fast'"
+                                class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium"
+                                :class="strategy === 'cloud_fast' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'">
+                            Cloud
+                        </button>
+                        <button type="button" @click="strategy = 'local_secure'"
+                                class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium"
+                                :class="strategy === 'local_secure' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'">
+                            Local
+                        </button>
+                    </nav>
+                </div>
+                <!-- Model select -->
+                <select x-model="model"
+                        class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                    <template x-for="[value, label] in availableModels" :key="value">
+                        <option :value="value" x-text="label"></option>
+                    </template>
+                </select>
+            </div>
+
+            <!-- Language selector -->
+            <div>
+                <label for="language-select" class="block text-sm font-medium leading-6 text-stone-900">Language</label>
+                <div class="mt-2">
+                    <select id="language-select" x-model="language"
+                            class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                        {% for value, label in languages %}
+                        <option value="{{ value }}"{% if value == 'cs' %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Start button -->
+            <div class="pt-2">
+                <button @click="startRecording()"
+                        class="inline-flex items-center rounded-md bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600 transition-colors">
+                    <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="8"/>
+                    </svg>
+                    Start Recording
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recording Panel (shown during recording/paused) -->
+    <div x-show="state === 'recording' || state === 'paused'" x-cloak>
+        <div class="bg-white shadow sm:rounded-lg">
+            <div class="px-4 py-5 sm:p-6">
+                <!-- Recording header with timer and status -->
+                <div class="flex items-center justify-between mb-6">
+                    <div class="flex items-center gap-4">
+                        <!-- Recording indicator -->
+                        <div class="flex items-center gap-2">
+                            <span class="relative flex h-3 w-3" x-show="state === 'recording'">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
+                            </span>
+                            <span class="h-3 w-3 rounded-full bg-yellow-400" x-show="state === 'paused'" x-cloak></span>
+                            <span class="text-sm font-medium text-stone-700" x-text="state === 'recording' ? 'Recording' : 'Paused'"></span>
+                        </div>
+                        <!-- Timer -->
+                        <span class="text-2xl font-mono font-semibold text-stone-900" x-text="formatTime(elapsedSeconds)"></span>
+                    </div>
+                    <!-- Connection status (live mode only) -->
+                    <div x-show="mode === 'live'" class="flex items-center gap-2" x-cloak>
+                        <span class="h-2 w-2 rounded-full"
+                              :class="{
+                                  'bg-green-400': wsState === 'connected',
+                                  'bg-yellow-400': wsState === 'reconnecting',
+                                  'bg-red-400': wsState === 'disconnected'
+                              }"></span>
+                        <span class="text-xs text-stone-500" x-text="wsState === 'connected' ? 'Connected' : wsState === 'reconnecting' ? 'Reconnecting...' : 'Disconnected'"></span>
+                    </div>
+                </div>
+
+                <!-- Audio level meter -->
+                <div class="mb-6">
+                    <div class="w-full bg-stone-200 rounded-full h-1.5">
+                        <div class="bg-ink-500 h-1.5 rounded-full transition-all duration-100"
+                             :style="'width: ' + audioLevel + '%'"></div>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="flex items-center gap-3">
+                    <button @click="state === 'paused' ? resumeRecording() : pauseRecording()"
+                            class="inline-flex items-center rounded-md bg-stone-100 px-4 py-2.5 text-sm font-semibold text-stone-700 shadow-sm hover:bg-stone-200 transition-colors">
+                        <template x-if="state === 'recording'">
+                            <span class="flex items-center">
+                                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                                    <rect x="6" y="4" width="4" height="16" rx="1"/>
+                                    <rect x="14" y="4" width="4" height="16" rx="1"/>
+                                </svg>
+                                Pause
+                            </span>
+                        </template>
+                        <template x-if="state === 'paused'">
+                            <span class="flex items-center">
+                                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M8 5v14l11-7z"/>
+                                </svg>
+                                Resume
+                            </span>
+                        </template>
+                    </button>
+                    <button @click="stopRecording()"
+                            class="inline-flex items-center rounded-md bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 transition-colors">
+                        <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                            <rect x="6" y="6" width="12" height="12" rx="1"/>
+                        </svg>
+                        Stop
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live transcript area (only in live mode) -->
+        <div x-show="mode === 'live'" x-cloak class="mt-6 bg-white shadow sm:rounded-lg">
+            <div class="px-4 py-5 sm:p-6">
+                <h3 class="text-sm font-medium text-stone-700 mb-3">Live Transcript</h3>
+                <div class="max-h-96 overflow-y-auto space-y-2 text-sm text-stone-800" x-ref="transcriptArea">
+                    <template x-for="(seg, i) in segments" :key="i">
+                        <p class="py-1 border-b border-stone-100 last:border-0" x-text="seg.text"></p>
+                    </template>
+                    <!-- Partial (interim) text -->
+                    <p x-show="partialText" class="py-1 text-stone-400 italic" x-text="partialText" x-cloak></p>
+                    <!-- Empty state -->
+                    <p x-show="segments.length === 0 && !partialText" class="text-stone-400 italic">
+                        Waiting for speech...
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post-recording panel (uploading/done) -->
+    <div x-show="state === 'stopped' || state === 'uploading' || state === 'done'" x-cloak>
+        <div class="bg-white shadow sm:rounded-lg">
+            <div class="px-4 py-5 sm:p-6">
+                <!-- Uploading state -->
+                <div x-show="state === 'stopped' || state === 'uploading'">
+                    <h3 class="text-lg font-medium text-stone-900 mb-4">Recording Complete</h3>
+                    <p class="text-sm text-stone-500 mb-4">
+                        Duration: <span x-text="formatTime(elapsedSeconds)"></span>
+                    </p>
+
+                    <!-- Upload progress -->
+                    <div x-show="state === 'uploading'" x-cloak class="mb-4">
+                        <div class="flex justify-between mb-1">
+                            <span class="text-sm font-medium text-ink-700">Uploading recording...</span>
+                            <span class="text-sm font-medium text-ink-700" x-text="uploadProgress + '%'"></span>
+                        </div>
+                        <div class="w-full bg-stone-200 rounded-full h-2.5">
+                            <div class="bg-ink-600 h-2.5 rounded-full transition-all duration-300"
+                                 :style="'width: ' + uploadProgress + '%'"></div>
+                        </div>
+                    </div>
+
+                    <!-- Upload/Download buttons -->
+                    <div x-show="state === 'stopped'" class="flex items-center gap-3">
+                        <button @click="uploadRecording()"
+                                class="inline-flex items-center rounded-md bg-ink-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 transition-colors">
+                            <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                            </svg>
+                            Save &amp; Process
+                        </button>
+                        <button @click="downloadRecording()"
+                                class="inline-flex items-center rounded-md bg-white px-4 py-2.5 text-sm font-semibold text-stone-700 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 transition-colors">
+                            <svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12M12 16.5V3" />
+                            </svg>
+                            Download Backup
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Done state -->
+                <div x-show="state === 'done'" x-cloak>
+                    <div class="rounded-md bg-green-50 p-4">
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                <svg class="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                            <div class="ml-3">
+                                <h3 class="text-sm font-medium text-green-800">Recording saved successfully</h3>
+                                <div class="mt-2 text-sm text-green-700">
+                                    <p>Your recording has been uploaded and transcription is being processed.</p>
+                                </div>
+                                <div class="mt-4">
+                                    <a :href="redirectUrl"
+                                       class="inline-flex items-center rounded-md bg-green-50 px-3 py-2 text-sm font-semibold text-green-800 hover:bg-green-100 ring-1 ring-inset ring-green-600/20 transition-colors">
+                                        View Transcription
+                                    </a>
+                                    <button @click="resetState()"
+                                            class="ml-3 text-sm font-medium text-stone-600 hover:text-stone-500 transition-colors">
+                                        Record Another
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Error state -->
+                <div x-show="uploadError" x-cloak class="mt-4">
+                    <div class="rounded-md bg-red-50 p-4">
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                            <div class="ml-3">
+                                <h3 class="text-sm font-medium text-red-800">Upload failed</h3>
+                                <div class="mt-2 text-sm text-red-700">
+                                    <p x-text="uploadError"></p>
+                                </div>
+                                <div class="mt-4">
+                                    <button @click="uploadRecording()"
+                                            class="inline-flex items-center rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-800 hover:bg-red-100 ring-1 ring-inset ring-red-600/20 transition-colors">
+                                        Retry Upload
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transcript from live session (if any segments) -->
+        <div x-show="segments.length > 0" x-cloak class="mt-6 bg-white shadow sm:rounded-lg">
+            <div class="px-4 py-5 sm:p-6">
+                <h3 class="text-sm font-medium text-stone-700 mb-3">Transcript Preview</h3>
+                <div class="max-h-96 overflow-y-auto space-y-2 text-sm text-stone-800">
+                    <template x-for="(seg, i) in segments" :key="i">
+                        <p class="py-1 border-b border-stone-100 last:border-0" x-text="seg.text"></p>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+function liveRecorder() {
+    return {
+        // State
+        state: 'idle',
+        mode: 'live',
+        strategy: '{{ is_secure|yesno:"local_secure,cloud_fast" }}',
+        model: '',
+        language: 'cs',
+        isSecure: {{ is_secure|yesno:"true,false" }},
+
+        // Model lists from Django context
+        cloudModels: {{ cloud_models|safe }},
+        localModels: {{ local_models|safe }},
+
+        // Recording
+        mediaRecorder: null,
+        audioStream: null,
+        audioChunks: [],
+        elapsedSeconds: 0,
+        timerInterval: null,
+        audioLevel: 0,
+        audioAnalyser: null,
+        audioLevelInterval: null,
+        audioContext: null,
+
+        // WebSocket
+        ws: null,
+        wsState: 'disconnected',
+        sessionId: null,
+        reconnectAttempts: 0,
+        maxReconnectAttempts: 10,
+        reconnectTimeout: null,
+
+        // Transcript
+        segments: [],
+        partialText: '',
+
+        // Upload
+        uploadProgress: 0,
+        transcriptionId: null,
+        redirectUrl: null,
+        uploadError: null,
+
+        get availableModels() {
+            if (this.isSecure || this.strategy === 'local_secure') {
+                return this.localModels;
+            }
+            return this.cloudModels;
+        },
+
+        init() {
+            // Set initial model from available models
+            var models = this.availableModels;
+            if (models.length > 0) {
+                this.model = models[0][0];
+            }
+
+            // Watch strategy changes to reset model selection
+            this.$watch('strategy', function(val) {
+                var modelList = (val === 'cloud_fast' && !this.isSecure) ? this.cloudModels : this.localModels;
+                if (modelList.length > 0) {
+                    this.model = modelList[0][0];
+                }
+            }.bind(this));
+        },
+
+        async startRecording() {
+            try {
+                this.audioStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        sampleRate: 16000,
+                    }
+                });
+            } catch (err) {
+                window.showToast('error', 'Microphone access denied. Please allow microphone access and try again.');
+                return;
+            }
+
+            // Set up audio level meter
+            this.audioContext = new AudioContext();
+            var source = this.audioContext.createMediaStreamSource(this.audioStream);
+            this.audioAnalyser = this.audioContext.createAnalyser();
+            this.audioAnalyser.fftSize = 256;
+            source.connect(this.audioAnalyser);
+            this.audioLevelInterval = setInterval(function() { this.updateAudioLevel(); }.bind(this), 100);
+
+            // Determine MIME type
+            var mimeType = 'audio/webm;codecs=opus';
+            if (!MediaRecorder.isTypeSupported(mimeType)) {
+                mimeType = 'audio/mp4';
+                if (!MediaRecorder.isTypeSupported(mimeType)) {
+                    mimeType = '';
+                }
+            }
+
+            var options = { mimeType: mimeType };
+            if (mimeType) {
+                this.mediaRecorder = new MediaRecorder(this.audioStream, options);
+            } else {
+                this.mediaRecorder = new MediaRecorder(this.audioStream);
+            }
+
+            this.audioChunks = [];
+            this.segments = [];
+            this.partialText = '';
+            this.uploadError = null;
+
+            this.mediaRecorder.ondataavailable = function(e) {
+                if (e.data.size > 0) {
+                    this.audioChunks.push(e.data);
+                    // Stream to WebSocket if live mode and connected
+                    if (this.mode === 'live' && this.ws && this.ws.readyState === WebSocket.OPEN) {
+                        this.ws.send(e.data);
+                    }
+                }
+            }.bind(this);
+
+            this.mediaRecorder.onstop = function() {
+                // Recording finished
+            }.bind(this);
+
+            // Connect WebSocket for live mode
+            if (this.mode === 'live') {
+                await this.connectWebSocket();
+            }
+
+            this.mediaRecorder.start(250); // 250ms timeslice
+            this.state = 'recording';
+
+            // Start timer
+            this.elapsedSeconds = 0;
+            this.timerInterval = setInterval(function() {
+                if (this.state === 'recording') {
+                    this.elapsedSeconds++;
+                }
+            }.bind(this), 1000);
+        },
+
+        pauseRecording() {
+            if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
+                this.mediaRecorder.pause();
+                this.state = 'paused';
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify({ type: 'pause' }));
+                }
+            }
+        },
+
+        resumeRecording() {
+            if (this.mediaRecorder && this.mediaRecorder.state === 'paused') {
+                this.mediaRecorder.resume();
+                this.state = 'recording';
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify({ type: 'resume' }));
+                }
+            }
+        },
+
+        async stopRecording() {
+            this.state = 'stopped';
+            clearInterval(this.timerInterval);
+            clearInterval(this.audioLevelInterval);
+            this.audioLevel = 0;
+
+            if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+                this.mediaRecorder.stop();
+            }
+
+            if (this.audioStream) {
+                this.audioStream.getTracks().forEach(function(track) { track.stop(); });
+            }
+
+            if (this.audioContext) {
+                this.audioContext.close();
+                this.audioContext = null;
+            }
+
+            // Stop WebSocket session
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify({ type: 'stop' }));
+                // Give a moment for final results
+                await new Promise(function(resolve) { setTimeout(resolve, 1000); });
+                this.ws.close();
+            }
+
+            if (this.reconnectTimeout) {
+                clearTimeout(this.reconnectTimeout);
+            }
+        },
+
+        connectWebSocket() {
+            var self = this;
+            return new Promise(function(resolve, reject) {
+                var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                var url = protocol + '//' + window.location.host + '/ws/live-transcription/';
+                self.ws = new WebSocket(url);
+                self.wsState = 'reconnecting';
+
+                self.ws.onopen = function() {
+                    self.wsState = 'connected';
+                    self.reconnectAttempts = 0;
+                    // Send start message
+                    self.ws.send(JSON.stringify({
+                        type: 'start',
+                        mode: self.mode,
+                        strategy: self.strategy,
+                        model: self.model,
+                        language: self.language,
+                    }));
+                    resolve();
+                };
+
+                self.ws.onmessage = function(event) {
+                    self.handleWsMessage(event);
+                };
+
+                self.ws.onclose = function(event) {
+                    self.wsState = 'disconnected';
+                    // Auto-reconnect if still recording
+                    if (self.state === 'recording' || self.state === 'paused') {
+                        self.reconnectWebSocket();
+                    }
+                };
+
+                self.ws.onerror = function(event) {
+                    self.wsState = 'disconnected';
+                    reject(new Error('WebSocket connection failed'));
+                };
+            }).catch(function(err) {
+                console.warn('WebSocket connection failed, continuing in record-only mode:', err);
+                window.showToast('warning', 'Live transcription unavailable. Recording continues locally.');
+            });
+        },
+
+        handleWsMessage(event) {
+            var data = JSON.parse(event.data);
+
+            if (data.type === 'session_started') {
+                this.sessionId = data.session_id;
+            } else if (data.type === 'transcript_partial') {
+                this.partialText = data.text;
+            } else if (data.type === 'transcript_final') {
+                this.segments.push({
+                    text: data.text,
+                    start: data.start,
+                    end: data.end,
+                    segment_index: data.segment_index,
+                });
+                this.partialText = '';
+                // Auto-scroll transcript area
+                var self = this;
+                this.$nextTick(function() {
+                    if (self.$refs.transcriptArea) {
+                        self.$refs.transcriptArea.scrollTop = self.$refs.transcriptArea.scrollHeight;
+                    }
+                });
+            } else if (data.type === 'error') {
+                window.showToast('error', data.message);
+                if (!data.recoverable) {
+                    // Fall back to record-only
+                    this.mode = 'record_only';
+                }
+            } else if (data.type === 'status') {
+                if (data.status === 'connected') {
+                    this.wsState = 'connected';
+                }
+            }
+        },
+
+        reconnectWebSocket() {
+            if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+                window.showToast('warning', 'Connection lost. Recording continues locally.');
+                return;
+            }
+
+            this.reconnectAttempts++;
+            var delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts - 1), 30000);
+            this.wsState = 'reconnecting';
+
+            var self = this;
+            this.reconnectTimeout = setTimeout(function() {
+                if (self.state === 'recording' || self.state === 'paused') {
+                    self.connectWebSocket();
+                }
+            }, delay);
+        },
+
+        async uploadRecording() {
+            if (this.audioChunks.length === 0) {
+                window.showToast('error', 'No audio recorded.');
+                return;
+            }
+
+            this.state = 'uploading';
+            this.uploadError = null;
+
+            var blob = new Blob(this.audioChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
+            var formData = new FormData();
+            formData.append('audio', blob, 'recording.webm');
+            formData.append('session_id', this.sessionId || '');
+            formData.append('language', this.language);
+            formData.append('mode', this.mode);
+            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+
+            var self = this;
+            try {
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', '{% url "core:record_upload" %}');
+
+                xhr.upload.onprogress = function(e) {
+                    if (e.lengthComputable) {
+                        self.uploadProgress = Math.round((e.loaded / e.total) * 100);
+                    }
+                };
+
+                var result = await new Promise(function(resolve, reject) {
+                    xhr.onload = function() {
+                        if (xhr.status === 200) {
+                            resolve(JSON.parse(xhr.responseText));
+                        } else {
+                            try {
+                                var err = JSON.parse(xhr.responseText);
+                                reject(new Error(err.error || 'Upload failed'));
+                            } catch (e) {
+                                reject(new Error('Upload failed with status ' + xhr.status));
+                            }
+                        }
+                    };
+                    xhr.onerror = function() { reject(new Error('Network error')); };
+                    xhr.send(formData);
+                });
+
+                this.transcriptionId = result.transcription_id;
+                this.redirectUrl = result.redirect_url;
+                this.state = 'done';
+                window.showToast('success', 'Recording saved successfully!');
+            } catch (err) {
+                this.uploadError = err.message;
+                this.state = 'stopped';
+                window.showToast('error', 'Upload failed: ' + err.message);
+            }
+        },
+
+        downloadRecording() {
+            if (this.audioChunks.length === 0) return;
+            var blob = new Blob(this.audioChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            a.download = 'recording_' + new Date().toISOString().slice(0, 19).replace(/:/g, '-') + '.webm';
+            a.click();
+            URL.revokeObjectURL(url);
+        },
+
+        updateAudioLevel() {
+            if (!this.audioAnalyser) return;
+            var data = new Uint8Array(this.audioAnalyser.frequencyBinCount);
+            this.audioAnalyser.getByteFrequencyData(data);
+            var sum = 0;
+            for (var i = 0; i < data.length; i++) {
+                sum += data[i];
+            }
+            var avg = sum / data.length;
+            this.audioLevel = Math.min(100, Math.round(avg * 100 / 128));
+        },
+
+        formatTime(seconds) {
+            var h = Math.floor(seconds / 3600);
+            var m = Math.floor((seconds % 3600) / 60);
+            var s = seconds % 60;
+            if (h > 0) {
+                return h + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+            }
+            return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+        },
+
+        handleBeforeUnload(e) {
+            if (this.state === 'recording' || this.state === 'paused') {
+                e.preventDefault();
+                e.returnValue = 'Recording in progress. Are you sure you want to leave?';
+            }
+        },
+
+        resetState() {
+            this.state = 'idle';
+            this.mode = 'live';
+            this.audioChunks = [];
+            this.segments = [];
+            this.partialText = '';
+            this.elapsedSeconds = 0;
+            this.uploadProgress = 0;
+            this.transcriptionId = null;
+            this.redirectUrl = null;
+            this.uploadError = null;
+            this.sessionId = null;
+            this.wsState = 'disconnected';
+            this.reconnectAttempts = 0;
+        },
+    }
+}
+</script>
+
+{% csrf_token %}
+{% endblock %}
