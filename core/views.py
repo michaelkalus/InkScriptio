@@ -1703,9 +1703,15 @@ def record_upload(request):
     session.audio_duration_seconds = duration
     session.save()
 
-    # Trigger transcription task (handles both live post-processing and record-only)
-    from core.tasks import transcribe_audio
-    task = transcribe_audio.delay(str(transcription.id))
+    # Trigger appropriate Celery task
+    if streaming_segments:
+        # Live mode: segments already exist, only need diarization
+        from core.tasks import post_process_live_recording
+        task = post_process_live_recording.delay(str(transcription.id))
+    else:
+        # Record-only mode: need full transcription
+        from core.tasks import transcribe_audio
+        task = transcribe_audio.delay(str(transcription.id))
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 
