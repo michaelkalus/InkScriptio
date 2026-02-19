@@ -1,0 +1,214 @@
+import json
+import logging
+
+from channels.generic.websocket import AsyncWebsocketConsumer
+from channels.db import database_sync_to_async
+from django.db import models
+
+logger = logging.getLogger(__name__)
+
+
+class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
+    """WebSocket consumer for live transcription sessions."""
+
+    async def connect(self):
+        self.user = self.scope.get('user')
+
+        if not self.user or self.user.is_anonymous:
+            await self.close(code=4001)
+            return
+
+        settings = await self._get_site_settings()
+        if not settings.live_streaming_enabled:
+            await self.close(code=4003)
+            return
+
+        active_count = await self._count_active_sessions()
+        if active_count >= settings.max_concurrent_live_sessions:
+            await self.close(code=4004)
+            return
+
+        user_active = await self._user_has_active_session()
+        if user_active:
+            await self.close(code=4005)
+            return
+
+        self.engine = None
+        self.session = None
+        await self.accept()
+        logger.info(f'[Inkscriptio] WS connected: user={self.user.username}')
+
+    async def disconnect(self, code):
+        if hasattr(self, 'engine') and self.engine:
+            try:
+                segments = await self.engine.stop()
+                if self.session:
+                    await self._update_session_segments(segments)
+            except Exception as e:
+                logger.error(f'[Inkscriptio] Engine cleanup error: {e}')
+        logger.info(f'[Inkscriptio] WS disconnected: code={code}')
+
+    async def receive(self, text_data=None, bytes_data=None):
+        if text_data:
+            try:
+                msg = json.loads(text_data)
+                msg_type = msg.get('type')
+
+                if msg_type == 'start':
+                    await self._handle_start(msg)
+                elif msg_type == 'pause':
+                    await self._send_status('paused')
+                elif msg_type == 'resume':
+                    await self._send_status('connected')
+                elif msg_type == 'stop':
+                    await self._handle_stop()
+                else:
+                    await self._send_error(f'Unknown message type: {msg_type}')
+            except json.JSONDecodeError:
+                await self._send_error('Invalid JSON')
+        elif bytes_data:
+            if self.engine:
+                try:
+                    await self.engine.feed_audio(bytes_data)
+                    if self.session:
+                        await self._increment_chunk_count()
+                except Exception as e:
+                    logger.error(f'[Inkscriptio] Audio feed error: {e}')
+                    await self._send_error(str(e), recoverable=True)
+
+    async def _handle_start(self, msg):
+        mode = msg.get('mode', 'live')
+        strategy = msg.get('strategy', 'cloud_fast')
+        model = msg.get('model', 'deepgram-nova3')
+        language = msg.get('language', 'cs')
+
+        session = await self._create_session(strategy, model, language)
+        self.session = session
+
+        await self._log_audit('live_start', {
+            'session_id': str(session.id),
+            'strategy': strategy,
+            'model': model,
+            'language': language,
+        })
+
+        if mode == 'live':
+            try:
+                self.engine = await self._create_engine(strategy, model, language)
+                await self.engine.start()
+            except Exception as e:
+                logger.error(f'[Inkscriptio] Engine start failed: {e}')
+                await self._send_error(str(e), recoverable=False)
+                return
+
+        await self.send(text_data=json.dumps({
+            'type': 'session_started',
+            'session_id': str(session.id),
+        }))
+        await self._send_status('connected')
+
+    async def _handle_stop(self):
+        segments = []
+        if self.engine:
+            segments = await self.engine.stop()
+            self.engine = None
+
+        if self.session:
+            await self._update_session_stopped(segments)
+            await self._log_audit('live_stop', {
+                'session_id': str(self.session.id),
+                'segments_count': len(segments),
+            })
+
+        await self.send(text_data=json.dumps({
+            'type': 'session_stopped',
+            'session_id': str(self.session.id) if self.session else None,
+            'segments_count': len(segments),
+        }))
+        await self._send_status('stopped')
+
+    async def _create_engine(self, strategy, model, language):
+        async def on_transcript(data):
+            await self.send(text_data=json.dumps(data))
+
+        if strategy == 'cloud_fast':
+            from core.streaming.deepgram_engine import DeepgramStreamingEngine
+            return DeepgramStreamingEngine(language=language, on_transcript=on_transcript)
+        else:
+            from core.streaming.local_engine import LocalStreamingEngine
+            return LocalStreamingEngine(
+                language=language, on_transcript=on_transcript, model_name=model,
+            )
+
+    async def _send_error(self, message, recoverable=True):
+        await self.send(text_data=json.dumps({
+            'type': 'error',
+            'message': message,
+            'recoverable': recoverable,
+        }))
+
+    async def _send_status(self, status):
+        await self.send(text_data=json.dumps({
+            'type': 'status',
+            'status': status,
+        }))
+
+    # Database operations (sync -> async)
+
+    @database_sync_to_async
+    def _get_site_settings(self):
+        from core.models import SiteSettings
+        return SiteSettings.get()
+
+    @database_sync_to_async
+    def _count_active_sessions(self):
+        from core.models import LiveSession
+        return LiveSession.objects.filter(status='active').count()
+
+    @database_sync_to_async
+    def _user_has_active_session(self):
+        from core.models import LiveSession
+        return LiveSession.objects.filter(owner=self.user, status='active').exists()
+
+    @database_sync_to_async
+    def _create_session(self, strategy, model, language):
+        from core.models import LiveSession
+        return LiveSession.objects.create(
+            owner=self.user,
+            status='active',
+            strategy=strategy,
+            model_name=model,
+            language=language,
+        )
+
+    @database_sync_to_async
+    def _update_session_segments(self, segments):
+        from core.models import LiveSession
+        LiveSession.objects.filter(id=self.session.id).update(streaming_segments=segments)
+
+    @database_sync_to_async
+    def _update_session_stopped(self, segments):
+        from django.utils import timezone
+        from core.models import LiveSession
+        LiveSession.objects.filter(id=self.session.id).update(
+            status='stopped',
+            stopped_at=timezone.now(),
+            streaming_segments=segments,
+        )
+
+    @database_sync_to_async
+    def _increment_chunk_count(self):
+        from core.models import LiveSession
+        LiveSession.objects.filter(id=self.session.id).update(
+            total_chunks_received=models.F('total_chunks_received') + 1,
+        )
+
+    @database_sync_to_async
+    def _log_audit(self, event_type, details):
+        from accounts.models import AuditEvent
+        AuditEvent.objects.create(
+            user=self.user,
+            username=self.user.username,
+            event_type=event_type,
+            details=details,
+        )

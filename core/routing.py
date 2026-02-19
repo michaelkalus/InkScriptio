@@ -1,5 +1,7 @@
 from django.urls import path
 
+from core.consumers import LiveTranscriptionConsumer
+
 websocket_urlpatterns = [
-    # Will be populated when LiveTranscriptionConsumer is created
+    path('ws/live-transcription/', LiveTranscriptionConsumer.as_asgi()),
 ]
