@@ -21,7 +21,6 @@ from .vad import VoiceActivityDetector
 
 logger = logging.getLogger(__name__)
 
-MAX_SEGMENT_QUEUE = 5
 SAMPLE_RATE = 16000
 
 
@@ -68,7 +67,7 @@ class LocalStreamingEngine(StreamingEngine):
         self._segment_start_time += segment_duration
 
         try:
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             result = await loop.run_in_executor(
                 None, self._transcribe_sync, speech_pcm,
             )
