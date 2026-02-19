@@ -1632,11 +1632,15 @@ def record_upload(request):
             return JsonResponse({'error': 'Session not found'}, status=404)
     else:
         # Record-only mode -- no WebSocket session was created
+        # Determine default model for transcription
+        profile = getattr(request.user, 'profile', None)
+        default_model = profile.effective_default_model if profile else SiteSettings.get().default_model
+        default_strategy = profile.effective_default_strategy if profile else SiteSettings.get().default_strategy
         session = LiveSession.objects.create(
             owner=request.user,
             status='stopped',
-            strategy='local_secure',
-            model_name='',
+            strategy=default_strategy,
+            model_name=default_model,
             language=language,
         )
 
