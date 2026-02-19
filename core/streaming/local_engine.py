@@ -1,104 +1,176 @@
+"""Local streaming engine using AudioDecoder + VoiceActivityDetector + faster-whisper.
+
+Receives WebM/Opus audio chunks from the WebSocket consumer, decodes them
+to PCM via ffmpeg, segments speech using Silero-VAD, and transcribes each
+speech segment with faster-whisper.
+"""
+
+from __future__ import annotations
+
 import asyncio
 import logging
 import os
 import tempfile
-import time
 
+import numpy as np
+import soundfile as sf
+
+from .audio_decoder import AudioDecoder
 from .base import StreamingEngine
+from .vad import VoiceActivityDetector
 
 logger = logging.getLogger(__name__)
 
-TRANSCRIBE_INTERVAL_SECONDS = 3.0
+MAX_SEGMENT_QUEUE = 5
+SAMPLE_RATE = 16000
 
 
 class LocalStreamingEngine(StreamingEngine):
-    """Local faster-whisper streaming via sliding window."""
+    """Local faster-whisper streaming via AudioDecoder + VAD pipeline."""
 
-    def __init__(self, language: str, on_transcript, model_name: str = 'large-v3'):
+    def __init__(self, language: str, on_transcript, model_name: str = 'turbo'):
         super().__init__(language, on_transcript)
         self.model_name = model_name
-        self.audio_buffer = b''
-        self.segments = []
+        self.segments: list[dict] = []
         self.segment_index = 0
-        self._last_transcribe_time = 0
-        self._previous_text = ''
         self._running = False
+        self._segment_start_time = 0.0
+
+        self._decoder = AudioDecoder()
+        self._vad = VoiceActivityDetector()
 
     async def start(self):
+        """Initialize the decoder and prepare for audio input."""
         self._running = True
-        self._last_transcribe_time = time.time()
-        logger.info(f'[Inkscriptio] Local streaming engine started (model={self.model_name})')
+        await self._decoder.start()
+        logger.info(
+            '[Inkscriptio] Local streaming engine started (model=%s)',
+            self.model_name,
+        )
 
     async def feed_audio(self, chunk: bytes):
-        self.audio_buffer += chunk
-        now = time.time()
-        if now - self._last_transcribe_time >= TRANSCRIBE_INTERVAL_SECONDS:
-            self._last_transcribe_time = now
-            await self._transcribe_buffer()
-
-    async def _transcribe_buffer(self):
-        if not self.audio_buffer:
+        """Feed a WebM/Opus audio chunk through the decode -> VAD -> transcribe pipeline."""
+        if not self._running:
             return
 
-        buffer_copy = self.audio_buffer
+        pcm = await self._decoder.decode_chunk(chunk)
+        if len(pcm) == 0:
+            return
+
+        completed_segments = self._vad.process_pcm(pcm)
+        for speech_pcm in completed_segments:
+            await self._handle_speech_segment(speech_pcm)
+
+    async def _handle_speech_segment(self, speech_pcm: np.ndarray):
+        """Transcribe a single VAD speech segment and emit a transcript_final message."""
+        segment_duration = len(speech_pcm) / SAMPLE_RATE
+        segment_start = self._segment_start_time
+        self._segment_start_time += segment_duration
 
         try:
             loop = asyncio.get_event_loop()
-            result = await loop.run_in_executor(None, self._transcribe_sync, buffer_copy)
+            result = await loop.run_in_executor(
+                None, self._transcribe_sync, speech_pcm,
+            )
 
-            if result and result != self._previous_text:
-                new_text = result[len(self._previous_text):].strip()
-                if new_text:
-                    self.segments.append({
-                        'text': new_text,
-                        'start': None,
-                        'end': None,
-                        'segment_index': self.segment_index,
-                    })
-                    self.segment_index += 1
+            if result and result.get('text'):
+                text = result['text']
+                self.segments.append({
+                    'text': text,
+                    'start': round(segment_start, 2),
+                    'end': round(segment_start + segment_duration, 2),
+                    'segment_index': self.segment_index,
+                })
+                self.segment_index += 1
 
-                    await self.on_transcript({
-                        'type': 'transcript_final',
-                        'text': new_text,
-                        'is_final': True,
-                        'start': None,
-                        'end': None,
-                        'segment_index': self.segment_index - 1,
-                    })
-
-                self._previous_text = result
+                await self.on_transcript({
+                    'type': 'transcript_final',
+                    'text': text,
+                    'is_final': True,
+                    'start': round(segment_start, 2),
+                    'end': round(segment_start + segment_duration, 2),
+                    'segment_index': self.segment_index - 1,
+                })
 
         except Exception as e:
-            logger.error(f'[Inkscriptio] Local streaming transcription error: {e}')
+            logger.error('[Inkscriptio] Local streaming transcription error: %s', e)
 
-    def _transcribe_sync(self, audio_data: bytes) -> str:
+    def _transcribe_sync(self, speech_pcm: np.ndarray) -> dict:
+        """Run faster-whisper transcription on a speech segment (blocking).
+
+        Writes the PCM to a temporary WAV file, transcribes it, and returns
+        a dict with 'text' and 'words' keys.
+        """
+        temp_path = None
         try:
             from core.tasks import get_whisper_model
 
-            with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as f:
-                f.write(audio_data)
+            # Write PCM to temporary WAV file
+            with tempfile.NamedTemporaryFile(
+                suffix='.wav', delete=False,
+            ) as f:
                 temp_path = f.name
+                sf.write(f, speech_pcm, SAMPLE_RATE, format='WAV')
 
-            try:
-                model = get_whisper_model(self.model_name)
-                segments, _info = model.transcribe(
-                    temp_path,
-                    language=self.language,
-                    beam_size=1,
-                    best_of=1,
-                )
-                text_parts = [seg.text.strip() for seg in segments]
-                return ' '.join(text_parts)
-            finally:
-                os.unlink(temp_path)
+            model = get_whisper_model(self.model_name)
+            segments_gen, _info = model.transcribe(
+                temp_path,
+                language=self.language,
+                beam_size=1,
+                best_of=1,
+                word_timestamps=True,
+                vad_filter=False,
+            )
+
+            text_parts = []
+            words_list = []
+
+            for seg in segments_gen:
+                text_parts.append(seg.text.strip())
+                if hasattr(seg, 'words') and seg.words:
+                    for w in seg.words:
+                        words_list.append({
+                            'word': w.word,
+                            'start': w.start,
+                            'end': w.end,
+                        })
+
+            return {
+                'text': ' '.join(text_parts),
+                'words': words_list,
+            }
 
         except Exception as e:
-            logger.error(f'[Inkscriptio] Local transcription sync error: {e}')
-            return ''
+            logger.error('[Inkscriptio] Local transcription sync error: %s', e)
+            return {'text': '', 'words': []}
+
+        finally:
+            if temp_path is not None:
+                try:
+                    os.unlink(temp_path)
+                except OSError:
+                    pass
 
     async def stop(self) -> list[dict]:
+        """Stop the engine, flush remaining audio, and return all segments."""
         self._running = False
-        if self.audio_buffer:
-            await self._transcribe_buffer()
-        logger.info(f'[Inkscriptio] Local streaming stopped. {len(self.segments)} segments.')
+
+        # Flush remaining audio from decoder
+        remaining_pcm = await self._decoder.flush()
+        if len(remaining_pcm) > 0:
+            completed_segments = self._vad.process_pcm(remaining_pcm)
+            for speech_pcm in completed_segments:
+                await self._handle_speech_segment(speech_pcm)
+
+        # Flush any speech still buffered in VAD
+        last_speech = self._vad.flush()
+        if last_speech is not None:
+            await self._handle_speech_segment(last_speech)
+
+        await self._decoder.stop()
+
+        logger.info(
+            '[Inkscriptio] Local streaming stopped. %d segments.',
+            len(self.segments),
+        )
         return self.segments
