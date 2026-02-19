@@ -13,11 +13,13 @@ asgiref==3.11.0
 asteroid-filterbanks==0.4.0
 audioread==3.1.0
 attrs==25.4.0
+autobahn==25.12.2
 automat==25.4.16
 av==16.1.0
 billiard==4.2.4
 blinker==1.9.0
 brotli==1.2.0
+cbor2==5.8.0
 celery==5.6.2
 certifi==2026.1.4
 cffi==2.0.0
@@ -144,6 +146,7 @@ pyannote.metrics==3.2.1
 pyannote.pipeline==3.0.1
 pyasn1==0.6.2
 pyasn1_modules==0.4.2
+py-ubjson==0.16.1
 pycparser==3.0
 pydantic==2.12.5
 pydantic-core==2.41.5
@@ -202,10 +205,12 @@ tqdm==4.67.1
 transformers==4.57.6
 triton==3.4.0
 Twisted==25.5.0
+txaio==25.12.2
 typer==0.21.1
 typer-slim==0.21.1
 typing-inspection==0.4.2
 typing_extensions==4.15.0
+ujson==5.11.0
 tzdata==2025.3
 tzlocal==5.3.1
 urllib3==2.6.3
