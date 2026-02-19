@@ -47,9 +47,6 @@ class DeepgramStreamingEngine(StreamingEngine):
 
         connect_kwargs = {
             'model': 'nova-3',
-            'encoding': 'linear16',
-            'sample_rate': '16000',
-            'channels': '1',
             'smart_format': 'true',
             'punctuate': 'true',
             'interim_results': 'true',
