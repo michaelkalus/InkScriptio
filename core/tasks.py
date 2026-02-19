@@ -1360,6 +1360,86 @@ def extract_audio_task(self, file_id, action, user_id):
     media_file.save(update_fields=['extraction_task_id'])
 
 
+@shared_task(bind=True, queue='local_queue')
+def post_process_live_recording(self, transcription_id: str):
+    """
+    Post-process a live recording: run pyannote diarization on complete audio,
+    assign speakers to existing streaming segments.
+    """
+    from core.models import Transcription, LiveSession
+    from django.utils import timezone
+
+    try:
+        transcription = Transcription.objects.select_related('media_file').get(id=transcription_id)
+    except Transcription.DoesNotExist:
+        logger.error(f'Transcription {transcription_id} not found for post-processing')
+        return
+
+    if not transcription.media_file:
+        transcription.complete(text=transcription.text, segments=transcription.segments)
+        return
+
+    audio_path = transcription.media_file.file.path
+    transcription.update_step('Running speaker diarization...')
+
+    temp_audio = None
+    try:
+        # Extract audio if video
+        if transcription.media_file.mime_type and transcription.media_file.mime_type.startswith('video/'):
+            temp_audio = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+            temp_audio.close()
+            if not extract_audio_from_video(audio_path, temp_audio.name):
+                raise Exception('Failed to extract audio from video')
+            audio_path = temp_audio.name
+
+        # Run pyannote diarization
+        diarize_df = run_diarization_only(audio_path)
+
+        segments = transcription.segments or []
+
+        if diarize_df is not None and len(diarize_df) > 0:
+            segments = assign_speakers_to_segments(segments, diarize_df)
+            unique_speakers = diarize_df['speaker'].nunique()
+            logger.info(f'[Inkscriptio] Live post-process: {unique_speakers} speakers found')
+
+            if unique_speakers > 1:
+                segments = _merge_speaker_segments(segments)
+
+        transcription.complete(text=transcription.text, segments=segments)
+
+        # Update LiveSession
+        try:
+            session = LiveSession.objects.get(transcription=transcription)
+            session.status = 'completed'
+            session.completed_at = timezone.now()
+            session.save()
+        except LiveSession.DoesNotExist:
+            pass
+
+        _create_transcription_log(transcription, 'completed')
+
+        logger.info(f'[Inkscriptio] Live post-processing completed: {transcription.id}')
+
+    except Exception as e:
+        logger.error(f'[Inkscriptio] Live post-processing failed: {e}')
+        # Still complete with original segments — streaming text is better than nothing
+        transcription.complete(text=transcription.text, segments=transcription.segments or [])
+        try:
+            session = LiveSession.objects.get(transcription=transcription)
+            session.status = 'completed'
+            session.completed_at = timezone.now()
+            session.save()
+        except LiveSession.DoesNotExist:
+            pass
+
+    finally:
+        if temp_audio:
+            try:
+                os.unlink(temp_audio.name)
+            except OSError:
+                pass
+
+
 @shared_task
 def cleanup_expired_files():
     """
