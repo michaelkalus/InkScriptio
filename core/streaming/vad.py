@@ -162,6 +162,7 @@ class VoiceActivityDetector:
                 self._segment_buf = []
                 self._segment_duration = 0.0
                 self._speech_duration = 0.0
+                self._silence_duration = 0.0
                 if len(segment) / SAMPLE_RATE >= self.min_segment_s:
                     completed.append(segment)
 
@@ -187,6 +188,7 @@ class VoiceActivityDetector:
             elif self._segment_duration >= self.max_segment_s:
                 segment = np.concatenate(self._segment_buf)
                 self._segment_buf = []
+                self._in_speech = False
                 speech_duration = self._speech_duration
                 self._segment_duration = 0.0
                 self._speech_duration = 0.0
