@@ -1134,8 +1134,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         # DISPATCHER
         model_choice = transcription.whisper_model
         is_cloud_model = model_choice in [
-            'openai-whisper', 'google-stt', 'elevenlabs-stt',
-            Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE, Transcription.WhisperModel.ELEVENLABS,
+            'openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3',
+            Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE,
+            Transcription.WhisperModel.ELEVENLABS, Transcription.WhisperModel.DEEPGRAM,
         ]
         is_cloud_strategy = transcription.processing_strategy == Transcription.Strategy.CLOUD
         
@@ -1173,6 +1174,10 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 transcription.update_step("Processing with ElevenLabs Scribe v2...")
                 from core.cloud_utils import transcribe_elevenlabs
                 full_text, segments_list = transcribe_elevenlabs(audio_path, transcription.language)
+            elif model_choice in ['deepgram-nova3', Transcription.WhisperModel.DEEPGRAM]:
+                transcription.update_step("Processing with Deepgram Nova-3...")
+                from core.cloud_utils import transcribe_deepgram
+                full_text, segments_list = transcribe_deepgram(audio_path, transcription.language)
             else:
                 raise Exception(f"Model {model_choice} not supported in Cloud strategy")
 

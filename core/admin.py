@@ -240,6 +240,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'openai': diagnostics.test_openai,
             'google_cloud': diagnostics.test_google_cloud,
             'elevenlabs': diagnostics.test_elevenlabs,
+            'deepgram': diagnostics.test_deepgram,
             'redis_celery': diagnostics.test_redis_celery,
             'whisper_models': diagnostics.test_whisper_models,
             'celery_monitor': diagnostics.test_celery_monitor,

@@ -79,6 +79,7 @@ class Transcription(models.Model):
         OPENAI = 'openai-whisper', 'OpenAI Whisper v3 (Cloud)'
         GOOGLE = 'google-stt', 'Google Cloud Speech-to-Text (Cloud)'
         ELEVENLABS = 'elevenlabs-stt', 'ElevenLabs Scribe v2 (Cloud)'
+        DEEPGRAM = 'deepgram-nova3', 'Deepgram Nova-3 (Cloud)'
 
     class Language(models.TextChoices):
         CZECH = 'cs', 'Czech'
@@ -309,6 +310,7 @@ class Transcription(models.Model):
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
             self.WhisperModel.ELEVENLABS: 0.1,
+            self.WhisperModel.DEEPGRAM: 0.1,
         }
         
         factor = rtf_map.get(self.whisper_model, 1.0)
@@ -692,7 +694,7 @@ class SiteSettings(models.Model):
             # Return all local models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt']
+                if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
@@ -703,7 +705,7 @@ class SiteSettings(models.Model):
             # Return all cloud models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k in ['openai-whisper', 'google-stt', 'elevenlabs-stt']
+                if k in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]

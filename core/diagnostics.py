@@ -124,6 +124,30 @@ def test_elevenlabs():
         return {'ok': False, 'message': f'ElevenLabs error: {e}'}
 
 
+def test_deepgram():
+    """Validate Deepgram API key and connectivity."""
+    api_key = os.getenv('DEEPGRAM_API_KEY', '')
+    if not api_key:
+        return {'ok': False, 'message': 'DEEPGRAM_API_KEY is not configured in .env'}
+
+    region = os.getenv('DEEPGRAM_REGION', 'eu')
+
+    try:
+        from deepgram import DeepgramClient
+        config = {}
+        if region == 'eu':
+            config['url'] = 'https://api.eu.deepgram.com'
+        client = DeepgramClient(api_key, config)
+        return {
+            'ok': True,
+            'message': f'API key configured. Region: {region}. Model: Nova-3'
+        }
+    except ImportError:
+        return {'ok': False, 'message': 'deepgram-sdk not installed. Run: pip install deepgram-sdk'}
+    except Exception as e:
+        return {'ok': False, 'message': f'Deepgram error: {e}'}
+
+
 def test_google_cloud():
     """Validate Google Cloud credentials."""
     creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS', '')

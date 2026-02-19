@@ -308,3 +308,111 @@ def _flush_segment(words, speaker):
             segment["speaker"] = speaker
 
     return segment
+
+
+def transcribe_deepgram(audio_path: str, language: str):
+    """
+    Transcribe using Deepgram Nova-3 batch (pre-recorded) API with speaker diarization.
+    Returns: (full_text, segments_list)
+    """
+    api_key = os.getenv('DEEPGRAM_API_KEY', '')
+    if not api_key:
+        raise Exception('DEEPGRAM_API_KEY is not configured in .env')
+
+    try:
+        from deepgram import DeepgramClient, PrerecordedOptions
+    except ImportError:
+        raise Exception('Deepgram SDK not found. Run: pip install deepgram-sdk')
+
+    region = os.getenv('DEEPGRAM_REGION', 'eu')
+
+    config = {}
+    if region == 'eu':
+        config['url'] = 'https://api.eu.deepgram.com'
+
+    client = DeepgramClient(api_key, config)
+
+    logger.info(f'[Inkscriptio] Transcribing with Deepgram Nova-3 (region={region})...')
+
+    with open(audio_path, 'rb') as audio_file:
+        buffer_data = audio_file.read()
+
+    payload = {'buffer': buffer_data}
+
+    options = PrerecordedOptions(
+        model='nova-3',
+        language=language if language else None,
+        smart_format=True,
+        diarize=True,
+        punctuate=True,
+        utterances=True,
+    )
+
+    response = client.listen.rest.v('1').transcribe_file(payload, options)
+
+    # Build full text
+    full_text = ''
+    if response.results and response.results.channels:
+        channel = response.results.channels[0]
+        if channel.alternatives:
+            full_text = channel.alternatives[0].transcript or ''
+
+    # Build segments from utterances
+    segments_list = []
+    if hasattr(response.results, 'utterances') and response.results.utterances:
+        for utt in response.results.utterances:
+            segments_list.append({
+                'start': round(utt.start, 2),
+                'end': round(utt.end, 2),
+                'text': utt.transcript.strip(),
+                'speaker': f'Speaker {utt.speaker + 1}' if hasattr(utt, 'speaker') and utt.speaker is not None else None,
+            })
+    elif response.results and response.results.channels:
+        # Fallback: build from words
+        channel = response.results.channels[0]
+        if channel.alternatives and channel.alternatives[0].words:
+            segments_list = _build_deepgram_segments(channel.alternatives[0].words)
+
+    logger.info(f'[Inkscriptio] Deepgram: {len(segments_list)} segments, {len(full_text)} chars')
+    return full_text, segments_list
+
+
+def _build_deepgram_segments(words):
+    """Build sentence segments from Deepgram word-level data."""
+    segments = []
+    current_words = []
+    current_speaker = None
+
+    for word in words:
+        word_text = word.punctuated_word if hasattr(word, 'punctuated_word') else word.word
+        word_speaker = getattr(word, 'speaker', None)
+
+        if current_speaker is not None and word_speaker != current_speaker and current_words:
+            segments.append(_flush_deepgram_segment(current_words, current_speaker))
+            current_words = []
+
+        current_speaker = word_speaker
+        current_words.append(word)
+
+        if word_text and word_text.rstrip()[-1] in '.!?':
+            segments.append(_flush_deepgram_segment(current_words, current_speaker))
+            current_words = []
+
+    if current_words:
+        segments.append(_flush_deepgram_segment(current_words, current_speaker))
+
+    return segments
+
+
+def _flush_deepgram_segment(words, speaker):
+    """Create a segment dict from accumulated words."""
+    text = ' '.join(
+        w.punctuated_word if hasattr(w, 'punctuated_word') else w.word
+        for w in words
+    ).strip()
+    return {
+        'start': round(words[0].start, 2),
+        'end': round(words[-1].end, 2),
+        'text': text,
+        'speaker': f'Speaker {speaker + 1}' if speaker is not None else None,
+    }
