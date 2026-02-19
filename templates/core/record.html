@@ -412,6 +412,8 @@ function liveRecorder() {
                 }
             }
 
+            this.recordingMimeType = mimeType || 'audio/webm';
+
             var options = { mimeType: mimeType };
             if (mimeType) {
                 this.mediaRecorder = new MediaRecorder(this.audioStream, options);
@@ -446,19 +448,22 @@ function liveRecorder() {
             this.mediaRecorder.start(250); // 250ms timeslice
             this.state = 'recording';
 
-            // Start timer
+            // Start timer (track start time to avoid drift)
             this.elapsedSeconds = 0;
+            this.timerStartedAt = Date.now();
+            this.pausedDuration = 0;
             this.timerInterval = setInterval(function() {
                 if (this.state === 'recording') {
-                    this.elapsedSeconds++;
+                    this.elapsedSeconds = Math.floor((Date.now() - this.timerStartedAt - this.pausedDuration) / 1000);
                 }
-            }.bind(this), 1000);
+            }.bind(this), 250);
         },
 
         pauseRecording() {
             if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
                 this.mediaRecorder.pause();
                 this.state = 'paused';
+                this.pauseStartedAt = Date.now();
                 if (this.ws && this.ws.readyState === WebSocket.OPEN) {
                     this.ws.send(JSON.stringify({ type: 'pause' }));
                 }
@@ -469,6 +474,10 @@ function liveRecorder() {
             if (this.mediaRecorder && this.mediaRecorder.state === 'paused') {
                 this.mediaRecorder.resume();
                 this.state = 'recording';
+                if (this.pauseStartedAt) {
+                    this.pausedDuration += Date.now() - this.pauseStartedAt;
+                    this.pauseStartedAt = null;
+                }
                 if (this.ws && this.ws.readyState === WebSocket.OPEN) {
                     this.ws.send(JSON.stringify({ type: 'resume' }));
                 }
@@ -552,7 +561,13 @@ function liveRecorder() {
         },
 
         handleWsMessage(event) {
-            var data = JSON.parse(event.data);
+            var data;
+            try {
+                data = JSON.parse(event.data);
+            } catch (e) {
+                console.warn('Malformed WebSocket message:', e);
+                return;
+            }
 
             if (data.type === 'session_started') {
                 this.sessionId = data.session_id;
@@ -613,13 +628,15 @@ function liveRecorder() {
             this.state = 'uploading';
             this.uploadError = null;
 
-            var blob = new Blob(this.audioChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
+            var mimeType = this.recordingMimeType || 'audio/webm';
+            var blob = new Blob(this.audioChunks, { type: mimeType });
+            var uploadExt = mimeType.indexOf('mp4') !== -1 ? '.mp4' : '.webm';
             var formData = new FormData();
-            formData.append('audio', blob, 'recording.webm');
+            formData.append('audio', blob, 'recording' + uploadExt);
             formData.append('session_id', this.sessionId || '');
             formData.append('language', this.language);
             formData.append('mode', this.mode);
-            formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+            formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
 
             var self = this;
             try {
@@ -662,11 +679,13 @@ function liveRecorder() {
 
         downloadRecording() {
             if (this.audioChunks.length === 0) return;
-            var blob = new Blob(this.audioChunks, { type: this.mediaRecorder.mimeType || 'audio/webm' });
+            var mimeType = this.recordingMimeType || 'audio/webm';
+            var blob = new Blob(this.audioChunks, { type: mimeType });
+            var ext = mimeType.indexOf('mp4') !== -1 ? '.mp4' : '.webm';
             var url = URL.createObjectURL(blob);
             var a = document.createElement('a');
             a.href = url;
-            a.download = 'recording_' + new Date().toISOString().slice(0, 19).replace(/:/g, '-') + '.webm';
+            a.download = 'recording_' + new Date().toISOString().slice(0, 19).replace(/:/g, '-') + ext;
             a.click();
             URL.revokeObjectURL(url);
         },
@@ -719,5 +738,4 @@ function liveRecorder() {
 }
 </script>
 
-{% csrf_token %}
 {% endblock %}

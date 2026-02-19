@@ -12,6 +12,8 @@ from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpR
 from django.views.decorators.http import require_POST
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
+from django.core.exceptions import ValidationError
+from django.urls import reverse
 import json
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
@@ -616,7 +618,6 @@ def transcription_save(request, pk):
             messages.success(request, 'Transcription saved. Segments were updated to match the full text.')
             
             # Redirect back to the edit page, not the save endpoint
-            from django.urls import reverse
             edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
 
@@ -1595,6 +1596,7 @@ def record(request):
     })
 
 
+@ratelimit(key='user', rate='10/h', method='POST', block=True)
 @require_POST
 @login_required
 def record_upload(request):
@@ -1606,6 +1608,11 @@ def record_upload(request):
 
     if not audio_file:
         return JsonResponse({'error': 'No audio file provided'}, status=400)
+
+    # Check file size (max 500 MB)
+    max_size = 500 * 1024 * 1024
+    if audio_file.size > max_size:
+        return JsonResponse({'error': 'Recording too large (max 500 MB)'}, status=400)
 
     # Validate file type
     file_bytes = audio_file.read(2048)
@@ -1621,7 +1628,7 @@ def record_upload(request):
     if session_id:
         try:
             session = LiveSession.objects.get(id=session_id, owner=request.user)
-        except LiveSession.DoesNotExist:
+        except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': 'Session not found'}, status=404)
     else:
         # Record-only mode -- no WebSocket session was created
@@ -1632,6 +1639,11 @@ def record_upload(request):
             model_name='',
             language=language,
         )
+
+    # Enforce secure mode
+    if hasattr(request.user, 'profile') and request.user.profile.is_secure_mode:
+        if session.strategy == 'cloud_fast':
+            return JsonResponse({'error': 'Cloud processing is disabled in secure mode'}, status=403)
 
     # Detect duration via ffprobe
     duration = None
@@ -1656,7 +1668,8 @@ def record_upload(request):
             os.unlink(tmp_path)
 
     # Create MediaFile
-    filename = f'recording_{str(session.id)[:8]}.webm'
+    ext = '.mp4' if 'mp4' in detected_mime else '.webm'
+    filename = f'recording_{str(session.id)[:8]}{ext}'
     media_file = MediaFile.objects.create(
         owner=request.user,
         file=audio_file,
@@ -1713,5 +1726,5 @@ def record_upload(request):
 
     return JsonResponse({
         'transcription_id': str(transcription.id),
-        'redirect_url': f'/transcriptions/{transcription.id}/',
+        'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
     })
