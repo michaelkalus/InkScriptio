@@ -74,6 +74,10 @@
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Upload
                             </a>
+                            <a href="{% url 'core:record' %}"
+                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'record' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                                Record
+                            </a>
                             <a href="{% url 'core:transcription_list' %}"
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Transcriptions
@@ -136,6 +140,10 @@
                     <a @click="mobileMenuOpen = false" href="{% url 'core:upload' %}"
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Upload
+                    </a>
+                    <a @click="mobileMenuOpen = false" href="{% url 'core:record' %}"
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'record' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                        Record
                     </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:transcription_list' %}"
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
