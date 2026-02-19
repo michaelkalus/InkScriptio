@@ -271,6 +271,7 @@ CELERY_TASK_ROUTES = {
     'core.tasks.transcribe_cloud_task': {'queue': 'celery'},
     'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
     'core.tasks.extract_audio_task': {'queue': 'local_queue'},
+    'core.tasks.post_process_live_recording': {'queue': 'local_queue'},
 }
 # Note: Docker runs 3 workers (see docker-compose.yml):
 # celery-local:   -Q local_queue --concurrency=1    (GPU transcription)
@@ -293,7 +294,7 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 
 # Allowed upload formats
-ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/ogg', 'audio/m4a', 'audio/x-m4a']
+ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/ogg', 'audio/m4a', 'audio/x-m4a', 'audio/webm']
 ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo']
 
 # Azure AD configuration for SharePoint/OneDrive integration (optional)
