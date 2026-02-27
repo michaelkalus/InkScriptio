@@ -1,4 +1,5 @@
 import logging
+import os
 
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -223,6 +224,28 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'and AZURE_SSO_TENANT_ID to be set in .env'
         }),
     )
+
+    def save_model(self, request, obj, form, change):
+        """Validate SSO configuration on save."""
+        super().save_model(request, obj, form, change)
+
+        if obj.sso_enabled:
+            from django.conf import settings as django_settings
+            missing = []
+            if not getattr(django_settings, 'OIDC_RP_CLIENT_ID', ''):
+                missing.append('AZURE_SSO_CLIENT_ID')
+            if not getattr(django_settings, 'OIDC_RP_CLIENT_SECRET', ''):
+                missing.append('AZURE_SSO_CLIENT_SECRET')
+            if not os.getenv('AZURE_SSO_TENANT_ID', ''):
+                missing.append('AZURE_SSO_TENANT_ID')
+
+            if missing:
+                messages.warning(
+                    request,
+                    f'SSO is enabled but the following environment variables are not set: '
+                    f'{", ".join(missing)}. The SSO button will NOT appear on the login page '
+                    f'until these are configured in .env and the app is restarted.'
+                )
 
     def has_add_permission(self, request):
         """Only allow one instance."""
