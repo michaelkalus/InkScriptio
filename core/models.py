@@ -643,6 +643,27 @@ class SiteSettings(models.Model):
         help_text='Global kill-switch for email notifications'
     )
 
+    # SSO / Azure AD
+    sso_enabled = models.BooleanField(
+        default=False,
+        help_text='Show "Sign in with Microsoft" button on the login page'
+    )
+    sso_provider_name = models.CharField(
+        max_length=50,
+        default='Microsoft',
+        help_text='Label on the SSO button: "Sign in with {name}"'
+    )
+    sso_allowed_group_ids = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Azure AD group Object IDs allowed to log in. Empty list = allow all users from the tenant (dev/testing mode). '
+                  'Example: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]'
+    )
+    sso_auto_create_users = models.BooleanField(
+        default=True,
+        help_text='Automatically create Django user on first SSO login (if user passes group check)'
+    )
+
     # Live transcription
     live_streaming_enabled = models.BooleanField(
         default=True,

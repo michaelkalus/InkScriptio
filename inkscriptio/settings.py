@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     # Third-party apps
     'auditlog',
     'channels',  # Django Channels
+    'mozilla_django_oidc',  # Azure AD SSO (OpenID Connect)
     # Local apps
     'core',
     'accounts',
@@ -52,6 +53,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'auditlog.middleware.AuditlogMiddleware',
     'core.middleware.HtmxLoginMiddleware',
+    'accounts.oidc.ConditionalSessionRefresh',  # OIDC session refresh (only when SSO enabled)
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -232,6 +234,12 @@ LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'core:dashboard'
 LOGOUT_REDIRECT_URL = 'accounts:login'
 
+# Authentication backends — OIDC first, then standard Django
+AUTHENTICATION_BACKENDS = [
+    'accounts.oidc.InkscriptioOIDCBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
 # Whisper configuration
 WHISPER_DEVICE = os.getenv('WHISPER_DEVICE', 'cpu')
 WHISPER_COMPUTE = os.getenv('WHISPER_COMPUTE', 'int8')
@@ -304,6 +312,47 @@ AZURE_AD_CLIENT_ID = os.getenv('AZURE_AD_CLIENT_ID', '')
 AZURE_AD_CLIENT_SECRET = os.getenv('AZURE_AD_CLIENT_SECRET', '')
 AZURE_AD_TENANT_ID = os.getenv('AZURE_AD_TENANT_ID', 'common')  # 'common' for multi-tenant
 AZURE_AD_REDIRECT_URI = os.getenv('AZURE_AD_REDIRECT_URI', 'http://127.0.0.1:8000/accounts/microsoft/callback/')
+
+# =============================================================================
+# Azure AD SSO (OpenID Connect) — separate from SharePoint integration
+# =============================================================================
+# Register a NEW app at: https://portal.azure.com -> App registrations
+# Required: Redirect URI = https://<domain>/oidc/callback/
+# Token configuration: Add "groups" claim (Security groups)
+# API permissions (Delegated): openid, email, profile
+
+OIDC_RP_CLIENT_ID = os.getenv('AZURE_SSO_CLIENT_ID', '')
+OIDC_RP_CLIENT_SECRET = os.getenv('AZURE_SSO_CLIENT_SECRET', '')
+
+_sso_tenant = os.getenv('AZURE_SSO_TENANT_ID', '')
+if _sso_tenant:
+    OIDC_OP_AUTHORIZATION_ENDPOINT = f'https://login.microsoftonline.com/{_sso_tenant}/oauth2/v2.0/authorize'
+    OIDC_OP_TOKEN_ENDPOINT = f'https://login.microsoftonline.com/{_sso_tenant}/oauth2/v2.0/token'
+    OIDC_OP_JWKS_ENDPOINT = f'https://login.microsoftonline.com/{_sso_tenant}/discovery/v2.0/keys'
+    OIDC_OP_USER_ENDPOINT = 'https://graph.microsoft.com/oidc/userinfo'
+else:
+    # Placeholders — SSO won't work without tenant ID, but app starts without errors
+    OIDC_OP_AUTHORIZATION_ENDPOINT = ''
+    OIDC_OP_TOKEN_ENDPOINT = ''
+    OIDC_OP_JWKS_ENDPOINT = ''
+    OIDC_OP_USER_ENDPOINT = ''
+
+OIDC_RP_SIGN_ALGO = 'RS256'
+OIDC_RP_SCOPES = 'openid email profile'
+
+# Where to redirect after successful OIDC login
+OIDC_LOGIN_REDIRECT_URL = 'core:dashboard'
+OIDC_LOGIN_REDIRECT_URL_FAILURE = 'accounts:login'
+
+# Session renewal — re-validate OIDC token periodically
+OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS = 15 * 60  # 15 minutes
+
+# Use Authorization Code Flow with PKCE
+OIDC_USE_PKCE = True
+
+# Logout — redirect to Azure AD logout
+if _sso_tenant:
+    OIDC_OP_LOGOUT_URL_METHOD = 'accounts.oidc.provider_logout_url'
 
 # =============================================================================
 # SECURITY SETTINGS (Production)
@@ -379,8 +428,8 @@ CSP_CONNECT_SRC = (SELF,)
 # Frame ancestors: none (prevent clickjacking - same as X-Frame-Options)
 CSP_FRAME_ANCESTORS = (NONE,)
 
-# Form actions: self only
-CSP_FORM_ACTION = (SELF,)
+# Form actions: self + Azure AD (SSO redirect)
+CSP_FORM_ACTION = (SELF, "https://login.microsoftonline.com")
 
 # Base URI: self
 CSP_BASE_URI = (SELF,)

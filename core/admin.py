@@ -211,6 +211,17 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'fields': ('email_notifications_enabled',),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
         }),
+        ('SSO / Azure AD', {
+            'fields': (
+                'sso_enabled',
+                'sso_provider_name',
+                'sso_auto_create_users',
+                'sso_allowed_group_ids',
+            ),
+            'description': 'Single Sign-On via Azure AD (OpenID Connect). '
+                           'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
+                           'and AZURE_SSO_TENANT_ID to be set in .env'
+        }),
     )
 
     def has_add_permission(self, request):
@@ -255,6 +266,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'deepgram': diagnostics.test_deepgram,
             'redis_celery': diagnostics.test_redis_celery,
             'whisper_models': diagnostics.test_whisper_models,
+            'sso': diagnostics.test_sso,
             'celery_monitor': diagnostics.test_celery_monitor,
         }
 
@@ -394,11 +406,13 @@ class UserProfileInline(UnfoldStackedInline):
                 'secure_mode_enforced',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
+                'is_sso_user',
             ),
             'classes': ('collapse',),
             'description': 'Admin-only overrides (user cannot change these)'
         }),
     )
+    readonly_fields = ('is_sso_user',)
 
 
 class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):

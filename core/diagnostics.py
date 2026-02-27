@@ -290,6 +290,42 @@ def test_whisper_models():
     }
 
 
+def test_sso():
+    """Test Azure AD SSO configuration."""
+    from django.conf import settings as django_settings
+
+    client_id = getattr(django_settings, 'OIDC_RP_CLIENT_ID', '')
+    tenant_id = os.getenv('AZURE_SSO_TENANT_ID', '')
+
+    if not client_id:
+        return {'ok': False, 'message': 'AZURE_SSO_CLIENT_ID not configured'}
+
+    if not tenant_id:
+        return {'ok': False, 'message': 'AZURE_SSO_TENANT_ID not configured'}
+
+    # Check if SiteSettings has SSO enabled
+    from core.models import SiteSettings
+    site_settings = SiteSettings.get()
+    if not site_settings.sso_enabled:
+        return {'ok': True, 'message': f'SSO configured (tenant: {tenant_id[:8]}...) but disabled in SiteSettings'}
+
+    # Try to fetch JWKS endpoint to verify connectivity
+    import requests
+    jwks_url = getattr(django_settings, 'OIDC_OP_JWKS_ENDPOINT', '')
+    try:
+        resp = requests.get(jwks_url, timeout=5)
+        resp.raise_for_status()
+        keys = resp.json().get('keys', [])
+        group_count = len(site_settings.sso_allowed_group_ids)
+        return {
+            'ok': True,
+            'message': f'SSO enabled. Tenant: {tenant_id[:8]}... JWKS: {len(keys)} keys. '
+                       f'Allowed groups: {group_count or "all"}'
+        }
+    except Exception as e:
+        return {'ok': False, 'message': f'SSO configured but JWKS endpoint unreachable: {e}'}
+
+
 def test_celery_monitor():
     """Return structured data about Celery workers, queues, and active transcriptions."""
     from django.utils import timezone
