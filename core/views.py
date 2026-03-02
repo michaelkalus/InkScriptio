@@ -1,12 +1,19 @@
 import magic
 import logging
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse, FileResponse, Http404, HttpResponseForbidden
+from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
+from django.core.exceptions import ValidationError
+from django.urls import reverse
 import json
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
@@ -19,6 +26,7 @@ from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+from django.utils.html import escape
 from accounts.models import AuditEvent
 
 logger = logging.getLogger(__name__)
@@ -379,18 +387,22 @@ def transcription_detail(request, pk):
     # Summary-related context
     global_templates = SummaryTemplate.objects.filter(is_global=True)
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
-    summaries = transcription.ai_results.filter(
+    summaries = list(transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
-    ).select_related('template').order_by('-created_at')
-    latest_summary = summaries.first()
-    other_summaries = summaries[1:] if summaries.count() > 1 else []
+    ).select_related('template').order_by('-created_at'))
+
+    # Detect if any summary is currently being generated
+    processing_summary = next(
+        (s for s in summaries if s.result.get('status') == 'processing'),
+        None
+    )
 
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'global_templates': global_templates,
         'user_templates': user_templates,
-        'latest_summary': latest_summary,
-        'other_summaries': other_summaries,
+        'summaries': summaries,
+        'processing_summary': processing_summary,
     })
 
 
@@ -420,6 +432,9 @@ def transcription_delete(request, pk):
 
         # Delete media file if it exists
         if transcription.media_file:
+            # Snapshot metadata for sibling transcriptions before deleting the file
+            for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
+                t.snapshot_media_metadata()
             if transcription.media_file.file:
                 transcription.media_file.file.delete(save=False)
             transcription.media_file.delete()
@@ -603,7 +618,6 @@ def transcription_save(request, pk):
             messages.success(request, 'Transcription saved. Segments were updated to match the full text.')
             
             # Redirect back to the edit page, not the save endpoint
-            from django.urls import reverse
             edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
 
@@ -700,6 +714,118 @@ def user_settings(request):
 
 
 @login_required
+def template_list(request):
+    """List global and user templates."""
+    global_templates = SummaryTemplate.objects.filter(is_global=True)
+    user_templates = SummaryTemplate.objects.filter(owner=request.user)
+
+    return render(request, 'core/template_list.html', {
+        'global_templates': global_templates,
+        'user_templates': user_templates,
+    })
+
+
+@login_required
+@require_POST
+def template_create(request):
+    """Create a new user template."""
+    name = request.POST.get('name', '').strip()
+    prompt = request.POST.get('prompt', '').strip()
+
+    if not name or not prompt:
+        messages.error(request, 'Name and prompt are required.')
+        return redirect('core:template_list')
+
+    template = SummaryTemplate.objects.create(
+        name=name[:100],
+        prompt=prompt,
+        owner=request.user,
+        is_global=False,
+    )
+
+    AuditEvent.log(
+        AuditEvent.EventType.CREATE_TEMPLATE,
+        request=request,
+        details={'template_id': str(template.id), 'template_name': name}
+    )
+
+    messages.success(request, f'Template "{name}" created.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
+def template_edit(request, pk):
+    """Edit a user template."""
+    template = get_object_or_404(SummaryTemplate, pk=pk, owner=request.user)
+
+    name = request.POST.get('name', '').strip()
+    prompt = request.POST.get('prompt', '').strip()
+
+    if not name or not prompt:
+        messages.error(request, 'Name and prompt are required.')
+        return redirect('core:template_list')
+
+    template.name = name[:100]
+    template.prompt = prompt
+    template.save(update_fields=['name', 'prompt'])
+
+    AuditEvent.log(
+        AuditEvent.EventType.EDIT_TEMPLATE,
+        request=request,
+        details={'template_id': str(template.id), 'template_name': template.name}
+    )
+
+    messages.success(request, f'Template "{template.name}" updated.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
+def template_delete(request, pk):
+    """Delete a user template."""
+    template = get_object_or_404(SummaryTemplate, pk=pk, owner=request.user)
+    name = template.name
+
+    AuditEvent.log(
+        AuditEvent.EventType.DELETE_TEMPLATE,
+        request=request,
+        details={'template_id': str(template.id), 'template_name': name}
+    )
+
+    template.delete()
+    messages.success(request, f'Template "{name}" deleted.')
+    return redirect('core:template_list')
+
+
+@login_required
+@require_POST
+def template_duplicate(request, pk):
+    """Duplicate a global template into user's collection."""
+    source = get_object_or_404(SummaryTemplate, pk=pk, is_global=True)
+
+    template = SummaryTemplate.objects.create(
+        name=f"{source.name} (copy)"[:100],
+        prompt=source.prompt,
+        owner=request.user,
+        is_global=False,
+    )
+
+    AuditEvent.log(
+        AuditEvent.EventType.CREATE_TEMPLATE,
+        request=request,
+        details={
+            'template_id': str(template.id),
+            'template_name': template.name,
+            'duplicated_from': str(source.id),
+        }
+    )
+
+    messages.success(request, f'Template "{source.name}" duplicated to your collection.')
+    return redirect('core:template_list')
+
+
+@login_required
 @require_POST
 def retry_failed_chunk(request, pk, chunk_index):
     """Retry a specific failed chunk."""
@@ -791,6 +917,118 @@ def files_list(request):
     return render(request, 'core/files_list.html', context)
 
 
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@login_required
+@require_POST
+def file_upload(request):
+    """Upload a file without creating a transcription."""
+    uploaded_file = request.FILES.get('file')
+    url = request.POST.get('url', '').strip()
+
+    if not uploaded_file and not url:
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">Please provide a file or URL.</div>',
+                status=400
+            )
+        messages.error(request, 'Please provide a file or URL.')
+        return redirect('core:files_list')
+
+    if uploaded_file and url:
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">Please provide either a file or URL, not both.</div>',
+                status=400
+            )
+        messages.error(request, 'Please provide either a file or URL, not both.')
+        return redirect('core:files_list')
+
+    if url:
+        download_result = download_file_from_url(url, microsoft_token=request.session.get('microsoft_access_token'))
+        if not download_result['success']:
+            if request.headers.get('HX-Request'):
+                return HttpResponse(
+                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(download_result["error"])}</div>',
+                    status=400
+                )
+            messages.error(request, download_result['error'])
+            return redirect('core:files_list')
+
+        media_file = MediaFile(
+            owner=request.user,
+            original_filename=download_result['filename'],
+            mime_type=download_result['mime_type'],
+            file_size=download_result['file_size'],
+        )
+        media_file.file.save(download_result['filename'], ContentFile(download_result['content']), save=True)
+    else:
+        from .utils import validate_content_is_media
+        file_content = uploaded_file.read(4096)
+        uploaded_file.seek(0)
+
+        validation = validate_content_is_media(file_content)
+        if not validation['valid']:
+            log_security_event(
+                'UPLOAD_BLOCKED',
+                f"Invalid file type upload attempt: {validation.get('mime_type', 'unknown')}",
+                request, level='WARNING', extra={'filename': uploaded_file.name}
+            )
+            if request.headers.get('HX-Request'):
+                return HttpResponse(
+                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(validation["error"])}</div>',
+                    status=400
+                )
+            messages.error(request, validation['error'])
+            return redirect('core:files_list')
+
+        media_file = MediaFile.objects.create(
+            owner=request.user,
+            file=uploaded_file,
+            original_filename=uploaded_file.name,
+            mime_type=validation['mime_type'],
+            file_size=uploaded_file.size,
+        )
+
+    # Extract duration via ffprobe
+    try:
+        result = subprocess.run(
+            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+             '-of', 'default=noprint_wrappers=1:nokey=1', media_file.file.path],
+            capture_output=True, text=True, timeout=30
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            media_file.duration_seconds = int(float(result.stdout.strip()))
+            media_file.save(update_fields=['duration_seconds'])
+    except Exception as e:
+        logger.warning(f"Could not extract duration for {media_file.original_filename}: {e}")
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.UPLOAD_URL if url else AuditEvent.EventType.UPLOAD_FILE,
+        request=request,
+        details={
+            'filename': media_file.original_filename,
+            'file_size': media_file.file_size,
+            'mime_type': media_file.mime_type,
+            'source': 'files_page',
+        }
+    )
+
+    logger.info(f"File uploaded (no transcription): {media_file.original_filename} (user={request.user})")
+
+    if request.headers.get('HX-Request'):
+        response = HttpResponse()
+        response['HX-Trigger'] = json.dumps({
+            'showToast': {'type': 'success', 'message': f'File "{media_file.original_filename}" uploaded.'},
+            'fileUploaded': {'fileId': str(media_file.pk)}
+        })
+        response['HX-Redirect'] = '/files/'
+        return response
+
+    messages.success(request, f'File "{media_file.original_filename}" uploaded.')
+    return redirect('core:files_list')
+
+
 @login_required
 @require_POST
 def file_rename(request, pk):
@@ -824,16 +1062,48 @@ def file_rename(request, pk):
 
 @login_required
 def file_stream(request, pk):
-    """Stream a media file for inline playback (supports Range requests)."""
+    """Stream a media file for inline playback (supports HTTP Range requests for seeking)."""
     media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
 
     if not media_file.file:
         raise Http404("File not found")
 
-    response = FileResponse(
-        media_file.file.open('rb'),
-        content_type=media_file.mime_type,
-    )
+    file_path = media_file.file.path
+    file_size = os.path.getsize(file_path)
+    content_type = media_file.mime_type
+
+    range_header = request.META.get('HTTP_RANGE')
+    if range_header:
+        range_match = re.match(r'bytes=(\d+)-(\d*)', range_header)
+        if range_match:
+            start = int(range_match.group(1))
+            end = int(range_match.group(2)) if range_match.group(2) else file_size - 1
+            end = min(end, file_size - 1)
+            if start > end or start >= file_size:
+                response = HttpResponse(status=416)
+                response['Content-Range'] = f'bytes */{file_size}'
+                return response
+            length = end - start + 1
+
+            def file_range_iterator():
+                with open(file_path, 'rb') as f:
+                    f.seek(start)
+                    remaining = length
+                    while remaining > 0:
+                        chunk = f.read(min(8192, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                        yield chunk
+
+            response = StreamingHttpResponse(file_range_iterator(), content_type=content_type, status=206)
+            response['Content-Range'] = f'bytes {start}-{end}/{file_size}'
+            response['Content-Length'] = length
+            response['Accept-Ranges'] = 'bytes'
+            return response
+
+    response = FileResponse(open(file_path, 'rb'), content_type=content_type)
+    response['Accept-Ranges'] = 'bytes'
     return response
 
 
@@ -849,6 +1119,66 @@ def file_download(request, pk):
         media_file.file.open('rb'),
         as_attachment=True,
         filename=media_file.original_filename
+    )
+    return response
+
+
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@login_required
+@require_POST
+def file_extract_audio(request, pk):
+    """Start async audio extraction from a video file."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+
+    if not media_file.file:
+        raise Http404("File not found")
+
+    if not media_file.mime_type.startswith('video/'):
+        return HttpResponse("Not a video file", status=400)
+
+    if media_file.extraction_task_id:
+        messages.warning(request, 'Audio extraction is already in progress for this file.')
+        return redirect('core:files_list')
+
+    action = request.POST.get('action', 'save')
+    if action not in ('save', 'download'):
+        action = 'save'
+
+    from .tasks import extract_audio_task
+    task = extract_audio_task.delay(str(media_file.pk), action, request.user.pk)
+    media_file.extraction_task_id = task.id
+    media_file.save(update_fields=['extraction_task_id'])
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.EXTRACT_AUDIO,
+        request=request,
+        details={
+            'filename': media_file.original_filename,
+            'action': action,
+            'file_id': str(media_file.pk),
+        }
+    )
+
+    action_msg = 'will be saved to your library' if action == 'save' else 'will be available for download shortly'
+    messages.success(request, f'Audio extraction started for "{media_file.original_filename}". The MP3 {action_msg}.')
+    return redirect('core:files_list')
+
+
+@login_required
+def file_download_extraction(request, pk):
+    """Download a previously extracted audio file."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    download_path = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions', f'{pk}.mp3')
+
+    if not os.path.isfile(download_path):
+        raise Http404("Extracted audio not found or has expired.")
+
+    audio_filename = Path(media_file.original_filename).stem + '.mp3'
+    response = FileResponse(
+        open(download_path, 'rb'),
+        as_attachment=True,
+        filename=audio_filename,
     )
     return response
 
@@ -1071,6 +1401,7 @@ def get_summaries(request, pk):
     ).select_related('template').order_by('-created_at')
 
     data = []
+    progress = None
     for summary in summaries:
         summary_data = {
             'id': str(summary.id),
@@ -1081,14 +1412,31 @@ def get_summaries(request, pk):
             'generation_time': summary.generation_time_seconds,
             'created_at': summary.created_at.isoformat(),
             'text': summary.result.get('text', ''),
-            'status': summary.result.get('status', 'unknown')
+            'status': summary.result.get('status', 'unknown'),
+            'is_large_model': summary.result.get('is_large_model', False),
         }
         # Include error message if failed
         if summary.result.get('status') == 'failed':
             summary_data['error'] = summary.result.get('error', 'Unknown error')
+
+        # Include progress data for processing summaries
+        if summary.result.get('status') == 'processing' and not progress:
+            try:
+                import redis as redis_lib
+                r = redis_lib.from_url(settings.CELERY_BROKER_URL)
+                progress_data = r.get(f"summary_progress:{summary.id}")
+                if progress_data:
+                    progress = json.loads(progress_data)
+                    progress['status'] = 'generating'
+            except Exception:
+                pass
+
         data.append(summary_data)
 
-    return JsonResponse({'summaries': data})
+    response_data = {'summaries': data}
+    if progress:
+        response_data['progress'] = progress
+    return JsonResponse(response_data)
 
 
 @login_required
@@ -1215,3 +1563,178 @@ def export_summary(request, pk, summary_id, format):
     )
 
     return response
+
+
+# =============================================
+# Live Recording Views
+# =============================================
+
+@login_required
+def record(request):
+    """Live recording page."""
+    site_settings = SiteSettings.get()
+
+    if not site_settings.live_streaming_enabled:
+        messages.error(request, 'Live transcription is not enabled.')
+        return redirect('core:dashboard')
+
+    # Build model choices for the template (only live-capable models)
+    local_models = site_settings.get_live_local_model_choices()
+    cloud_models = site_settings.get_live_cloud_model_choices()
+
+    # Check if user is in secure mode (no cloud)
+    is_secure = False
+    if hasattr(request.user, 'profile'):
+        is_secure = request.user.profile.is_secure_mode
+
+    return render(request, 'core/record.html', {
+        'site_settings': site_settings,
+        'local_models': json.dumps(local_models),
+        'cloud_models': json.dumps(cloud_models),
+        'is_secure': is_secure,
+        'languages': Transcription.Language.choices,
+    })
+
+
+@ratelimit(key='user', rate='10/h', method='POST', block=True)
+@require_POST
+@login_required
+def record_upload(request):
+    """Handle upload of recorded audio after live session ends."""
+    session_id = request.POST.get('session_id', '').strip()
+    audio_file = request.FILES.get('audio')
+    language = request.POST.get('language', 'cs')
+    mode = request.POST.get('mode', 'live')
+
+    if not audio_file:
+        return JsonResponse({'error': 'No audio file provided'}, status=400)
+
+    # Check file size (max 500 MB)
+    max_size = 500 * 1024 * 1024
+    if audio_file.size > max_size:
+        return JsonResponse({'error': 'Recording too large (max 500 MB)'}, status=400)
+
+    # Validate file type
+    file_bytes = audio_file.read(2048)
+    audio_file.seek(0)
+    detected_mime = magic.from_buffer(file_bytes, mime=True)
+    allowed = settings.ALLOWED_AUDIO_TYPES + settings.ALLOWED_VIDEO_TYPES + ['audio/webm', 'video/webm']
+    if detected_mime not in allowed:
+        return JsonResponse({'error': f'Invalid file type: {detected_mime}'}, status=400)
+
+    # Get or create LiveSession
+    from core.models import LiveSession
+    session = None
+    if session_id:
+        try:
+            session = LiveSession.objects.get(id=session_id, owner=request.user)
+        except (LiveSession.DoesNotExist, ValidationError):
+            return JsonResponse({'error': 'Session not found'}, status=404)
+    else:
+        # Record-only mode -- no WebSocket session was created
+        # Determine default model for transcription
+        profile = getattr(request.user, 'profile', None)
+        default_model = profile.effective_default_model if profile else SiteSettings.get().default_model
+        default_strategy = profile.effective_default_strategy if profile else SiteSettings.get().default_strategy
+        session = LiveSession.objects.create(
+            owner=request.user,
+            status='stopped',
+            strategy=default_strategy,
+            model_name=default_model,
+            language=language,
+        )
+
+    # Enforce secure mode
+    if hasattr(request.user, 'profile') and request.user.profile.is_secure_mode:
+        if session.strategy == 'cloud_fast':
+            return JsonResponse({'error': 'Cloud processing is disabled in secure mode'}, status=403)
+
+    # Detect duration via ffprobe
+    duration = None
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
+            for chunk in audio_file.chunks():
+                tmp.write(chunk)
+            tmp_path = tmp.name
+        audio_file.seek(0)
+        result = subprocess.run(
+            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+             '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
+            capture_output=True, text=True, timeout=30
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            duration = int(float(result.stdout.strip()))
+    except Exception:
+        pass
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.unlink(tmp_path)
+
+    # Create MediaFile
+    ext = '.mp4' if 'mp4' in detected_mime else '.webm'
+    filename = f'recording_{str(session.id)[:8]}{ext}'
+    media_file = MediaFile.objects.create(
+        owner=request.user,
+        file=audio_file,
+        original_filename=filename,
+        mime_type=detected_mime,
+        file_size=audio_file.size,
+        duration_seconds=duration,
+        source='recording',
+    )
+
+    # Build transcription fields
+    streaming_segments = session.streaming_segments or []
+    initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+
+    transcription = Transcription.objects.create(
+        media_file=media_file,
+        owner=request.user,
+        is_live=True,
+        live_session_id=session.id,
+        language=session.language,
+        whisper_model=session.model_name if session.model_name else '',
+        processing_strategy=session.strategy,
+        text=initial_text,
+        segments=streaming_segments,
+        status='processing' if streaming_segments else 'pending',
+    )
+
+    # Update session
+    session.transcription = transcription
+    session.status = 'uploading'
+    session.audio_duration_seconds = duration
+    session.save()
+
+    # Trigger appropriate Celery task
+    if streaming_segments:
+        # Live mode: segments already exist, only need diarization
+        from core.tasks import post_process_live_recording
+        task = post_process_live_recording.delay(str(transcription.id))
+    else:
+        # Record-only mode: need full transcription
+        from core.tasks import transcribe_audio
+        task = transcribe_audio.delay(str(transcription.id))
+    transcription.celery_task_id = task.id
+    transcription.save(update_fields=['celery_task_id'])
+
+    # Audit log
+    AuditEvent.log(
+        AuditEvent.EventType.UPLOAD_FILE,
+        request=request,
+        details={
+            'filename': filename,
+            'file_size': audio_file.size,
+            'mime_type': detected_mime,
+            'source': 'recording',
+            'mode': mode,
+            'session_id': str(session.id),
+            'transcription_id': str(transcription.id),
+        }
+    )
+
+    return JsonResponse({
+        'transcription_id': str(transcription.id),
+        'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
+    })

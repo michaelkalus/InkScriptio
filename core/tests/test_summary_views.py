@@ -37,8 +37,9 @@ class SummaryViewsTest(TestCase):
             is_global=True
         )
 
+    @patch('core.views.check_ollama_available', return_value=True)
     @patch('core.views.generate_summary_task')
-    def test_generate_summary_success(self, mock_task):
+    def test_generate_summary_success(self, mock_task, mock_ollama_check):
         """Test successful summary generation request."""
         mock_task.delay.return_value.id = 'test-task-id'
 
@@ -98,6 +99,26 @@ class SummaryViewsTest(TestCase):
         self.assertEqual(data['summaries'][0]['template_name'], 'Test Template')
         self.assertEqual(data['summaries'][0]['provider'], 'ollama')
         self.assertEqual(data['summaries'][0]['tokens'], 100)
+
+    def test_get_summaries_with_progress(self):
+        """Test that progress data is included when summary is processing."""
+        # Create a processing summary
+        AIToolResult.objects.create(
+            transcription=self.transcription,
+            tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template,
+            llm_provider='ollama',
+            result={'status': 'processing'}
+        )
+
+        url = reverse('core:get_summaries', kwargs={'pk': self.transcription.id})
+        response = self.client.get(url)
+
+        data = response.json()
+        # Progress may or may not exist depending on Redis availability
+        # At minimum, the processing summary should be in the list
+        self.assertEqual(len(data['summaries']), 1)
+        self.assertEqual(data['summaries'][0]['status'], 'processing')
 
     def test_delete_summary(self):
         """Test deleting a summary."""

@@ -101,6 +101,34 @@
             </button>
         </div>
 
+        <div class="flex items-center justify-between px-4 py-3" data-test="elevenlabs" data-autorun="true">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">ElevenLabs STT</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for ElevenLabs Scribe</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('elevenlabs', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="deepgram" data-autorun="true">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">Deepgram STT</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for Deepgram Nova-3</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('deepgram', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
         <div class="flex items-center justify-between px-4 py-3" data-test="redis_celery" data-autorun="true">
             <div class="flex items-center gap-3">
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">hub</span>
@@ -124,6 +152,20 @@
                 </div>
             </div>
             <button type="button" onclick="runDiagnostic('whisper_models', this)"
+                    class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+            </button>
+        </div>
+
+        <div class="flex items-center justify-between px-4 py-3" data-test="sso" data-autorun="true">
+            <div class="flex items-center gap-3">
+                <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">key</span>
+                <div>
+                    <div class="font-medium text-base-900 dark:text-base-100">SSO / Azure AD</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">Verify Azure AD OpenID Connect configuration</div>
+                </div>
+            </div>
+            <button type="button" onclick="runDiagnostic('sso', this)"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>

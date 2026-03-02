@@ -34,5 +34,5 @@ RUN SECRET_KEY=build-placeholder python manage.py collectstatic --noinput
 # Entrypoint handles migrations, model download, and startup
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 
-# Default command: gunicorn
-CMD ["gunicorn", "inkscriptio.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "300"]
+# Default command: daphne (ASGI — supports HTTP + WebSocket)
+CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "inkscriptio.asgi:application"]

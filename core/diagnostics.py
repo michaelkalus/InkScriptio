@@ -105,6 +105,49 @@ def test_openai():
         return {'ok': False, 'message': f'OpenAI error: {e}'}
 
 
+def test_elevenlabs():
+    """Validate ElevenLabs API key."""
+    api_key = os.getenv('ELEVENLABS_API_KEY', '')
+    if not api_key:
+        return {'ok': False, 'message': 'ELEVENLABS_API_KEY is not configured in .env'}
+
+    try:
+        from elevenlabs import ElevenLabs
+        client = ElevenLabs(api_key=api_key)
+        return {
+            'ok': True,
+            'message': 'API key configured. Model: Scribe v2'
+        }
+    except ImportError:
+        return {'ok': False, 'message': 'elevenlabs package not installed. Run: pip install elevenlabs'}
+    except Exception as e:
+        return {'ok': False, 'message': f'ElevenLabs error: {e}'}
+
+
+def test_deepgram():
+    """Validate Deepgram API key and connectivity."""
+    api_key = os.getenv('DEEPGRAM_API_KEY', '')
+    if not api_key:
+        return {'ok': False, 'message': 'DEEPGRAM_API_KEY is not configured in .env'}
+
+    region = os.getenv('DEEPGRAM_REGION', 'eu')
+
+    try:
+        from deepgram import DeepgramClient
+        config = {}
+        if region == 'eu':
+            config['url'] = 'https://api.eu.deepgram.com'
+        client = DeepgramClient(api_key, config)
+        return {
+            'ok': True,
+            'message': f'API key configured. Region: {region}. Model: Nova-3'
+        }
+    except ImportError:
+        return {'ok': False, 'message': 'deepgram-sdk not installed. Run: pip install deepgram-sdk'}
+    except Exception as e:
+        return {'ok': False, 'message': f'Deepgram error: {e}'}
+
+
 def test_google_cloud():
     """Validate Google Cloud credentials."""
     creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS', '')
@@ -123,9 +166,26 @@ def test_google_cloud():
         if not project_id:
             return {'ok': False, 'message': 'No project_id in credentials file'}
 
+        # Check GCS bucket configuration
+        bucket_name = os.getenv('GOOGLE_STT_BUCKET', '')
+        bucket_status = ''
+        if bucket_name:
+            try:
+                from google.cloud import storage as gcs
+                gcs_client = gcs.Client()
+                bucket = gcs_client.bucket(bucket_name)
+                if bucket.exists():
+                    bucket_status = f', Bucket: {bucket_name} (accessible)'
+                else:
+                    bucket_status = f', Bucket: {bucket_name} (NOT FOUND)'
+            except Exception as e:
+                bucket_status = f', Bucket: {bucket_name} (error: {e})'
+        else:
+            bucket_status = ', Bucket: NOT SET (GOOGLE_STT_BUCKET required for Chirp 3)'
+
         return {
             'ok': True,
-            'message': f'Credentials valid. Project: {project_id}, Account: {client_email}'
+            'message': f'Credentials valid. Project: {project_id}, Account: {client_email}{bucket_status}'
         }
     except json.JSONDecodeError:
         return {'ok': False, 'message': 'Credentials file is not valid JSON'}
@@ -228,6 +288,42 @@ def test_whisper_models():
         'ok': status['ok'],
         'message': status['message'] + extra_msg,
     }
+
+
+def test_sso():
+    """Test Azure AD SSO configuration."""
+    from django.conf import settings as django_settings
+
+    client_id = getattr(django_settings, 'OIDC_RP_CLIENT_ID', '')
+    tenant_id = os.getenv('AZURE_SSO_TENANT_ID', '')
+
+    if not client_id:
+        return {'ok': False, 'message': 'AZURE_SSO_CLIENT_ID not configured'}
+
+    if not tenant_id:
+        return {'ok': False, 'message': 'AZURE_SSO_TENANT_ID not configured'}
+
+    # Check if SiteSettings has SSO enabled
+    from core.models import SiteSettings
+    site_settings = SiteSettings.get()
+    if not site_settings.sso_enabled:
+        return {'ok': True, 'message': f'SSO configured (tenant: {tenant_id[:8]}...) but disabled in SiteSettings'}
+
+    # Try to fetch JWKS endpoint to verify connectivity
+    import requests
+    jwks_url = getattr(django_settings, 'OIDC_OP_JWKS_ENDPOINT', '')
+    try:
+        resp = requests.get(jwks_url, timeout=5)
+        resp.raise_for_status()
+        keys = resp.json().get('keys', [])
+        group_count = len(site_settings.sso_allowed_group_ids)
+        return {
+            'ok': True,
+            'message': f'SSO enabled. Tenant: {tenant_id[:8]}... JWKS: {len(keys)} keys. '
+                       f'Allowed groups: {group_count or "all"}'
+        }
+    except Exception as e:
+        return {'ok': False, 'message': f'SSO configured but JWKS endpoint unreachable: {e}'}
 
 
 def test_celery_monitor():

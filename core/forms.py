@@ -1,5 +1,5 @@
 from django import forms
-from .models import Transcription, UserProfile
+from .models import SiteSettings, Transcription, UserProfile
 
 
 class UploadForm(forms.Form):
@@ -128,14 +128,21 @@ class UserSettingsForm(forms.ModelForm):
         self.site_settings = site_settings
         instance = kwargs.get('instance')
 
-        # Add empty option for "use default" fields
-        self.fields['default_model'].choices = [('', '-- Use site default --')] + list(Transcription.WhisperModel.choices)
+        # Add empty option for "use default" fields, filtered by enabled models
+        ss = site_settings or SiteSettings.get()
+        enabled_models = ss.get_local_model_choices() + ss.get_cloud_model_choices()
+        self.fields['default_model'].choices = [('', '-- Use site default --')] + enabled_models
         self.fields['default_strategy'].choices = [('', '-- Use site default --')] + list(Transcription.Strategy.choices)
 
-        # Hide/disable fields based on admin enforcement
-        if instance and instance.secure_mode_enforced:
+        # Hide/disable fields based on admin or global enforcement (superusers exempt from global)
+        global_secure = SiteSettings.get().secure_mode_global and not instance.user.is_superuser
+        if instance and (instance.secure_mode_enforced or global_secure):
             # Remove strategy field if secure mode is enforced
-            del self.fields['default_strategy']
+            if 'default_strategy' in self.fields:
+                del self.fields['default_strategy']
             # Disable secure_mode_user toggle
             self.fields['secure_mode_user'].disabled = True
-            self.fields['secure_mode_user'].help_text = 'Secure mode is enforced by administrator'
+            if global_secure:
+                self.fields['secure_mode_user'].help_text = 'Secure mode is enabled globally by administrator'
+            else:
+                self.fields['secure_mode_user'].help_text = 'Secure mode is enforced by administrator'

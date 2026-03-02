@@ -4,6 +4,8 @@
 
 {% block title %}Login - InkScriptio{% endblock %}
 
+{% block messages_toast %}{% endblock %}
+
 {% block content %}
 <div class="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
     <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
@@ -22,6 +24,12 @@
 
     <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-md">
         <div class="bg-white px-6 py-12 border border-stone-200 sm:rounded-lg sm:px-12">
+            {% for message in messages %}
+            <div class="rounded-md {% if message.tags == 'error' %}bg-red-50 border-red-100{% else %}bg-blue-50 border-blue-100{% endif %} p-4 border mb-6">
+                <p class="text-sm {% if message.tags == 'error' %}text-red-800{% else %}text-blue-800{% endif %}">{{ message }}</p>
+            </div>
+            {% endfor %}
+
             <form class="space-y-6" method="post">
                 {% csrf_token %}
 
@@ -37,7 +45,7 @@
                     </label>
                     <div class="mt-2">
                         <input id="id_username" name="username" type="text" required
-                               class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 px-3">
+                               class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 px-3">
                     </div>
                 </div>
 
@@ -47,7 +55,7 @@
                     </label>
                     <div class="mt-2">
                         <input id="id_password" name="password" type="password" required
-                               class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 px-3">
+                               class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 px-3">
                     </div>
                 </div>
 
@@ -58,6 +66,30 @@
                     </button>
                 </div>
             </form>
+
+            {% if sso_enabled %}
+            <div class="relative mt-6">
+                <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                    <div class="w-full border-t border-stone-200"></div>
+                </div>
+                <div class="relative flex justify-center text-sm font-medium leading-6">
+                    <span class="bg-white px-6 text-stone-500">or</span>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <a href="{% url 'oidc_authentication_init' %}"
+                   class="flex w-full items-center justify-center gap-3 rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 transition-colors">
+                    <svg class="h-5 w-5" viewBox="0 0 23 23" fill="none">
+                        <path fill="#f35325" d="M1 1h10v10H1z"/>
+                        <path fill="#81bc06" d="M12 1h10v10H12z"/>
+                        <path fill="#05a6f0" d="M1 12h10v10H1z"/>
+                        <path fill="#ffba08" d="M12 12h10v10H12z"/>
+                    </svg>
+                    Sign in with {{ sso_provider_name }}
+                </a>
+            </div>
+            {% endif %}
         </div>
 
         <p class="mt-10 text-center text-sm text-stone-500">

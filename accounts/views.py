@@ -61,7 +61,14 @@ def login(request):
             )
             messages.error(request, 'Invalid username or password.')
 
-    return render(request, 'accounts/login.html')
+    # SSO context
+    from core.models import SiteSettings
+    site_settings = SiteSettings.get()
+    context = {
+        'sso_enabled': site_settings.sso_enabled and bool(getattr(settings, 'OIDC_RP_CLIENT_ID', '')),
+        'sso_provider_name': site_settings.sso_provider_name,
+    }
+    return render(request, 'accounts/login.html', context)
 
 
 def logout(request):

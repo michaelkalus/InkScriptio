@@ -70,10 +70,6 @@
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'dashboard' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Dashboard
                             </a>
-                            <a href="{% url 'core:upload' %}"
-                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                                Upload
-                            </a>
                             <a href="{% url 'core:transcription_list' %}"
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Transcriptions
@@ -82,27 +78,119 @@
                                class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                                 Files
                             </a>
-                            <a href="{% url 'core:user_settings' %}"
-                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'user_settings' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                                Settings
-                            </a>
                         </div>
                     </div>
-                    <div class="hidden sm:flex sm:items-center sm:space-x-4">
-                        {% if user.is_staff %}
-                        <a href="{% url 'admin:index' %}" class="text-sm text-ink-300 hover:text-white transition-colors">
-                            Administration
-                        </a>
-                        {% endif %}
-                        <span class="text-sm text-ink-400">{{ user.username }}</span>
-                        <form method="post" action="{% url 'accounts:logout' %}" class="inline">
-                            {% csrf_token %}
-                            <button type="submit" class="text-sm text-ink-300 hover:text-white transition-colors">
-                                Logout
+                    <div class="hidden sm:flex sm:items-center sm:space-x-3">
+                        <!-- + New dropdown -->
+                        <div class="relative" x-data="{ open: false }">
+                            <button @click="open = !open" type="button"
+                                    class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 transition-colors">
+                                <svg class="-ml-0.5 mr-1.5 h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+                                </svg>
+                                New
+                                <svg class="ml-1.5 -mr-0.5 h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                                </svg>
                             </button>
-                        </form>
+                            <div x-show="open" @click.away="open = false" x-cloak
+                                 x-transition:enter="transition ease-out duration-100"
+                                 x-transition:enter-start="opacity-0 scale-95"
+                                 x-transition:enter-end="opacity-100 scale-100"
+                                 x-transition:leave="transition ease-in duration-75"
+                                 x-transition:leave-start="opacity-100 scale-100"
+                                 x-transition:leave-end="opacity-0 scale-95"
+                                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5">
+                                <a href="{% url 'core:upload' %}"
+                                   class="flex items-center px-4 py-2 text-sm {% if request.resolver_match.url_name == 'upload' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
+                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
+                                        <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
+                                    </svg>
+                                    Upload File
+                                </a>
+                                <a href="{% url 'core:record' %}"
+                                   class="flex items-center px-4 py-2 text-sm {% if request.resolver_match.url_name == 'record' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
+                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
+                                    </svg>
+                                    Record
+                                </a>
+                            </div>
+                        </div>
+                        <!-- User dropdown -->
+                        <div class="relative" x-data="{ open: false }">
+                            <button @click="open = !open" type="button"
+                                    class="flex items-center rounded-full bg-ink-800 p-1 text-sm text-ink-300 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-ink-900">
+                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink-700 text-xs font-medium text-ink-200">
+                                    {{ user.username|make_list|first|upper }}
+                                </span>
+                            </button>
+                            <div x-show="open" @click.away="open = false" x-cloak
+                                 x-transition:enter="transition ease-out duration-100"
+                                 x-transition:enter-start="opacity-0 scale-95"
+                                 x-transition:enter-end="opacity-100 scale-100"
+                                 x-transition:leave="transition ease-in duration-75"
+                                 x-transition:leave-start="opacity-100 scale-100"
+                                 x-transition:leave-end="opacity-0 scale-95"
+                                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5">
+                                <div class="px-4 py-2 text-xs text-stone-500">{{ user.username }}</div>
+                                <a href="{% url 'core:template_list' %}"
+                                   class="block px-4 py-2 text-sm {% if request.resolver_match.url_name == 'template_list' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
+                                    Templates
+                                </a>
+                                <a href="{% url 'core:user_settings' %}"
+                                   class="block px-4 py-2 text-sm {% if request.resolver_match.url_name == 'user_settings' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
+                                    Settings
+                                </a>
+                                {% if user.is_staff %}
+                                <a href="{% url 'admin:index' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                                    Administration
+                                </a>
+                                {% endif %}
+                                <div class="border-t border-stone-100 my-1"></div>
+                                <form method="post" action="{% url 'accounts:logout' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                                        Logout
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
-                    <div class="flex items-center sm:hidden">
+                    <div class="flex items-center gap-2 sm:hidden">
+                        <!-- Mobile + New dropdown -->
+                        <div class="relative" x-data="{ open: false }">
+                            <button @click="open = !open" type="button"
+                                    class="inline-flex items-center rounded-md bg-ink-600 px-2.5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+                                </svg>
+                            </button>
+                            <div x-show="open" @click.away="open = false" x-cloak
+                                 x-transition:enter="transition ease-out duration-100"
+                                 x-transition:enter-start="opacity-0 scale-95"
+                                 x-transition:enter-end="opacity-100 scale-100"
+                                 x-transition:leave="transition ease-in duration-75"
+                                 x-transition:leave-start="opacity-100 scale-100"
+                                 x-transition:leave-end="opacity-0 scale-95"
+                                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5">
+                                <a href="{% url 'core:upload' %}" class="flex items-center px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
+                                        <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
+                                    </svg>
+                                    Upload File
+                                </a>
+                                <a href="{% url 'core:record' %}" class="flex items-center px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
+                                    </svg>
+                                    Record
+                                </a>
+                            </div>
+                        </div>
+                        <!-- Hamburger -->
                         <button @click="mobileMenuOpen = !mobileMenuOpen" type="button"
                                 class="inline-flex items-center justify-center rounded-md p-2 text-ink-300 hover:bg-ink-800 hover:text-white transition-colors">
                             <svg x-show="!mobileMenuOpen" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
@@ -129,10 +217,6 @@
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'dashboard' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Dashboard
                     </a>
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:upload' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        Upload
-                    </a>
                     <a @click="mobileMenuOpen = false" href="{% url 'core:transcription_list' %}"
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Transcriptions
@@ -141,16 +225,31 @@
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         Files
                     </a>
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:user_settings' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'user_settings' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        Settings
+                </div>
+                <div class="border-t border-ink-800 px-3 pb-2 pt-2">
+                    <div class="text-xs font-medium text-ink-500 px-3 py-1 uppercase tracking-wider">Create</div>
+                    <a @click="mobileMenuOpen = false" href="{% url 'core:upload' %}"
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                        Upload File
+                    </a>
+                    <a @click="mobileMenuOpen = false" href="{% url 'core:record' %}"
+                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'record' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                        Record
                     </a>
                 </div>
-                <div class="border-t border-ink-800 px-3 pb-3 pt-3">
-                    <div class="flex items-center px-3">
+                <div class="border-t border-ink-800 px-3 pb-3 pt-2">
+                    <div class="flex items-center px-3 py-1">
                         <span class="text-sm font-medium text-ink-300">{{ user.username }}</span>
                     </div>
-                    <div class="mt-2 space-y-1">
+                    <div class="mt-1 space-y-1">
+                        <a @click="mobileMenuOpen = false" href="{% url 'core:template_list' %}"
+                           class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
+                            Templates
+                        </a>
+                        <a @click="mobileMenuOpen = false" href="{% url 'core:user_settings' %}"
+                           class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
+                            Settings
+                        </a>
                         {% if user.is_staff %}
                         <a @click="mobileMenuOpen = false" href="{% url 'admin:index' %}"
                            class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
@@ -247,6 +346,7 @@
     });
 
     // Django messages → toasts on page load
+    {% block messages_toast %}
     {% if messages %}
     document.addEventListener('DOMContentLoaded', function() {
         {% for message in messages %}
@@ -254,6 +354,7 @@
         {% endfor %}
     });
     {% endif %}
+    {% endblock messages_toast %}
     </script>
 </body>
 </html>

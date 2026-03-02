@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import tempfile
 import logging
@@ -11,7 +12,7 @@ logger = logging.getLogger(__name__)
 try:
     from core.cloud_utils import transcribe_google_v2
 except ImportError:
-    pass # Handle gracefully if pydub/google not installed yet
+    pass  # Handle gracefully if google-cloud-speech not installed
 
 # Whisper configuration from environment
 WHISPER_DEVICE = getattr(settings, 'WHISPER_DEVICE', 'cpu')
@@ -1132,7 +1133,11 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
         # DISPATCHER
         model_choice = transcription.whisper_model
-        is_cloud_model = model_choice in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]
+        is_cloud_model = model_choice in [
+            'openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3',
+            Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE,
+            Transcription.WhisperModel.ELEVENLABS, Transcription.WhisperModel.DEEPGRAM,
+        ]
         is_cloud_strategy = transcription.processing_strategy == Transcription.Strategy.CLOUD
         
         # Cloud Logic
@@ -1142,25 +1147,37 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)
             elif model_choice in ['google-stt', Transcription.WhisperModel.GOOGLE]:
-                transcription.update_step("Processing with Google Cloud STT...")
+                transcription.update_step("Processing with Google Cloud STT (Chirp 3)...")
                 from core.cloud_utils import transcribe_google_v2
 
                 def status_update(message):
                     transcription.update_step(message)
 
-                full_text, segments_list, fallback_chunks = transcribe_google_v2(
+                full_text, segments_list = transcribe_google_v2(
                     audio_path,
                     transcription.language,
                     status_callback=status_update
                 )
 
-                # Store fallback info as processing notes
-                if fallback_chunks:
-                    processing_notes = fallback_chunks
-                    # Update step to inform about fallback
-                    transcription.update_step(
-                        f"Completed with {len(fallback_chunks)} segment(s) transcribed locally (Google Cloud failed)"
-                    )
+                # Run pyannote diarization (same as WhisperX/Qwen3)
+                if segments_list:
+                    transcription.update_step("Running speaker diarization...")
+                    diarize_df = run_diarization_only(audio_path)
+                    if len(diarize_df) > 0:
+                        segments_list = assign_speakers_to_segments(segments_list, diarize_df)
+                        unique_speakers = diarize_df['speaker'].nunique()
+                        logger.info(f"[Inkscriptio] Google STT: Diarization assigned {unique_speakers} speakers")
+                        # Merge consecutive same-speaker segments
+                        if unique_speakers > 1:
+                            segments_list = _merge_speaker_segments(segments_list)
+            elif model_choice in ['elevenlabs-stt', Transcription.WhisperModel.ELEVENLABS]:
+                transcription.update_step("Processing with ElevenLabs Scribe v2...")
+                from core.cloud_utils import transcribe_elevenlabs
+                full_text, segments_list = transcribe_elevenlabs(audio_path, transcription.language)
+            elif model_choice in ['deepgram-nova3', Transcription.WhisperModel.DEEPGRAM]:
+                transcription.update_step("Processing with Deepgram Nova-3...")
+                from core.cloud_utils import transcribe_deepgram
+                full_text, segments_list = transcribe_deepgram(audio_path, transcription.language)
             else:
                 raise Exception(f"Model {model_choice} not supported in Cloud strategy")
 
@@ -1238,6 +1255,191 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             os.unlink(temp_audio.name)
 
 
+@shared_task(bind=True, max_retries=0)
+def extract_audio_task(self, file_id, action, user_id):
+    """
+    Extract audio from a video file as MP3.
+    action: 'save' creates a new MediaFile, 'download' creates a temp file.
+    """
+    from core.models import MediaFile
+    from django.contrib.auth.models import User
+    from django.core.files.base import ContentFile
+    from pathlib import Path
+
+    try:
+        media_file = MediaFile.objects.get(pk=file_id)
+    except MediaFile.DoesNotExist:
+        logger.error(f"[Inkscriptio] extract_audio_task: MediaFile {file_id} not found")
+        return
+
+    if media_file.owner_id != user_id:
+        logger.error(f"[Inkscriptio] extract_audio_task: User {user_id} does not own MediaFile {file_id}")
+        return
+
+    if not media_file.file or not media_file.mime_type.startswith('video/'):
+        logger.error(f"[Inkscriptio] extract_audio_task: {file_id} is not a video file")
+        media_file.extraction_task_id = None
+        media_file.save(update_fields=['extraction_task_id'])
+        return
+
+    # Extract audio via FFmpeg
+    tmp = tempfile.NamedTemporaryFile(suffix='.mp3', delete=False)
+    tmp.close()
+
+    cmd = [
+        'ffmpeg', '-i', media_file.file.path,
+        '-vn', '-c:a', 'libmp3lame', '-q:a', '4',
+        tmp.name, '-y'
+    ]
+
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, timeout=600)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
+        logger.error(f"[Inkscriptio] FFmpeg audio extraction failed for {file_id}: {e}")
+        media_file.extraction_task_id = None
+        media_file.save(update_fields=['extraction_task_id'])
+        try:
+            os.unlink(tmp.name)
+        except OSError:
+            pass
+        return
+
+    audio_filename = Path(media_file.original_filename).stem + '.mp3'
+
+    if action == 'save':
+        # Create a new MediaFile with the extracted audio
+        try:
+            user = User.objects.get(pk=user_id)
+        except User.DoesNotExist:
+            os.unlink(tmp.name)
+            return
+
+        with open(tmp.name, 'rb') as f:
+            audio_content = f.read()
+
+        new_file = MediaFile(
+            owner=user,
+            original_filename=audio_filename,
+            mime_type='audio/mpeg',
+            file_size=len(audio_content),
+            extracted_from=media_file,
+        )
+        new_file.file.save(audio_filename, ContentFile(audio_content), save=True)
+
+        # Extract duration
+        try:
+            result = subprocess.run(
+                ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+                 '-of', 'default=noprint_wrappers=1:nokey=1', new_file.file.path],
+                capture_output=True, text=True, timeout=30
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                new_file.duration_seconds = int(float(result.stdout.strip()))
+                new_file.save(update_fields=['duration_seconds'])
+        except Exception:
+            pass
+
+        logger.info(f"[Inkscriptio] Audio extracted and saved: {audio_filename} from {media_file.original_filename}")
+
+    else:  # action == 'download'
+        # Move temp file to a known location for download
+        download_dir = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions')
+        os.makedirs(download_dir, exist_ok=True)
+        download_path = os.path.join(download_dir, f'{file_id}.mp3')
+        shutil.move(tmp.name, download_path)
+        logger.info(f"[Inkscriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
+
+    # Clean up temp file if it still exists (save action)
+    try:
+        os.unlink(tmp.name)
+    except OSError:
+        pass
+
+    # Clear extraction_task_id
+    media_file.extraction_task_id = None
+    media_file.save(update_fields=['extraction_task_id'])
+
+
+@shared_task(bind=True, queue='local_queue')
+def post_process_live_recording(self, transcription_id: str):
+    """
+    Post-process a live recording: run pyannote diarization on complete audio,
+    assign speakers to existing streaming segments.
+    """
+    from core.models import Transcription, LiveSession
+    from django.utils import timezone
+
+    try:
+        transcription = Transcription.objects.select_related('media_file').get(id=transcription_id)
+    except Transcription.DoesNotExist:
+        logger.error(f'Transcription {transcription_id} not found for post-processing')
+        return
+
+    if not transcription.media_file:
+        transcription.complete(text=transcription.text, segments=transcription.segments)
+        return
+
+    audio_path = transcription.media_file.file.path
+    transcription.update_step('Running speaker diarization...')
+
+    temp_audio = None
+    try:
+        # Extract audio if video
+        if transcription.media_file.mime_type and transcription.media_file.mime_type.startswith('video/'):
+            temp_audio = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+            temp_audio.close()
+            if not extract_audio_from_video(audio_path, temp_audio.name):
+                raise Exception('Failed to extract audio from video')
+            audio_path = temp_audio.name
+
+        # Run pyannote diarization
+        diarize_df = run_diarization_only(audio_path)
+
+        segments = transcription.segments or []
+
+        if diarize_df is not None and len(diarize_df) > 0:
+            segments = assign_speakers_to_segments(segments, diarize_df)
+            unique_speakers = diarize_df['speaker'].nunique()
+            logger.info(f'[Inkscriptio] Live post-process: {unique_speakers} speakers found')
+
+            if unique_speakers > 1:
+                segments = _merge_speaker_segments(segments)
+
+        transcription.complete(text=transcription.text, segments=segments)
+
+        # Update LiveSession
+        try:
+            session = LiveSession.objects.get(transcription=transcription)
+            session.status = 'completed'
+            session.completed_at = timezone.now()
+            session.save()
+        except LiveSession.DoesNotExist:
+            pass
+
+        _create_transcription_log(transcription, 'completed')
+
+        logger.info(f'[Inkscriptio] Live post-processing completed: {transcription.id}')
+
+    except Exception as e:
+        logger.error(f'[Inkscriptio] Live post-processing failed: {e}')
+        # Still complete with original segments — streaming text is better than nothing
+        transcription.complete(text=transcription.text, segments=transcription.segments or [])
+        try:
+            session = LiveSession.objects.get(transcription=transcription)
+            session.status = 'completed'
+            session.completed_at = timezone.now()
+            session.save()
+        except LiveSession.DoesNotExist:
+            pass
+
+    finally:
+        if temp_audio:
+            try:
+                os.unlink(temp_audio.name)
+            except OSError:
+                pass
+
+
 @shared_task
 def cleanup_expired_files():
     """
@@ -1299,8 +1501,24 @@ def cleanup_expired_files():
     except Exception as e:
         logger.warning(f"[Inkscriptio] Failed to clean up expired summaries: {e}")
 
-    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries"
+    # Delete expired temporary audio extractions (older than 1 hour)
+    deleted_extractions = 0
+    try:
+        extractions_dir = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions')
+        if os.path.isdir(extractions_dir):
+            one_hour_ago = now.timestamp() - 3600
+            for filename in os.listdir(extractions_dir):
+                filepath = os.path.join(extractions_dir, filename)
+                if os.path.isfile(filepath) and os.path.getmtime(filepath) < one_hour_ago:
+                    os.unlink(filepath)
+                    deleted_extractions += 1
+            if deleted_extractions:
+                logger.info(f"[Inkscriptio] Deleted {deleted_extractions} expired audio extractions")
+    except Exception as e:
+        logger.warning(f"[Inkscriptio] Failed to clean up temp extractions: {e}")
+
+    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions deleted")
+    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions"
 
 
 @shared_task(bind=True, queue='local_queue')
@@ -1418,6 +1636,9 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         logger.info(f"Created AIToolResult {result.id} for summary generation")
 
+        # Construct progress key for Redis tracking
+        progress_key = f"summary_progress:{result.id}"
+
         # 3. Select model: use large (CPU) model for long texts, default (GPU) otherwise
         ollama_model_name = site_settings.ollama_model
         if site_settings.ollama_model_large:
@@ -1431,13 +1652,28 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                     f"using large model: {ollama_model_name}"
                 )
 
+        # 3b. Save model info early so polling endpoint can return it
+        is_large = (
+            site_settings.ollama_model_large
+            and ollama_model_name == site_settings.ollama_model_large
+        )
+        result.model_name = ollama_model_name
+        result.result = {
+            "status": "processing",
+            "model": ollama_model_name,
+            "is_large_model": is_large,
+        }
+        result.save(update_fields=['model_name', 'result'])
+
         # 4. Generate summary based on provider
         if provider == "ollama":
             summary_data = generate_summary_with_ollama(
                 text=transcription.text,
                 template_prompt=template.prompt,
                 model_name=ollama_model_name,
-                base_url=site_settings.ollama_base_url
+                base_url=site_settings.ollama_base_url,
+                language=transcription.language,
+                progress_key=progress_key
             )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]

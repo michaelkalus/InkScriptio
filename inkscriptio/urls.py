@@ -16,6 +16,7 @@ def handler403(request, exception=None):
 urlpatterns = [
     path(settings.ADMIN_URL, admin.site.urls),  # Custom admin URL from settings
     path('accounts/', include('accounts.urls')),
+    path('oidc/', include('mozilla_django_oidc.urls')),
     path('', include('core.urls')),
 ]
 

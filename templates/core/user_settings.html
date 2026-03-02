@@ -144,8 +144,8 @@
                                 Email notifications
                             </label>
                             <p class="text-xs text-stone-500">
-                                Receive email when transcriptions complete or fail.
-                                This also sets the default for the "Email me when done" checkbox on upload.
+                                Sets the default for the "Email me when done" checkbox on upload.
+                                You can still override it per transcription.
                             </p>
                         </div>
                     </div>
@@ -161,16 +161,18 @@
                     <div class="flex items-start">
                         <div class="flex h-6 items-center">
                             <input type="checkbox" name="secure_mode_user" id="id_secure_mode_user"
-                                   {% if form.instance.secure_mode_user or form.instance.secure_mode_enforced %}checked{% endif %}
-                                   {% if form.instance.secure_mode_enforced %}disabled{% endif %}
-                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.instance.secure_mode_enforced %}opacity-50{% endif %}">
+                                   {% if form.instance.secure_mode_user or form.instance.secure_mode_enforced or site.secure_mode_global and not request.user.is_superuser %}checked{% endif %}
+                                   {% if form.instance.secure_mode_enforced or site.secure_mode_global and not request.user.is_superuser %}disabled{% endif %}
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.instance.secure_mode_enforced or site.secure_mode_global and not request.user.is_superuser %}opacity-50{% endif %}">
                         </div>
                         <div class="ml-3">
                             <label for="id_secure_mode_user" class="text-sm font-medium text-stone-700">
                                 Secure Mode
                             </label>
                             <p class="text-xs text-stone-500">
-                                {% if form.instance.secure_mode_enforced %}
+                                {% if site.secure_mode_global and not request.user.is_superuser %}
+                                Enabled globally by administrator. Cloud processing is disabled for all users.
+                                {% elif form.instance.secure_mode_enforced %}
                                 Enforced by administrator. Cloud processing is disabled.
                                 {% else %}
                                 When enabled, cloud processing options are hidden. All data stays on this server.

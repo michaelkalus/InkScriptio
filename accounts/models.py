@@ -25,6 +25,11 @@ class AuditEvent(models.Model):
         EXPORT_SUMMARY = 'export_summary', 'Summary Exported'
         EXPORT_TRANSCRIPTION = 'export_transcription', 'Transcription Exported'
         EMAIL_SENT = 'email_sent', 'Email Sent'
+        EXTRACT_AUDIO = 'extract_audio', 'Audio Extracted'
+        LIVE_RECORDING_START = 'live_start', 'Live Recording Started'
+        LIVE_RECORDING_STOP = 'live_stop', 'Live Recording Stopped'
+        SSO_LOGIN_SUCCESS = 'sso_login_success', 'SSO Login Success'
+        SSO_LOGIN_FAILED = 'sso_login_failed', 'SSO Login Failed'
 
     user = models.ForeignKey(
         User,

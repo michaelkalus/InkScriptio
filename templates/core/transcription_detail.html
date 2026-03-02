@@ -4,6 +4,7 @@
 {% block title %}{{ transcription.title|default:transcription.display_filename }} - Inkscriptio{% endblock %}
 
 {% block content %}
+<script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <div class="flex items-center" x-data="{ editingTitle: false, titleValue: '{{ transcription.title|default:''|escapejs }}', displayTitle: '{{ transcription.title|default:transcription.display_filename|escapejs }}' }">
@@ -40,7 +41,7 @@
                                }
                            })
                        "
-                       class="text-lg rounded border-stone-300 focus:border-ink-500 focus:ring-ink-500 py-1 px-2"
+                       class="text-lg rounded-md border-0 py-1 px-2 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"
                        placeholder="{{ transcription.display_filename }}">
                 <button @click="
                     fetch('{% url 'core:transcription_save' pk=transcription.id %}', {
@@ -101,7 +102,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
             </button>
-            <div x-show="open"
+            <div x-show="open" x-cloak
                  @click.away="open = false"
                  x-transition
                  class="absolute right-0 mt-2 w-40 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
@@ -131,7 +132,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
             </button>
-            <div x-show="open"
+            <div x-show="open" x-cloak
                  @click.away="open = false"
                  x-transition
                  class="absolute right-0 mt-2 w-56 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
@@ -335,10 +336,39 @@
             Your browser does not support the video element.
         </video>
         {% else %}
-        <audio id="media-player" controls class="w-full">
-            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            Your browser does not support the audio element.
-        </audio>
+        <div id="waveform-container">
+            <!-- Loading state -->
+            <div id="waveform-loading" class="flex items-center justify-center py-6">
+                <svg class="animate-spin h-6 w-6 text-ink-400 mr-3" viewBox="0 0 24 24" fill="none">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-sm text-stone-500">Loading waveform...</span>
+            </div>
+            <!-- Waveform -->
+            <div id="waveform" class="rounded-lg overflow-hidden"></div>
+            <!-- Custom controls -->
+            <div id="waveform-controls" class="hidden flex items-center gap-4 mt-3">
+                <button id="waveform-play" type="button"
+                        class="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-ink-600 text-white hover:bg-ink-500 transition-colors">
+                    <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                    </svg>
+                </button>
+                <span id="waveform-time" class="text-sm font-mono text-stone-600 min-w-[100px]">0:00 / 0:00</span>
+                <div class="flex-1"></div>
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-stone-400" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
+                    </svg>
+                    <input id="waveform-volume" type="range" min="0" max="1" step="0.05" value="1"
+                           class="w-20 h-1.5 accent-ink-600 cursor-pointer">
+                </div>
+            </div>
+        </div>
         {% endif %}
         {% else %}
         <!-- File was deleted -->
@@ -395,7 +425,9 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
                 Summary
-                {% comment %}TODO: Add badge when summary exists{% endcomment %}
+                {% if summaries %}
+                <span class="ml-1 inline-flex items-center justify-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">{{ summaries|length }}</span>
+                {% endif %}
             </button>
         </nav>
     </div>
@@ -426,7 +458,7 @@
                 <input type="text"
                        id="segment-search"
                        placeholder="Search segments..."
-                       class="block w-full rounded-md border-0 py-1.5 pl-10 pr-3 text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                       class="block w-full h-9 rounded-md border-0 py-1.5 pl-10 pr-3 text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
             </div>
         </div>
         <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
@@ -455,140 +487,104 @@
 
     <!-- Tab: Summary -->
     <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
-        {% if latest_summary %}
-        <!-- Zobrazeni sumarizace -->
+        <!-- Generate form (always visible at top) -->
         <div class="mb-6">
-            <div class="flex items-center justify-between mb-2">
-                <div>
-                    <h4 class="text-sm font-medium text-stone-900">
-                        {{ latest_summary.template.name|default:"Summary" }}
-                    </h4>
-                    <p class="text-xs text-stone-500">
-                        Generated {{ latest_summary.created_at|date:"d.m.Y H:i" }}
-                        {% if latest_summary.model_name %} &bull; {{ latest_summary.model_name }}{% endif %}
-                        {% if latest_summary.tokens_used %} &bull; {{ latest_summary.tokens_used }} tokens{% endif %}
-                        {% if latest_summary.generation_time_seconds %} &bull; {{ latest_summary.generation_time_seconds|floatformat:1 }}s{% endif %}
-                    </p>
-                </div>
-                <div class="flex gap-2">
-                    <button data-copy-summary="{{ latest_summary.id }}"
-                            class="text-sm text-stone-600 hover:text-stone-900" title="Copy to clipboard">
-                        Copy
-                    </button>
-                    <button data-action="show-generate-form"
-                            class="text-sm text-ink-600 hover:text-ink-800" title="Generate new summary">
-                        New
-                    </button>
-                    <div class="relative inline-block" x-data="{ open: false }">
-                        <button @click="open = !open"
-                                class="text-sm text-green-600 hover:text-green-800" title="Export summary">
-                            Export
-                            <svg class="inline w-3 h-3 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        <div x-show="open"
-                             @click.away="open = false"
-                             x-transition
-                             class="absolute right-0 mt-1 w-32 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
-                            <div class="py-1">
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=latest_summary.id format='txt' %}"
-                                   class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=latest_summary.id format='pdf' %}"
-                                   class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=latest_summary.id format='docx' %}"
-                                   class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
-                            </div>
-                        </div>
-                    </div>
-                    <button data-delete-summary="{{ latest_summary.id }}"
-                            class="text-sm text-red-600 hover:text-red-800" title="Delete this summary">
-                        Delete
-                    </button>
-                </div>
-            </div>
-
-            <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
-                <div id="summary-{{ latest_summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ latest_summary.result.text }}</div>
-            </div>
-        </div>
-
-        <!-- Previous summaries -->
-        {% if other_summaries %}
-        <details class="mt-4">
-            <summary class="cursor-pointer text-sm font-medium text-stone-700 hover:text-stone-900">
-                Previous summaries ({{ other_summaries|length }})
-            </summary>
-            <div class="mt-4 space-y-3">
-                {% for summary in other_summaries %}
-                <div class="border-l-4 border-stone-300 pl-4 py-2">
-                    <div class="flex items-center justify-between">
-                        <div>
-                            <p class="text-sm font-medium text-stone-700">{{ summary.template.name|default:"Summary" }}</p>
-                            <p class="text-xs text-stone-500">
-                                {{ summary.created_at|date:"d.m.Y H:i" }}
-                                {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
-                            </p>
-                        </div>
-                        <div class="flex gap-2 items-center">
-                            <div class="relative inline-block" x-data="{ open: false }">
-                                <button @click="open = !open"
-                                        class="text-xs text-green-600 hover:text-green-800" title="Export summary">
-                                    Export
-                                    <svg class="inline w-2.5 h-2.5 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </button>
-                                <div x-show="open"
-                                     @click.away="open = false"
-                                     x-transition
-                                     class="absolute right-0 mt-1 w-28 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
-                                    <div class="py-1">
-                                        <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}"
-                                           class="block px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
-                                        <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}"
-                                           class="block px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
-                                        <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}"
-                                           class="block px-3 py-1 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
-                                    </div>
-                                </div>
-                            </div>
-                            <button data-delete-summary="{{ summary.id }}"
-                                    class="text-xs text-red-600 hover:text-red-800">
-                                Delete
-                            </button>
-                        </div>
-                    </div>
-                    <details class="mt-2">
-                        <summary class="cursor-pointer text-xs text-ink-600 hover:text-ink-800">
-                            Show content
-                        </summary>
-                        <div id="summary-{{ summary.id }}" class="mt-2 text-sm text-stone-600 whitespace-pre-wrap bg-stone-50 rounded p-2">{{ summary.result.text }}</div>
-                    </details>
-                </div>
-                {% endfor %}
-            </div>
-        </details>
-        {% endif %}
-
-        <!-- Hidden generate form -->
-        <div id="generate-summary-form-container" class="hidden mt-6 border-t pt-6">
-            <h4 class="text-sm font-medium text-stone-900 mb-4">Generate New Summary</h4>
             {% include 'core/partials/summary_generate_form.html' %}
         </div>
 
+        <!-- Progress container (hidden, shown during generation) -->
+        <div id="summary-progress-container" class="hidden mb-6">
+            <div class="bg-stone-100 rounded-lg p-4">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-medium text-stone-700">Generating summary...</span>
+                    <span id="progress-stats" class="text-xs text-stone-500"></span>
+                </div>
+                <div class="w-full bg-stone-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                </div>
+                <span id="cpu-model-warning" class="hidden mt-2 inline-block text-xs text-yellow-700 font-medium">
+                    &#9888; CPU model &mdash; long texts take several minutes
+                </span>
+            </div>
+        </div>
+
+        {% if summaries %}
+        <div x-data="{ activeTab: 0 }">
+            {% if summaries|length > 1 %}
+            <!-- Sub-tab bar -->
+            <div class="border-b border-stone-200 mb-4">
+                <nav class="-mb-px flex space-x-4 overflow-x-auto" aria-label="Summary tabs">
+                    {% for summary in summaries %}
+                    <button @click="activeTab = {{ forloop.counter0 }}"
+                            :class="activeTab === {{ forloop.counter0 }} ? 'border-ink-500 text-ink-700' : 'border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300'"
+                            class="whitespace-nowrap border-b-2 py-2 px-3 text-sm font-medium transition-colors">
+                        {{ summary.template.name|default:"Summary"|truncatechars:20 }}
+                        ({{ summary.created_at|date:"j.n." }})
+                    </button>
+                    {% endfor %}
+                </nav>
+            </div>
+            {% endif %}
+
+            <!-- Tab content panels -->
+            {% for summary in summaries %}
+            <div x-show="activeTab === {{ forloop.counter0 }}" x-cloak>
+                <!-- Metadata row -->
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h4 class="text-sm font-medium text-stone-900">
+                            {{ summary.template.name|default:"Summary" }}
+                        </h4>
+                        <p class="text-xs text-stone-500">
+                            {{ summary.created_at|date:"d.m.Y H:i" }}
+                            {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
+                            {% if summary.tokens_used %} &bull; {{ summary.tokens_used }} tokens{% endif %}
+                            {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button data-copy-summary="{{ summary.id }}"
+                                class="text-sm text-stone-600 hover:text-stone-900" title="Copy to clipboard">Copy</button>
+                        <!-- Export dropdown (Alpine.js) -->
+                        <div class="relative inline-block" x-data="{ open: false }">
+                            <button @click="open = !open"
+                                    class="text-sm text-green-600 hover:text-green-800" title="Export">
+                                Export
+                                <svg class="inline w-3 h-3 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+                            <div x-show="open" x-cloak @click.away="open = false" x-transition
+                                 class="absolute right-0 mt-1 w-32 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
+                                <div class="py-1">
+                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}"
+                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
+                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}"
+                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
+                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}"
+                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
+                                </div>
+                            </div>
+                        </div>
+                        <button data-delete-summary="{{ summary.id }}"
+                                class="text-sm text-red-600 hover:text-red-800" title="Delete">Delete</button>
+                    </div>
+                </div>
+                <!-- Summary text -->
+                <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
+                    <div id="summary-{{ summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ summary.result.text }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
         {% else %}
-        <!-- Empty state - No summary yet -->
+        <!-- Empty state -->
         <div id="summary-empty-state" class="text-center py-8">
             <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
             </svg>
             <h3 class="mt-4 text-sm font-semibold text-stone-900">No summary yet</h3>
-            <p class="mt-2 text-sm text-stone-500">Generate an AI summary of this transcription.</p>
-
-            <div class="mt-6 max-w-md mx-auto">
-                {% include 'core/partials/summary_generate_form.html' %}
-            </div>
+            <p class="mt-2 text-sm text-stone-500">Select a template above and generate an AI summary.</p>
         </div>
         {% endif %}
     </div>
@@ -679,6 +675,14 @@ document.querySelectorAll('.tab-button[data-tab]').forEach(btn => {
     });
 });
 
+// Restore tab from URL hash (e.g. #summary after generation completes)
+if (window.location.hash) {
+    const tab = window.location.hash.substring(1);
+    if (document.getElementById('tab-' + tab)) {
+        switchTab(tab);
+    }
+}
+
 // =============================================================================
 // Cancel button confirmation
 // =============================================================================
@@ -757,105 +761,128 @@ if (copyBtn) {
 // =============================================================================
 // Media player and segments
 // =============================================================================
-const player = document.getElementById('media-player');
+const videoPlayer = document.getElementById('media-player');
+const waveformContainer = document.getElementById('waveform');
+let wavesurfer = null;
 let currentSegment = null;
 
-function seekToTime(seconds) {
-    if (player) {
-        player.currentTime = seconds;
-        player.play();
-    }
+// Format seconds to M:SS
+function formatTime(seconds) {
+    if (isNaN(seconds) || seconds < 0) return '0:00';
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
 }
 
-// Segment click event listeners are handled in the speaker rename section below
-const segmentsContainer = document.getElementById('segments-container');
+// Initialize WaveSurfer for audio files
+if (waveformContainer) {
+    const audioUrl = '{% if transcription.media_file %}{% url "core:file_stream" transcription.media_file.pk %}{% endif %}';
 
-// Player timeupdate for segment highlighting
-if (player) {
-    const segments = document.querySelectorAll('.segment');
-
-    player.addEventListener('timeupdate', function() {
-        const currentTime = player.currentTime;
-
-        segments.forEach(segment => {
-            const start = parseFloat(segment.dataset.start);
-            const end = parseFloat(segment.dataset.end);
-
-            if (currentTime >= start && currentTime < end) {
-                if (currentSegment !== segment) {
-                    // Remove highlight from previous segment
-                    if (currentSegment) {
-                        currentSegment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
-                    }
-                    // Add highlight to current segment
-                    segment.classList.add('bg-ink-100', 'border-l-4', 'border-ink-500');
-                    currentSegment = segment;
-
-                    // Scroll segment into view
-                    segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-            } else {
-                segment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
-            }
-        });
-    });
-}
-
-// =============================================================================
-// Summary generation (provider selection + generate button)
-// =============================================================================
-const providerRadios = document.querySelectorAll('input[name="summary_provider"]');
-if (providerRadios.length > 0) {
-    providerRadios.forEach(radio => {
-        radio.addEventListener('change', function() {
-            const localModels = document.getElementById('local-models');
-            const cloudModels = document.getElementById('cloud-models');
-            const select = document.getElementById('summary-model');
-
-            // Update checkmarks
-            document.querySelectorAll('.provider-check').forEach(check => check.classList.add('hidden'));
-            this.closest('label').querySelector('.provider-check').classList.remove('hidden');
-
-            // Update border
-            document.querySelectorAll('input[name="summary_provider"]').forEach(r => {
-                r.closest('label').classList.remove('border-ink-500', 'ring-2', 'ring-ink-500');
-            });
-            this.closest('label').classList.add('border-ink-500', 'ring-2', 'ring-ink-500');
-
-            // Show/hide model options
-            if (this.value === 'local') {
-                localModels.classList.remove('hidden');
-                cloudModels.classList.add('hidden');
-                select.value = 'llama3.2';
-            } else {
-                localModels.classList.add('hidden');
-                cloudModels.classList.remove('hidden');
-                select.value = 'gpt-4o-mini';
-            }
-        });
+    wavesurfer = WaveSurfer.create({
+        container: '#waveform',
+        waveColor: '#b3c5d7',
+        progressColor: '#385573',
+        cursorColor: '#4a6e91',
+        height: 80,
+        normalize: true,
+        barWidth: 2,
+        barGap: 1,
+        barRadius: 2,
+        url: audioUrl,
     });
 
-    // Initialize provider selection UI
-    const checkedProvider = document.querySelector('input[name="summary_provider"]:checked');
-    if (checkedProvider) {
-        checkedProvider.dispatchEvent(new Event('change'));
-    }
-}
+    const loadingEl = document.getElementById('waveform-loading');
+    const controlsEl = document.getElementById('waveform-controls');
+    const playBtn = document.getElementById('waveform-play');
+    const iconPlay = document.getElementById('icon-play');
+    const iconPause = document.getElementById('icon-pause');
+    const timeDisplay = document.getElementById('waveform-time');
+    const volumeSlider = document.getElementById('waveform-volume');
 
-// Generate summary button
-const generateSummaryBtn = document.getElementById('generate-summary-btn');
-if (generateSummaryBtn) {
-    generateSummaryBtn.addEventListener('click', function() {
-        const providerInput = document.querySelector('input[name="summary_provider"]:checked');
-        const modelSelect = document.getElementById('summary-model');
+    // Hide loading, show controls when ready
+    wavesurfer.on('ready', function() {
+        loadingEl.classList.add('hidden');
+        controlsEl.classList.remove('hidden');
+        timeDisplay.textContent = '0:00 / ' + formatTime(wavesurfer.getDuration());
+    });
 
-        if (providerInput && modelSelect) {
-            const provider = providerInput.value;
-            const model = modelSelect.value;
-            window.showToast('info', 'Summary generation coming soon! Provider: ' + provider + ', Model: ' + model);
+    // Update time display and segment highlighting
+    wavesurfer.on('timeupdate', function(currentTime) {
+        timeDisplay.textContent = formatTime(currentTime) + ' / ' + formatTime(wavesurfer.getDuration());
+        highlightSegment(currentTime);
+    });
+
+    // Play/pause button icons
+    wavesurfer.on('play', function() {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+    });
+    wavesurfer.on('pause', function() {
+        iconPause.classList.add('hidden');
+        iconPlay.classList.remove('hidden');
+    });
+
+    // Play/pause button click
+    playBtn.addEventListener('click', function() {
+        wavesurfer.playPause();
+    });
+
+    // Volume slider
+    volumeSlider.addEventListener('input', function() {
+        wavesurfer.setVolume(parseFloat(this.value));
+    });
+
+    // Keyboard: space to play/pause when not in input
+    document.addEventListener('keydown', function(e) {
+        if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
+            e.preventDefault();
+            wavesurfer.playPause();
         }
     });
 }
+
+// Seek function — works for both WaveSurfer (audio) and native player (video)
+function seekToTime(seconds) {
+    if (wavesurfer) {
+        wavesurfer.setTime(seconds);
+        wavesurfer.play();
+    } else if (videoPlayer) {
+        videoPlayer.currentTime = seconds;
+        videoPlayer.play();
+    }
+}
+
+// Segment highlighting
+function highlightSegment(currentTime) {
+    const segments = document.querySelectorAll('.segment');
+
+    segments.forEach(function(segment) {
+        const start = parseFloat(segment.dataset.start);
+        const end = parseFloat(segment.dataset.end);
+
+        if (currentTime >= start && currentTime < end) {
+            if (currentSegment !== segment) {
+                if (currentSegment) {
+                    currentSegment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
+                }
+                segment.classList.add('bg-ink-100', 'border-l-4', 'border-ink-500');
+                currentSegment = segment;
+                segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        } else {
+            segment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
+        }
+    });
+}
+
+// Video player: keep native timeupdate for segment highlighting
+if (videoPlayer) {
+    videoPlayer.addEventListener('timeupdate', function() {
+        highlightSegment(videoPlayer.currentTime);
+    });
+}
+
+const segmentsContainer = document.getElementById('segments-container');
 
 // =============================================================================
 // Speaker rename functionality
@@ -929,7 +956,7 @@ function showSpeakerEditModal(oldName, segmentIndex, isFromList) {
                 <div class="mb-4">
                     <label class="block text-sm font-medium text-stone-700 mb-1">Speaker name</label>
                     <input type="text" id="new-speaker-name" value="${displayName}"
-                           class="block w-full rounded-md border-stone-300 shadow-sm focus:border-ink-500 focus:ring-ink-500 sm:text-sm px-3 py-2"
+                           class="block w-full h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6"
                            placeholder="e.g., Michael, Host, Guest 1">
                 </div>
                 ${showScopeOptions ? `
@@ -1063,14 +1090,6 @@ if (segmentsContainer) {
 // =============================================================================
 // Summary generation
 // =============================================================================
-function showGenerateForm() {
-    const container = document.getElementById('generate-summary-form-container');
-    if (container) {
-        container.classList.remove('hidden');
-        container.scrollIntoView({ behavior: 'smooth' });
-    }
-}
-
 function copySummary(summaryId) {
     const el = document.getElementById('summary-' + summaryId);
     if (!el) return;
@@ -1108,7 +1127,7 @@ if (summaryForm) {
 
         // Disable button and show loading
         btn.disabled = true;
-        btn.innerHTML = '<svg class="animate-spin h-5 w-5 mr-2" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...';
+        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...';
 
         // Call API
         fetch('{% url "core:generate_summary" pk=transcription.id %}', {
@@ -1141,31 +1160,63 @@ if (summaryForm) {
     });
 }
 
-// Poll for summary completion with timeout
+// Poll for summary completion with progress bar
 function pollSummaryStatus() {
-    const maxPolls = 90; // 90 * 2s = 3 minutes timeout
+    const maxPolls = 900; // 900 * 2s = 30 minutes timeout (CPU model for long texts needs time)
     let pollCount = 0;
+    const progressContainer = document.getElementById('summary-progress-container');
+    const progressBar = document.getElementById('progress-bar');
+    const progressStats = document.getElementById('progress-stats');
+
+    // Show progress container
+    progressContainer.classList.remove('hidden');
 
     const interval = setInterval(() => {
         pollCount++;
 
-        // Timeout after 3 minutes
+        // Timeout after 30 minutes
         if (pollCount > maxPolls) {
             clearInterval(interval);
+            progressContainer.classList.add('hidden');
             resetGenerateButton();
-            window.showToast('warning', 'Summary generation timed out. The task may still be running — check back later or try again.');
+            window.showToast('warning', 'Summary generation timed out. Check back later.');
             return;
         }
 
         fetch('{% url "core:get_summaries" pk=transcription.id %}')
             .then(response => response.json())
             .then(data => {
+                // Update progress bar if progress data exists
+                if (data.progress) {
+                    const p = data.progress;
+                    const pct = Math.min(95, Math.round((p.tokens_generated / p.estimated_total) * 100));
+                    progressBar.style.width = pct + '%';
+                    progressStats.textContent = p.tokens_generated + ' / ~' + p.estimated_total + ' tokens (' + Math.round(p.elapsed_seconds) + 's)';
+                }
+
                 const latestSummary = data.summaries[0];
+
+                // Show CPU model warning if using large (CPU) model
+                if (latestSummary && latestSummary.is_large_model) {
+                    const cpuWarn = document.getElementById('cpu-model-warning');
+                    if (cpuWarn) cpuWarn.classList.remove('hidden');
+                }
+
                 if (latestSummary && latestSummary.status === 'completed') {
                     clearInterval(interval);
-                    location.reload(); // Reload to show summary
+                    // Show 100% completion
+                    progressBar.style.width = '100%';
+                    progressBar.classList.remove('bg-ink-600');
+                    progressBar.classList.add('bg-green-500');
+                    progressStats.textContent = 'Done!';
+                    // Reload after brief delay to show completion, switch to summary tab
+                    setTimeout(function() {
+                        window.location.hash = 'summary';
+                        location.reload();
+                    }, 1000);
                 } else if (latestSummary && latestSummary.status === 'failed') {
                     clearInterval(interval);
+                    progressContainer.classList.add('hidden');
                     const errorMsg = latestSummary.error || 'Unknown error';
                     window.showToast('error', 'Summary generation failed: ' + errorMsg);
                     resetGenerateButton();
@@ -1191,28 +1242,29 @@ function resetGenerateButton() {
     const btn = document.getElementById('generate-summary-btn');
     if (btn) {
         btn.disabled = false;
-        btn.innerHTML = '<svg class="w-5 h-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate Summary';
+        btn.innerHTML = '<svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate';
+    }
+    const progressContainer = document.getElementById('summary-progress-container');
+    if (progressContainer) {
+        progressContainer.classList.add('hidden');
     }
 }
 
-// Provider selection UI
-document.querySelectorAll('.summary-provider-option input[type="radio"]').forEach(radio => {
-    radio.addEventListener('change', function() {
-        // Update border styling
-        document.querySelectorAll('.summary-provider-option').forEach(label => {
-            label.classList.remove('border-ink-500', 'ring-2', 'ring-ink-500');
-        });
-        if (this.checked) {
-            this.closest('.summary-provider-option').classList.add('border-ink-500', 'ring-2', 'ring-ink-500');
-        }
-    });
-});
-
-// Initialize provider selection UI
-const checkedProvider = document.querySelector('.summary-provider-option input[type="radio"]:checked');
-if (checkedProvider) {
-    checkedProvider.dispatchEvent(new Event('change'));
-}
+// Auto-resume polling if a summary is currently being generated (e.g. after F5)
+{% if processing_summary %}
+(function() {
+    const btn = document.getElementById('generate-summary-btn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...';
+    }
+    {% if processing_summary.result.is_large_model %}
+    const cpuWarn = document.getElementById('cpu-model-warning');
+    if (cpuWarn) cpuWarn.classList.remove('hidden');
+    {% endif %}
+    pollSummaryStatus();
+})();
+{% endif %}
 
 // =============================================================================
 // Summary action buttons (CSP-compliant delegation)
@@ -1227,12 +1279,6 @@ document.addEventListener('click', function(e) {
     const deleteBtn = e.target.closest('[data-delete-summary]');
     if (deleteBtn) {
         deleteSummary(deleteBtn.dataset.deleteSummary);
-        return;
-    }
-
-    const showFormBtn = e.target.closest('[data-action="show-generate-form"]');
-    if (showFormBtn) {
-        showGenerateForm();
         return;
     }
 });

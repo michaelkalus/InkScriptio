@@ -4,6 +4,7 @@
 {% block title %}Files - Inkscriptio{% endblock %}
 
 {% block content %}
+<div x-data="{ showUpload: false }">
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
@@ -11,11 +12,101 @@
         </h2>
     </div>
     <div class="mt-4 flex md:ml-4 md:mt-0">
-        <a href="{% url 'core:upload' %}"
-           class="ml-3 inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            + Upload File
-        </a>
+        <button @click="showUpload = !showUpload"
+                class="ml-3 inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500"
+                :class="showUpload && 'ring-2 ring-ink-300'">
+            <svg class="h-4 w-4 mr-1.5 -ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span x-text="showUpload ? 'Close' : 'Upload File'">Upload File</span>
+        </button>
     </div>
+</div>
+
+<!-- Upload Zone (toggled) -->
+<div x-data="fileUpload()" x-show="showUpload" x-cloak class="mb-6">
+    <div class="bg-white shadow sm:rounded-lg overflow-hidden">
+        <form id="file-upload-form"
+              method="POST"
+              action="{% url 'core:file_upload' %}"
+              hx-post="{% url 'core:file_upload' %}"
+              hx-encoding="multipart/form-data"
+              hx-target="#file-upload-error"
+              hx-swap="innerHTML"
+              class="px-4 py-5 sm:p-6">
+            {% csrf_token %}
+
+            <!-- Error container -->
+            <div id="file-upload-error" class="mb-4"></div>
+
+            <!-- Tabs: File / URL -->
+            <div class="border-b border-stone-200 mb-4">
+                <nav class="-mb-px flex space-x-8">
+                    <button type="button" @click="tab = 'file'"
+                            :class="tab === 'file' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'"
+                            class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
+                        Upload File
+                    </button>
+                    <button type="button" @click="tab = 'url'"
+                            :class="tab === 'url' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'"
+                            class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
+                        Download from URL
+                    </button>
+                </nav>
+            </div>
+
+            <!-- File input with drag & drop -->
+            <div x-show="tab === 'file'" class="mb-4">
+                <div class="flex items-center justify-center w-full"
+                     @dragover.prevent="dragging = true"
+                     @dragleave.prevent="dragging = false"
+                     @drop.prevent="dragging = false; handleDrop($event)">
+                    <label :class="dragging ? 'border-ink-500 bg-ink-50' : 'border-stone-300 bg-stone-50 hover:bg-stone-100'"
+                           class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer transition-colors">
+                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                            <svg class="w-8 h-8 mb-2 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            <p class="text-sm text-stone-500">
+                                <span class="font-semibold" x-text="fileName || 'Drop file here or click to browse'"></span>
+                            </p>
+                            <p class="text-xs text-stone-400 mt-1">MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</p>
+                        </div>
+                        <input type="file" name="file" class="hidden" accept="audio/*,video/*"
+                               @change="fileName = $event.target.files[0]?.name || ''">
+                    </label>
+                </div>
+            </div>
+
+            <!-- URL input -->
+            <div x-show="tab === 'url'" x-cloak class="mb-4">
+                <label class="block text-sm font-medium text-stone-700 mb-1">File URL</label>
+                <input type="url" name="url" placeholder="https://example.com/audio.mp3"
+                       class="block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                <p class="mt-1 text-xs text-stone-400">SharePoint/OneDrive links are supported.</p>
+            </div>
+
+            <!-- Progress bar -->
+            <div x-show="uploading" x-cloak class="mb-4">
+                <div class="flex justify-between mb-1">
+                    <span class="text-sm font-medium text-ink-700" x-text="tab === 'url' ? 'Downloading...' : 'Uploading...'"></span>
+                    <span class="text-sm font-medium text-ink-700" x-text="progress + '%'"></span>
+                </div>
+                <div class="w-full bg-stone-200 rounded-full h-2">
+                    <div class="bg-ink-600 h-2 rounded-full transition-all duration-300" :style="'width: ' + progress + '%'"></div>
+                </div>
+            </div>
+
+            <div class="flex justify-end">
+                <button type="submit" :disabled="uploading"
+                        :class="uploading ? 'opacity-50 cursor-not-allowed' : ''"
+                        class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+                    <span x-text="uploading ? 'Processing...' : 'Upload'">Upload</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 </div>
 
 <!-- Filters -->
@@ -31,7 +122,7 @@
                            id="search"
                            value="{{ search_query|default:'' }}"
                            placeholder="Search by filename..."
-                           class="block w-full rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                           class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                 </div>
             </div>
 
@@ -41,7 +132,7 @@
                 <div class="mt-2">
                     <select name="status"
                             id="status"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="">All files</option>
                         <option value="no_transcription" {% if status_filter == 'no_transcription' %}selected{% endif %}>No transcription</option>
                         <option value="with_transcription" {% if status_filter == 'with_transcription' %}selected{% endif %}>With transcription</option>
@@ -56,7 +147,7 @@
                 <div class="mt-2">
                     <select name="type"
                             id="type"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="">All types</option>
                         <option value="audio" {% if type_filter == 'audio' %}selected{% endif %}>Audio</option>
                         <option value="video" {% if type_filter == 'video' %}selected{% endif %}>Video</option>
@@ -70,7 +161,7 @@
                 <div class="mt-2">
                     <select name="sort"
                             id="sort"
-                            class="block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="-created_at" {% if current_sort == '-created_at' %}selected{% endif %}>Newest first</option>
                         <option value="created_at" {% if current_sort == 'created_at' %}selected{% endif %}>Oldest first</option>
                         <option value="-file_size" {% if current_sort == '-file_size' %}selected{% endif %}>Largest first</option>
@@ -169,11 +260,11 @@
     </div>
     {% else %}
     <h3 class="mt-2 text-sm font-semibold text-stone-900">No files uploaded yet</h3>
-    <p class="mt-1 text-sm text-stone-500">Get started by uploading an audio or video file.</p>
+    <p class="mt-1 text-sm text-stone-500">Upload a file above, or go to <a href="{% url 'core:upload' %}" class="text-ink-600 hover:text-ink-800 font-medium">New Transcription</a> to transcribe immediately.</p>
     <div class="mt-6">
         <a href="{% url 'core:upload' %}"
            class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            + Upload File
+            + New Transcription
         </a>
     </div>
     {% endif %}
@@ -182,5 +273,40 @@
 
 <!-- Create Transcription Modal -->
 {% include 'core/partials/create_transcription_modal.html' %}
+
+<!-- Extract Audio Modal -->
+{% include 'core/partials/extract_audio_modal.html' %}
+
+<script nonce="{{ request.csp_nonce }}">
+function fileUpload() {
+    return {
+        tab: 'file',
+        fileName: '',
+        dragging: false,
+        uploading: false,
+        progress: 0,
+        handleDrop(event) {
+            const files = event.dataTransfer.files;
+            if (files.length > 0) {
+                const input = this.$el.querySelector('input[type="file"]');
+                input.files = files;
+                this.fileName = files[0].name;
+            }
+        }
+    };
+}
+
+// Track upload progress for file upload form
+document.body.addEventListener('htmx:xhr:progress', function(evt) {
+    if (evt.detail.elt && evt.detail.elt.id === 'file-upload-form') {
+        const percent = Math.round((evt.detail.loaded / evt.detail.total) * 100);
+        const formEl = document.getElementById('file-upload-form');
+        if (formEl && formEl._x_dataStack) {
+            formEl._x_dataStack[0].uploading = true;
+            formEl._x_dataStack[0].progress = percent;
+        }
+    }
+});
+</script>
 
 {% endblock %}

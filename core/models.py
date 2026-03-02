@@ -17,12 +17,40 @@ class MediaFile(models.Model):
     file_size = models.PositiveIntegerField(help_text='Size in bytes')
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    extraction_task_id = models.CharField(
+        max_length=255, null=True, blank=True,
+        help_text='Celery task ID for audio extraction in progress'
+    )
+    extracted_from = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='extracted_files',
+        help_text='Source video file this audio was extracted from'
+    )
+
+    class Source(models.TextChoices):
+        UPLOAD = 'upload', 'File Upload'
+        URL = 'url', 'URL Download'
+        RECORDING = 'recording', 'Live Recording'
+
+    source = models.CharField(
+        max_length=20,
+        choices=Source.choices,
+        default=Source.UPLOAD,
+        help_text='How the file was created'
+    )
 
     class Meta:
         ordering = ['-created_at']
 
     def __str__(self):
         return self.original_filename
+
+    @property
+    def has_pending_extraction_download(self):
+        """Check if a temporary extracted audio file is available for download."""
+        from django.conf import settings
+        path = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions', f'{self.pk}.mp3')
+        return os.path.isfile(path)
 
 
 class Transcription(models.Model):
@@ -43,13 +71,15 @@ class Transcription(models.Model):
         MEDIUM = 'medium', 'Whisper Medium (Local)'
         LARGE = 'large-v3', 'Whisper Large v3 (Local)'
         TURBO = 'turbo', 'Whisper Large v3 Turbo (Local - Recommended)'
-        WHISPERX = 'whisperx-large-v3', 'WhisperX Large v3 (Local + Alignment)'
-        QWEN3_ASR = 'qwen3-asr-1.7b', 'Qwen3-ASR 1.7B (Local + Diarization)'
+        WHISPERX = 'whisperx-large-v3', 'WhisperX Large v3 (Local)'
+        QWEN3_ASR = 'qwen3-asr-1.7b', 'Qwen3-ASR 1.7B (Local)'
         PARAKEET = 'nvidia-parakeet', 'NVIDIA Parakeet (Local - Coming Soon)'
         
         # Cloud Models
         OPENAI = 'openai-whisper', 'OpenAI Whisper v3 (Cloud)'
         GOOGLE = 'google-stt', 'Google Cloud Speech-to-Text (Cloud)'
+        ELEVENLABS = 'elevenlabs-stt', 'ElevenLabs Scribe v2 (Cloud)'
+        DEEPGRAM = 'deepgram-nova3', 'Deepgram Nova-3 (Cloud)'
 
     class Language(models.TextChoices):
         CZECH = 'cs', 'Czech'
@@ -117,6 +147,22 @@ class Transcription(models.Model):
     notify_on_completion = models.BooleanField(
         default=False,
         help_text='Send email notification when transcription completes or fails'
+    )
+
+    # Live transcription fields
+    is_live = models.BooleanField(
+        default=False,
+        help_text='Whether this transcription was created from live recording'
+    )
+    live_segments = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Streaming preview segments from live transcription session'
+    )
+    live_session_id = models.UUIDField(
+        null=True,
+        blank=True,
+        help_text='ID of the LiveSession that created this transcription'
     )
 
     # Snapshot of media file metadata (preserved when file is deleted)
@@ -263,6 +309,8 @@ class Transcription(models.Model):
             self.WhisperModel.PARAKEET: 0.05,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
+            self.WhisperModel.ELEVENLABS: 0.1,
+            self.WhisperModel.DEEPGRAM: 0.1,
         }
         
         factor = rtf_map.get(self.whisper_model, 1.0)
@@ -558,7 +606,7 @@ class SiteSettings(models.Model):
     enabled_cloud_models = models.JSONField(
         default=list,
         blank=True,
-        help_text='Cloud models available to users, e.g. ["google-stt"]'
+        help_text='Cloud models available to users, e.g. ["google-stt", "elevenlabs-stt"]'
     )
 
     # Ollama configuration
@@ -583,10 +631,59 @@ class SiteSettings(models.Model):
         help_text='Enabled AI providers for summarization, e.g. ["ollama", "openai"]'
     )
 
+    # Security
+    secure_mode_global = models.BooleanField(
+        default=False,
+        help_text='Force secure mode for all users — disables cloud processing site-wide'
+    )
+
     # Email notifications
     email_notifications_enabled = models.BooleanField(
         default=False,
         help_text='Global kill-switch for email notifications'
+    )
+
+    # SSO / Azure AD
+    sso_enabled = models.BooleanField(
+        default=False,
+        help_text='Show "Sign in with Microsoft" button on the login page'
+    )
+    sso_provider_name = models.CharField(
+        max_length=50,
+        default='Microsoft',
+        help_text='Label on the SSO button: "Sign in with {name}"'
+    )
+    sso_allowed_group_ids = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Azure AD group Object IDs allowed to log in. Empty list = allow all users from the tenant (dev/testing mode). '
+                  'Example: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]'
+    )
+    sso_auto_create_users = models.BooleanField(
+        default=True,
+        help_text='Automatically create Django user on first SSO login (if user passes group check)'
+    )
+
+    # Live transcription
+    live_streaming_enabled = models.BooleanField(
+        default=True,
+        help_text='Enable live transcription feature'
+    )
+    max_concurrent_live_sessions = models.PositiveIntegerField(
+        default=3,
+        help_text='Maximum number of simultaneous live sessions across all users'
+    )
+    enabled_live_local_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Local models available for live streaming. Empty list = all enabled local models. '
+                  'Example: ["turbo", "large-v3"]. Turbo recommended for best real-time performance.'
+    )
+    enabled_live_cloud_models = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Cloud models available for live streaming. Only deepgram-nova3 supports real-time streaming. '
+                  'Other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only and cannot stream.'
     )
 
     class Meta:
@@ -630,7 +727,7 @@ class SiteSettings(models.Model):
             # Return all local models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k not in ['openai-whisper', 'google-stt']
+                if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
@@ -641,10 +738,40 @@ class SiteSettings(models.Model):
             # Return all cloud models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k in ['openai-whisper', 'google-stt']
+                if k in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
+
+    # Models that actually support real-time streaming
+    LIVE_CAPABLE_CLOUD_MODELS = {'deepgram-nova3'}
+
+    def get_live_local_model_choices(self):
+        """Return local models available for live streaming."""
+        if not self.enabled_live_local_models:
+            # Default: all enabled local models
+            return self.get_local_model_choices()
+        all_choices = dict(Transcription.WhisperModel.choices)
+        return [(k, all_choices[k]) for k in self.enabled_live_local_models if k in all_choices]
+
+    def get_live_cloud_model_choices(self):
+        """Return cloud models available for live streaming.
+
+        Only models that actually support real-time streaming are returned.
+        Other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only.
+        """
+        if not self.enabled_live_cloud_models:
+            # Default: only models that actually support streaming
+            return [
+                (k, v) for k, v in self.get_cloud_model_choices()
+                if k in self.LIVE_CAPABLE_CLOUD_MODELS
+            ]
+        all_choices = dict(Transcription.WhisperModel.choices)
+        # Still enforce: only return models that are actually live-capable
+        return [
+            (k, all_choices[k]) for k in self.enabled_live_cloud_models
+            if k in all_choices and k in self.LIVE_CAPABLE_CLOUD_MODELS
+        ]
 
     def get_enabled_summary_providers(self):
         """Vrátí povolené providery nebo výchozí."""
@@ -735,8 +862,9 @@ class UserProfile(models.Model):
 
     @property
     def is_secure_mode(self):
-        """True if admin enforced OR user enabled."""
-        return self.secure_mode_enforced or self.secure_mode_user
+        """True if global (except superusers), admin enforced, OR user enabled."""
+        global_secure = SiteSettings.get().secure_mode_global and not self.user.is_superuser
+        return global_secure or self.secure_mode_enforced or self.secure_mode_user
 
     @property
     def effective_default_model(self):
@@ -851,6 +979,43 @@ class SummaryLog(models.Model):
         return f"{self.username} - {self.llm_provider}/{self.model_name} - {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
 
 
+class LiveSession(models.Model):
+    """Tracks active and completed live recording sessions."""
+
+    class Status(models.TextChoices):
+        ACTIVE = 'active', 'Active'
+        STOPPED = 'stopped', 'Stopped'
+        UPLOADING = 'uploading', 'Uploading'
+        PROCESSING = 'processing', 'Processing'
+        COMPLETED = 'completed', 'Completed'
+        FAILED = 'failed', 'Failed'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='live_sessions')
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    strategy = models.CharField(max_length=20, choices=Transcription.Strategy.choices)
+    model_name = models.CharField(max_length=50)
+    language = models.CharField(max_length=10, choices=Transcription.Language.choices, default='cs')
+    transcription = models.OneToOneField(
+        Transcription, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='live_session'
+    )
+    streaming_segments = models.JSONField(default=list, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    audio_duration_seconds = models.FloatField(null=True, blank=True)
+    total_chunks_received = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['-started_at']
+        verbose_name = 'Live Session'
+        verbose_name_plural = 'Live Sessions'
+
+    def __str__(self):
+        return f"LiveSession {self.id} ({self.status})"
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -891,3 +1056,6 @@ auditlog.register(
         'id',  # Internal
     ]
 )
+
+# LiveSession: track all changes
+auditlog.register(LiveSession)

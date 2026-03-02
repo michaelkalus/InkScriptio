@@ -1,4 +1,5 @@
 import logging
+import os
 
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -11,7 +12,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession
 
 
 @admin.register(MediaFile)
@@ -72,6 +73,14 @@ class SummaryLogAdmin(UnfoldModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(LiveSession)
+class LiveSessionAdmin(UnfoldModelAdmin):
+    list_display = ('id', 'owner', 'status', 'model_name', 'language', 'started_at', 'audio_duration_seconds')
+    list_filter = ('status', 'strategy', 'model_name')
+    readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
+    search_fields = ('owner__username',)
 
 
 @admin.register(AIToolResult)
@@ -151,6 +160,15 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             ),
             'description': 'These values are used when a user has not set their own preference.'
         }),
+        ('Enabled Models', {
+            'fields': (
+                'enabled_local_models',
+                'enabled_cloud_models',
+            ),
+            'description': 'Models available in the upload form dropdown. '
+                           'Empty list = all models shown. '
+                           'Example: ["whisperx-large-v3", "qwen3-asr-1.7b"] for local, ["google-stt"] for cloud.'
+        }),
         ('Organization-wide Limits', {
             'fields': (
                 'max_retention_files_days',
@@ -174,11 +192,60 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'Default model runs on GPU (fast, limited context). '
                            'Large model is CPU fallback for long transcriptions.'
         }),
+        ('Security', {
+            'fields': ('secure_mode_global',),
+            'description': 'Force secure mode for all users — disables cloud processing site-wide'
+        }),
+        ('Live Transcription', {
+            'fields': (
+                'live_streaming_enabled',
+                'max_concurrent_live_sessions',
+                'enabled_live_local_models',
+                'enabled_live_cloud_models',
+            ),
+            'description': 'Live recording and real-time transcription settings. '
+                           'For cloud, only Deepgram Nova-3 supports real-time streaming — '
+                           'other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only. '
+                           'For local, Turbo is recommended for best real-time performance.'
+        }),
         ('Email Notifications', {
             'fields': ('email_notifications_enabled',),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
         }),
+        ('SSO / Azure AD', {
+            'fields': (
+                'sso_enabled',
+                'sso_provider_name',
+                'sso_auto_create_users',
+                'sso_allowed_group_ids',
+            ),
+            'description': 'Single Sign-On via Azure AD (OpenID Connect). '
+                           'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
+                           'and AZURE_SSO_TENANT_ID to be set in .env'
+        }),
     )
+
+    def save_model(self, request, obj, form, change):
+        """Validate SSO configuration on save."""
+        super().save_model(request, obj, form, change)
+
+        if obj.sso_enabled:
+            from django.conf import settings as django_settings
+            missing = []
+            if not getattr(django_settings, 'OIDC_RP_CLIENT_ID', ''):
+                missing.append('AZURE_SSO_CLIENT_ID')
+            if not getattr(django_settings, 'OIDC_RP_CLIENT_SECRET', ''):
+                missing.append('AZURE_SSO_CLIENT_SECRET')
+            if not os.getenv('AZURE_SSO_TENANT_ID', ''):
+                missing.append('AZURE_SSO_TENANT_ID')
+
+            if missing:
+                messages.warning(
+                    request,
+                    f'SSO is enabled but the following environment variables are not set: '
+                    f'{", ".join(missing)}. The SSO button will NOT appear on the login page '
+                    f'until these are configured in .env and the app is restarted.'
+                )
 
     def has_add_permission(self, request):
         """Only allow one instance."""
@@ -218,8 +285,11 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'ollama': diagnostics.test_ollama,
             'openai': diagnostics.test_openai,
             'google_cloud': diagnostics.test_google_cloud,
+            'elevenlabs': diagnostics.test_elevenlabs,
+            'deepgram': diagnostics.test_deepgram,
             'redis_celery': diagnostics.test_redis_celery,
             'whisper_models': diagnostics.test_whisper_models,
+            'sso': diagnostics.test_sso,
             'celery_monitor': diagnostics.test_celery_monitor,
         }
 
@@ -359,11 +429,13 @@ class UserProfileInline(UnfoldStackedInline):
                 'secure_mode_enforced',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
+                'is_sso_user',
             ),
             'classes': ('collapse',),
             'description': 'Admin-only overrides (user cannot change these)'
         }),
     )
+    readonly_fields = ('is_sso_user',)
 
 
 class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):

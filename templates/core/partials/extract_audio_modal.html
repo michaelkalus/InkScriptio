@@ -1,0 +1,84 @@
+<!-- Extract Audio Modal -->
+<div x-data="{
+    open: false,
+    fileId: '',
+    fileName: '',
+    action: 'download'
+}"
+     x-cloak
+     @open-extract-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName; action = 'download'"
+     @keydown.escape.window="if(open) open = false">
+
+    <!-- Backdrop -->
+    <div x-show="open" x-cloak
+         class="fixed inset-0 bg-stone-500 bg-opacity-75 transition-opacity z-40"
+         @click="open = false"></div>
+
+    <!-- Modal -->
+    <div x-show="open" x-cloak
+         class="fixed inset-0 z-50 overflow-y-auto">
+        <div class="flex min-h-full items-end justify-center p-4 text-center sm:items-center sm:p-0">
+            <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md"
+                 @click.away="open = false">
+
+                <form :action="'/files/' + fileId + '/extract-audio/'" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" :value="action">
+
+                    <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
+                        <h3 class="text-lg font-semibold leading-6 text-stone-900 mb-2 font-display">
+                            Extract Audio
+                        </h3>
+
+                        <p class="text-sm text-stone-500 mb-4">
+                            Extract audio from <span class="font-medium text-stone-900" x-text="fileName"></span>
+                        </p>
+
+                        <div class="space-y-3">
+                            <!-- Download option (default) -->
+                            <label class="relative flex cursor-pointer rounded-lg border p-3 shadow-sm focus:outline-none transition-all"
+                                   :class="action === 'download' ? 'ring-2 ring-ink-600 border-transparent bg-ink-50/50' : 'border-stone-300 bg-white hover:bg-stone-50'">
+                                <input type="radio" name="action_display" value="download" x-model="action" class="sr-only">
+                                <span class="flex flex-1">
+                                    <span class="flex flex-col">
+                                        <span class="text-sm font-medium text-stone-900">Download MP3</span>
+                                        <span class="text-xs text-stone-500 mt-0.5">Extract and download — file available for 1 hour</span>
+                                    </span>
+                                </span>
+                                <svg x-show="action === 'download'" class="h-5 w-5 text-ink-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                                </svg>
+                            </label>
+
+                            <!-- Save option -->
+                            <label class="relative flex cursor-pointer rounded-lg border p-3 shadow-sm focus:outline-none transition-all"
+                                   :class="action === 'save' ? 'ring-2 ring-ink-600 border-transparent bg-ink-50/50' : 'border-stone-300 bg-white hover:bg-stone-50'">
+                                <input type="radio" name="action_display" value="save" x-model="action" class="sr-only">
+                                <span class="flex flex-1">
+                                    <span class="flex flex-col">
+                                        <span class="text-sm font-medium text-stone-900">Save in library</span>
+                                        <span class="text-xs text-stone-500 mt-0.5">Creates a new audio file in your file library</span>
+                                    </span>
+                                </span>
+                                <svg x-show="action === 'save'" class="h-5 w-5 text-ink-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                                </svg>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-stone-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
+                        <button type="submit" @click="open = false"
+                                class="inline-flex w-full justify-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 sm:ml-3 sm:w-auto">
+                            Extract Audio
+                        </button>
+                        <button type="button" @click="open = false"
+                                class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 sm:mt-0 sm:w-auto">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
