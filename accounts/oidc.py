@@ -94,11 +94,15 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         return user
 
     def update_user(self, user, claims):
-        """Update user name from OIDC claims on each login."""
+        """Update user email and name from OIDC claims on each login."""
         changed = []
+        email = claims.get('email', '').strip().lower()
         given_name = claims.get('given_name', '')
         family_name = claims.get('family_name', '')
 
+        if email and user.email != email:
+            user.email = email
+            changed.append('email')
         if given_name and user.first_name != given_name:
             user.first_name = given_name
             changed.append('first_name')
@@ -108,6 +112,7 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
         if changed:
             user.save(update_fields=changed)
+            logger.info(f"SSO: updated {', '.join(changed)} for {user.username}")
 
         return user
 
@@ -134,6 +139,12 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
                     AuditEvent.EventType.SSO_LOGIN_FAILED,
                     request=request,
                     details={'provider': 'azure_ad'},
+                )
+                # Generic message — no details about groups/reasons (security)
+                messages.error(
+                    request,
+                    'SSO sign-in failed. Your account may not have access '
+                    'to this application. Please contact your administrator.',
                 )
 
         return user
