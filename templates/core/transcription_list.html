@@ -61,7 +61,7 @@
                         {% for tag in t.tags.all|slice:":3" %}
                         <span class="inline-flex items-center rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">{{ tag.name }}</span>
                         {% endfor %}
-                        {% with extra=t.tags.count %}
+                        {% with extra=t.tags.all|length %}
                         {% if extra > 3 %}
                         <span class="inline-flex items-center rounded-md bg-stone-50 px-1.5 py-0.5 text-xs text-stone-400">+{{ extra|add:"-3" }}</span>
                         {% endif %}

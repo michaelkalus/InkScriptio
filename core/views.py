@@ -355,7 +355,7 @@ def transcription_list(request):
     # Filter by tag
     tag_filter = request.GET.get('tag')
     if tag_filter:
-        transcriptions = transcriptions.filter(tags__name=tag_filter)
+        transcriptions = transcriptions.filter(tags__name=tag_filter).distinct()
 
     # Search by filename or transcription text
     search = request.GET.get('search')
@@ -1753,6 +1753,7 @@ def record_upload(request):
 
 
 @login_required
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
 @require_POST
 def transcription_add_tag(request, pk):
     """Add a tag to a transcription. Creates the tag if it doesn't exist."""
@@ -1774,6 +1775,7 @@ def transcription_add_tag(request, pk):
 
 
 @login_required
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
 @require_POST
 def transcription_remove_tag(request, pk):
     """Remove a tag from a transcription."""
@@ -1799,6 +1801,7 @@ def transcription_remove_tag(request, pk):
 
 
 @login_required
+@ratelimit(key='user', rate='60/m', method='GET', block=True)
 def tag_autocomplete(request):
     """JSON autocomplete for user's tags."""
     q = request.GET.get('q', '').strip().lower()

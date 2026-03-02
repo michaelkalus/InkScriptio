@@ -4,6 +4,7 @@ import os
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
@@ -90,9 +91,14 @@ class TagAdmin(UnfoldModelAdmin):
     search_fields = ['name', 'owner__username']
     readonly_fields = ['id', 'created_at']
 
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs.annotate(transcription_count_val=Count('transcriptions'))
+
     def transcription_count(self, obj):
-        return obj.transcriptions.count()
+        return obj.transcription_count_val
     transcription_count.short_description = 'Transcriptions'
+    transcription_count.admin_order_field = 'transcription_count_val'
 
 
 @admin.register(AIToolResult)
