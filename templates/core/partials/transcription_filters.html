@@ -1,6 +1,6 @@
 <form method="get" class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-5">
             <!-- Search -->
             <div class="sm:col-span-2">
                 <label for="search" class="block text-sm font-medium leading-6 text-stone-900">Search</label>
@@ -31,6 +31,21 @@
                 </div>
             </div>
 
+            <!-- Tag Filter -->
+            <div>
+                <label for="tag" class="block text-sm font-medium leading-6 text-stone-900">Tag</label>
+                <div class="mt-2">
+                    <select name="tag"
+                            id="tag"
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                        <option value="">All tags</option>
+                        {% for tag_name in user_tags %}
+                        <option value="{{ tag_name }}" {% if request.GET.tag == tag_name %}selected{% endif %}>{{ tag_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
             <!-- Sort -->
             <div>
                 <label for="sort" class="block text-sm font-medium leading-6 text-stone-900">Sort by</label>
@@ -50,7 +65,7 @@
                     class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                 Apply Filters
             </button>
-            {% if request.GET.search or request.GET.status or request.GET.sort %}
+            {% if request.GET.search or request.GET.status or request.GET.sort or request.GET.tag %}
             <a href="{% url 'core:transcription_list' %}"
                class="text-sm text-stone-500 hover:text-stone-700">
                 Clear filters
