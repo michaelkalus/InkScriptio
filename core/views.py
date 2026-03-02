@@ -274,6 +274,15 @@ def upload(request):
             )
             logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
+            # Add tags if provided
+            tag_names = request.POST.get('tags', '').strip()
+            if tag_names:
+                for name in tag_names.split(','):
+                    name = name.strip().lower()[:50]
+                    if name:
+                        tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+                        transcription.tags.add(tag)
+
             # Trigger Celery transcription task
             from .tasks import transcribe_audio
             task = transcribe_audio.delay(str(transcription.id))
