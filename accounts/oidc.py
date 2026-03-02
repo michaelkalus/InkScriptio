@@ -133,8 +133,13 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
                 messages.success(request, f'Signed in via {provider}.')
         else:
             # Only log SSO failure if this was actually an OIDC auth attempt
-            # (not a password login falling through from ModelBackend)
-            if request and kwargs.get('code'):
+            # (not a password login falling through from ModelBackend).
+            # mozilla-django-oidc passes nonce/code_verifier in kwargs (not code).
+            is_oidc_attempt = request and (
+                kwargs.get('nonce') or kwargs.get('code_verifier')
+                or request.GET.get('code')
+            )
+            if is_oidc_attempt:
                 AuditEvent.log(
                     AuditEvent.EventType.SSO_LOGIN_FAILED,
                     request=request,

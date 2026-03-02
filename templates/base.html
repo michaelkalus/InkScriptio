@@ -346,6 +346,7 @@
     });
 
     // Django messages → toasts on page load
+    {% block messages_toast %}
     {% if messages %}
     document.addEventListener('DOMContentLoaded', function() {
         {% for message in messages %}
@@ -353,6 +354,7 @@
         {% endfor %}
     });
     {% endif %}
+    {% endblock messages_toast %}
     </script>
 </body>
 </html>
