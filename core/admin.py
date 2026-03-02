@@ -12,7 +12,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag
 
 
 @admin.register(MediaFile)
@@ -81,6 +81,18 @@ class LiveSessionAdmin(UnfoldModelAdmin):
     list_filter = ('status', 'strategy', 'model_name')
     readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
     search_fields = ('owner__username',)
+
+
+@admin.register(Tag)
+class TagAdmin(UnfoldModelAdmin):
+    list_display = ['name', 'owner', 'transcription_count', 'created_at']
+    list_filter = ['owner']
+    search_fields = ['name', 'owner__username']
+    readonly_fields = ['id', 'created_at']
+
+    def transcription_count(self, obj):
+        return obj.transcriptions.count()
+    transcription_count.short_description = 'Transcriptions'
 
 
 @admin.register(AIToolResult)
