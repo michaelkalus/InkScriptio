@@ -30,7 +30,31 @@
             </div>
             {% endfor %}
 
-            <form class="space-y-6" method="post">
+            {% if sso_enabled %}
+            <div>
+                <a href="{% url 'oidc_authentication_init' %}"
+                   class="flex w-full items-center justify-center gap-3 rounded-md bg-ink-700 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-600 transition-colors">
+                    <svg class="h-5 w-5" viewBox="0 0 23 23" fill="none">
+                        <path fill="#fff" d="M1 1h10v10H1z" opacity=".9"/>
+                        <path fill="#fff" d="M12 1h10v10H12z" opacity=".7"/>
+                        <path fill="#fff" d="M1 12h10v10H1z" opacity=".7"/>
+                        <path fill="#fff" d="M12 12h10v10H12z" opacity=".5"/>
+                    </svg>
+                    Sign in with {{ sso_provider_name }}
+                </a>
+            </div>
+
+            <div class="relative mt-6">
+                <div class="absolute inset-0 flex items-center" aria-hidden="true">
+                    <div class="w-full border-t border-stone-200"></div>
+                </div>
+                <div class="relative flex justify-center text-sm font-medium leading-6">
+                    <span class="bg-white px-6 text-stone-500">or sign in with password</span>
+                </div>
+            </div>
+            {% endif %}
+
+            <form class="{% if sso_enabled %}mt-6{% endif %} space-y-6" method="post">
                 {% csrf_token %}
 
                 {% if form.errors %}
@@ -61,35 +85,11 @@
 
                 <div>
                     <button type="submit"
-                            class="flex w-full justify-center rounded-md bg-ink-700 px-3 py-2 text-sm font-semibold leading-6 text-white shadow-sm hover:bg-ink-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-600 transition-colors">
+                            class="flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 transition-colors">
                         Sign in
                     </button>
                 </div>
             </form>
-
-            {% if sso_enabled %}
-            <div class="relative mt-6">
-                <div class="absolute inset-0 flex items-center" aria-hidden="true">
-                    <div class="w-full border-t border-stone-200"></div>
-                </div>
-                <div class="relative flex justify-center text-sm font-medium leading-6">
-                    <span class="bg-white px-6 text-stone-500">or</span>
-                </div>
-            </div>
-
-            <div class="mt-6">
-                <a href="{% url 'oidc_authentication_init' %}"
-                   class="flex w-full items-center justify-center gap-3 rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 transition-colors">
-                    <svg class="h-5 w-5" viewBox="0 0 23 23" fill="none">
-                        <path fill="#f35325" d="M1 1h10v10H1z"/>
-                        <path fill="#81bc06" d="M12 1h10v10H12z"/>
-                        <path fill="#05a6f0" d="M1 12h10v10H1z"/>
-                        <path fill="#ffba08" d="M12 12h10v10H12z"/>
-                    </svg>
-                    Sign in with {{ sso_provider_name }}
-                </a>
-            </div>
-            {% endif %}
         </div>
 
         <p class="mt-10 text-center text-sm text-stone-500">
