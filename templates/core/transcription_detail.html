@@ -222,6 +222,91 @@
     </div>
 </div>
 
+<!-- Tags -->
+<div id="tag-section" class="bg-white shadow sm:rounded-lg mb-6">
+    <div class="px-4 py-4 sm:px-6">
+        <div class="flex items-center gap-3">
+            <dt class="text-sm font-medium text-stone-500 flex-shrink-0">Tags</dt>
+            <div class="flex-1 flex flex-wrap items-center gap-2">
+                {% include 'core/partials/tag_list.html' %}
+
+                <!-- Add tag input -->
+                <div x-data="tagInput()" class="relative inline-block">
+                    <template x-if="!editing">
+                        <button @click="editing = true; $nextTick(() => $refs.input.focus())"
+                                class="inline-flex items-center gap-x-1 rounded-md border border-dashed border-stone-300 px-2 py-1 text-xs text-stone-500 hover:border-stone-400 hover:text-stone-700">
+                            <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                                <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
+                            </svg>
+                            Add tag
+                        </button>
+                    </template>
+                    <template x-if="editing">
+                        <div class="relative">
+                            <input x-ref="input"
+                                   x-model="query"
+                                   @input.debounce.300ms="fetchSuggestions()"
+                                   @keydown.enter.prevent="addTag()"
+                                   @keydown.escape="editing = false; query = ''"
+                                   @click.outside="editing = false; query = ''"
+                                   type="text"
+                                   placeholder="Tag name..."
+                                   maxlength="50"
+                                   class="w-32 rounded-md border-0 py-1 px-2 text-xs text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600">
+                            <!-- Autocomplete dropdown -->
+                            <div x-show="suggestions.length > 0"
+                                 x-cloak
+                                 class="absolute z-10 mt-1 w-full bg-white shadow-lg rounded-md border border-stone-200 py-1">
+                                <template x-for="s in suggestions" :key="s">
+                                    <button @click="query = s; addTag()"
+                                            class="block w-full text-left px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100"
+                                            x-text="s"></button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+function tagInput() {
+    return {
+        editing: false,
+        query: '',
+        suggestions: [],
+        async fetchSuggestions() {
+            if (this.query.length < 1) { this.suggestions = []; return; }
+            try {
+                const resp = await fetch(`{% url 'core:tag_autocomplete' %}?q=${encodeURIComponent(this.query)}`);
+                this.suggestions = await resp.json();
+            } catch (e) { this.suggestions = []; }
+        },
+        async addTag() {
+            const name = this.query.trim();
+            if (!name) return;
+            this.editing = false;
+            this.query = '';
+            this.suggestions = [];
+
+            const form = new FormData();
+            form.append('name', name);
+
+            const resp = await fetch('{% url "core:transcription_add_tag" pk=transcription.pk %}', {
+                method: 'POST',
+                headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}'},
+                body: form,
+            });
+            if (resp.ok) {
+                document.getElementById('tag-list').outerHTML = await resp.text();
+            }
+        }
+    };
+}
+</script>
+
 <!-- Processing Warnings -->
 {% if transcription.get_processing_warnings %}
 <div class="bg-yellow-50 border-l-4 border-yellow-400 shadow sm:rounded-lg mb-6">

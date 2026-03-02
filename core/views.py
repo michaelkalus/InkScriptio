@@ -343,14 +343,21 @@ def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
     transcriptions = Transcription.objects.filter(
         owner=request.user
-    ).select_related('media_file')
+    ).select_related('media_file').prefetch_related('tags').annotate(
+        summary_count=Count('ai_results', filter=Q(ai_results__tool_type='summary'))
+    )
 
     # Filter by status
     status = request.GET.get('status')
     if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
         transcriptions = transcriptions.filter(status=status)
 
-    # Search by filename or transcription text (searches ALL records before pagination)
+    # Filter by tag
+    tag_filter = request.GET.get('tag')
+    if tag_filter:
+        transcriptions = transcriptions.filter(tags__name=tag_filter)
+
+    # Search by filename or transcription text
     search = request.GET.get('search')
     if search:
         transcriptions = transcriptions.filter(
@@ -368,10 +375,14 @@ def transcription_list(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
+    # User's tags for filter dropdown
+    user_tags = Tag.objects.filter(owner=request.user).values_list('name', flat=True)
+
     return render(request, 'core/transcription_list.html', {
         'transcriptions': page_obj,
         'page_obj': page_obj,
         'total_count': paginator.count,
+        'user_tags': user_tags,
     })
 
 
@@ -399,6 +410,7 @@ def transcription_detail(request, pk):
 
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
+        'tags': transcription.tags.all(),
         'global_templates': global_templates,
         'user_templates': user_templates,
         'summaries': summaries,
