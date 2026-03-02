@@ -30,6 +30,8 @@ class AuditEvent(models.Model):
         LIVE_RECORDING_STOP = 'live_stop', 'Live Recording Stopped'
         SSO_LOGIN_SUCCESS = 'sso_login_success', 'SSO Login Success'
         SSO_LOGIN_FAILED = 'sso_login_failed', 'SSO Login Failed'
+        TAG_ADD = 'tag_add', 'Tag Added'
+        TAG_REMOVE = 'tag_remove', 'Tag Removed'
 
     user = models.ForeignKey(
         User,
