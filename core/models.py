@@ -53,6 +53,21 @@ class MediaFile(models.Model):
         return os.path.isfile(path)
 
 
+class Tag(models.Model):
+    """User-owned tag for organizing transcriptions."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=50)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='tags')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('name', 'owner')
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
 class Transcription(models.Model):
     """Transcription of a media file."""
 
@@ -233,6 +248,7 @@ class Transcription(models.Model):
         blank=True,
         help_text='Estimated wait time before processing starts'
     )
+    tags = models.ManyToManyField('Tag', blank=True, related_name='transcriptions')
 
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
@@ -1059,3 +1075,6 @@ auditlog.register(
 
 # LiveSession: track all changes
 auditlog.register(LiveSession)
+
+# Tag: track all changes
+auditlog.register(Tag)
