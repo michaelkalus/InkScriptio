@@ -273,10 +273,10 @@
                 <label class="block text-sm font-medium leading-6 text-stone-900">Tags</label>
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <template x-for="tag in tags" :key="tag">
-                        <span class="inline-flex items-center gap-x-1 rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-700/10">
+                        <span class="inline-flex items-center gap-x-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">
                             <span x-text="tag"></span>
-                            <button type="button" @click="removeTag(tag)" class="group relative -mr-1 h-3.5 w-3.5 rounded-sm hover:bg-indigo-600/20">
-                                <svg viewBox="0 0 14 14" class="h-3.5 w-3.5 stroke-indigo-600/50 group-hover:stroke-indigo-600/75">
+                            <button type="button" @click="removeTag(tag)" class="group relative -mr-1 h-3.5 w-3.5 rounded-sm hover:bg-stone-200">
+                                <svg viewBox="0 0 14 14" class="h-3.5 w-3.5 stroke-stone-400 group-hover:stroke-stone-600">
                                     <path d="M4 4l6 6m0-6l-6 6"/>
                                 </svg>
                             </button>
