@@ -21,7 +21,7 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult
+from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
 from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
@@ -1738,3 +1738,64 @@ def record_upload(request):
         'transcription_id': str(transcription.id),
         'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
     })
+
+
+@login_required
+@require_POST
+def transcription_add_tag(request, pk):
+    """Add a tag to a transcription. Creates the tag if it doesn't exist."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    name = request.POST.get('name', '').strip().lower()[:50]
+    if not name:
+        return HttpResponse(status=400)
+
+    tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+    transcription.tags.add(tag)
+
+    AuditEvent.log(AuditEvent.EventType.TAG_ADD, request=request,
+                   details={'tag': name, 'transcription_id': str(pk)})
+
+    return render(request, 'core/partials/tag_list.html', {
+        'transcription': transcription,
+        'tags': transcription.tags.all(),
+    })
+
+
+@login_required
+@require_POST
+def transcription_remove_tag(request, pk):
+    """Remove a tag from a transcription."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    tag_id = request.POST.get('tag_id')
+    if not tag_id:
+        return HttpResponse(status=400)
+
+    tag = get_object_or_404(Tag, pk=tag_id, owner=request.user)
+    transcription.tags.remove(tag)
+
+    AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
+                   details={'tag': tag.name, 'transcription_id': str(pk)})
+
+    # Delete orphan tags (no transcriptions left)
+    if not tag.transcriptions.exists():
+        tag.delete()
+
+    return render(request, 'core/partials/tag_list.html', {
+        'transcription': transcription,
+        'tags': transcription.tags.all(),
+    })
+
+
+@login_required
+def tag_autocomplete(request):
+    """JSON autocomplete for user's tags."""
+    q = request.GET.get('q', '').strip().lower()
+    if len(q) < 1:
+        return JsonResponse([], safe=False)
+
+    tags = Tag.objects.filter(
+        owner=request.user,
+        name__istartswith=q
+    ).values_list('name', flat=True)[:10]
+
+    return JsonResponse(list(tags), safe=False)

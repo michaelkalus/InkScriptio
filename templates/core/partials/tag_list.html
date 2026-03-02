@@ -1,0 +1,17 @@
+<div id="tag-list" class="flex flex-wrap items-center gap-2">
+    {% for tag in tags %}
+    <span class="inline-flex items-center gap-x-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">
+        {{ tag.name }}
+        <button type="button"
+                hx-post="{% url 'core:transcription_remove_tag' pk=transcription.pk %}"
+                hx-vals='{"tag_id": "{{ tag.pk }}"}'
+                hx-target="#tag-section"
+                hx-swap="innerHTML"
+                class="ml-0.5 text-stone-400 hover:text-stone-600">
+            <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+            </svg>
+        </button>
+    </span>
+    {% endfor %}
+</div>
