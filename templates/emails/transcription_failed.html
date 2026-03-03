@@ -1,14 +1,15 @@
 {% extends "emails/base.html" %}
+{% load i18n %}
 
 {% block content %}
-<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">Transcription Failed</h2>
+<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">{% trans "Transcription Failed" %}</h2>
 
 <p style="margin: 0 0 16px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    Hello <strong>{{ username }}</strong>,
+    {% blocktrans %}Hello <strong>{{ username }}</strong>,{% endblocktrans %}
 </p>
 
 <p style="margin: 0 0 20px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    Unfortunately, your transcription could not be completed.
+    {% trans "Unfortunately, your transcription could not be completed." %}
 </p>
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin: 0 0 24px; background-color: #fef2f2; border-radius: 6px; border: 1px solid #fecaca;">
@@ -16,12 +17,12 @@
         <td style="padding: 16px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; width: 120px;">File:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; width: 120px;">{% trans "File:" %}</td>
                     <td style="padding: 4px 0; font-size: 14px; color: #1c1917; font-weight: 500;">{{ filename }}</td>
                 </tr>
                 {% if error_message %}
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; vertical-align: top;">Error:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; vertical-align: top;">{% trans "Error:" %}</td>
                     <td style="padding: 4px 0; font-size: 14px; color: #991b1b;">{{ error_message }}</td>
                 </tr>
                 {% endif %}
@@ -34,13 +35,13 @@
     <tr>
         <td style="background-color: #385573; border-radius: 6px;">
             <a href="{{ detail_url }}" style="display: inline-block; padding: 12px 24px; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none;">
-                View Details
+                {% trans "View Details" %}
             </a>
         </td>
     </tr>
 </table>
 
 <p style="margin: 0; font-size: 13px; color: #78716c;">
-    You can try again from the transcription detail page or contact your administrator if the issue persists.
+    {% trans "You can try again from the transcription detail page or contact your administrator if the issue persists." %}
 </p>
 {% endblock %}

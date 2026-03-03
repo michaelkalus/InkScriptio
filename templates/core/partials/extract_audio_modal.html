@@ -1,3 +1,4 @@
+{% load i18n %}
 <!-- Extract Audio Modal -->
 <div x-data="{
     open: false,
@@ -27,11 +28,11 @@
 
                     <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
                         <h3 class="text-lg font-semibold leading-6 text-stone-900 mb-2 font-display">
-                            Extract Audio
+                            {% trans "Extract Audio" %}
                         </h3>
 
                         <p class="text-sm text-stone-500 mb-4">
-                            Extract audio from <span class="font-medium text-stone-900" x-text="fileName"></span>
+                            {% blocktrans %}Extract audio from{% endblocktrans %} <span class="font-medium text-stone-900" x-text="fileName"></span>
                         </p>
 
                         <div class="space-y-3">
@@ -41,8 +42,8 @@
                                 <input type="radio" name="action_display" value="download" x-model="action" class="sr-only">
                                 <span class="flex flex-1">
                                     <span class="flex flex-col">
-                                        <span class="text-sm font-medium text-stone-900">Download MP3</span>
-                                        <span class="text-xs text-stone-500 mt-0.5">Extract and download — file available for 1 hour</span>
+                                        <span class="text-sm font-medium text-stone-900">{% trans "Download MP3" %}</span>
+                                        <span class="text-xs text-stone-500 mt-0.5">{% trans "Extract and download — file available for 1 hour" %}</span>
                                     </span>
                                 </span>
                                 <svg x-show="action === 'download'" class="h-5 w-5 text-ink-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -56,8 +57,8 @@
                                 <input type="radio" name="action_display" value="save" x-model="action" class="sr-only">
                                 <span class="flex flex-1">
                                     <span class="flex flex-col">
-                                        <span class="text-sm font-medium text-stone-900">Save in library</span>
-                                        <span class="text-xs text-stone-500 mt-0.5">Creates a new audio file in your file library</span>
+                                        <span class="text-sm font-medium text-stone-900">{% trans "Save in library" %}</span>
+                                        <span class="text-xs text-stone-500 mt-0.5">{% trans "Creates a new audio file in your file library" %}</span>
                                     </span>
                                 </span>
                                 <svg x-show="action === 'save'" class="h-5 w-5 text-ink-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
@@ -70,11 +71,11 @@
                     <div class="bg-stone-50 px-4 py-3 sm:flex sm:flex-row-reverse sm:px-6">
                         <button type="submit" @click="open = false"
                                 class="inline-flex w-full justify-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 sm:ml-3 sm:w-auto">
-                            Extract Audio
+                            {% trans "Extract Audio" %}
                         </button>
                         <button type="button" @click="open = false"
                                 class="mt-3 inline-flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 sm:mt-0 sm:w-auto">
-                            Cancel
+                            {% trans "Cancel" %}
                         </button>
                     </div>
                 </form>

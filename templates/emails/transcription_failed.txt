@@ -1,17 +1,17 @@
-Transcription Failed
+{% load i18n %}{% trans "Transcription Failed" %}
 ====================
 
-Hello {{ username }},
+{% blocktrans %}Hello {{ username }},{% endblocktrans %}
 
-Unfortunately, your transcription could not be completed.
+{% trans "Unfortunately, your transcription could not be completed." %}
 
-File: {{ filename }}
-{% if error_message %}Error: {{ error_message }}
+{% trans "File:" %} {{ filename }}
+{% if error_message %}{% trans "Error:" %} {{ error_message }}
 {% endif %}
-View details: {{ detail_url }}
+{% trans "View details:" %} {{ detail_url }}
 
-You can try again from the transcription detail page or contact your administrator if the issue persists.
+{% trans "You can try again from the transcription detail page or contact your administrator if the issue persists." %}
 
 ---
-You received this email because you have an account on Inkscriptio.
-Manage notification settings: {{ settings_url }}
+{% blocktrans %}You received this email because you have an account on{% endblocktrans %} Inkscriptio.
+{% trans "Manage notification settings" %}: {{ settings_url }}

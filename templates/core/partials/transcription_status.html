@@ -1,3 +1,4 @@
+{% load i18n %}
 <div id="transcription-status"
      class="bg-white shadow sm:rounded-lg mb-6"
      {% if transcription.status == 'pending' or transcription.status == 'processing' %}
@@ -9,11 +10,11 @@
         <div class="flex items-center">
             {% include 'core/partials/status_badge.html' with status=transcription.status %}
             {% if transcription.status == 'processing' %}
-            <span class="ml-3 text-sm text-stone-500">{{ transcription.current_step|default:"Processing..." }}</span>
+            <span class="ml-3 text-sm text-stone-500">{% if transcription.current_step %}{{ transcription.current_step }}{% else %}{% trans "Processing..." %}{% endif %}</span>
             {% elif transcription.status == 'pending' %}
-            <span class="ml-3 text-sm text-stone-500">Waiting in queue...</span>
+            <span class="ml-3 text-sm text-stone-500">{% trans "Waiting in queue..." %}</span>
             {% elif transcription.status == 'completed' %}
-            <span class="ml-3 text-sm text-stone-500">Completed at {{ transcription.completed_at|date:"d.m.Y H:i" }}</span>
+            <span class="ml-3 text-sm text-stone-500">{% blocktrans with date=transcription.completed_at|date:"d.m.Y H:i" %}Completed at {{ date }}{% endblocktrans %}</span>
             {% endif %}
         </div>
 
@@ -28,15 +29,15 @@
 
             <!-- Chunk count display -->
             <div class="text-sm text-stone-600">
-                Processing chunk {{ progress }}/{{ total }}
+                {% blocktrans with current=progress total_chunks=total %}Processing chunk {{ current }}/{{ total_chunks }}{% endblocktrans %}
             </div>
 
             <!-- Time info -->
             {% if transcription.processing_started_at %}
             <div class="text-xs text-stone-500 flex justify-between">
-                <span>Elapsed: {{ transcription.processing_started_at|timesince }}</span>
+                <span>{% blocktrans with elapsed=transcription.processing_started_at|timesince %}Elapsed: {{ elapsed }}{% endblocktrans %}</span>
                 {% if remaining_minutes %}
-                <span>~{{ remaining_minutes }} min remaining</span>
+                <span>{% blocktrans with minutes=remaining_minutes %}~{{ minutes }} min remaining{% endblocktrans %}</span>
                 {% endif %}
             </div>
             {% endif %}

@@ -2,6 +2,7 @@ import os
 from django import template
 from django.conf import settings
 from django.contrib.staticfiles import finders
+from django.utils.translation import gettext as _
 
 register = template.Library()
 
@@ -36,12 +37,12 @@ def format_time(seconds):
 def format_duration(seconds):
     """Convert seconds to human-readable duration (e.g., '45min', '1h 20m')."""
     if seconds is None:
-        return "--:--"
+        return _("--:--")
 
     try:
         total_seconds = int(float(seconds))
     except (ValueError, TypeError):
-        return "--:--"
+        return _("--:--")
 
     hours = total_seconds // 3600
     minutes = (total_seconds % 3600) // 60
@@ -94,11 +95,11 @@ def div(value, arg):
 def duration_format(seconds):
     """Format seconds as MM:SS or HH:MM:SS."""
     if seconds is None:
-        return "unknown"
+        return _("unknown")
     try:
         seconds = int(seconds)
     except (ValueError, TypeError):
-        return "unknown"
+        return _("unknown")
     if seconds < 3600:
         return f"{seconds // 60}:{seconds % 60:02d}"
     hours = seconds // 3600

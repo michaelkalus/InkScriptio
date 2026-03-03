@@ -11,6 +11,10 @@ python manage.py migrate --noinput
 echo "Collecting static files..."
 python manage.py collectstatic --noinput
 
+# Compile translation messages
+echo "Compiling translation messages..."
+python manage.py compilemessages --ignore=.venv 2>/dev/null || echo "WARNING: compilemessages skipped"
+
 # Create superuser if env vars are set and user doesn't exist yet
 if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
     python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."

@@ -13,6 +13,7 @@ from core.sharepoint import (
     get_authorization_url,
     exchange_code_for_token,
 )
+from django.utils.translation import gettext as _
 from core.utils import log_security_event, get_client_ip
 from accounts.models import AuditEvent
 
@@ -59,7 +60,7 @@ def login(request):
                 request=request,
                 username=username,
             )
-            messages.error(request, 'Invalid username or password.')
+            messages.error(request, _('Invalid username or password.'))
 
     # SSO context
     from core.models import SiteSettings
@@ -82,7 +83,7 @@ def logout(request):
                 user=request.user,
             )
         auth_logout(request)
-        messages.success(request, 'You have been logged out.')
+        messages.success(request, _('You have been logged out.'))
     return redirect('accounts:login')
 
 
@@ -94,7 +95,7 @@ def microsoft_login(request):
     Stores the return URL in session to redirect back after auth.
     """
     if not is_azure_ad_configured():
-        messages.error(request, 'Microsoft integration is not configured.')
+        messages.error(request, _('Microsoft integration is not configured.'))
         return redirect('core:upload')
 
     # Store return URL (where to go after successful auth)
@@ -121,7 +122,7 @@ def microsoft_callback(request):
     error = request.GET.get('error')
     if error:
         error_description = request.GET.get('error_description', 'Unknown error')
-        messages.error(request, f'Microsoft login failed: {error_description}')
+        messages.error(request, _('Microsoft login failed: %(error)s') % {'error': error_description})
         return redirect('core:upload')
 
     # Verify state (CSRF protection)
@@ -134,14 +135,14 @@ def microsoft_callback(request):
     # Get authorization code
     code = request.GET.get('code')
     if not code:
-        messages.error(request, 'No authorization code received.')
+        messages.error(request, _('No authorization code received.'))
         return redirect('core:upload')
 
     # Exchange code for tokens
     token_result = exchange_code_for_token(code)
 
     if not token_result['success']:
-        messages.error(request, f'Failed to get access token: {token_result["error"]}')
+        messages.error(request, _('Failed to get access token: %(error)s') % {'error': token_result['error']})
         return redirect('core:upload')
 
     # Store tokens in session (encrypted by Django session backend)
@@ -149,7 +150,7 @@ def microsoft_callback(request):
     request.session['microsoft_refresh_token'] = token_result.get('refresh_token')
     request.session['microsoft_token_expires'] = token_result.get('expires_in', 3600)
 
-    messages.success(request, 'Successfully connected to Microsoft. You can now download SharePoint files.')
+    messages.success(request, _('Successfully connected to Microsoft. You can now download SharePoint files.'))
 
     # Redirect back to original page
     return_url = request.session.pop('microsoft_auth_return_url', '/upload/')
@@ -162,5 +163,5 @@ def microsoft_disconnect(request):
     request.session.pop('microsoft_access_token', None)
     request.session.pop('microsoft_refresh_token', None)
     request.session.pop('microsoft_token_expires', None)
-    messages.info(request, 'Disconnected from Microsoft.')
+    messages.info(request, _('Disconnected from Microsoft.'))
     return redirect(request.META.get('HTTP_REFERER', '/upload/'))

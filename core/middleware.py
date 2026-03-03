@@ -1,5 +1,29 @@
 from django.contrib.auth.views import redirect_to_login
+from django.middleware.locale import LocaleMiddleware
 from django.shortcuts import redirect
+from django.utils import translation
+
+
+class UserLanguageMiddleware(LocaleMiddleware):
+    """
+    Extends Django's LocaleMiddleware to check UserProfile.language.
+    Priority: URL prefix > UserProfile.language > session > Accept-Language > default
+    """
+
+    def process_request(self, request):
+        super().process_request(request)
+
+        if hasattr(request, 'user') and request.user.is_authenticated:
+            try:
+                profile = request.user.userprofile
+                if profile.language:
+                    url_lang = translation.get_language_from_path(request.path_info)
+                    if not url_lang:
+                        translation.activate(profile.language)
+                        request.LANGUAGE_CODE = profile.language
+            except Exception:
+                pass
+
 
 class HtmxLoginMiddleware:
     """

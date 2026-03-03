@@ -1,18 +1,19 @@
 {% extends 'base.html' %}
+{% load i18n %}
 
-{% block title %}Transcriptions - Inkscriptio{% endblock %}
+{% block title %}{% trans "Transcriptions" %} - Inkscriptio{% endblock %}
 
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
-            All Transcriptions
+            {% trans "All Transcriptions" %}
         </h2>
     </div>
     <div class="mt-4 flex md:ml-4 md:mt-0">
         <a href="{% url 'core:upload' %}"
            class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            + New Transcription
+            + {% trans "New Transcription" %}
         </a>
     </div>
 </div>
@@ -23,13 +24,9 @@
 {% if transcriptions %}
 <!-- Results count -->
 <p class="text-sm text-stone-500 mb-4">
-    {% if total_count == 1 %}
-        1 transcription
-    {% else %}
-        {{ total_count }} transcriptions
-    {% endif %}
+    {% blocktrans count counter=total_count %}{{ counter }} transcription{% plural %}{{ counter }} transcriptions{% endblocktrans %}
     {% if request.GET.search or request.GET.status or request.GET.tag %}
-        (filtered)
+        ({% trans "filtered" %})
     {% endif %}
 </p>
 
@@ -45,7 +42,7 @@
                                 {{ t.title|default:t.display_filename }}
                             </p>
                             {% if t.summary_count %}
-                            <span class="flex-shrink-0" title="Has summary">
+                            <span class="flex-shrink-0" title="{% trans "Has summary" %}">
                                 <svg class="h-4 w-4 text-ink-500" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                                 </svg>
@@ -61,7 +58,7 @@
                         {% for tag in t.tags.all|slice:":3" %}
                         <span class="inline-flex items-center rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">{{ tag.name }}</span>
                         {% endfor %}
-                        {% with extra=t.tags.all|length %}
+                        {% with extra=t.tags.count %}
                         {% if extra > 3 %}
                         <span class="inline-flex items-center rounded-md bg-stone-50 px-1.5 py-0.5 text-xs text-stone-400">+{{ extra|add:"-3" }}</span>
                         {% endif %}
@@ -71,11 +68,11 @@
                     <div class="mt-2 sm:flex sm:justify-between">
                         <div class="sm:flex">
                             <p class="flex items-center text-sm text-stone-500">
-                                Model: {{ t.get_whisper_model_display }}
+                                {% trans "Model:" %} {{ t.get_whisper_model_display }}
                             </p>
                             {% if t.language %}
                             <p class="mt-2 flex items-center text-sm text-stone-500 sm:ml-6 sm:mt-0">
-                                Language: {{ t.get_language_display }}
+                                {% trans "Language:" %} {{ t.get_language_display }}
                             </p>
                             {% endif %}
                         </div>
@@ -95,20 +92,14 @@
 <nav class="flex items-center justify-between border-t border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-md shadow" aria-label="Pagination">
     <div class="hidden sm:block">
         <p class="text-sm text-stone-700">
-            Showing
-            <span class="font-medium">{{ page_obj.start_index }}</span>
-            to
-            <span class="font-medium">{{ page_obj.end_index }}</span>
-            of
-            <span class="font-medium">{{ total_count }}</span>
-            results
+            {% blocktrans with start=page_obj.start_index end=page_obj.end_index total=total_count %}Showing <span class="font-medium">{{ start }}</span> to <span class="font-medium">{{ end }}</span> of <span class="font-medium">{{ total }}</span> results{% endblocktrans %}
         </p>
     </div>
     <div class="flex flex-1 justify-between sm:justify-end gap-2">
         {% if page_obj.has_previous %}
         <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}{% if request.GET.tag %}&tag={{ request.GET.tag }}{% endif %}"
            class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
-            Previous
+            {% trans "Previous" %}
         </a>
         {% endif %}
 
@@ -133,7 +124,7 @@
         {% if page_obj.has_next %}
         <a href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}{% if request.GET.tag %}&tag={{ request.GET.tag }}{% endif %}"
            class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
-            Next
+            {% trans "Next" %}
         </a>
         {% endif %}
     </div>
@@ -146,21 +137,21 @@
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
     </svg>
     {% if request.GET.search or request.GET.status or request.GET.tag %}
-    <h3 class="mt-2 text-sm font-semibold text-stone-900">No matching transcriptions</h3>
-    <p class="mt-1 text-sm text-stone-500">Try adjusting your filters or search term.</p>
+    <h3 class="mt-2 text-sm font-semibold text-stone-900">{% trans "No matching transcriptions" %}</h3>
+    <p class="mt-1 text-sm text-stone-500">{% trans "Try adjusting your filters or search term." %}</p>
     <div class="mt-6">
         <a href="{% url 'core:transcription_list' %}"
            class="inline-flex items-center rounded-md bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200">
-            Clear filters
+            {% trans "Clear filters" %}
         </a>
     </div>
     {% else %}
-    <h3 class="mt-2 text-sm font-semibold text-stone-900">No transcriptions</h3>
-    <p class="mt-1 text-sm text-stone-500">Get started by uploading an audio or video file.</p>
+    <h3 class="mt-2 text-sm font-semibold text-stone-900">{% trans "No transcriptions" %}</h3>
+    <p class="mt-1 text-sm text-stone-500">{% trans "Get started by uploading an audio or video file." %}</p>
     <div class="mt-6">
         <a href="{% url 'core:upload' %}"
            class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            + Upload File
+            + {% trans "Upload File" %}
         </a>
     </div>
     {% endif %}

@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
+{% load i18n %}
 
-{% block title %}Too Many Requests - Inkscriptio{% endblock %}
+{% block title %}{% trans "Too Many Requests" %} - Inkscriptio{% endblock %}
 
 {% block content %}
 <div class="min-h-[50vh] flex items-center justify-center">
@@ -11,18 +12,18 @@
             </svg>
         </div>
         <h1 class="text-4xl font-bold text-stone-900 mb-2">429</h1>
-        <h2 class="text-xl font-semibold text-stone-700 mb-4 font-display">Too Many Requests</h2>
+        <h2 class="text-xl font-semibold text-stone-700 mb-4 font-display">{% trans "Too Many Requests" %}</h2>
         <p class="text-stone-500 mb-8 max-w-md mx-auto">
-            You've made too many requests in a short period. Please wait a moment and try again.
+            {% trans "You've made too many requests in a short period. Please wait a moment and try again." %}
         </p>
         <div class="space-x-4">
             <a href="{% url 'core:dashboard' %}"
                class="inline-flex items-center rounded-md bg-ink-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                Go to Dashboard
+                {% trans "Go to Dashboard" %}
             </a>
             <button id="go-back-btn"
                     class="inline-flex items-center rounded-md bg-white px-4 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
-                Go Back
+                {% trans "Go Back" %}
             </button>
         </div>
     </div>

@@ -1,3 +1,4 @@
+{% load i18n %}
 {% load transcription_tags %}
 <tbody x-data="{ editing: false, playing: false, showTranscriptions: false }" id="file-group-{{ file.pk }}" class="bg-white divide-y divide-stone-200 border-b border-stone-200 last:border-0">
 <tr id="file-row-{{ file.pk }}">
@@ -5,7 +6,7 @@
     <td class="px-3 py-4 whitespace-nowrap">
         <button @click="playing = !playing; if(playing) { $nextTick(() => $refs.player.play()); } else { $refs.player.pause(); }"
                 class="text-stone-400 hover:text-ink-600 transition-colors"
-                title="Preview file">
+                title="{% trans "Preview file" %}">
             <svg x-show="!playing" class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20">
                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
             </svg>
@@ -21,7 +22,7 @@
             <span class="text-sm font-medium text-stone-900 truncate max-w-xs" title="{{ file.original_filename }}">
                 {{ file.original_filename|truncatechars:40 }}
             </span>
-            <button @click="editing = true" class="text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="Rename">
+            <button @click="editing = true" class="text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="{% trans "Rename" %}">
                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
@@ -60,14 +61,14 @@
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
                 </svg>
-                Audio
+                {% trans "Audio" %}
             </span>
         {% else %}
             <span class="inline-flex items-center gap-1">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
-                Video
+                {% trans "Video" %}
             </span>
         {% endif %}
     </td>
@@ -96,7 +97,7 @@
         {% if file.transcription_count > 0 %}
             <button @click="showTranscriptions = !showTranscriptions"
                     class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-ink-100 text-ink-800 hover:bg-ink-200 transition-colors cursor-pointer"
-                    title="Show transcriptions">
+                    title="{% trans "Show transcriptions" %}">
                 {{ file.transcription_count }}
                 <svg class="h-3 w-3 transition-transform" :class="showTranscriptions && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -124,31 +125,31 @@
                     <!-- Create transcription -->
                     <button @click="open = false; $dispatch('open-transcription-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
                             class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        Create transcription
+                        {% trans "Create transcription" %}
                     </button>
 
                     <!-- Download -->
                     <a href="{% url 'core:file_download' pk=file.pk %}"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        Download
+                        {% trans "Download" %}
                     </a>
 
                     <!-- Extract audio (video files only) -->
                     {% if file.mime_type|slice:":5" == "video" %}
                         {% if file.extraction_task_id %}
                         <span class="block px-4 py-2 text-sm text-stone-400 cursor-not-allowed italic">
-                            Extracting audio...
+                            {% trans "Extracting audio..." %}
                         </span>
                         {% else %}
                         <button @click="open = false; $dispatch('open-extract-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
                                 class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                            Extract audio
+                            {% trans "Extract audio" %}
                         </button>
                         {% endif %}
                         {% if file.has_pending_extraction_download %}
                         <a href="{% url 'core:file_download_extraction' pk=file.pk %}"
                            class="block px-4 py-2 text-sm text-green-700 hover:bg-green-50 font-medium">
-                            Download MP3
+                            {% trans "Download MP3" %}
                         </a>
                         {% endif %}
                     {% endif %}
@@ -159,10 +160,10 @@
                     <button hx-post="{% url 'core:file_delete' pk=file.pk %}"
                             hx-target="#file-group-{{ file.pk }}"
                             hx-swap="outerHTML swap:1s"
-                            hx-confirm="{% if file.transcription_count > 0 %}This file has {{ file.transcription_count }} transcription(s). Deleting it will remove playback capability. Transcriptions will be preserved. Continue?{% else %}Delete file '{{ file.original_filename }}'?{% endif %}"
+                            hx-confirm="{% if file.transcription_count > 0 %}{% blocktrans with count=file.transcription_count %}This file has {{ count }} transcription(s). Deleting it will remove playback capability. Transcriptions will be preserved. Continue?{% endblocktrans %}{% else %}{% blocktrans with filename=file.original_filename %}Delete file '{{ filename }}'?{% endblocktrans %}{% endif %}"
                             @click="open = false"
                             class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">
-                        Delete file
+                        {% trans "Delete file" %}
                     </button>
                 </div>
             </div>
@@ -177,17 +178,17 @@
             {% if file.mime_type|slice:":5" == "audio" %}
             <audio x-ref="player" controls class="w-full" @ended="playing = false" preload="none">
                 <source src="{% url 'core:file_stream' file.pk %}" type="{{ file.mime_type }}">
-                Your browser does not support the audio element.
+                {% trans "Your browser does not support the audio element." %}
             </audio>
             {% else %}
             <video x-ref="player" controls class="w-full max-h-96 rounded-lg bg-black shadow-inner" @ended="playing = false" preload="none">
                 <source src="{% url 'core:file_stream' file.pk %}" type="{{ file.mime_type }}">
-                Your browser does not support the video element.
+                {% trans "Your browser does not support the video element." %}
             </video>
             {% endif %}
             <div class="mt-2 text-right">
                 <button @click="playing = false; $refs.player.pause()" class="text-xs text-stone-500 hover:text-stone-700">
-                    Close preview
+                    {% trans "Close preview" %}
                 </button>
             </div>
         </div>
@@ -199,14 +200,14 @@
 <tr x-show="showTranscriptions" x-cloak>
     <td colspan="8" class="px-6 py-4 bg-amber-50/50 border-t border-stone-100">
         <div class="max-w-4xl">
-            <div class="text-xs font-semibold text-stone-500 uppercase tracking-wider mb-2">Transcriptions</div>
+            <div class="text-xs font-semibold text-stone-500 uppercase tracking-wider mb-2">{% trans "Transcriptions" %}</div>
             <table class="w-full text-sm">
                 <thead>
                     <tr class="text-left text-xs text-stone-400 uppercase tracking-wider">
-                        <th class="pb-2 pr-4">Status</th>
-                        <th class="pb-2 pr-4">Model</th>
-                        <th class="pb-2 pr-4">Language</th>
-                        <th class="pb-2 pr-4">Created</th>
+                        <th class="pb-2 pr-4">{% trans "Status" %}</th>
+                        <th class="pb-2 pr-4">{% trans "Model" %}</th>
+                        <th class="pb-2 pr-4">{% trans "Language" %}</th>
+                        <th class="pb-2 pr-4">{% trans "Created" %}</th>
                         <th class="pb-2"></th>
                     </tr>
                 </thead>
@@ -215,15 +216,15 @@
                     <tr>
                         <td class="py-2 pr-4">
                             {% if t.status == 'completed' %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">Completed</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">{% trans "Completed" %}</span>
                             {% elif t.status == 'processing' %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">Processing</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{% trans "Processing" %}</span>
                             {% elif t.status == 'pending' %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Pending</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">{% trans "Pending" %}</span>
                             {% elif t.status == 'failed' %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">Failed</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">{% trans "Failed" %}</span>
                             {% elif t.status == 'cancelled' %}
-                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-600">Cancelled</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-stone-100 text-stone-600">{% trans "Cancelled" %}</span>
                             {% endif %}
                         </td>
                         <td class="py-2 pr-4 text-stone-600">{{ t.whisper_model }}</td>
@@ -232,7 +233,7 @@
                         <td class="py-2 text-right">
                             <a href="{% url 'core:transcription_detail' pk=t.pk %}"
                                class="text-ink-600 hover:text-ink-800 font-medium text-xs">
-                                View →
+                                {% trans "View" %} →
                             </a>
                         </td>
                     </tr>

@@ -1,14 +1,15 @@
 {% extends 'base.html' %}
+{% load i18n %}
 {% load transcription_tags %}
 
-{% block title %}Dashboard - Inkscriptio{% endblock %}
+{% block title %}{% trans "Dashboard" %} - Inkscriptio{% endblock %}
 
 {% block content %}
 <!-- Header with Quick Upload -->
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
-            Dashboard
+            {% trans "Dashboard" %}
         </h2>
     </div>
     <div class="mt-4 flex gap-3 md:ml-4 md:mt-0">
@@ -17,7 +18,7 @@
             <svg class="-ml-0.5 mr-1.5 h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
             </svg>
-            Record
+            {% trans "Record" %}
         </a>
         <a href="{% url 'core:upload' %}"
            class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
@@ -25,7 +26,7 @@
                 <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
                 <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
             </svg>
-            New Transcription
+            {% trans "New Transcription" %}
         </a>
     </div>
 </div>
@@ -39,10 +40,10 @@
 <!-- Recent Transcriptions -->
 <div class="mb-6">
     <div class="flex items-center justify-between mb-4">
-        <h3 class="text-base font-display font-semibold text-stone-900">Recent</h3>
+        <h3 class="text-base font-display font-semibold text-stone-900">{% trans "Recent" %}</h3>
         {% if recent %}
         <a href="{% url 'core:transcription_list' %}" class="text-sm text-ink-600 hover:text-ink-800">
-            View all &rarr;
+            {% trans "View all" %} &rarr;
         </a>
         {% endif %}
     </div>
@@ -95,7 +96,7 @@
 
             <!-- Status text for failed -->
             {% if t.status == 'failed' %}
-            <p class="mt-2 text-xs text-red-600 truncate">Failed</p>
+            <p class="mt-2 text-xs text-red-600 truncate">{% trans "Failed" %}</p>
             {% endif %}
         </a>
         {% endfor %}
@@ -106,8 +107,8 @@
         <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
         </svg>
-        <h3 class="mt-2 text-sm font-semibold text-stone-900">No transcriptions yet</h3>
-        <p class="mt-1 text-sm text-stone-500">Get started by uploading an audio or video file.</p>
+        <h3 class="mt-2 text-sm font-semibold text-stone-900">{% trans "No transcriptions yet" %}</h3>
+        <p class="mt-1 text-sm text-stone-500">{% trans "Get started by uploading an audio or video file." %}</p>
         <div class="mt-6">
             <a href="{% url 'core:upload' %}"
                class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
@@ -115,7 +116,7 @@
                     <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
                     <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
                 </svg>
-                Upload File
+                {% trans "Upload File" %}
             </a>
         </div>
     </div>
@@ -127,11 +128,11 @@
 <div class="border-t border-stone-200 pt-6">
     <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-stone-500 truncate">Total Transcriptions</dt>
+            <dt class="text-xs font-medium text-stone-500 truncate">{% trans "Total Transcriptions" %}</dt>
             <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">{{ stats.total_count }}</dd>
         </div>
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-stone-500 truncate">Total Audio</dt>
+            <dt class="text-xs font-medium text-stone-500 truncate">{% trans "Total Audio" %}</dt>
             <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">
                 {% if stats.total_duration_minutes >= 60 %}
                     {{ stats.total_duration_minutes|div:60 }}h {{ stats.total_duration_minutes|mod:60 }}m
@@ -141,11 +142,11 @@
             </dd>
         </div>
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-stone-500 truncate">This Month</dt>
+            <dt class="text-xs font-medium text-stone-500 truncate">{% trans "This Month" %}</dt>
             <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">{{ stats.this_month_count }}</dd>
         </div>
         <div class="bg-white rounded-lg shadow px-4 py-3">
-            <dt class="text-xs font-medium text-stone-500 truncate">This Month Audio</dt>
+            <dt class="text-xs font-medium text-stone-500 truncate">{% trans "This Month Audio" %}</dt>
             <dd class="mt-1 text-2xl font-display font-semibold text-stone-900">
                 {% if stats.this_month_duration_minutes >= 60 %}
                     {{ stats.this_month_duration_minutes|div:60 }}h {{ stats.this_month_duration_minutes|mod:60 }}m
@@ -169,16 +170,16 @@
                     </svg>
                 </div>
                 <div class="ml-4">
-                    <h3 class="text-base font-display font-semibold text-stone-900">Storage</h3>
+                    <h3 class="text-base font-display font-semibold text-stone-900">{% trans "Storage" %}</h3>
                     <div class="mt-1 flex items-center gap-4 text-sm text-stone-500">
-                        <span>{{ storage_stats.file_count|default:0 }} file{{ storage_stats.file_count|pluralize }}</span>
+                        <span>{% blocktrans with count=storage_stats.file_count|default:0 %}{{ count }} files{% endblocktrans %}</span>
                         <span class="text-stone-300">|</span>
                         <span>{{ storage_stats.total_size|default:0|filesizeformat }}</span>
                     </div>
                 </div>
             </div>
             <a href="{% url 'core:files_list' %}" class="inline-flex items-center text-sm font-medium text-ink-600 hover:text-ink-800">
-                Manage files
+                {% trans "Manage files" %}
                 <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
                 </svg>

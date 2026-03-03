@@ -11,8 +11,10 @@ from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.utils import translation
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django.utils.translation import gettext as _
 
 logger = logging.getLogger('inkscriptio')
 
@@ -26,6 +28,17 @@ def _build_absolute_url(path):
     """Build absolute URL from relative path using SITE_URL."""
     site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000').rstrip('/')
     return f"{site_url}{path}"
+
+
+def _get_user_language(user):
+    """Get user's preferred language, falling back to default."""
+    try:
+        lang = user.profile.language
+        if lang:
+            return lang
+    except Exception:
+        pass
+    return settings.LANGUAGE_CODE
 
 
 def _send_email(subject, template_name, context, recipient_email):
@@ -111,18 +124,22 @@ def send_notification_email(self, notification_type, user_id, context=None):
     ctx = context or {}
     ctx['username'] = user.username
 
+    # Render and send email in the user's preferred language
+    lang = _get_user_language(user)
+
     try:
-        if notification_type == 'welcome':
-            _send_welcome_email(user, ctx)
-        elif notification_type == 'password_reset':
-            _send_password_reset_email(user, ctx)
-        elif notification_type == 'transcription_completed':
-            _send_transcription_completed_email(user, ctx)
-        elif notification_type == 'transcription_failed':
-            _send_transcription_failed_email(user, ctx)
-        else:
-            logger.warning(f"Email skipped: unknown notification type '{notification_type}'")
-            return
+        with translation.override(lang):
+            if notification_type == 'welcome':
+                _send_welcome_email(user, ctx)
+            elif notification_type == 'password_reset':
+                _send_password_reset_email(user, ctx)
+            elif notification_type == 'transcription_completed':
+                _send_transcription_completed_email(user, ctx)
+            elif notification_type == 'transcription_failed':
+                _send_transcription_failed_email(user, ctx)
+            else:
+                logger.warning(f"Email skipped: unknown notification type '{notification_type}'")
+                return
 
         AuditEvent.objects.create(
             user=user,
@@ -166,7 +183,7 @@ def _send_welcome_email(user, ctx):
         ctx['is_sso'] = False
 
     _send_email(
-        subject='Welcome to Inkscriptio',
+        subject=_('Welcome to Inkscriptio'),
         template_name='welcome',
         context=ctx,
         recipient_email=user.email,
@@ -184,7 +201,7 @@ def _send_password_reset_email(user, ctx):
     )
 
     _send_email(
-        subject='Inkscriptio — Password Reset',
+        subject=_('Inkscriptio — Password Reset'),
         template_name='password_reset',
         context=ctx,
         recipient_email=user.email,
@@ -197,8 +214,9 @@ def _send_transcription_completed_email(user, ctx):
     if transcription_id:
         ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
 
+    filename = ctx.get('filename', _('Your file'))
     _send_email(
-        subject=f"Transcription Complete: {ctx.get('filename', 'Your file')}",
+        subject=_('Transcription Complete: %(filename)s') % {'filename': filename},
         template_name='transcription_completed',
         context=ctx,
         recipient_email=user.email,
@@ -211,8 +229,9 @@ def _send_transcription_failed_email(user, ctx):
     if transcription_id:
         ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
 
+    filename = ctx.get('filename', _('Your file'))
     _send_email(
-        subject=f"Transcription Failed: {ctx.get('filename', 'Your file')}",
+        subject=_('Transcription Failed: %(filename)s') % {'filename': filename},
         template_name='transcription_failed',
         context=ctx,
         recipient_email=user.email,

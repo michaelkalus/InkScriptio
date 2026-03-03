@@ -1,0 +1,1754 @@
+# Czech translations for Inkscriptio.
+# Copyright (C) 2026 Inkscriptio
+# This file is distributed under the same license as the Inkscriptio package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Inkscriptio 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-03-03 15:01+0100\n"
+"PO-Revision-Date: 2026-03-03 14:00+0100\n"
+"Last-Translator: \n"
+"Language-Team: Czech\n"
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n "
+"<= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;\n"
+
+msgid "Login Success"
+msgstr "Úspěšné přihlášení"
+
+msgid "Login Failed"
+msgstr "Neúspěšné přihlášení"
+
+msgid "Logout"
+msgstr "Odhlášení"
+
+msgid "File Upload"
+msgstr "Nahrání souboru"
+
+msgid "URL Download"
+msgstr "Stažení z URL"
+
+msgid "Transcription Cancelled"
+msgstr "Přepis zrušen"
+
+msgid "Transcription Deleted"
+msgstr "Přepis smazán"
+
+msgid "Media File Deleted"
+msgstr "Mediální soubor smazán"
+
+msgid "Media File Renamed"
+msgstr "Mediální soubor přejmenován"
+
+msgid "Summary Generated"
+msgstr "Souhrn vygenerován"
+
+msgid "Template Created"
+msgstr "Šablona vytvořena"
+
+msgid "Template Edited"
+msgstr "Šablona upravena"
+
+msgid "Template Deleted"
+msgstr "Šablona smazána"
+
+msgid "Summary Exported"
+msgstr "Souhrn exportován"
+
+msgid "Transcription Exported"
+msgstr "Přepis exportován"
+
+msgid "Email Sent"
+msgstr "Email odeslán"
+
+msgid "Audio Extracted"
+msgstr "Audio extrahováno"
+
+msgid "Live Recording Started"
+msgstr "Živé nahrávání zahájeno"
+
+msgid "Live Recording Stopped"
+msgstr "Živé nahrávání zastaveno"
+
+msgid "SSO Login Success"
+msgstr "Úspěšné SSO přihlášení"
+
+msgid "SSO Login Failed"
+msgstr "Neúspěšné SSO přihlášení"
+
+msgid "Tag Added"
+msgstr "Štítek přidán"
+
+msgid "Tag Removed"
+msgstr "Štítek odebrán"
+
+msgid "Audit Event"
+msgstr "Událost auditu"
+
+msgid "Audit Events"
+msgstr "Události auditu"
+
+msgid "Invalid username or password."
+msgstr "Neplatné uživatelské jméno nebo heslo."
+
+msgid "You have been logged out."
+msgstr "Byli jste odhlášeni."
+
+msgid "Microsoft integration is not configured."
+msgstr "Integrace s Microsoftem není nakonfigurována."
+
+#, python-format
+msgid "Microsoft login failed: %(error)s"
+msgstr "Přihlášení přes Microsoft selhalo: %(error)s"
+
+msgid "No authorization code received."
+msgstr "Nebyl přijat autorizační kód."
+
+#, python-format
+msgid "Failed to get access token: %(error)s"
+msgstr "Nepodařilo se získat přístupový token: %(error)s"
+
+msgid ""
+"Successfully connected to Microsoft. You can now download SharePoint files."
+msgstr ""
+"Úspěšně připojeno k Microsoftu. Nyní můžete stahovat soubory ze SharePointu."
+
+msgid "Disconnected from Microsoft."
+msgstr "Odpojeno od Microsoftu."
+
+msgid "Local Secure (100% Private)"
+msgstr "Lokální zabezpečené (100% soukromé)"
+
+msgid "Please provide either a file upload or a URL to download from."
+msgstr "Zadejte soubor k nahrání nebo URL adresu ke stažení."
+
+msgid "Please provide either a file upload or a URL, not both."
+msgstr "Zadejte buď soubor, nebo URL adresu, ne obojí."
+
+msgid "Leave empty for default"
+msgstr "Ponechte prázdné pro výchozí hodnotu"
+
+msgid "-- Use site default --"
+msgstr "-- Použít výchozí nastavení --"
+
+msgid "Secure mode is enabled globally by administrator"
+msgstr "Bezpečný režim je globálně zapnut administrátorem"
+
+msgid "Secure mode is enforced by administrator"
+msgstr "Bezpečný režim je vynucen administrátorem"
+
+msgid "Live Recording"
+msgstr "Živý záznam"
+
+msgid "Media File"
+msgstr "Mediální soubor"
+
+msgid "Media Files"
+msgstr "Mediální soubory"
+
+msgid "Tag"
+msgstr "Štítek"
+
+msgid "Tags"
+msgstr "Štítky"
+
+msgid "Pending"
+msgstr "Čeká"
+
+msgid "Processing"
+msgstr "Zpracovává se"
+
+msgid "Completed"
+msgstr "Dokončeno"
+
+msgid "Failed"
+msgstr "Selhalo"
+
+msgid "Cancelled"
+msgstr "Zrušeno"
+
+msgid "Whisper Tiny (Local)"
+msgstr "Whisper Tiny (lokální)"
+
+msgid "Whisper Base (Local)"
+msgstr "Whisper Base (lokální)"
+
+msgid "Whisper Small (Local)"
+msgstr "Whisper Small (lokální)"
+
+msgid "Whisper Medium (Local)"
+msgstr "Whisper Medium (lokální)"
+
+msgid "Whisper Large v3 (Local)"
+msgstr "Whisper Large v3 (lokální)"
+
+msgid "Whisper Large v3 Turbo (Local - Recommended)"
+msgstr "Whisper Large v3 Turbo (lokální — doporučený)"
+
+msgid "WhisperX Large v3 (Local)"
+msgstr "WhisperX Large v3 (lokální)"
+
+msgid "Qwen3-ASR 1.7B (Local)"
+msgstr "Qwen3-ASR 1.7B (lokální)"
+
+msgid "NVIDIA Parakeet (Local - Coming Soon)"
+msgstr "NVIDIA Parakeet (lokální — připravuje se)"
+
+msgid "OpenAI Whisper v3 (Cloud)"
+msgstr "OpenAI Whisper v3 (cloud)"
+
+msgid "Google Cloud Speech-to-Text (Cloud)"
+msgstr "Google Cloud Speech-to-Text (cloud)"
+
+msgid "ElevenLabs Scribe v2 (Cloud)"
+msgstr "ElevenLabs Scribe v2 (cloud)"
+
+msgid "Deepgram Nova-3 (Cloud)"
+msgstr "Deepgram Nova-3 (cloud)"
+
+msgid "Czech"
+msgstr "Čeština"
+
+msgid "English"
+msgstr "Angličtina"
+
+msgid "Cloud Fast (API Based)"
+msgstr "Cloudové rychlé (přes API)"
+
+msgid "Transcription"
+msgstr "Přepis"
+
+msgid "Transcriptions"
+msgstr "Přepisy"
+
+msgid "unknown"
+msgstr "neznámý"
+
+#, python-format
+msgid ""
+"Google Cloud failed to transcribe segments: %(ranges)s. These parts were "
+"transcribed locally using Whisper."
+msgstr ""
+"Google Cloud nedokázal přepsat segmenty: %(ranges)s. Tyto části byly "
+"přepsány lokálně pomocí Whisper."
+
+msgid "Unknown file"
+msgstr "Neznámý soubor"
+
+msgid "Summary"
+msgstr "Souhrn"
+
+msgid "Flashcards"
+msgstr "Kartičky"
+
+msgid "Generated Content"
+msgstr "Vygenerovaný obsah"
+
+msgid "Summary Template"
+msgstr "Šablona souhrnu"
+
+msgid "Summary Templates"
+msgstr "Šablony souhrnů"
+
+msgid "Site Settings"
+msgstr "Nastavení webu"
+
+msgid "User Profile"
+msgstr "Uživatelský profil"
+
+msgid "User Profiles"
+msgstr "Uživatelské profily"
+
+msgid "Transcription Log"
+msgstr "Záznam přepisů"
+
+msgid "Transcription Logs"
+msgstr "Záznamy přepisů"
+
+msgid "Summary Log"
+msgstr "Záznam souhrnů"
+
+msgid "Summary Logs"
+msgstr "Záznamy souhrnů"
+
+msgid "Active"
+msgstr "Aktivní"
+
+msgid "Stopped"
+msgstr "Zastaveno"
+
+msgid "Uploading"
+msgstr "Nahrávání"
+
+msgid "Live Session"
+msgstr "Živá relace"
+
+msgid "Live Sessions"
+msgstr "Živé relace"
+
+msgid "Welcome to Inkscriptio"
+msgstr "Vítejte v Inkscriptio"
+
+msgid "Inkscriptio — Password Reset"
+msgstr "Inkscriptio — Obnovení hesla"
+
+msgid "Your file"
+msgstr "Váš soubor"
+
+#, python-format
+msgid "Transcription Complete: %(filename)s"
+msgstr "Přepis dokončen: %(filename)s"
+
+#, python-format
+msgid "Transcription Failed: %(filename)s"
+msgstr "Přepis selhal: %(filename)s"
+
+msgid "--:--"
+msgstr "--:--"
+
+msgid "Too many requests. Please wait a moment and try again."
+msgstr "Příliš mnoho požadavků. Prosím počkejte a zkuste to znovu."
+
+msgid "downloaded from URL"
+msgstr "stažen z URL"
+
+msgid "uploaded"
+msgstr "nahrán"
+
+#, python-format
+msgid "File %(source)s! Transcription started."
+msgstr "Soubor %(source)s! Přepis zahájen."
+
+#, python-format
+msgid "Deleted: %(filename)s"
+msgstr "Smazáno: %(filename)s"
+
+msgid "Media file not found or access denied."
+msgstr "Mediální soubor nenalezen nebo přístup odepřen."
+
+#, python-format
+msgid "Media file \"%(filename)s\" deleted. Transcription preserved."
+msgstr "Mediální soubor \"%(filename)s\" smazán. Přepis zachován."
+
+msgid "Only completed transcriptions can be edited."
+msgstr "Upravovat lze pouze dokončené přepisy."
+
+msgid "Title updated successfully."
+msgstr "Název úspěšně aktualizován."
+
+msgid "Invalid segment index."
+msgstr "Neplatný index segmentu."
+
+msgid "Transcription saved. Segments were updated to match the full text."
+msgstr "Přepis uložen. Segmenty byly aktualizovány podle celého textu."
+
+msgid "No changes made."
+msgstr "Žádné změny nebyly provedeny."
+
+msgid "Both old and new speaker names are required."
+msgstr "Je nutné zadat původní i nové jméno mluvčího."
+
+msgid "Names are the same, no changes made."
+msgstr "Jména jsou stejná, žádné změny nebyly provedeny."
+
+#, python-format
+msgid "Renamed \"%(old_name)s\" to \"%(new_name)s\" in %(count)s segment(s)."
+msgstr ""
+"Přejmenováno \"%(old_name)s\" na \"%(new_name)s\" v %(count)s segmentech."
+
+#, python-format
+msgid "Speaker \"%(name)s\" not found."
+msgstr "Mluvčí \"%(name)s\" nenalezen."
+
+msgid "Only pending or processing transcriptions can be cancelled."
+msgstr "Zrušit lze pouze čekající nebo zpracovávané přepisy."
+
+msgid "Transcription cancelled."
+msgstr "Přepis zrušen."
+
+msgid "Settings saved successfully."
+msgstr "Nastavení úspěšně uloženo."
+
+msgid "Name and prompt are required."
+msgstr "Název a prompt jsou povinné."
+
+#, python-format
+msgid "Template \"%(name)s\" created."
+msgstr "Šablona \"%(name)s\" vytvořena."
+
+#, python-format
+msgid "Template \"%(name)s\" updated."
+msgstr "Šablona \"%(name)s\" aktualizována."
+
+#, python-format
+msgid "Template \"%(name)s\" deleted."
+msgstr "Šablona \"%(name)s\" smazána."
+
+#, python-format
+msgid "Template \"%(name)s\" duplicated to your collection."
+msgstr "Šablona \"%(name)s\" zduplikována do vaší sbírky."
+
+msgid "This chunk is not marked as failed."
+msgstr "Tento chunk není označen jako selhavší."
+
+#, python-format
+msgid "Retrying chunk %(number)s..."
+msgstr "Opakování chunku %(number)s..."
+
+msgid "Please provide a file or URL."
+msgstr "Zadejte soubor nebo URL adresu."
+
+msgid "Please provide either a file or URL, not both."
+msgstr "Zadejte buď soubor, nebo URL adresu, ne obojí."
+
+#, python-format
+msgid "File \"%(filename)s\" uploaded."
+msgstr "Soubor \"%(filename)s\" nahrán."
+
+msgid "Filename cannot be empty"
+msgstr "Název souboru nesmí být prázdný"
+
+msgid "Filename too long (max 255 characters)"
+msgstr "Název souboru je příliš dlouhý (max. 255 znaků)"
+
+msgid "Not a video file"
+msgstr "Nejedná se o video soubor"
+
+msgid "Audio extraction is already in progress for this file."
+msgstr "Extrakce audia pro tento soubor již probíhá."
+
+msgid "will be saved to your library"
+msgstr "bude uloženo do vaší knihovny"
+
+msgid "will be available for download shortly"
+msgstr "bude brzy k dispozici ke stažení"
+
+#, python-format
+msgid "Audio extraction started for \"%(filename)s\". The MP3 %(action)s."
+msgstr "Extrakce audia zahájena pro \"%(filename)s\". MP3 %(action)s."
+
+#, python-format
+msgid "File '%(filename)s' has been deleted."
+msgstr "Soubor '%(filename)s' byl smazán."
+
+msgid "Cloud processing is disabled in secure mode"
+msgstr "Cloudové zpracování je v bezpečném režimu zakázáno"
+
+#, python-format
+msgid "Model %(model)s is not available"
+msgstr "Model %(model)s není k dispozici"
+
+#, python-format
+msgid "Transcription started for '%(filename)s'"
+msgstr "Přepis zahájen pro '%(filename)s'"
+
+msgid "Rate limit exceeded. Max 10 summaries per hour."
+msgstr "Překročen limit požadavků. Maximálně 10 souhrnů za hodinu."
+
+msgid "Transcription must be completed first"
+msgstr "Přepis musí být nejdříve dokončen"
+
+msgid "template_id is required"
+msgstr "template_id je povinný"
+
+msgid "Template not found"
+msgstr "Šablona nenalezena"
+
+msgid "You don't have access to this template"
+msgstr "K této šabloně nemáte přístup"
+
+msgid "Cloud providers are disabled in secure mode"
+msgstr "Cloudoví poskytovatelé jsou v bezpečném režimu zakázáni"
+
+msgid "Ollama server is not running. Start it with: ollama serve"
+msgstr "Server Ollama neběží. Spusťte jej příkazem: ollama serve"
+
+msgid "Summary generation started"
+msgstr "Generování souhrnu zahájeno"
+
+msgid "Method not allowed"
+msgstr "Metoda není povolena"
+
+msgid "Live transcription is not enabled."
+msgstr "Živý přepis není povolen."
+
+msgid "No audio file provided"
+msgstr "Nebyl poskytnut audio soubor"
+
+msgid "Recording too large (max 500 MB)"
+msgstr "Nahrávka je příliš velká (max. 500 MB)"
+
+#, python-format
+msgid "Invalid file type: %(mime)s"
+msgstr "Neplatný typ souboru: %(mime)s"
+
+msgid "Session not found"
+msgstr "Relace nenalezena"
+
+msgid "Čeština"
+msgstr "Čeština"
+
+msgid "400 - Bad Request"
+msgstr "400 — Chybný požadavek"
+
+msgid "Bad Request"
+msgstr "Chybný požadavek"
+
+msgid "The request could not be understood by the server."
+msgstr "Server nemohl zpracovat tento požadavek."
+
+msgid "Go to Dashboard"
+msgstr "Přejít na nástěnku"
+
+msgid "Access Denied"
+msgstr "Přístup odepřen"
+
+msgid "You don't have permission to access this resource."
+msgstr "Nemáte oprávnění k přístupu k tomuto zdroji."
+
+msgid "Go Back"
+msgstr "Zpět"
+
+msgid "Too Many Requests"
+msgstr "Příliš mnoho požadavků"
+
+msgid ""
+"You've made too many requests in a short period. Please wait a moment and "
+"try again."
+msgstr ""
+"Odeslali jste příliš mnoho požadavků v krátkém časovém úseku. Prosím "
+"počkejte a zkuste to znovu."
+
+msgid "404 - Page Not Found"
+msgstr "404 — Stránka nenalezena"
+
+msgid "Page Not Found"
+msgstr "Stránka nenalezena"
+
+msgid "The page you're looking for doesn't exist or has been moved."
+msgstr "Stránka, kterou hledáte, neexistuje nebo byla přesunuta."
+
+msgid "500 - Server Error"
+msgstr "500 — Chyba serveru"
+
+msgid "Server Error"
+msgstr "Chyba serveru"
+
+msgid "Something went wrong on our end. Please try again later."
+msgstr "Na naší straně došlo k chybě. Zkuste to prosím znovu později."
+
+msgid "Login"
+msgstr "Přihlášení"
+
+msgid "Sign in to your account"
+msgstr "Přihlaste se ke svému účtu"
+
+#, python-format
+msgid "Sign in with %(provider)s"
+msgstr "Přihlásit se přes %(provider)s"
+
+msgid "or sign in with password"
+msgstr "nebo se přihlaste heslem"
+
+msgid "Username"
+msgstr "Uživatelské jméno"
+
+msgid "Password"
+msgstr "Heslo"
+
+msgid "Sign in"
+msgstr "Přihlásit se"
+
+msgid "Don't have an account? Contact your administrator."
+msgstr "Nemáte účet? Kontaktujte správce."
+
+msgid "Dashboard"
+msgstr "Nástěnka"
+
+msgid "Files"
+msgstr "Soubory"
+
+msgid "New"
+msgstr "Nové"
+
+msgid "Upload File"
+msgstr "Nahrát soubor"
+
+msgid "Record"
+msgstr "Nahrávat"
+
+msgid "Templates"
+msgstr "Šablony"
+
+msgid "Settings"
+msgstr "Nastavení"
+
+msgid "Administration"
+msgstr "Administrace"
+
+msgid "Create"
+msgstr "Vytvořit"
+
+msgid "New Transcription"
+msgstr "Nový přepis"
+
+msgid "Recent"
+msgstr "Poslední"
+
+msgid "View all"
+msgstr "Zobrazit vše"
+
+msgid "No transcriptions yet"
+msgstr "Zatím žádné přepisy"
+
+msgid "Get started by uploading an audio or video file."
+msgstr "Začněte nahráním audio nebo video souboru."
+
+msgid "Total Transcriptions"
+msgstr "Celkem přepisů"
+
+msgid "Total Audio"
+msgstr "Celkem audia"
+
+msgid "This Month"
+msgstr "Tento měsíc"
+
+msgid "This Month Audio"
+msgstr "Audio tento měsíc"
+
+msgid "Storage"
+msgstr "Úložiště"
+
+#, python-format
+msgid "%(count)s files"
+msgstr "%(count)s souborů"
+
+msgid "Manage files"
+msgstr "Spravovat soubory"
+
+msgid "Close"
+msgstr "Zavřít"
+
+msgid "Drop file here or click to browse"
+msgstr "Přetáhněte soubor sem nebo klikněte pro výběr"
+
+msgid "Downloading..."
+msgstr "Stahování..."
+
+msgid "Uploading..."
+msgstr "Nahrávání..."
+
+msgid "Processing..."
+msgstr "Zpracování..."
+
+msgid "Upload"
+msgstr "Nahrát"
+
+msgid "My Files"
+msgstr "Moje soubory"
+
+msgid "Download from URL"
+msgstr "Stáhnout z URL"
+
+msgid "File URL"
+msgstr "URL souboru"
+
+msgid "SharePoint/OneDrive links are supported."
+msgstr "Odkazy na SharePoint/OneDrive jsou podporovány."
+
+msgid "Search"
+msgstr "Hledat"
+
+msgid "Search by filename..."
+msgstr "Hledat podle názvu souboru..."
+
+msgid "Status"
+msgstr "Stav"
+
+msgid "All files"
+msgstr "Všechny soubory"
+
+msgid "No transcription"
+msgstr "Bez přepisu"
+
+msgid "With transcription"
+msgstr "S přepisem"
+
+msgid "Has failed"
+msgstr "Selhalo"
+
+msgid "Type"
+msgstr "Typ"
+
+msgid "All types"
+msgstr "Všechny typy"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Sort by"
+msgstr "Řadit podle"
+
+msgid "Newest first"
+msgstr "Nejnovější první"
+
+msgid "Oldest first"
+msgstr "Nejstarší první"
+
+msgid "Largest first"
+msgstr "Největší první"
+
+msgid "Smallest first"
+msgstr "Nejmenší první"
+
+msgid "Name A-Z"
+msgstr "Název A-Z"
+
+msgid "Name Z-A"
+msgstr "Název Z-A"
+
+msgid "Apply Filters"
+msgstr "Použít filtry"
+
+msgid "Clear filters"
+msgstr "Zrušit filtry"
+
+#, python-format
+msgid "%(counter)s file"
+msgid_plural "%(counter)s files"
+msgstr[0] "%(counter)s soubor"
+msgstr[1] "%(counter)s soubory"
+msgstr[2] "%(counter)s souboru"
+msgstr[3] "%(counter)s souborů"
+
+msgid "filtered"
+msgstr "filtrováno"
+
+msgid "Name"
+msgstr "Název"
+
+msgid "Size"
+msgstr "Velikost"
+
+msgid "Duration"
+msgstr "Délka"
+
+msgid "Uploaded"
+msgstr "Nahráno"
+
+msgid "Actions"
+msgstr "Akce"
+
+#, python-format
+msgid ""
+"Showing <span class=\"font-medium\">%(start)s</span> to <span class=\"font-"
+"medium\">%(end)s</span> of <span class=\"font-medium\">%(total)s</span> "
+"results"
+msgstr ""
+"Zobrazeno <span class=\"font-medium\">%(start)s</span> až <span class=\"font-"
+"medium\">%(end)s</span> z <span class=\"font-medium\">%(total)s</span> "
+"výsledků"
+
+msgid "Previous"
+msgstr "Předchozí"
+
+msgid "Next"
+msgstr "Další"
+
+msgid "No matching files"
+msgstr "Žádné odpovídající soubory"
+
+msgid "Try adjusting your filters or search term."
+msgstr "Zkuste upravit filtry nebo hledaný výraz."
+
+msgid "No files uploaded yet"
+msgstr "Zatím nebyly nahrány žádné soubory"
+
+msgid "Upload a file above, or go to"
+msgstr "Nahrajte soubor výše, nebo přejděte na"
+
+msgid "to transcribe immediately."
+msgstr "pro okamžitý přepis."
+
+msgid "File:"
+msgstr "Soubor:"
+
+msgid "Strategy"
+msgstr "Strategie"
+
+msgid "Local (Private)"
+msgstr "Lokální (soukromé)"
+
+msgid "Cloud (Fast)"
+msgstr "Cloud (rychlé)"
+
+msgid "Cloud processing is disabled in secure mode."
+msgstr "Cloudové zpracování je v bezpečném režimu zakázáno."
+
+msgid "Model"
+msgstr "Model"
+
+msgid "Language"
+msgstr "Jazyk"
+
+msgid "Delete file after transcription completes"
+msgstr "Smazat soubor po dokončení přepisu"
+
+msgid "Email me when done"
+msgstr "Upozornit emailem po dokončení"
+
+msgid "Start Transcription"
+msgstr "Zahájit přepis"
+
+msgid "Cancel"
+msgstr "Zrušit"
+
+#, python-format
+msgid "Processing (%(count)s)"
+msgstr "Zpracování (%(count)s)"
+
+msgid "Waiting in queue..."
+msgstr "Čeká ve frontě..."
+
+#, python-format
+msgid "Est. %(time)s"
+msgstr "Odhad %(time)s"
+
+msgid "Extract Audio"
+msgstr "Extrahovat audio"
+
+msgid "Extract audio from"
+msgstr "Extrahovat audio z"
+
+msgid "Download MP3"
+msgstr "Stáhnout MP3"
+
+msgid "Extract and download — file available for 1 hour"
+msgstr "Extrahovat a stáhnout — soubor dostupný 1 hodinu"
+
+msgid "Save in library"
+msgstr "Uložit do knihovny"
+
+msgid "Creates a new audio file in your file library"
+msgstr "Vytvoří nový audio soubor ve vaší knihovně souborů"
+
+msgid "Preview file"
+msgstr "Náhled souboru"
+
+msgid "Rename"
+msgstr "Přejmenovat"
+
+msgid "Show transcriptions"
+msgstr "Zobrazit přepisy"
+
+msgid "Create transcription"
+msgstr "Vytvořit přepis"
+
+msgid "Download"
+msgstr "Stáhnout"
+
+msgid "Extracting audio..."
+msgstr "Extrahování audia..."
+
+msgid "Extract audio"
+msgstr "Extrahovat audio"
+
+#, python-format
+msgid ""
+"This file has %(count)s transcription(s). Deleting it will remove playback "
+"capability. Transcriptions will be preserved. Continue?"
+msgstr ""
+"Tento soubor má %(count)s přepisů. Smazáním ztratíte možnost přehrávání. "
+"Přepisy budou zachovány. Pokračovat?"
+
+#, python-format
+msgid "Delete file '%(filename)s'?"
+msgstr "Smazat soubor '%(filename)s'?"
+
+msgid "Delete file"
+msgstr "Smazat soubor"
+
+msgid "Your browser does not support the audio element."
+msgstr "Váš prohlížeč nepodporuje přehrávání audia."
+
+msgid "Your browser does not support the video element."
+msgstr "Váš prohlížeč nepodporuje přehrávání videa."
+
+msgid "Close preview"
+msgstr "Zavřít náhled"
+
+msgid "Created"
+msgstr "Vytvořeno"
+
+msgid "View"
+msgstr "Zobrazit"
+
+msgid "Queue Status"
+msgstr "Stav fronty"
+
+msgid "Local Queue:"
+msgstr "Lokální fronta:"
+
+#, python-format
+msgid "(~%(minutes)s min)"
+msgstr "(~%(minutes)s min)"
+
+msgid "Cloud Queue:"
+msgstr "Cloudová fronta:"
+
+msgid "Save"
+msgstr "Uložit"
+
+msgid "Click to play from this time"
+msgstr "Klikněte pro přehrání od tohoto času"
+
+msgid "Click to edit speaker"
+msgstr "Klikněte pro úpravu mluvčího"
+
+msgid "Click to assign speaker"
+msgstr "Klikněte pro přiřazení mluvčího"
+
+msgid "+ Speaker"
+msgstr "+ Mluvčí"
+
+msgid "Click to play"
+msgstr "Klikněte pro přehrání"
+
+msgid "No segments available."
+msgstr "Žádné segmenty nejsou k dispozici."
+
+msgid "Speakers:"
+msgstr "Mluvčí:"
+
+#, python-format
+msgid "Click to rename (%(count)s segments)"
+msgstr "Klikněte pro přejmenování (%(count)s segmentů)"
+
+msgid "No speakers detected"
+msgstr "Žádní mluvčí nezjištěni"
+
+msgid "Template"
+msgstr "Šablona"
+
+msgid "Global Templates"
+msgstr "Globální šablony"
+
+msgid "My Templates"
+msgstr "Moje šablony"
+
+msgid "Generate"
+msgstr "Generovat"
+
+msgid "Local summarization (Ollama)"
+msgstr "Lokální sumarizace (Ollama)"
+
+msgid "Manage templates"
+msgstr "Spravovat šablony"
+
+msgid "Search in filename or text..."
+msgstr "Hledat v názvu souboru nebo textu..."
+
+msgid "All statuses"
+msgstr "Všechny stavy"
+
+msgid "All tags"
+msgstr "Všechny štítky"
+
+#, python-format
+msgid "Completed at %(date)s"
+msgstr "Dokončeno %(date)s"
+
+#, python-format
+msgid "Processing chunk %(current)s/%(total_chunks)s"
+msgstr "Zpracování chunku %(current)s/%(total_chunks)s"
+
+#, python-format
+msgid "Elapsed: %(elapsed)s"
+msgstr "Uplynulo: %(elapsed)s"
+
+#, python-format
+msgid "~%(minutes)s min remaining"
+msgstr "Zbývá ~%(minutes)s min"
+
+msgid "Error"
+msgstr "Chyba"
+
+msgid "Upload & Transcribe"
+msgstr "Nahrát a přepsat"
+
+msgid "Download & Transcribe"
+msgstr "Stáhnout a přepsat"
+
+msgid "Record audio from your microphone with optional live transcription."
+msgstr "Nahrávejte zvuk z mikrofonu s volitelným živým přepisem."
+
+msgid "Recording Mode"
+msgstr "Režim nahrávání"
+
+msgid "Record Only"
+msgstr "Pouze nahrávat"
+
+msgid "Simple dictaphone. Audio is saved for later transcription."
+msgstr "Jednoduchý diktafon. Audio je uloženo pro pozdější přepis."
+
+msgid "Live Transcription"
+msgstr "Živý přepis"
+
+msgid "See text in real-time while recording. Requires active connection."
+msgstr ""
+"Sledujte text v reálném čase při nahrávání. Vyžaduje aktivní připojení."
+
+msgid "Transcription Model"
+msgstr "Model přepisu"
+
+msgid "Cloud"
+msgstr "Cloud"
+
+msgid "Local"
+msgstr "Lokální"
+
+msgid "Start Recording"
+msgstr "Zahájit nahrávání"
+
+msgid "Pause"
+msgstr "Pozastavit"
+
+msgid "Resume"
+msgstr "Pokračovat"
+
+msgid "Stop"
+msgstr "Zastavit"
+
+msgid "Live Transcript"
+msgstr "Živý přepis"
+
+msgid "Waiting for speech..."
+msgstr "Čekání na řeč..."
+
+msgid "Recording Complete"
+msgstr "Nahrávání dokončeno"
+
+msgid "Duration:"
+msgstr "Délka:"
+
+msgid "Uploading recording..."
+msgstr "Nahrávání záznamu..."
+
+msgid "Save & Process"
+msgstr "Uložit a zpracovat"
+
+msgid "Download Backup"
+msgstr "Stáhnout zálohu"
+
+msgid "Recording saved successfully"
+msgstr "Nahrávka úspěšně uložena"
+
+msgid "Your recording has been uploaded and transcription is being processed."
+msgstr "Vaše nahrávka byla nahrána a přepis se zpracovává."
+
+msgid "View Transcription"
+msgstr "Zobrazit přepis"
+
+msgid "Record Another"
+msgstr "Nahrát další"
+
+msgid "Upload failed"
+msgstr "Nahrávání selhalo"
+
+msgid "Retry Upload"
+msgstr "Zkusit znovu"
+
+msgid "Transcript Preview"
+msgstr "Náhled přepisu"
+
+msgid "Recording"
+msgstr "Nahrávání"
+
+msgid "Paused"
+msgstr "Pozastaveno"
+
+msgid "Connected"
+msgstr "Připojeno"
+
+msgid "Reconnecting..."
+msgstr "Připojování..."
+
+msgid "Disconnected"
+msgstr "Odpojeno"
+
+msgid "Microphone access denied. Please allow microphone access and try again."
+msgstr ""
+"Přístup k mikrofonu zamítnut. Povolte přístup k mikrofonu a zkuste to znovu."
+
+msgid "Live transcription unavailable. Recording continues locally."
+msgstr "Živý přepis není dostupný. Nahrávání pokračuje lokálně."
+
+msgid "Connection lost. Recording continues locally."
+msgstr "Spojení ztraceno. Nahrávání pokračuje lokálně."
+
+msgid "No audio recorded."
+msgstr "Nebylo nahráno žádné audio."
+
+msgid "Recording saved successfully!"
+msgstr "Nahrávka úspěšně uložena!"
+
+msgid "Upload failed:"
+msgstr "Nahrávání selhalo:"
+
+msgid "Recording in progress. Are you sure you want to leave?"
+msgstr "Probíhá nahrávání. Opravdu chcete odejít?"
+
+msgid "Manage your custom templates for AI summarization."
+msgstr "Spravujte své vlastní šablony pro AI sumarizaci."
+
+msgid "New Template"
+msgstr "Nová šablona"
+
+msgid "e.g. Business Meeting"
+msgstr "např. Obchodní jednání"
+
+msgid "Prompt"
+msgstr "Prompt"
+
+msgid "Instructions for the AI — what should the summary contain?"
+msgstr "Instrukce pro AI — co má souhrn obsahovat?"
+
+msgid "Edit"
+msgstr "Upravit"
+
+msgid "Delete"
+msgstr "Smazat"
+
+msgid "No custom templates"
+msgstr "Žádné vlastní šablony"
+
+msgid "Create your first template or duplicate a global one below."
+msgstr "Vytvořte svou první šablonu nebo zduplikujte globální šablonu níže."
+
+msgid ""
+"These templates are available to all users. Duplicate one to customize it."
+msgstr ""
+"Tyto šablony jsou dostupné všem uživatelům. Zduplikujte si jednu a "
+"přizpůsobte ji."
+
+msgid "Global"
+msgstr "Globální"
+
+msgid "Duplicate"
+msgstr "Duplikovat"
+
+msgid "No global templates available."
+msgstr "Žádné globální šablony nejsou k dispozici."
+
+msgid "Export"
+msgstr "Exportovat"
+
+msgid "TXT (Plain text)"
+msgstr "TXT (prostý text)"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "DOCX (Word)"
+msgstr "DOCX (Word)"
+
+msgid "Delete media file only"
+msgstr "Smazat pouze mediální soubor"
+
+msgid "Transcription will be preserved"
+msgstr "Přepis bude zachován"
+
+msgid "Delete transcription"
+msgstr "Smazat přepis"
+
+msgid "Also deletes media file"
+msgstr "Smaže i mediální soubor"
+
+msgid "Permanent"
+msgstr "Trvalé"
+
+msgid "Processing Time"
+msgstr "Doba zpracování"
+
+msgid "Add tag"
+msgstr "Přidat štítek"
+
+msgid "Tag name..."
+msgstr "Název štítku..."
+
+msgid "Processing Warning"
+msgstr "Upozornění zpracování"
+
+#, python-format
+msgid "Partial Transcription (%(count)s chunks failed)"
+msgstr "Částečný přepis (%(count)s chunků selhalo)"
+
+#, python-format
+msgid "Missing: %(start)ss - %(end)ss"
+msgstr "Chybí: %(start)ss - %(end)ss"
+
+msgid "Retry"
+msgstr "Opakovat"
+
+#, python-format
+msgid "Other transcriptions from this file (%(count)s)"
+msgstr "Další přepisy z tohoto souboru (%(count)s)"
+
+msgid "Loading waveform..."
+msgstr "Načítání vlny..."
+
+msgid "Media file was deleted"
+msgstr "Mediální soubor byl smazán"
+
+msgid "Uploaded:"
+msgstr "Nahráno:"
+
+msgid "Segments"
+msgstr "Segmenty"
+
+msgid "Full Text"
+msgstr "Celý text"
+
+msgid "Click on a segment to jump to that time"
+msgstr "Klikněte na segment pro přeskok na daný čas"
+
+msgid "Search segments..."
+msgstr "Hledat v segmentech..."
+
+msgid "Copy to clipboard"
+msgstr "Kopírovat do schránky"
+
+msgid "Generating summary..."
+msgstr "Generování souhrnu..."
+
+msgid "CPU model"
+msgstr "CPU model"
+
+msgid "long texts take several minutes"
+msgstr "dlouhé texty trvají několik minut"
+
+#, python-format
+msgid "%(count)s tokens"
+msgstr "%(count)s tokenů"
+
+msgid "Copy"
+msgstr "Kopírovat"
+
+msgid "No summary yet"
+msgstr "Zatím žádný souhrn"
+
+msgid "Select a template above and generate an AI summary."
+msgstr "Vyberte šablonu výše a vygenerujte AI souhrn."
+
+msgid "Transcription cancelled"
+msgstr "Přepis zrušen"
+
+msgid "This transcription was cancelled by the user."
+msgstr "Tento přepis byl zrušen uživatelem."
+
+msgid ""
+"You can delete this file or upload it again to start a new transcription."
+msgstr "Můžete smazat tento soubor nebo ho nahrát znovu a zahájit nový přepis."
+
+msgid "Transcription in progress"
+msgstr "Přepis probíhá"
+
+#, python-format
+msgid ""
+"The transcription is being generated using the <strong>%(model)s</strong> "
+"model."
+msgstr "Přepis je generován modelem <strong>%(model)s</strong>."
+
+#, python-format
+msgid "Estimated time: +- %(time)s"
+msgstr "Odhadovaný čas: +- %(time)s"
+
+#, python-format
+msgid "(Ready around %(ready_time)s)"
+msgstr "(Hotovo přibližně v %(ready_time)s)"
+
+msgid "Calculating estimated time..."
+msgstr "Výpočet odhadovaného času..."
+
+msgid ""
+"The page will automatically refresh to show the results once it's finished."
+msgstr "Stránka se automaticky obnoví a zobrazí výsledky po dokončení."
+
+msgid "Title updated"
+msgstr "Název aktualizován"
+
+msgid "Are you sure you want to cancel this transcription?"
+msgstr "Opravdu chcete zrušit tento přepis?"
+
+msgid ""
+"Warning: There are other transcriptions from this file. Deleting the media "
+"file will affect playback for all of them."
+msgstr ""
+"Upozornění: Z tohoto souboru existují další přepisy. Smazání mediálního "
+"souboru ovlivní přehrávání u všech."
+
+msgid "Continue?"
+msgstr "Pokračovat?"
+
+msgid "Delete the media file? The transcription will be preserved."
+msgstr "Smazat mediální soubor? Přepis bude zachován."
+
+msgid "Copied to clipboard!"
+msgstr "Zkopírováno do schránky!"
+
+msgid "Failed to rename speaker. Please try again."
+msgstr "Přejmenování mluvčího selhalo. Zkuste to prosím znovu."
+
+msgid "Rename Speaker (All Segments)"
+msgstr "Přejmenovat mluvčího (všechny segmenty)"
+
+msgid "Edit Speaker"
+msgstr "Upravit mluvčího"
+
+msgid "Assign Speaker"
+msgstr "Přiřadit mluvčího"
+
+msgid "Speaker name"
+msgstr "Jméno mluvčího"
+
+msgid "e.g., Michael, Host, Guest 1"
+msgstr "např. Michal, Moderátor, Host 1"
+
+msgid "Just this segment"
+msgstr "Pouze tento segment"
+
+msgid "All segments of"
+msgstr "Všechny segmenty mluvčího"
+
+msgid "Apply to"
+msgstr "Použít na"
+
+msgid "Remove speaker label from this segment?"
+msgstr "Odebrat označení mluvčího z tohoto segmentu?"
+
+msgid "Summary copied to clipboard!"
+msgstr "Souhrn zkopírován do schránky!"
+
+msgid "Delete this summary? This cannot be undone."
+msgstr "Smazat tento souhrn? Tuto akci nelze vrátit zpět."
+
+msgid "Generating..."
+msgstr "Generování..."
+
+msgid "Failed to generate summary. Network error — please try again."
+msgstr "Generování souhrnu selhalo. Chyba sítě — zkuste to prosím znovu."
+
+msgid "Summary generation timed out. Check back later."
+msgstr "Generování souhrnu vypršelo. Zkontrolujte to později."
+
+msgid "Done!"
+msgstr "Hotovo!"
+
+msgid "Summary generation failed:"
+msgstr "Generování souhrnu selhalo:"
+
+msgid "All Transcriptions"
+msgstr "Všechny přepisy"
+
+#, python-format
+msgid "%(counter)s transcription"
+msgid_plural "%(counter)s transcriptions"
+msgstr[0] "%(counter)s přepis"
+msgstr[1] "%(counter)s přepisy"
+msgstr[2] "%(counter)s přepisu"
+msgstr[3] "%(counter)s přepisů"
+
+msgid "Has summary"
+msgstr "Má souhrn"
+
+msgid "Model:"
+msgstr "Model:"
+
+msgid "Language:"
+msgstr "Jazyk:"
+
+msgid "No matching transcriptions"
+msgstr "Žádné odpovídající přepisy"
+
+msgid "No transcriptions"
+msgstr "Žádné přepisy"
+
+msgid "Upload a file or provide a URL to an audio/video for transcription."
+msgstr "Nahrajte soubor nebo zadejte URL audio/video souboru pro přepis."
+
+msgid "Transcription unavailable"
+msgstr "Přepis nedostupný"
+
+msgid "Offline mode"
+msgstr "Offline režim"
+
+msgid "Available models:"
+msgstr "Dostupné modely:"
+
+msgid "Audio/Video File"
+msgstr "Audio/Video soubor"
+
+msgid "Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI"
+msgstr "Podporované formáty: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI"
+
+msgid ""
+"Enter a direct link to an audio/video file. SharePoint/OneDrive links are "
+"supported."
+msgstr ""
+"Zadejte přímý odkaz na audio/video soubor. Odkazy na SharePoint/OneDrive "
+"jsou podporovány."
+
+msgid "Connected to Microsoft"
+msgstr "Připojeno k Microsoftu"
+
+msgid "disconnect"
+msgstr "odpojit"
+
+msgid "SharePoint authentication required"
+msgstr "Vyžadováno ověření SharePoint"
+
+msgid ""
+"This SharePoint link requires you to sign in with your Microsoft account."
+msgstr "Tento odkaz na SharePoint vyžaduje přihlášení vaším účtem Microsoft."
+
+msgid "Sign in with Microsoft"
+msgstr "Přihlásit se přes Microsoft"
+
+msgid ""
+"Microsoft integration is not configured. Please download the file manually."
+msgstr ""
+"Integrace s Microsoftem není nakonfigurována. Stáhněte prosím soubor ručně."
+
+msgid "Uploading file..."
+msgstr "Nahrávání souboru..."
+
+msgid "Processing Strategy"
+msgstr "Strategie zpracování"
+
+msgid "Secure Local"
+msgstr "Zabezpečené lokální"
+
+#, python-format
+msgid ""
+"Processing happens on this server. Data never leaves your infrastructure. "
+"100%% Private."
+msgstr ""
+"Zpracování probíhá na tomto serveru. Data nikdy neopustí vaši "
+"infrastrukturu. 100%% soukromé."
+
+msgid "Cloud Fast"
+msgstr "Cloud rychlé"
+
+msgid ""
+"Fastest processing via OpenAI/Google APIs. Data is handled according to each "
+"provider's privacy policy."
+msgstr ""
+"Nejrychlejší zpracování přes API OpenAI/Google. Data jsou zpracována dle "
+"zásad ochrany osobních údajů jednotlivých poskytovatelů."
+
+msgid "Select a local Whisper model."
+msgstr "Vyberte lokální model Whisper."
+
+msgid "Delete file after transcription"
+msgstr "Smazat soubor po přepisu"
+
+msgid ""
+"The uploaded file will be permanently deleted once transcription is complete."
+msgstr "Nahraný soubor bude po dokončení přepisu trvale smazán."
+
+msgid ""
+"Receive an email notification when this transcription completes or fails."
+msgstr "Obdržet emailové oznámení po dokončení nebo selhání přepisu."
+
+msgid "Add tag..."
+msgstr "Přidat štítek..."
+
+msgid "Press Enter or comma to add a tag."
+msgstr "Stiskněte Enter nebo čárku pro přidání štítku."
+
+msgid "Select a local Whisper model based on your speed/accuracy needs."
+msgstr ""
+"Vyberte lokální model Whisper podle vašich požadavků na rychlost a přesnost."
+
+msgid "Select a cloud provider. Requires configured API keys."
+msgstr "Vyberte cloudového poskytovatele. Vyžaduje nakonfigurované API klíče."
+
+msgid "Downloading file..."
+msgstr "Stahování souboru..."
+
+msgid "Processing on server..."
+msgstr "Zpracování na serveru..."
+
+msgid "Upload failed. Please check file size and your connection."
+msgstr "Nahrávání selhalo. Zkontrolujte velikost souboru a své připojení."
+
+msgid "Download failed. Please check the URL."
+msgstr "Stahování selhalo. Zkontrolujte URL adresu."
+
+msgid "Configure your default preferences for transcriptions."
+msgstr "Nastavte si výchozí předvolby pro přepisy."
+
+msgid "Interface Language"
+msgstr "Jazyk rozhraní"
+
+msgid "Leave empty for automatic browser detection."
+msgstr "Nechte prázdné pro automatickou detekci jazyka prohlížeče."
+
+msgid "Transcription Defaults"
+msgstr "Výchozí nastavení přepisů"
+
+msgid "These values will be pre-selected when you upload new files."
+msgstr "Tyto hodnoty budou předvyplněny při nahrávání nových souborů."
+
+msgid "Default Model"
+msgstr "Výchozí model"
+
+#, python-format
+msgid "Current site default: %(model)s"
+msgstr "Aktuální výchozí: %(model)s"
+
+msgid "Default Strategy"
+msgstr "Výchozí strategie"
+
+#, python-format
+msgid "Current site default: %(strategy)s"
+msgstr "Aktuální výchozí: %(strategy)s"
+
+msgid "Secure Mode Active:"
+msgstr "Bezpečný režim aktivní:"
+
+msgid "Cloud processing is disabled by administrator."
+msgstr "Cloudové zpracování je zakázáno administrátorem."
+
+msgid ""
+"Automatically delete the uploaded media file once transcription is complete."
+msgstr "Automaticky smazat nahraný soubor po dokončení přepisu."
+
+msgid "Data Retention"
+msgstr "Uchovávání dat"
+
+msgid ""
+"Automatically delete old files and transcriptions. Leave empty to use site "
+"defaults or never delete."
+msgstr ""
+"Automaticky mazat staré soubory a přepisy. Nechte prázdné pro použití "
+"výchozích hodnot nebo nikdy nemazat."
+
+msgid "Keep files for (days)"
+msgstr "Uchovávat soubory (dny)"
+
+#, python-format
+msgid "Max allowed: %(days)s days"
+msgstr "Maximálně povoleno: %(days)s dní"
+
+msgid "No limit set"
+msgstr "Bez omezení"
+
+msgid "Keep transcriptions for (days)"
+msgstr "Uchovávat přepisy (dny)"
+
+msgid "Notifications"
+msgstr "Oznámení"
+
+msgid "Email notifications"
+msgstr "Emailová oznámení"
+
+msgid ""
+"Sets the default for the \"Email me when done\" checkbox on upload. You can "
+"still override it per transcription."
+msgstr ""
+"Nastavuje výchozí hodnotu pro zaškrtávací políčko \"Upozornit emailem po "
+"dokončení\" při nahrávání. Můžete to přepsat u každého přepisu."
+
+msgid "Security"
+msgstr "Zabezpečení"
+
+msgid "Secure Mode"
+msgstr "Bezpečný režim"
+
+msgid ""
+"Enabled globally by administrator. Cloud processing is disabled for all "
+"users."
+msgstr ""
+"Povoleno globálně administrátorem. Cloudové zpracování je zakázáno pro "
+"všechny uživatele."
+
+msgid "Enforced by administrator. Cloud processing is disabled."
+msgstr "Vynuceno administrátorem. Cloudové zpracování je zakázáno."
+
+msgid ""
+"When enabled, cloud processing options are hidden. All data stays on this "
+"server."
+msgstr ""
+"Když je zapnuto, možnosti cloudového zpracování jsou skryty. Všechna data "
+"zůstávají na tomto serveru."
+
+msgid "Your Current Effective Settings"
+msgstr "Vaše aktuální platná nastavení"
+
+msgid "Auto (browser)"
+msgstr "Automaticky (prohlížeč)"
+
+msgid "File retention"
+msgstr "Uchovávání souborů"
+
+#, python-format
+msgid "%(days)s days"
+msgstr "%(days)s dní"
+
+msgid "Never"
+msgstr "Nikdy"
+
+msgid "Transcription retention"
+msgstr "Uchovávání přepisů"
+
+msgid "Secure mode"
+msgstr "Bezpečný režim"
+
+msgid "Enabled"
+msgstr "Zapnuto"
+
+msgid "Disabled"
+msgstr "Vypnuto"
+
+msgid "Save Settings"
+msgstr "Uložit nastavení"
+
+msgid "You received this email because you have an account on"
+msgstr "Tento email jste obdrželi, protože máte účet na"
+
+msgid "Manage notification settings"
+msgstr "Spravovat nastavení oznámení"
+
+msgid "Password Reset"
+msgstr "Obnovení hesla"
+
+#, python-format
+msgid "Hello <strong>%(username)s</strong>,"
+msgstr "Dobrý den, <strong>%(username)s</strong>,"
+
+msgid ""
+"Your administrator has requested a password reset for your account. Click "
+"the button below to set a new password:"
+msgstr ""
+"Váš administrátor požádal o obnovení hesla pro váš účet. Klikněte na "
+"tlačítko níže pro nastavení nového hesla:"
+
+msgid "Reset Password"
+msgstr "Obnovit heslo"
+
+#, python-format
+msgid ""
+"This link will expire in %(days)s day. If it expires, contact your "
+"administrator."
+msgid_plural ""
+"This link will expire in %(days)s days. If it expires, contact your "
+"administrator."
+msgstr[0] ""
+"Platnost tohoto odkazu vyprší za %(days)s den. Pokud vyprší, kontaktujte "
+"správce."
+msgstr[1] ""
+"Platnost tohoto odkazu vyprší za %(days)s dny. Pokud vyprší, kontaktujte "
+"správce."
+msgstr[2] ""
+"Platnost tohoto odkazu vyprší za %(days)s dne. Pokud vyprší, kontaktujte "
+"správce."
+msgstr[3] ""
+"Platnost tohoto odkazu vyprší za %(days)s dní. Pokud vyprší, kontaktujte "
+"správce."
+
+msgid ""
+"If you did not expect this email, you can safely ignore it. Your password "
+"will remain unchanged."
+msgstr ""
+"Pokud jste tento email neočekávali, můžete jej bezpečně ignorovat. Vaše "
+"heslo zůstane nezměněno."
+
+#, python-format
+msgid "Hello %(username)s,"
+msgstr "Dobrý den, %(username)s,"
+
+msgid ""
+"Your administrator has requested a password reset for your account. Click "
+"the link below to set a new password:"
+msgstr ""
+"Váš administrátor požádal o obnovení hesla pro váš účet. Klikněte na odkaz "
+"níže pro nastavení nového hesla:"
+
+msgid "Transcription Complete"
+msgstr "Přepis dokončen"
+
+msgid "Your transcription has been completed successfully."
+msgstr "Váš přepis byl úspěšně dokončen."
+
+msgid "Processing time:"
+msgstr "Doba zpracování:"
+
+msgid "View transcription:"
+msgstr "Zobrazit přepis:"
+
+msgid "Transcription Failed"
+msgstr "Přepis selhal"
+
+msgid "Unfortunately, your transcription could not be completed."
+msgstr "Váš přepis se bohužel nepodařilo dokončit."
+
+msgid "Error:"
+msgstr "Chyba:"
+
+msgid "View Details"
+msgstr "Zobrazit podrobnosti"
+
+msgid ""
+"You can try again from the transcription detail page or contact your "
+"administrator if the issue persists."
+msgstr ""
+"Můžete to zkusit znovu ze stránky přepisu nebo kontaktovat správce, pokud "
+"problém přetrvává."
+
+msgid "View details:"
+msgstr "Zobrazit podrobnosti:"
+
+msgid ""
+"Your account has been created. Inkscriptio is an audio and video "
+"transcription tool that converts speech to text using advanced AI models."
+msgstr ""
+"Váš účet byl vytvořen. Inkscriptio je nástroj pro přepis audia a videa, "
+"který převádí řeč na text pomocí pokročilých AI modelů."
+
+msgid "You can sign in using your organization's SSO credentials:"
+msgstr "Můžete se přihlásit pomocí SSO přihlašovacích údajů vaší organizace:"
+
+msgid "Sign In"
+msgstr "Přihlásit se"
+
+msgid "To get started, please set your password:"
+msgstr "Pro začátek si prosím nastavte heslo:"
+
+msgid "Set Your Password"
+msgstr "Nastavte si heslo"
+
+msgid "Set Password"
+msgstr "Nastavit heslo"
+
+msgid "Set your password"
+msgstr "Nastavte si heslo"
+
+msgid "New password"
+msgstr "Nové heslo"
+
+msgid "Confirm password"
+msgstr "Potvrzení hesla"
+
+msgid "This password reset link is invalid or has expired."
+msgstr "Tento odkaz pro obnovení hesla je neplatný nebo vypršel."
+
+msgid "Go to login page"
+msgstr "Přejít na přihlašovací stránku"
