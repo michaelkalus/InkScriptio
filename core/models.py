@@ -4,6 +4,7 @@ from django.conf import settings as django_settings
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from auditlog.registry import auditlog
 
 
@@ -29,9 +30,9 @@ class MediaFile(models.Model):
     )
 
     class Source(models.TextChoices):
-        UPLOAD = 'upload', 'File Upload'
-        URL = 'url', 'URL Download'
-        RECORDING = 'recording', 'Live Recording'
+        UPLOAD = 'upload', _('File Upload')
+        URL = 'url', _('URL Download')
+        RECORDING = 'recording', _('Live Recording')
 
     source = models.CharField(
         max_length=20,
@@ -42,6 +43,8 @@ class MediaFile(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = _('Media File')
+        verbose_name_plural = _('Media Files')
 
     def __str__(self):
         return self.original_filename
@@ -58,37 +61,37 @@ class Transcription(models.Model):
     """Transcription of a media file."""
 
     class Status(models.TextChoices):
-        PENDING = 'pending', 'Pending'
-        PROCESSING = 'processing', 'Processing'
-        COMPLETED = 'completed', 'Completed'
-        FAILED = 'failed', 'Failed'
-        CANCELLED = 'cancelled', 'Cancelled'
+        PENDING = 'pending', _('Pending')
+        PROCESSING = 'processing', _('Processing')
+        COMPLETED = 'completed', _('Completed')
+        FAILED = 'failed', _('Failed')
+        CANCELLED = 'cancelled', _('Cancelled')
 
     class WhisperModel(models.TextChoices):
         # Local Models
-        TINY = 'tiny', 'Whisper Tiny (Local)'
-        BASE = 'base', 'Whisper Base (Local)'
-        SMALL = 'small', 'Whisper Small (Local)'
-        MEDIUM = 'medium', 'Whisper Medium (Local)'
-        LARGE = 'large-v3', 'Whisper Large v3 (Local)'
-        TURBO = 'turbo', 'Whisper Large v3 Turbo (Local - Recommended)'
-        WHISPERX = 'whisperx-large-v3', 'WhisperX Large v3 (Local)'
-        QWEN3_ASR = 'qwen3-asr-1.7b', 'Qwen3-ASR 1.7B (Local)'
-        PARAKEET = 'nvidia-parakeet', 'NVIDIA Parakeet (Local - Coming Soon)'
-        
+        TINY = 'tiny', _('Whisper Tiny (Local)')
+        BASE = 'base', _('Whisper Base (Local)')
+        SMALL = 'small', _('Whisper Small (Local)')
+        MEDIUM = 'medium', _('Whisper Medium (Local)')
+        LARGE = 'large-v3', _('Whisper Large v3 (Local)')
+        TURBO = 'turbo', _('Whisper Large v3 Turbo (Local - Recommended)')
+        WHISPERX = 'whisperx-large-v3', _('WhisperX Large v3 (Local)')
+        QWEN3_ASR = 'qwen3-asr-1.7b', _('Qwen3-ASR 1.7B (Local)')
+        PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet (Local - Coming Soon)')
+
         # Cloud Models
-        OPENAI = 'openai-whisper', 'OpenAI Whisper v3 (Cloud)'
-        GOOGLE = 'google-stt', 'Google Cloud Speech-to-Text (Cloud)'
-        ELEVENLABS = 'elevenlabs-stt', 'ElevenLabs Scribe v2 (Cloud)'
-        DEEPGRAM = 'deepgram-nova3', 'Deepgram Nova-3 (Cloud)'
+        OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
+        GOOGLE = 'google-stt', _('Google Cloud Speech-to-Text (Cloud)')
+        ELEVENLABS = 'elevenlabs-stt', _('ElevenLabs Scribe v2 (Cloud)')
+        DEEPGRAM = 'deepgram-nova3', _('Deepgram Nova-3 (Cloud)')
 
     class Language(models.TextChoices):
-        CZECH = 'cs', 'Czech'
-        ENGLISH = 'en', 'English'
+        CZECH = 'cs', _('Czech')
+        ENGLISH = 'en', _('English')
 
     class Strategy(models.TextChoices):
-        LOCAL = 'local_secure', 'Local Secure (100% Private)'
-        CLOUD = 'cloud_fast', 'Cloud Fast (API Based)'
+        LOCAL = 'local_secure', _('Local Secure (100% Private)')
+        CLOUD = 'cloud_fast', _('Cloud Fast (API Based)')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     media_file = models.ForeignKey(
@@ -241,6 +244,8 @@ class Transcription(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = _('Transcription')
+        verbose_name_plural = _('Transcriptions')
 
     def __str__(self):
         return self.title or f"Transcription of {self.display_filename}"
@@ -321,7 +326,7 @@ class Transcription(models.Model):
         """Return formatted estimate."""
         seconds = self.get_estimated_seconds()
         if not seconds:
-            return "unknown"
+            return _("unknown")
         if seconds < 60:
             return f"{seconds} seconds"
         return f"{seconds // 60} min {seconds % 60} sec"
@@ -358,8 +363,8 @@ class Transcription(models.Model):
         if fallback_ranges:
             ranges_str = ", ".join(fallback_ranges)
             warnings.append(
-                f"Google Cloud failed to transcribe segments: {ranges_str}. "
-                f"These parts were transcribed locally using Whisper."
+                _("Google Cloud failed to transcribe segments: %(ranges)s. "
+                  "These parts were transcribed locally using Whisper.") % {'ranges': ranges_str}
             )
 
         return warnings if warnings else None
@@ -432,7 +437,7 @@ class Transcription(models.Model):
         """Return filename from file or snapshot."""
         if self.media_file:
             return self.media_file.original_filename
-        return self.original_filename_snapshot or "Unknown file"
+        return self.original_filename_snapshot or _("Unknown file")
 
     @property
     def display_duration(self):
@@ -460,8 +465,8 @@ class AIToolResult(models.Model):
     """Result from AI tools (summary, flashcards, etc.)."""
 
     class ToolType(models.TextChoices):
-        SUMMARY = 'summary', 'Summary'
-        FLASHCARDS = 'flashcards', 'Flashcards'
+        SUMMARY = 'summary', _('Summary')
+        FLASHCARDS = 'flashcards', _('Flashcards')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     transcription = models.ForeignKey(
@@ -499,8 +504,8 @@ class AIToolResult(models.Model):
 
     class Meta:
         ordering = ['-created_at']
-        verbose_name = 'Generated Content'
-        verbose_name_plural = 'Generated Content'
+        verbose_name = _('Generated Content')
+        verbose_name_plural = _('Generated Content')
 
     def __str__(self):
         return f"{self.get_tool_type_display()} for {self.transcription}"
@@ -533,8 +538,8 @@ class SummaryTemplate(models.Model):
 
     class Meta:
         ordering = ['-is_global', '-created_at']
-        verbose_name = 'Summary Template'
-        verbose_name_plural = 'Summary Templates'
+        verbose_name = _('Summary Template')
+        verbose_name_plural = _('Summary Templates')
 
     def __str__(self):
         if self.is_global:
@@ -688,8 +693,8 @@ class SiteSettings(models.Model):
     )
 
     class Meta:
-        verbose_name = 'Site Settings'
-        verbose_name_plural = 'Site Settings'
+        verbose_name = _('Site Settings')
+        verbose_name_plural = _('Site Settings')
 
     def __str__(self):
         return 'Site Settings'
@@ -863,8 +868,8 @@ class UserProfile(models.Model):
     )
 
     class Meta:
-        verbose_name = 'User Profile'
-        verbose_name_plural = 'User Profiles'
+        verbose_name = _('User Profile')
+        verbose_name_plural = _('User Profiles')
 
     def __str__(self):
         return f'Profile for {self.user.username}'
@@ -952,6 +957,8 @@ class TranscriptionLog(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = _('Transcription Log')
+        verbose_name_plural = _('Transcription Logs')
         indexes = [
             models.Index(fields=['user', 'created_at']),
             models.Index(fields=['processing_strategy', 'created_at']),
@@ -979,6 +986,8 @@ class SummaryLog(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        verbose_name = _('Summary Log')
+        verbose_name_plural = _('Summary Logs')
         indexes = [
             models.Index(fields=['user', 'created_at']),
             models.Index(fields=['llm_provider', 'created_at']),
@@ -992,12 +1001,12 @@ class LiveSession(models.Model):
     """Tracks active and completed live recording sessions."""
 
     class Status(models.TextChoices):
-        ACTIVE = 'active', 'Active'
-        STOPPED = 'stopped', 'Stopped'
-        UPLOADING = 'uploading', 'Uploading'
-        PROCESSING = 'processing', 'Processing'
-        COMPLETED = 'completed', 'Completed'
-        FAILED = 'failed', 'Failed'
+        ACTIVE = 'active', _('Active')
+        STOPPED = 'stopped', _('Stopped')
+        UPLOADING = 'uploading', _('Uploading')
+        PROCESSING = 'processing', _('Processing')
+        COMPLETED = 'completed', _('Completed')
+        FAILED = 'failed', _('Failed')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='live_sessions')
@@ -1018,8 +1027,8 @@ class LiveSession(models.Model):
 
     class Meta:
         ordering = ['-started_at']
-        verbose_name = 'Live Session'
-        verbose_name_plural = 'Live Sessions'
+        verbose_name = _('Live Session')
+        verbose_name_plural = _('Live Sessions')
 
     def __str__(self):
         return f"LiveSession {self.id} ({self.status})"
