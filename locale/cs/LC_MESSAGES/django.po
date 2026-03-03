@@ -1752,3 +1752,23 @@ msgstr "Tento odkaz pro obnovení hesla je neplatný nebo vypršel."
 
 msgid "Go to login page"
 msgstr "Přejít na přihlašovací stránku"
+
+#: templates/core/user_settings.html
+msgid "Account"
+msgstr "Účet"
+
+#: templates/core/user_settings.html
+msgid "Email"
+msgstr "E-mail"
+
+#: templates/core/user_settings.html
+msgid "First name"
+msgstr "Jméno"
+
+#: templates/core/user_settings.html
+msgid "Last name"
+msgstr "Příjmení"
+
+#: templates/core/user_settings.html
+msgid "Managed by %(provider)s"
+msgstr "Spravováno přes %(provider)s"

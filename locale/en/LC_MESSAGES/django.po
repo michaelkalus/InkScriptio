@@ -1694,3 +1694,23 @@ msgstr ""
 
 msgid "Go to login page"
 msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Account"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Email"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "First name"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Last name"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Managed by %(provider)s"
+msgstr ""
