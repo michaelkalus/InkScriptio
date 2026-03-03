@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Inkscriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-03 13:55+0100\n"
+"POT-Creation-Date: 2026-03-03 14:35+0100\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Czech\n"
@@ -1409,14 +1409,117 @@ msgstr "Nahrávání selhalo. Zkontrolujte velikost souboru a své připojení."
 msgid "Download failed. Please check the URL."
 msgstr "Stahování selhalo. Zkontrolujte URL adresu."
 
+msgid "Configure your default preferences for transcriptions."
+msgstr "Nastavte si výchozí předvolby pro přepisy."
+
 msgid "Interface Language"
 msgstr "Jazyk rozhraní"
 
 msgid "Leave empty for automatic browser detection."
 msgstr "Nechte prázdné pro automatickou detekci jazyka prohlížeče."
 
+msgid "Transcription Defaults"
+msgstr "Výchozí nastavení přepisů"
+
+msgid "These values will be pre-selected when you upload new files."
+msgstr "Tyto hodnoty budou předvyplněny při nahrávání nových souborů."
+
+msgid "Default Model"
+msgstr "Výchozí model"
+
+#, python-format
+msgid "Current site default: %(model)s"
+msgstr "Aktuální výchozí: %(model)s"
+
+msgid "Default Strategy"
+msgstr "Výchozí strategie"
+
+#, python-format
+msgid "Current site default: %(strategy)s"
+msgstr "Aktuální výchozí: %(strategy)s"
+
+msgid "Secure Mode Active:"
+msgstr "Bezpečný režim aktivní:"
+
+msgid "Cloud processing is disabled by administrator."
+msgstr "Cloudové zpracování je zakázáno administrátorem."
+
+msgid "Automatically delete the uploaded media file once transcription is complete."
+msgstr "Automaticky smazat nahraný soubor po dokončení přepisu."
+
+msgid "Data Retention"
+msgstr "Uchovávání dat"
+
+msgid "Automatically delete old files and transcriptions. Leave empty to use site defaults or never delete."
+msgstr "Automaticky mazat staré soubory a přepisy. Nechte prázdné pro použití výchozích hodnot nebo nikdy nemazat."
+
+msgid "Keep files for (days)"
+msgstr "Uchovávat soubory (dny)"
+
+#, python-format
+msgid "Max allowed: %(days)s days"
+msgstr "Maximálně povoleno: %(days)s dní"
+
+msgid "No limit set"
+msgstr "Bez omezení"
+
+msgid "Keep transcriptions for (days)"
+msgstr "Uchovávat přepisy (dny)"
+
+msgid "Notifications"
+msgstr "Oznámení"
+
+msgid "Email notifications"
+msgstr "Emailová oznámení"
+
+msgid "Sets the default for the \"Email me when done\" checkbox on upload. You can still override it per transcription."
+msgstr "Nastavuje výchozí hodnotu pro zaškrtávací políčko \"Upozornit emailem po dokončení\" při nahrávání. Můžete to přepsat u každého přepisu."
+
+msgid "Security"
+msgstr "Zabezpečení"
+
+msgid "Secure Mode"
+msgstr "Bezpečný režim"
+
+msgid "Enabled globally by administrator. Cloud processing is disabled for all users."
+msgstr "Povoleno globálně administrátorem. Cloudové zpracování je zakázáno pro všechny uživatele."
+
+msgid "Enforced by administrator. Cloud processing is disabled."
+msgstr "Vynuceno administrátorem. Cloudové zpracování je zakázáno."
+
+msgid "When enabled, cloud processing options are hidden. All data stays on this server."
+msgstr "Když je zapnuto, možnosti cloudového zpracování jsou skryty. Všechna data zůstávají na tomto serveru."
+
+msgid "Your Current Effective Settings"
+msgstr "Vaše aktuální platná nastavení"
+
 msgid "Auto (browser)"
 msgstr "Automaticky (prohlížeč)"
+
+msgid "File retention"
+msgstr "Uchovávání souborů"
+
+#, python-format
+msgid "%(days)s days"
+msgstr "%(days)s dní"
+
+msgid "Never"
+msgstr "Nikdy"
+
+msgid "Transcription retention"
+msgstr "Uchovávání přepisů"
+
+msgid "Secure mode"
+msgstr "Bezpečný režim"
+
+msgid "Enabled"
+msgstr "Zapnuto"
+
+msgid "Disabled"
+msgstr "Vypnuto"
+
+msgid "Save Settings"
+msgstr "Uložit nastavení"
 
 msgid "You received this email because you have an account on"
 msgstr "Tento email jste obdrželi, protože máte účet na"
@@ -1517,3 +1620,4 @@ msgstr "Tento odkaz pro obnovení hesla je neplatný nebo vypršel."
 
 msgid "Go to login page"
 msgstr "Přejít na přihlašovací stránku"
+
