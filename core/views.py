@@ -15,13 +15,14 @@ from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 import json
+from django.core.serializers.json import DjangoJSONEncoder
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
 from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult
+from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
 from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
@@ -275,6 +276,15 @@ def upload(request):
             )
             logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
+            # Add tags if provided
+            tag_names = request.POST.get('tags', '').strip()
+            if tag_names:
+                for name in tag_names.split(','):
+                    name = name.strip().lower()[:50]
+                    if name:
+                        tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+                        transcription.tags.add(tag)
+
             # Trigger Celery transcription task
             from .tasks import transcribe_audio
             task = transcribe_audio.delay(str(transcription.id))
@@ -344,12 +354,19 @@ def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
     transcriptions = Transcription.objects.filter(
         owner=request.user
-    ).select_related('media_file')
+    ).select_related('media_file').prefetch_related('tags').annotate(
+        summary_count=Count('ai_results', filter=Q(ai_results__tool_type='summary'))
+    )
 
     # Filter by status
     status = request.GET.get('status')
     if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
         transcriptions = transcriptions.filter(status=status)
+
+    # Filter by tag
+    tag_filter = request.GET.get('tag')
+    if tag_filter:
+        transcriptions = transcriptions.filter(tags__name=tag_filter)
 
     # Search by filename or transcription text (searches ALL records before pagination)
     search = request.GET.get('search')
@@ -369,10 +386,14 @@ def transcription_list(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
+    # User's tags for filter dropdown
+    user_tags = Tag.objects.filter(owner=request.user).values_list('name', flat=True)
+
     return render(request, 'core/transcription_list.html', {
         'transcriptions': page_obj,
         'page_obj': page_obj,
         'total_count': paginator.count,
+        'user_tags': user_tags,
     })
 
 
@@ -400,6 +421,7 @@ def transcription_detail(request, pk):
 
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
+        'tags': transcription.tags.all(),
         'global_templates': global_templates,
         'user_templates': user_templates,
         'summaries': summaries,
@@ -1590,8 +1612,8 @@ def record(request):
 
     return render(request, 'core/record.html', {
         'site_settings': site_settings,
-        'local_models': json.dumps(local_models),
-        'cloud_models': json.dumps(cloud_models),
+        'local_models': json.dumps(local_models, cls=DjangoJSONEncoder),
+        'cloud_models': json.dumps(cloud_models, cls=DjangoJSONEncoder),
         'is_secure': is_secure,
         'languages': Transcription.Language.choices,
     })
@@ -1739,6 +1761,75 @@ def record_upload(request):
         'transcription_id': str(transcription.id),
         'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
     })
+
+
+# ---------------------------------------------------------------------------
+# Tag management
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_POST
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+def transcription_add_tag(request, pk):
+    """Add a tag to a transcription. Creates the tag if it doesn't exist."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    name = request.POST.get('name', '').strip().lower()[:50]
+    if not name:
+        return HttpResponse(status=400)
+
+    tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+    transcription.tags.add(tag)
+
+    AuditEvent.log(AuditEvent.EventType.TAG_ADD, request=request,
+                   details={'tag': name, 'transcription_id': str(pk)})
+
+    return render(request, 'core/partials/tag_list.html', {
+        'transcription': transcription,
+        'tags': transcription.tags.all(),
+    })
+
+
+@login_required
+@require_POST
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+def transcription_remove_tag(request, pk):
+    """Remove a tag from a transcription."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    tag_id = request.POST.get('tag_id')
+    if not tag_id:
+        return HttpResponse(status=400)
+
+    tag = get_object_or_404(Tag, pk=tag_id, owner=request.user)
+    transcription.tags.remove(tag)
+
+    AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
+                   details={'tag': tag.name, 'transcription_id': str(pk)})
+
+    # Delete orphan tags (no transcriptions left)
+    if not tag.transcriptions.exists():
+        tag.delete()
+
+    return render(request, 'core/partials/tag_list.html', {
+        'transcription': transcription,
+        'tags': transcription.tags.all(),
+    })
+
+
+@login_required
+@ratelimit(key='user', rate='60/m', method='GET', block=True)
+def tag_autocomplete(request):
+    """JSON autocomplete for user's tags."""
+    q = request.GET.get('q', '').strip().lower()
+    if len(q) < 1:
+        return JsonResponse([], safe=False)
+
+    tags = Tag.objects.filter(
+        owner=request.user,
+        name__istartswith=q
+    ).values_list('name', flat=True)[:10]
+
+    return JsonResponse(list(tags), safe=False)
 
 
 # ---------------------------------------------------------------------------

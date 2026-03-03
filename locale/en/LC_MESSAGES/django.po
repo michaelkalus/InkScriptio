@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Inkscriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-03 13:55+0100\n"
+"POT-Creation-Date: 2026-03-03 15:01+0100\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: English\n"
@@ -79,6 +79,12 @@ msgstr ""
 msgid "SSO Login Failed"
 msgstr ""
 
+msgid "Tag Added"
+msgstr ""
+
+msgid "Tag Removed"
+msgstr ""
+
 msgid "Audit Event"
 msgstr ""
 
@@ -105,7 +111,8 @@ msgstr ""
 msgid "Failed to get access token: %(error)s"
 msgstr ""
 
-msgid "Successfully connected to Microsoft. You can now download SharePoint files."
+msgid ""
+"Successfully connected to Microsoft. You can now download SharePoint files."
 msgstr ""
 
 msgid "Disconnected from Microsoft."
@@ -139,6 +146,12 @@ msgid "Media File"
 msgstr ""
 
 msgid "Media Files"
+msgstr ""
+
+msgid "Tag"
+msgstr ""
+
+msgid "Tags"
 msgstr ""
 
 msgid "Pending"
@@ -214,7 +227,9 @@ msgid "unknown"
 msgstr ""
 
 #, python-format
-msgid "Google Cloud failed to transcribe segments: %(ranges)s. These parts were transcribed locally using Whisper."
+msgid ""
+"Google Cloud failed to transcribe segments: %(ranges)s. These parts were "
+"transcribed locally using Whisper."
 msgstr ""
 
 msgid "Unknown file"
@@ -496,7 +511,9 @@ msgstr ""
 msgid "Too Many Requests"
 msgstr ""
 
-msgid "You've made too many requests in a short period. Please wait a moment and try again."
+msgid ""
+"You've made too many requests in a short period. Please wait a moment and "
+"try again."
 msgstr ""
 
 msgid "404 - Page Not Found"
@@ -721,7 +738,10 @@ msgid "Actions"
 msgstr ""
 
 #, python-format
-msgid "Showing <span class=\"font-medium\">%(start)s</span> to <span class=\"font-medium\">%(end)s</span> of <span class=\"font-medium\">%(total)s</span> results"
+msgid ""
+"Showing <span class=\"font-medium\">%(start)s</span> to <span class=\"font-"
+"medium\">%(end)s</span> of <span class=\"font-medium\">%(total)s</span> "
+"results"
 msgstr ""
 
 msgid "Previous"
@@ -829,7 +849,9 @@ msgid "Extract audio"
 msgstr ""
 
 #, python-format
-msgid "This file has %(count)s transcription(s). Deleting it will remove playback capability. Transcriptions will be preserved. Continue?"
+msgid ""
+"This file has %(count)s transcription(s). Deleting it will remove playback "
+"capability. Transcriptions will be preserved. Continue?"
 msgstr ""
 
 #, python-format
@@ -920,6 +942,9 @@ msgid "Search in filename or text..."
 msgstr ""
 
 msgid "All statuses"
+msgstr ""
+
+msgid "All tags"
 msgstr ""
 
 #, python-format
@@ -1091,7 +1116,8 @@ msgstr ""
 msgid "Create your first template or duplicate a global one below."
 msgstr ""
 
-msgid "These templates are available to all users. Duplicate one to customize it."
+msgid ""
+"These templates are available to all users. Duplicate one to customize it."
 msgstr ""
 
 msgid "Global"
@@ -1131,6 +1157,12 @@ msgid "Permanent"
 msgstr ""
 
 msgid "Processing Time"
+msgstr ""
+
+msgid "Add tag"
+msgstr ""
+
+msgid "Tag name..."
 msgstr ""
 
 msgid "Processing Warning"
@@ -1203,14 +1235,17 @@ msgstr ""
 msgid "This transcription was cancelled by the user."
 msgstr ""
 
-msgid "You can delete this file or upload it again to start a new transcription."
+msgid ""
+"You can delete this file or upload it again to start a new transcription."
 msgstr ""
 
 msgid "Transcription in progress"
 msgstr ""
 
 #, python-format
-msgid "The transcription is being generated using the <strong>%(model)s</strong> model."
+msgid ""
+"The transcription is being generated using the <strong>%(model)s</strong> "
+"model."
 msgstr ""
 
 #, python-format
@@ -1224,7 +1259,8 @@ msgstr ""
 msgid "Calculating estimated time..."
 msgstr ""
 
-msgid "The page will automatically refresh to show the results once it's finished."
+msgid ""
+"The page will automatically refresh to show the results once it's finished."
 msgstr ""
 
 msgid "Title updated"
@@ -1233,7 +1269,9 @@ msgstr ""
 msgid "Are you sure you want to cancel this transcription?"
 msgstr ""
 
-msgid "Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them."
+msgid ""
+"Warning: There are other transcriptions from this file. Deleting the media "
+"file will affect playback for all of them."
 msgstr ""
 
 msgid "Continue?"
@@ -1305,6 +1343,9 @@ msgid_plural "%(counter)s transcriptions"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "Has summary"
+msgstr ""
+
 msgid "Model:"
 msgstr ""
 
@@ -1335,7 +1376,9 @@ msgstr ""
 msgid "Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI"
 msgstr ""
 
-msgid "Enter a direct link to an audio/video file. SharePoint/OneDrive links are supported."
+msgid ""
+"Enter a direct link to an audio/video file. SharePoint/OneDrive links are "
+"supported."
 msgstr ""
 
 msgid "Connected to Microsoft"
@@ -1347,13 +1390,15 @@ msgstr ""
 msgid "SharePoint authentication required"
 msgstr ""
 
-msgid "This SharePoint link requires you to sign in with your Microsoft account."
+msgid ""
+"This SharePoint link requires you to sign in with your Microsoft account."
 msgstr ""
 
 msgid "Sign in with Microsoft"
 msgstr ""
 
-msgid "Microsoft integration is not configured. Please download the file manually."
+msgid ""
+"Microsoft integration is not configured. Please download the file manually."
 msgstr ""
 
 msgid "Uploading file..."
@@ -1366,13 +1411,17 @@ msgid "Secure Local"
 msgstr ""
 
 #, python-format
-msgid "Processing happens on this server. Data never leaves your infrastructure. 100%% Private."
+msgid ""
+"Processing happens on this server. Data never leaves your infrastructure. "
+"100%% Private."
 msgstr ""
 
 msgid "Cloud Fast"
 msgstr ""
 
-msgid "Fastest processing via OpenAI/Google APIs. Data is handled according to each provider's privacy policy."
+msgid ""
+"Fastest processing via OpenAI/Google APIs. Data is handled according to each "
+"provider's privacy policy."
 msgstr ""
 
 msgid "Select a local Whisper model."
@@ -1381,10 +1430,18 @@ msgstr ""
 msgid "Delete file after transcription"
 msgstr ""
 
-msgid "The uploaded file will be permanently deleted once transcription is complete."
+msgid ""
+"The uploaded file will be permanently deleted once transcription is complete."
 msgstr ""
 
-msgid "Receive an email notification when this transcription completes or fails."
+msgid ""
+"Receive an email notification when this transcription completes or fails."
+msgstr ""
+
+msgid "Add tag..."
+msgstr ""
+
+msgid "Press Enter or comma to add a tag."
 msgstr ""
 
 msgid "Select a local Whisper model based on your speed/accuracy needs."
@@ -1405,13 +1462,125 @@ msgstr ""
 msgid "Download failed. Please check the URL."
 msgstr ""
 
+msgid "Configure your default preferences for transcriptions."
+msgstr ""
+
 msgid "Interface Language"
 msgstr ""
 
 msgid "Leave empty for automatic browser detection."
 msgstr ""
 
+msgid "Transcription Defaults"
+msgstr ""
+
+msgid "These values will be pre-selected when you upload new files."
+msgstr ""
+
+msgid "Default Model"
+msgstr ""
+
+#, python-format
+msgid "Current site default: %(model)s"
+msgstr ""
+
+msgid "Default Strategy"
+msgstr ""
+
+#, python-format
+msgid "Current site default: %(strategy)s"
+msgstr ""
+
+msgid "Secure Mode Active:"
+msgstr ""
+
+msgid "Cloud processing is disabled by administrator."
+msgstr ""
+
+msgid ""
+"Automatically delete the uploaded media file once transcription is complete."
+msgstr ""
+
+msgid "Data Retention"
+msgstr ""
+
+msgid ""
+"Automatically delete old files and transcriptions. Leave empty to use site "
+"defaults or never delete."
+msgstr ""
+
+msgid "Keep files for (days)"
+msgstr ""
+
+#, python-format
+msgid "Max allowed: %(days)s days"
+msgstr ""
+
+msgid "No limit set"
+msgstr ""
+
+msgid "Keep transcriptions for (days)"
+msgstr ""
+
+msgid "Notifications"
+msgstr ""
+
+msgid "Email notifications"
+msgstr ""
+
+msgid ""
+"Sets the default for the \"Email me when done\" checkbox on upload. You can "
+"still override it per transcription."
+msgstr ""
+
+msgid "Security"
+msgstr ""
+
+msgid "Secure Mode"
+msgstr ""
+
+msgid ""
+"Enabled globally by administrator. Cloud processing is disabled for all "
+"users."
+msgstr ""
+
+msgid "Enforced by administrator. Cloud processing is disabled."
+msgstr ""
+
+msgid ""
+"When enabled, cloud processing options are hidden. All data stays on this "
+"server."
+msgstr ""
+
+msgid "Your Current Effective Settings"
+msgstr ""
+
 msgid "Auto (browser)"
+msgstr ""
+
+msgid "File retention"
+msgstr ""
+
+#, python-format
+msgid "%(days)s days"
+msgstr ""
+
+msgid "Never"
+msgstr ""
+
+msgid "Transcription retention"
+msgstr ""
+
+msgid "Secure mode"
+msgstr ""
+
+msgid "Enabled"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Save Settings"
 msgstr ""
 
 msgid "You received this email because you have an account on"
@@ -1427,26 +1596,36 @@ msgstr ""
 msgid "Hello <strong>%(username)s</strong>,"
 msgstr ""
 
-msgid "Your administrator has requested a password reset for your account. Click the button below to set a new password:"
+msgid ""
+"Your administrator has requested a password reset for your account. Click "
+"the button below to set a new password:"
 msgstr ""
 
 msgid "Reset Password"
 msgstr ""
 
 #, python-format
-msgid "This link will expire in %(days)s day. If it expires, contact your administrator."
-msgid_plural "This link will expire in %(days)s days. If it expires, contact your administrator."
+msgid ""
+"This link will expire in %(days)s day. If it expires, contact your "
+"administrator."
+msgid_plural ""
+"This link will expire in %(days)s days. If it expires, contact your "
+"administrator."
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "If you did not expect this email, you can safely ignore it. Your password will remain unchanged."
+msgid ""
+"If you did not expect this email, you can safely ignore it. Your password "
+"will remain unchanged."
 msgstr ""
 
 #, python-format
 msgid "Hello %(username)s,"
 msgstr ""
 
-msgid "Your administrator has requested a password reset for your account. Click the link below to set a new password:"
+msgid ""
+"Your administrator has requested a password reset for your account. Click "
+"the link below to set a new password:"
 msgstr ""
 
 msgid "Transcription Complete"
@@ -1473,13 +1652,17 @@ msgstr ""
 msgid "View Details"
 msgstr ""
 
-msgid "You can try again from the transcription detail page or contact your administrator if the issue persists."
+msgid ""
+"You can try again from the transcription detail page or contact your "
+"administrator if the issue persists."
 msgstr ""
 
 msgid "View details:"
 msgstr ""
 
-msgid "Your account has been created. Inkscriptio is an audio and video transcription tool that converts speech to text using advanced AI models."
+msgid ""
+"Your account has been created. Inkscriptio is an audio and video "
+"transcription tool that converts speech to text using advanced AI models."
 msgstr ""
 
 msgid "You can sign in using your organization's SSO credentials:"

@@ -269,6 +269,44 @@
             </div>
             {% endif %}
 
+            <!-- Tags -->
+            <div x-data="uploadTagInput()">
+                <label class="block text-sm font-medium leading-6 text-stone-900">{% trans "Tags" %}</label>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <template x-for="tag in tags" :key="tag">
+                        <span class="inline-flex items-center gap-x-1 rounded-md bg-stone-100 px-2 py-1 text-xs font-medium text-stone-700">
+                            <span x-text="tag"></span>
+                            <button type="button" @click="removeTag(tag)" class="group relative -mr-1 h-3.5 w-3.5 rounded-sm hover:bg-stone-200">
+                                <svg viewBox="0 0 14 14" class="h-3.5 w-3.5 stroke-stone-400 group-hover:stroke-stone-600">
+                                    <path d="M4 4l6 6m0-6l-6 6"/>
+                                </svg>
+                            </button>
+                        </span>
+                    </template>
+                    <div class="relative">
+                        <input x-ref="tagInput"
+                               x-model="query"
+                               @input.debounce.300ms="fetchSuggestions()"
+                               @keydown.enter.prevent="addCurrentTag()"
+                               @keydown.comma.prevent="addCurrentTag()"
+                               type="text"
+                               placeholder="{% trans "Add tag..." %}"
+                               maxlength="50"
+                               class="w-32 rounded-md border-0 py-1 px-2 text-xs text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600">
+                        <div x-show="suggestions.length > 0" x-cloak
+                             class="absolute z-10 mt-1 w-full bg-white shadow-lg rounded-md border border-stone-200 py-1">
+                            <template x-for="s in suggestions" :key="s">
+                                <button type="button" @click="query = s; addCurrentTag()"
+                                        class="block w-full text-left px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100"
+                                        x-text="s"></button>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" name="tags" :value="tags.join(',')">
+                <p class="mt-1 text-xs text-stone-500">{% trans "Press Enter or comma to add a tag." %}</p>
+            </div>
+
             <div class="flex justify-end gap-x-3">
                 <a href="{% url 'core:dashboard' %}"
                    class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
@@ -479,6 +517,34 @@
             updateStrategy(this.value);
         });
     });
+
+    // Tag input component for upload form
+    function uploadTagInput() {
+        return {
+            tags: [],
+            query: '',
+            suggestions: [],
+            addCurrentTag() {
+                const name = this.query.trim().toLowerCase().slice(0, 50);
+                if (name && !this.tags.includes(name)) {
+                    this.tags.push(name);
+                }
+                this.query = '';
+                this.suggestions = [];
+            },
+            removeTag(tag) {
+                this.tags = this.tags.filter(t => t !== tag);
+            },
+            async fetchSuggestions() {
+                if (this.query.length < 1) { this.suggestions = []; return; }
+                try {
+                    const resp = await fetch(`{% url 'core:tag_autocomplete' %}?q=${encodeURIComponent(this.query)}`);
+                    const all = await resp.json();
+                    this.suggestions = all.filter(s => !this.tags.includes(s));
+                } catch (e) { this.suggestions = []; }
+            }
+        };
+    }
 
     // Initialize on load
     window.addEventListener('load', () => {
