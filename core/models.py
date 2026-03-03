@@ -1,5 +1,6 @@
 import os
 import uuid
+from django.conf import settings as django_settings
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -839,6 +840,14 @@ class UserProfile(models.Model):
     is_sso_user = models.BooleanField(
         default=False,
         help_text='SSO user (Azure AD, Google) — welcome email without password-reset link'
+    )
+
+    # Language preference
+    language = models.CharField(
+        max_length=10,
+        choices=django_settings.LANGUAGES,
+        default='',
+        blank=True,
     )
 
     # Admin per-user overrides

@@ -98,6 +98,7 @@ class UserSettingsForm(forms.ModelForm):
         fields = [
             'default_model',
             'default_strategy',
+            'language',
             'retention_files_days',
             'retention_transcriptions_days',
             'delete_file_after_transcription',
@@ -109,6 +110,9 @@ class UserSettingsForm(forms.ModelForm):
                 'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
             }),
             'default_strategy': forms.Select(attrs={
+                'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
+            }),
+            'language': forms.Select(attrs={
                 'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
             }),
             'retention_files_days': forms.NumberInput(attrs={
