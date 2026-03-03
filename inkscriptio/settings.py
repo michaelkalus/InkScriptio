@@ -49,10 +49,10 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'csp.middleware.CSPMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.locale.LocaleMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.UserLanguageMiddleware',
     'auditlog.middleware.AuditlogMiddleware',
     'core.middleware.HtmxLoginMiddleware',
     'accounts.oidc.ConditionalSessionRefresh',  # OIDC session refresh (only when SSO enabled)
