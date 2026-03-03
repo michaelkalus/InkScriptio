@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load i18n %}
 {% load transcription_tags %}
 
 {% block title %}{{ transcription.title|default:transcription.display_filename }} - Inkscriptio{% endblock %}
@@ -16,7 +17,7 @@
             <!-- Title display mode -->
             <h2 x-show="!editingTitle" class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight" x-text="displayTitle"></h2>
             {% if transcription.status == 'completed' %}
-            <button x-show="!editingTitle" @click="editingTitle = true" class="ml-2 text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="Rename">
+            <button x-show="!editingTitle" @click="editingTitle = true" class="ml-2 text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="{% trans "Rename" %}">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
                 </svg>
@@ -78,7 +79,7 @@
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
-                Cancel
+                {% trans "Cancel" %}
             </button>
         </form>
         {% endif %}
@@ -88,7 +89,7 @@
             <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
             </svg>
-            Edit
+            {% trans "Edit" %}
         </a>
         <!-- Export Dropdown -->
         <div class="relative" x-data="{ open: false }">
@@ -97,7 +98,7 @@
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Export
+                {% trans "Export" %}
                 <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
@@ -109,15 +110,15 @@
                 <div class="py-1">
                     <a href="{% url 'core:export_transcription' pk=transcription.id format='txt' %}"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        TXT (Plain text)
+                        {% trans "TXT (Plain text)" %}
                     </a>
                     <a href="{% url 'core:export_transcription' pk=transcription.id format='pdf' %}"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        PDF
+                        {% trans "PDF" %}
                     </a>
                     <a href="{% url 'core:export_transcription' pk=transcription.id format='docx' %}"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        DOCX (Word)
+                        {% trans "DOCX (Word)" %}
                     </a>
                 </div>
             </div>
@@ -127,7 +128,7 @@
         <div class="relative" x-data="{ open: false }">
             <button @click="open = !open"
                     class="inline-flex items-center rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">
-                Delete
+                {% trans "Delete" %}
                 <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                 </svg>
@@ -143,16 +144,16 @@
                         <button type="submit"
                                 id="delete-media-btn"
                                 class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                            Delete media file only
-                            <span class="block text-xs text-stone-500">Transcription will be preserved</span>
+                            {% trans "Delete media file only" %}
+                            <span class="block text-xs text-stone-500">{% trans "Transcription will be preserved" %}</span>
                         </button>
                     </form>
                     {% endif %}
                     <a href="{% url 'core:transcription_delete' pk=transcription.id %}"
                        class="block px-4 py-2 text-sm text-red-700 hover:bg-red-50">
-                        Delete transcription
+                        {% trans "Delete transcription" %}
                         <span class="block text-xs text-red-500">
-                            {% if transcription.media_file %}Also deletes media file{% else %}Permanent{% endif %}
+                            {% if transcription.media_file %}{% trans "Also deletes media file" %}{% else %}{% trans "Permanent" %}{% endif %}
                         </span>
                     </a>
                 </div>
@@ -176,40 +177,40 @@
     <div class="px-4 py-5 sm:p-6">
         <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-4">
             <div>
-                <dt class="text-sm font-medium text-stone-500">Model</dt>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Model" %}</dt>
                 <dd class="mt-1 text-sm text-stone-900">{{ transcription.get_whisper_model_display }}</dd>
             </div>
             <div>
-                <dt class="text-sm font-medium text-stone-500">Language</dt>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Language" %}</dt>
                 <dd class="mt-1 text-sm text-stone-900">{{ transcription.get_language_display }}</dd>
             </div>
             <div>
-                <dt class="text-sm font-medium text-stone-500">Strategy</dt>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Strategy" %}</dt>
                 <dd class="mt-1 text-sm text-stone-900">
                     {% if transcription.processing_strategy == 'cloud_fast' or transcription.processing_strategy == 'cloud' %}
                     <span class="inline-flex items-center">
                         <svg class="w-4 h-4 mr-1 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
                         </svg>
-                        Cloud
+                        {% trans "Cloud" %}
                     </span>
                     {% else %}
                     <span class="inline-flex items-center">
                         <svg class="w-4 h-4 mr-1 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
-                        Local
+                        {% trans "Local" %}
                     </span>
                     {% endif %}
                 </dd>
             </div>
             <div>
-                <dt class="text-sm font-medium text-stone-500">Created</dt>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Created" %}</dt>
                 <dd class="mt-1 text-sm text-stone-900">{{ transcription.created_at|date:"d.m.Y H:i" }}</dd>
             </div>
             {% if transcription.processing_duration_seconds %}
             <div>
-                <dt class="text-sm font-medium text-stone-500">Processing Time</dt>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Processing Time" %}</dt>
                 <dd class="mt-1 text-sm text-stone-900">
                     {{ transcription.processing_duration_seconds|format_processing_time }}
                     <span class="text-xs text-stone-400 ml-1">
@@ -233,7 +234,7 @@
                 </svg>
             </div>
             <div class="ml-3">
-                <h3 class="text-sm font-medium text-yellow-800">Processing Warning</h3>
+                <h3 class="text-sm font-medium text-yellow-800">{% trans "Processing Warning" %}</h3>
                 <div class="mt-2 text-sm text-yellow-700">
                     <ul class="list-disc list-inside space-y-1">
                         {% for warning in transcription.get_processing_warnings %}
@@ -256,21 +257,21 @@
         </svg>
         <div class="flex-1">
             <h3 class="text-sm font-medium text-yellow-800">
-                Partial Transcription ({{ transcription.failed_chunks|length }} chunk{% if transcription.failed_chunks|length > 1 %}s{% endif %} failed)
+                {% blocktrans with count=transcription.failed_chunks|length %}Partial Transcription ({{ count }} chunks failed){% endblocktrans %}
             </h3>
             <div class="mt-2 space-y-2">
                 {% for chunk in transcription.failed_chunks %}
                 <div class="flex items-center justify-between bg-white rounded p-2 text-sm">
                     <div>
                         <span class="text-stone-700">
-                            Missing: {{ chunk.start|floatformat:0 }}s - {{ chunk.end|floatformat:0 }}s
+                            {% blocktrans with start=chunk.start|floatformat:0 end=chunk.end|floatformat:0 %}Missing: {{ start }}s - {{ end }}s{% endblocktrans %}
                         </span>
                         <span class="text-stone-500 text-xs ml-2">({{ chunk.error|truncatechars:50 }})</span>
                     </div>
                     <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
                         {% csrf_token %}
                         <button type="submit" class="text-ink-600 hover:text-ink-800 text-sm font-medium">
-                            Retry
+                            {% trans "Retry" %}
                         </button>
                     </form>
                 </div>
@@ -294,7 +295,7 @@
             </svg>
             <div class="flex-1">
                 <p class="text-sm font-medium text-ink-800">
-                    Other transcriptions from this file ({{ siblings.count }})
+                    {% blocktrans with count=siblings.count %}Other transcriptions from this file ({{ count }}){% endblocktrans %}
                 </p>
                 <ul class="mt-2 space-y-1">
                     {% for sibling in siblings %}
@@ -328,12 +329,12 @@
     <div class="px-4 py-5 sm:p-6">
         {% if transcription.media_file %}
         <h3 class="text-lg font-display font-medium text-stone-900 mb-4">
-            {% if transcription.media_file.mime_type|slice:":5" == "video" %}Video{% else %}Audio{% endif %}
+            {% if transcription.media_file.mime_type|slice:":5" == "video" %}{% trans "Video" %}{% else %}{% trans "Audio" %}{% endif %}
         </h3>
         {% if transcription.media_file.mime_type|slice:":5" == "video" %}
         <video id="media-player" controls class="w-full max-h-96 rounded-lg bg-black">
             <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            Your browser does not support the video element.
+            {% trans "Your browser does not support the video element." %}
         </video>
         {% else %}
         <div id="waveform-container">
@@ -343,7 +344,7 @@
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                <span class="text-sm text-stone-500">Loading waveform...</span>
+                <span class="text-sm text-stone-500">{% trans "Loading waveform..." %}</span>
             </div>
             <!-- Waveform -->
             <div id="waveform" class="rounded-lg overflow-hidden"></div>
@@ -377,7 +378,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                       d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
-            <h3 class="mt-4 text-sm font-medium text-stone-900">Media file was deleted</h3>
+            <h3 class="mt-4 text-sm font-medium text-stone-900">{% trans "Media file was deleted" %}</h3>
             <p class="mt-2 text-sm text-stone-500">
                 {{ transcription.original_filename_snapshot }}
             </p>
@@ -387,7 +388,7 @@
             </p>
             {% if transcription.original_uploaded_at_snapshot %}
             <p class="mt-1 text-xs text-stone-400">
-                Uploaded: {{ transcription.original_uploaded_at_snapshot|date:"d.m.Y H:i" }}
+                {% trans "Uploaded:" %} {{ transcription.original_uploaded_at_snapshot|date:"d.m.Y H:i" }}
             </p>
             {% endif %}
         </div>
@@ -405,7 +406,7 @@
                 <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                 </svg>
-                Segments
+                {% trans "Segments" %}
                 {% if transcription.segments %}
                 <span class="ml-1 text-xs text-stone-500">({{ transcription.segments|length }})</span>
                 {% endif %}
@@ -416,7 +417,7 @@
                 <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Full Text
+                {% trans "Full Text" %}
             </button>
             <button id="tab-summary"
                     data-tab="summary"
@@ -424,7 +425,7 @@
                 <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
                 </svg>
-                Summary
+                {% trans "Summary" %}
                 {% if summaries %}
                 <span class="ml-1 inline-flex items-center justify-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">{{ summaries|length }}</span>
                 {% endif %}
@@ -448,7 +449,7 @@
         {% endwith %}
 
         <div class="md:flex md:items-center md:justify-between mb-4">
-            <p class="text-sm text-stone-500">Click on a segment to jump to that time</p>
+            <p class="text-sm text-stone-500">{% trans "Click on a segment to jump to that time" %}</p>
             <div class="mt-4 md:mt-0 relative">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
@@ -457,7 +458,7 @@
                 </div>
                 <input type="text"
                        id="segment-search"
-                       placeholder="Search segments..."
+                       placeholder="{% trans "Search segments..." %}"
                        class="block w-full h-9 rounded-md border-0 py-1.5 pl-10 pr-3 text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
             </div>
         </div>
@@ -465,7 +466,7 @@
             {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
         </div>
         {% else %}
-        <p class="text-stone-500 text-center py-8">No segments available.</p>
+        <p class="text-stone-500 text-center py-8">{% trans "No segments available." %}</p>
         {% endif %}
     </div>
 
@@ -477,7 +478,7 @@
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
-                Copy to clipboard
+                {% trans "Copy to clipboard" %}
             </button>
         </div>
         <div class="prose max-w-none max-h-[32rem] overflow-y-auto">
@@ -496,14 +497,14 @@
         <div id="summary-progress-container" class="hidden mb-6">
             <div class="bg-stone-100 rounded-lg p-4">
                 <div class="flex items-center justify-between mb-2">
-                    <span class="text-sm font-medium text-stone-700">Generating summary...</span>
+                    <span class="text-sm font-medium text-stone-700">{% trans "Generating summary..." %}</span>
                     <span id="progress-stats" class="text-xs text-stone-500"></span>
                 </div>
                 <div class="w-full bg-stone-200 rounded-full h-2.5">
                     <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
                 </div>
                 <span id="cpu-model-warning" class="hidden mt-2 inline-block text-xs text-yellow-700 font-medium">
-                    &#9888; CPU model &mdash; long texts take several minutes
+                    &#9888; {% trans "CPU model" %} &mdash; {% trans "long texts take several minutes" %}
                 </span>
             </div>
         </div>
@@ -538,18 +539,18 @@
                         <p class="text-xs text-stone-500">
                             {{ summary.created_at|date:"d.m.Y H:i" }}
                             {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
-                            {% if summary.tokens_used %} &bull; {{ summary.tokens_used }} tokens{% endif %}
+                            {% if summary.tokens_used %} &bull; {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}
                             {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
                         </p>
                     </div>
                     <div class="flex gap-2">
                         <button data-copy-summary="{{ summary.id }}"
-                                class="text-sm text-stone-600 hover:text-stone-900" title="Copy to clipboard">Copy</button>
+                                class="text-sm text-stone-600 hover:text-stone-900" title="{% trans "Copy to clipboard" %}">{% trans "Copy" %}</button>
                         <!-- Export dropdown (Alpine.js) -->
                         <div class="relative inline-block" x-data="{ open: false }">
                             <button @click="open = !open"
-                                    class="text-sm text-green-600 hover:text-green-800" title="Export">
-                                Export
+                                    class="text-sm text-green-600 hover:text-green-800" title="{% trans "Export" %}">
+                                {% trans "Export" %}
                                 <svg class="inline w-3 h-3 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                 </svg>
@@ -567,7 +568,7 @@
                             </div>
                         </div>
                         <button data-delete-summary="{{ summary.id }}"
-                                class="text-sm text-red-600 hover:text-red-800" title="Delete">Delete</button>
+                                class="text-sm text-red-600 hover:text-red-800" title="{% trans "Delete" %}">{% trans "Delete" %}</button>
                     </div>
                 </div>
                 <!-- Summary text -->
@@ -583,8 +584,8 @@
             <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
             </svg>
-            <h3 class="mt-4 text-sm font-semibold text-stone-900">No summary yet</h3>
-            <p class="mt-2 text-sm text-stone-500">Select a template above and generate an AI summary.</p>
+            <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "No summary yet" %}</h3>
+            <p class="mt-2 text-sm text-stone-500">{% trans "Select a template above and generate an AI summary." %}</p>
         </div>
         {% endif %}
     </div>
@@ -593,7 +594,7 @@
 {% elif transcription.status == 'failed' %}
 <div class="bg-red-50 shadow sm:rounded-lg">
     <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium text-red-800 mb-4">Error</h3>
+        <h3 class="text-lg font-display font-medium text-red-800 mb-4">{% trans "Error" %}</h3>
         <p class="text-red-700">{{ transcription.error_message }}</p>
     </div>
 </div>
@@ -603,9 +604,9 @@
         <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
         </svg>
-        <h3 class="mt-4 text-sm font-semibold text-stone-900">Transcription cancelled</h3>
-        <p class="mt-2 text-sm text-stone-500">This transcription was cancelled by the user.</p>
-        <p class="mt-1 text-sm text-stone-500">You can delete this file or upload it again to start a new transcription.</p>
+        <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "Transcription cancelled" %}</h3>
+        <p class="mt-2 text-sm text-stone-500">{% trans "This transcription was cancelled by the user." %}</p>
+        <p class="mt-1 text-sm text-stone-500">{% trans "You can delete this file or upload it again to start a new transcription." %}</p>
     </div>
 </div>
 {% else %}
@@ -613,10 +614,10 @@
 {% if transcription.media_file.mime_type|slice:":5" == "audio" %}
 <div class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium text-stone-900 mb-4">Audio</h3>
+        <h3 class="text-lg font-display font-medium text-stone-900 mb-4">{% trans "Audio" %}</h3>
         <audio controls class="w-full">
             <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            Your browser does not support the audio element.
+            {% trans "Your browser does not support the audio element." %}
         </audio>
     </div>
 </div>
@@ -627,19 +628,19 @@
         <svg class="mx-auto h-12 w-12 text-stone-400 animate-pulse" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
         </svg>
-        <h3 class="mt-4 text-sm font-semibold text-stone-900">Transcription in progress</h3>
-        <p class="mt-2 text-sm text-stone-500">The transcription is being generated using the <strong>{{ transcription.get_whisper_model_display }}</strong> model.</p>
+        <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "Transcription in progress" %}</h3>
+        <p class="mt-2 text-sm text-stone-500">{% blocktrans with model=transcription.get_whisper_model_display %}The transcription is being generated using the <strong>{{ model }}</strong> model.{% endblocktrans %}</p>
         <p class="mt-1 text-sm font-medium text-ink-600">
             {% if transcription.get_estimated_seconds %}
-                Estimated time: +- {{ transcription.get_estimated_time_display }}
+                {% blocktrans with time=transcription.get_estimated_time_display %}Estimated time: +- {{ time }}{% endblocktrans %}
                 {% if transcription.get_estimated_completion_time %}
-                    (Ready around {{ transcription.get_estimated_completion_time|date:"H:i" }})
+                    {% blocktrans with ready_time=transcription.get_estimated_completion_time|date:"H:i" %}(Ready around {{ ready_time }}){% endblocktrans %}
                 {% endif %}
             {% else %}
-                Calculating estimated time...
+                {% trans "Calculating estimated time..." %}
             {% endif %}
         </p>
-        <p class="mt-4 text-xs text-stone-400 italic">The page will automatically refresh to show the results once it's finished.</p>
+        <p class="mt-4 text-xs text-stone-400 italic">{% trans "The page will automatically refresh to show the results once it's finished." %}</p>
     </div>
 </div>
 {% endif %}
