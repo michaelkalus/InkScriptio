@@ -1,0 +1,1513 @@
+# English translations for Inkscriptio.
+# Copyright (C) 2026 Inkscriptio
+# This file is distributed under the same license as the Inkscriptio package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Inkscriptio 1.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-03-03 13:55+0100\n"
+"PO-Revision-Date: 2026-03-03 14:00+0100\n"
+"Last-Translator: \n"
+"Language-Team: English\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Login Success"
+msgstr ""
+
+msgid "Login Failed"
+msgstr ""
+
+msgid "Logout"
+msgstr ""
+
+msgid "File Upload"
+msgstr ""
+
+msgid "URL Download"
+msgstr ""
+
+msgid "Transcription Cancelled"
+msgstr ""
+
+msgid "Transcription Deleted"
+msgstr ""
+
+msgid "Media File Deleted"
+msgstr ""
+
+msgid "Media File Renamed"
+msgstr ""
+
+msgid "Summary Generated"
+msgstr ""
+
+msgid "Template Created"
+msgstr ""
+
+msgid "Template Edited"
+msgstr ""
+
+msgid "Template Deleted"
+msgstr ""
+
+msgid "Summary Exported"
+msgstr ""
+
+msgid "Transcription Exported"
+msgstr ""
+
+msgid "Email Sent"
+msgstr ""
+
+msgid "Audio Extracted"
+msgstr ""
+
+msgid "Live Recording Started"
+msgstr ""
+
+msgid "Live Recording Stopped"
+msgstr ""
+
+msgid "SSO Login Success"
+msgstr ""
+
+msgid "SSO Login Failed"
+msgstr ""
+
+msgid "Audit Event"
+msgstr ""
+
+msgid "Audit Events"
+msgstr ""
+
+msgid "Invalid username or password."
+msgstr ""
+
+msgid "You have been logged out."
+msgstr ""
+
+msgid "Microsoft integration is not configured."
+msgstr ""
+
+#, python-format
+msgid "Microsoft login failed: %(error)s"
+msgstr ""
+
+msgid "No authorization code received."
+msgstr ""
+
+#, python-format
+msgid "Failed to get access token: %(error)s"
+msgstr ""
+
+msgid "Successfully connected to Microsoft. You can now download SharePoint files."
+msgstr ""
+
+msgid "Disconnected from Microsoft."
+msgstr ""
+
+msgid "Local Secure (100% Private)"
+msgstr ""
+
+msgid "Please provide either a file upload or a URL to download from."
+msgstr ""
+
+msgid "Please provide either a file upload or a URL, not both."
+msgstr ""
+
+msgid "Leave empty for default"
+msgstr ""
+
+msgid "-- Use site default --"
+msgstr ""
+
+msgid "Secure mode is enabled globally by administrator"
+msgstr ""
+
+msgid "Secure mode is enforced by administrator"
+msgstr ""
+
+msgid "Live Recording"
+msgstr ""
+
+msgid "Media File"
+msgstr ""
+
+msgid "Media Files"
+msgstr ""
+
+msgid "Pending"
+msgstr ""
+
+msgid "Processing"
+msgstr ""
+
+msgid "Completed"
+msgstr ""
+
+msgid "Failed"
+msgstr ""
+
+msgid "Cancelled"
+msgstr ""
+
+msgid "Whisper Tiny (Local)"
+msgstr ""
+
+msgid "Whisper Base (Local)"
+msgstr ""
+
+msgid "Whisper Small (Local)"
+msgstr ""
+
+msgid "Whisper Medium (Local)"
+msgstr ""
+
+msgid "Whisper Large v3 (Local)"
+msgstr ""
+
+msgid "Whisper Large v3 Turbo (Local - Recommended)"
+msgstr ""
+
+msgid "WhisperX Large v3 (Local)"
+msgstr ""
+
+msgid "Qwen3-ASR 1.7B (Local)"
+msgstr ""
+
+msgid "NVIDIA Parakeet (Local - Coming Soon)"
+msgstr ""
+
+msgid "OpenAI Whisper v3 (Cloud)"
+msgstr ""
+
+msgid "Google Cloud Speech-to-Text (Cloud)"
+msgstr ""
+
+msgid "ElevenLabs Scribe v2 (Cloud)"
+msgstr ""
+
+msgid "Deepgram Nova-3 (Cloud)"
+msgstr ""
+
+msgid "Czech"
+msgstr ""
+
+msgid "English"
+msgstr ""
+
+msgid "Cloud Fast (API Based)"
+msgstr ""
+
+msgid "Transcription"
+msgstr ""
+
+msgid "Transcriptions"
+msgstr ""
+
+msgid "unknown"
+msgstr ""
+
+#, python-format
+msgid "Google Cloud failed to transcribe segments: %(ranges)s. These parts were transcribed locally using Whisper."
+msgstr ""
+
+msgid "Unknown file"
+msgstr ""
+
+msgid "Summary"
+msgstr ""
+
+msgid "Flashcards"
+msgstr ""
+
+msgid "Generated Content"
+msgstr ""
+
+msgid "Summary Template"
+msgstr ""
+
+msgid "Summary Templates"
+msgstr ""
+
+msgid "Site Settings"
+msgstr ""
+
+msgid "User Profile"
+msgstr ""
+
+msgid "User Profiles"
+msgstr ""
+
+msgid "Transcription Log"
+msgstr ""
+
+msgid "Transcription Logs"
+msgstr ""
+
+msgid "Summary Log"
+msgstr ""
+
+msgid "Summary Logs"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Stopped"
+msgstr ""
+
+msgid "Uploading"
+msgstr ""
+
+msgid "Live Session"
+msgstr ""
+
+msgid "Live Sessions"
+msgstr ""
+
+msgid "Welcome to Inkscriptio"
+msgstr ""
+
+msgid "Inkscriptio — Password Reset"
+msgstr ""
+
+msgid "Your file"
+msgstr ""
+
+#, python-format
+msgid "Transcription Complete: %(filename)s"
+msgstr ""
+
+#, python-format
+msgid "Transcription Failed: %(filename)s"
+msgstr ""
+
+msgid "--:--"
+msgstr ""
+
+msgid "Too many requests. Please wait a moment and try again."
+msgstr ""
+
+msgid "downloaded from URL"
+msgstr ""
+
+msgid "uploaded"
+msgstr ""
+
+#, python-format
+msgid "File %(source)s! Transcription started."
+msgstr ""
+
+#, python-format
+msgid "Deleted: %(filename)s"
+msgstr ""
+
+msgid "Media file not found or access denied."
+msgstr ""
+
+#, python-format
+msgid "Media file \"%(filename)s\" deleted. Transcription preserved."
+msgstr ""
+
+msgid "Only completed transcriptions can be edited."
+msgstr ""
+
+msgid "Title updated successfully."
+msgstr ""
+
+msgid "Invalid segment index."
+msgstr ""
+
+msgid "Transcription saved. Segments were updated to match the full text."
+msgstr ""
+
+msgid "No changes made."
+msgstr ""
+
+msgid "Both old and new speaker names are required."
+msgstr ""
+
+msgid "Names are the same, no changes made."
+msgstr ""
+
+#, python-format
+msgid "Renamed \"%(old_name)s\" to \"%(new_name)s\" in %(count)s segment(s)."
+msgstr ""
+
+#, python-format
+msgid "Speaker \"%(name)s\" not found."
+msgstr ""
+
+msgid "Only pending or processing transcriptions can be cancelled."
+msgstr ""
+
+msgid "Transcription cancelled."
+msgstr ""
+
+msgid "Settings saved successfully."
+msgstr ""
+
+msgid "Name and prompt are required."
+msgstr ""
+
+#, python-format
+msgid "Template \"%(name)s\" created."
+msgstr ""
+
+#, python-format
+msgid "Template \"%(name)s\" updated."
+msgstr ""
+
+#, python-format
+msgid "Template \"%(name)s\" deleted."
+msgstr ""
+
+#, python-format
+msgid "Template \"%(name)s\" duplicated to your collection."
+msgstr ""
+
+msgid "This chunk is not marked as failed."
+msgstr ""
+
+#, python-format
+msgid "Retrying chunk %(number)s..."
+msgstr ""
+
+msgid "Please provide a file or URL."
+msgstr ""
+
+msgid "Please provide either a file or URL, not both."
+msgstr ""
+
+#, python-format
+msgid "File \"%(filename)s\" uploaded."
+msgstr ""
+
+msgid "Filename cannot be empty"
+msgstr ""
+
+msgid "Filename too long (max 255 characters)"
+msgstr ""
+
+msgid "Not a video file"
+msgstr ""
+
+msgid "Audio extraction is already in progress for this file."
+msgstr ""
+
+msgid "will be saved to your library"
+msgstr ""
+
+msgid "will be available for download shortly"
+msgstr ""
+
+#, python-format
+msgid "Audio extraction started for \"%(filename)s\". The MP3 %(action)s."
+msgstr ""
+
+#, python-format
+msgid "File '%(filename)s' has been deleted."
+msgstr ""
+
+msgid "Cloud processing is disabled in secure mode"
+msgstr ""
+
+#, python-format
+msgid "Model %(model)s is not available"
+msgstr ""
+
+#, python-format
+msgid "Transcription started for '%(filename)s'"
+msgstr ""
+
+msgid "Rate limit exceeded. Max 10 summaries per hour."
+msgstr ""
+
+msgid "Transcription must be completed first"
+msgstr ""
+
+msgid "template_id is required"
+msgstr ""
+
+msgid "Template not found"
+msgstr ""
+
+msgid "You don't have access to this template"
+msgstr ""
+
+msgid "Cloud providers are disabled in secure mode"
+msgstr ""
+
+msgid "Ollama server is not running. Start it with: ollama serve"
+msgstr ""
+
+msgid "Summary generation started"
+msgstr ""
+
+msgid "Method not allowed"
+msgstr ""
+
+msgid "Live transcription is not enabled."
+msgstr ""
+
+msgid "No audio file provided"
+msgstr ""
+
+msgid "Recording too large (max 500 MB)"
+msgstr ""
+
+#, python-format
+msgid "Invalid file type: %(mime)s"
+msgstr ""
+
+msgid "Session not found"
+msgstr ""
+
+msgid "Čeština"
+msgstr ""
+
+msgid "400 - Bad Request"
+msgstr ""
+
+msgid "Bad Request"
+msgstr ""
+
+msgid "The request could not be understood by the server."
+msgstr ""
+
+msgid "Go to Dashboard"
+msgstr ""
+
+msgid "Access Denied"
+msgstr ""
+
+msgid "You don't have permission to access this resource."
+msgstr ""
+
+msgid "Go Back"
+msgstr ""
+
+msgid "Too Many Requests"
+msgstr ""
+
+msgid "You've made too many requests in a short period. Please wait a moment and try again."
+msgstr ""
+
+msgid "404 - Page Not Found"
+msgstr ""
+
+msgid "Page Not Found"
+msgstr ""
+
+msgid "The page you're looking for doesn't exist or has been moved."
+msgstr ""
+
+msgid "500 - Server Error"
+msgstr ""
+
+msgid "Server Error"
+msgstr ""
+
+msgid "Something went wrong on our end. Please try again later."
+msgstr ""
+
+msgid "Login"
+msgstr ""
+
+msgid "Sign in to your account"
+msgstr ""
+
+#, python-format
+msgid "Sign in with %(provider)s"
+msgstr ""
+
+msgid "or sign in with password"
+msgstr ""
+
+msgid "Username"
+msgstr ""
+
+msgid "Password"
+msgstr ""
+
+msgid "Sign in"
+msgstr ""
+
+msgid "Don't have an account? Contact your administrator."
+msgstr ""
+
+msgid "Dashboard"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "New"
+msgstr ""
+
+msgid "Upload File"
+msgstr ""
+
+msgid "Record"
+msgstr ""
+
+msgid "Templates"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Administration"
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid "New Transcription"
+msgstr ""
+
+msgid "Recent"
+msgstr ""
+
+msgid "View all"
+msgstr ""
+
+msgid "No transcriptions yet"
+msgstr ""
+
+msgid "Get started by uploading an audio or video file."
+msgstr ""
+
+msgid "Total Transcriptions"
+msgstr ""
+
+msgid "Total Audio"
+msgstr ""
+
+msgid "This Month"
+msgstr ""
+
+msgid "This Month Audio"
+msgstr ""
+
+msgid "Storage"
+msgstr ""
+
+#, python-format
+msgid "%(count)s files"
+msgstr ""
+
+msgid "Manage files"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Drop file here or click to browse"
+msgstr ""
+
+msgid "Downloading..."
+msgstr ""
+
+msgid "Uploading..."
+msgstr ""
+
+msgid "Processing..."
+msgstr ""
+
+msgid "Upload"
+msgstr ""
+
+msgid "My Files"
+msgstr ""
+
+msgid "Download from URL"
+msgstr ""
+
+msgid "File URL"
+msgstr ""
+
+msgid "SharePoint/OneDrive links are supported."
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "Search by filename..."
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "All files"
+msgstr ""
+
+msgid "No transcription"
+msgstr ""
+
+msgid "With transcription"
+msgstr ""
+
+msgid "Has failed"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "All types"
+msgstr ""
+
+msgid "Audio"
+msgstr ""
+
+msgid "Video"
+msgstr ""
+
+msgid "Sort by"
+msgstr ""
+
+msgid "Newest first"
+msgstr ""
+
+msgid "Oldest first"
+msgstr ""
+
+msgid "Largest first"
+msgstr ""
+
+msgid "Smallest first"
+msgstr ""
+
+msgid "Name A-Z"
+msgstr ""
+
+msgid "Name Z-A"
+msgstr ""
+
+msgid "Apply Filters"
+msgstr ""
+
+msgid "Clear filters"
+msgstr ""
+
+#, python-format
+msgid "%(counter)s file"
+msgid_plural "%(counter)s files"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "filtered"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Size"
+msgstr ""
+
+msgid "Duration"
+msgstr ""
+
+msgid "Uploaded"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+#, python-format
+msgid "Showing <span class=\"font-medium\">%(start)s</span> to <span class=\"font-medium\">%(end)s</span> of <span class=\"font-medium\">%(total)s</span> results"
+msgstr ""
+
+msgid "Previous"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "No matching files"
+msgstr ""
+
+msgid "Try adjusting your filters or search term."
+msgstr ""
+
+msgid "No files uploaded yet"
+msgstr ""
+
+msgid "Upload a file above, or go to"
+msgstr ""
+
+msgid "to transcribe immediately."
+msgstr ""
+
+msgid "File:"
+msgstr ""
+
+msgid "Strategy"
+msgstr ""
+
+msgid "Local (Private)"
+msgstr ""
+
+msgid "Cloud (Fast)"
+msgstr ""
+
+msgid "Cloud processing is disabled in secure mode."
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "Language"
+msgstr ""
+
+msgid "Delete file after transcription completes"
+msgstr ""
+
+msgid "Email me when done"
+msgstr ""
+
+msgid "Start Transcription"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+#, python-format
+msgid "Processing (%(count)s)"
+msgstr ""
+
+msgid "Waiting in queue..."
+msgstr ""
+
+#, python-format
+msgid "Est. %(time)s"
+msgstr ""
+
+msgid "Extract Audio"
+msgstr ""
+
+msgid "Extract audio from"
+msgstr ""
+
+msgid "Download MP3"
+msgstr ""
+
+msgid "Extract and download — file available for 1 hour"
+msgstr ""
+
+msgid "Save in library"
+msgstr ""
+
+msgid "Creates a new audio file in your file library"
+msgstr ""
+
+msgid "Preview file"
+msgstr ""
+
+msgid "Rename"
+msgstr ""
+
+msgid "Show transcriptions"
+msgstr ""
+
+msgid "Create transcription"
+msgstr ""
+
+msgid "Download"
+msgstr ""
+
+msgid "Extracting audio..."
+msgstr ""
+
+msgid "Extract audio"
+msgstr ""
+
+#, python-format
+msgid "This file has %(count)s transcription(s). Deleting it will remove playback capability. Transcriptions will be preserved. Continue?"
+msgstr ""
+
+#, python-format
+msgid "Delete file '%(filename)s'?"
+msgstr ""
+
+msgid "Delete file"
+msgstr ""
+
+msgid "Your browser does not support the audio element."
+msgstr ""
+
+msgid "Your browser does not support the video element."
+msgstr ""
+
+msgid "Close preview"
+msgstr ""
+
+msgid "Created"
+msgstr ""
+
+msgid "View"
+msgstr ""
+
+msgid "Queue Status"
+msgstr ""
+
+msgid "Local Queue:"
+msgstr ""
+
+#, python-format
+msgid "(~%(minutes)s min)"
+msgstr ""
+
+msgid "Cloud Queue:"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Click to play from this time"
+msgstr ""
+
+msgid "Click to edit speaker"
+msgstr ""
+
+msgid "Click to assign speaker"
+msgstr ""
+
+msgid "+ Speaker"
+msgstr ""
+
+msgid "Click to play"
+msgstr ""
+
+msgid "No segments available."
+msgstr ""
+
+msgid "Speakers:"
+msgstr ""
+
+#, python-format
+msgid "Click to rename (%(count)s segments)"
+msgstr ""
+
+msgid "No speakers detected"
+msgstr ""
+
+msgid "Template"
+msgstr ""
+
+msgid "Global Templates"
+msgstr ""
+
+msgid "My Templates"
+msgstr ""
+
+msgid "Generate"
+msgstr ""
+
+msgid "Local summarization (Ollama)"
+msgstr ""
+
+msgid "Manage templates"
+msgstr ""
+
+msgid "Search in filename or text..."
+msgstr ""
+
+msgid "All statuses"
+msgstr ""
+
+#, python-format
+msgid "Completed at %(date)s"
+msgstr ""
+
+#, python-format
+msgid "Processing chunk %(current)s/%(total_chunks)s"
+msgstr ""
+
+#, python-format
+msgid "Elapsed: %(elapsed)s"
+msgstr ""
+
+#, python-format
+msgid "~%(minutes)s min remaining"
+msgstr ""
+
+msgid "Error"
+msgstr ""
+
+msgid "Upload & Transcribe"
+msgstr ""
+
+msgid "Download & Transcribe"
+msgstr ""
+
+msgid "Record audio from your microphone with optional live transcription."
+msgstr ""
+
+msgid "Recording Mode"
+msgstr ""
+
+msgid "Record Only"
+msgstr ""
+
+msgid "Simple dictaphone. Audio is saved for later transcription."
+msgstr ""
+
+msgid "Live Transcription"
+msgstr ""
+
+msgid "See text in real-time while recording. Requires active connection."
+msgstr ""
+
+msgid "Transcription Model"
+msgstr ""
+
+msgid "Cloud"
+msgstr ""
+
+msgid "Local"
+msgstr ""
+
+msgid "Start Recording"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Resume"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Live Transcript"
+msgstr ""
+
+msgid "Waiting for speech..."
+msgstr ""
+
+msgid "Recording Complete"
+msgstr ""
+
+msgid "Duration:"
+msgstr ""
+
+msgid "Uploading recording..."
+msgstr ""
+
+msgid "Save & Process"
+msgstr ""
+
+msgid "Download Backup"
+msgstr ""
+
+msgid "Recording saved successfully"
+msgstr ""
+
+msgid "Your recording has been uploaded and transcription is being processed."
+msgstr ""
+
+msgid "View Transcription"
+msgstr ""
+
+msgid "Record Another"
+msgstr ""
+
+msgid "Upload failed"
+msgstr ""
+
+msgid "Retry Upload"
+msgstr ""
+
+msgid "Transcript Preview"
+msgstr ""
+
+msgid "Recording"
+msgstr ""
+
+msgid "Paused"
+msgstr ""
+
+msgid "Connected"
+msgstr ""
+
+msgid "Reconnecting..."
+msgstr ""
+
+msgid "Disconnected"
+msgstr ""
+
+msgid "Microphone access denied. Please allow microphone access and try again."
+msgstr ""
+
+msgid "Live transcription unavailable. Recording continues locally."
+msgstr ""
+
+msgid "Connection lost. Recording continues locally."
+msgstr ""
+
+msgid "No audio recorded."
+msgstr ""
+
+msgid "Recording saved successfully!"
+msgstr ""
+
+msgid "Upload failed:"
+msgstr ""
+
+msgid "Recording in progress. Are you sure you want to leave?"
+msgstr ""
+
+msgid "Manage your custom templates for AI summarization."
+msgstr ""
+
+msgid "New Template"
+msgstr ""
+
+msgid "e.g. Business Meeting"
+msgstr ""
+
+msgid "Prompt"
+msgstr ""
+
+msgid "Instructions for the AI — what should the summary contain?"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "No custom templates"
+msgstr ""
+
+msgid "Create your first template or duplicate a global one below."
+msgstr ""
+
+msgid "These templates are available to all users. Duplicate one to customize it."
+msgstr ""
+
+msgid "Global"
+msgstr ""
+
+msgid "Duplicate"
+msgstr ""
+
+msgid "No global templates available."
+msgstr ""
+
+msgid "Export"
+msgstr ""
+
+msgid "TXT (Plain text)"
+msgstr ""
+
+msgid "PDF"
+msgstr ""
+
+msgid "DOCX (Word)"
+msgstr ""
+
+msgid "Delete media file only"
+msgstr ""
+
+msgid "Transcription will be preserved"
+msgstr ""
+
+msgid "Delete transcription"
+msgstr ""
+
+msgid "Also deletes media file"
+msgstr ""
+
+msgid "Permanent"
+msgstr ""
+
+msgid "Processing Time"
+msgstr ""
+
+msgid "Processing Warning"
+msgstr ""
+
+#, python-format
+msgid "Partial Transcription (%(count)s chunks failed)"
+msgstr ""
+
+#, python-format
+msgid "Missing: %(start)ss - %(end)ss"
+msgstr ""
+
+msgid "Retry"
+msgstr ""
+
+#, python-format
+msgid "Other transcriptions from this file (%(count)s)"
+msgstr ""
+
+msgid "Loading waveform..."
+msgstr ""
+
+msgid "Media file was deleted"
+msgstr ""
+
+msgid "Uploaded:"
+msgstr ""
+
+msgid "Segments"
+msgstr ""
+
+msgid "Full Text"
+msgstr ""
+
+msgid "Click on a segment to jump to that time"
+msgstr ""
+
+msgid "Search segments..."
+msgstr ""
+
+msgid "Copy to clipboard"
+msgstr ""
+
+msgid "Generating summary..."
+msgstr ""
+
+msgid "CPU model"
+msgstr ""
+
+msgid "long texts take several minutes"
+msgstr ""
+
+#, python-format
+msgid "%(count)s tokens"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "No summary yet"
+msgstr ""
+
+msgid "Select a template above and generate an AI summary."
+msgstr ""
+
+msgid "Transcription cancelled"
+msgstr ""
+
+msgid "This transcription was cancelled by the user."
+msgstr ""
+
+msgid "You can delete this file or upload it again to start a new transcription."
+msgstr ""
+
+msgid "Transcription in progress"
+msgstr ""
+
+#, python-format
+msgid "The transcription is being generated using the <strong>%(model)s</strong> model."
+msgstr ""
+
+#, python-format
+msgid "Estimated time: +- %(time)s"
+msgstr ""
+
+#, python-format
+msgid "(Ready around %(ready_time)s)"
+msgstr ""
+
+msgid "Calculating estimated time..."
+msgstr ""
+
+msgid "The page will automatically refresh to show the results once it's finished."
+msgstr ""
+
+msgid "Title updated"
+msgstr ""
+
+msgid "Are you sure you want to cancel this transcription?"
+msgstr ""
+
+msgid "Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them."
+msgstr ""
+
+msgid "Continue?"
+msgstr ""
+
+msgid "Delete the media file? The transcription will be preserved."
+msgstr ""
+
+msgid "Copied to clipboard!"
+msgstr ""
+
+msgid "Failed to rename speaker. Please try again."
+msgstr ""
+
+msgid "Rename Speaker (All Segments)"
+msgstr ""
+
+msgid "Edit Speaker"
+msgstr ""
+
+msgid "Assign Speaker"
+msgstr ""
+
+msgid "Speaker name"
+msgstr ""
+
+msgid "e.g., Michael, Host, Guest 1"
+msgstr ""
+
+msgid "Just this segment"
+msgstr ""
+
+msgid "All segments of"
+msgstr ""
+
+msgid "Apply to"
+msgstr ""
+
+msgid "Remove speaker label from this segment?"
+msgstr ""
+
+msgid "Summary copied to clipboard!"
+msgstr ""
+
+msgid "Delete this summary? This cannot be undone."
+msgstr ""
+
+msgid "Generating..."
+msgstr ""
+
+msgid "Failed to generate summary. Network error — please try again."
+msgstr ""
+
+msgid "Summary generation timed out. Check back later."
+msgstr ""
+
+msgid "Done!"
+msgstr ""
+
+msgid "Summary generation failed:"
+msgstr ""
+
+msgid "All Transcriptions"
+msgstr ""
+
+#, python-format
+msgid "%(counter)s transcription"
+msgid_plural "%(counter)s transcriptions"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Model:"
+msgstr ""
+
+msgid "Language:"
+msgstr ""
+
+msgid "No matching transcriptions"
+msgstr ""
+
+msgid "No transcriptions"
+msgstr ""
+
+msgid "Upload a file or provide a URL to an audio/video for transcription."
+msgstr ""
+
+msgid "Transcription unavailable"
+msgstr ""
+
+msgid "Offline mode"
+msgstr ""
+
+msgid "Available models:"
+msgstr ""
+
+msgid "Audio/Video File"
+msgstr ""
+
+msgid "Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI"
+msgstr ""
+
+msgid "Enter a direct link to an audio/video file. SharePoint/OneDrive links are supported."
+msgstr ""
+
+msgid "Connected to Microsoft"
+msgstr ""
+
+msgid "disconnect"
+msgstr ""
+
+msgid "SharePoint authentication required"
+msgstr ""
+
+msgid "This SharePoint link requires you to sign in with your Microsoft account."
+msgstr ""
+
+msgid "Sign in with Microsoft"
+msgstr ""
+
+msgid "Microsoft integration is not configured. Please download the file manually."
+msgstr ""
+
+msgid "Uploading file..."
+msgstr ""
+
+msgid "Processing Strategy"
+msgstr ""
+
+msgid "Secure Local"
+msgstr ""
+
+#, python-format
+msgid "Processing happens on this server. Data never leaves your infrastructure. 100%% Private."
+msgstr ""
+
+msgid "Cloud Fast"
+msgstr ""
+
+msgid "Fastest processing via OpenAI/Google APIs. Data is handled according to each provider's privacy policy."
+msgstr ""
+
+msgid "Select a local Whisper model."
+msgstr ""
+
+msgid "Delete file after transcription"
+msgstr ""
+
+msgid "The uploaded file will be permanently deleted once transcription is complete."
+msgstr ""
+
+msgid "Receive an email notification when this transcription completes or fails."
+msgstr ""
+
+msgid "Select a local Whisper model based on your speed/accuracy needs."
+msgstr ""
+
+msgid "Select a cloud provider. Requires configured API keys."
+msgstr ""
+
+msgid "Downloading file..."
+msgstr ""
+
+msgid "Processing on server..."
+msgstr ""
+
+msgid "Upload failed. Please check file size and your connection."
+msgstr ""
+
+msgid "Download failed. Please check the URL."
+msgstr ""
+
+msgid "Interface Language"
+msgstr ""
+
+msgid "Leave empty for automatic browser detection."
+msgstr ""
+
+msgid "Auto (browser)"
+msgstr ""
+
+msgid "You received this email because you have an account on"
+msgstr ""
+
+msgid "Manage notification settings"
+msgstr ""
+
+msgid "Password Reset"
+msgstr ""
+
+#, python-format
+msgid "Hello <strong>%(username)s</strong>,"
+msgstr ""
+
+msgid "Your administrator has requested a password reset for your account. Click the button below to set a new password:"
+msgstr ""
+
+msgid "Reset Password"
+msgstr ""
+
+#, python-format
+msgid "This link will expire in %(days)s day. If it expires, contact your administrator."
+msgid_plural "This link will expire in %(days)s days. If it expires, contact your administrator."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "If you did not expect this email, you can safely ignore it. Your password will remain unchanged."
+msgstr ""
+
+#, python-format
+msgid "Hello %(username)s,"
+msgstr ""
+
+msgid "Your administrator has requested a password reset for your account. Click the link below to set a new password:"
+msgstr ""
+
+msgid "Transcription Complete"
+msgstr ""
+
+msgid "Your transcription has been completed successfully."
+msgstr ""
+
+msgid "Processing time:"
+msgstr ""
+
+msgid "View transcription:"
+msgstr ""
+
+msgid "Transcription Failed"
+msgstr ""
+
+msgid "Unfortunately, your transcription could not be completed."
+msgstr ""
+
+msgid "Error:"
+msgstr ""
+
+msgid "View Details"
+msgstr ""
+
+msgid "You can try again from the transcription detail page or contact your administrator if the issue persists."
+msgstr ""
+
+msgid "View details:"
+msgstr ""
+
+msgid "Your account has been created. Inkscriptio is an audio and video transcription tool that converts speech to text using advanced AI models."
+msgstr ""
+
+msgid "You can sign in using your organization's SSO credentials:"
+msgstr ""
+
+msgid "Sign In"
+msgstr ""
+
+msgid "To get started, please set your password:"
+msgstr ""
+
+msgid "Set Your Password"
+msgstr ""
+
+msgid "Set Password"
+msgstr ""
+
+msgid "Set your password"
+msgstr ""
+
+msgid "New password"
+msgstr ""
+
+msgid "Confirm password"
+msgstr ""
+
+msgid "This password reset link is invalid or has expired."
+msgstr ""
+
+msgid "Go to login page"
+msgstr ""
