@@ -1,8 +1,9 @@
 {% extends 'base.html' %}
 {% load static %}
 {% load transcription_tags %}
+{% load i18n %}
 
-{% block title %}Login - InkScriptio{% endblock %}
+{% block title %}{% trans "Login" %} - InkScriptio{% endblock %}
 
 {% block messages_toast %}{% endblock %}
 
@@ -18,7 +19,7 @@
             {% endif %}
         </a>
         <h2 class="mt-6 text-center text-xl font-medium leading-9 text-stone-600">
-            Sign in to your account
+            {% trans "Sign in to your account" %}
         </h2>
     </div>
 
@@ -40,7 +41,7 @@
                         <path fill="#fff" d="M1 12h10v10H1z" opacity=".7"/>
                         <path fill="#fff" d="M12 12h10v10H12z" opacity=".5"/>
                     </svg>
-                    Sign in with {{ sso_provider_name }}
+                    {% blocktrans with provider=sso_provider_name %}Sign in with {{ provider }}{% endblocktrans %}
                 </a>
             </div>
 
@@ -49,7 +50,7 @@
                     <div class="w-full border-t border-stone-200"></div>
                 </div>
                 <div class="relative flex justify-center text-sm font-medium leading-6">
-                    <span class="bg-white px-6 text-stone-500">or sign in with password</span>
+                    <span class="bg-white px-6 text-stone-500">{% trans "or sign in with password" %}</span>
                 </div>
             </div>
             {% endif %}
@@ -59,13 +60,13 @@
 
                 {% if form.errors %}
                 <div class="rounded-md bg-red-50 p-4 border border-red-100">
-                    <p class="text-sm text-red-800">Invalid username or password.</p>
+                    <p class="text-sm text-red-800">{% trans "Invalid username or password." %}</p>
                 </div>
                 {% endif %}
 
                 <div>
                     <label for="id_username" class="block text-sm font-medium leading-6 text-stone-900">
-                        Username
+                        {% trans "Username" %}
                     </label>
                     <div class="mt-2">
                         <input id="id_username" name="username" type="text" required
@@ -75,7 +76,7 @@
 
                 <div>
                     <label for="id_password" class="block text-sm font-medium leading-6 text-stone-900">
-                        Password
+                        {% trans "Password" %}
                     </label>
                     <div class="mt-2">
                         <input id="id_password" name="password" type="password" required
@@ -86,14 +87,14 @@
                 <div>
                     <button type="submit"
                             class="flex w-full justify-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50 transition-colors">
-                        Sign in
+                        {% trans "Sign in" %}
                     </button>
                 </div>
             </form>
         </div>
 
         <p class="mt-10 text-center text-sm text-stone-500">
-            Don't have an account? Contact your administrator.
+            {% trans "Don't have an account? Contact your administrator." %}
         </p>
     </div>
 </div>
