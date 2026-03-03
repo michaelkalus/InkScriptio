@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils.translation import gettext_lazy as _
 
 
 class AuditEvent(models.Model):
@@ -9,27 +10,29 @@ class AuditEvent(models.Model):
     """
 
     class EventType(models.TextChoices):
-        LOGIN_SUCCESS = 'login_success', 'Login Success'
-        LOGIN_FAILED = 'login_failed', 'Login Failed'
-        LOGOUT = 'logout', 'Logout'
-        UPLOAD_FILE = 'upload_file', 'File Upload'
-        UPLOAD_URL = 'upload_url', 'URL Download'
-        TRANSCRIPTION_CANCEL = 'transcription_cancel', 'Transcription Cancelled'
-        TRANSCRIPTION_DELETE = 'transcription_delete', 'Transcription Deleted'
-        DELETE_MEDIA = 'delete_media', 'Media File Deleted'
-        RENAME_MEDIA = 'rename_media', 'Media File Renamed'
-        GENERATE_SUMMARY = 'generate_summary', 'Summary Generated'
-        CREATE_TEMPLATE = 'create_template', 'Template Created'
-        EDIT_TEMPLATE = 'edit_template', 'Template Edited'
-        DELETE_TEMPLATE = 'delete_template', 'Template Deleted'
-        EXPORT_SUMMARY = 'export_summary', 'Summary Exported'
-        EXPORT_TRANSCRIPTION = 'export_transcription', 'Transcription Exported'
-        EMAIL_SENT = 'email_sent', 'Email Sent'
-        EXTRACT_AUDIO = 'extract_audio', 'Audio Extracted'
-        LIVE_RECORDING_START = 'live_start', 'Live Recording Started'
-        LIVE_RECORDING_STOP = 'live_stop', 'Live Recording Stopped'
-        SSO_LOGIN_SUCCESS = 'sso_login_success', 'SSO Login Success'
-        SSO_LOGIN_FAILED = 'sso_login_failed', 'SSO Login Failed'
+        LOGIN_SUCCESS = 'login_success', _('Login Success')
+        LOGIN_FAILED = 'login_failed', _('Login Failed')
+        LOGOUT = 'logout', _('Logout')
+        UPLOAD_FILE = 'upload_file', _('File Upload')
+        UPLOAD_URL = 'upload_url', _('URL Download')
+        TRANSCRIPTION_CANCEL = 'transcription_cancel', _('Transcription Cancelled')
+        TRANSCRIPTION_DELETE = 'transcription_delete', _('Transcription Deleted')
+        DELETE_MEDIA = 'delete_media', _('Media File Deleted')
+        RENAME_MEDIA = 'rename_media', _('Media File Renamed')
+        GENERATE_SUMMARY = 'generate_summary', _('Summary Generated')
+        CREATE_TEMPLATE = 'create_template', _('Template Created')
+        EDIT_TEMPLATE = 'edit_template', _('Template Edited')
+        DELETE_TEMPLATE = 'delete_template', _('Template Deleted')
+        EXPORT_SUMMARY = 'export_summary', _('Summary Exported')
+        EXPORT_TRANSCRIPTION = 'export_transcription', _('Transcription Exported')
+        EMAIL_SENT = 'email_sent', _('Email Sent')
+        EXTRACT_AUDIO = 'extract_audio', _('Audio Extracted')
+        LIVE_RECORDING_START = 'live_start', _('Live Recording Started')
+        LIVE_RECORDING_STOP = 'live_stop', _('Live Recording Stopped')
+        SSO_LOGIN_SUCCESS = 'sso_login_success', _('SSO Login Success')
+        SSO_LOGIN_FAILED = 'sso_login_failed', _('SSO Login Failed')
+        TAG_ADD = 'tag_add', _('Tag Added')
+        TAG_REMOVE = 'tag_remove', _('Tag Removed')
 
     user = models.ForeignKey(
         User,
@@ -56,8 +59,8 @@ class AuditEvent(models.Model):
 
     class Meta:
         ordering = ['-timestamp']
-        verbose_name = 'Audit Event'
-        verbose_name_plural = 'Audit Events'
+        verbose_name = _('Audit Event')
+        verbose_name_plural = _('Audit Events')
         indexes = [
             models.Index(fields=['event_type', 'timestamp']),
             models.Index(fields=['user', 'timestamp']),

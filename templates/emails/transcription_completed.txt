@@ -1,16 +1,16 @@
-Transcription Complete
+{% load i18n %}{% trans "Transcription Complete" %}
 =====================
 
-Hello {{ username }},
+{% blocktrans %}Hello {{ username }},{% endblocktrans %}
 
-Your transcription has been completed successfully.
+{% trans "Your transcription has been completed successfully." %}
 
-File: {{ filename }}
-{% if model %}Model: {{ model }}
-{% endif %}{% if duration %}Processing time: {{ duration }}
+{% trans "File:" %} {{ filename }}
+{% if model %}{% trans "Model:" %} {{ model }}
+{% endif %}{% if duration %}{% trans "Processing time:" %} {{ duration }}
 {% endif %}
-View transcription: {{ detail_url }}
+{% trans "View transcription:" %} {{ detail_url }}
 
 ---
-You received this email because you have an account on Inkscriptio.
-Manage notification settings: {{ settings_url }}
+{% blocktrans %}You received this email because you have an account on{% endblocktrans %} Inkscriptio.
+{% trans "Manage notification settings" %}: {{ settings_url }}

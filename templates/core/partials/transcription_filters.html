@@ -1,45 +1,61 @@
+{% load i18n %}
 <form method="get" class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-5">
             <!-- Search -->
             <div class="sm:col-span-2">
-                <label for="search" class="block text-sm font-medium leading-6 text-stone-900">Search</label>
+                <label for="search" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Search" %}</label>
                 <div class="mt-2">
                     <input type="text"
                            name="search"
                            id="search"
                            value="{{ request.GET.search|default:'' }}"
-                           placeholder="Search in filename or text..."
+                           placeholder="{% trans "Search in filename or text..." %}"
                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                 </div>
             </div>
 
             <!-- Status Filter -->
             <div>
-                <label for="status" class="block text-sm font-medium leading-6 text-stone-900">Status</label>
+                <label for="status" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Status" %}</label>
                 <div class="mt-2">
                     <select name="status"
                             id="status"
                             class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                        <option value="">All statuses</option>
-                        <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>Pending</option>
-                        <option value="processing" {% if request.GET.status == 'processing' %}selected{% endif %}>Processing</option>
-                        <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>Completed</option>
-                        <option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>Failed</option>
-                        <option value="cancelled" {% if request.GET.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                        <option value="">{% trans "All statuses" %}</option>
+                        <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>{% trans "Pending" %}</option>
+                        <option value="processing" {% if request.GET.status == 'processing' %}selected{% endif %}>{% trans "Processing" %}</option>
+                        <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>{% trans "Completed" %}</option>
+                        <option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>{% trans "Failed" %}</option>
+                        <option value="cancelled" {% if request.GET.status == 'cancelled' %}selected{% endif %}>{% trans "Cancelled" %}</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tag Filter -->
+            <div>
+                <label for="tag" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Tag" %}</label>
+                <div class="mt-2">
+                    <select name="tag"
+                            id="tag"
+                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                        <option value="">{% trans "All tags" %}</option>
+                        {% for tag_name in user_tags %}
+                        <option value="{{ tag_name }}" {% if request.GET.tag == tag_name %}selected{% endif %}>{{ tag_name }}</option>
+                        {% endfor %}
                     </select>
                 </div>
             </div>
 
             <!-- Sort -->
             <div>
-                <label for="sort" class="block text-sm font-medium leading-6 text-stone-900">Sort by</label>
+                <label for="sort" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Sort by" %}</label>
                 <div class="mt-2">
                     <select name="sort"
                             id="sort"
                             class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                        <option value="-created_at" {% if request.GET.sort == '-created_at' or not request.GET.sort %}selected{% endif %}>Newest first</option>
-                        <option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>Oldest first</option>
+                        <option value="-created_at" {% if request.GET.sort == '-created_at' or not request.GET.sort %}selected{% endif %}>{% trans "Newest first" %}</option>
+                        <option value="created_at" {% if request.GET.sort == 'created_at' %}selected{% endif %}>{% trans "Oldest first" %}</option>
                     </select>
                 </div>
             </div>
@@ -48,12 +64,12 @@
         <div class="mt-4 flex justify-between items-center">
             <button type="submit"
                     class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                Apply Filters
+                {% trans "Apply Filters" %}
             </button>
-            {% if request.GET.search or request.GET.status or request.GET.sort %}
+            {% if request.GET.search or request.GET.status or request.GET.sort or request.GET.tag %}
             <a href="{% url 'core:transcription_list' %}"
                class="text-sm text-stone-500 hover:text-stone-700">
-                Clear filters
+                {% trans "Clear filters" %}
             </a>
             {% endif %}
         </div>

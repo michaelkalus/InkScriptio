@@ -1,3 +1,4 @@
+{% load i18n %}
 {% load transcription_tags %}
 <div id="dashboard-processing"
      {% if processing %}
@@ -14,7 +15,7 @@
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                Processing ({{ processing|length }})
+                {% blocktrans with count=processing|length %}Processing ({{ count }}){% endblocktrans %}
             </h3>
         </div>
         <ul class="divide-y divide-stone-200">
@@ -26,7 +27,7 @@
                             {{ t.media_file.original_filename }}
                         </a>
                         <p class="text-xs text-stone-500 mt-1">
-                            {{ t.current_step|default:"Waiting in queue..." }}
+                            {% if t.current_step %}{{ t.current_step }}{% else %}{% trans "Waiting in queue..." %}{% endif %}
                         </p>
                     </div>
                     <div class="ml-4 flex-shrink-0 flex items-center space-x-3">
@@ -43,7 +44,7 @@
                     <div class="w-full bg-stone-200 rounded-full h-1.5">
                         <div class="bg-ink-600 h-1.5 rounded-full animate-pulse" style="width: 50%"></div>
                     </div>
-                    <p class="text-xs text-stone-400 mt-1">Est. {{ t.get_estimated_time_display }}</p>
+                    <p class="text-xs text-stone-400 mt-1">{% blocktrans with time=t.get_estimated_time_display %}Est. {{ time }}{% endblocktrans %}</p>
                 </div>
                 {% endif %}
             </li>

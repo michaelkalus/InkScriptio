@@ -1,5 +1,6 @@
+{% load i18n %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -25,10 +26,10 @@
                     <tr>
                         <td style="padding: 16px 32px; background-color: #fafaf9; border-top: 1px solid #e7e5e4;">
                             <p style="margin: 0; font-size: 12px; color: #78716c; text-align: center;">
-                                You received this email because you have an account on
+                                {% blocktrans %}You received this email because you have an account on{% endblocktrans %}
                                 <a href="{{ site_url }}" style="color: #385573; text-decoration: none;">Inkscriptio</a>.
                                 <br>
-                                <a href="{{ settings_url }}" style="color: #385573; text-decoration: none;">Manage notification settings</a>
+                                <a href="{{ settings_url }}" style="color: #385573; text-decoration: none;">{% trans "Manage notification settings" %}</a>
                             </p>
                         </td>
                     </tr>

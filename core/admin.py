@@ -4,6 +4,7 @@ import os
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
@@ -12,7 +13,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag
 
 
 @admin.register(MediaFile)
@@ -81,6 +82,23 @@ class LiveSessionAdmin(UnfoldModelAdmin):
     list_filter = ('status', 'strategy', 'model_name')
     readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
     search_fields = ('owner__username',)
+
+
+@admin.register(Tag)
+class TagAdmin(UnfoldModelAdmin):
+    list_display = ['name', 'owner', 'transcription_count', 'created_at']
+    list_filter = ['owner']
+    search_fields = ['name', 'owner__username']
+    readonly_fields = ['id', 'created_at']
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs.annotate(transcription_count_val=Count('transcriptions'))
+
+    def transcription_count(self, obj):
+        return obj.transcription_count_val
+    transcription_count.short_description = 'Transcriptions'
+    transcription_count.admin_order_field = 'transcription_count_val'
 
 
 @admin.register(AIToolResult)

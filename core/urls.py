@@ -44,4 +44,8 @@ urlpatterns = [
     path('files/<uuid:pk>/download-extraction/', views.file_download_extraction, name='file_download_extraction'),
     path('files/<uuid:pk>/delete/', views.file_delete, name='file_delete'),
     path('files/<uuid:pk>/create-transcription/', views.file_create_transcription, name='file_create_transcription'),
+    # Tag management
+    path('transcriptions/<uuid:pk>/add-tag/', views.transcription_add_tag, name='transcription_add_tag'),
+    path('transcriptions/<uuid:pk>/remove-tag/', views.transcription_remove_tag, name='transcription_remove_tag'),
+    path('api/tags/autocomplete/', views.tag_autocomplete, name='tag_autocomplete'),
 ]

@@ -1,3 +1,4 @@
+{% load i18n %}
 <!-- Error message partial for HTMX responses -->
 <div id="upload-error" class="rounded-md bg-red-50 p-4 mb-4">
     <div class="flex">
@@ -7,7 +8,7 @@
             </svg>
         </div>
         <div class="ml-3">
-            <h3 class="text-sm font-medium text-red-800">Error</h3>
+            <h3 class="text-sm font-medium text-red-800">{% trans "Error" %}</h3>
             <div class="mt-2 text-sm text-red-700">
                 <p>{{ error_message }}</p>
             </div>
@@ -16,14 +17,19 @@
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
-    // Re-enable submit button
+    // Re-enable submit button (uses i18n from parent page if available)
     const submitBtn = document.querySelector('#upload-form button[type=submit]');
     if (submitBtn) {
         submitBtn.disabled = false;
         submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-        submitBtn.innerText = document.getElementById('section-url').classList.contains('hidden')
-            ? 'Upload & Transcribe'
-            : 'Download & Transcribe';
+        const isFileTab = document.getElementById('section-url').classList.contains('hidden');
+        if (typeof i18n !== 'undefined') {
+            submitBtn.innerText = isFileTab ? i18n.uploadAndTranscribe : i18n.downloadAndTranscribe;
+        } else {
+            submitBtn.innerText = isFileTab
+                ? "{% trans "Upload & Transcribe" %}"
+                : "{% trans "Download & Transcribe" %}";
+        }
     }
     // Hide progress bar
     const progressContainer = document.getElementById('progress-container');

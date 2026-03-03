@@ -1,13 +1,14 @@
+{% load i18n %}
 <div id="speakers-list" class="flex flex-wrap items-center gap-2">
     {% if speakers %}
-        <span class="text-sm text-stone-500 mr-1">Speakers:</span>
+        <span class="text-sm text-stone-500 mr-1">{% trans "Speakers:" %}</span>
         {% for speaker in speakers %}
         <button type="button"
                 class="speaker-badge inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full
                        {% if 'SPEAKER_' in speaker.name %}bg-stone-100 text-stone-700 hover:bg-stone-200{% else %}bg-ink-100 text-ink-700 hover:bg-ink-200{% endif %}
                        transition-colors cursor-pointer"
                 data-speaker="{{ speaker.name }}"
-                title="Click to rename ({{ speaker.count }} segments)">
+                title="{% blocktrans with count=speaker.count %}Click to rename ({{ count }} segments){% endblocktrans %}">
             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
             </svg>
@@ -16,7 +17,7 @@
         </button>
         {% endfor %}
     {% else %}
-        <span class="text-sm text-stone-400 italic">No speakers detected</span>
+        <span class="text-sm text-stone-400 italic">{% trans "No speakers detected" %}</span>
     {% endif %}
 </div>
 

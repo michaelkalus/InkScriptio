@@ -1,14 +1,27 @@
 {% extends 'base.html' %}
+{% load i18n %}
 {% load transcription_tags %}
 
-{% block title %}Files - Inkscriptio{% endblock %}
+{% block title %}{% trans "Files" %} - Inkscriptio{% endblock %}
 
 {% block content %}
+<script nonce="{{ request.csp_nonce }}">
+    const i18n = {
+        close: "{% trans "Close" %}",
+        uploadFile: "{% trans "Upload File" %}",
+        dropFileHere: "{% trans "Drop file here or click to browse" %}",
+        downloading: "{% trans "Downloading..." %}",
+        uploading: "{% trans "Uploading..." %}",
+        processing: "{% trans "Processing..." %}",
+        upload: "{% trans "Upload" %}",
+    };
+</script>
+
 <div x-data="{ showUpload: false }">
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
-            My Files
+            {% trans "My Files" %}
         </h2>
     </div>
     <div class="mt-4 flex md:ml-4 md:mt-0">
@@ -18,7 +31,7 @@
             <svg class="h-4 w-4 mr-1.5 -ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
             </svg>
-            <span x-text="showUpload ? 'Close' : 'Upload File'">Upload File</span>
+            <span x-text="showUpload ? i18n.close : i18n.uploadFile">{% trans "Upload File" %}</span>
         </button>
     </div>
 </div>
@@ -45,12 +58,12 @@
                     <button type="button" @click="tab = 'file'"
                             :class="tab === 'file' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'"
                             class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
-                        Upload File
+                        {% trans "Upload File" %}
                     </button>
                     <button type="button" @click="tab = 'url'"
                             :class="tab === 'url' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'"
                             class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium">
-                        Download from URL
+                        {% trans "Download from URL" %}
                     </button>
                 </nav>
             </div>
@@ -68,7 +81,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                             </svg>
                             <p class="text-sm text-stone-500">
-                                <span class="font-semibold" x-text="fileName || 'Drop file here or click to browse'"></span>
+                                <span class="font-semibold" x-text="fileName || i18n.dropFileHere"></span>
                             </p>
                             <p class="text-xs text-stone-400 mt-1">MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</p>
                         </div>
@@ -80,16 +93,16 @@
 
             <!-- URL input -->
             <div x-show="tab === 'url'" x-cloak class="mb-4">
-                <label class="block text-sm font-medium text-stone-700 mb-1">File URL</label>
+                <label class="block text-sm font-medium text-stone-700 mb-1">{% trans "File URL" %}</label>
                 <input type="url" name="url" placeholder="https://example.com/audio.mp3"
                        class="block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                <p class="mt-1 text-xs text-stone-400">SharePoint/OneDrive links are supported.</p>
+                <p class="mt-1 text-xs text-stone-400">{% trans "SharePoint/OneDrive links are supported." %}</p>
             </div>
 
             <!-- Progress bar -->
             <div x-show="uploading" x-cloak class="mb-4">
                 <div class="flex justify-between mb-1">
-                    <span class="text-sm font-medium text-ink-700" x-text="tab === 'url' ? 'Downloading...' : 'Uploading...'"></span>
+                    <span class="text-sm font-medium text-ink-700" x-text="tab === 'url' ? i18n.downloading : i18n.uploading"></span>
                     <span class="text-sm font-medium text-ink-700" x-text="progress + '%'"></span>
                 </div>
                 <div class="w-full bg-stone-200 rounded-full h-2">
@@ -101,7 +114,7 @@
                 <button type="submit" :disabled="uploading"
                         :class="uploading ? 'opacity-50 cursor-not-allowed' : ''"
                         class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                    <span x-text="uploading ? 'Processing...' : 'Upload'">Upload</span>
+                    <span x-text="uploading ? i18n.processing : i18n.upload">{% trans "Upload" %}</span>
                 </button>
             </div>
         </form>
@@ -115,59 +128,59 @@
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <!-- Search -->
             <div>
-                <label for="search" class="block text-sm font-medium leading-6 text-stone-900">Search</label>
+                <label for="search" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Search" %}</label>
                 <div class="mt-2">
                     <input type="text"
                            name="search"
                            id="search"
                            value="{{ search_query|default:'' }}"
-                           placeholder="Search by filename..."
+                           placeholder="{% trans "Search by filename..." %}"
                            class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                 </div>
             </div>
 
             <!-- Status filter -->
             <div>
-                <label for="status" class="block text-sm font-medium leading-6 text-stone-900">Status</label>
+                <label for="status" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Status" %}</label>
                 <div class="mt-2">
                     <select name="status"
                             id="status"
                             class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                        <option value="">All files</option>
-                        <option value="no_transcription" {% if status_filter == 'no_transcription' %}selected{% endif %}>No transcription</option>
-                        <option value="with_transcription" {% if status_filter == 'with_transcription' %}selected{% endif %}>With transcription</option>
-                        <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Has failed</option>
+                        <option value="">{% trans "All files" %}</option>
+                        <option value="no_transcription" {% if status_filter == 'no_transcription' %}selected{% endif %}>{% trans "No transcription" %}</option>
+                        <option value="with_transcription" {% if status_filter == 'with_transcription' %}selected{% endif %}>{% trans "With transcription" %}</option>
+                        <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>{% trans "Has failed" %}</option>
                     </select>
                 </div>
             </div>
 
             <!-- Type filter -->
             <div>
-                <label for="type" class="block text-sm font-medium leading-6 text-stone-900">Type</label>
+                <label for="type" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Type" %}</label>
                 <div class="mt-2">
                     <select name="type"
                             id="type"
                             class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                        <option value="">All types</option>
-                        <option value="audio" {% if type_filter == 'audio' %}selected{% endif %}>Audio</option>
-                        <option value="video" {% if type_filter == 'video' %}selected{% endif %}>Video</option>
+                        <option value="">{% trans "All types" %}</option>
+                        <option value="audio" {% if type_filter == 'audio' %}selected{% endif %}>{% trans "Audio" %}</option>
+                        <option value="video" {% if type_filter == 'video' %}selected{% endif %}>{% trans "Video" %}</option>
                     </select>
                 </div>
             </div>
 
             <!-- Sort -->
             <div>
-                <label for="sort" class="block text-sm font-medium leading-6 text-stone-900">Sort by</label>
+                <label for="sort" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Sort by" %}</label>
                 <div class="mt-2">
                     <select name="sort"
                             id="sort"
                             class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                        <option value="-created_at" {% if current_sort == '-created_at' %}selected{% endif %}>Newest first</option>
-                        <option value="created_at" {% if current_sort == 'created_at' %}selected{% endif %}>Oldest first</option>
-                        <option value="-file_size" {% if current_sort == '-file_size' %}selected{% endif %}>Largest first</option>
-                        <option value="file_size" {% if current_sort == 'file_size' %}selected{% endif %}>Smallest first</option>
-                        <option value="original_filename" {% if current_sort == 'original_filename' %}selected{% endif %}>Name A-Z</option>
-                        <option value="-original_filename" {% if current_sort == '-original_filename' %}selected{% endif %}>Name Z-A</option>
+                        <option value="-created_at" {% if current_sort == '-created_at' %}selected{% endif %}>{% trans "Newest first" %}</option>
+                        <option value="created_at" {% if current_sort == 'created_at' %}selected{% endif %}>{% trans "Oldest first" %}</option>
+                        <option value="-file_size" {% if current_sort == '-file_size' %}selected{% endif %}>{% trans "Largest first" %}</option>
+                        <option value="file_size" {% if current_sort == 'file_size' %}selected{% endif %}>{% trans "Smallest first" %}</option>
+                        <option value="original_filename" {% if current_sort == 'original_filename' %}selected{% endif %}>{% trans "Name A-Z" %}</option>
+                        <option value="-original_filename" {% if current_sort == '-original_filename' %}selected{% endif %}>{% trans "Name Z-A" %}</option>
                     </select>
                 </div>
             </div>
@@ -176,12 +189,12 @@
         <div class="mt-4 flex justify-between items-center">
             <button type="submit"
                     class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                Apply Filters
+                {% trans "Apply Filters" %}
             </button>
             {% if search_query or status_filter or type_filter or current_sort != '-created_at' %}
             <a href="{% url 'core:files_list' %}"
                class="text-sm text-stone-500 hover:text-stone-700">
-                Clear filters
+                {% trans "Clear filters" %}
             </a>
             {% endif %}
         </div>
@@ -191,8 +204,8 @@
 {% if files %}
 <!-- Results count -->
 <p class="text-sm text-stone-500 mb-4">
-    {{ total_count }} file{% if total_count != 1 %}s{% endif %}
-    {% if search_query or status_filter or type_filter %}(filtered){% endif %}
+    {% blocktrans count counter=total_count %}{{ counter }} file{% plural %}{{ counter }} files{% endblocktrans %}
+    {% if search_query or status_filter or type_filter %}({% trans "filtered" %}){% endif %}
 </p>
 
 <!-- Files table -->
@@ -201,13 +214,13 @@
         <thead class="bg-stone-50">
             <tr>
                 <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-10"></th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">Name</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">Type</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">Size</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">Duration</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-32">Uploaded</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-28">Transcriptions</th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-stone-500 uppercase tracking-wider w-20">Actions</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">{% trans "Name" %}</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">{% trans "Type" %}</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">{% trans "Size" %}</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">{% trans "Duration" %}</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-32">{% trans "Uploaded" %}</th>
+                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-28">{% trans "Transcriptions" %}</th>
+                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-stone-500 uppercase tracking-wider w-20">{% trans "Actions" %}</th>
             </tr>
         </thead>
         {% for file in files %}
@@ -221,22 +234,20 @@
 <nav class="flex items-center justify-between border-t border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-md shadow" aria-label="Pagination">
     <div class="hidden sm:block">
         <p class="text-sm text-stone-700">
-            Showing <span class="font-medium">{{ page_obj.start_index }}</span> to
-            <span class="font-medium">{{ page_obj.end_index }}</span> of
-            <span class="font-medium">{{ total_count }}</span> results
+            {% blocktrans with start=page_obj.start_index end=page_obj.end_index total=total_count %}Showing <span class="font-medium">{{ start }}</span> to <span class="font-medium">{{ end }}</span> of <span class="font-medium">{{ total }}</span> results{% endblocktrans %}
         </p>
     </div>
     <div class="flex flex-1 justify-between sm:justify-end gap-2">
         {% if page_obj.has_previous %}
         <a href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if type_filter %}&type={{ type_filter }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
            class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
-            Previous
+            {% trans "Previous" %}
         </a>
         {% endif %}
         {% if page_obj.has_next %}
         <a href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if type_filter %}&type={{ type_filter }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}"
            class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
-            Next
+            {% trans "Next" %}
         </a>
         {% endif %}
     </div>
@@ -250,21 +261,21 @@
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
     </svg>
     {% if search_query or status_filter or type_filter %}
-    <h3 class="mt-2 text-sm font-semibold text-stone-900">No matching files</h3>
-    <p class="mt-1 text-sm text-stone-500">Try adjusting your filters or search term.</p>
+    <h3 class="mt-2 text-sm font-semibold text-stone-900">{% trans "No matching files" %}</h3>
+    <p class="mt-1 text-sm text-stone-500">{% trans "Try adjusting your filters or search term." %}</p>
     <div class="mt-6">
         <a href="{% url 'core:files_list' %}"
            class="inline-flex items-center rounded-md bg-stone-100 px-3 py-2 text-sm font-semibold text-stone-700 hover:bg-stone-200">
-            Clear filters
+            {% trans "Clear filters" %}
         </a>
     </div>
     {% else %}
-    <h3 class="mt-2 text-sm font-semibold text-stone-900">No files uploaded yet</h3>
-    <p class="mt-1 text-sm text-stone-500">Upload a file above, or go to <a href="{% url 'core:upload' %}" class="text-ink-600 hover:text-ink-800 font-medium">New Transcription</a> to transcribe immediately.</p>
+    <h3 class="mt-2 text-sm font-semibold text-stone-900">{% trans "No files uploaded yet" %}</h3>
+    <p class="mt-1 text-sm text-stone-500">{% trans "Upload a file above, or go to" %} <a href="{% url 'core:upload' %}" class="text-ink-600 hover:text-ink-800 font-medium">{% trans "New Transcription" %}</a> {% trans "to transcribe immediately." %}</p>
     <div class="mt-6">
         <a href="{% url 'core:upload' %}"
            class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            + New Transcription
+            + {% trans "New Transcription" %}
         </a>
     </div>
     {% endif %}

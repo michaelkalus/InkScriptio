@@ -1,4 +1,6 @@
 from django import forms
+from django.utils.translation import gettext_lazy as _
+
 from .models import SiteSettings, Transcription, UserProfile
 
 
@@ -68,7 +70,7 @@ class UploadForm(forms.Form):
             # Hide cloud options if secure mode
             if profile.is_secure_mode:
                 self.fields['processing_strategy'].choices = [
-                    ('local_secure', 'Local Secure (100% Private)')
+                    ('local_secure', _('Local Secure (100% Private)'))
                 ]
 
 
@@ -79,12 +81,12 @@ class UploadForm(forms.Form):
 
         if not file and not url:
             raise forms.ValidationError(
-                'Please provide either a file upload or a URL to download from.'
+                _('Please provide either a file upload or a URL to download from.')
             )
 
         if file and url:
             raise forms.ValidationError(
-                'Please provide either a file upload or a URL, not both.'
+                _('Please provide either a file upload or a URL, not both.')
             )
 
         return cleaned_data
@@ -98,6 +100,7 @@ class UserSettingsForm(forms.ModelForm):
         fields = [
             'default_model',
             'default_strategy',
+            'language',
             'retention_files_days',
             'retention_transcriptions_days',
             'delete_file_after_transcription',
@@ -111,15 +114,18 @@ class UserSettingsForm(forms.ModelForm):
             'default_strategy': forms.Select(attrs={
                 'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
             }),
+            'language': forms.Select(attrs={
+                'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
+            }),
             'retention_files_days': forms.NumberInput(attrs={
                 'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6',
                 'min': '1',
-                'placeholder': 'Leave empty for default'
+                'placeholder': _('Leave empty for default')
             }),
             'retention_transcriptions_days': forms.NumberInput(attrs={
                 'class': 'block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6',
                 'min': '1',
-                'placeholder': 'Leave empty for default'
+                'placeholder': _('Leave empty for default')
             }),
         }
 
@@ -131,8 +137,8 @@ class UserSettingsForm(forms.ModelForm):
         # Add empty option for "use default" fields, filtered by enabled models
         ss = site_settings or SiteSettings.get()
         enabled_models = ss.get_local_model_choices() + ss.get_cloud_model_choices()
-        self.fields['default_model'].choices = [('', '-- Use site default --')] + enabled_models
-        self.fields['default_strategy'].choices = [('', '-- Use site default --')] + list(Transcription.Strategy.choices)
+        self.fields['default_model'].choices = [('', _('-- Use site default --'))] + enabled_models
+        self.fields['default_strategy'].choices = [('', _('-- Use site default --'))] + list(Transcription.Strategy.choices)
 
         # Hide/disable fields based on admin or global enforcement (superusers exempt from global)
         global_secure = SiteSettings.get().secure_mode_global and not instance.user.is_superuser
@@ -143,6 +149,6 @@ class UserSettingsForm(forms.ModelForm):
             # Disable secure_mode_user toggle
             self.fields['secure_mode_user'].disabled = True
             if global_secure:
-                self.fields['secure_mode_user'].help_text = 'Secure mode is enabled globally by administrator'
+                self.fields['secure_mode_user'].help_text = _('Secure mode is enabled globally by administrator')
             else:
-                self.fields['secure_mode_user'].help_text = 'Secure mode is enforced by administrator'
+                self.fields['secure_mode_user'].help_text = _('Secure mode is enforced by administrator')

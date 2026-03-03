@@ -2,7 +2,9 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from django.conf.urls.i18n import i18n_patterns
 from django.shortcuts import render
+from core import views as core_views
 
 
 def handler403(request, exception=None):
@@ -13,12 +15,19 @@ def handler403(request, exception=None):
     return render(request, '403.html', status=403)
 
 
+# Non-i18n patterns: OIDC callbacks must have stable URLs, language switcher endpoint
 urlpatterns = [
-    path(settings.ADMIN_URL, admin.site.urls),  # Custom admin URL from settings
-    path('accounts/', include('accounts.urls')),
     path('oidc/', include('mozilla_django_oidc.urls')),
-    path('', include('core.urls')),
+    path('i18n/setlang/', core_views.set_language, name='set_language'),  # custom - before generic
+    path('i18n/', include('django.conf.urls.i18n')),
 ]
+
+# i18n-wrapped patterns: admin, accounts, core app
+urlpatterns += i18n_patterns(
+    path(settings.ADMIN_URL, admin.site.urls),
+    path('accounts/', include('accounts.urls')),
+    path('', include('core.urls')),
+)
 
 handler403 = handler403
 

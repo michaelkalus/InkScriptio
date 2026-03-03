@@ -1,48 +1,48 @@
 {% extends "emails/base.html" %}
+{% load i18n %}
 
 {% block content %}
-<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">Welcome to Inkscriptio</h2>
+<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">{% trans "Welcome to Inkscriptio" %}</h2>
 
 <p style="margin: 0 0 16px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    Hello <strong>{{ username }}</strong>,
+    {% blocktrans %}Hello <strong>{{ username }}</strong>,{% endblocktrans %}
 </p>
 
 <p style="margin: 0 0 16px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    Your account has been created. Inkscriptio is an audio and video transcription tool
-    that converts speech to text using advanced AI models.
+    {% trans "Your account has been created. Inkscriptio is an audio and video transcription tool that converts speech to text using advanced AI models." %}
 </p>
 
 {% if is_sso %}
 <p style="margin: 0 0 24px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    You can sign in using your organization's SSO credentials:
+    {% trans "You can sign in using your organization's SSO credentials:" %}
 </p>
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 24px;">
     <tr>
         <td style="background-color: #385573; border-radius: 6px;">
             <a href="{{ login_url }}" style="display: inline-block; padding: 12px 24px; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none;">
-                Sign In
+                {% trans "Sign In" %}
             </a>
         </td>
     </tr>
 </table>
 {% else %}
 <p style="margin: 0 0 24px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    To get started, please set your password:
+    {% trans "To get started, please set your password:" %}
 </p>
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 24px;">
     <tr>
         <td style="background-color: #385573; border-radius: 6px;">
             <a href="{{ password_reset_url }}" style="display: inline-block; padding: 12px 24px; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none;">
-                Set Your Password
+                {% trans "Set Your Password" %}
             </a>
         </td>
     </tr>
 </table>
 
 <p style="margin: 0 0 8px; font-size: 13px; color: #78716c;">
-    This link will expire in {{ token_expiry_days }} day{{ token_expiry_days|pluralize }}. If it expires, contact your administrator.
+    {% blocktrans count days=token_expiry_days %}This link will expire in {{ days }} day. If it expires, contact your administrator.{% plural %}This link will expire in {{ days }} days. If it expires, contact your administrator.{% endblocktrans %}
 </p>
 {% endif %}
 {% endblock %}

@@ -1,3 +1,4 @@
+{% load i18n %}
 {% load transcription_tags %}
 
 <div id="segments-container" class="divide-y divide-stone-100">
@@ -9,7 +10,7 @@
         <div class="flex items-start gap-3">
             <div class="flex flex-col gap-1 min-w-[70px]">
                 <span class="segment-time cursor-pointer inline-flex items-center justify-center px-2 py-1 text-xs font-mono text-ink-700 bg-ink-100 rounded hover:bg-ink-200"
-                      title="Click to play from this time">
+                      title="{% trans "Click to play from this time" %}">
                     {{ segment.start|format_time }}
                 </span>
                 {% if segment.speaker %}
@@ -18,7 +19,7 @@
                                {% if 'SPEAKER_' in segment.speaker %}text-stone-600 bg-stone-200 hover:bg-stone-300{% else %}text-ink-600 bg-ink-100 hover:bg-ink-200{% endif %}"
                         data-speaker="{{ segment.speaker }}"
                         data-index="{{ forloop.counter0 }}"
-                        title="Click to edit speaker">
+                        title="{% trans "Click to edit speaker" %}">
                     {{ segment.speaker }}
                 </button>
                 {% else %}
@@ -26,15 +27,15 @@
                         class="segment-speaker-btn inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-medium rounded cursor-pointer transition-colors text-stone-400 bg-stone-100 hover:bg-stone-200 border border-dashed border-stone-300"
                         data-speaker=""
                         data-index="{{ forloop.counter0 }}"
-                        title="Click to assign speaker">
-                    + Speaker
+                        title="{% trans "Click to assign speaker" %}">
+                    {% trans "+ Speaker" %}
                 </button>
                 {% endif %}
             </div>
-            <p class="segment-text text-stone-700 flex-1 cursor-pointer" title="Click to play">{{ segment.text }}</p>
+            <p class="segment-text text-stone-700 flex-1 cursor-pointer" title="{% trans "Click to play" %}">{{ segment.text }}</p>
         </div>
     </div>
     {% empty %}
-    <p class="text-stone-500 text-sm py-4">No segments available.</p>
+    <p class="text-stone-500 text-sm py-4">{% trans "No segments available." %}</p>
     {% endfor %}
 </div>

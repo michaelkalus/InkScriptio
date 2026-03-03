@@ -15,18 +15,20 @@ from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 import json
+from django.core.serializers.json import DjangoJSONEncoder
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
 from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult
+from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
 from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
 from django.utils.html import escape
+from django.utils.translation import gettext as _
 from accounts.models import AuditEvent
 
 logger = logging.getLogger(__name__)
@@ -62,9 +64,9 @@ def ratelimit_error_view(request, exception):
     """Custom error view for rate limited requests."""
     if request.headers.get('HX-Request'):
         return render(request, 'core/partials/upload_error.html', {
-            'error_message': 'Too many requests. Please wait a moment and try again.',
+            'error_message': _('Too many requests. Please wait a moment and try again.'),
         }, status=429)
-    messages.error(request, 'Too many requests. Please wait a moment and try again.')
+    messages.error(request, _('Too many requests. Please wait a moment and try again.'))
     return redirect('core:dashboard')
 
 
@@ -274,14 +276,23 @@ def upload(request):
             )
             logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
+            # Add tags if provided
+            tag_names = request.POST.get('tags', '').strip()
+            if tag_names:
+                for name in tag_names.split(','):
+                    name = name.strip().lower()[:50]
+                    if name:
+                        tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+                        transcription.tags.add(tag)
+
             # Trigger Celery transcription task
             from .tasks import transcribe_audio
             task = transcribe_audio.delay(str(transcription.id))
             transcription.celery_task_id = task.id
             transcription.save(update_fields=['celery_task_id'])
 
-            source = 'downloaded from URL' if url else 'uploaded'
-            messages.success(request, f'File {source}! Transcription started.')
+            source = _('downloaded from URL') if url else _('uploaded')
+            messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
 
             # Log successful upload
             logger.info(
@@ -343,14 +354,21 @@ def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
     transcriptions = Transcription.objects.filter(
         owner=request.user
-    ).select_related('media_file')
+    ).select_related('media_file').prefetch_related('tags').annotate(
+        summary_count=Count('ai_results', filter=Q(ai_results__tool_type='summary'))
+    )
 
     # Filter by status
     status = request.GET.get('status')
     if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
         transcriptions = transcriptions.filter(status=status)
 
-    # Search by filename or transcription text (searches ALL records before pagination)
+    # Filter by tag
+    tag_filter = request.GET.get('tag')
+    if tag_filter:
+        transcriptions = transcriptions.filter(tags__name=tag_filter).distinct()
+
+    # Search by filename or transcription text
     search = request.GET.get('search')
     if search:
         transcriptions = transcriptions.filter(
@@ -368,10 +386,14 @@ def transcription_list(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
+    # User's tags for filter dropdown
+    user_tags = Tag.objects.filter(owner=request.user).values_list('name', flat=True)
+
     return render(request, 'core/transcription_list.html', {
         'transcriptions': page_obj,
         'page_obj': page_obj,
         'total_count': paginator.count,
+        'user_tags': user_tags,
     })
 
 
@@ -399,6 +421,7 @@ def transcription_detail(request, pk):
 
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
+        'tags': transcription.tags.all(),
         'global_templates': global_templates,
         'user_templates': user_templates,
         'summaries': summaries,
@@ -445,7 +468,7 @@ def transcription_delete(request, pk):
         logger.info(
             f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
         )
-        messages.success(request, f'Deleted: {filename}')
+        messages.success(request, _('Deleted: %(filename)s') % {'filename': filename})
         return redirect('core:transcription_list')
 
     return render(request, 'core/transcription_confirm_delete.html', {
@@ -464,7 +487,7 @@ def delete_media_file(request, pk):
 
     # Check ownership via media_file
     if not transcription.media_file or transcription.media_file.owner != request.user:
-        messages.error(request, 'Media file not found or access denied.')
+        messages.error(request, _('Media file not found or access denied.'))
         return redirect('core:transcription_detail', pk=pk)
 
     media_file = transcription.media_file
@@ -492,7 +515,7 @@ def delete_media_file(request, pk):
     )
 
     logger.info(f"Media file deleted: {filename} (transcription={pk}, user={request.user})")
-    messages.success(request, f'Media file "{filename}" deleted. Transcription preserved.')
+    messages.success(request, _('Media file "%(filename)s" deleted. Transcription preserved.') % {'filename': filename})
 
     return redirect('core:transcription_detail', pk=pk)
 
@@ -540,7 +563,7 @@ def transcription_edit(request, pk):
     )
 
     if transcription.status != 'completed':
-        messages.error(request, 'Only completed transcriptions can be edited.')
+        messages.error(request, _('Only completed transcriptions can be edited.'))
         return redirect('core:transcription_detail', pk=pk)
 
     return render(request, 'core/transcription_edit.html', {
@@ -560,7 +583,7 @@ def transcription_save(request, pk):
     )
 
     if transcription.status != 'completed':
-        return HttpResponse('Only completed transcriptions can be edited.', status=400)
+        return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
     # Check if it's a title update, segment update or full text update
     title = request.POST.get('title')
@@ -569,7 +592,7 @@ def transcription_save(request, pk):
     if title is not None:
         transcription.title = title.strip()
         transcription.save(update_fields=['title'])
-        return HttpResponse('Title updated successfully.', status=200)
+        return HttpResponse(_('Title updated successfully.'), status=200)
 
     if segment_index is not None:
         # Update single segment
@@ -598,7 +621,7 @@ def transcription_save(request, pk):
                     'transcription': transcription,
                 })
         except (ValueError, IndexError):
-            return HttpResponse('Invalid segment index.', status=400)
+            return HttpResponse(_('Invalid segment index.'), status=400)
     else:
         # Update full text
         new_text = request.POST.get('text', '').strip()
@@ -615,13 +638,13 @@ def transcription_save(request, pk):
             }]
             
             transcription.save(update_fields=['text', 'segments'])
-            messages.success(request, 'Transcription saved. Segments were updated to match the full text.')
+            messages.success(request, _('Transcription saved. Segments were updated to match the full text.'))
             
             # Redirect back to the edit page, not the save endpoint
             edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
 
-    return HttpResponse('No changes made.', status=400)
+    return HttpResponse(_('No changes made.'), status=400)
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -636,16 +659,16 @@ def transcription_rename_speaker(request, pk):
     )
 
     if transcription.status != 'completed':
-        return HttpResponse('Only completed transcriptions can be edited.', status=400)
+        return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
     old_name = request.POST.get('old_name', '').strip()
     new_name = request.POST.get('new_name', '').strip()
 
     if not old_name or not new_name:
-        return HttpResponse('Both old and new speaker names are required.', status=400)
+        return HttpResponse(_('Both old and new speaker names are required.'), status=400)
 
     if old_name == new_name:
-        return HttpResponse('Names are the same, no changes made.', status=200)
+        return HttpResponse(_('Names are the same, no changes made.'), status=200)
 
     updated_count = transcription.rename_speaker(old_name, new_name)
 
@@ -654,10 +677,10 @@ def transcription_rename_speaker(request, pk):
         return render(request, 'core/partials/speakers_list.html', {
             'transcription': transcription,
             'speakers': transcription.get_unique_speakers(),
-            'message': f'Renamed "{old_name}" to "{new_name}" in {updated_count} segment(s).'
+            'message': _('Renamed "%(old_name)s" to "%(new_name)s" in %(count)s segment(s).') % {'old_name': old_name, 'new_name': new_name, 'count': updated_count}
         })
     else:
-        return HttpResponse(f'Speaker "{old_name}" not found.', status=404)
+        return HttpResponse(_('Speaker "%(name)s" not found.') % {'name': old_name}, status=404)
 
 
 @ratelimit(key='user', rate='10/m', method='POST', block=True)
@@ -672,7 +695,7 @@ def transcription_cancel(request, pk):
     )
 
     if transcription.status not in ['pending', 'processing']:
-        messages.error(request, 'Only pending or processing transcriptions can be cancelled.')
+        messages.error(request, _('Only pending or processing transcriptions can be cancelled.'))
         return redirect('core:transcription_detail', pk=pk)
 
     # Audit log
@@ -687,7 +710,7 @@ def transcription_cancel(request, pk):
     )
 
     transcription.cancel()
-    messages.success(request, 'Transcription cancelled.')
+    messages.success(request, _('Transcription cancelled.'))
     return redirect('core:transcription_detail', pk=pk)
 
 
@@ -701,7 +724,7 @@ def user_settings(request):
         form = UserSettingsForm(request.POST, instance=profile, site_settings=site)
         if form.is_valid():
             form.save()
-            messages.success(request, 'Settings saved successfully.')
+            messages.success(request, _('Settings saved successfully.'))
             return redirect('core:user_settings')
     else:
         form = UserSettingsForm(instance=profile, site_settings=site)
@@ -733,7 +756,7 @@ def template_create(request):
     prompt = request.POST.get('prompt', '').strip()
 
     if not name or not prompt:
-        messages.error(request, 'Name and prompt are required.')
+        messages.error(request, _('Name and prompt are required.'))
         return redirect('core:template_list')
 
     template = SummaryTemplate.objects.create(
@@ -749,7 +772,7 @@ def template_create(request):
         details={'template_id': str(template.id), 'template_name': name}
     )
 
-    messages.success(request, f'Template "{name}" created.')
+    messages.success(request, _('Template "%(name)s" created.') % {'name': name})
     return redirect('core:template_list')
 
 
@@ -763,7 +786,7 @@ def template_edit(request, pk):
     prompt = request.POST.get('prompt', '').strip()
 
     if not name or not prompt:
-        messages.error(request, 'Name and prompt are required.')
+        messages.error(request, _('Name and prompt are required.'))
         return redirect('core:template_list')
 
     template.name = name[:100]
@@ -776,7 +799,7 @@ def template_edit(request, pk):
         details={'template_id': str(template.id), 'template_name': template.name}
     )
 
-    messages.success(request, f'Template "{template.name}" updated.')
+    messages.success(request, _('Template "%(name)s" updated.') % {'name': template.name})
     return redirect('core:template_list')
 
 
@@ -794,7 +817,7 @@ def template_delete(request, pk):
     )
 
     template.delete()
-    messages.success(request, f'Template "{name}" deleted.')
+    messages.success(request, _('Template "%(name)s" deleted.') % {'name': name})
     return redirect('core:template_list')
 
 
@@ -821,7 +844,7 @@ def template_duplicate(request, pk):
         }
     )
 
-    messages.success(request, f'Template "{source.name}" duplicated to your collection.')
+    messages.success(request, _('Template "%(name)s" duplicated to your collection.') % {'name': source.name})
     return redirect('core:template_list')
 
 
@@ -840,7 +863,7 @@ def retry_failed_chunk(request, pk, chunk_index):
     # Verify chunk is actually failed
     failed_indices = [c['index'] for c in transcription.failed_chunks]
     if chunk_index not in failed_indices:
-        messages.error(request, "This chunk is not marked as failed.")
+        messages.error(request, _("This chunk is not marked as failed."))
         return redirect('core:transcription_detail', pk=pk)
 
     # Remove from failed list
@@ -850,7 +873,7 @@ def retry_failed_chunk(request, pk, chunk_index):
     # Trigger retry task
     retry_single_chunk.delay(str(transcription.id), chunk_index)
 
-    messages.info(request, f"Retrying chunk {chunk_index + 1}...")
+    messages.info(request, _("Retrying chunk %(number)s...") % {'number': chunk_index + 1})
     return redirect('core:transcription_detail', pk=pk)
 
 
@@ -928,19 +951,19 @@ def file_upload(request):
     if not uploaded_file and not url:
         if request.headers.get('HX-Request'):
             return HttpResponse(
-                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">Please provide a file or URL.</div>',
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + _('Please provide a file or URL.') + '</div>',
                 status=400
             )
-        messages.error(request, 'Please provide a file or URL.')
+        messages.error(request, _('Please provide a file or URL.'))
         return redirect('core:files_list')
 
     if uploaded_file and url:
         if request.headers.get('HX-Request'):
             return HttpResponse(
-                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">Please provide either a file or URL, not both.</div>',
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + _('Please provide either a file or URL, not both.') + '</div>',
                 status=400
             )
-        messages.error(request, 'Please provide either a file or URL, not both.')
+        messages.error(request, _('Please provide either a file or URL, not both.'))
         return redirect('core:files_list')
 
     if url:
@@ -1019,13 +1042,13 @@ def file_upload(request):
     if request.headers.get('HX-Request'):
         response = HttpResponse()
         response['HX-Trigger'] = json.dumps({
-            'showToast': {'type': 'success', 'message': f'File "{media_file.original_filename}" uploaded.'},
+            'showToast': {'type': 'success', 'message': _('File "%(filename)s" uploaded.') % {'filename': media_file.original_filename}},
             'fileUploaded': {'fileId': str(media_file.pk)}
         })
         response['HX-Redirect'] = '/files/'
         return response
 
-    messages.success(request, f'File "{media_file.original_filename}" uploaded.')
+    messages.success(request, _('File "%(filename)s" uploaded.') % {'filename': media_file.original_filename})
     return redirect('core:files_list')
 
 
@@ -1037,9 +1060,9 @@ def file_rename(request, pk):
 
     new_name = request.POST.get('filename', '').strip()
     if not new_name:
-        return HttpResponse('Filename cannot be empty', status=400)
+        return HttpResponse(_('Filename cannot be empty'), status=400)
     if len(new_name) > 255:
-        return HttpResponse('Filename too long (max 255 characters)', status=400)
+        return HttpResponse(_('Filename too long (max 255 characters)'), status=400)
 
     old_name = media_file.original_filename
     media_file.original_filename = new_name
@@ -1134,10 +1157,10 @@ def file_extract_audio(request, pk):
         raise Http404("File not found")
 
     if not media_file.mime_type.startswith('video/'):
-        return HttpResponse("Not a video file", status=400)
+        return HttpResponse(_("Not a video file"), status=400)
 
     if media_file.extraction_task_id:
-        messages.warning(request, 'Audio extraction is already in progress for this file.')
+        messages.warning(request, _('Audio extraction is already in progress for this file.'))
         return redirect('core:files_list')
 
     action = request.POST.get('action', 'save')
@@ -1160,8 +1183,8 @@ def file_extract_audio(request, pk):
         }
     )
 
-    action_msg = 'will be saved to your library' if action == 'save' else 'will be available for download shortly'
-    messages.success(request, f'Audio extraction started for "{media_file.original_filename}". The MP3 {action_msg}.')
+    action_msg = _('will be saved to your library') if action == 'save' else _('will be available for download shortly')
+    messages.success(request, _('Audio extraction started for "%(filename)s". The MP3 %(action)s.') % {'filename': media_file.original_filename, 'action': action_msg})
     return redirect('core:files_list')
 
 
@@ -1213,7 +1236,7 @@ def file_delete(request, pk):
     if request.headers.get('HX-Request'):
         return HttpResponse('')
 
-    messages.success(request, f"File '{filename}' has been deleted.")
+    messages.success(request, _("File '%(filename)s' has been deleted.") % {'filename': filename})
     return redirect('core:files_list')
 
 
@@ -1234,7 +1257,7 @@ def file_create_transcription(request, pk):
 
     # Validate secure mode
     if user_profile.is_secure_mode and strategy == 'cloud_fast':
-        return HttpResponse('Cloud processing is disabled in secure mode', status=403)
+        return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
 
     # Validate model is enabled
     if strategy == 'local_secure':
@@ -1243,7 +1266,7 @@ def file_create_transcription(request, pk):
         valid_models = [m[0] for m in site_settings.get_cloud_model_choices()]
 
     if model not in valid_models:
-        return HttpResponse(f'Model {model} is not available', status=400)
+        return HttpResponse(_('Model %(model)s is not available') % {'model': model}, status=400)
 
     # Create transcription
     transcription = Transcription.objects.create(
@@ -1289,7 +1312,7 @@ def file_create_transcription(request, pk):
             'user_profile': user_profile,
         })
 
-    messages.success(request, f"Transcription started for '{media_file.original_filename}'")
+    messages.success(request, _("Transcription started for '%(filename)s'") % {'filename': media_file.original_filename})
     return redirect('core:files_list')
 
 
@@ -1312,7 +1335,7 @@ def generate_summary(request, pk):
     was_limited = getattr(request, 'limited', False)
     if was_limited:
         return JsonResponse(
-            {"error": "Rate limit exceeded. Max 10 summaries per hour."},
+            {"error": _("Rate limit exceeded. Max 10 summaries per hour.")},
             status=429
         )
 
@@ -1320,7 +1343,7 @@ def generate_summary(request, pk):
 
     if transcription.status != Transcription.Status.COMPLETED:
         return JsonResponse(
-            {"error": "Transcription must be completed first"},
+            {"error": _("Transcription must be completed first")},
             status=400
         )
 
@@ -1329,7 +1352,7 @@ def generate_summary(request, pk):
 
     if not template_id:
         return JsonResponse(
-            {"error": "template_id is required"},
+            {"error": _("template_id is required")},
             status=400
         )
 
@@ -1338,18 +1361,18 @@ def generate_summary(request, pk):
         template = SummaryTemplate.objects.get(pk=template_id)
     except SummaryTemplate.DoesNotExist:
         return JsonResponse(
-            {"error": "Template not found"},
+            {"error": _("Template not found")},
             status=404
         )
 
     # Check template access (global or owned by user)
     if not template.is_global and template.owner != request.user:
-        return HttpResponseForbidden("You don't have access to this template")
+        return HttpResponseForbidden(_("You don't have access to this template"))
 
     # Secure mode check
     if request.user.profile.is_secure_mode and provider != 'ollama':
         return HttpResponseForbidden(
-            "Cloud providers are disabled in secure mode"
+            _("Cloud providers are disabled in secure mode")
         )
 
     # Check provider availability before queuing task
@@ -1357,7 +1380,7 @@ def generate_summary(request, pk):
         site_settings = SiteSettings.get()
         if not check_ollama_available(site_settings.ollama_base_url):
             return JsonResponse({
-                "error": "Ollama server is not running. Start it with: ollama serve",
+                "error": _("Ollama server is not running. Start it with: ollama serve"),
                 "error_code": "ollama_unavailable"
             }, status=503)
 
@@ -1383,7 +1406,7 @@ def generate_summary(request, pk):
     return JsonResponse({
         "success": True,
         "task_id": task.id,
-        "message": "Summary generation started"
+        "message": _("Summary generation started")
     })
 
 
@@ -1447,7 +1470,7 @@ def delete_summary(request, pk, summary_id):
     DELETE /transcriptions/<pk>/summaries/<summary_id>/
     """
     if request.method != 'DELETE':
-        return JsonResponse({"error": "Method not allowed"}, status=405)
+        return JsonResponse({"error": _("Method not allowed")}, status=405)
 
     transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
     summary = get_object_or_404(
@@ -1575,7 +1598,7 @@ def record(request):
     site_settings = SiteSettings.get()
 
     if not site_settings.live_streaming_enabled:
-        messages.error(request, 'Live transcription is not enabled.')
+        messages.error(request, _('Live transcription is not enabled.'))
         return redirect('core:dashboard')
 
     # Build model choices for the template (only live-capable models)
@@ -1589,8 +1612,8 @@ def record(request):
 
     return render(request, 'core/record.html', {
         'site_settings': site_settings,
-        'local_models': json.dumps(local_models),
-        'cloud_models': json.dumps(cloud_models),
+        'local_models': json.dumps(local_models, cls=DjangoJSONEncoder),
+        'cloud_models': json.dumps(cloud_models, cls=DjangoJSONEncoder),
         'is_secure': is_secure,
         'languages': Transcription.Language.choices,
     })
@@ -1607,12 +1630,12 @@ def record_upload(request):
     mode = request.POST.get('mode', 'live')
 
     if not audio_file:
-        return JsonResponse({'error': 'No audio file provided'}, status=400)
+        return JsonResponse({'error': _('No audio file provided')}, status=400)
 
     # Check file size (max 500 MB)
     max_size = 500 * 1024 * 1024
     if audio_file.size > max_size:
-        return JsonResponse({'error': 'Recording too large (max 500 MB)'}, status=400)
+        return JsonResponse({'error': _('Recording too large (max 500 MB)')}, status=400)
 
     # Validate file type
     file_bytes = audio_file.read(2048)
@@ -1620,7 +1643,7 @@ def record_upload(request):
     detected_mime = magic.from_buffer(file_bytes, mime=True)
     allowed = settings.ALLOWED_AUDIO_TYPES + settings.ALLOWED_VIDEO_TYPES + ['audio/webm', 'video/webm']
     if detected_mime not in allowed:
-        return JsonResponse({'error': f'Invalid file type: {detected_mime}'}, status=400)
+        return JsonResponse({'error': _('Invalid file type: %(mime)s') % {'mime': detected_mime}}, status=400)
 
     # Get or create LiveSession
     from core.models import LiveSession
@@ -1629,7 +1652,7 @@ def record_upload(request):
         try:
             session = LiveSession.objects.get(id=session_id, owner=request.user)
         except (LiveSession.DoesNotExist, ValidationError):
-            return JsonResponse({'error': 'Session not found'}, status=404)
+            return JsonResponse({'error': _('Session not found')}, status=404)
     else:
         # Record-only mode -- no WebSocket session was created
         # Determine default model for transcription
@@ -1647,7 +1670,7 @@ def record_upload(request):
     # Enforce secure mode
     if hasattr(request.user, 'profile') and request.user.profile.is_secure_mode:
         if session.strategy == 'cloud_fast':
-            return JsonResponse({'error': 'Cloud processing is disabled in secure mode'}, status=403)
+            return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
 
     # Detect duration via ffprobe
     duration = None
@@ -1738,3 +1761,93 @@ def record_upload(request):
         'transcription_id': str(transcription.id),
         'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
     })
+
+
+# ---------------------------------------------------------------------------
+# Tag management
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_POST
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+def transcription_add_tag(request, pk):
+    """Add a tag to a transcription. Creates the tag if it doesn't exist."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    name = request.POST.get('name', '').strip().lower()[:50]
+    if not name:
+        return HttpResponse(status=400)
+
+    tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+    transcription.tags.add(tag)
+
+    AuditEvent.log(AuditEvent.EventType.TAG_ADD, request=request,
+                   details={'tag': name, 'transcription_id': str(pk)})
+
+    return render(request, 'core/partials/tag_list.html', {
+        'transcription': transcription,
+        'tags': transcription.tags.all(),
+    })
+
+
+@login_required
+@require_POST
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+def transcription_remove_tag(request, pk):
+    """Remove a tag from a transcription."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    tag_id = request.POST.get('tag_id')
+    if not tag_id:
+        return HttpResponse(status=400)
+
+    tag = get_object_or_404(Tag, pk=tag_id, owner=request.user)
+    transcription.tags.remove(tag)
+
+    AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
+                   details={'tag': tag.name, 'transcription_id': str(pk)})
+
+    # Delete orphan tags (no transcriptions left)
+    if not tag.transcriptions.exists():
+        tag.delete()
+
+    return render(request, 'core/partials/tag_list.html', {
+        'transcription': transcription,
+        'tags': transcription.tags.all(),
+    })
+
+
+@login_required
+@ratelimit(key='user', rate='60/m', method='GET', block=True)
+def tag_autocomplete(request):
+    """JSON autocomplete for user's tags."""
+    q = request.GET.get('q', '').strip().lower()
+    if len(q) < 1:
+        return JsonResponse([], safe=False)
+
+    tags = Tag.objects.filter(
+        owner=request.user,
+        name__istartswith=q
+    ).values_list('name', flat=True)[:10]
+
+    return JsonResponse(list(tags), safe=False)
+
+
+# ---------------------------------------------------------------------------
+# Language switcher
+# ---------------------------------------------------------------------------
+
+from django.views.i18n import set_language as django_set_language
+
+
+def set_language(request):
+    """Custom set_language that also persists choice to UserProfile."""
+    response = django_set_language(request)
+    if request.method == 'POST' and request.user.is_authenticated:
+        lang = request.POST.get('language', '')
+        if lang:
+            try:
+                request.user.userprofile.language = lang
+                request.user.userprofile.save(update_fields=['language'])
+            except Exception:
+                pass
+    return response
