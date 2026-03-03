@@ -1738,3 +1738,24 @@ def record_upload(request):
         'transcription_id': str(transcription.id),
         'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
     })
+
+
+# ---------------------------------------------------------------------------
+# Language switcher
+# ---------------------------------------------------------------------------
+
+from django.views.i18n import set_language as django_set_language
+
+
+def set_language(request):
+    """Custom set_language that also persists choice to UserProfile."""
+    response = django_set_language(request)
+    if request.method == 'POST' and request.user.is_authenticated:
+        lang = request.POST.get('language', '')
+        if lang:
+            try:
+                request.user.userprofile.language = lang
+                request.user.userprofile.save(update_fields=['language'])
+            except Exception:
+                pass
+    return response

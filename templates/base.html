@@ -1,7 +1,8 @@
 {% load static %}
 {% load transcription_tags %}
+{% load i18n %}
 <!DOCTYPE html>
-<html lang="cs" class="h-full">
+<html lang="{{ LANGUAGE_CODE }}" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -148,6 +149,27 @@
                                     Administration
                                 </a>
                                 {% endif %}
+                                <!-- Language -->
+                                <div class="border-t border-stone-100 my-1"></div>
+                                <form action="{% url 'set_language' %}" method="post">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                    <div class="flex items-center gap-2 px-4 py-2 text-sm">
+                                        {% get_available_languages as languages %}
+                                        {% get_current_language as current_lang %}
+                                        {% for lang_code, lang_name in languages %}
+                                            {% if lang_code == current_lang %}
+                                                <span class="text-blue-500 font-medium">{{ lang_code|upper }}</span>
+                                            {% else %}
+                                                <button type="submit" name="language" value="{{ lang_code }}"
+                                                        class="text-stone-400 hover:text-stone-700 transition-colors">
+                                                    {{ lang_code|upper }}
+                                                </button>
+                                            {% endif %}
+                                            {% if not forloop.last %}<span class="text-stone-300">|</span>{% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </form>
                                 <div class="border-t border-stone-100 my-1"></div>
                                 <form method="post" action="{% url 'accounts:logout' %}">
                                     {% csrf_token %}
@@ -256,6 +278,28 @@
                             Administration
                         </a>
                         {% endif %}
+                        <!-- Language -->
+                        <div class="border-t border-ink-700 my-1"></div>
+                        <form action="{% url 'set_language' %}" method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <div class="flex items-center gap-2 px-4 py-2 text-sm">
+                                {% get_available_languages as languages %}
+                                {% get_current_language as current_lang %}
+                                {% for lang_code, lang_name in languages %}
+                                    {% if lang_code == current_lang %}
+                                        <span class="text-blue-400 font-medium">{{ lang_code|upper }}</span>
+                                    {% else %}
+                                        <button type="submit" name="language" value="{{ lang_code }}"
+                                                class="text-stone-400 hover:text-white transition-colors">
+                                            {{ lang_code|upper }}
+                                        </button>
+                                    {% endif %}
+                                    {% if not forloop.last %}<span class="text-stone-600">|</span>{% endif %}
+                                {% endfor %}
+                            </div>
+                        </form>
+                        <div class="border-t border-ink-700 my-1"></div>
                         <form method="post" action="{% url 'accounts:logout' %}">
                             {% csrf_token %}
                             <button type="submit" class="block w-full text-left rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
