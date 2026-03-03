@@ -291,6 +291,22 @@
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
+    const i18n = {
+        helpTextLocal: "{% trans "Select a local Whisper model based on your speed/accuracy needs." %}",
+        helpTextCloud: "{% trans "Select a cloud provider. Requires configured API keys." %}",
+        uploadAndTranscribe: "{% trans "Upload & Transcribe" %}",
+        downloadAndTranscribe: "{% trans "Download & Transcribe" %}",
+        uploading: "{% trans "Uploading..." %}",
+        downloading: "{% trans "Downloading..." %}",
+        uploadingFile: "{% trans "Uploading file..." %}",
+        downloadingFile: "{% trans "Downloading file..." %}",
+        processingOnServer: "{% trans "Processing on server..." %}",
+        uploadFailed: "{% trans "Upload failed. Please check file size and your connection." %}",
+        downloadFailed: "{% trans "Download failed. Please check the URL." %}",
+    };
+</script>
+
+<script nonce="{{ request.csp_nonce }}">
     // Model Definitions (loaded from SiteSettings)
     const models = {
         'local_secure': [
@@ -335,7 +351,7 @@
                 localCheck.classList.remove('text-transparent');
                 localCheck.classList.add('text-ink-600');
             }
-            if (helpText) helpText.innerText = 'Select a local Whisper model based on your speed/accuracy needs.';
+            if (helpText) helpText.innerText = i18n.helpTextLocal;
         } else {
             if (cloudCard) cloudCard.classList.add('ring-2', 'ring-ink-600', 'border-transparent', 'bg-white');
             if (localCard) localCard.classList.add('border-stone-300', 'bg-white', 'hover:bg-stone-50');
@@ -344,7 +360,7 @@
                 cloudCheck.classList.remove('text-transparent');
                 cloudCheck.classList.add('text-ink-600');
             }
-            if (helpText) helpText.innerText = 'Select a cloud provider. Requires configured API keys.';
+            if (helpText) helpText.innerText = i18n.helpTextCloud;
         }
 
         // Populate Select
@@ -389,8 +405,8 @@
                 urlInput.removeAttribute('required');
             }
             if (fileInput) fileInput.setAttribute('required', 'required');
-            if (submitBtn) submitBtn.innerText = 'Upload & Transcribe';
-            if (progressLabel) progressLabel.innerText = 'Uploading file...';
+            if (submitBtn) submitBtn.innerText = i18n.uploadAndTranscribe;
+            if (progressLabel) progressLabel.innerText = i18n.uploadingFile;
         } else {
             urlSection.classList.remove('hidden');
             fileSection.classList.add('hidden');
@@ -404,8 +420,8 @@
                 fileInput.removeAttribute('required');
             }
             if (urlInput) urlInput.setAttribute('required', 'required');
-            if (submitBtn) submitBtn.innerText = 'Download & Transcribe';
-            if (progressLabel) progressLabel.innerText = 'Downloading file...';
+            if (submitBtn) submitBtn.innerText = i18n.downloadAndTranscribe;
+            if (progressLabel) progressLabel.innerText = i18n.downloadingFile;
         }
     }
 
@@ -423,7 +439,7 @@
         if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-            submitBtn.innerText = currentTab === 'url' ? 'Downloading...' : 'Uploading...';
+            submitBtn.innerText = currentTab === 'url' ? i18n.downloading : i18n.uploading;
         }
 
         // Update bar and text
@@ -431,7 +447,7 @@
         progressText.innerText = percent + '%';
 
         if (percent >= 100) {
-            progressText.innerText = 'Processing on server...';
+            progressText.innerText = i18n.processingOnServer;
         }
     });
 
@@ -441,9 +457,9 @@
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-            submitBtn.innerText = currentTab === 'url' ? 'Download & Transcribe' : 'Upload & Transcribe';
+            submitBtn.innerText = currentTab === 'url' ? i18n.downloadAndTranscribe : i18n.uploadAndTranscribe;
         }
-        window.showToast('error', currentTab === 'url' ? 'Download failed. Please check the URL.' : 'Upload failed. Please check file size and your connection.');
+        window.showToast('error', currentTab === 'url' ? i18n.downloadFailed : i18n.uploadFailed);
     });
 
     // =============================================================================

@@ -126,7 +126,7 @@
                                 <span class="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
                             </span>
                             <span class="h-3 w-3 rounded-full bg-yellow-400" x-show="state === 'paused'" x-cloak></span>
-                            <span class="text-sm font-medium text-stone-700" x-text="state === 'recording' ? 'Recording' : 'Paused'"></span>
+                            <span class="text-sm font-medium text-stone-700" x-text="state === 'recording' ? i18n.recording : i18n.paused"></span>
                         </div>
                         <!-- Timer -->
                         <span class="text-2xl font-mono font-semibold text-stone-900" x-text="formatTime(elapsedSeconds)"></span>
@@ -139,7 +139,7 @@
                                   'bg-yellow-400': wsState === 'reconnecting',
                                   'bg-red-400': wsState === 'disconnected'
                               }"></span>
-                        <span class="text-xs text-stone-500" x-text="wsState === 'connected' ? 'Connected' : wsState === 'reconnecting' ? 'Reconnecting...' : 'Disconnected'"></span>
+                        <span class="text-xs text-stone-500" x-text="wsState === 'connected' ? i18n.connected : wsState === 'reconnecting' ? i18n.reconnecting : i18n.disconnected"></span>
                     </div>
                 </div>
 
@@ -316,6 +316,23 @@
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
+    const i18n = {
+        recording: "{% trans "Recording" %}",
+        paused: "{% trans "Paused" %}",
+        connected: "{% trans "Connected" %}",
+        reconnecting: "{% trans "Reconnecting..." %}",
+        disconnected: "{% trans "Disconnected" %}",
+        micDenied: "{% trans "Microphone access denied. Please allow microphone access and try again." %}",
+        liveUnavailable: "{% trans "Live transcription unavailable. Recording continues locally." %}",
+        connectionLost: "{% trans "Connection lost. Recording continues locally." %}",
+        noAudioRecorded: "{% trans "No audio recorded." %}",
+        recordingSaved: "{% trans "Recording saved successfully!" %}",
+        uploadFailedPrefix: "{% trans "Upload failed:" %}",
+        recordingInProgress: "{% trans "Recording in progress. Are you sure you want to leave?" %}",
+    };
+</script>
+
+<script nonce="{{ request.csp_nonce }}">
 function liveRecorder() {
     return {
         // State
@@ -392,7 +409,7 @@ function liveRecorder() {
                     }
                 });
             } catch (err) {
-                window.showToast('error', 'Microphone access denied. Please allow microphone access and try again.');
+                window.showToast('error', i18n.micDenied);
                 return;
             }
 
@@ -557,7 +574,7 @@ function liveRecorder() {
                 };
             }).catch(function(err) {
                 console.warn('WebSocket connection failed, continuing in record-only mode:', err);
-                window.showToast('warning', 'Live transcription unavailable. Recording continues locally.');
+                window.showToast('warning', i18n.liveUnavailable);
             });
         },
 
@@ -604,7 +621,7 @@ function liveRecorder() {
 
         reconnectWebSocket() {
             if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-                window.showToast('warning', 'Connection lost. Recording continues locally.');
+                window.showToast('warning', i18n.connectionLost);
                 return;
             }
 
@@ -622,7 +639,7 @@ function liveRecorder() {
 
         async uploadRecording() {
             if (this.audioChunks.length === 0) {
-                window.showToast('error', 'No audio recorded.');
+                window.showToast('error', i18n.noAudioRecorded);
                 return;
             }
 
@@ -670,11 +687,11 @@ function liveRecorder() {
                 this.transcriptionId = result.transcription_id;
                 this.redirectUrl = result.redirect_url;
                 this.state = 'done';
-                window.showToast('success', 'Recording saved successfully!');
+                window.showToast('success', i18n.recordingSaved);
             } catch (err) {
                 this.uploadError = err.message;
                 this.state = 'stopped';
-                window.showToast('error', 'Upload failed: ' + err.message);
+                window.showToast('error', i18n.uploadFailedPrefix + ' ' + err.message);
             }
         },
 
@@ -716,7 +733,7 @@ function liveRecorder() {
         handleBeforeUnload(e) {
             if (this.state === 'recording' || this.state === 'paused') {
                 e.preventDefault();
-                e.returnValue = 'Recording in progress. Are you sure you want to leave?';
+                e.returnValue = i18n.recordingInProgress;
             }
         },
 

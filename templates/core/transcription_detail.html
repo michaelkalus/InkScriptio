@@ -38,7 +38,7 @@
                                if(r.ok) {
                                    displayTitle = titleValue || '{{ transcription.display_filename|escapejs }}';
                                    editingTitle = false;
-                                   if(window.showToast) window.showToast('success', 'Title updated');
+                                   if(window.showToast) window.showToast('success', i18n.titleUpdated);
                                }
                            })
                        "
@@ -53,7 +53,7 @@
                         if(r.ok) {
                             displayTitle = titleValue || '{{ transcription.display_filename|escapejs }}';
                             editingTitle = false;
-                            if(window.showToast) window.showToast('success', 'Title updated');
+                            if(window.showToast) window.showToast('success', i18n.titleUpdated);
                         }
                     })
                 " class="text-green-600 hover:text-green-800">
@@ -646,6 +646,38 @@
 {% endif %}
 
 <script nonce="{{ request.csp_nonce }}">
+    const i18n = {
+        titleUpdated: "{% trans "Title updated" %}",
+        confirmCancel: "{% trans "Are you sure you want to cancel this transcription?" %}",
+        confirmDeleteMediaSiblings: "{% trans "Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them." %}",
+        confirmDeleteMediaContinue: "{% trans "Continue?" %}",
+        confirmDeleteMedia: "{% trans "Delete the media file? The transcription will be preserved." %}",
+        copiedToClipboard: "{% trans "Copied to clipboard!" %}",
+        failedRenameSpeaker: "{% trans "Failed to rename speaker. Please try again." %}",
+        renameSpeakerAllSegments: "{% trans "Rename Speaker (All Segments)" %}",
+        editSpeaker: "{% trans "Edit Speaker" %}",
+        assignSpeaker: "{% trans "Assign Speaker" %}",
+        speakerName: "{% trans "Speaker name" %}",
+        speakerPlaceholder: "{% trans "e.g., Michael, Host, Guest 1" %}",
+        justThisSegment: "{% trans "Just this segment" %}",
+        allSegmentsOf: "{% trans "All segments of" %}",
+        applyTo: "{% trans "Apply to" %}",
+        cancel: "{% trans "Cancel" %}",
+        save: "{% trans "Save" %}",
+        removeSpeakerLabel: "{% trans "Remove speaker label from this segment?" %}",
+        summaryCopied: "{% trans "Summary copied to clipboard!" %}",
+        confirmDeleteSummary: "{% trans "Delete this summary? This cannot be undone." %}",
+        generating: "{% trans "Generating..." %}",
+        ollamaUnavailable: "{% trans "Ollama server is not running. Start it with: ollama serve" %}",
+        summaryNetworkError: "{% trans "Failed to generate summary. Network error — please try again." %}",
+        summaryTimeout: "{% trans "Summary generation timed out. Check back later." %}",
+        done: "{% trans "Done!" %}",
+        summaryFailedPrefix: "{% trans "Summary generation failed:" %}",
+        generate: "{% trans "Generate" %}",
+    };
+</script>
+
+<script nonce="{{ request.csp_nonce }}">
 // =============================================================================
 // Tab switching
 // =============================================================================
@@ -690,7 +722,7 @@ if (window.location.hash) {
 const cancelBtn = document.getElementById('cancel-btn');
 if (cancelBtn) {
     cancelBtn.addEventListener('click', function(e) {
-        if (!confirm('Are you sure you want to cancel this transcription?')) {
+        if (!confirm(i18n.confirmCancel)) {
             e.preventDefault();
         }
     });
@@ -704,11 +736,9 @@ if (deleteMediaBtn) {
     deleteMediaBtn.addEventListener('click', function(e) {
         {% with siblings=transcription.get_sibling_transcriptions %}
         {% if siblings %}
-        const msg = 'Warning: There are {{ siblings.count }} other transcription(s) from this file. ' +
-                    'Deleting the media file will affect playback for all of them.\n\n' +
-                    'Continue?';
+        const msg = i18n.confirmDeleteMediaSiblings + '\n\n' + i18n.confirmDeleteMediaContinue;
         {% else %}
-        const msg = 'Delete the media file? The transcription will be preserved.';
+        const msg = i18n.confirmDeleteMedia;
         {% endif %}
         {% endwith %}
         if (!confirm(msg)) {
@@ -749,7 +779,7 @@ function copyToClipboard() {
     const text = document.getElementById('transcription-text');
     if (text) {
         navigator.clipboard.writeText(text.textContent).then(() => {
-            window.showToast('success', 'Copied to clipboard!');
+            window.showToast('success', i18n.copiedToClipboard);
         });
     }
 }
@@ -916,12 +946,12 @@ function renameSpeaker(oldName, newName, scope, segmentIndex) {
         if (response.ok) {
             location.reload();
         } else {
-            window.showToast('error', 'Failed to rename speaker. Please try again.');
+            window.showToast('error', i18n.failedRenameSpeaker);
         }
     })
     .catch(err => {
         console.error('Error renaming speaker:', err);
-        window.showToast('error', 'Failed to rename speaker. Please try again.');
+        window.showToast('error', i18n.failedRenameSpeaker);
     });
 }
 
@@ -952,27 +982,27 @@ function showSpeakerEditModal(oldName, segmentIndex, isFromList) {
             <div class="fixed inset-0 bg-stone-500 bg-opacity-75 transition-opacity modal-backdrop"></div>
             <div class="relative bg-white rounded-lg shadow-xl max-w-sm w-full p-6">
                 <h3 class="text-lg font-display font-semibold text-stone-900 mb-4">
-                    ${isFromList ? 'Rename Speaker (All Segments)' : (oldName ? 'Edit Speaker' : 'Assign Speaker')}
+                    ${isFromList ? i18n.renameSpeakerAllSegments : (oldName ? i18n.editSpeaker : i18n.assignSpeaker)}
                 </h3>
                 <div class="mb-4">
-                    <label class="block text-sm font-medium text-stone-700 mb-1">Speaker name</label>
+                    <label class="block text-sm font-medium text-stone-700 mb-1">${i18n.speakerName}</label>
                     <input type="text" id="new-speaker-name" value="${displayName}"
                            class="block w-full h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6"
-                           placeholder="e.g., Michael, Host, Guest 1">
+                           placeholder="${i18n.speakerPlaceholder}">
                 </div>
                 ${showScopeOptions ? `
                 <div class="mb-4">
-                    <label class="block text-sm font-medium text-stone-700 mb-2">Apply to</label>
+                    <label class="block text-sm font-medium text-stone-700 mb-2">${i18n.applyTo}</label>
                     <div class="space-y-2">
                         <label class="flex items-center">
                             <input type="radio" name="rename-scope" value="single" checked
                                    class="h-4 w-4 text-ink-600 focus:ring-ink-500">
-                            <span class="ml-2 text-sm text-stone-700">Just this segment</span>
+                            <span class="ml-2 text-sm text-stone-700">${i18n.justThisSegment}</span>
                         </label>
                         <label class="flex items-center">
                             <input type="radio" name="rename-scope" value="all"
                                    class="h-4 w-4 text-ink-600 focus:ring-ink-500">
-                            <span class="ml-2 text-sm text-stone-700">All "${displayName}" segments</span>
+                            <span class="ml-2 text-sm text-stone-700">${i18n.allSegmentsOf} "${displayName}"</span>
                         </label>
                     </div>
                 </div>
@@ -980,11 +1010,11 @@ function showSpeakerEditModal(oldName, segmentIndex, isFromList) {
                 <div class="flex gap-2 justify-end">
                     <button type="button" id="speaker-modal-cancel"
                             class="px-3 py-2 text-sm font-medium text-stone-700 bg-stone-100 rounded-md hover:bg-stone-200">
-                        Cancel
+                        ${i18n.cancel}
                     </button>
                     <button type="button" id="speaker-modal-save"
                             class="px-3 py-2 text-sm font-medium text-white bg-ink-600 rounded-md hover:bg-ink-500">
-                        Save
+                        ${i18n.save}
                     </button>
                 </div>
             </div>
@@ -1036,7 +1066,7 @@ function submitSpeakerRename() {
     if (!newName && oldName && !isFromList) {
         // Removing speaker from single segment
         closeSpeakerModal();
-        if (confirm('Remove speaker label from this segment?')) {
+        if (confirm(i18n.removeSpeakerLabel)) {
             renameSpeaker(oldName, '', 'single', segmentIndex);
         }
         return;
@@ -1096,12 +1126,12 @@ function copySummary(summaryId) {
     if (!el) return;
     const text = el.textContent;
     navigator.clipboard.writeText(text).then(() => {
-        window.showToast('success', 'Summary copied to clipboard!');
+        window.showToast('success', i18n.summaryCopied);
     });
 }
 
 function deleteSummary(summaryId) {
-    if (confirm('Delete this summary? This cannot be undone.')) {
+    if (confirm(i18n.confirmDeleteSummary)) {
         fetch('{% url "core:get_summaries" pk=transcription.id %}'.replace('/summaries/', '/summaries/' + summaryId + '/'), {
             method: 'DELETE',
             headers: {
@@ -1128,7 +1158,7 @@ if (summaryForm) {
 
         // Disable button and show loading
         btn.disabled = true;
-        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...';
+        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ' + i18n.generating;
 
         // Call API
         fetch('{% url "core:generate_summary" pk=transcription.id %}', {
@@ -1147,7 +1177,7 @@ if (summaryForm) {
                 // Show specific error message
                 let errorMsg = data.error || 'Unknown error';
                 if (data.error_code === 'ollama_unavailable') {
-                    errorMsg = 'Ollama server is not running. Start it with: ollama serve';
+                    errorMsg = i18n.ollamaUnavailable;
                 }
                 window.showToast('error', errorMsg);
                 resetGenerateButton();
@@ -1155,7 +1185,7 @@ if (summaryForm) {
         })
         .catch(err => {
             console.error('Error:', err);
-            window.showToast('error', 'Failed to generate summary. Network error — please try again.');
+            window.showToast('error', i18n.summaryNetworkError);
             resetGenerateButton();
         });
     });
@@ -1180,7 +1210,7 @@ function pollSummaryStatus() {
             clearInterval(interval);
             progressContainer.classList.add('hidden');
             resetGenerateButton();
-            window.showToast('warning', 'Summary generation timed out. Check back later.');
+            window.showToast('warning', i18n.summaryTimeout);
             return;
         }
 
@@ -1209,7 +1239,7 @@ function pollSummaryStatus() {
                     progressBar.style.width = '100%';
                     progressBar.classList.remove('bg-ink-600');
                     progressBar.classList.add('bg-green-500');
-                    progressStats.textContent = 'Done!';
+                    progressStats.textContent = i18n.done;
                     // Reload after brief delay to show completion, switch to summary tab
                     setTimeout(function() {
                         window.location.hash = 'summary';
@@ -1219,7 +1249,7 @@ function pollSummaryStatus() {
                     clearInterval(interval);
                     progressContainer.classList.add('hidden');
                     const errorMsg = latestSummary.error || 'Unknown error';
-                    window.showToast('error', 'Summary generation failed: ' + errorMsg);
+                    window.showToast('error', i18n.summaryFailedPrefix + ' ' + errorMsg);
                     resetGenerateButton();
 
                     // Auto-delete the failed summary to keep UI clean
@@ -1243,7 +1273,7 @@ function resetGenerateButton() {
     const btn = document.getElementById('generate-summary-btn');
     if (btn) {
         btn.disabled = false;
-        btn.innerHTML = '<svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> Generate';
+        btn.innerHTML = '<svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> ' + i18n.generate;
     }
     const progressContainer = document.getElementById('summary-progress-container');
     if (progressContainer) {
@@ -1257,7 +1287,7 @@ function resetGenerateButton() {
     const btn = document.getElementById('generate-summary-btn');
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...';
+        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ' + i18n.generating;
     }
     {% if processing_summary.result.is_large_model %}
     const cpuWarn = document.getElementById('cpu-model-warning');
