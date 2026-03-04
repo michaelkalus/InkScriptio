@@ -21,7 +21,7 @@ WORKDIR /app
 # transformers, huggingface-hub have mutually incompatible version pins)
 # CUDA libraries (cublas, cudnn) are included as pip packages for GPU support
 COPY requirements.txt .
-RUN pip install --no-cache-dir --no-deps -r requirements.txt
+RUN pip install --no-cache-dir --no-deps --timeout=300 -r requirements.txt
 
 # Copy application code
 COPY . .

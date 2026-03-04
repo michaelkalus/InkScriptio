@@ -1041,8 +1041,8 @@ msgstr "Délka:"
 msgid "Uploading recording..."
 msgstr "Nahrávání záznamu..."
 
-msgid "Save & Process"
-msgstr "Uložit a zpracovat"
+msgid "Save Recording"
+msgstr "Uložit nahrávku"
 
 msgid "Download Backup"
 msgstr "Stáhnout zálohu"
@@ -1050,8 +1050,8 @@ msgstr "Stáhnout zálohu"
 msgid "Recording saved successfully"
 msgstr "Nahrávka úspěšně uložena"
 
-msgid "Your recording has been uploaded and transcription is being processed."
-msgstr "Vaše nahrávka byla nahrána a přepis se zpracovává."
+msgid "Your recording has been saved."
+msgstr "Vaše nahrávka byla uložena."
 
 msgid "View Transcription"
 msgstr "Zobrazit přepis"
@@ -1752,3 +1752,27 @@ msgstr "Tento odkaz pro obnovení hesla je neplatný nebo vypršel."
 
 msgid "Go to login page"
 msgstr "Přejít na přihlašovací stránku"
+
+#: templates/core/user_settings.html
+msgid "Account"
+msgstr "Účet"
+
+#: templates/core/user_settings.html
+msgid "Email"
+msgstr "E-mail"
+
+#: templates/core/user_settings.html
+msgid "First name"
+msgstr "Jméno"
+
+#: templates/core/user_settings.html
+msgid "Last name"
+msgstr "Příjmení"
+
+#: templates/core/user_settings.html
+msgid "Managed by %(provider)s"
+msgstr "Spravováno přes %(provider)s"
+
+#: templates/core/partials/transcription_status.html
+msgid "Assigning speakers..."
+msgstr "Přiřazuji mluvčí..."

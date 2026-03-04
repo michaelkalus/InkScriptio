@@ -27,6 +27,7 @@ from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
 from accounts.models import AuditEvent
@@ -1711,6 +1712,7 @@ def record_upload(request):
     streaming_segments = session.streaming_segments or []
     initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
 
+    has_live_segments = bool(streaming_segments)
     transcription = Transcription.objects.create(
         media_file=media_file,
         owner=request.user,
@@ -1721,7 +1723,9 @@ def record_upload(request):
         processing_strategy=session.strategy,
         text=initial_text,
         segments=streaming_segments,
-        status='processing' if streaming_segments else 'pending',
+        status='completed' if has_live_segments else 'pending',
+        completed_at=timezone.now() if has_live_segments else None,
+        diarization_pending=has_live_segments,
     )
 
     # Update session

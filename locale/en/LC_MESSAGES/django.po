@@ -1026,7 +1026,7 @@ msgstr ""
 msgid "Uploading recording..."
 msgstr ""
 
-msgid "Save & Process"
+msgid "Save Recording"
 msgstr ""
 
 msgid "Download Backup"
@@ -1035,7 +1035,7 @@ msgstr ""
 msgid "Recording saved successfully"
 msgstr ""
 
-msgid "Your recording has been uploaded and transcription is being processed."
+msgid "Your recording has been saved."
 msgstr ""
 
 msgid "View Transcription"
@@ -1693,4 +1693,28 @@ msgid "This password reset link is invalid or has expired."
 msgstr ""
 
 msgid "Go to login page"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Account"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Email"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "First name"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Last name"
+msgstr ""
+
+#: templates/core/user_settings.html
+msgid "Managed by %(provider)s"
+msgstr ""
+
+#: templates/core/partials/transcription_status.html
+msgid "Assigning speakers..."
 msgstr ""

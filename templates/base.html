@@ -116,6 +116,7 @@
                                         <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
                                     </svg>
                                     {% trans "Record" %}
+                                    <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-600/20">Beta</span>
                                 </a>
                             </div>
                         </div>
@@ -209,6 +210,7 @@
                                         <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
                                     </svg>
                                     {% trans "Record" %}
+                                    <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-600/20">Beta</span>
                                 </a>
                             </div>
                         </div>
@@ -257,6 +259,7 @@
                     <a @click="mobileMenuOpen = false" href="{% url 'core:record' %}"
                        class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'record' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
                         {% trans "Record" %}
+                        <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-600/20">Beta</span>
                     </a>
                 </div>
                 <div class="border-t border-ink-800 px-3 pb-3 pt-2">

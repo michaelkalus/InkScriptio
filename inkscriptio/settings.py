@@ -105,6 +105,7 @@ LANGUAGE_CODE = 'en'
 TIME_ZONE = 'Europe/Prague'
 USE_I18N = True
 USE_TZ = True
+LOCALE_PATHS = [BASE_DIR / 'locale']
 
 LANGUAGES = [
     ('en', _('English')),

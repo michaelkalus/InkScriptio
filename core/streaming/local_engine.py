@@ -43,6 +43,7 @@ class LocalStreamingEngine(StreamingEngine):
         self._running = False
         self._total_decoded_seconds = 0.0
 
+        self._chunks_fed: int = 0
         self._decoder = AudioDecoder()
         self._vad = VoiceActivityDetector()
 
@@ -60,6 +61,8 @@ class LocalStreamingEngine(StreamingEngine):
         if not self._running:
             return
 
+        self._chunks_fed += 1
+
         try:
             pcm = await self._decoder.decode_chunk(chunk)
         except BrokenPipeError:
@@ -76,11 +79,21 @@ class LocalStreamingEngine(StreamingEngine):
             return
 
         if len(pcm) == 0:
+            if self._chunks_fed % 20 == 0:
+                logger.debug(
+                    '[Inkscriptio] LocalEngine: chunk #%d produced empty PCM (total decoded=%.2fs)',
+                    self._chunks_fed, self._total_decoded_seconds,
+                )
             return
 
         self._total_decoded_seconds += len(pcm) / SAMPLE_RATE
 
         completed_segments = self._vad.process_pcm(pcm)
+        if completed_segments:
+            logger.info(
+                '[Inkscriptio] LocalEngine: VAD produced %d segment(s) at chunk #%d (decoded=%.2fs)',
+                len(completed_segments), self._chunks_fed, self._total_decoded_seconds,
+            )
         for speech_pcm in completed_segments:
             await self._handle_speech_segment(speech_pcm)
 
@@ -91,6 +104,11 @@ class LocalStreamingEngine(StreamingEngine):
         segment_end = self._total_decoded_seconds
         segment_start = max(0.0, segment_end - segment_duration)
 
+        logger.info(
+            '[Inkscriptio] LocalEngine: transcribing segment start=%.2f end=%.2f duration=%.2fs',
+            segment_start, segment_end, segment_duration,
+        )
+
         try:
             loop = asyncio.get_running_loop()
             result = await loop.run_in_executor(
@@ -99,6 +117,10 @@ class LocalStreamingEngine(StreamingEngine):
 
             if result and result.get('text'):
                 text = result['text']
+                logger.info(
+                    '[Inkscriptio] LocalEngine: transcription result: "%.80s" (len=%d)',
+                    text, len(text),
+                )
                 self.segments.append({
                     'text': text,
                     'start': round(segment_start, 2),
@@ -115,9 +137,14 @@ class LocalStreamingEngine(StreamingEngine):
                     'end': round(segment_end, 2),
                     'segment_index': self.segment_index - 1,
                 })
+            else:
+                logger.debug(
+                    '[Inkscriptio] LocalEngine: empty transcription for segment %.2f-%.2fs',
+                    segment_start, segment_end,
+                )
 
         except Exception as e:
-            logger.error('[Inkscriptio] Local streaming transcription error: %s', e)
+            logger.error('[Inkscriptio] Local streaming transcription error: %s', e, exc_info=True)
 
     def _transcribe_sync(self, speech_pcm: np.ndarray) -> dict:
         """Run faster-whisper transcription on a speech segment (blocking).
@@ -165,7 +192,7 @@ class LocalStreamingEngine(StreamingEngine):
             }
 
         except Exception as e:
-            logger.error('[Inkscriptio] Local transcription sync error: %s', e)
+            logger.error('[Inkscriptio] Local transcription sync error: %s', e, exc_info=True)
             return {'text': '', 'words': []}
 
         finally:
