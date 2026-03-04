@@ -48,6 +48,7 @@ class AudioDecoder:
     def __init__(self) -> None:
         self._process: asyncio.subprocess.Process | None = None
         self._total_samples_decoded: int = 0
+        self._chunks_received: int = 0
 
     @property
     def elapsed_seconds(self) -> float:
@@ -85,18 +86,31 @@ class AudioDecoder:
         if self._process is None or self._process.stdin is None:
             raise RuntimeError('AudioDecoder not started — call start() first')
 
+        self._chunks_received += 1
+
         # Feed chunk to ffmpeg
         try:
             self._process.stdin.write(webm_chunk)
             await self._process.stdin.drain()
         except (BrokenPipeError, ConnectionResetError):
-            logger.warning('[Inkscriptio] AudioDecoder: ffmpeg pipe broken')
+            stderr_output = await self._read_stderr()
+            logger.warning(
+                '[Inkscriptio] AudioDecoder: ffmpeg pipe broken after %d chunks, stderr: %s',
+                self._chunks_received, stderr_output or '(empty)',
+            )
             raise BrokenPipeError('ffmpeg process exited unexpectedly')
 
         # Read whatever PCM is available (non-blocking, 50 ms timeout)
         pcm_bytes = await self._read_available(timeout=0.05)
         pcm = pcm_bytes_to_float32(pcm_bytes)
         self._total_samples_decoded += len(pcm)
+
+        if self._chunks_received % 20 == 0:
+            logger.debug(
+                '[Inkscriptio] AudioDecoder: chunk #%d, decoded %.2fs, PCM samples=%d',
+                self._chunks_received, self.elapsed_seconds, len(pcm),
+            )
+
         return pcm
 
     async def flush(self) -> np.ndarray:
@@ -164,6 +178,23 @@ class AudioDecoder:
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
+
+    async def _read_stderr(self) -> str:
+        """Drain ffmpeg stderr (non-blocking, 0.5s timeout).
+
+        Returns the decoded stderr content, or an empty string if nothing
+        is available or the process has no stderr pipe.
+        """
+        if self._process is None or self._process.stderr is None:
+            return ''
+        try:
+            data = await asyncio.wait_for(
+                self._process.stderr.read(4096),
+                timeout=0.5,
+            )
+            return data.decode('utf-8', errors='replace').strip()
+        except asyncio.TimeoutError:
+            return ''
 
     async def _read_available(self, timeout: float = 0.05) -> bytes:
         """Read whatever PCM bytes are available on ffmpeg stdout.

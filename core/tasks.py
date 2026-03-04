@@ -1376,11 +1376,13 @@ def post_process_live_recording(self, transcription_id: str):
         return
 
     if not transcription.media_file:
-        transcription.complete(text=transcription.text, segments=transcription.segments)
+        transcription.diarization_pending = False
+        transcription.save(update_fields=['diarization_pending'])
         return
 
     audio_path = transcription.media_file.file.path
-    transcription.update_step('Running speaker diarization...')
+    transcription.current_step = 'Running speaker diarization...'
+    transcription.save(update_fields=['current_step'])
 
     temp_audio = None
     try:
@@ -1405,7 +1407,11 @@ def post_process_live_recording(self, transcription_id: str):
             if unique_speakers > 1:
                 segments = _merge_speaker_segments(segments)
 
-        transcription.complete(text=transcription.text, segments=segments)
+        # Update segments with speaker info (status already completed)
+        transcription.segments = segments
+        transcription.diarization_pending = False
+        transcription.current_step = ''
+        transcription.save(update_fields=['segments', 'diarization_pending', 'current_step'])
 
         # Update LiveSession
         try:
@@ -1422,8 +1428,10 @@ def post_process_live_recording(self, transcription_id: str):
 
     except Exception as e:
         logger.error(f'[Inkscriptio] Live post-processing failed: {e}')
-        # Still complete with original segments — streaming text is better than nothing
-        transcription.complete(text=transcription.text, segments=transcription.segments or [])
+        # Clear pending flag — transcription stays completed without speakers
+        transcription.diarization_pending = False
+        transcription.current_step = ''
+        transcription.save(update_fields=['diarization_pending', 'current_step'])
         try:
             session = LiveSession.objects.get(transcription=transcription)
             session.status = 'completed'

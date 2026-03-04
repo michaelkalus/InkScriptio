@@ -185,6 +185,10 @@ class Transcription(models.Model):
         blank=True,
         help_text='ID of the LiveSession that created this transcription'
     )
+    diarization_pending = models.BooleanField(
+        default=False,
+        help_text='Whether speaker diarization is running in the background'
+    )
 
     # Snapshot of media file metadata (preserved when file is deleted)
     original_filename_snapshot = models.CharField(
@@ -701,8 +705,9 @@ class SiteSettings(models.Model):
         default=list,
         blank=True,
         help_text='Local models available for live streaming. Empty list = all enabled local models. '
-                  'Example: ["turbo", "large-v3"]. Turbo recommended for best real-time performance.'
+                  'Example: ["turbo", "large-v3"]. Only WhisperX models support real-time streaming.'
     )
+    LIVE_CAPABLE_LOCAL_MODELS = {'large-v3', 'turbo', 'whisperx-large-v3'}
     enabled_live_cloud_models = models.JSONField(
         default=list,
         blank=True,
@@ -771,12 +776,21 @@ class SiteSettings(models.Model):
     LIVE_CAPABLE_CLOUD_MODELS = {'deepgram-nova3'}
 
     def get_live_local_model_choices(self):
-        """Return local models available for live streaming."""
-        if not self.enabled_live_local_models:
-            # Default: all enabled local models
-            return self.get_local_model_choices()
-        all_choices = dict(Transcription.WhisperModel.choices)
-        return [(k, all_choices[k]) for k in self.enabled_live_local_models if k in all_choices]
+        """Return local models available for live streaming.
+
+        Only faster-whisper models support real-time streaming.
+        Other local models (WhisperX, Qwen3-ASR) are batch-only.
+        """
+        all_choices = dict(self.get_local_model_choices())
+        if self.enabled_live_local_models:
+            return [
+                (k, all_choices[k]) for k in self.enabled_live_local_models
+                if k in all_choices and k in self.LIVE_CAPABLE_LOCAL_MODELS
+            ]
+        return [
+            (k, v) for k, v in all_choices.items()
+            if k in self.LIVE_CAPABLE_LOCAL_MODELS
+        ]
 
     def get_live_cloud_model_choices(self):
         """Return cloud models available for live streaming.
