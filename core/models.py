@@ -185,6 +185,10 @@ class Transcription(models.Model):
         blank=True,
         help_text='ID of the LiveSession that created this transcription'
     )
+    diarization_pending = models.BooleanField(
+        default=False,
+        help_text='Whether speaker diarization is running in the background'
+    )
 
     # Snapshot of media file metadata (preserved when file is deleted)
     original_filename_snapshot = models.CharField(
