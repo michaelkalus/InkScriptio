@@ -66,15 +66,15 @@
                 <!-- Strategy tabs -->
                 <div class="border-b border-stone-200 mb-4" x-show="!isSecure">
                     <nav class="-mb-px flex space-x-8">
-                        <button type="button" @click="strategy = 'cloud_fast'"
-                                class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium"
-                                :class="strategy === 'cloud_fast' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'">
-                            {% trans "Cloud" %}
-                        </button>
                         <button type="button" @click="strategy = 'local_secure'"
                                 class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium"
                                 :class="strategy === 'local_secure' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'">
                             {% trans "Local" %}
+                        </button>
+                        <button type="button" @click="strategy = 'cloud_fast'"
+                                class="whitespace-nowrap border-b-2 py-2 px-1 text-sm font-medium"
+                                :class="strategy === 'cloud_fast' ? 'border-ink-500 text-ink-600' : 'border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-700'">
+                            {% trans "Cloud" %}
                         </button>
                     </nav>
                 </div>
@@ -339,7 +339,7 @@ function liveRecorder() {
         // State
         state: 'idle',
         mode: 'live',
-        strategy: '{{ is_secure|yesno:"local_secure,cloud_fast" }}',
+        strategy: 'local_secure',
         model: '',
         language: 'cs',
         isSecure: {{ is_secure|yesno:"true,false" }},
