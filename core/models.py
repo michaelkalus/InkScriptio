@@ -707,7 +707,7 @@ class SiteSettings(models.Model):
         help_text='Local models available for live streaming. Empty list = all enabled local models. '
                   'Example: ["turbo", "large-v3"]. Only WhisperX models support real-time streaming.'
     )
-    LIVE_CAPABLE_LOCAL_MODELS = {'large-v3', 'whisperx-large-v3'}
+    LIVE_CAPABLE_LOCAL_MODELS = {'large-v3', 'turbo', 'whisperx-large-v3'}
     enabled_live_cloud_models = models.JSONField(
         default=list,
         blank=True,
