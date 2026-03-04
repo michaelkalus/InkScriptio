@@ -6,6 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
+        ('core', '0036_tag_transcription_tags'),
         ('core', '0037_alter_mediafile_options_alter_summarylog_options_and_more'),
     ]
 
