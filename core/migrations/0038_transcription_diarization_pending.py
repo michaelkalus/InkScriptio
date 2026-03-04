@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0034_add_live_streaming_model_settings'),
+        ('core', '0037_alter_mediafile_options_alter_summarylog_options_and_more'),
     ]
 
     operations = [
