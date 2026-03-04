@@ -164,7 +164,7 @@
 
 <!-- Status -->
 <div id="transcription-status"
-     {% if transcription.status == 'pending' or transcription.status == 'processing' %}
+     {% if transcription.status == 'pending' or transcription.status == 'processing' or transcription.diarization_pending %}
      hx-get="{% url 'core:transcription_status' pk=transcription.id %}"
      hx-trigger="every 2s"
      hx-swap="outerHTML"

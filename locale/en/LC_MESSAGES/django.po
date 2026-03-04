@@ -1026,7 +1026,7 @@ msgstr ""
 msgid "Uploading recording..."
 msgstr ""
 
-msgid "Save & Process"
+msgid "Save Recording"
 msgstr ""
 
 msgid "Download Backup"
@@ -1035,7 +1035,7 @@ msgstr ""
 msgid "Recording saved successfully"
 msgstr ""
 
-msgid "Your recording has been uploaded and transcription is being processed."
+msgid "Your recording has been saved."
 msgstr ""
 
 msgid "View Transcription"
@@ -1713,4 +1713,8 @@ msgstr ""
 
 #: templates/core/user_settings.html
 msgid "Managed by %(provider)s"
+msgstr ""
+
+#: templates/core/partials/transcription_status.html
+msgid "Assigning speakers..."
 msgstr ""
