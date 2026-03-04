@@ -56,7 +56,7 @@
 
     <!-- Type -->
     <td class="px-6 py-4 whitespace-nowrap text-sm text-stone-500">
-        {% if file.mime_type|slice:":5" == "audio" %}
+        {% if file.mime_type|slice:":5" == "audio" or file.source == "recording" %}
             <span class="inline-flex items-center gap-1">
                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
@@ -134,8 +134,8 @@
                         {% trans "Download" %}
                     </a>
 
-                    <!-- Extract audio (video files only) -->
-                    {% if file.mime_type|slice:":5" == "video" %}
+                    <!-- Extract audio (video files only, not recordings) -->
+                    {% if file.mime_type|slice:":5" == "video" and file.source != "recording" %}
                         {% if file.extraction_task_id %}
                         <span class="block px-4 py-2 text-sm text-stone-400 cursor-not-allowed italic">
                             {% trans "Extracting audio..." %}
@@ -175,7 +175,7 @@
 <tr x-show="playing" x-cloak id="file-player-{{ file.pk }}">
     <td colspan="8" class="px-6 py-4 bg-stone-50 border-t border-stone-100">
         <div class="max-w-3xl mx-auto">
-            {% if file.mime_type|slice:":5" == "audio" %}
+            {% if file.mime_type|slice:":5" == "audio" or file.source == "recording" %}
             <audio x-ref="player" controls class="w-full" @ended="playing = false" preload="none">
                 <source src="{% url 'core:file_stream' file.pk %}" type="{{ file.mime_type }}">
                 {% trans "Your browser does not support the audio element." %}

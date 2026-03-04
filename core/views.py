@@ -903,12 +903,12 @@ def files_list(request):
     elif status_filter == 'failed':
         files = files.filter(has_failed__gt=0)
 
-    # Filter by type
+    # Filter by type (recordings with video/webm are treated as audio)
     type_filter = request.GET.get('type', '')
     if type_filter == 'audio':
-        files = files.filter(mime_type__startswith='audio/')
+        files = files.filter(Q(mime_type__startswith='audio/') | Q(source='recording'))
     elif type_filter == 'video':
-        files = files.filter(mime_type__startswith='video/')
+        files = files.filter(mime_type__startswith='video/').exclude(source='recording')
 
     # Sorting
     sort = request.GET.get('sort', '-created_at')
