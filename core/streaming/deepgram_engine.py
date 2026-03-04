@@ -59,8 +59,12 @@ class DeepgramStreamingEngine(StreamingEngine):
 
         # Enter the async context manager manually — the connection lives
         # across start() / feed_audio() / stop() calls.
-        self._context_manager = client.listen.v1.connect(**connect_kwargs)
-        self._socket = await self._context_manager.__aenter__()
+        try:
+            self._context_manager = client.listen.v1.connect(**connect_kwargs)
+            self._socket = await self._context_manager.__aenter__()
+        except Exception as e:
+            logger.error(f'[Inkscriptio] Deepgram connection failed: {type(e).__name__}: {e}', exc_info=True)
+            raise
 
         self._socket.on(EventType.MESSAGE, self._on_message)
         self._socket.on(EventType.ERROR, self._on_error)
