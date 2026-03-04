@@ -92,11 +92,28 @@ class VoiceActivityDetector:
         while pos + VAD_FRAME_SIZE <= n_samples:
             frame = pcm[pos : pos + VAD_FRAME_SIZE]
             pos += VAD_FRAME_SIZE
+            self._total_frames_processed += 1
             completed.extend(self._process_frame(frame))
 
         # Buffer remaining samples that don't fill a complete frame
         if pos < n_samples:
             self._leftover = pcm[pos:]
+
+        if self._total_frames_processed % 500 == 0 and self._total_frames_processed > 0:
+            logger.debug(
+                '[Inkscriptio] VAD: frames=%d, audio=%.2fs, segments_emitted=%d, in_speech=%s',
+                self._total_frames_processed,
+                self._total_frames_processed * VAD_FRAME_SIZE / SAMPLE_RATE,
+                self._segments_emitted,
+                self._in_speech,
+            )
+
+        for seg in completed:
+            self._segments_emitted += 1
+            logger.info(
+                '[Inkscriptio] VAD: segment #%d completed, duration=%.2fs, samples=%d',
+                self._segments_emitted, len(seg) / SAMPLE_RATE, len(seg),
+            )
 
         return completed
 
@@ -133,6 +150,8 @@ class VoiceActivityDetector:
         self._speech_duration = 0.0       # seconds of speech-only in current segment
         self._silence_duration = 0.0      # seconds of silence since last speech frame
         self._leftover: np.ndarray | None = None
+        self._total_frames_processed: int = 0
+        self._segments_emitted: int = 0
 
     def _process_frame(self, frame: np.ndarray) -> list[np.ndarray]:
         """Process a single VAD_FRAME_SIZE frame.  Returns 0 or 1 segments."""
@@ -146,6 +165,11 @@ class VoiceActivityDetector:
         if is_speech:
             if not self._in_speech:
                 # Silence -> Speech transition
+                logger.info(
+                    '[Inkscriptio] VAD: speech start at frame %d (%.2fs)',
+                    self._total_frames_processed,
+                    self._total_frames_processed * VAD_FRAME_SIZE / SAMPLE_RATE,
+                )
                 self._in_speech = True
                 self._segment_buf = []
                 self._segment_duration = 0.0
