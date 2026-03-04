@@ -19,7 +19,8 @@ class LivePostProcessTest(TestCase):
             owner=self.user,
             media_file=self.media_file,
             is_live=True,
-            status='processing',
+            status='completed',
+            diarization_pending=True,
             segments=[
                 {'text': 'Hello world.', 'start': 0.0, 'end': 1.5},
                 {'text': 'How are you?', 'start': 1.6, 'end': 3.0},
@@ -38,3 +39,13 @@ class LivePostProcessTest(TestCase):
         import uuid
         # Should not raise — just logs and returns
         post_process_live_recording(str(uuid.uuid4()))
+
+    def test_diarization_pending_cleared_on_no_media(self):
+        """Task should clear diarization_pending when no media file."""
+        from core.tasks import post_process_live_recording
+        self.transcription.media_file = None
+        self.transcription.save()
+        post_process_live_recording(str(self.transcription.id))
+        self.transcription.refresh_from_db()
+        self.assertFalse(self.transcription.diarization_pending)
+        self.assertEqual(self.transcription.status, 'completed')
