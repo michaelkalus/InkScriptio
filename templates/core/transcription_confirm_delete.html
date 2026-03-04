@@ -1,26 +1,27 @@
 {% extends 'base.html' %}
+{% load i18n %}
 
-{% block title %}Delete Transcription - Inkscriptio{% endblock %}
+{% block title %}{% trans "Delete Transcription" %} - Inkscriptio{% endblock %}
 
 {% block content %}
 <div class="bg-white shadow sm:rounded-lg">
     <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium leading-6 text-stone-900">Delete Transcription</h3>
+        <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Delete Transcription" %}</h3>
         <div class="mt-2 max-w-xl text-sm text-stone-500">
-            <p>Are you sure you want to delete "{{ transcription.media_file.original_filename }}"?</p>
-            <p class="mt-2 font-medium text-red-600">The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone.</p>
+            <p>{% blocktrans with filename=transcription.display_filename %}Are you sure you want to delete "{{ filename }}"?{% endblocktrans %}</p>
+            <p class="mt-2 font-medium text-red-600">{% trans "The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone." %}</p>
         </div>
         <div class="mt-5 flex gap-x-3">
             <form method="post">
                 {% csrf_token %}
                 <button type="submit"
                         class="inline-flex items-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500">
-                    Delete
+                    {% trans "Delete" %}
                 </button>
             </form>
             <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
                class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
-                Cancel
+                {% trans "Cancel" %}
             </a>
         </div>
     </div>

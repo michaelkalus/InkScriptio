@@ -1776,3 +1776,16 @@ msgstr "Spravováno přes %(provider)s"
 #: templates/core/partials/transcription_status.html
 msgid "Assigning speakers..."
 msgstr "Přiřazuji mluvčí..."
+
+#: templates/core/transcription_confirm_delete.html
+msgid "Delete Transcription"
+msgstr "Smazat přepis"
+
+#: templates/core/transcription_confirm_delete.html
+#, python-format
+msgid "Are you sure you want to delete \"%(filename)s\"?"
+msgstr "Opravdu chcete smazat \"%(filename)s\"?"
+
+#: templates/core/transcription_confirm_delete.html
+msgid "The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone."
+msgstr "Soubor bude trvale smazán ze serveru a všechna související data (přepis, shrnutí) budou ztracena. Tuto akci nelze vrátit zpět."

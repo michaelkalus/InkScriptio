@@ -1718,3 +1718,16 @@ msgstr ""
 #: templates/core/partials/transcription_status.html
 msgid "Assigning speakers..."
 msgstr ""
+
+#: templates/core/transcription_confirm_delete.html
+msgid "Delete Transcription"
+msgstr ""
+
+#: templates/core/transcription_confirm_delete.html
+#, python-format
+msgid "Are you sure you want to delete \"%(filename)s\"?"
+msgstr ""
+
+#: templates/core/transcription_confirm_delete.html
+msgid "The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone."
+msgstr ""
