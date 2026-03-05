@@ -1,3 +1,4 @@
+{# Admin-only notification — intentionally not translated (always English) #}
 New SSO User Registered
 =======================
 
