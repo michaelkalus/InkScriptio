@@ -648,6 +648,34 @@ def transcription_save(request, pk):
     return HttpResponse(_('No changes made.'), status=400)
 
 
+@login_required
+@require_POST
+def transcription_toggle_flag(request, pk):
+    """Toggle flagged state on a single segment (HTMX endpoint)."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+
+    if transcription.status != 'completed':
+        return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
+
+    try:
+        idx = int(request.POST.get('segment_index', ''))
+    except (ValueError, TypeError):
+        return HttpResponse(_('Invalid segment index.'), status=400)
+
+    if not (0 <= idx < len(transcription.segments or [])):
+        return HttpResponse(_('Invalid segment index.'), status=400)
+
+    segment = transcription.segments[idx]
+    segment['flagged'] = not segment.get('flagged', False)
+    transcription.save(update_fields=['segments'])
+
+    return render(request, 'core/partials/segment_row.html', {
+        'segment': segment,
+        'index': idx,
+        'transcription': transcription,
+    })
+
+
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 @login_required
 @require_POST

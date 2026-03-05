@@ -15,6 +15,7 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/edit/', views.transcription_edit, name='transcription_edit'),
     path('transcriptions/<uuid:pk>/save/', views.transcription_save, name='transcription_save'),
     path('transcriptions/<uuid:pk>/rename-speaker/', views.transcription_rename_speaker, name='transcription_rename_speaker'),
+    path('transcriptions/<uuid:pk>/toggle-flag/', views.transcription_toggle_flag, name='transcription_toggle_flag'),
     path('transcriptions/<uuid:pk>/cancel/', views.transcription_cancel, name='transcription_cancel'),
     path('transcriptions/<uuid:pk>/retry-chunk/<int:chunk_index>/', views.retry_failed_chunk, name='retry_failed_chunk'),
     # Summary endpoints
