@@ -1757,6 +1757,28 @@ def record_upload(request):
 
     # Build transcription fields
     streaming_segments = session.streaming_segments or []
+
+    # Parse pending flag timestamps from frontend and assign to nearest segments
+    pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
+    try:
+        pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
+        if not isinstance(pending_flag_timestamps, list):
+            pending_flag_timestamps = []
+    except (ValueError, TypeError):
+        pending_flag_timestamps = []
+
+    if pending_flag_timestamps and streaming_segments:
+        for ts in pending_flag_timestamps:
+            try:
+                ts_float = float(ts)
+            except (ValueError, TypeError):
+                continue
+            nearest_idx = min(
+                range(len(streaming_segments)),
+                key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+            )
+            streaming_segments[nearest_idx]['flagged'] = True
+
     initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
 
     has_live_segments = bool(streaming_segments)
