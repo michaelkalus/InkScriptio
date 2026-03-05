@@ -429,7 +429,7 @@ def transcription_detail(request, pk):
 
     # Flagged segments data for waveform markers (Task 4)
     flagged_segments_data = [
-        {'start': s['start'], 'text': s.get('text', '')[:60]}
+        {'start': s.get('start', 0.0), 'text': s.get('text', '')[:60]}
         for s in (transcription.segments or [])
         if s.get('flagged')
     ]
