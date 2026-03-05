@@ -931,11 +931,31 @@ if (waveformContainer) {
     const timeDisplay = document.getElementById('waveform-time');
     const volumeSlider = document.getElementById('waveform-volume');
 
-    // Hide loading, show controls when ready
+    // Hide loading, show controls when ready; also render flag markers
     wavesurfer.on('ready', function() {
         loadingEl.classList.add('hidden');
         controlsEl.classList.remove('hidden');
         timeDisplay.textContent = '0:00 / ' + formatTime(wavesurfer.getDuration());
+
+        // Flag markers
+        if (flaggedSegmentsData.length > 0) {
+            const duration = wavesurfer.getDuration();
+            const markersContainer = document.getElementById('waveform-markers');
+            if (duration && markersContainer) {
+                markersContainer.innerHTML = '';
+                flaggedSegmentsData.forEach(function(seg) {
+                    const pct = (seg.start / duration) * 100;
+                    const marker = document.createElement('div');
+                    marker.className = 'absolute top-0 bottom-0 w-0.5 bg-red-500 pointer-events-auto cursor-pointer opacity-80 hover:opacity-100';
+                    marker.style.left = pct + '%';
+                    marker.title = seg.text;
+                    marker.addEventListener('click', function() {
+                        wavesurfer.seekTo(seg.start / duration);
+                    });
+                    markersContainer.appendChild(marker);
+                });
+            }
+        }
     });
 
     // Update time display and segment highlighting
@@ -971,27 +991,6 @@ if (waveformContainer) {
             wavesurfer.playPause();
         }
     });
-
-    // Flag markers on waveform
-    if (flaggedSegmentsData.length > 0) {
-        const markersContainer = document.getElementById('waveform-markers');
-        wavesurfer.on('ready', function() {
-            const duration = wavesurfer.getDuration();
-            if (!duration || !markersContainer) return;
-            markersContainer.innerHTML = '';
-            flaggedSegmentsData.forEach(function(seg) {
-                const pct = (seg.start / duration) * 100;
-                const marker = document.createElement('div');
-                marker.className = 'absolute top-0 bottom-0 w-0.5 bg-red-500 pointer-events-auto cursor-pointer opacity-80 hover:opacity-100';
-                marker.style.left = pct + '%';
-                marker.title = seg.text;
-                marker.addEventListener('click', function() {
-                    wavesurfer.seekTo(seg.start / duration);
-                });
-                markersContainer.appendChild(marker);
-            });
-        });
-    }
 }
 
 // Seek function — works for both WaveSurfer (audio) and native player (video)
