@@ -489,16 +489,20 @@
         }
     });
 
-    // Handle potential errors to re-enable button
-    document.body.addEventListener('htmx:error', function(evt) {
+    // Handle network errors (htmx:sendError) and HTTP errors (htmx:responseError)
+    function handleUploadError(evt) {
         const submitBtn = document.querySelector('#upload-form button[type=submit]');
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
             submitBtn.innerText = currentTab === 'url' ? i18n.downloadAndTranscribe : i18n.uploadAndTranscribe;
         }
+        const progressContainer = document.getElementById('progress-container');
+        if (progressContainer) progressContainer.classList.add('hidden');
         window.showToast('error', currentTab === 'url' ? i18n.downloadFailed : i18n.uploadFailed);
-    });
+    }
+    document.body.addEventListener('htmx:sendError', handleUploadError);
+    document.body.addEventListener('htmx:responseError', handleUploadError);
 
     // =============================================================================
     // Event Listeners (CSP compliant - no inline handlers)

@@ -318,7 +318,7 @@ def upload(request):
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
                 response = HttpResponse()
-                response['HX-Redirect'] = f"/transcriptions/{transcription.id}/"
+                response['HX-Redirect'] = reverse('core:transcription_detail', kwargs={'pk': transcription.id})
                 return response
 
             return redirect('core:transcription_detail', pk=transcription.id)
