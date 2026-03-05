@@ -534,7 +534,16 @@ function tagInput() {
         {% endwith %}
 
         <div class="md:flex md:items-center md:justify-between mb-4">
-            <p class="text-sm text-stone-500">{% trans "Click on a segment to jump to that time" %}</p>
+            <div class="flex items-center gap-3">
+                <p class="text-sm text-stone-500">{% trans "Click on a segment to jump to that time" %}</p>
+                {% if has_flagged %}
+                <a href="?{% if flagged_only %}{% else %}flagged=1{% endif %}"
+                   class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md transition-colors
+                          {% if flagged_only %}bg-amber-100 text-amber-800 hover:bg-amber-200{% else %}bg-stone-100 text-stone-600 hover:bg-stone-200{% endif %}">
+                    🚩 {% if flagged_only %}{% trans "Show all" %}{% else %}{% trans "Flagged only" %}{% endif %}
+                </a>
+                {% endif %}
+            </div>
             <div class="mt-4 md:mt-0 relative">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
@@ -548,7 +557,7 @@ function tagInput() {
             </div>
         </div>
         <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
-            {% include 'core/partials/segment_list.html' with segments=transcription.segments transcription=transcription %}
+            {% include 'core/partials/segment_list.html' with segments=display_segments transcription=transcription %}
         </div>
         {% else %}
         <p class="text-stone-500 text-center py-8">{% trans "No segments available." %}</p>

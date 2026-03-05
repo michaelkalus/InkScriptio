@@ -420,6 +420,20 @@ def transcription_detail(request, pk):
         None
     )
 
+    # Flagged filter
+    flagged_only = request.GET.get('flagged') == '1'
+    display_segments = transcription.segments or []
+    if flagged_only:
+        display_segments = [s for s in display_segments if s.get('flagged')]
+    has_flagged = any(s.get('flagged') for s in (transcription.segments or []))
+
+    # Flagged segments data for waveform markers (Task 4)
+    flagged_segments_data = [
+        {'start': s['start'], 'text': s.get('text', '')[:60]}
+        for s in (transcription.segments or [])
+        if s.get('flagged')
+    ]
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'tags': transcription.tags.all(),
@@ -427,6 +441,10 @@ def transcription_detail(request, pk):
         'user_templates': user_templates,
         'summaries': summaries,
         'processing_summary': processing_summary,
+        'flagged_only': flagged_only,
+        'display_segments': display_segments,
+        'has_flagged': has_flagged,
+        'flagged_segments_json': json.dumps(flagged_segments_data),
     })
 
 
