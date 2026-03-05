@@ -1553,6 +1553,7 @@ def export_transcription(request, pk, format):
 
     # Generate filename
     base_name = sanitize_filename(transcription.display_filename)
+    highlight_flags = request.GET.get('highlight_flags') == '1'
 
     # Generate content based on format
     if format == 'txt':
@@ -1560,11 +1561,11 @@ def export_transcription(request, pk, format):
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
     elif format == 'pdf':
-        content = generate_transcription_pdf(transcription)
+        content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
     else:  # docx
-        content = generate_transcription_docx(transcription)
+        content = generate_transcription_docx(transcription, highlight_flags=highlight_flags)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'

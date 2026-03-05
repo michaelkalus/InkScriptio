@@ -92,7 +92,7 @@
             {% trans "Edit" %}
         </a>
         <!-- Export Dropdown -->
-        <div class="relative" x-data="{ open: false }">
+        <div class="relative" x-data="{ open: false, highlightFlags: true }">
             <button @click="open = !open"
                     class="inline-flex items-center rounded-md bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 hover:bg-green-100">
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -106,17 +106,24 @@
             <div x-show="open" x-cloak
                  @click.away="open = false"
                  x-transition
-                 class="absolute right-0 mt-2 w-40 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
+                 class="absolute right-0 mt-2 w-48 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
                 <div class="py-1">
+                    {% if has_flagged %}
+                    <label class="flex items-center gap-2 px-4 py-2 text-xs text-stone-600 cursor-pointer hover:bg-stone-50" @click.stop>
+                        <input type="checkbox" x-model="highlightFlags" class="rounded">
+                        {% trans "Highlight flagged" %}
+                    </label>
+                    <div class="border-t border-stone-100 my-1"></div>
+                    {% endif %}
                     <a href="{% url 'core:export_transcription' pk=transcription.id format='txt' %}"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "TXT (Plain text)" %}
                     </a>
-                    <a href="{% url 'core:export_transcription' pk=transcription.id format='pdf' %}"
+                    <a :href="'{% url 'core:export_transcription' pk=transcription.id format='pdf' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "PDF" %}
                     </a>
-                    <a href="{% url 'core:export_transcription' pk=transcription.id format='docx' %}"
+                    <a :href="'{% url 'core:export_transcription' pk=transcription.id format='docx' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "DOCX (Word)" %}
                     </a>
