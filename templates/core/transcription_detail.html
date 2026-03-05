@@ -548,7 +548,7 @@ function tagInput() {
             </div>
         </div>
         <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
-            {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
+            {% include 'core/partials/segment_list.html' with segments=transcription.segments transcription=transcription %}
         </div>
         {% else %}
         <p class="text-stone-500 text-center py-8">{% trans "No segments available." %}</p>
