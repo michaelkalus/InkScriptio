@@ -11,7 +11,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.utils.translation import gettext as _
@@ -254,7 +254,6 @@ def notify_admins_sso_registration(self, new_user_id):
     """
     from accounts.models import AuditEvent
     from core.models import SiteSettings
-    from django.utils import timezone
 
     if not _check_email_configured():
         logger.warning("SSO admin notification skipped: EMAIL_HOST not configured")
