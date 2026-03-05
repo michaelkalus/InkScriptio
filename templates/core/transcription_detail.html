@@ -432,7 +432,10 @@ function tagInput() {
                 <span class="text-sm text-stone-500">{% trans "Loading waveform..." %}</span>
             </div>
             <!-- Waveform -->
-            <div id="waveform" class="rounded-lg overflow-hidden"></div>
+            <div class="relative">
+                <div id="waveform" class="rounded-lg overflow-hidden"></div>
+                <div id="waveform-markers" class="absolute inset-0 pointer-events-none"></div>
+            </div>
             <!-- Custom controls -->
             <div id="waveform-controls" class="hidden flex items-center gap-4 mt-3">
                 <button id="waveform-play" type="button"
@@ -771,7 +774,11 @@ function tagInput() {
     };
 </script>
 
+{{ flagged_segments_json|json_script:"flagged-segments-data" }}
+
 <script nonce="{{ request.csp_nonce }}">
+const flaggedSegmentsData = JSON.parse(document.getElementById('flagged-segments-data').textContent);
+
 // =============================================================================
 // Tab switching
 // =============================================================================
@@ -964,6 +971,27 @@ if (waveformContainer) {
             wavesurfer.playPause();
         }
     });
+
+    // Flag markers on waveform
+    if (flaggedSegmentsData.length > 0) {
+        const markersContainer = document.getElementById('waveform-markers');
+        wavesurfer.on('ready', function() {
+            const duration = wavesurfer.getDuration();
+            if (!duration || !markersContainer) return;
+            markersContainer.innerHTML = '';
+            flaggedSegmentsData.forEach(function(seg) {
+                const pct = (seg.start / duration) * 100;
+                const marker = document.createElement('div');
+                marker.className = 'absolute top-0 bottom-0 w-0.5 bg-red-500 pointer-events-auto cursor-pointer opacity-80 hover:opacity-100';
+                marker.style.left = pct + '%';
+                marker.title = seg.text;
+                marker.addEventListener('click', function() {
+                    wavesurfer.seekTo(seg.start / duration);
+                });
+                markersContainer.appendChild(marker);
+            });
+        });
+    }
 }
 
 // Seek function — works for both WaveSurfer (audio) and native player (video)
