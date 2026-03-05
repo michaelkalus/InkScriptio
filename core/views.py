@@ -422,9 +422,11 @@ def transcription_detail(request, pk):
 
     # Flagged filter
     flagged_only = request.GET.get('flagged') == '1'
-    display_segments = transcription.segments or []
+    all_segments = list(enumerate(transcription.segments or []))
     if flagged_only:
-        display_segments = [s for s in display_segments if s.get('flagged')]
+        display_segments = [(i, s) for i, s in all_segments if s.get('flagged')]
+    else:
+        display_segments = all_segments
     has_flagged = any(s.get('flagged') for s in (transcription.segments or []))
 
     # Flagged segments data for waveform markers (Task 4)
@@ -444,7 +446,7 @@ def transcription_detail(request, pk):
         'flagged_only': flagged_only,
         'display_segments': display_segments,
         'has_flagged': has_flagged,
-        'flagged_segments_json': json.dumps(flagged_segments_data),
+        'flagged_segments_data': flagged_segments_data,
     })
 
 

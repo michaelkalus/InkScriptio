@@ -781,7 +781,7 @@ function tagInput() {
     };
 </script>
 
-{{ flagged_segments_json|json_script:"flagged-segments-data" }}
+{{ flagged_segments_data|json_script:"flagged-segments-data" }}
 
 <script nonce="{{ request.csp_nonce }}">
 const flaggedSegmentsData = JSON.parse(document.getElementById('flagged-segments-data').textContent);

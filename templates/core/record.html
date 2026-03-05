@@ -769,6 +769,7 @@ function liveRecorder() {
             this.state = 'idle';
             this.mode = 'live';
             this.audioChunks = [];
+            this.pendingFlagTimestamps = [];
             this.segments = [];
             this.partialText = '';
             this.elapsedSeconds = 0;
