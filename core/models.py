@@ -670,6 +670,10 @@ class SiteSettings(models.Model):
         default=False,
         help_text='Global kill-switch for email notifications'
     )
+    sso_admin_notification_enabled = models.BooleanField(
+        default=True,
+        help_text='Notify all superusers by email when a new user registers via SSO'
+    )
 
     # SSO / Azure AD
     sso_enabled = models.BooleanField(
