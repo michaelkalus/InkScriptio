@@ -236,3 +236,93 @@ def _send_transcription_failed_email(user, ctx):
         context=ctx,
         recipient_email=user.email,
     )
+
+
+@shared_task(
+    bind=True,
+    autoretry_for=(smtplib.SMTPException, ConnectionError, OSError),
+    max_retries=3,
+    retry_backoff=60,
+    ignore_result=True,
+)
+def notify_admins_sso_registration(self, new_user_id):
+    """
+    Celery task to notify all superusers when a new user registers via SSO.
+
+    Args:
+        new_user_id: ID of the newly created User
+    """
+    from accounts.models import AuditEvent
+    from core.models import SiteSettings
+    from django.utils import timezone
+
+    if not _check_email_configured():
+        logger.warning("SSO admin notification skipped: EMAIL_HOST not configured")
+        return
+
+    site_settings = SiteSettings.get()
+    if not site_settings.email_notifications_enabled:
+        logger.warning("SSO admin notification skipped: email notifications disabled globally")
+        return
+    if not site_settings.sso_admin_notification_enabled:
+        logger.warning("SSO admin notification skipped: sso_admin_notification_enabled is False")
+        return
+
+    try:
+        new_user = User.objects.get(pk=new_user_id)
+    except User.DoesNotExist:
+        logger.warning(f"SSO admin notification skipped: user {new_user_id} not found")
+        return
+
+    admins = User.objects.filter(is_superuser=True, email__gt='')
+    if not admins.exists():
+        logger.info("SSO admin notification skipped: no superusers with email found")
+        return
+
+    full_name = new_user.get_full_name() or new_user.username
+    ctx = {
+        'new_user_full_name': full_name,
+        'new_user_email': new_user.email,
+        'registered_at': timezone.now().strftime('%Y-%m-%d %H:%M UTC'),
+        'admin_user_url': _build_absolute_url(f'/admin/auth/user/{new_user.pk}/change/'),
+    }
+
+    for admin in admins:
+        try:
+            _send_sso_admin_notification(admin, ctx)
+            AuditEvent.objects.create(
+                user=admin,
+                event_type=AuditEvent.EventType.EMAIL_SENT,
+                details={
+                    'type': 'sso_admin_notification',
+                    'recipient': admin.email,
+                    'new_user_email': new_user.email,
+                    'success': True,
+                }
+            )
+            logger.info(f"SSO admin notification sent to {admin.email} about new user {new_user.email}")
+        except Exception as e:
+            AuditEvent.objects.create(
+                user=admin,
+                event_type=AuditEvent.EventType.EMAIL_SENT,
+                details={
+                    'type': 'sso_admin_notification',
+                    'recipient': admin.email,
+                    'new_user_email': new_user.email,
+                    'success': False,
+                    'error': str(e),
+                }
+            )
+            logger.error(f"SSO admin notification failed for {admin.email}: {e}")
+            raise  # Trigger Celery retry
+
+
+def _send_sso_admin_notification(admin, ctx):
+    """Send SSO registration notification to a single admin."""
+    full_name = ctx['new_user_full_name']
+    _send_email(
+        subject=f'New SSO user registered — {full_name}',
+        template_name='sso_admin_notification',
+        context=dict(ctx, username=admin.username),
+        recipient_email=admin.email,
+    )
