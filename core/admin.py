@@ -227,7 +227,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'For local, Turbo is recommended for best real-time performance.'
         }),
         ('Email Notifications', {
-            'fields': ('email_notifications_enabled',),
+            'fields': ('email_notifications_enabled', 'sso_admin_notification_enabled'),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
         }),
         ('SSO / Azure AD', {
