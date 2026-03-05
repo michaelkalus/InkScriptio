@@ -1017,6 +1017,9 @@ msgstr ""
 msgid "Waiting for speech..."
 msgstr ""
 
+msgid "First transcription appears after a short pause in speech."
+msgstr ""
+
 msgid "Recording Complete"
 msgstr ""
 

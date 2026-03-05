@@ -1032,6 +1032,9 @@ msgstr "Živý přepis"
 msgid "Waiting for speech..."
 msgstr "Čekání na řeč..."
 
+msgid "First transcription appears after a short pause in speech."
+msgstr "První přepis se zobrazí po krátké pauze v řeči."
+
 msgid "Recording Complete"
 msgstr "Nahrávání dokončeno"
 

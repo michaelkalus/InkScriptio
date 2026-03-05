@@ -199,6 +199,9 @@
                     <p x-show="segments.length === 0 && !partialText" class="text-stone-400 italic">
                         {% trans "Waiting for speech..." %}
                     </p>
+                    <p x-show="segments.length === 0 && !partialText && (state === 'recording' || state === 'paused')" x-cloak class="text-xs text-stone-400 mt-1">
+                        {% trans "First transcription appears after a short pause in speech." %}
+                    </p>
                 </div>
             </div>
         </div>
