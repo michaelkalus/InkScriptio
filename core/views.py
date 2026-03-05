@@ -648,6 +648,7 @@ def transcription_save(request, pk):
     return HttpResponse(_('No changes made.'), status=400)
 
 
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
 @login_required
 @require_POST
 def transcription_toggle_flag(request, pk):
