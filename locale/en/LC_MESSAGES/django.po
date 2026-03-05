@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Inkscriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-03 15:01+0100\n"
+"POT-Creation-Date: 2026-03-05 20:31+0100\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: English\n"
@@ -16,727 +16,1010 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: accounts/models.py:13
 msgid "Login Success"
 msgstr ""
 
+#: accounts/models.py:14
 msgid "Login Failed"
 msgstr ""
 
+#: accounts/models.py:15 templates/base.html:178 templates/base.html:309
 msgid "Logout"
 msgstr ""
 
+#: accounts/models.py:16 core/models.py:33
 msgid "File Upload"
 msgstr ""
 
+#: accounts/models.py:17 core/models.py:34
 msgid "URL Download"
 msgstr ""
 
+#: accounts/models.py:18
 msgid "Transcription Cancelled"
 msgstr ""
 
+#: accounts/models.py:19
 msgid "Transcription Deleted"
 msgstr ""
 
+#: accounts/models.py:20
 msgid "Media File Deleted"
 msgstr ""
 
+#: accounts/models.py:21
 msgid "Media File Renamed"
 msgstr ""
 
+#: accounts/models.py:22
 msgid "Summary Generated"
 msgstr ""
 
+#: accounts/models.py:23
 msgid "Template Created"
 msgstr ""
 
+#: accounts/models.py:24
 msgid "Template Edited"
 msgstr ""
 
+#: accounts/models.py:25
 msgid "Template Deleted"
 msgstr ""
 
+#: accounts/models.py:26
 msgid "Summary Exported"
 msgstr ""
 
+#: accounts/models.py:27
 msgid "Transcription Exported"
 msgstr ""
 
+#: accounts/models.py:28
 msgid "Email Sent"
 msgstr ""
 
+#: accounts/models.py:29
 msgid "Audio Extracted"
 msgstr ""
 
+#: accounts/models.py:30
 msgid "Live Recording Started"
 msgstr ""
 
+#: accounts/models.py:31
 msgid "Live Recording Stopped"
 msgstr ""
 
+#: accounts/models.py:32
 msgid "SSO Login Success"
 msgstr ""
 
+#: accounts/models.py:33
 msgid "SSO Login Failed"
 msgstr ""
 
+#: accounts/models.py:34
 msgid "Tag Added"
 msgstr ""
 
+#: accounts/models.py:35
 msgid "Tag Removed"
 msgstr ""
 
+#: accounts/models.py:62
 msgid "Audit Event"
 msgstr ""
 
+#: accounts/models.py:63
 msgid "Audit Events"
 msgstr ""
 
+#: accounts/views.py:63 templates/accounts/login.html:63
 msgid "Invalid username or password."
 msgstr ""
 
+#: accounts/views.py:86
 msgid "You have been logged out."
 msgstr ""
 
+#: accounts/views.py:98
 msgid "Microsoft integration is not configured."
 msgstr ""
 
+#: accounts/views.py:125
 #, python-format
 msgid "Microsoft login failed: %(error)s"
 msgstr ""
 
+#: accounts/views.py:138
 msgid "No authorization code received."
 msgstr ""
 
+#: accounts/views.py:145
 #, python-format
 msgid "Failed to get access token: %(error)s"
 msgstr ""
 
+#: accounts/views.py:153
 msgid ""
 "Successfully connected to Microsoft. You can now download SharePoint files."
 msgstr ""
 
+#: accounts/views.py:166
 msgid "Disconnected from Microsoft."
 msgstr ""
 
+#: core/forms.py:73 core/models.py:110
 msgid "Local Secure (100% Private)"
 msgstr ""
 
+#: core/forms.py:84
 msgid "Please provide either a file upload or a URL to download from."
 msgstr ""
 
+#: core/forms.py:89
 msgid "Please provide either a file upload or a URL, not both."
 msgstr ""
 
+#: core/forms.py:123 core/forms.py:128
 msgid "Leave empty for default"
 msgstr ""
 
+#: core/forms.py:140 core/forms.py:141
 msgid "-- Use site default --"
 msgstr ""
 
+#: core/forms.py:152
 msgid "Secure mode is enabled globally by administrator"
 msgstr ""
 
+#: core/forms.py:154
 msgid "Secure mode is enforced by administrator"
 msgstr ""
 
+#: core/models.py:35
 msgid "Live Recording"
 msgstr ""
 
+#: core/models.py:46
 msgid "Media File"
 msgstr ""
 
+#: core/models.py:47
 msgid "Media Files"
 msgstr ""
 
+#: core/models.py:70 templates/core/partials/transcription_filters.html:37
 msgid "Tag"
 msgstr ""
 
+#: core/models.py:71 templates/core/transcription_detail.html:237
+#: templates/core/upload.html:274
 msgid "Tags"
 msgstr ""
 
+#: core/models.py:81 templates/core/partials/file_row.html:223
+#: templates/core/partials/status_badge.html:4
+#: templates/core/partials/transcription_filters.html:26
 msgid "Pending"
 msgstr ""
 
+#: core/models.py:82 core/models.py:1039
+#: templates/core/partials/file_row.html:221
+#: templates/core/partials/status_badge.html:12
+#: templates/core/partials/transcription_filters.html:27
 msgid "Processing"
 msgstr ""
 
+#: core/models.py:83 core/models.py:1040
+#: templates/core/partials/file_row.html:219
+#: templates/core/partials/status_badge.html:16
+#: templates/core/partials/transcription_filters.html:28
 msgid "Completed"
 msgstr ""
 
+#: core/models.py:84 core/models.py:1041 templates/core/dashboard.html:100
+#: templates/core/partials/file_row.html:225
+#: templates/core/partials/status_badge.html:20
+#: templates/core/partials/transcription_filters.html:29
 msgid "Failed"
 msgstr ""
 
+#: core/models.py:85 templates/core/partials/file_row.html:227
+#: templates/core/partials/status_badge.html:24
+#: templates/core/partials/transcription_filters.html:30
 msgid "Cancelled"
 msgstr ""
 
+#: core/models.py:89
 msgid "Whisper Tiny (Local)"
 msgstr ""
 
+#: core/models.py:90
 msgid "Whisper Base (Local)"
 msgstr ""
 
+#: core/models.py:91
 msgid "Whisper Small (Local)"
 msgstr ""
 
+#: core/models.py:92
 msgid "Whisper Medium (Local)"
 msgstr ""
 
+#: core/models.py:93
 msgid "Whisper Large v3 (Local)"
 msgstr ""
 
+#: core/models.py:94
 msgid "Whisper Large v3 Turbo (Local - Recommended)"
 msgstr ""
 
+#: core/models.py:95
 msgid "WhisperX Large v3 (Local)"
 msgstr ""
 
+#: core/models.py:96
 msgid "Qwen3-ASR 1.7B (Local)"
 msgstr ""
 
+#: core/models.py:97
 msgid "NVIDIA Parakeet (Local - Coming Soon)"
 msgstr ""
 
+#: core/models.py:100
 msgid "OpenAI Whisper v3 (Cloud)"
 msgstr ""
 
+#: core/models.py:101
 msgid "Google Cloud Speech-to-Text (Cloud)"
 msgstr ""
 
+#: core/models.py:102
 msgid "ElevenLabs Scribe v2 (Cloud)"
 msgstr ""
 
+#: core/models.py:103
 msgid "Deepgram Nova-3 (Cloud)"
 msgstr ""
 
+#: core/models.py:106
+#: templates/core/partials/create_transcription_modal.html:85
+#: templates/core/upload.html:175
 msgid "Czech"
 msgstr ""
 
+#: core/models.py:107 inkscriptio/settings.py:111
+#: templates/core/partials/create_transcription_modal.html:86
+#: templates/core/upload.html:176
 msgid "English"
 msgstr ""
 
+#: core/models.py:111
 msgid "Cloud Fast (API Based)"
 msgstr ""
 
+#: core/models.py:269
 msgid "Transcription"
 msgstr ""
 
+#: core/models.py:270 templates/base.html:76 templates/base.html:246
+#: templates/core/files_list.html:222 templates/core/partials/file_row.html:203
+#: templates/core/transcription_list.html:4
 msgid "Transcriptions"
 msgstr ""
 
+#: core/models.py:351 core/templatetags/transcription_tags.py:98
+#: core/templatetags/transcription_tags.py:102
 msgid "unknown"
 msgstr ""
 
+#: core/models.py:388
 #, python-format
 msgid ""
 "Google Cloud failed to transcribe segments: %(ranges)s. These parts were "
 "transcribed locally using Whisper."
 msgstr ""
 
+#: core/models.py:462
 msgid "Unknown file"
 msgstr ""
 
+#: core/models.py:490 templates/core/transcription_detail.html:523
 msgid "Summary"
 msgstr ""
 
+#: core/models.py:491
 msgid "Flashcards"
 msgstr ""
 
+#: core/models.py:529 core/models.py:530
 msgid "Generated Content"
 msgstr ""
 
+#: core/models.py:563
 msgid "Summary Template"
 msgstr ""
 
+#: core/models.py:564 templates/core/template_list.html:10
 msgid "Summary Templates"
 msgstr ""
 
+#: core/models.py:719 core/models.py:720
 msgid "Site Settings"
 msgstr ""
 
+#: core/models.py:903
 msgid "User Profile"
 msgstr ""
 
+#: core/models.py:904
 msgid "User Profiles"
 msgstr ""
 
+#: core/models.py:992
 msgid "Transcription Log"
 msgstr ""
 
+#: core/models.py:993
 msgid "Transcription Logs"
 msgstr ""
 
+#: core/models.py:1021
 msgid "Summary Log"
 msgstr ""
 
+#: core/models.py:1022
 msgid "Summary Logs"
 msgstr ""
 
+#: core/models.py:1036
 msgid "Active"
 msgstr ""
 
+#: core/models.py:1037
 msgid "Stopped"
 msgstr ""
 
+#: core/models.py:1038
 msgid "Uploading"
 msgstr ""
 
+#: core/models.py:1062
 msgid "Live Session"
 msgstr ""
 
+#: core/models.py:1063
 msgid "Live Sessions"
 msgstr ""
 
+#: core/notifications.py:186 templates/emails/welcome.html:5
+#: templates/emails/welcome.txt:1
 msgid "Welcome to Inkscriptio"
 msgstr ""
 
+#: core/notifications.py:204
 msgid "Inkscriptio — Password Reset"
 msgstr ""
 
+#: core/notifications.py:217 core/notifications.py:232
 msgid "Your file"
 msgstr ""
 
+#: core/notifications.py:219
 #, python-format
 msgid "Transcription Complete: %(filename)s"
 msgstr ""
 
+#: core/notifications.py:234
 #, python-format
 msgid "Transcription Failed: %(filename)s"
 msgstr ""
 
+#: core/templatetags/transcription_tags.py:40
+#: core/templatetags/transcription_tags.py:45
 msgid "--:--"
 msgstr ""
 
+#: core/views.py:68 core/views.py:70
 msgid "Too many requests. Please wait a moment and try again."
 msgstr ""
 
+#: core/views.py:295
 msgid "downloaded from URL"
 msgstr ""
 
+#: core/views.py:295
 msgid "uploaded"
 msgstr ""
 
+#: core/views.py:296
 #, python-format
 msgid "File %(source)s! Transcription started."
 msgstr ""
 
+#: core/views.py:490
 #, python-format
 msgid "Deleted: %(filename)s"
 msgstr ""
 
+#: core/views.py:509
 msgid "Media file not found or access denied."
 msgstr ""
 
+#: core/views.py:537
 #, python-format
 msgid "Media file \"%(filename)s\" deleted. Transcription preserved."
 msgstr ""
 
+#: core/views.py:585 core/views.py:605 core/views.py:677 core/views.py:710
 msgid "Only completed transcriptions can be edited."
 msgstr ""
 
+#: core/views.py:614
 msgid "Title updated successfully."
 msgstr ""
 
+#: core/views.py:643 core/views.py:682 core/views.py:685
 msgid "Invalid segment index."
 msgstr ""
 
+#: core/views.py:660
 msgid "Transcription saved. Segments were updated to match the full text."
 msgstr ""
 
+#: core/views.py:666
 msgid "No changes made."
 msgstr ""
 
+#: core/views.py:716
 msgid "Both old and new speaker names are required."
 msgstr ""
 
+#: core/views.py:719
 msgid "Names are the same, no changes made."
 msgstr ""
 
+#: core/views.py:728
 #, python-format
 msgid "Renamed \"%(old_name)s\" to \"%(new_name)s\" in %(count)s segment(s)."
 msgstr ""
 
+#: core/views.py:731
 #, python-format
 msgid "Speaker \"%(name)s\" not found."
 msgstr ""
 
+#: core/views.py:746
 msgid "Only pending or processing transcriptions can be cancelled."
 msgstr ""
 
+#: core/views.py:761
 msgid "Transcription cancelled."
 msgstr ""
 
+#: core/views.py:775
 msgid "Settings saved successfully."
 msgstr ""
 
+#: core/views.py:807 core/views.py:837
 msgid "Name and prompt are required."
 msgstr ""
 
+#: core/views.py:823
 #, python-format
 msgid "Template \"%(name)s\" created."
 msgstr ""
 
+#: core/views.py:850
 #, python-format
 msgid "Template \"%(name)s\" updated."
 msgstr ""
 
+#: core/views.py:868
 #, python-format
 msgid "Template \"%(name)s\" deleted."
 msgstr ""
 
+#: core/views.py:895
 #, python-format
 msgid "Template \"%(name)s\" duplicated to your collection."
 msgstr ""
 
+#: core/views.py:914
 msgid "This chunk is not marked as failed."
 msgstr ""
 
+#: core/views.py:924
 #, python-format
 msgid "Retrying chunk %(number)s..."
 msgstr ""
 
+#: core/views.py:1002 core/views.py:1005
 msgid "Please provide a file or URL."
 msgstr ""
 
+#: core/views.py:1011 core/views.py:1014
 msgid "Please provide either a file or URL, not both."
 msgstr ""
 
+#: core/views.py:1093 core/views.py:1099
 #, python-format
 msgid "File \"%(filename)s\" uploaded."
 msgstr ""
 
+#: core/views.py:1111
 msgid "Filename cannot be empty"
 msgstr ""
 
+#: core/views.py:1113
 msgid "Filename too long (max 255 characters)"
 msgstr ""
 
+#: core/views.py:1208
 msgid "Not a video file"
 msgstr ""
 
+#: core/views.py:1211
 msgid "Audio extraction is already in progress for this file."
 msgstr ""
 
+#: core/views.py:1234
 msgid "will be saved to your library"
 msgstr ""
 
+#: core/views.py:1234
 msgid "will be available for download shortly"
 msgstr ""
 
+#: core/views.py:1235
 #, python-format
 msgid "Audio extraction started for \"%(filename)s\". The MP3 %(action)s."
 msgstr ""
 
+#: core/views.py:1287
 #, python-format
 msgid "File '%(filename)s' has been deleted."
 msgstr ""
 
+#: core/views.py:1308 core/views.py:1722
 msgid "Cloud processing is disabled in secure mode"
 msgstr ""
 
+#: core/views.py:1317
 #, python-format
 msgid "Model %(model)s is not available"
 msgstr ""
 
+#: core/views.py:1363
 #, python-format
 msgid "Transcription started for '%(filename)s'"
 msgstr ""
 
+#: core/views.py:1386
 msgid "Rate limit exceeded. Max 10 summaries per hour."
 msgstr ""
 
+#: core/views.py:1394
 msgid "Transcription must be completed first"
 msgstr ""
 
+#: core/views.py:1403
 msgid "template_id is required"
 msgstr ""
 
+#: core/views.py:1412
 msgid "Template not found"
 msgstr ""
 
+#: core/views.py:1418
 msgid "You don't have access to this template"
 msgstr ""
 
+#: core/views.py:1423
 msgid "Cloud providers are disabled in secure mode"
 msgstr ""
 
+#: core/views.py:1431 templates/core/transcription_detail.html:775
 msgid "Ollama server is not running. Start it with: ollama serve"
 msgstr ""
 
+#: core/views.py:1457
 msgid "Summary generation started"
 msgstr ""
 
+#: core/views.py:1521
 msgid "Method not allowed"
 msgstr ""
 
+#: core/views.py:1650
 msgid "Live transcription is not enabled."
 msgstr ""
 
+#: core/views.py:1682
 msgid "No audio file provided"
 msgstr ""
 
+#: core/views.py:1687
 msgid "Recording too large (max 500 MB)"
 msgstr ""
 
+#: core/views.py:1695
 #, python-format
 msgid "Invalid file type: %(mime)s"
 msgstr ""
 
+#: core/views.py:1704
 msgid "Session not found"
 msgstr ""
 
+#: inkscriptio/settings.py:112
 msgid "Čeština"
 msgstr ""
 
+#: templates/400.html:6
 msgid "400 - Bad Request"
 msgstr ""
 
+#: templates/400.html:36
 msgid "Bad Request"
 msgstr ""
 
+#: templates/400.html:37
 msgid "The request could not be understood by the server."
 msgstr ""
 
+#: templates/400.html:40 templates/403.html:22 templates/403_ratelimit.html:22
+#: templates/404.html:40 templates/500.html:40
 msgid "Go to Dashboard"
 msgstr ""
 
+#: templates/403.html:4 templates/403.html:15
 msgid "Access Denied"
 msgstr ""
 
+#: templates/403.html:17
 msgid "You don't have permission to access this resource."
 msgstr ""
 
+#: templates/403.html:26 templates/403_ratelimit.html:26
 msgid "Go Back"
 msgstr ""
 
+#: templates/403_ratelimit.html:4 templates/403_ratelimit.html:15
 msgid "Too Many Requests"
 msgstr ""
 
+#: templates/403_ratelimit.html:17
 msgid ""
 "You've made too many requests in a short period. Please wait a moment and "
 "try again."
 msgstr ""
 
+#: templates/404.html:6
 msgid "404 - Page Not Found"
 msgstr ""
 
+#: templates/404.html:36
 msgid "Page Not Found"
 msgstr ""
 
+#: templates/404.html:37
 msgid "The page you're looking for doesn't exist or has been moved."
 msgstr ""
 
+#: templates/500.html:6
 msgid "500 - Server Error"
 msgstr ""
 
+#: templates/500.html:36
 msgid "Server Error"
 msgstr ""
 
+#: templates/500.html:37
 msgid "Something went wrong on our end. Please try again later."
 msgstr ""
 
+#: templates/accounts/login.html:6
 msgid "Login"
 msgstr ""
 
+#: templates/accounts/login.html:22
 msgid "Sign in to your account"
 msgstr ""
 
+#: templates/accounts/login.html:44
 #, python-format
 msgid "Sign in with %(provider)s"
 msgstr ""
 
+#: templates/accounts/login.html:53
 msgid "or sign in with password"
 msgstr ""
 
+#: templates/accounts/login.html:69 templates/core/user_settings.html:29
 msgid "Username"
 msgstr ""
 
+#: templates/accounts/login.html:79
 msgid "Password"
 msgstr ""
 
+#: templates/accounts/login.html:90
 msgid "Sign in"
 msgstr ""
 
+#: templates/accounts/login.html:97
 msgid "Don't have an account? Contact your administrator."
 msgstr ""
 
+#: templates/base.html:72 templates/base.html:242
+#: templates/core/dashboard.html:5 templates/core/dashboard.html:12
 msgid "Dashboard"
 msgstr ""
 
+#: templates/base.html:80 templates/base.html:250
+#: templates/core/files_list.html:5
 msgid "Files"
 msgstr ""
 
+#: templates/base.html:92
 msgid "New"
 msgstr ""
 
+#: templates/base.html:111 templates/base.html:206 templates/base.html:257
+#: templates/core/dashboard.html:120 templates/core/files_list.html:11
+#: templates/core/files_list.html:34 templates/core/files_list.html:61
+#: templates/core/transcription_list.html:154 templates/core/upload.html:73
 msgid "Upload File"
 msgstr ""
 
+#: templates/base.html:118 templates/base.html:212 templates/base.html:261
+#: templates/core/dashboard.html:21 templates/core/record.html:4
+#: templates/core/record.html:12
 msgid "Record"
 msgstr ""
 
+#: templates/base.html:142 templates/base.html:272
+#: templates/core/template_list.html:4
 msgid "Templates"
 msgstr ""
 
+#: templates/base.html:146 templates/base.html:276
+#: templates/core/user_settings.html:4 templates/core/user_settings.html:10
 msgid "Settings"
 msgstr ""
 
+#: templates/base.html:150 templates/base.html:281
 msgid "Administration"
 msgstr ""
 
+#: templates/base.html:254 templates/core/template_list.html:57
 msgid "Create"
 msgstr ""
 
+#: templates/core/dashboard.html:30 templates/core/files_list.html:274
+#: templates/core/files_list.html:278
+#: templates/core/partials/create_transcription_modal.html:31
+#: templates/core/transcription_list.html:16 templates/core/upload.html:10
 msgid "New Transcription"
 msgstr ""
 
+#: templates/core/dashboard.html:44
 msgid "Recent"
 msgstr ""
 
+#: templates/core/dashboard.html:47
 msgid "View all"
 msgstr ""
 
+#: templates/core/dashboard.html:111
 msgid "No transcriptions yet"
 msgstr ""
 
+#: templates/core/dashboard.html:112 templates/core/transcription_list.html:150
 msgid "Get started by uploading an audio or video file."
 msgstr ""
 
+#: templates/core/dashboard.html:132
 msgid "Total Transcriptions"
 msgstr ""
 
+#: templates/core/dashboard.html:136
 msgid "Total Audio"
 msgstr ""
 
+#: templates/core/dashboard.html:146
 msgid "This Month"
 msgstr ""
 
+#: templates/core/dashboard.html:150
 msgid "This Month Audio"
 msgstr ""
 
+#: templates/core/dashboard.html:174
 msgid "Storage"
 msgstr ""
 
+#: templates/core/dashboard.html:176
+#: templates/core/partials/queue_stats.html:12
+#: templates/core/partials/queue_stats.html:24
 #, python-format
 msgid "%(count)s files"
 msgstr ""
 
+#: templates/core/dashboard.html:183
 msgid "Manage files"
 msgstr ""
 
+#: templates/core/files_list.html:10
 msgid "Close"
 msgstr ""
 
+#: templates/core/files_list.html:12
 msgid "Drop file here or click to browse"
 msgstr ""
 
+#: templates/core/files_list.html:13 templates/core/upload.html:338
 msgid "Downloading..."
 msgstr ""
 
+#: templates/core/files_list.html:14 templates/core/upload.html:337
 msgid "Uploading..."
 msgstr ""
 
+#: templates/core/files_list.html:15
+#: templates/core/partials/transcription_status.html:13
 msgid "Processing..."
 msgstr ""
 
+#: templates/core/files_list.html:16 templates/core/files_list.html:117
+#: templates/core/upload.html:4
 msgid "Upload"
 msgstr ""
 
+#: templates/core/files_list.html:24
 msgid "My Files"
 msgstr ""
 
+#: templates/core/files_list.html:66 templates/core/upload.html:78
 msgid "Download from URL"
 msgstr ""
 
+#: templates/core/files_list.html:96 templates/core/upload.html:99
 msgid "File URL"
 msgstr ""
 
+#: templates/core/files_list.html:99
 msgid "SharePoint/OneDrive links are supported."
 msgstr ""
 
+#: templates/core/files_list.html:131
+#: templates/core/partials/transcription_filters.html:7
 msgid "Search"
 msgstr ""
 
+#: templates/core/files_list.html:137
 msgid "Search by filename..."
 msgstr ""
 
+#: templates/core/files_list.html:144 templates/core/partials/file_row.html:207
+#: templates/core/partials/transcription_filters.html:20
 msgid "Status"
 msgstr ""
 
+#: templates/core/files_list.html:149
 msgid "All files"
 msgstr ""
 
+#: templates/core/files_list.html:150
 msgid "No transcription"
 msgstr ""
 
+#: templates/core/files_list.html:151
 msgid "With transcription"
 msgstr ""
 
+#: templates/core/files_list.html:152
 msgid "Has failed"
 msgstr ""
 
+#: templates/core/files_list.html:159 templates/core/files_list.html:218
 msgid "Type"
 msgstr ""
 
+#: templates/core/files_list.html:164
 msgid "All types"
 msgstr ""
 
+#: templates/core/files_list.html:165 templates/core/partials/file_row.html:64
+#: templates/core/transcription_detail.html:424
+#: templates/core/transcription_detail.html:721
 msgid "Audio"
 msgstr ""
 
+#: templates/core/files_list.html:166 templates/core/partials/file_row.html:71
+#: templates/core/transcription_detail.html:424
 msgid "Video"
 msgstr ""
 
+#: templates/core/files_list.html:173
+#: templates/core/partials/transcription_filters.html:52
 msgid "Sort by"
 msgstr ""
 
+#: templates/core/files_list.html:178
+#: templates/core/partials/transcription_filters.html:57
 msgid "Newest first"
 msgstr ""
 
+#: templates/core/files_list.html:179
+#: templates/core/partials/transcription_filters.html:58
 msgid "Oldest first"
 msgstr ""
 
+#: templates/core/files_list.html:180
 msgid "Largest first"
 msgstr ""
 
+#: templates/core/files_list.html:181
 msgid "Smallest first"
 msgstr ""
 
+#: templates/core/files_list.html:182
 msgid "Name A-Z"
 msgstr ""
 
+#: templates/core/files_list.html:183
 msgid "Name Z-A"
 msgstr ""
 
+#: templates/core/files_list.html:192
+#: templates/core/partials/transcription_filters.html:67
 msgid "Apply Filters"
 msgstr ""
 
+#: templates/core/files_list.html:197 templates/core/files_list.html:269
+#: templates/core/partials/transcription_filters.html:72
+#: templates/core/transcription_list.html:145
 msgid "Clear filters"
 msgstr ""
 
+#: templates/core/files_list.html:207
 #, python-format
 msgid "%(counter)s file"
 msgid_plural "%(counter)s files"
 msgstr[0] ""
 msgstr[1] ""
 
+#: templates/core/files_list.html:208 templates/core/transcription_list.html:29
 msgid "filtered"
 msgstr ""
 
+#: templates/core/files_list.html:217 templates/core/template_list.html:39
+#: templates/core/template_list.html:95
 msgid "Name"
 msgstr ""
 
+#: templates/core/files_list.html:219
 msgid "Size"
 msgstr ""
 
+#: templates/core/files_list.html:220
 msgid "Duration"
 msgstr ""
 
+#: templates/core/files_list.html:221
 msgid "Uploaded"
 msgstr ""
 
+#: templates/core/files_list.html:223
 msgid "Actions"
 msgstr ""
 
+#: templates/core/files_list.html:237 templates/core/transcription_list.html:95
 #, python-format
 msgid ""
 "Showing <span class=\"font-medium\">%(start)s</span> to <span class=\"font-"
@@ -744,866 +1027,1263 @@ msgid ""
 "results"
 msgstr ""
 
+#: templates/core/files_list.html:244
+#: templates/core/transcription_list.html:102
 msgid "Previous"
 msgstr ""
 
+#: templates/core/files_list.html:250
+#: templates/core/transcription_list.html:127
 msgid "Next"
 msgstr ""
 
+#: templates/core/files_list.html:264
 msgid "No matching files"
 msgstr ""
 
+#: templates/core/files_list.html:265
+#: templates/core/transcription_list.html:141
 msgid "Try adjusting your filters or search term."
 msgstr ""
 
+#: templates/core/files_list.html:273
 msgid "No files uploaded yet"
 msgstr ""
 
+#: templates/core/files_list.html:274
 msgid "Upload a file above, or go to"
 msgstr ""
 
+#: templates/core/files_list.html:274
 msgid "to transcribe immediately."
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:35
+#: templates/emails/transcription_completed.html:20
+#: templates/emails/transcription_completed.txt:8
+#: templates/emails/transcription_failed.html:20
+#: templates/emails/transcription_failed.txt:8
 msgid "File:"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:40
+#: templates/core/transcription_detail.html:195
+#: templates/core/user_settings.html:246
 msgid "Strategy"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:45
 msgid "Local (Private)"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:50
 msgid "Cloud (Fast)"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:54
 msgid "Cloud processing is disabled in secure mode."
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:60
+#: templates/core/partials/file_row.html:208
+#: templates/core/transcription_detail.html:187
+#: templates/core/user_settings.html:244
 msgid "Model"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:82
+#: templates/core/partials/file_row.html:209 templates/core/record.html:92
+#: templates/core/transcription_detail.html:191 templates/core/upload.html:170
+#: templates/core/user_settings.html:55 templates/core/user_settings.html:236
 msgid "Language"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:96
 msgid "Delete file after transcription completes"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:107
+#: templates/core/upload.html:263
 msgid "Email me when done"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:116
 msgid "Start Transcription"
 msgstr ""
 
+#: templates/core/partials/create_transcription_modal.html:120
+#: templates/core/partials/extract_audio_modal.html:78
+#: templates/core/partials/segment_item.html:30
+#: templates/core/template_list.html:53 templates/core/template_list.html:107
+#: templates/core/transcription_confirm_delete.html:24
+#: templates/core/transcription_detail.html:82
+#: templates/core/transcription_detail.html:769 templates/core/upload.html:313
+#: templates/core/user_settings.html:260
 msgid "Cancel"
 msgstr ""
 
+#: templates/core/partials/dashboard_processing.html:18
 #, python-format
 msgid "Processing (%(count)s)"
 msgstr ""
 
+#: templates/core/partials/dashboard_processing.html:30
+#: templates/core/partials/transcription_status.html:15
 msgid "Waiting in queue..."
 msgstr ""
 
+#: templates/core/partials/dashboard_processing.html:47
 #, python-format
 msgid "Est. %(time)s"
 msgstr ""
 
+#: templates/core/partials/extract_audio_modal.html:31
+#: templates/core/partials/extract_audio_modal.html:74
 msgid "Extract Audio"
 msgstr ""
 
+#: templates/core/partials/extract_audio_modal.html:35
 msgid "Extract audio from"
 msgstr ""
 
+#: templates/core/partials/extract_audio_modal.html:45
+#: templates/core/partials/file_row.html:152
 msgid "Download MP3"
 msgstr ""
 
+#: templates/core/partials/extract_audio_modal.html:46
 msgid "Extract and download — file available for 1 hour"
 msgstr ""
 
+#: templates/core/partials/extract_audio_modal.html:60
 msgid "Save in library"
 msgstr ""
 
+#: templates/core/partials/extract_audio_modal.html:61
 msgid "Creates a new audio file in your file library"
 msgstr ""
 
+#: templates/core/partials/file_row.html:9
 msgid "Preview file"
 msgstr ""
 
+#: templates/core/partials/file_row.html:25
+#: templates/core/transcription_detail.html:20
 msgid "Rename"
 msgstr ""
 
+#: templates/core/partials/file_row.html:100
 msgid "Show transcriptions"
 msgstr ""
 
+#: templates/core/partials/file_row.html:128
 msgid "Create transcription"
 msgstr ""
 
+#: templates/core/partials/file_row.html:134
 msgid "Download"
 msgstr ""
 
+#: templates/core/partials/file_row.html:141
 msgid "Extracting audio..."
 msgstr ""
 
+#: templates/core/partials/file_row.html:146
 msgid "Extract audio"
 msgstr ""
 
+#: templates/core/partials/file_row.html:163
 #, python-format
 msgid ""
 "This file has %(count)s transcription(s). Deleting it will remove playback "
 "capability. Transcriptions will be preserved. Continue?"
 msgstr ""
 
+#: templates/core/partials/file_row.html:163
 #, python-format
 msgid "Delete file '%(filename)s'?"
 msgstr ""
 
+#: templates/core/partials/file_row.html:166
 msgid "Delete file"
 msgstr ""
 
+#: templates/core/partials/file_row.html:181
+#: templates/core/transcription_detail.html:724
 msgid "Your browser does not support the audio element."
 msgstr ""
 
+#: templates/core/partials/file_row.html:186
+#: templates/core/transcription_detail.html:429
 msgid "Your browser does not support the video element."
 msgstr ""
 
+#: templates/core/partials/file_row.html:191
 msgid "Close preview"
 msgstr ""
 
+#: templates/core/partials/file_row.html:210
+#: templates/core/template_list.html:76
+#: templates/core/transcription_detail.html:215
 msgid "Created"
 msgstr ""
 
+#: templates/core/partials/file_row.html:236
 msgid "View"
 msgstr ""
 
+#: templates/core/partials/queue_stats.html:4
 msgid "Queue Status"
 msgstr ""
 
+#: templates/core/partials/queue_stats.html:11
 msgid "Local Queue:"
 msgstr ""
 
+#: templates/core/partials/queue_stats.html:14
+#: templates/core/partials/queue_stats.html:26
 #, python-format
 msgid "(~%(minutes)s min)"
 msgstr ""
 
+#: templates/core/partials/queue_stats.html:23
 msgid "Cloud Queue:"
 msgstr ""
 
+#: templates/core/partials/segment_item.html:26
+#: templates/core/template_list.html:111
+#: templates/core/transcription_detail.html:770
 msgid "Save"
 msgstr ""
 
-msgid "Click to play from this time"
-msgstr ""
-
-msgid "Click to edit speaker"
-msgstr ""
-
-msgid "Click to assign speaker"
-msgstr ""
-
-msgid "+ Speaker"
-msgstr ""
-
-msgid "Click to play"
-msgstr ""
-
+#: templates/core/partials/segment_list.html:8
+#: templates/core/transcription_detail.html:573
 msgid "No segments available."
 msgstr ""
 
+#: templates/core/partials/segment_row.html:15
+msgid "Click to play from this time"
+msgstr ""
+
+#: templates/core/partials/segment_row.html:24
+msgid "Click to edit speaker"
+msgstr ""
+
+#: templates/core/partials/segment_row.html:32
+msgid "Click to assign speaker"
+msgstr ""
+
+#: templates/core/partials/segment_row.html:33
+msgid "+ Speaker"
+msgstr ""
+
+#: templates/core/partials/segment_row.html:37
+msgid "Click to play"
+msgstr ""
+
+#: templates/core/partials/segment_row.html:45
+msgid "Remove flag"
+msgstr "Remove flag"
+
+#: templates/core/partials/segment_row.html:45
+msgid "Flag this segment"
+msgstr "Flag this segment"
+
+#: templates/core/partials/speakers_list.html:4
 msgid "Speakers:"
 msgstr ""
 
+#: templates/core/partials/speakers_list.html:11
 #, python-format
 msgid "Click to rename (%(count)s segments)"
 msgstr ""
 
+#: templates/core/partials/speakers_list.html:20
 msgid "No speakers detected"
 msgstr ""
 
+#: templates/core/partials/summary_generate_form.html:7
 msgid "Template"
 msgstr ""
 
+#: templates/core/partials/summary_generate_form.html:10
+#: templates/core/template_list.html:136
 msgid "Global Templates"
 msgstr ""
 
+#: templates/core/partials/summary_generate_form.html:16
+#: templates/core/template_list.html:22
 msgid "My Templates"
 msgstr ""
 
+#: templates/core/partials/summary_generate_form.html:34
+#: templates/core/transcription_detail.html:780
 msgid "Generate"
 msgstr ""
 
+#: templates/core/partials/summary_generate_form.html:38
 msgid "Local summarization (Ollama)"
 msgstr ""
 
+#: templates/core/partials/summary_generate_form.html:40
 msgid "Manage templates"
 msgstr ""
 
+#: templates/core/partials/transcription_filters.html:13
 msgid "Search in filename or text..."
 msgstr ""
 
+#: templates/core/partials/transcription_filters.html:25
 msgid "All statuses"
 msgstr ""
 
+#: templates/core/partials/transcription_filters.html:42
 msgid "All tags"
 msgstr ""
 
+#: templates/core/partials/transcription_status.html:17
 #, python-format
 msgid "Completed at %(date)s"
 msgstr ""
 
+#: templates/core/partials/transcription_status.html:24
+msgid "Assigning speakers..."
+msgstr ""
+
+#: templates/core/partials/transcription_status.html:41
 #, python-format
 msgid "Processing chunk %(current)s/%(total_chunks)s"
 msgstr ""
 
+#: templates/core/partials/transcription_status.html:47
 #, python-format
 msgid "Elapsed: %(elapsed)s"
 msgstr ""
 
+#: templates/core/partials/transcription_status.html:49
 #, python-format
 msgid "~%(minutes)s min remaining"
 msgstr ""
 
+#: templates/core/partials/upload_error.html:11
+#: templates/core/transcription_detail.html:701
 msgid "Error"
 msgstr ""
 
+#: templates/core/partials/upload_error.html:30 templates/core/upload.html:318
+#: templates/core/upload.html:323 templates/core/upload.html:335
 msgid "Upload & Transcribe"
 msgstr ""
 
+#: templates/core/partials/upload_error.html:31 templates/core/upload.html:336
 msgid "Download & Transcribe"
 msgstr ""
 
+#: templates/core/record.html:16
 msgid "Record audio from your microphone with optional live transcription."
 msgstr ""
 
+#: templates/core/record.html:26
 msgid "Recording Mode"
 msgstr ""
 
+#: templates/core/record.html:38
 msgid "Record Only"
 msgstr ""
 
+#: templates/core/record.html:40
 msgid "Simple dictaphone. Audio is saved for later transcription."
 msgstr ""
 
+#: templates/core/record.html:54
 msgid "Live Transcription"
 msgstr ""
 
+#: templates/core/record.html:56
 msgid "See text in real-time while recording. Requires active connection."
 msgstr ""
 
+#: templates/core/record.html:65 templates/core/upload.html:230
 msgid "Transcription Model"
 msgstr ""
 
-msgid "Cloud"
-msgstr ""
-
+#: templates/core/record.html:72 templates/core/transcription_detail.html:209
 msgid "Local"
 msgstr ""
 
+#: templates/core/record.html:77 templates/core/transcription_detail.html:202
+msgid "Cloud"
+msgstr ""
+
+#: templates/core/record.html:110
 msgid "Start Recording"
 msgstr ""
 
+#: templates/core/record.html:165
 msgid "Pause"
 msgstr ""
 
+#: templates/core/record.html:173
 msgid "Resume"
 msgstr ""
 
+#: templates/core/record.html:186
+msgid "Flag"
+msgstr "Flag"
+
+#: templates/core/record.html:193
 msgid "Stop"
 msgstr ""
 
+#: templates/core/record.html:202
 msgid "Live Transcript"
 msgstr ""
 
+#: templates/core/record.html:213
 msgid "Waiting for speech..."
 msgstr ""
 
+#: templates/core/record.html:216
+msgid "First transcription appears after a short pause in speech."
+msgstr ""
+
+#: templates/core/record.html:229
 msgid "Recording Complete"
 msgstr ""
 
+#: templates/core/record.html:231
 msgid "Duration:"
 msgstr ""
 
+#: templates/core/record.html:237
 msgid "Uploading recording..."
 msgstr ""
 
+#: templates/core/record.html:253
 msgid "Save Recording"
 msgstr ""
 
+#: templates/core/record.html:260
 msgid "Download Backup"
 msgstr ""
 
+#: templates/core/record.html:275
 msgid "Recording saved successfully"
 msgstr ""
 
+#: templates/core/record.html:277
 msgid "Your recording has been saved."
 msgstr ""
 
+#: templates/core/record.html:282
+#: templates/emails/transcription_completed.html:44
 msgid "View Transcription"
 msgstr ""
 
+#: templates/core/record.html:286
 msgid "Record Another"
 msgstr ""
 
+#: templates/core/record.html:304
 msgid "Upload failed"
 msgstr ""
 
+#: templates/core/record.html:311
 msgid "Retry Upload"
 msgstr ""
 
+#: templates/core/record.html:324
 msgid "Transcript Preview"
 msgstr ""
 
+#: templates/core/record.html:337
 msgid "Recording"
 msgstr ""
 
+#: templates/core/record.html:338
 msgid "Paused"
 msgstr ""
 
+#: templates/core/record.html:339
 msgid "Connected"
 msgstr ""
 
+#: templates/core/record.html:340
 msgid "Reconnecting..."
 msgstr ""
 
+#: templates/core/record.html:341
 msgid "Disconnected"
 msgstr ""
 
+#: templates/core/record.html:342
 msgid "Microphone access denied. Please allow microphone access and try again."
 msgstr ""
 
+#: templates/core/record.html:343
 msgid "Live transcription unavailable. Recording continues locally."
 msgstr ""
 
+#: templates/core/record.html:344
 msgid "Connection lost. Recording continues locally."
 msgstr ""
 
+#: templates/core/record.html:345
 msgid "No audio recorded."
 msgstr ""
 
+#: templates/core/record.html:346
 msgid "Recording saved successfully!"
 msgstr ""
 
+#: templates/core/record.html:347
 msgid "Upload failed:"
 msgstr ""
 
+#: templates/core/record.html:348
 msgid "Recording in progress. Are you sure you want to leave?"
 msgstr ""
 
+#: templates/core/template_list.html:13
 msgid "Manage your custom templates for AI summarization."
 msgstr ""
 
+#: templates/core/template_list.html:29
 msgid "New Template"
 msgstr ""
 
+#: templates/core/template_list.html:41
 msgid "e.g. Business Meeting"
 msgstr ""
 
+#: templates/core/template_list.html:45 templates/core/template_list.html:100
 msgid "Prompt"
 msgstr ""
 
+#: templates/core/template_list.html:47
 msgid "Instructions for the AI — what should the summary contain?"
 msgstr ""
 
+#: templates/core/template_list.html:80
+#: templates/core/transcription_detail.html:92
 msgid "Edit"
 msgstr ""
 
+#: templates/core/template_list.html:84
+#: templates/core/transcription_confirm_delete.html:19
+#: templates/core/transcription_detail.html:138
+#: templates/core/transcription_detail.html:675
 msgid "Delete"
 msgstr ""
 
+#: templates/core/template_list.html:125
 msgid "No custom templates"
 msgstr ""
 
+#: templates/core/template_list.html:126
 msgid "Create your first template or duplicate a global one below."
 msgstr ""
 
+#: templates/core/template_list.html:138
 msgid ""
 "These templates are available to all users. Duplicate one to customize it."
 msgstr ""
 
+#: templates/core/template_list.html:149
 msgid "Global"
 msgstr ""
 
+#: templates/core/template_list.html:161
 msgid "Duplicate"
 msgstr ""
 
+#: templates/core/template_list.html:170
 msgid "No global templates available."
 msgstr ""
 
+#: templates/core/transcription_confirm_delete.html:4
+#: templates/core/transcription_confirm_delete.html:9
+msgid "Delete Transcription"
+msgstr ""
+
+#: templates/core/transcription_confirm_delete.html:11
+#, python-format
+msgid "Are you sure you want to delete \"%(filename)s\"?"
+msgstr ""
+
+#: templates/core/transcription_confirm_delete.html:12
+msgid ""
+"The file will be permanently deleted from the server and all associated data "
+"(transcription, summaries) will be lost. This action cannot be undone."
+msgstr ""
+
+#: templates/core/transcription_detail.html:101
+#: templates/core/transcription_detail.html:656
+#: templates/core/transcription_detail.html:657
 msgid "Export"
 msgstr ""
 
+#: templates/core/transcription_detail.html:114
+msgid "Highlight flagged"
+msgstr "Highlight flagged"
+
+#: templates/core/transcription_detail.html:120
 msgid "TXT (Plain text)"
 msgstr ""
 
+#: templates/core/transcription_detail.html:124
 msgid "PDF"
 msgstr ""
 
+#: templates/core/transcription_detail.html:128
 msgid "DOCX (Word)"
 msgstr ""
 
+#: templates/core/transcription_detail.html:154
 msgid "Delete media file only"
 msgstr ""
 
+#: templates/core/transcription_detail.html:155
 msgid "Transcription will be preserved"
 msgstr ""
 
+#: templates/core/transcription_detail.html:161
 msgid "Delete transcription"
 msgstr ""
 
+#: templates/core/transcription_detail.html:163
 msgid "Also deletes media file"
 msgstr ""
 
+#: templates/core/transcription_detail.html:163
 msgid "Permanent"
 msgstr ""
 
+#: templates/core/transcription_detail.html:220
 msgid "Processing Time"
 msgstr ""
 
+#: templates/core/transcription_detail.html:249
 msgid "Add tag"
 msgstr ""
 
+#: templates/core/transcription_detail.html:261
 msgid "Tag name..."
 msgstr ""
 
+#: templates/core/transcription_detail.html:329
 msgid "Processing Warning"
 msgstr ""
 
+#: templates/core/transcription_detail.html:352
 #, python-format
 msgid "Partial Transcription (%(count)s chunks failed)"
 msgstr ""
 
+#: templates/core/transcription_detail.html:359
 #, python-format
 msgid "Missing: %(start)ss - %(end)ss"
 msgstr ""
 
+#: templates/core/transcription_detail.html:366
 msgid "Retry"
 msgstr ""
 
+#: templates/core/transcription_detail.html:390
 #, python-format
 msgid "Other transcriptions from this file (%(count)s)"
 msgstr ""
 
+#: templates/core/transcription_detail.html:439
 msgid "Loading waveform..."
 msgstr ""
 
+#: templates/core/transcription_detail.html:476
 msgid "Media file was deleted"
 msgstr ""
 
+#: templates/core/transcription_detail.html:486
 msgid "Uploaded:"
 msgstr ""
 
+#: templates/core/transcription_detail.html:504
 msgid "Segments"
 msgstr ""
 
+#: templates/core/transcription_detail.html:515
 msgid "Full Text"
 msgstr ""
 
+#: templates/core/transcription_detail.html:548
 msgid "Click on a segment to jump to that time"
 msgstr ""
 
+#: templates/core/transcription_detail.html:553
+msgid "Show all"
+msgstr "Show all"
+
+#: templates/core/transcription_detail.html:553
+msgid "Flagged only"
+msgstr "Flagged only"
+
+#: templates/core/transcription_detail.html:565
 msgid "Search segments..."
 msgstr ""
 
+#: templates/core/transcription_detail.html:585
+#: templates/core/transcription_detail.html:652
 msgid "Copy to clipboard"
 msgstr ""
 
+#: templates/core/transcription_detail.html:604
 msgid "Generating summary..."
 msgstr ""
 
+#: templates/core/transcription_detail.html:611
 msgid "CPU model"
 msgstr ""
 
+#: templates/core/transcription_detail.html:611
 msgid "long texts take several minutes"
 msgstr ""
 
+#: templates/core/transcription_detail.html:646
 #, python-format
 msgid "%(count)s tokens"
 msgstr ""
 
+#: templates/core/transcription_detail.html:652
 msgid "Copy"
 msgstr ""
 
+#: templates/core/transcription_detail.html:691
 msgid "No summary yet"
 msgstr ""
 
+#: templates/core/transcription_detail.html:692
 msgid "Select a template above and generate an AI summary."
 msgstr ""
 
+#: templates/core/transcription_detail.html:711
 msgid "Transcription cancelled"
 msgstr ""
 
+#: templates/core/transcription_detail.html:712
 msgid "This transcription was cancelled by the user."
 msgstr ""
 
+#: templates/core/transcription_detail.html:713
 msgid ""
 "You can delete this file or upload it again to start a new transcription."
 msgstr ""
 
+#: templates/core/transcription_detail.html:735
 msgid "Transcription in progress"
 msgstr ""
 
+#: templates/core/transcription_detail.html:736
 #, python-format
 msgid ""
 "The transcription is being generated using the <strong>%(model)s</strong> "
 "model."
 msgstr ""
 
+#: templates/core/transcription_detail.html:739
 #, python-format
 msgid "Estimated time: +- %(time)s"
 msgstr ""
 
+#: templates/core/transcription_detail.html:741
 #, python-format
 msgid "(Ready around %(ready_time)s)"
 msgstr ""
 
+#: templates/core/transcription_detail.html:744
 msgid "Calculating estimated time..."
 msgstr ""
 
+#: templates/core/transcription_detail.html:747
 msgid ""
 "The page will automatically refresh to show the results once it's finished."
 msgstr ""
 
+#: templates/core/transcription_detail.html:754
 msgid "Title updated"
 msgstr ""
 
+#: templates/core/transcription_detail.html:755
 msgid "Are you sure you want to cancel this transcription?"
 msgstr ""
 
+#: templates/core/transcription_detail.html:756
 msgid ""
 "Warning: There are other transcriptions from this file. Deleting the media "
 "file will affect playback for all of them."
 msgstr ""
 
+#: templates/core/transcription_detail.html:757
 msgid "Continue?"
 msgstr ""
 
+#: templates/core/transcription_detail.html:758
 msgid "Delete the media file? The transcription will be preserved."
 msgstr ""
 
+#: templates/core/transcription_detail.html:759
 msgid "Copied to clipboard!"
 msgstr ""
 
+#: templates/core/transcription_detail.html:760
 msgid "Failed to rename speaker. Please try again."
 msgstr ""
 
+#: templates/core/transcription_detail.html:761
 msgid "Rename Speaker (All Segments)"
 msgstr ""
 
+#: templates/core/transcription_detail.html:762
 msgid "Edit Speaker"
 msgstr ""
 
+#: templates/core/transcription_detail.html:763
 msgid "Assign Speaker"
 msgstr ""
 
+#: templates/core/transcription_detail.html:764
 msgid "Speaker name"
 msgstr ""
 
+#: templates/core/transcription_detail.html:765
 msgid "e.g., Michael, Host, Guest 1"
 msgstr ""
 
+#: templates/core/transcription_detail.html:766
 msgid "Just this segment"
 msgstr ""
 
+#: templates/core/transcription_detail.html:767
 msgid "All segments of"
 msgstr ""
 
+#: templates/core/transcription_detail.html:768
 msgid "Apply to"
 msgstr ""
 
+#: templates/core/transcription_detail.html:771
 msgid "Remove speaker label from this segment?"
 msgstr ""
 
+#: templates/core/transcription_detail.html:772
 msgid "Summary copied to clipboard!"
 msgstr ""
 
+#: templates/core/transcription_detail.html:773
 msgid "Delete this summary? This cannot be undone."
 msgstr ""
 
+#: templates/core/transcription_detail.html:774
 msgid "Generating..."
 msgstr ""
 
+#: templates/core/transcription_detail.html:776
 msgid "Failed to generate summary. Network error — please try again."
 msgstr ""
 
+#: templates/core/transcription_detail.html:777
 msgid "Summary generation timed out. Check back later."
 msgstr ""
 
+#: templates/core/transcription_detail.html:778
 msgid "Done!"
 msgstr ""
 
+#: templates/core/transcription_detail.html:779
 msgid "Summary generation failed:"
 msgstr ""
 
+#: templates/core/transcription_list.html:10
 msgid "All Transcriptions"
 msgstr ""
 
+#: templates/core/transcription_list.html:27
 #, python-format
 msgid "%(counter)s transcription"
 msgid_plural "%(counter)s transcriptions"
 msgstr[0] ""
 msgstr[1] ""
 
+#: templates/core/transcription_list.html:45
 msgid "Has summary"
 msgstr ""
 
+#: templates/core/transcription_list.html:71
+#: templates/emails/transcription_completed.html:25
+#: templates/emails/transcription_completed.txt:9
 msgid "Model:"
 msgstr ""
 
+#: templates/core/transcription_list.html:75
 msgid "Language:"
 msgstr ""
 
+#: templates/core/transcription_list.html:140
 msgid "No matching transcriptions"
 msgstr ""
 
+#: templates/core/transcription_list.html:149
 msgid "No transcriptions"
 msgstr ""
 
+#: templates/core/upload.html:13
 msgid "Upload a file or provide a URL to an audio/video for transcription."
 msgstr ""
 
+#: templates/core/upload.html:27
 msgid "Transcription unavailable"
 msgstr ""
 
+#: templates/core/upload.html:43
 msgid "Offline mode"
 msgstr ""
 
+#: templates/core/upload.html:45
 msgid "Available models:"
 msgstr ""
 
+#: templates/core/upload.html:86
 msgid "Audio/Video File"
 msgstr ""
 
+#: templates/core/upload.html:92
 msgid "Supported formats: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI"
 msgstr ""
 
+#: templates/core/upload.html:105
 msgid ""
 "Enter a direct link to an audio/video file. SharePoint/OneDrive links are "
 "supported."
 msgstr ""
 
+#: templates/core/upload.html:114
 msgid "Connected to Microsoft"
 msgstr ""
 
+#: templates/core/upload.html:115
 msgid "disconnect"
 msgstr ""
 
+#: templates/core/upload.html:130
 msgid "SharePoint authentication required"
 msgstr ""
 
+#: templates/core/upload.html:132
 msgid ""
 "This SharePoint link requires you to sign in with your Microsoft account."
 msgstr ""
 
+#: templates/core/upload.html:144
 msgid "Sign in with Microsoft"
 msgstr ""
 
+#: templates/core/upload.html:149
 msgid ""
 "Microsoft integration is not configured. Please download the file manually."
 msgstr ""
 
+#: templates/core/upload.html:160 templates/core/upload.html:339
 msgid "Uploading file..."
 msgstr ""
 
+#: templates/core/upload.html:183
 msgid "Processing Strategy"
 msgstr ""
 
+#: templates/core/upload.html:195
 msgid "Secure Local"
 msgstr ""
 
+#: templates/core/upload.html:197
 #, python-format
 msgid ""
 "Processing happens on this server. Data never leaves your infrastructure. "
 "100%% Private."
 msgstr ""
 
+#: templates/core/upload.html:215
 msgid "Cloud Fast"
 msgstr ""
 
+#: templates/core/upload.html:217
 msgid ""
 "Fastest processing via OpenAI/Google APIs. Data is handled according to each "
 "provider's privacy policy."
 msgstr ""
 
+#: templates/core/upload.html:238
 msgid "Select a local Whisper model."
 msgstr ""
 
+#: templates/core/upload.html:248 templates/core/user_settings.html:120
 msgid "Delete file after transcription"
 msgstr ""
 
+#: templates/core/upload.html:251
 msgid ""
 "The uploaded file will be permanently deleted once transcription is complete."
 msgstr ""
 
+#: templates/core/upload.html:266
 msgid ""
 "Receive an email notification when this transcription completes or fails."
 msgstr ""
 
+#: templates/core/upload.html:293
 msgid "Add tag..."
 msgstr ""
 
+#: templates/core/upload.html:307
 msgid "Press Enter or comma to add a tag."
 msgstr ""
 
+#: templates/core/upload.html:333
 msgid "Select a local Whisper model based on your speed/accuracy needs."
 msgstr ""
 
+#: templates/core/upload.html:334
 msgid "Select a cloud provider. Requires configured API keys."
 msgstr ""
 
+#: templates/core/upload.html:340
 msgid "Downloading file..."
 msgstr ""
 
+#: templates/core/upload.html:341
 msgid "Processing on server..."
 msgstr ""
 
+#: templates/core/upload.html:342
 msgid "Upload failed. Please check file size and your connection."
 msgstr ""
 
+#: templates/core/upload.html:343
 msgid "Download failed. Please check the URL."
 msgstr ""
 
+#: templates/core/user_settings.html:13
 msgid "Configure your default preferences for transcriptions."
 msgstr ""
 
+#: templates/core/user_settings.html:25
+msgid "Account"
+msgstr ""
+
+#: templates/core/user_settings.html:33
+msgid "Email"
+msgstr ""
+
+#: templates/core/user_settings.html:37
+msgid "First name"
+msgstr ""
+
+#: templates/core/user_settings.html:41
+msgid "Last name"
+msgstr ""
+
+#: templates/core/user_settings.html:47
+#, python-format
+msgid "Managed by %(provider)s"
+msgstr ""
+
+#: templates/core/user_settings.html:59
 msgid "Interface Language"
 msgstr ""
 
+#: templates/core/user_settings.html:63
 msgid "Leave empty for automatic browser detection."
 msgstr ""
 
+#: templates/core/user_settings.html:71
 msgid "Transcription Defaults"
 msgstr ""
 
+#: templates/core/user_settings.html:73
 msgid "These values will be pre-selected when you upload new files."
 msgstr ""
 
+#: templates/core/user_settings.html:80
 msgid "Default Model"
 msgstr ""
 
+#: templates/core/user_settings.html:86
 #, python-format
 msgid "Current site default: %(model)s"
 msgstr ""
 
+#: templates/core/user_settings.html:94
 msgid "Default Strategy"
 msgstr ""
 
+#: templates/core/user_settings.html:100
 #, python-format
 msgid "Current site default: %(strategy)s"
 msgstr ""
 
+#: templates/core/user_settings.html:106
 msgid "Secure Mode Active:"
 msgstr ""
 
+#: templates/core/user_settings.html:106
 msgid "Cloud processing is disabled by administrator."
 msgstr ""
 
+#: templates/core/user_settings.html:123
 msgid ""
 "Automatically delete the uploaded media file once transcription is complete."
 msgstr ""
 
+#: templates/core/user_settings.html:133
 msgid "Data Retention"
 msgstr ""
 
+#: templates/core/user_settings.html:135
 msgid ""
 "Automatically delete old files and transcriptions. Leave empty to use site "
 "defaults or never delete."
 msgstr ""
 
+#: templates/core/user_settings.html:141
 msgid "Keep files for (days)"
 msgstr ""
 
+#: templates/core/user_settings.html:148 templates/core/user_settings.html:150
+#: templates/core/user_settings.html:166 templates/core/user_settings.html:168
 #, python-format
 msgid "Max allowed: %(days)s days"
 msgstr ""
 
+#: templates/core/user_settings.html:152 templates/core/user_settings.html:170
 msgid "No limit set"
 msgstr ""
 
+#: templates/core/user_settings.html:159
 msgid "Keep transcriptions for (days)"
 msgstr ""
 
+#: templates/core/user_settings.html:180
 msgid "Notifications"
 msgstr ""
 
+#: templates/core/user_settings.html:191
 msgid "Email notifications"
 msgstr ""
 
+#: templates/core/user_settings.html:194
 msgid ""
 "Sets the default for the \"Email me when done\" checkbox on upload. You can "
 "still override it per transcription."
 msgstr ""
 
+#: templates/core/user_settings.html:204
 msgid "Security"
 msgstr ""
 
+#: templates/core/user_settings.html:216
 msgid "Secure Mode"
 msgstr ""
 
+#: templates/core/user_settings.html:220
 msgid ""
 "Enabled globally by administrator. Cloud processing is disabled for all "
 "users."
 msgstr ""
 
+#: templates/core/user_settings.html:222
 msgid "Enforced by administrator. Cloud processing is disabled."
 msgstr ""
 
+#: templates/core/user_settings.html:224
 msgid ""
 "When enabled, cloud processing options are hidden. All data stays on this "
 "server."
 msgstr ""
 
+#: templates/core/user_settings.html:234
 msgid "Your Current Effective Settings"
 msgstr ""
 
+#: templates/core/user_settings.html:241
 msgid "Auto (browser)"
 msgstr ""
 
+#: templates/core/user_settings.html:248
 msgid "File retention"
 msgstr ""
 
+#: templates/core/user_settings.html:249 templates/core/user_settings.html:251
 #, python-format
 msgid "%(days)s days"
 msgstr ""
 
+#: templates/core/user_settings.html:249 templates/core/user_settings.html:251
 msgid "Never"
 msgstr ""
 
+#: templates/core/user_settings.html:250
 msgid "Transcription retention"
 msgstr ""
 
+#: templates/core/user_settings.html:252
 msgid "Secure mode"
 msgstr ""
 
+#: templates/core/user_settings.html:253
 msgid "Enabled"
 msgstr ""
 
+#: templates/core/user_settings.html:253
 msgid "Disabled"
 msgstr ""
 
+#: templates/core/user_settings.html:264
 msgid "Save Settings"
 msgstr ""
 
+#: templates/emails/base.html:29 templates/emails/password_reset.txt:15
+#: templates/emails/transcription_completed.txt:15
+#: templates/emails/transcription_failed.txt:16 templates/emails/welcome.txt:15
 msgid "You received this email because you have an account on"
 msgstr ""
 
+#: templates/emails/base.html:32 templates/emails/password_reset.txt:16
+#: templates/emails/transcription_completed.txt:16
+#: templates/emails/transcription_failed.txt:17 templates/emails/welcome.txt:16
 msgid "Manage notification settings"
 msgstr ""
 
+#: templates/emails/password_reset.html:5 templates/emails/password_reset.txt:1
 msgid "Password Reset"
 msgstr ""
 
+#: templates/emails/password_reset.html:8
+#: templates/emails/transcription_completed.html:8
+#: templates/emails/transcription_failed.html:8 templates/emails/welcome.html:8
 #, python-format
 msgid "Hello <strong>%(username)s</strong>,"
 msgstr ""
 
+#: templates/emails/password_reset.html:12
 msgid ""
 "Your administrator has requested a password reset for your account. Click "
 "the button below to set a new password:"
 msgstr ""
 
+#: templates/emails/password_reset.html:19
 msgid "Reset Password"
 msgstr ""
 
+#: templates/emails/password_reset.html:26
+#: templates/emails/password_reset.txt:10 templates/emails/welcome.html:45
+#: templates/emails/welcome.txt:12
 #, python-format
 msgid ""
 "This link will expire in %(days)s day. If it expires, contact your "
@@ -1614,120 +2294,118 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: templates/emails/password_reset.html:30
+#: templates/emails/password_reset.txt:12
 msgid ""
 "If you did not expect this email, you can safely ignore it. Your password "
 "will remain unchanged."
 msgstr ""
 
+#: templates/emails/password_reset.txt:4
+#: templates/emails/transcription_completed.txt:4
+#: templates/emails/transcription_failed.txt:4 templates/emails/welcome.txt:4
 #, python-format
 msgid "Hello %(username)s,"
 msgstr ""
 
+#: templates/emails/password_reset.txt:6
 msgid ""
 "Your administrator has requested a password reset for your account. Click "
 "the link below to set a new password:"
 msgstr ""
 
+#: templates/emails/transcription_completed.html:5
+#: templates/emails/transcription_completed.txt:1
 msgid "Transcription Complete"
 msgstr ""
 
+#: templates/emails/transcription_completed.html:12
+#: templates/emails/transcription_completed.txt:6
 msgid "Your transcription has been completed successfully."
 msgstr ""
 
+#: templates/emails/transcription_completed.html:31
+#: templates/emails/transcription_completed.txt:10
 msgid "Processing time:"
 msgstr ""
 
+#: templates/emails/transcription_completed.txt:12
 msgid "View transcription:"
 msgstr ""
 
+#: templates/emails/transcription_failed.html:5
+#: templates/emails/transcription_failed.txt:1
 msgid "Transcription Failed"
 msgstr ""
 
+#: templates/emails/transcription_failed.html:12
+#: templates/emails/transcription_failed.txt:6
 msgid "Unfortunately, your transcription could not be completed."
 msgstr ""
 
+#: templates/emails/transcription_failed.html:25
+#: templates/emails/transcription_failed.txt:9
 msgid "Error:"
 msgstr ""
 
+#: templates/emails/transcription_failed.html:38
 msgid "View Details"
 msgstr ""
 
+#: templates/emails/transcription_failed.html:45
+#: templates/emails/transcription_failed.txt:13
 msgid ""
 "You can try again from the transcription detail page or contact your "
 "administrator if the issue persists."
 msgstr ""
 
+#: templates/emails/transcription_failed.txt:11
 msgid "View details:"
 msgstr ""
 
+#: templates/emails/welcome.html:12 templates/emails/welcome.txt:6
 msgid ""
 "Your account has been created. Inkscriptio is an audio and video "
 "transcription tool that converts speech to text using advanced AI models."
 msgstr ""
 
+#: templates/emails/welcome.html:17 templates/emails/welcome.txt:8
 msgid "You can sign in using your organization's SSO credentials:"
 msgstr ""
 
+#: templates/emails/welcome.html:24
 msgid "Sign In"
 msgstr ""
 
+#: templates/emails/welcome.html:31 templates/emails/welcome.txt:9
 msgid "To get started, please set your password:"
 msgstr ""
 
+#: templates/emails/welcome.html:38
 msgid "Set Your Password"
 msgstr ""
 
+#: templates/registration/password_reset_confirm.html:4
+#: templates/registration/password_reset_confirm.html:59
 msgid "Set Password"
 msgstr ""
 
+#: templates/registration/password_reset_confirm.html:11
 msgid "Set your password"
 msgstr ""
 
+#: templates/registration/password_reset_confirm.html:38
 msgid "New password"
 msgstr ""
 
+#: templates/registration/password_reset_confirm.html:48
 msgid "Confirm password"
 msgstr ""
 
+#: templates/registration/password_reset_confirm.html:67
 msgid "This password reset link is invalid or has expired."
 msgstr ""
 
+#: templates/registration/password_reset_confirm.html:72
 msgid "Go to login page"
-msgstr ""
-
-#: templates/core/user_settings.html
-msgid "Account"
-msgstr ""
-
-#: templates/core/user_settings.html
-msgid "Email"
-msgstr ""
-
-#: templates/core/user_settings.html
-msgid "First name"
-msgstr ""
-
-#: templates/core/user_settings.html
-msgid "Last name"
-msgstr ""
-
-#: templates/core/user_settings.html
-msgid "Managed by %(provider)s"
-msgstr ""
-
-#: templates/core/partials/transcription_status.html
-msgid "Assigning speakers..."
-msgstr ""
-
-#: templates/core/transcription_confirm_delete.html
-msgid "Delete Transcription"
-msgstr ""
-
-#: templates/core/transcription_confirm_delete.html
-#, python-format
-msgid "Are you sure you want to delete \"%(filename)s\"?"
-msgstr ""
-
-#: templates/core/transcription_confirm_delete.html
-msgid "The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone."
 msgstr ""

@@ -1,0 +1,51 @@
+{% load i18n %}
+{% load transcription_tags %}
+
+<div id="segment-row-{{ index }}"
+     class="segment py-3 px-2 rounded transition-colors duration-150
+            {% if segment.flagged %}bg-amber-50 border-l-2 border-amber-400{% else %}hover:bg-ink-50{% endif %}"
+     data-start="{{ segment.start }}"
+     data-end="{{ segment.end }}"
+     data-index="{{ index }}">
+    <div class="flex items-start gap-3">
+        <div class="flex flex-col gap-1 min-w-[70px]">
+            <span class="segment-time cursor-pointer inline-flex items-center justify-center px-2 py-1 text-xs font-mono text-ink-700 bg-ink-100 rounded hover:bg-ink-200"
+                  role="button"
+                  tabindex="0"
+                  title="{% trans "Click to play from this time" %}">
+                {{ segment.start|format_time }}
+            </span>
+            {% if segment.speaker %}
+            <button type="button"
+                    class="segment-speaker-btn inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-colors
+                           {% if 'SPEAKER_' in segment.speaker %}text-stone-600 bg-stone-200 hover:bg-stone-300{% else %}text-ink-600 bg-ink-100 hover:bg-ink-200{% endif %}"
+                    data-speaker="{{ segment.speaker }}"
+                    data-index="{{ index }}"
+                    title="{% trans "Click to edit speaker" %}">
+                {{ segment.speaker }}
+            </button>
+            {% else %}
+            <button type="button"
+                    class="segment-speaker-btn inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-medium rounded cursor-pointer transition-colors text-stone-400 bg-stone-100 hover:bg-stone-200 border border-dashed border-stone-300"
+                    data-speaker=""
+                    data-index="{{ index }}"
+                    title="{% trans "Click to assign speaker" %}">
+                {% trans "+ Speaker" %}
+            </button>
+            {% endif %}
+        </div>
+        <p class="segment-text text-stone-700 flex-1 cursor-pointer" title="{% trans "Click to play" %}">{{ segment.text }}</p>
+        <!-- Flag button -->
+        <button type="button"
+                class="flex-shrink-0 ml-1 p-1 rounded transition-colors {% if segment.flagged %}text-red-500 hover:text-red-700{% else %}text-stone-300 hover:text-stone-500{% endif %}"
+                hx-post="{% url 'core:transcription_toggle_flag' pk=transcription.id %}"
+                hx-vals='{"segment_index": "{{ index }}"}'
+                hx-target="#segment-row-{{ index }}"
+                hx-swap="outerHTML"
+                title="{% if segment.flagged %}{% trans "Remove flag" %}{% else %}{% trans "Flag this segment" %}{% endif %}">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5" />
+            </svg>
+        </button>
+    </div>
+</div>

@@ -335,7 +335,7 @@ def generate_summary_txt(summary: 'AIToolResult', transcription: 'Transcription'
 # PDF Generation
 # =============================================================================
 
-def generate_transcription_pdf(transcription: 'Transcription') -> BytesIO:
+def generate_transcription_pdf(transcription: 'Transcription', highlight_flags: bool = False) -> BytesIO:
     """
     Generate transcription document in PDF format.
 
@@ -450,6 +450,7 @@ def generate_transcription_pdf(transcription: 'Transcription') -> BytesIO:
     # Segments
     segments = transcription.segments or []
     for segment in segments:
+        is_flagged = highlight_flags and segment.get('flagged', False)
         timestamp = format_timestamp(segment.get('start', 0))
         speaker = segment.get('speaker')
         text = segment.get('text', '').strip()
@@ -458,12 +459,20 @@ def generate_transcription_pdf(transcription: 'Transcription') -> BytesIO:
         if y_position < margin_bottom + 3 * line_height:
             new_page()
 
+        # Yellow background for flagged segments
+        if is_flagged:
+            segment_height = line_height + (line_height * max(1, len(text) // 80 + 1)) + 10
+            c.setFillColorRGB(1.0, 1.0, 0.7)
+            c.rect(margin_left - 4, y_position - segment_height + line_height,
+                   text_width + 8, segment_height, fill=1, stroke=0)
+            c.setFillColorRGB(0, 0, 0)
+
         # Timestamp and speaker
         c.setFont(font_title, font_size_normal)
         if speaker:
-            header = f"{timestamp} {speaker}:"
+            header = f"{'[F] ' if is_flagged else ''}{timestamp} {speaker}:"
         else:
-            header = timestamp
+            header = f"{'[F] ' if is_flagged else ''}{timestamp}"
         c.drawString(margin_left, y_position, header)
         y_position -= line_height
 
@@ -627,7 +636,7 @@ def generate_summary_pdf(summary: 'AIToolResult', transcription: 'Transcription'
 # DOCX Generation
 # =============================================================================
 
-def generate_transcription_docx(transcription: 'Transcription') -> BytesIO:
+def generate_transcription_docx(transcription: 'Transcription', highlight_flags: bool = False) -> BytesIO:
     """
     Generate transcription document in DOCX format.
 
@@ -670,21 +679,39 @@ def generate_transcription_docx(transcription: 'Transcription') -> BytesIO:
     # Segments
     segments = transcription.segments or []
     for segment in segments:
+        from docx.oxml.ns import qn
+        from docx.oxml import OxmlElement
+        is_flagged = highlight_flags and segment.get('flagged', False)
         timestamp = format_timestamp(segment.get('start', 0))
         speaker = segment.get('speaker')
         text = segment.get('text', '').strip()
 
         # Timestamp and speaker header
         p = doc.add_paragraph()
+        if is_flagged:
+            pPr = p._p.get_or_add_pPr()
+            shd = OxmlElement('w:shd')
+            shd.set(qn('w:val'), 'clear')
+            shd.set(qn('w:color'), 'auto')
+            shd.set(qn('w:fill'), 'FFFF99')
+            pPr.append(shd)
+        prefix = '[F] ' if is_flagged else ''
         if speaker:
-            run = p.add_run(f"{timestamp} {speaker}:")
+            run = p.add_run(f"{prefix}{timestamp} {speaker}:")
         else:
-            run = p.add_run(timestamp)
+            run = p.add_run(f"{prefix}{timestamp}")
         run.bold = True
 
         # Segment text
         if text:
-            doc.add_paragraph(text)
+            tp = doc.add_paragraph(text)
+            if is_flagged:
+                pPr = tp._p.get_or_add_pPr()
+                shd = OxmlElement('w:shd')
+                shd.set(qn('w:val'), 'clear')
+                shd.set(qn('w:color'), 'auto')
+                shd.set(qn('w:fill'), 'FFFF99')
+                pPr.append(shd)
 
         # Small spacing handled by default paragraph spacing
 

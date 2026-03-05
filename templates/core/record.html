@@ -174,6 +174,17 @@
                             </span>
                         </template>
                     </button>
+                    <!-- Flag button (live mode only) -->
+                    <button x-show="mode === 'live'"
+                            x-cloak
+                            @click="flagCurrentMoment()"
+                            type="button"
+                            class="inline-flex items-center rounded-md bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-100">
+                        <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v1.5M3 21v-6m0 0 2.77-.693a9 9 0 0 1 6.208.682l.108.054a9 9 0 0 0 6.086.71l3.114-.732a48.524 48.524 0 0 1-.005-10.499l-3.11.732a9 9 0 0 1-6.085-.711l-.108-.054a9 9 0 0 0-6.208-.682L3 4.5M3 15V4.5" />
+                        </svg>
+                        {% trans "Flag" %}
+                    </button>
                     <button @click="stopRecording()"
                             class="inline-flex items-center rounded-md bg-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-500 transition-colors">
                         <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
@@ -191,13 +202,18 @@
                 <h3 class="text-sm font-medium text-stone-700 mb-3">{% trans "Live Transcript" %}</h3>
                 <div class="max-h-96 overflow-y-auto space-y-2 text-sm text-stone-800" x-ref="transcriptArea">
                     <template x-for="(seg, i) in segments" :key="i">
-                        <p class="py-1 border-b border-stone-100 last:border-0" x-text="seg.text"></p>
+                        <p class="py-1 border-b border-stone-100 last:border-0"
+                           :class="seg.flagged ? 'bg-amber-50 border-l-2 border-amber-400 pl-2' : ''"
+                           x-text="seg.text"></p>
                     </template>
                     <!-- Partial (interim) text -->
                     <p x-show="partialText" class="py-1 text-stone-400 italic" x-text="partialText" x-cloak></p>
                     <!-- Empty state -->
                     <p x-show="segments.length === 0 && !partialText" class="text-stone-400 italic">
                         {% trans "Waiting for speech..." %}
+                    </p>
+                    <p x-show="segments.length === 0 && !partialText && (state === 'recording' || state === 'paused')" x-cloak class="text-xs text-stone-400 mt-1">
+                        {% trans "First transcription appears after a short pause in speech." %}
                     </p>
                 </div>
             </div>
@@ -370,6 +386,7 @@ function liveRecorder() {
         // Transcript
         segments: [],
         partialText: '',
+        pendingFlagTimestamps: [],
 
         // Upload
         uploadProgress: 0,
@@ -443,6 +460,7 @@ function liveRecorder() {
             this.audioChunks = [];
             this.segments = [];
             this.partialText = '';
+            this.pendingFlagTimestamps = [];
             this.uploadError = null;
 
             this.mediaRecorder.ondataavailable = function(e) {
@@ -476,6 +494,14 @@ function liveRecorder() {
                     this.elapsedSeconds = Math.floor((Date.now() - this.timerStartedAt - this.pausedDuration) / 1000);
                 }
             }.bind(this), 250);
+        },
+
+        flagCurrentMoment() {
+            if (this.segments.length > 0) {
+                this.segments[this.segments.length - 1].flagged = true;
+            } else {
+                this.pendingFlagTimestamps.push(this.elapsedSeconds);
+            }
         },
 
         pauseRecording() {
@@ -656,6 +682,7 @@ function liveRecorder() {
             formData.append('language', this.language);
             formData.append('mode', this.mode);
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+            formData.append('pending_flag_timestamps', JSON.stringify(this.pendingFlagTimestamps));
 
             var self = this;
             try {
@@ -742,6 +769,7 @@ function liveRecorder() {
             this.state = 'idle';
             this.mode = 'live';
             this.audioChunks = [];
+            this.pendingFlagTimestamps = [];
             this.segments = [];
             this.partialText = '';
             this.elapsedSeconds = 0;

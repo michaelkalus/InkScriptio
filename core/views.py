@@ -318,7 +318,7 @@ def upload(request):
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
                 response = HttpResponse()
-                response['HX-Redirect'] = f"/transcriptions/{transcription.id}/"
+                response['HX-Redirect'] = reverse('core:transcription_detail', kwargs={'pk': transcription.id})
                 return response
 
             return redirect('core:transcription_detail', pk=transcription.id)
@@ -420,6 +420,22 @@ def transcription_detail(request, pk):
         None
     )
 
+    # Flagged filter
+    flagged_only = request.GET.get('flagged') == '1'
+    all_segments = list(enumerate(transcription.segments or []))
+    if flagged_only:
+        display_segments = [(i, s) for i, s in all_segments if s.get('flagged')]
+    else:
+        display_segments = all_segments
+    has_flagged = any(s.get('flagged') for s in (transcription.segments or []))
+
+    # Flagged segments data for waveform markers (Task 4)
+    flagged_segments_data = [
+        {'start': s.get('start', 0.0), 'text': s.get('text', '')[:60]}
+        for s in (transcription.segments or [])
+        if s.get('flagged')
+    ]
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'tags': transcription.tags.all(),
@@ -427,6 +443,10 @@ def transcription_detail(request, pk):
         'user_templates': user_templates,
         'summaries': summaries,
         'processing_summary': processing_summary,
+        'flagged_only': flagged_only,
+        'display_segments': display_segments,
+        'has_flagged': has_flagged,
+        'flagged_segments_data': flagged_segments_data,
     })
 
 
@@ -646,6 +666,35 @@ def transcription_save(request, pk):
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
 
     return HttpResponse(_('No changes made.'), status=400)
+
+
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+@login_required
+@require_POST
+def transcription_toggle_flag(request, pk):
+    """Toggle flagged state on a single segment (HTMX endpoint)."""
+    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+
+    if transcription.status != 'completed':
+        return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
+
+    try:
+        idx = int(request.POST.get('segment_index', ''))
+    except (ValueError, TypeError):
+        return HttpResponse(_('Invalid segment index.'), status=400)
+
+    if not (0 <= idx < len(transcription.segments or [])):
+        return HttpResponse(_('Invalid segment index.'), status=400)
+
+    segment = transcription.segments[idx]
+    segment['flagged'] = not segment.get('flagged', False)
+    transcription.save(update_fields=['segments'])
+
+    return render(request, 'core/partials/segment_row.html', {
+        'segment': segment,
+        'index': idx,
+        'transcription': transcription,
+    })
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -1506,6 +1555,7 @@ def export_transcription(request, pk, format):
 
     # Generate filename
     base_name = sanitize_filename(transcription.display_filename)
+    highlight_flags = request.GET.get('highlight_flags') == '1'
 
     # Generate content based on format
     if format == 'txt':
@@ -1513,11 +1563,11 @@ def export_transcription(request, pk, format):
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
     elif format == 'pdf':
-        content = generate_transcription_pdf(transcription)
+        content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
     else:  # docx
-        content = generate_transcription_docx(transcription)
+        content = generate_transcription_docx(transcription, highlight_flags=highlight_flags)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -1710,6 +1760,28 @@ def record_upload(request):
 
     # Build transcription fields
     streaming_segments = session.streaming_segments or []
+
+    # Parse pending flag timestamps from frontend and assign to nearest segments
+    pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
+    try:
+        pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
+        if not isinstance(pending_flag_timestamps, list):
+            pending_flag_timestamps = []
+    except (ValueError, TypeError):
+        pending_flag_timestamps = []
+
+    if pending_flag_timestamps and streaming_segments:
+        for ts in pending_flag_timestamps:
+            try:
+                ts_float = float(ts)
+            except (ValueError, TypeError):
+                continue
+            nearest_idx = min(
+                range(len(streaming_segments)),
+                key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+            )
+            streaming_segments[nearest_idx]['flagged'] = True
+
     initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
 
     has_live_segments = bool(streaming_segments)

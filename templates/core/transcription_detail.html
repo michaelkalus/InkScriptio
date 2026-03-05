@@ -92,7 +92,7 @@
             {% trans "Edit" %}
         </a>
         <!-- Export Dropdown -->
-        <div class="relative" x-data="{ open: false }">
+        <div class="relative" x-data="{ open: false, highlightFlags: true }">
             <button @click="open = !open"
                     class="inline-flex items-center rounded-md bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 hover:bg-green-100">
                 <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -106,17 +106,24 @@
             <div x-show="open" x-cloak
                  @click.away="open = false"
                  x-transition
-                 class="absolute right-0 mt-2 w-40 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
+                 class="absolute right-0 mt-2 w-48 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
                 <div class="py-1">
+                    {% if has_flagged %}
+                    <label class="flex items-center gap-2 px-4 py-2 text-xs text-stone-600 cursor-pointer hover:bg-stone-50" @click.stop>
+                        <input type="checkbox" x-model="highlightFlags" class="rounded">
+                        {% trans "Highlight flagged" %}
+                    </label>
+                    <div class="border-t border-stone-100 my-1"></div>
+                    {% endif %}
                     <a href="{% url 'core:export_transcription' pk=transcription.id format='txt' %}"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "TXT (Plain text)" %}
                     </a>
-                    <a href="{% url 'core:export_transcription' pk=transcription.id format='pdf' %}"
+                    <a :href="'{% url 'core:export_transcription' pk=transcription.id format='pdf' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "PDF" %}
                     </a>
-                    <a href="{% url 'core:export_transcription' pk=transcription.id format='docx' %}"
+                    <a :href="'{% url 'core:export_transcription' pk=transcription.id format='docx' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')"
                        class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "DOCX (Word)" %}
                     </a>
@@ -432,7 +439,10 @@ function tagInput() {
                 <span class="text-sm text-stone-500">{% trans "Loading waveform..." %}</span>
             </div>
             <!-- Waveform -->
-            <div id="waveform" class="rounded-lg overflow-hidden"></div>
+            <div class="relative">
+                <div id="waveform" class="rounded-lg overflow-hidden"></div>
+                <div id="waveform-markers" class="absolute inset-0 pointer-events-none"></div>
+            </div>
             <!-- Custom controls -->
             <div id="waveform-controls" class="hidden flex items-center gap-4 mt-3">
                 <button id="waveform-play" type="button"
@@ -534,7 +544,16 @@ function tagInput() {
         {% endwith %}
 
         <div class="md:flex md:items-center md:justify-between mb-4">
-            <p class="text-sm text-stone-500">{% trans "Click on a segment to jump to that time" %}</p>
+            <div class="flex items-center gap-3">
+                <p class="text-sm text-stone-500">{% trans "Click on a segment to jump to that time" %}</p>
+                {% if has_flagged %}
+                <a href="?{% if flagged_only %}{% else %}flagged=1{% endif %}"
+                   class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md transition-colors
+                          {% if flagged_only %}bg-amber-100 text-amber-800 hover:bg-amber-200{% else %}bg-stone-100 text-stone-600 hover:bg-stone-200{% endif %}">
+                    🚩 {% if flagged_only %}{% trans "Show all" %}{% else %}{% trans "Flagged only" %}{% endif %}
+                </a>
+                {% endif %}
+            </div>
             <div class="mt-4 md:mt-0 relative">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
@@ -548,7 +567,7 @@ function tagInput() {
             </div>
         </div>
         <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
-            {% include 'core/partials/segment_list.html' with segments=transcription.segments %}
+            {% include 'core/partials/segment_list.html' with segments=display_segments transcription=transcription %}
         </div>
         {% else %}
         <p class="text-stone-500 text-center py-8">{% trans "No segments available." %}</p>
@@ -762,7 +781,11 @@ function tagInput() {
     };
 </script>
 
+{{ flagged_segments_data|json_script:"flagged-segments-data" }}
+
 <script nonce="{{ request.csp_nonce }}">
+const flaggedSegmentsData = JSON.parse(document.getElementById('flagged-segments-data').textContent);
+
 // =============================================================================
 // Tab switching
 // =============================================================================
@@ -915,11 +938,31 @@ if (waveformContainer) {
     const timeDisplay = document.getElementById('waveform-time');
     const volumeSlider = document.getElementById('waveform-volume');
 
-    // Hide loading, show controls when ready
+    // Hide loading, show controls when ready; also render flag markers
     wavesurfer.on('ready', function() {
         loadingEl.classList.add('hidden');
         controlsEl.classList.remove('hidden');
         timeDisplay.textContent = '0:00 / ' + formatTime(wavesurfer.getDuration());
+
+        // Flag markers
+        if (flaggedSegmentsData.length > 0) {
+            const duration = wavesurfer.getDuration();
+            const markersContainer = document.getElementById('waveform-markers');
+            if (duration && markersContainer) {
+                markersContainer.innerHTML = '';
+                flaggedSegmentsData.forEach(function(seg) {
+                    const pct = (seg.start / duration) * 100;
+                    const marker = document.createElement('div');
+                    marker.className = 'absolute top-0 bottom-0 w-0.5 bg-red-500 pointer-events-auto cursor-pointer opacity-80 hover:opacity-100';
+                    marker.style.left = pct + '%';
+                    marker.title = seg.text;
+                    marker.addEventListener('click', function() {
+                        wavesurfer.seekTo(seg.start / duration);
+                    });
+                    markersContainer.appendChild(marker);
+                });
+            }
+        }
     });
 
     // Update time display and segment highlighting

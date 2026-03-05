@@ -6,13 +6,14 @@ Standalone script — no Django or pip dependencies required.
 Run directly on the host where Ollama is installed.
 
 Usage:
-    python3 scripts/setup_ollama_model.py [base_model] [context_size]
+    python3 scripts/setup_ollama_model.py [base_model] [context_size] [num_threads]
 
 Examples:
-    python3 scripts/setup_ollama_model.py                      # Lists available models
-    python3 scripts/setup_ollama_model.py qwen3:8b             # Creates qwen3-8b-120k (default)
-    python3 scripts/setup_ollama_model.py qwen3:8b 24000       # Creates qwen3-8b-24k (GPU)
-    python3 scripts/setup_ollama_model.py qwen3:8b 120000      # Creates qwen3-8b-120k (CPU)
+    python3 scripts/setup_ollama_model.py                                          # Lists available models
+    python3 scripts/setup_ollama_model.py qwen3:8b                                 # Creates qwen3-8b-120k (default)
+    python3 scripts/setup_ollama_model.py qwen3:8b 24000                           # Creates qwen3-8b-24k (GPU)
+    python3 scripts/setup_ollama_model.py qwen3:8b 120000                          # Creates qwen3-8b-120k (CPU)
+    python3 scripts/setup_ollama_model.py qwen2.5:72b-instruct-q4_K_M 120000 30   # 72B CPU, 30 threads
 """
 
 import sys
@@ -39,8 +40,8 @@ def context_label(context_window):
     return f"{context_window // 1000}k"
 
 
-def create_ollama_model_with_context(base_model, context_window=120000):
-    """Create Ollama model with custom context window."""
+def create_ollama_model_with_context(base_model, context_window=120000, num_threads=None):
+    """Create Ollama model with custom context window and optional thread count."""
     label = context_label(context_window)
     model_name = f"{base_model.replace(':', '-')}-{label}"
 
@@ -63,7 +64,18 @@ def create_ollama_model_with_context(base_model, context_window=120000):
             modelfile
         )
 
-    # 3. Write to temp file and create model
+    # 3. Set num_thread parameter (useful for CPU-only servers)
+    if num_threads is not None:
+        if "PARAMETER num_thread" not in modelfile:
+            modelfile += f"PARAMETER num_thread {num_threads}\n"
+        else:
+            modelfile = re.sub(
+                r'PARAMETER num_thread \d+',
+                f'PARAMETER num_thread {num_threads}',
+                modelfile
+            )
+
+    # 4. Write to temp file and create model
     with tempfile.NamedTemporaryFile(mode='w', suffix='.modelfile', delete=False) as f:
         f.write(modelfile)
         modelfile_path = f.name
@@ -122,13 +134,15 @@ def main():
         base_model = sys.argv[1]
     else:
         # No argument - show usage and suggest models
-        print("Usage: python3 scripts/setup_ollama_model.py <base_model> [context_size]")
+        print("Usage: python3 scripts/setup_ollama_model.py <base_model> [context_size] [num_threads]")
         print()
         print("  context_size  Context window in tokens (default: 120000)")
+        print("  num_threads   CPU thread count, e.g. 30 for LXC with 30 vCPUs (optional)")
         print()
         print("Examples:")
-        print("  python3 scripts/setup_ollama_model.py qwen3:8b          # 120k (CPU)")
-        print("  python3 scripts/setup_ollama_model.py qwen3:8b 24000    # 24k (GPU)")
+        print("  python3 scripts/setup_ollama_model.py qwen3:8b                                 # 120k (CPU)")
+        print("  python3 scripts/setup_ollama_model.py qwen3:8b 24000                           # 24k (GPU)")
+        print("  python3 scripts/setup_ollama_model.py qwen2.5:72b-instruct-q4_K_M 120000 30   # 72B CPU, 30 threads")
         print()
         if installed:
             print("Installed models:")
@@ -145,6 +159,14 @@ def main():
             context_window = int(sys.argv[2])
         except ValueError:
             print(f"   ERROR: Invalid context size: {sys.argv[2]} (must be integer)")
+            return 1
+
+    num_threads = None
+    if len(sys.argv) > 3:
+        try:
+            num_threads = int(sys.argv[3])
+        except ValueError:
+            print(f"   ERROR: Invalid num_threads: {sys.argv[3]} (must be integer)")
             return 1
 
     # 4. Check if model exists, pull if needed
@@ -164,9 +186,10 @@ def main():
     # 5. Create model with custom context
     label = context_label(context_window)
     output_name = f"{base_model.replace(':', '-')}-{label}"
-    print(f"4. Creating {output_name} with {label} context window...")
+    thread_info = f", {num_threads} threads" if num_threads else ""
+    print(f"4. Creating {output_name} with {label} context window{thread_info}...")
     try:
-        model_name = create_ollama_model_with_context(base_model, context_window)
+        model_name = create_ollama_model_with_context(base_model, context_window, num_threads)
         print(f"   OK - Created model: {model_name}")
     except Exception as e:
         print(f"   ERROR: Failed to create model: {e}")
