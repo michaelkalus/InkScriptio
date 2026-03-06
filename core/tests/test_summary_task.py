@@ -141,3 +141,44 @@ class AnthropicUtilsTest(TestCase):
         self.assertEqual(result['tokens'], 120)
         self.assertEqual(result['model'], 'claude-haiku-4-5-20251001')
         self.assertIn('generation_time', result)
+
+
+class SummaryTaskAnthropicTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('anthropicuser', 'a@example.com', 'password')
+        self.media_file = MediaFile.objects.create(
+            owner=self.user, file='test.mp3', original_filename='test.mp3',
+            mime_type='audio/mpeg', file_size=1024, duration_seconds=60
+        )
+        self.transcription = Transcription.objects.create(
+            media_file=self.media_file, owner=self.user,
+            status=Transcription.Status.COMPLETED,
+            text="Test transcription for anthropic."
+        )
+        self.template = SummaryTemplate.objects.create(
+            name="Anthropic Template", prompt="Summarize.", is_global=True
+        )
+
+    @patch('core.anthropic_utils.generate_summary_with_anthropic')
+    @patch('core.models.SiteSettings.get')
+    def test_generate_summary_task_anthropic_success(self, mock_settings, mock_anthropic):
+        mock_settings.return_value = MagicMock(
+            anthropic_model='claude-haiku-4-5-20251001',
+            effective_anthropic_api_key='test-key',
+            ollama_model='llama3.2', ollama_model_large=None,
+        )
+        mock_anthropic.return_value = {
+            'text': 'Claude summary.', 'model': 'claude-haiku-4-5-20251001',
+            'tokens': 80, 'generation_time': 2.1
+        }
+
+        result = generate_summary_task(
+            str(self.transcription.id),
+            str(self.template.id),
+            provider='anthropic'
+        )
+
+        self.assertTrue(result['success'])
+        ai_result = AIToolResult.objects.get(id=result['result_id'])
+        self.assertEqual(ai_result.result['text'], 'Claude summary.')
+        self.assertEqual(ai_result.llm_provider, 'anthropic')

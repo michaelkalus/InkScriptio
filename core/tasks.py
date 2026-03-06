@@ -1661,16 +1661,23 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 )
 
         # 3b. Save model info early so polling endpoint can return it
-        is_large = (
-            site_settings.ollama_model_large
-            and ollama_model_name == site_settings.ollama_model_large
-        )
-        result.model_name = ollama_model_name
-        result.result = {
-            "status": "processing",
-            "model": ollama_model_name,
-            "is_large_model": is_large,
-        }
+        if provider == "anthropic":
+            result.model_name = site_settings.anthropic_model
+            result.result = {
+                "status": "processing",
+                "model": site_settings.anthropic_model,
+            }
+        else:
+            is_large = (
+                site_settings.ollama_model_large
+                and ollama_model_name == site_settings.ollama_model_large
+            )
+            result.model_name = ollama_model_name
+            result.result = {
+                "status": "processing",
+                "model": ollama_model_name,
+                "is_large_model": is_large,
+            }
         result.save(update_fields=['model_name', 'result'])
 
         # 4. Generate summary based on provider
@@ -1696,8 +1703,23 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             raise NotImplementedError("OpenAI provider not yet implemented")
 
         elif provider == "anthropic":
-            # TODO: Implementovat v budoucnu
-            raise NotImplementedError("Anthropic provider not yet implemented")
+            from core.anthropic_utils import generate_summary_with_anthropic
+            api_key = site_settings.effective_anthropic_api_key
+            if not api_key:
+                raise ValueError("Anthropic API key is not configured")
+            summary_data = generate_summary_with_anthropic(
+                prompt=template.prompt,
+                text=transcription.text,
+                model_name=site_settings.anthropic_model,
+                api_key=api_key,
+            )
+            result.model_name = summary_data["model"]
+            result.tokens_used = summary_data["tokens"]
+            result.generation_time_seconds = summary_data["generation_time"]
+            result.result = {
+                "status": "completed",
+                "text": summary_data["text"]
+            }
 
         else:
             raise ValueError(f"Unknown provider: {provider}")
