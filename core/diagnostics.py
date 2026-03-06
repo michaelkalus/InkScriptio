@@ -105,6 +105,33 @@ def test_openai():
         return {'ok': False, 'message': f'OpenAI error: {e}'}
 
 
+def test_anthropic():
+    """Validate Anthropic API key and connectivity."""
+    from core.models import SiteSettings
+    site_settings = SiteSettings.get()
+    api_key = site_settings.effective_anthropic_api_key
+
+    if not api_key:
+        return {'ok': False, 'message': 'ANTHROPIC_API_KEY not set and not configured in SiteSettings'}
+
+    try:
+        import anthropic
+        client = anthropic.Anthropic(api_key=api_key)
+        response = client.messages.create(
+            model=site_settings.anthropic_model,
+            max_tokens=5,
+            messages=[{"role": "user", "content": "Hi"}]
+        )
+        return {
+            'ok': True,
+            'message': f'API key valid. Model: {site_settings.anthropic_model}'
+        }
+    except ImportError:
+        return {'ok': False, 'message': 'anthropic package not installed. Run: pip install anthropic'}
+    except Exception as e:
+        return {'ok': False, 'message': f'Anthropic error: {e}'}
+
+
 def test_elevenlabs():
     """Validate ElevenLabs API key."""
     api_key = os.getenv('ELEVENLABS_API_KEY', '')

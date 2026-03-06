@@ -309,6 +309,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'smtp': lambda: diagnostics.test_smtp(request.user.email),
             'ollama': diagnostics.test_ollama,
             'openai': diagnostics.test_openai,
+            'anthropic': diagnostics.test_anthropic,
             'google_cloud': diagnostics.test_google_cloud,
             'elevenlabs': diagnostics.test_elevenlabs,
             'deepgram': diagnostics.test_deepgram,
