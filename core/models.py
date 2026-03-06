@@ -653,6 +653,24 @@ class SiteSettings(models.Model):
         default='',
         help_text='Fallback model for long texts (CPU — slower, large context). Leave empty to always use default model.'
     )
+    anthropic_api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='Anthropic API Key',
+        help_text='API key for Claude summarization. Leave empty to use ANTHROPIC_API_KEY env var.'
+    )
+    anthropic_model = models.CharField(
+        max_length=100,
+        default='claude-haiku-4-5-20251001',
+        verbose_name='Anthropic Model',
+        help_text='Claude model for summarization, e.g. claude-haiku-4-5-20251001, claude-sonnet-4-6'
+    )
+    cloud_summarization_enabled = models.BooleanField(
+        default=False,
+        verbose_name='Cloud Summarization Enabled',
+        help_text='Allow users to generate summaries via Claude API. Blocked by Secure Mode.'
+    )
     enabled_summary_providers = models.JSONField(
         default=list,
         blank=True,
@@ -732,6 +750,11 @@ class SiteSettings(models.Model):
 
     def delete(self, *args, **kwargs):
         pass  # Prevent deletion
+
+    @property
+    def effective_anthropic_api_key(self):
+        """Returns DB key or falls back to env var."""
+        return self.anthropic_api_key or os.environ.get('ANTHROPIC_API_KEY', '')
 
     @classmethod
     def get(cls):

@@ -210,6 +210,13 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'Default model runs on GPU (fast, limited context). '
                            'Large model is CPU fallback for long transcriptions.'
         }),
+        ('Cloud Summarization (Anthropic)', {
+            'fields': (
+                'cloud_summarization_enabled',
+                'anthropic_api_key',
+                'anthropic_model',
+            ),
+        }),
         ('Security', {
             'fields': ('secure_mode_global',),
             'description': 'Force secure mode for all users — disables cloud processing site-wide'
