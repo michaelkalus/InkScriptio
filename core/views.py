@@ -1425,9 +1425,23 @@ def generate_summary(request, pk):
             _("Cloud providers are disabled in secure mode")
         )
 
+    # Load site settings once for all provider checks
+    site_settings = SiteSettings.get()
+
+    # Cloud summarization availability check
+    if provider == 'anthropic':
+        if not site_settings.cloud_summarization_enabled:
+            return HttpResponseForbidden(
+                _("Cloud summarization is not enabled")
+            )
+        if not site_settings.effective_anthropic_api_key:
+            return JsonResponse(
+                {"error": _("Anthropic API key is not configured")},
+                status=503
+            )
+
     # Check provider availability before queuing task
     if provider == 'ollama':
-        site_settings = SiteSettings.get()
         if not check_ollama_available(site_settings.ollama_base_url):
             return JsonResponse({
                 "error": _("Ollama server is not running. Start it with: ollama serve"),

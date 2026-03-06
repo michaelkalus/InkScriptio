@@ -2,7 +2,7 @@ from django.test import TestCase, Client
 from django.contrib.auth.models import User
 from django.urls import reverse
 from core.models import MediaFile, Transcription, SummaryTemplate, AIToolResult, SiteSettings
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 
 class SummaryViewsTest(TestCase):
@@ -138,3 +138,70 @@ class SummaryViewsTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertFalse(AIToolResult.objects.filter(id=summary.id).exists())
+
+
+class GenerateSummaryAnthropicViewTest(TestCase):
+    def setUp(self):
+        """Create test user, transcription, and template."""
+        self.client = Client()
+        self.user = User.objects.create_user('testuser2', 'test2@example.com', 'password')
+        self.client.login(username='testuser2', password='password')
+
+        # Create site settings
+        SiteSettings.objects.get_or_create(pk=1)
+
+        self.media_file = MediaFile.objects.create(
+            owner=self.user,
+            file='test2.mp3',
+            original_filename='test2.mp3',
+            mime_type='audio/mpeg',
+            file_size=1024,
+            duration_seconds=60
+        )
+
+        self.transcription = Transcription.objects.create(
+            media_file=self.media_file,
+            owner=self.user,
+            status=Transcription.Status.COMPLETED,
+            text="Test transcription content."
+        )
+
+        self.template = SummaryTemplate.objects.create(
+            name="Test Template 2",
+            prompt="Summarize this.",
+            is_global=True
+        )
+
+    @patch('core.views.SiteSettings')
+    def test_cloud_blocked_when_disabled(self, mock_site_settings_cls):
+        """Test that 403 is returned when cloud_summarization_enabled is False."""
+        mock_settings = MagicMock(
+            cloud_summarization_enabled=False,
+            effective_anthropic_api_key='test-key',
+        )
+        mock_site_settings_cls.get.return_value = mock_settings
+
+        url = reverse('core:generate_summary', kwargs={'pk': self.transcription.pk})
+        response = self.client.post(url, {
+            'template_id': str(self.template.id),
+            'provider': 'anthropic',
+        })
+
+        self.assertEqual(response.status_code, 403)
+
+    @patch('core.views.SiteSettings')
+    def test_cloud_blocked_when_no_api_key(self, mock_site_settings_cls):
+        """Test that 503 is returned when effective_anthropic_api_key is empty."""
+        mock_settings = MagicMock(
+            cloud_summarization_enabled=True,
+            effective_anthropic_api_key='',
+        )
+        mock_site_settings_cls.get.return_value = mock_settings
+
+        url = reverse('core:generate_summary', kwargs={'pk': self.transcription.pk})
+        response = self.client.post(url, {
+            'template_id': str(self.template.id),
+            'provider': 'anthropic',
+        })
+
+        self.assertEqual(response.status_code, 503)
