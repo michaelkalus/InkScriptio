@@ -93,7 +93,7 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
         # Queue admin notification about new SSO user
         try:
-            if site_settings.email_notifications_enabled and site_settings.sso_admin_notification_enabled:
+            if site_settings.email_notifications_enabled and site_settings.sso_admin_notification_enabled and settings.EMAIL_HOST:
                 from core.notifications import notify_admins_sso_registration
                 notify_admins_sso_registration.delay(user.id)
         except Exception as e:
