@@ -436,6 +436,13 @@ def transcription_detail(request, pk):
         if s.get('flagged')
     ]
 
+    site_settings = SiteSettings.get()
+    cloud_summarization_available = (
+        site_settings.cloud_summarization_enabled
+        and bool(site_settings.effective_anthropic_api_key)
+        and not request.user.profile.is_secure_mode
+    )
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'tags': transcription.tags.all(),
@@ -447,6 +454,8 @@ def transcription_detail(request, pk):
         'display_segments': display_segments,
         'has_flagged': has_flagged,
         'flagged_segments_data': flagged_segments_data,
+        'cloud_summarization_available': cloud_summarization_available,
+        'anthropic_model_name': site_settings.anthropic_model,
     })
 
 
