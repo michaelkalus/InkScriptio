@@ -91,6 +91,14 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         except Exception as e:
             logger.error(f"Failed to queue SSO welcome email for {email}: {e}")
 
+        # Queue admin notification about new SSO user
+        try:
+            if site_settings.email_notifications_enabled and site_settings.sso_admin_notification_enabled:
+                from core.notifications import notify_admins_sso_registration
+                notify_admins_sso_registration.delay(user.id)
+        except Exception as e:
+            logger.error(f"Failed to queue SSO admin notification for {email}: {e}")
+
         return user
 
     def update_user(self, user, claims):
