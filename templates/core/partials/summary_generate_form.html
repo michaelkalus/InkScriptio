@@ -1,8 +1,30 @@
 {% load i18n %}
+<div x-data="{ provider: 'ollama' }">
 <form id="generate-summary-form" class="flex items-end gap-3">
     {% csrf_token %}
 
-    <!-- Template selection (flex-grow) -->
+    <!-- Local / Cloud toggle (only shown when cloud is available) -->
+    {% if cloud_summarization_available %}
+    <div class="flex-shrink-0">
+        <label class="block text-sm font-medium text-stone-700 mb-1">{% trans "Provider" %}</label>
+        <div class="flex rounded-md shadow-sm ring-1 ring-inset ring-stone-300 h-9">
+            <button type="button"
+                    @click="provider = 'ollama'"
+                    :class="provider === 'ollama' ? 'bg-ink-600 text-white' : 'bg-white text-stone-700 hover:bg-stone-50'"
+                    class="px-3 py-1.5 text-sm font-medium rounded-l-md transition-colors">
+                {% trans "Local" %}
+            </button>
+            <button type="button"
+                    @click="provider = 'anthropic'"
+                    :class="provider === 'anthropic' ? 'bg-ink-600 text-white' : 'bg-white text-stone-700 hover:bg-stone-50'"
+                    class="px-3 py-1.5 text-sm font-medium rounded-r-md border-l border-stone-300 transition-colors">
+                {% trans "Cloud" %}
+            </button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Template selection -->
     <div class="flex-1 min-w-0">
         <label class="block text-sm font-medium text-stone-700 mb-1">{% trans "Template" %}</label>
         <select id="summary-template" name="template_id" required
@@ -22,8 +44,8 @@
         </select>
     </div>
 
-    <!-- Provider hidden -->
-    <input type="hidden" name="provider" value="ollama">
+    <!-- Provider hidden input (driven by Alpine) -->
+    <input type="hidden" name="provider" :value="provider">
 
     <!-- Generate button -->
     <button type="submit" id="generate-summary-btn"
@@ -35,7 +57,13 @@
     </button>
 </form>
 <p class="mt-2 text-xs text-stone-400">
+    {% if cloud_summarization_available %}
+    <span x-show="provider === 'ollama'">{% trans "Local summarization (Ollama)" %}</span>
+    <span x-show="provider === 'anthropic'" x-cloak>{% trans "Cloud summarization" %} &bull; {{ anthropic_model_name }}</span>
+    {% else %}
     {% trans "Local summarization (Ollama)" %}
+    {% endif %}
     <span class="mx-1">&bull;</span>
     <a href="{% url 'core:template_list' %}" class="text-ink-500 hover:text-ink-700 underline">{% trans "Manage templates" %}</a>
 </p>
+</div>
