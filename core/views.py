@@ -1440,8 +1440,9 @@ def generate_summary(request, pk):
     # Cloud summarization availability check
     if provider == 'anthropic':
         if not site_settings.cloud_summarization_enabled:
-            return HttpResponseForbidden(
-                _("Cloud summarization is not enabled")
+            return JsonResponse(
+                {"error": _("Cloud summarization is not enabled")},
+                status=403
             )
         if not site_settings.effective_anthropic_api_key:
             return JsonResponse(
