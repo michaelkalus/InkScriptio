@@ -115,3 +115,29 @@ class SummaryTaskTest(TestCase):
         call_kwargs = mock_ollama.call_args.kwargs
         self.assertIn('language', call_kwargs)
         self.assertEqual(call_kwargs['language'], 'en')
+
+
+class AnthropicUtilsTest(TestCase):
+    @patch('anthropic.Anthropic')
+    def test_generate_summary_with_anthropic_returns_expected_dict(self, mock_anthropic_cls):
+        from core.anthropic_utils import generate_summary_with_anthropic
+
+        mock_client = MagicMock()
+        mock_anthropic_cls.return_value = mock_client
+        mock_response = MagicMock()
+        mock_response.content = [MagicMock(text='Test summary.')]
+        mock_response.usage.input_tokens = 100
+        mock_response.usage.output_tokens = 20
+        mock_client.messages.create.return_value = mock_response
+
+        result = generate_summary_with_anthropic(
+            prompt="Summarize this.",
+            text="Long transcription text.",
+            model_name="claude-haiku-4-5-20251001",
+            api_key="test-key"
+        )
+
+        self.assertEqual(result['text'], 'Test summary.')
+        self.assertEqual(result['tokens'], 120)
+        self.assertEqual(result['model'], 'claude-haiku-4-5-20251001')
+        self.assertIn('generation_time', result)
