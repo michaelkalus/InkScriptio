@@ -282,7 +282,7 @@ def notify_admins_sso_registration(self, new_user_id):
     ctx = {
         'new_user_full_name': full_name,
         'new_user_email': new_user.email,
-        'registered_at': timezone.now().strftime('%Y-%m-%d %H:%M UTC'),
+        'registered_at': new_user.date_joined.strftime('%Y-%m-%d %H:%M UTC'),
         'admin_user_url': _build_absolute_url(f'/admin/auth/user/{new_user.pk}/change/'),
     }
 
@@ -322,6 +322,6 @@ def _send_sso_admin_notification(admin, ctx):
     _send_email(
         subject=f'New SSO user registered — {full_name}',
         template_name='sso_admin_notification',
-        context=dict(ctx, username=admin.username),
+        context=ctx,
         recipient_email=admin.email,
     )
