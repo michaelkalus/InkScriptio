@@ -52,6 +52,16 @@ if [ "${DOWNLOAD_QWEN3_MODEL:-false}" = "true" ]; then
     fi
 fi
 
+PARAKEET_DIR="/app/models/parakeet"
+if [ "${DOWNLOAD_PARAKEET_MODEL:-false}" = "true" ]; then
+    if [ ! -d "$PARAKEET_DIR/parakeet-tdt-0.6b-v3" ]; then
+        echo "Downloading Parakeet TDT 0.6B model..."
+        python scripts/download_parakeet_models.py || echo "WARNING: Parakeet model download failed. You can download manually later."
+    else
+        echo "Parakeet model found in $PARAKEET_DIR"
+    fi
+fi
+
 # Execute the command passed to docker run
 echo "Starting: $@"
 exec "$@"
