@@ -1458,11 +1458,15 @@ def generate_summary(request, pk):
                 "error_code": "ollama_unavailable"
             }, status=503)
 
-    # Launch Celery task
-    task = generate_summary_task.delay(
-        transcription_id=str(transcription.id),
-        template_id=str(template.id),
-        provider=provider
+    # Route cloud summarization to celery queue (fast HTTP call, don't block summary_queue)
+    queue = 'celery' if provider == 'anthropic' else 'summary_queue'
+    task = generate_summary_task.apply_async(
+        kwargs={
+            'transcription_id': str(transcription.id),
+            'template_id': str(template.id),
+            'provider': provider,
+        },
+        queue=queue
     )
 
     # Audit log
