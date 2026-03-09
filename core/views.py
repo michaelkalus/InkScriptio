@@ -26,7 +26,7 @@ from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIT
 from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, check_celery_worker_available
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
@@ -1460,6 +1460,14 @@ def generate_summary(request, pk):
 
     # Route cloud summarization to celery queue (fast HTTP call, don't block summary_queue)
     queue = 'celery' if provider == 'anthropic' else 'summary_queue'
+
+    # Check that a Celery worker is listening on the target queue
+    if not check_celery_worker_available(queue):
+        return JsonResponse(
+            {"error": _("Background worker is not running. Start Celery to generate summaries.")},
+            status=503
+        )
+
     task = generate_summary_task.apply_async(
         kwargs={
             'transcription_id': str(transcription.id),

@@ -648,3 +648,24 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     full_text = " ".join(seg['text'] for seg in all_segments)
 
     return full_text, all_segments
+
+
+def check_celery_worker_available(queue: str, timeout: float = 1.0) -> bool:
+    """
+    Check if at least one Celery worker is listening on the given queue.
+
+    Uses app.control.inspect with a short timeout — returns False if no workers
+    respond or if inspection fails for any reason.
+    """
+    try:
+        from inkscriptio.celery import app as celery_app
+        inspector = celery_app.control.inspect(timeout=timeout)
+        active_queues = inspector.active_queues()
+        if not active_queues:
+            return False
+        for worker_queues in active_queues.values():
+            if any(q['name'] == queue for q in worker_queues):
+                return True
+        return False
+    except Exception:
+        return False
