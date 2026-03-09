@@ -304,6 +304,12 @@ def test_whisper_models():
     if qwen_dir and os.path.isdir(qwen_dir) and os.listdir(qwen_dir):
         extras.append('qwen3-asr-1.7b')
 
+    # Parakeet
+    parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', '')
+    parakeet_model_path = os.path.join(parakeet_dir, 'parakeet-tdt-0.6b-v3') if parakeet_dir else ''
+    if parakeet_model_path and os.path.isdir(parakeet_model_path) and os.listdir(parakeet_model_path):
+        extras.append('nvidia-parakeet (TDT 0.6B)')
+
     # Pyannote (diarization)
     pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')
     if pyannote_dir and os.path.isdir(pyannote_dir) and os.listdir(pyannote_dir):
