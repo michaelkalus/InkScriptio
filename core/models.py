@@ -94,7 +94,7 @@ class Transcription(models.Model):
         TURBO = 'turbo', _('Whisper Large v3 Turbo (Local - Recommended)')
         WHISPERX = 'whisperx-large-v3', _('WhisperX Large v3 (Local)')
         QWEN3_ASR = 'qwen3-asr-1.7b', _('Qwen3-ASR 1.7B (Local)')
-        PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet (Local - Coming Soon)')
+        PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet TDT 0.6B (Local)')
 
         # Cloud Models
         OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
