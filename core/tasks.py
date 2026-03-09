@@ -1336,6 +1336,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             elif model_choice == Transcription.WhisperModel.QWEN3_ASR or model_choice == 'qwen3-asr-1.7b':
                 transcription.update_step("Processing with Qwen3-ASR...")
                 full_text, segments_list = transcribe_qwen3_chunked(transcription, audio_path)
+            elif model_choice == Transcription.WhisperModel.PARAKEET or model_choice == 'nvidia-parakeet':
+                transcription.update_step("Processing with Parakeet...")
+                full_text, segments_list = transcribe_parakeet(audio_path, transcription.language)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)
