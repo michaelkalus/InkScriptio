@@ -22,6 +22,7 @@ WHISPER_LOCAL_FILES_ONLY = getattr(settings, 'WHISPER_LOCAL_FILES_ONLY', False)
 WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
 PYANNOTE_MODELS_DIR = getattr(settings, 'PYANNOTE_MODELS_DIR', None)
 QWEN3_MODELS_DIR = getattr(settings, 'QWEN3_MODELS_DIR', None)
+PARAKEET_MODELS_DIR = getattr(settings, 'PARAKEET_MODELS_DIR', None)
 
 # Model cache - load once per worker
 _model_cache = {}
