@@ -37,6 +37,7 @@ services:
       - /data/inkscriptio/models/whisper:/app/models/whisper
       - /data/inkscriptio/models/pyannote:/app/models/pyannote
       - /data/inkscriptio/models/qwen3:/app/models/qwen3
+      - /data/inkscriptio/models/parakeet:/app/models/parakeet
       - /data/inkscriptio/media:/app/media
       - /data/inkscriptio/static:/app/staticfiles
       - /data/inkscriptio/logs:/app/logs
@@ -70,6 +71,7 @@ services:
       - /data/inkscriptio/models/whisper:/app/models/whisper
       - /data/inkscriptio/models/pyannote:/app/models/pyannote
       - /data/inkscriptio/models/qwen3:/app/models/qwen3
+      - /data/inkscriptio/models/parakeet:/app/models/parakeet
       - /data/inkscriptio/media:/app/media
       - /data/inkscriptio/logs:/app/logs
     depends_on:
