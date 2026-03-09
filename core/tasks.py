@@ -981,6 +981,147 @@ def get_audio_duration(file_path: str) -> float:
         return 0.0
 
 
+def transcribe_parakeet(audio_path: str, language: str):
+    """
+    Transcribe using NVIDIA Parakeet TDT 0.6B with NeMo.
+    Uses native long-form support: full attention ≤24 min, local attention >24 min.
+    Word-level timestamps → sentence segments. Pyannote diarization.
+    """
+    try:
+        import torch
+        import gc
+        import nemo.collections.asr as nemo_asr
+    except ImportError:
+        raise Exception("NeMo not found. Run: pip install nemo_toolkit[asr]")
+
+    import re
+    import soundfile as sf
+
+    device = WHISPER_DEVICE
+
+    # Configure pyannote cache
+    if PYANNOTE_MODELS_DIR:
+        os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
+        os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
+        os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
+
+    # Resolve model path (local cache or HF)
+    model_path = "nvidia/parakeet-tdt-0.6b-v3"
+    if PARAKEET_MODELS_DIR:
+        os.makedirs(PARAKEET_MODELS_DIR, exist_ok=True)
+        local_model_path = os.path.join(PARAKEET_MODELS_DIR, "parakeet-tdt-0.6b-v3")
+        if os.path.isdir(local_model_path):
+            model_path = local_model_path
+
+    logger.info(f"Parakeet: Loading model from {model_path}...")
+    asr_model = nemo_asr.models.ASRModel.from_pretrained(model_path)
+    if device == "cuda":
+        asr_model = asr_model.cuda()
+
+    # Determine audio duration
+    try:
+        info = sf.info(audio_path)
+        audio_duration = info.duration
+    except Exception:
+        audio_duration = None
+
+    # Switch to local attention for long audio (>24 min)
+    LONG_AUDIO_THRESHOLD = 24 * 60  # seconds
+    if audio_duration and audio_duration > LONG_AUDIO_THRESHOLD:
+        logger.info(f"Parakeet: Audio {audio_duration:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
+        asr_model.change_attention_model(
+            self_attention_model="rel_pos_local_attn",
+            att_context_size=[256, 256],
+        )
+
+    logger.info("Parakeet: Transcribing...")
+    output = asr_model.transcribe([audio_path], timestamps=True)
+
+    # Unload model VRAM
+    del asr_model
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
+
+    logger.info("Parakeet: Transcription complete")
+
+    # Build segments from word-level timestamps
+    segments_list = []
+    if output and len(output) > 0:
+        result = output[0]
+        word_timestamps = getattr(result, 'timestamp', {}).get('word', [])
+        full_text_raw = getattr(result, 'text', '').strip()
+
+        if word_timestamps:
+            # Group words into sentences by punctuation and pauses (>0.5s gap)
+            PAUSE_THRESHOLD = 0.5
+            current_words = []
+            current_start = None
+
+            for i, word_info in enumerate(word_timestamps):
+                word = word_info.get('word', '').strip()
+                start = word_info.get('start', 0.0)
+                end = word_info.get('end', 0.0)
+
+                if current_start is None:
+                    current_start = start
+                current_words.append(word)
+
+                # Check if we should end this segment
+                is_last = (i == len(word_timestamps) - 1)
+                ends_sentence = bool(re.search(r'[.!?]$', word))
+                next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
+                has_pause = (next_start - end) > PAUSE_THRESHOLD
+
+                if ends_sentence or has_pause or is_last:
+                    segment_text = ' '.join(current_words).strip()
+                    if segment_text:
+                        segments_list.append({
+                            "start": round(current_start, 2),
+                            "end": round(end, 2),
+                            "text": segment_text,
+                            "speaker": None,
+                        })
+                    current_words = []
+                    current_start = None
+
+        elif full_text_raw:
+            # Fallback: no word timestamps — single segment
+            duration = audio_duration or 0.0
+            segments_list.append({
+                "start": 0.0,
+                "end": round(duration, 2),
+                "text": full_text_raw,
+                "speaker": None,
+            })
+
+    logger.info(f"Parakeet: {len(segments_list)} segments built")
+
+    # Diarization with pyannote
+    if WHISPERX_HF_TOKEN:
+        logger.info("Parakeet: Starting diarization...")
+        diarize_df = run_diarization_only(audio_path)
+        if len(diarize_df) > 0:
+            segments_list = assign_speakers_to_segments(segments_list, diarize_df)
+            logger.info("Parakeet: Diarization completed")
+        else:
+            logger.warning("Parakeet: No speakers detected by diarization")
+    else:
+        logger.warning("Parakeet: Skipping diarization (No HF Token in .env)")
+
+    # Smart merging
+    unique_speakers = set(s["speaker"] for s in segments_list if s["speaker"])
+    if len(unique_speakers) > 1:
+        logger.info(f"Parakeet: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
+        segments_list = _merge_speaker_segments(segments_list)
+    elif len(unique_speakers) == 1:
+        logger.info("Parakeet: Single speaker detected, keeping original segmentation")
+
+    full_text = " ".join([s["text"] for s in segments_list])
+
+    return full_text, segments_list
+
+
 def transcribe_openai(audio_path: str, language: str):
     """Transcribe using OpenAI Whisper API."""
     import os
