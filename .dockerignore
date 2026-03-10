@@ -28,6 +28,8 @@ db.sqlite3
 # Docs
 docs/
 *.md
+!user_manual/docs/
+!user_manual/*.md
 LICENSE
 
 # Interface design
