@@ -1,0 +1,63 @@
+# AI Shrnutí
+
+Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované shrnutí. Hodí se zejména pro dlouhé schůzky, přednášky nebo rozhovory, kde potřebujete rychle zachytit klíčové body bez čtení celého textu.
+
+## Jak vygenerovat shrnutí
+
+1. Otevřete detail dokončeného přepisu.
+2. Přejděte na záložku **Shrnutí**.
+3. Vyberte **šablonu** — každá šablona určuje, co a jak má AI vypsat (viz níže).
+4. Klikněte na **Generovat shrnutí**.
+5. Vyčkejte — zpracování trvá obvykle 20–180 sekund podle délky nahrávky.
+
+!!! info "Dostupnost funkce"
+    Shrnutí je dostupné pouze pokud administrátor nakonfiguroval AI model (lokální Ollama nebo cloudového poskytovatele). Pokud záložka Shrnutí chybí, obraťte se na správce systému.
+
+## Šablony shrnutí
+
+Šablona říká AI, jakým způsobem má přepis zpracovat. Inkscriptio nabízí předdefinované šablony a možnost vytvořit vlastní.
+
+### Předdefinované šablony
+
+- **Klíčové body a akce** — hlavní rozhodnutí, úkoly a následné kroky
+- **Komplexní shrnutí** — podrobný přehled zachovávající strukturu a kontext
+- **Rychlý brief** — 3–5 vět pro rychlý přehled
+
+### Vlastní šablony
+
+Pokud vám předdefinované šablony nevyhovují, vytvořte si vlastní:
+
+1. Přejděte do **Nastavení → Šablony shrnutí**.
+2. Klikněte na **Nová šablona**.
+3. Zadejte název a instrukci pro AI.
+4. Uložte.
+
+Vlastní šablona se zobrazí při každém dalším generování shrnutí.
+
+**Tip pro psaní instrukcí:** Strukturujte instrukci do tří částí:
+
+```
+ROLE: Jsi asistent pro [oblast, např. obchodní jednání].
+
+ÚKOL: Zpracuj tento přepis a vypiš:
+- Hlavní témata diskuze
+- Přijatá rozhodnutí
+- Úkoly a jejich zodpovědné osoby
+
+FORMÁT: Používej odrážky. Buď stručný, ale konkrétní. Uváděj jména, čísla a termíny.
+```
+
+## Správa shrnutí
+
+- **Historie**: Všechna shrnutí pro jeden přepis jsou uložena — každé vygenerování vytvoří nový záznam.
+- **Kopírovat**: Kliknutím na **Kopírovat** zkopírujete text do schránky.
+- **Smazat**: Jednotlivá shrnutí lze smazat tlačítkem **Smazat**.
+- **Nové shrnutí**: Kdykoli lze vygenerovat další shrnutí s jinou šablonou.
+
+## Export shrnutí
+
+Shrnutí lze exportovat ve formátech **TXT**, **PDF** a **DOCX** — stejně jako přepisy. Viz [Export](export.md).
+
+## Délka nahrávky a limity
+
+Lokální AI zpracuje nahrávky až do délky přibližně **5–6 hodin**. Delší přepisy mohou být zkráceny. Zpracování neblokuje ostatní přepisy — shrnutí probíhají ve vlastní frontě.

@@ -29,6 +29,12 @@ Pokud AI identifikovala mluvčí, můžete je přejmenovat:
 2. Zadejte skutečné jméno.
 3. Vyberte, zda chcete přejmenovat pouze tento výskyt, nebo všechna místa, kde tento člověk mluví.
 
+## Štítky (Tags)
+
+Ke každému přepisu můžete přiřadit libovolné štítky pro snadnou organizaci. Klikněte na **+ Přidat štítek** v detailu přepisu, zadejte název nebo vyberte z existujících. V seznamu přepisů lze pak filtrovat kliknutím na libovolný štítek.
+
+Podrobněji viz [Štítky](tags.md).
+
 ## Segmentové značky (Flags)
 
 Během nahrávání nebo při prohlížení detailu můžete důležitá místa označit "praporkem" (Flags). To vám usnadní pozdější hledání klíčových informací v dlouhých záznamech.

@@ -13,7 +13,18 @@ Můžete jednoduše přetáhnout jeden nebo více souborů přímo do označené
 Kliknutím do označené oblasti se otevře dialogové okno pro výběr souboru z vašeho disku.
 
 ### 3. Stažení z internetu (URL)
-Do pole **URL** můžete vložit přímý odkaz na soubor (např. ze SharePointu nebo OneDrivu). Systém si soubor stáhne sám na pozadí.
+Do pole **URL** můžete vložit přímý odkaz na soubor. Systém si soubor stáhne sám na pozadí.
+
+**Přímé URL** (např. odkaz na MP3 nebo MP4 soubor) fungují bez dalšího nastavení.
+
+**SharePoint a OneDrive** fungují za podmínky, že odkaz je nastaven jako **Sdílet s kýmkoli (Anyone)**:
+
+1. V SharePointu nebo OneDrivu klikněte na soubor pravým tlačítkem → **Sdílet**.
+2. V dialogu nastavte přístup na **Kdokoli s odkazem** (Anyone with the link).
+3. Zkopírujte vygenerovaný odkaz a vložte ho do Inkscriptio.
+
+!!! warning "Firemní (organizační) odkaz nefunguje"
+    Odkaz sdílený pouze *v rámci organizace* (Organization) vyžaduje speciální konfiguraci Azure AD na straně administrátora. Pokud nahráváte ze SharePointu a stahování selže, ověřte, že odkaz je skutečně nastaven na „Kdokoli".
 
 ## Nastavení přepisu
 

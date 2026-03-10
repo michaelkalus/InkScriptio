@@ -44,8 +44,14 @@ nav:
       - První kroky: start.md
   - Funkce:
       - Nahrávání souborů: upload.md
+      - Správa souborů: files.md
       - Živé nahrávání: record.md
       - Správa přepisů: transcriptions.md
+      - Štítky: tags.md
+      - AI Shrnutí: summaries.md
+      - Export: export.md
+  - Referenční příručka:
+      - Modely a strategie: models.md
   - Nastavení:
       - Uživatelský profil: settings.md
   - FAQ: faq.md
