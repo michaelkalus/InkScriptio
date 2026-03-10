@@ -10,18 +10,21 @@ extra_css:
 theme:
   name: material
   language: cs
+  font:
+    text: DM Sans
+    code: JetBrains Mono
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: custom
-      accent: indigo
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Přepnout na tmavý režim
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: custom
-      accent: indigo
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Přepnout na světlý režim
