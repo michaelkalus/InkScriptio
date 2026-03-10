@@ -105,7 +105,8 @@ class UserSettingsForm(forms.ModelForm):
             'retention_transcriptions_days',
             'delete_file_after_transcription',
             'email_notifications',
-            'secure_mode_user',
+            'secure_mode_transcription_user',
+            'secure_mode_summarization_user',
         ]
         widgets = {
             'default_model': forms.Select(attrs={
@@ -141,14 +142,22 @@ class UserSettingsForm(forms.ModelForm):
         self.fields['default_strategy'].choices = [('', _('-- Use site default --'))] + list(Transcription.Strategy.choices)
 
         # Hide/disable fields based on admin or global enforcement (superusers exempt from global)
-        global_secure = SiteSettings.get().secure_mode_global and not instance.user.is_superuser
-        if instance and (instance.secure_mode_enforced or global_secure):
+        ss = site_settings or SiteSettings.get()
+        global_secure_transcription = ss.secure_mode_transcription and not instance.user.is_superuser
+        global_secure_summarization = ss.secure_mode_summarization and not instance.user.is_superuser
+        if instance and (instance.secure_mode_transcription_enforced or global_secure_transcription):
             # Remove strategy field if secure mode is enforced
             if 'default_strategy' in self.fields:
                 del self.fields['default_strategy']
-            # Disable secure_mode_user toggle
-            self.fields['secure_mode_user'].disabled = True
-            if global_secure:
-                self.fields['secure_mode_user'].help_text = _('Secure mode is enabled globally by administrator')
+            # Disable secure_mode_transcription_user toggle
+            self.fields['secure_mode_transcription_user'].disabled = True
+            if global_secure_transcription:
+                self.fields['secure_mode_transcription_user'].help_text = _('Secure mode for transcription is enabled globally by administrator')
             else:
-                self.fields['secure_mode_user'].help_text = _('Secure mode is enforced by administrator')
+                self.fields['secure_mode_transcription_user'].help_text = _('Secure mode for transcription is enforced by administrator')
+        if instance and (instance.secure_mode_summarization_enforced or global_secure_summarization):
+            self.fields['secure_mode_summarization_user'].disabled = True
+            if global_secure_summarization:
+                self.fields['secure_mode_summarization_user'].help_text = _('Secure mode for summarization is enabled globally by administrator')
+            else:
+                self.fields['secure_mode_summarization_user'].help_text = _('Secure mode for summarization is enforced by administrator')

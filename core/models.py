@@ -671,9 +671,13 @@ class SiteSettings(models.Model):
     )
 
     # Security
-    secure_mode_global = models.BooleanField(
+    secure_mode_transcription = models.BooleanField(
         default=False,
-        help_text='Force secure mode for all users — disables cloud processing site-wide'
+        help_text='Force secure mode for transcription — disables cloud transcription site-wide (superusers exempt)'
+    )
+    secure_mode_summarization = models.BooleanField(
+        default=False,
+        help_text='Force secure mode for summarization — disables cloud summarization site-wide (superusers exempt)'
     )
 
     # Email notifications
@@ -880,13 +884,21 @@ class UserProfile(models.Model):
     )
 
     # Secure mode (dual control)
-    secure_mode_enforced = models.BooleanField(
+    secure_mode_transcription_enforced = models.BooleanField(
         default=False,
-        help_text='Admin-enforced secure mode (user cannot disable)'
+        help_text='Admin-enforced secure mode for transcription (user cannot disable)'
     )
-    secure_mode_user = models.BooleanField(
+    secure_mode_summarization_enforced = models.BooleanField(
         default=False,
-        help_text='User-enabled secure mode'
+        help_text='Admin-enforced secure mode for summarization (user cannot disable)'
+    )
+    secure_mode_transcription_user = models.BooleanField(
+        default=False,
+        help_text='User-enabled secure mode for transcription'
+    )
+    secure_mode_summarization_user = models.BooleanField(
+        default=False,
+        help_text='User-enabled secure mode for summarization'
     )
 
     # Email notifications
