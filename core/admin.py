@@ -217,8 +217,8 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             ),
         }),
         ('Security', {
-            'fields': ('secure_mode_global',),
-            'description': 'Force secure mode for all users — disables cloud processing site-wide'
+            'fields': ('secure_mode_transcription', 'secure_mode_summarization'),
+            'description': 'Force secure mode for all users — disables cloud processing site-wide (superusers exempt). Check both to disable all cloud.'
         }),
         ('Live Transcription', {
             'fields': (
@@ -445,13 +445,15 @@ class UserProfileInline(UnfoldStackedInline):
                 'retention_transcriptions_days',
                 'delete_file_after_transcription',
                 'email_notifications',
-                'secure_mode_user',
+                'secure_mode_transcription_user',
+                'secure_mode_summarization_user',
             ),
             'description': 'Values the user can change at /settings/'
         }),
         ('Admin Controls', {
             'fields': (
-                'secure_mode_enforced',
+                'secure_mode_transcription_enforced',
+                'secure_mode_summarization_enforced',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
                 'is_sso_user',
