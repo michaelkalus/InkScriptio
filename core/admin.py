@@ -213,7 +213,6 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         ('Cloud Summarization (Anthropic)', {
             'fields': (
                 'cloud_summarization_enabled',
-                'anthropic_api_key',
                 'anthropic_model',
             ),
         }),
