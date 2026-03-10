@@ -2,6 +2,9 @@
 
 Při každém přepisu si volíte **strategii** (kde se zpracování provede) a **model** (jaký AI engine přepis vytvoří). Správná volba zásadně ovlivní přesnost, rychlost a soukromí vašich dat.
 
+!!! info "Dostupné modely závisí na konfiguraci administrátora"
+    Tato stránka popisuje všechny modely, které Inkscriptio podporuje. Na vašem serveru jsou aktivní pouze ty, které povolil administrátor — ostatní se v nabídce nezobrazí.
+
 ## Strategie: Local vs. Cloud
 
 | | Local | Cloud |
@@ -64,7 +67,7 @@ Cloudové modely jsou dostupné pouze pokud má administrátor nastaveny API kl�
 | **OpenAI Whisper v3** | OpenAI | Univerzální, vysoká přesnost |
 | **Google Chirp 3** | Google Cloud | Nahrávky až 8 hodin bez rozdělení |
 | **ElevenLabs Scribe v2** | ElevenLabs | Vestavěná diarizace až 32 mluvčích |
-| **Deepgram Nova-3** | Deepgram | Rychlý, supports live streaming |
+| **Deepgram Nova-3** | Deepgram | Pouze pro živé nahrávání (live přepis), ne pro dávkové soubory |
 
 ## Identifikace mluvčích (Diarizace)
 
@@ -72,7 +75,7 @@ Automatické rozlišení, kdo mluví, podporují tyto modely:
 
 - **WhisperX** — lokální, velmi přesné
 - **ElevenLabs Scribe v2** — cloudový, až 32 mluvčích
-- **Deepgram Nova-3** — cloudový, i pro live přepis
+- **Deepgram Nova-3** — cloudový, pouze v režimu živého nahrávání
 
 Ostatní modely přepis vytvoří bez označení mluvčích.
 
@@ -82,4 +85,4 @@ Pro soubory delší než **15 minut** aplikace automaticky nahrávku rozdělí n
 
 ## Live přepis
 
-Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3 v cloudovém režimu. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Deepgram Nova-3 je **výhradně** live model — pro dávkové nahrávání souborů není dostupný. Modely Qwen3-ASR a Parakeet live přepis nepodporují.

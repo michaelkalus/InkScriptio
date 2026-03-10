@@ -30,12 +30,13 @@ Do pole **URL** můžete vložit přímý odkaz na soubor. Systém si soubor st�
 
 Před spuštěním nahrávání můžete nastavit několik parametrů:
 
-- **Jazyk**: Vyberte, v jakém jazyce je nahrávka (např. Čeština, Angličtina).
-- **Model**: Vyberte si úroveň přesnosti. Obecně platí:
-    - **Tiny/Base**: Velmi rychlé, vhodné pro kvalitní nahrávky.
-    - **Medium/Large**: Pomalejší, ale mnohem přesnější i v horších podmínkách.
-    - **WhisperX**: Doporučeno pro identifikaci mluvčích.
-- **Identifikace mluvčích**: Pokud použijete podporovaný model (např. WhisperX), aplikace automaticky rozdělí text podle toho, kdo právě mluví.
+- **Jazyk**: Vyberte jazyk nahrávky (např. Čeština, Angličtina). Správný jazyk zlepšuje přesnost přepisu.
+- **Strategie**: **Local** zpracuje nahrávku na vašem serveru (data nikam neodesílá), **Cloud** ji odešle ke cloudovému poskytovateli. Viz [Modely a strategie](models.md).
+- **Model**: Výběr závisí na tom, které modely povolil administrátor. Dostupné modely jsou vždy viditelné v rozbalovacím seznamu — popis každého najdete v [Modely a strategie](models.md).
+- **Identifikace mluvčích**: Pokud vybraný model diarizaci podporuje (např. WhisperX), aplikace automaticky rozdělí text podle mluvčích.
+
+!!! info "Dostupné modely se liší podle instalace"
+    Administrátor může povolit nebo zakázat jednotlivé modely podle potřeb organizace. Pokud model v seznamu nevidíte, není na vašem serveru aktivní.
 
 ## Podporované formáty
 
