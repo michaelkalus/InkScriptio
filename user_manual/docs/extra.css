@@ -1,0 +1,21 @@
+:root {
+  /* Hlavní barva Inkscriptio (ink-900) */
+  --md-primary-fg-color:        #141d2b;
+  --md-primary-fg-color--light: #1e2d40;
+  --md-primary-fg-color--dark:  #0b1018;
+}
+
+/* Úprava horní lišty */
+.md-header {
+  background-color: var(--md-primary-fg-color);
+}
+
+/* Úprava tabů navigace */
+.md-tabs {
+  background-color: var(--md-primary-fg-color);
+}
+
+/* Změna barvy v patičce */
+.md-footer-meta {
+  background-color: var(--md-primary-fg-color--dark);
+}
