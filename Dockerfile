@@ -16,11 +16,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Install Python dependencies
-# Full freeze from working environment - use --no-deps to avoid
-# cross-package dependency conflicts between ML packages (whisperx,
-# transformers, huggingface-hub have mutually incompatible version pins)
-# CUDA libraries (cublas, cudnn) are included as pip packages for GPU support
 COPY requirements.txt .
+# Install MkDocs with dependencies first (needed for manual build)
+RUN pip install --no-cache-dir mkdocs==1.6.1 mkdocs-material==9.7.5
+# Install main app dependencies with --no-deps to preserve specific ML versions
 RUN pip install --no-cache-dir --no-deps --timeout=300 -r requirements.txt
 
 # Copy application code
