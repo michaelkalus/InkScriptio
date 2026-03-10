@@ -68,7 +68,7 @@ class UploadForm(forms.Form):
             self.fields['notify_on_completion'].initial = profile.email_notifications
 
             # Hide cloud options if secure mode
-            if profile.is_secure_mode:
+            if profile.is_transcription_secure:
                 self.fields['processing_strategy'].choices = [
                     ('local_secure', _('Local Secure (100% Private)'))
                 ]
