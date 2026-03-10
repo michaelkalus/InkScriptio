@@ -123,7 +123,7 @@
                  class="absolute right-0 z-10 mt-2 w-52 origin-top-right rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5">
                 <div class="py-1">
                     <!-- Create transcription -->
-                    <button @click="open = false; $dispatch('open-transcription-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
+                    <button @click="open = false; $dispatch('open-transcription-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}', createUrl: '{% url "core:file_create_transcription" pk=file.pk %}' })"
                             class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                         {% trans "Create transcription" %}
                     </button>

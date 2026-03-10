@@ -4,11 +4,12 @@
     open: false,
     fileId: '',
     fileName: '',
+    createUrl: '',
     strategy: '{{ user_profile.effective_default_strategy|default:"local_secure" }}',
     isSecureMode: {{ user_profile.is_secure_mode|yesno:'true,false' }}
 }"
      x-cloak
-     @open-transcription-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName"
+     @open-transcription-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName; createUrl = $event.detail.createUrl"
      @keydown.escape.window="open = false">
 
     <!-- Backdrop -->
@@ -23,7 +24,7 @@
             <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg"
                  @click.away="open = false">
 
-                <form :action="'/files/' + fileId + '/create-transcription/'" method="post">
+                <form :action="createUrl" method="post">
                     {% csrf_token %}
 
                     <div class="bg-white px-4 pb-4 pt-5 sm:p-6 sm:pb-4">
