@@ -203,25 +203,68 @@
             <div class="pb-6">
                 <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Security" %}</h3>
 
-                <div class="mt-6">
+                <div x-data="{
+    transcription: {% if form.instance.secure_mode_transcription_user %}true{% else %}false{% endif %},
+    summarization: {% if form.instance.secure_mode_summarization_user %}true{% else %}false{% endif %},
+    get both() { return this.transcription && this.summarization; },
+    set both(val) { this.transcription = val; this.summarization = val; }
+}" class="space-y-4 mt-6">
+
+                    <!-- Secure Mode (oboje) -->
                     <div class="flex items-start">
                         <div class="flex h-6 items-center">
-                            <input type="checkbox" name="secure_mode_user" id="id_secure_mode_user"
-                                   {% if form.instance.secure_mode_user or form.instance.secure_mode_enforced or site.secure_mode_global and not request.user.is_superuser %}checked{% endif %}
-                                   {% if form.instance.secure_mode_enforced or site.secure_mode_global and not request.user.is_superuser %}disabled{% endif %}
-                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.instance.secure_mode_enforced or site.secure_mode_global and not request.user.is_superuser %}opacity-50{% endif %}">
+                            <input type="checkbox" id="id_secure_mode_both"
+                                   :checked="both"
+                                   @change="both = $event.target.checked"
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
                         </div>
                         <div class="ml-3">
-                            <label for="id_secure_mode_user" class="text-sm font-medium text-stone-700">
-                                {% trans "Secure Mode" %}
+                            <label for="id_secure_mode_both" class="text-sm font-medium text-stone-700">
+                                {% trans "Secure Mode (přepis + sumarizace)" %}
+                            </label>
+                            <p class="text-xs text-stone-500">{% trans "Zakáže všechny cloud možnosti." %}</p>
+                        </div>
+                    </div>
+
+                    <!-- Secure Mode přepis -->
+                    <div class="flex items-start ml-6">
+                        <div class="flex h-6 items-center">
+                            <input type="checkbox" name="secure_mode_transcription_user" id="id_secure_mode_transcription_user"
+                                   x-model="transcription"
+                                   {% if form.secure_mode_transcription_user.field.disabled %}disabled{% endif %}
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.secure_mode_transcription_user.field.disabled %}opacity-50{% endif %}">
+                        </div>
+                        <div class="ml-3">
+                            <label for="id_secure_mode_transcription_user" class="text-sm font-medium text-stone-700">
+                                {% trans "Secure Mode přepis" %}
                             </label>
                             <p class="text-xs text-stone-500">
-                                {% if site.secure_mode_global and not request.user.is_superuser %}
-                                {% trans "Enabled globally by administrator. Cloud processing is disabled for all users." %}
-                                {% elif form.instance.secure_mode_enforced %}
-                                {% trans "Enforced by administrator. Cloud processing is disabled." %}
+                                {% if form.secure_mode_transcription_user.field.disabled %}
+                                    {{ form.secure_mode_transcription_user.help_text }}
                                 {% else %}
-                                {% trans "When enabled, cloud processing options are hidden. All data stays on this server." %}
+                                    {% trans "Cloud přepis bude zakázán." %}
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Secure Mode sumarizace -->
+                    <div class="flex items-start ml-6">
+                        <div class="flex h-6 items-center">
+                            <input type="checkbox" name="secure_mode_summarization_user" id="id_secure_mode_summarization_user"
+                                   x-model="summarization"
+                                   {% if form.secure_mode_summarization_user.field.disabled %}disabled{% endif %}
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.secure_mode_summarization_user.field.disabled %}opacity-50{% endif %}">
+                        </div>
+                        <div class="ml-3">
+                            <label for="id_secure_mode_summarization_user" class="text-sm font-medium text-stone-700">
+                                {% trans "Secure Mode sumarizace" %}
+                            </label>
+                            <p class="text-xs text-stone-500">
+                                {% if form.secure_mode_summarization_user.field.disabled %}
+                                    {{ form.secure_mode_summarization_user.help_text }}
+                                {% else %}
+                                    {% trans "Cloud sumarizace bude zakázána." %}
                                 {% endif %}
                             </p>
                         </div>
@@ -249,8 +292,10 @@
                     <dd class="text-stone-900">{% if profile.effective_retention_files_days %}{% blocktrans with days=profile.effective_retention_files_days %}{{ days }} days{% endblocktrans %}{% else %}{% trans "Never" %}{% endif %}</dd>
                     <dt class="text-stone-500">{% trans "Transcription retention" %}:</dt>
                     <dd class="text-stone-900">{% if profile.effective_retention_transcriptions_days %}{% blocktrans with days=profile.effective_retention_transcriptions_days %}{{ days }} days{% endblocktrans %}{% else %}{% trans "Never" %}{% endif %}</dd>
-                    <dt class="text-stone-500">{% trans "Secure mode" %}:</dt>
-                    <dd class="text-stone-900">{% if profile.is_secure_mode %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
+                    <dt class="text-stone-500">{% trans "Secure mode přepis" %}:</dt>
+                    <dd class="text-stone-900">{% if profile.is_transcription_secure %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
+                    <dt class="text-stone-500">{% trans "Secure mode sumarizace" %}:</dt>
+                    <dd class="text-stone-900">{% if profile.is_summarization_secure %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
                 </dl>
             </div>
 
