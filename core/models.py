@@ -939,10 +939,33 @@ class UserProfile(models.Model):
         return f'Profile for {self.user.username}'
 
     @property
+    def is_transcription_secure(self):
+        """True if transcription cloud is disabled for this user."""
+        if self.user.is_superuser:
+            return False
+        site = SiteSettings.get()
+        return (
+            site.secure_mode_transcription
+            or self.secure_mode_transcription_enforced
+            or self.secure_mode_transcription_user
+        )
+
+    @property
+    def is_summarization_secure(self):
+        """True if summarization cloud is disabled for this user."""
+        if self.user.is_superuser:
+            return False
+        site = SiteSettings.get()
+        return (
+            site.secure_mode_summarization
+            or self.secure_mode_summarization_enforced
+            or self.secure_mode_summarization_user
+        )
+
+    @property
     def is_secure_mode(self):
-        """True if global (except superusers), admin enforced, OR user enabled."""
-        global_secure = SiteSettings.get().secure_mode_global and not self.user.is_superuser
-        return global_secure or self.secure_mode_enforced or self.secure_mode_user
+        """True if both transcription AND summarization are in secure mode."""
+        return self.is_transcription_secure and self.is_summarization_secure
 
     @property
     def effective_default_model(self):
@@ -954,7 +977,7 @@ class UserProfile(models.Model):
     @property
     def effective_default_strategy(self):
         """User preference or site default; forced to 'local_secure' if secure mode."""
-        if self.is_secure_mode:
+        if self.is_transcription_secure:
             return 'local_secure'
         if self.default_strategy:
             return self.default_strategy
