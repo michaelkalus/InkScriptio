@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import path, include
+from django.views.generic.base import RedirectView
 from django.conf import settings
 from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
@@ -20,6 +21,9 @@ urlpatterns = [
     path('oidc/', include('mozilla_django_oidc.urls')),
     path('i18n/setlang/', core_views.set_language, name='set_language'),  # custom - before generic
     path('i18n/', include('django.conf.urls.i18n')),
+    
+    # User Manual - served from static
+    path('manual/', RedirectView.as_view(url='/static/user_manual/index.html', permanent=False), name='user_manual'),
 ]
 
 # i18n-wrapped patterns: admin, accounts, core app

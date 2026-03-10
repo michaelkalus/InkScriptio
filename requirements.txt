@@ -231,3 +231,5 @@ whisperx==3.7.6
 whitenoise==6.11.0
 yarl==1.22.0
 zope.interface==8.2
+mkdocs==1.6.1
+mkdocs-material==9.7.5

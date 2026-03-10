@@ -26,6 +26,9 @@ RUN pip install --no-cache-dir --no-deps --timeout=300 -r requirements.txt
 # Copy application code
 COPY . .
 
+# Build user manual (MkDocs)
+RUN cd user_manual && mkdocs build
+
 # Create directories for volumes
 RUN mkdir -p /app/models/whisper /app/models/pyannote /app/models/qwen3 /app/media /app/staticfiles /app/logs
 
