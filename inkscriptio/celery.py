@@ -1,6 +1,7 @@
 import os
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import worker_ready
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'inkscriptio.settings')
 
@@ -17,7 +18,22 @@ app.conf.beat_schedule = {
         'task': 'core.tasks.cleanup_expired_files',
         'schedule': crontab(hour=3, minute=0),  # Daily at 3:00 AM
     },
+    'cleanup-orphaned-transcriptions': {
+        'task': 'core.tasks.cleanup_orphaned_transcriptions',
+        'schedule': 600,  # Every 10 minutes
+    },
 }
 
 # Task routing is defined in settings.py (CELERY_TASK_ROUTES)
 # loaded via config_from_object() above
+
+
+@worker_ready.connect
+def on_worker_ready(sender, **kwargs):
+    """On worker startup, schedule orphan cleanup after a short delay.
+
+    The delay gives other workers time to register their active tasks
+    before we inspect — avoids false positives during simultaneous restarts.
+    """
+    from core.tasks import cleanup_orphaned_transcriptions
+    cleanup_orphaned_transcriptions.apply_async(countdown=15)

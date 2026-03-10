@@ -1594,6 +1594,47 @@ def post_process_live_recording(self, transcription_id: str):
 
 
 @shared_task
+def cleanup_orphaned_transcriptions():
+    """
+    Find transcriptions stuck in 'processing' state with no active Celery task
+    and mark them as failed. Called on worker startup (with delay) and periodically.
+    """
+    from core.models import Transcription
+
+    processing = Transcription.objects.filter(status=Transcription.Status.PROCESSING).exclude(celery_task_id='')
+    if not processing.exists():
+        return
+
+    # Collect all active + reserved task IDs across all workers
+    try:
+        from inkscriptio.celery import app as celery_app
+        inspector = celery_app.control.inspect(timeout=2.0)
+        active = inspector.active() or {}
+        reserved = inspector.reserved() or {}
+        active_task_ids = set()
+        for tasks in active.values():
+            for task in tasks:
+                active_task_ids.add(task['id'])
+        for tasks in reserved.values():
+            for task in tasks:
+                active_task_ids.add(task['id'])
+    except Exception as e:
+        logger.warning(f"cleanup_orphaned_transcriptions: could not inspect workers, skipping ({e})")
+        return
+
+    orphaned = processing.exclude(celery_task_id__in=active_task_ids)
+    count = orphaned.count()
+    if count:
+        orphaned.update(
+            status=Transcription.Status.FAILED,
+            error_message='Task was interrupted (worker restart or crash)',
+        )
+        logger.warning(f"cleanup_orphaned_transcriptions: marked {count} orphaned transcription(s) as failed")
+    else:
+        logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
+
+
+@shared_task
 def cleanup_expired_files():
     """
     Delete expired files and transcriptions based on retention settings.
