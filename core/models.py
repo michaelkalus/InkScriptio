@@ -653,13 +653,6 @@ class SiteSettings(models.Model):
         default='',
         help_text='Fallback model for long texts (CPU — slower, large context). Leave empty to always use default model.'
     )
-    anthropic_api_key = models.CharField(
-        max_length=255,
-        blank=True,
-        default='',
-        verbose_name='Anthropic API Key',
-        help_text='API key for Claude summarization. Leave empty to use ANTHROPIC_API_KEY env var.'
-    )
     anthropic_model = models.CharField(
         max_length=100,
         default='claude-haiku-4-5-20251001',
@@ -753,8 +746,8 @@ class SiteSettings(models.Model):
 
     @property
     def effective_anthropic_api_key(self):
-        """Returns DB key or falls back to env var."""
-        return self.anthropic_api_key or os.environ.get('ANTHROPIC_API_KEY', '')
+        """Returns Anthropic API key from ANTHROPIC_API_KEY environment variable."""
+        return os.environ.get('ANTHROPIC_API_KEY', '')
 
     @classmethod
     def get(cls):
