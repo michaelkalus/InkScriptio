@@ -1945,6 +1945,37 @@ def tag_autocomplete(request):
 
 
 # ---------------------------------------------------------------------------
+# User Manual
+# ---------------------------------------------------------------------------
+
+import mimetypes
+from pathlib import Path as _Path
+
+
+@login_required
+def user_manual(request, path='index.html'):
+    """Serve MkDocs-built user manual files. Login required."""
+    safe_path = _Path(path).as_posix().lstrip('/')
+    if '..' in safe_path:
+        raise Http404
+
+    # STATIC_ROOT = production (after collectstatic), STATICFILES_DIRS = dev
+    candidates = [_Path(settings.STATIC_ROOT) / 'user_manual' / safe_path]
+    for static_dir in settings.STATICFILES_DIRS:
+        candidates.append(_Path(static_dir) / 'user_manual' / safe_path)
+
+    for file_path in candidates:
+        if file_path.is_file():
+            content_type, _ = mimetypes.guess_type(str(file_path))
+            return FileResponse(
+                open(file_path, 'rb'),
+                content_type=content_type or 'application/octet-stream',
+            )
+
+    raise Http404
+
+
+# ---------------------------------------------------------------------------
 # Language switcher
 # ---------------------------------------------------------------------------
 
