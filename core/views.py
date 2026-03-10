@@ -283,7 +283,7 @@ def upload(request):
                 for name in tag_names.split(','):
                     name = name.strip().lower()[:50]
                     if name:
-                        tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+                        tag, _created = Tag.objects.get_or_create(name=name, owner=request.user)
                         transcription.tags.add(tag)
 
             # Trigger Celery transcription task
