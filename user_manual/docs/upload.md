@@ -38,6 +38,27 @@ Před spuštěním nahrávání můžete nastavit několik parametrů:
 !!! info "Dostupné modely se liší podle instalace"
     Administrátor může povolit nebo zakázat jednotlivé modely podle potřeb organizace. Pokud model v seznamu nevidíte, není na vašem serveru aktivní.
 
+## Volba modelu: Lokální vs. Cloud
+
+Při nahrávání souboru máte na výběr mezi dvěma hlavními typy zpracování. Každý z nich má své specifické výhody:
+
+### Lokální zpracování (Local)
+*   **Bezpečnost**: Data nikdy neopouštějí váš server. Je to ideální volba pro citlivé schůzky a interní data.
+*   **Náklady**: Zpracování probíhá na vlastní infrastruktuře bez dalších poplatků externím dodavatelům.
+*   **Rychlost**: Je závislá na výkonu vašeho serveru. U velmi dlouhých nahrávek může být pomalejší než v cloudu.
+
+### Cloudové zpracování (Cloud)
+*   **Kvalita**: Cloudové modely (např. OpenAI Whisper v3 nebo Deepgram Nova-3) jsou neustále aktualizovány a často nabízí nejvyšší možnou přesnost přepisu i u nekvalitních nahrávek.
+*   **Výkon a rychlost**: Cloudoví poskytovatelé disponují obrovským výpočetním výkonem, díky čemuž je přepis i sumarizace hotová v extrémně krátkém čase, bez ohledu na délku souboru.
+*   **Dostupnost**: Fronty pro cloudové a lokální zpracování jsou **zcela oddělené**. Pokud je lokální server vytížen, cloudové zpracování na něj nemusí čekat a proběhne okamžitě.
+
+## Nemusíte čekat u obrazovky
+
+Zpracování dlouhých nahrávek může trvat několik minut. V aplikaci Inkscriptio nemusíte mít otevřené okno ani čekat na dokončení:
+
+1.  **Zavření prohlížeče**: Po nahrání souboru můžete okno zavřít nebo aplikaci opustit. Zpracování běží na pozadí na serveru.
+2.  **E-mailové notifikace**: Pokud si v [nastavení profilu](settings.md#e-mailove-notifikace) aktivujete upozornění, pošleme vám e-mail v momentě, kdy je přepis hotový. V e-mailu najdete i přímý odkaz na výsledek.
+
 ## Podporované formáty
 
 Inkscriptio si poradí s většinou běžných formátů:
