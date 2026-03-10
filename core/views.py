@@ -440,7 +440,7 @@ def transcription_detail(request, pk):
     cloud_summarization_available = (
         site_settings.cloud_summarization_enabled
         and bool(site_settings.effective_anthropic_api_key)
-        and not request.user.profile.is_secure_mode
+        and not request.user.profile.is_summarization_secure
     )
 
     return render(request, 'core/transcription_detail.html', {
@@ -1315,7 +1315,7 @@ def file_create_transcription(request, pk):
     notify = request.POST.get('notify_on_completion') == 'on'
 
     # Validate secure mode
-    if user_profile.is_secure_mode and strategy == 'cloud_fast':
+    if user_profile.is_transcription_secure and strategy == 'cloud_fast':
         return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
 
     # Validate model is enabled
@@ -1429,7 +1429,7 @@ def generate_summary(request, pk):
         return HttpResponseForbidden(_("You don't have access to this template"))
 
     # Secure mode check
-    if request.user.profile.is_secure_mode and provider != 'ollama':
+    if request.user.profile.is_summarization_secure and provider != 'ollama':
         return HttpResponseForbidden(
             _("Cloud providers are disabled in secure mode")
         )
@@ -1695,7 +1695,7 @@ def record(request):
     # Check if user is in secure mode (no cloud)
     is_secure = False
     if hasattr(request.user, 'profile'):
-        is_secure = request.user.profile.is_secure_mode
+        is_secure = request.user.profile.is_transcription_secure
 
     return render(request, 'core/record.html', {
         'site_settings': site_settings,
@@ -1755,7 +1755,7 @@ def record_upload(request):
         )
 
     # Enforce secure mode
-    if hasattr(request.user, 'profile') and request.user.profile.is_secure_mode:
+    if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
         if session.strategy == 'cloud_fast':
             return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
 
