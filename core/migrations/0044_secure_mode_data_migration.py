@@ -2,24 +2,51 @@ from django.db import migrations
 
 
 def migrate_secure_mode_forward(apps, schema_editor):
-    # NOTE: The old fields (secure_mode_global, secure_mode_enforced, secure_mode_user)
-    # were removed by migration 0043_secure_mode_split before this migration runs.
-    # Data migration from old to new fields is therefore not possible via the ORM
-    # historical model. The new fields default to False, which matches the previous
-    # default behavior (secure mode off by default).
-    # If a live database needs data migration, run the migration BEFORE applying 0043,
-    # or use a raw SQL approach on the actual columns while they still exist.
-    pass
+    SiteSettings = apps.get_model('core', 'SiteSettings')
+    UserProfile = apps.get_model('core', 'UserProfile')
+
+    for site in SiteSettings.objects.all():
+        site.secure_mode_transcription = site.secure_mode_global
+        site.secure_mode_summarization = site.secure_mode_global
+        site.save()
+
+    for profile in UserProfile.objects.all():
+        profile.secure_mode_transcription_enforced = profile.secure_mode_enforced
+        profile.secure_mode_summarization_enforced = profile.secure_mode_enforced
+        profile.secure_mode_transcription_user = profile.secure_mode_user
+        profile.secure_mode_summarization_user = profile.secure_mode_user
+        profile.save()
 
 
 def migrate_secure_mode_backward(apps, schema_editor):
-    # Reverse: nothing to revert since forward is a no-op.
-    pass
+    SiteSettings = apps.get_model('core', 'SiteSettings')
+    UserProfile = apps.get_model('core', 'UserProfile')
+
+    for site in SiteSettings.objects.filter(
+        secure_mode_transcription=True, secure_mode_summarization=True
+    ):
+        site.secure_mode_global = True
+        site.save()
+
+    for profile in UserProfile.objects.filter(
+        secure_mode_transcription_enforced=True,
+        secure_mode_summarization_enforced=True
+    ):
+        profile.secure_mode_enforced = True
+        profile.save()
+
+    for profile in UserProfile.objects.filter(
+        secure_mode_transcription_user=True,
+        secure_mode_summarization_user=True
+    ):
+        profile.secure_mode_user = True
+        profile.save()
 
 
 class Migration(migrations.Migration):
+
     dependencies = [
-        ('core', '0043_secure_mode_split'),
+        ('core', '0043_secure_mode_add_fields'),
     ]
 
     operations = [
