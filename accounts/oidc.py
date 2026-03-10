@@ -24,6 +24,20 @@ logger = logging.getLogger('inkscriptio')
 class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
     """Custom OIDC backend for Azure AD with group-based access control."""
 
+    def get_userinfo(self, access_token, id_token, payload):
+        """Merge userinfo endpoint claims with ID token payload.
+
+        Azure AD does not include the 'groups' claim in the userinfo endpoint
+        response — it is only present in the ID token. mozilla-django-oidc uses
+        userinfo endpoint claims for verify_claims(), so we must merge them here.
+        """
+        userinfo = super().get_userinfo(access_token, id_token, payload)
+        # Pull claims from ID token that are absent from userinfo (e.g. 'groups')
+        for key, value in payload.items():
+            if key not in userinfo:
+                userinfo[key] = value
+        return userinfo
+
     def filter_users_by_claims(self, claims):
         """Find existing user by email from OIDC claims."""
         email = claims.get('email', '').strip().lower()
