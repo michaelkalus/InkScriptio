@@ -3,6 +3,44 @@
 {% block after_field_sets %}
 {{ block.super }}
 
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var transcription = document.getElementById('id_secure_mode_transcription');
+    var summarization = document.getElementById('id_secure_mode_summarization');
+    if (!transcription || !summarization) return;
+
+    // Create "both" checkbox and insert before the transcription row
+    var row = transcription.closest('.form-row, tr, .field-secure_mode_transcription').parentNode;
+    var bothRow = document.createElement('div');
+    bothRow.style.cssText = 'margin-bottom:8px;display:flex;align-items:center;gap:8px;';
+    bothRow.innerHTML = '<input type="checkbox" id="id_secure_mode_both" style="width:16px;height:16px;">'
+        + '<label for="id_secure_mode_both" style="font-weight:bold;cursor:pointer;">Secure Mode (přepis + sumarizace)</label>'
+        + '<span style="color:#6b7280;font-size:0.85em">— zkratka pro oba níže</span>';
+
+    var securityFieldset = transcription.closest('fieldset');
+    if (securityFieldset) {
+        securityFieldset.insertBefore(bothRow, securityFieldset.querySelector('.form-row, .field-box, tr'));
+    }
+
+    var both = document.getElementById('id_secure_mode_both');
+
+    function syncBothFromParts() {
+        both.checked = transcription.checked && summarization.checked;
+        both.indeterminate = !both.checked && (transcription.checked || summarization.checked);
+    }
+
+    both.addEventListener('change', function () {
+        transcription.checked = both.checked;
+        summarization.checked = both.checked;
+        both.indeterminate = false;
+    });
+    transcription.addEventListener('change', syncBothFromParts);
+    summarization.addEventListener('change', syncBothFromParts);
+
+    syncBothFromParts();
+});
+</script>
+
 {% if original %}
 <div style="margin-bottom: 16px;">
     <a href="{% url 'admin:sitesettings_usage_report' %}"
