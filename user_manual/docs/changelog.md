@@ -1,0 +1,54 @@
+# Historie verzí
+
+## 0.1.0 — březen 2026
+
+Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
+
+### Přidáno
+
+**Přepis**
+- Nahrání audio/video souboru nebo stažení z URL (včetně SharePoint/OneDrive)
+- Lokální přepis pomocí Whisper (faster-whisper, WhisperX, Qwen3-ASR, Parakeet)
+- Cloudový přepis přes OpenAI, Google Cloud, ElevenLabs nebo Deepgram
+- Automatická identifikace mluvčích (diarizace) a přejmenování mluvčích
+- Automatické rozdělení dlouhých nahrávek do bloků pro spolehlivé zpracování
+
+**Živé nahrávání**
+- Nahrávání přes mikrofon přímo v prohlížeči
+- Režim „pouze záznam" (diktafon) nebo „živý přepis" s real-time zobrazením textu
+- Přiřazení mluvčích probíhá automaticky na pozadí po ukončení nahrávání
+
+**Správa přepisů**
+- Seznam přepisů s filtrováním podle stavu, jazyka, modelu a štítků
+- Detail přepisu se synchronizovaným přehrávačem (klik na segment → přeskočení na místo v nahrávce)
+- Inline editace textu v jednotlivých segmentech
+- Přejmenování mluvčího pro jeden segment nebo všechna jeho vystoupení
+- Označení segmentů praporkem pro snadné vyhledání klíčových míst
+- Export do TXT, PDF a DOCX
+
+**Správa souborů**
+- Přehled všech nahrávek s inline přehrávačem
+- Extrakce audia z video souboru (stáhnout jako MP3 nebo uložit do knihovny)
+- Možnost smazat pouze nahrávku (text přepisu zůstane zachován)
+
+**Štítky**
+- Vlastní štítky pro organizaci přepisů
+- Automatické doplňování při zadávání
+- Filtrování v seznamu přepisů podle štítku
+
+**AI shrnutí**
+- Generování strukturovaného shrnutí z dokončeného přepisu
+- Tři předdefinované šablony: Klíčové body a akce, Komplexní shrnutí, Rychlý brief
+- Vlastní šablony shrnutí
+- Historie všech vygenerovaných shrnutí
+- Export shrnutí do TXT, PDF a DOCX
+
+**Uživatelské nastavení**
+- Výběr jazyka rozhraní (čeština / angličtina)
+- Výchozí model a strategie zpracování
+- E-mailová upozornění po dokončení přepisu
+- Konfigurovatelná automatická správa uložených dat
+
+**Přihlášení**
+- Přihlášení jménem a heslem
+- Single Sign-On přes Azure AD (Microsoft účty)
