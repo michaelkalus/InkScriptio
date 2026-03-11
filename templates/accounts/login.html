@@ -8,23 +8,23 @@
 {% block messages_toast %}{% endblock %}
 
 {% block content %}
-<div class="flex min-h-full flex-col justify-center py-12 sm:px-6 lg:px-8">
+<div class="flex min-h-full flex-col justify-center py-6 sm:px-6 lg:px-8">
     <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <a href="/" class="inline-block">
             {% static_exists 'inkscriptio_logo.png' as logo_exists %}
             {% if logo_exists %}
-                <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="mx-auto h-32 w-auto">
+                <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="mx-auto h-20 w-auto">
             {% else %}
                 <h1 class="font-display text-4xl font-bold text-stone-900 tracking-tight">InkScriptio</h1>
             {% endif %}
         </a>
-        <h2 class="mt-6 text-center text-xl font-medium leading-9 text-stone-600">
+        <h2 class="mt-4 text-center text-xl font-medium leading-9 text-stone-600">
             {% trans "Sign in to your account" %}
         </h2>
     </div>
 
-    <div class="mt-10 sm:mx-auto sm:w-full sm:max-w-md">
-        <div class="bg-white px-6 py-12 border border-stone-200 sm:rounded-lg sm:px-12">
+    <div class="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
+        <div class="bg-white px-6 py-8 border border-stone-200 sm:rounded-lg sm:px-12">
             {% for message in messages %}
             <div class="rounded-md {% if message.tags == 'error' %}bg-red-50 border-red-100{% else %}bg-blue-50 border-blue-100{% endif %} p-4 border mb-6">
                 <p class="text-sm {% if message.tags == 'error' %}text-red-800{% else %}text-blue-800{% endif %}">{{ message }}</p>
@@ -93,7 +93,7 @@
             </form>
         </div>
 
-        <p class="mt-10 text-center text-sm text-stone-500">
+        <p class="mt-6 text-center text-sm text-stone-500">
             {% trans "Don't have an account? Contact your administrator." %}
         </p>
         <p class="mt-3 text-center text-sm text-stone-400">
