@@ -33,6 +33,7 @@ class AuditEvent(models.Model):
         SSO_LOGIN_FAILED = 'sso_login_failed', _('SSO Login Failed')
         TAG_ADD = 'tag_add', _('Tag Added')
         TAG_REMOVE = 'tag_remove', _('Tag Removed')
+        USER_DELETED = 'user_deleted', _('User Deleted')
 
     user = models.ForeignKey(
         User,
