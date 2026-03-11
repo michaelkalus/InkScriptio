@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-inkscriptio}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - /data/inkscriptio/postgres:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-inkscriptio}"]
       interval: 5s
@@ -20,7 +20,7 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     volumes:
-      - /data/inkscriptio/redis:/data
+      - ${DATA_DIR:-./data}/redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -34,15 +34,15 @@ services:
     ports:
       - "${WEB_PORT:-8000}:8000"
     volumes:
-      - /data/inkscriptio/models/whisper:/app/models/whisper
-      - /data/inkscriptio/models/pyannote:/app/models/pyannote
-      - /data/inkscriptio/models/qwen3:/app/models/qwen3
-      - /data/inkscriptio/models/parakeet:/app/models/parakeet
-      - /data/inkscriptio/media:/app/media
-      - /data/inkscriptio/static:/app/staticfiles
-      - /data/inkscriptio/logs:/app/logs
+      - ${DATA_DIR:-./data}/models/whisper:/app/models/whisper
+      - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
+      - ${DATA_DIR:-./data}/models/qwen3:/app/models/qwen3
+      - ${DATA_DIR:-./data}/models/parakeet:/app/models/parakeet
+      - ${DATA_DIR:-./data}/media:/app/media
+      - ${DATA_DIR:-./data}/static:/app/staticfiles
+      - ${DATA_DIR:-./data}/logs:/app/logs
       # Persist Silero-VAD model cache (required for live local transcription):
-      - /data/inkscriptio/torch_cache:/root/.cache/torch
+      - ${DATA_DIR:-./data}/torch_cache:/root/.cache/torch
       # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
       # - ./google_creds.json:/app/google_creds.json:ro
     depends_on:
@@ -68,12 +68,12 @@ services:
     env_file: .env
     command: celery -A inkscriptio worker -Q local_queue --concurrency=1 -l info
     volumes:
-      - /data/inkscriptio/models/whisper:/app/models/whisper
-      - /data/inkscriptio/models/pyannote:/app/models/pyannote
-      - /data/inkscriptio/models/qwen3:/app/models/qwen3
-      - /data/inkscriptio/models/parakeet:/app/models/parakeet
-      - /data/inkscriptio/media:/app/media
-      - /data/inkscriptio/logs:/app/logs
+      - ${DATA_DIR:-./data}/models/whisper:/app/models/whisper
+      - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
+      - ${DATA_DIR:-./data}/models/qwen3:/app/models/qwen3
+      - ${DATA_DIR:-./data}/models/parakeet:/app/models/parakeet
+      - ${DATA_DIR:-./data}/media:/app/media
+      - ${DATA_DIR:-./data}/logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -95,8 +95,8 @@ services:
     env_file: .env
     command: celery -A inkscriptio worker -Q summary_queue --concurrency=1 -l info
     volumes:
-      - /data/inkscriptio/media:/app/media
-      - /data/inkscriptio/logs:/app/logs
+      - ${DATA_DIR:-./data}/media:/app/media
+      - ${DATA_DIR:-./data}/logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -111,8 +111,8 @@ services:
     env_file: .env
     command: celery -A inkscriptio worker -Q celery --concurrency=4 -l info
     volumes:
-      - /data/inkscriptio/media:/app/media
-      - /data/inkscriptio/logs:/app/logs
+      - ${DATA_DIR:-./data}/media:/app/media
+      - ${DATA_DIR:-./data}/logs:/app/logs
       # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
       # - ./google_creds.json:/app/google_creds.json:ro
     depends_on:
@@ -127,7 +127,7 @@ services:
     env_file: .env
     command: celery -A inkscriptio beat -l info
     volumes:
-      - /data/inkscriptio/logs:/app/logs
+      - ${DATA_DIR:-./data}/logs:/app/logs
     depends_on:
       postgres:
         condition: service_healthy
@@ -144,7 +144,7 @@ services:
     environment:
       - OLLAMA_NUM_PARALLEL=1  # Single request at a time — full GPU offload on 12GB cards
     volumes:
-      - /data/inkscriptio/ollama:/root/.ollama
+      - ${DATA_DIR:-./data}/ollama:/root/.ollama
     deploy:
       resources:
         reservations:
@@ -162,7 +162,7 @@ services:
       - "80:80"
     volumes:
       - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - /data/inkscriptio/static:/app/staticfiles:ro
-      - /data/inkscriptio/media:/app/media:ro
+      - ${DATA_DIR:-./data}/static:/app/staticfiles:ro
+      - ${DATA_DIR:-./data}/media:/app/media:ro
     depends_on:
       - web
