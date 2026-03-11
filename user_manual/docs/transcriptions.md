@@ -16,6 +16,8 @@ Zde vidíte přehled všech vašich nahrávek.
 
 Kliknutím na název v seznamu se dostanete do detailního zobrazení.
 
+![Detail přepisu](assets/screenshots/transcription-detail.png)
+
 ### Přehrávač a synchronizace
 
 V horní části najdete audio přehrávač. Při přehrávání aplikace automaticky zvýrazňuje aktuálně mluvený segment v textu. Kliknutím na libovolný segment v textu se přehrávání přesune na příslušné místo v nahrávce.
@@ -29,6 +31,8 @@ Přepis vytvořený AI můžete kdykoliv opravit:
 3. Změny potvrďte kliknutím na **Uložit**.
 
 ### Práce s mluvčími
+
+![Segmenty s mluvčími](assets/screenshots/transcription-segments.png)
 
 Pokud AI identifikovala mluvčí, můžete je přejmenovat:
 

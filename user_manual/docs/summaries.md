@@ -2,9 +2,9 @@
 
 Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované shrnutí. Hodí se zejména pro dlouhé schůzky, přednášky nebo rozhovory, kde potřebujete rychle zachytit klíčové body bez čtení celého textu.
 
-![Šablony shrnutí](assets/screenshots/summary-templates.png)
-
 ## Jak vygenerovat shrnutí
+
+![Záložka Shrnutí v detailu přepisu](assets/screenshots/transcription-summary.png)
 
 1. Otevřete detail dokončeného přepisu.
 2. Přejděte na záložku **Shrnutí**.
@@ -21,6 +21,8 @@ Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
     - **Cloud — Claude Haiku** (Anthropic): vyšší rychlost a kapacita pro velmi dlouhé přepisy; data jsou odeslána do cloudu Anthropic. *(Momentálně vypnuto administrátorem.)* Před použitím zkontrolujte podmínky Anthropic — viz [Bezpečnost a soukromí](privacy.md).
 
 ## Šablony shrnutí
+
+![Správa šablon shrnutí](assets/screenshots/summary-templates.png)
 
 Šablona říká AI, jakým způsobem má přepis zpracovat. Inkscriptio nabízí předdefinované šablony a možnost vytvořit vlastní.
 

@@ -20,6 +20,8 @@ Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis
 - **Nahrát soubor** — přetáhněte soubor do pole nebo klikněte pro výběr z disku.
 - **Stáhnout z URL** — vložte přímý odkaz na audio/video. Podporovány jsou přímé URL a SharePoint/OneDrive odkazy nastavené jako „Kdokoli s odkazem". Viz [Správa souborů](files.md) pro podrobnosti o SharePoint.
 
+![Formulář — záložka Stáhnout z URL](assets/screenshots/upload-url-tab.png)
+
 **Jazyk** — vyberte jazyk nahrávky (např. Čeština, Angličtina). Správná volba zlepšuje přesnost přepisu.
 
 **Strategie zpracování**:
