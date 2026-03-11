@@ -804,6 +804,10 @@ msgstr "Přihlásit se"
 msgid "Don't have an account? Contact your administrator."
 msgstr "Nemáte účet? Kontaktujte správce."
 
+#: templates/accounts/login.html:101
+msgid "User manual"
+msgstr "Uživatelský manuál"
+
 #: templates/base.html:72 templates/base.html:242
 #: templates/core/dashboard.html:5 templates/core/dashboard.html:12
 msgid "Dashboard"
