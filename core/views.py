@@ -36,8 +36,10 @@ logger = logging.getLogger(__name__)
 
 
 def get_queue_stats():
-    """Get queue statistics for both local and cloud queues."""
-    from core.models import Transcription
+    """Get queue statistics for local, cloud, and summary queues."""
+    from core.models import Transcription, AIToolResult, SiteSettings
+    from django.utils import timezone
+    from datetime import timedelta
 
     stats = {}
 
@@ -57,6 +59,21 @@ def get_queue_stats():
             'estimated_seconds': total_wait,
             'estimated_minutes': total_wait // 60
         }
+
+    # Summary queue: count AIToolResults with queued/processing status (last hour)
+    site_settings = SiteSettings.get()
+    stats['summary'] = {
+        'count': 0,
+        'ollama_configured': bool(site_settings.ollama_base_url),
+    }
+    if stats['summary']['ollama_configured']:
+        recent = AIToolResult.objects.filter(
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        )
+        stats['summary']['count'] = sum(
+            1 for r in recent if r.result.get('status') in ('queued', 'processing')
+        )
 
     return stats
 
