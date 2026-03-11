@@ -179,6 +179,48 @@ msgstr ""
 msgid "Secure mode is enforced by administrator"
 msgstr ""
 
+msgid "Secure Mode (přepis + sumarizace)"
+msgstr "Secure Mode (přepis + sumarizace)"
+
+msgid "Zakáže všechny cloud možnosti."
+msgstr "Zakáže všechny cloud možnosti."
+
+msgid "Secure Mode přepis"
+msgstr "Secure Mode přepis"
+
+msgid "Cloud přepis bude zakázán."
+msgstr "Cloud přepis bude zakázán."
+
+msgid "Secure Mode sumarizace"
+msgstr "Secure Mode sumarizace"
+
+msgid "Cloud sumarizace bude zakázána."
+msgstr "Cloud sumarizace bude zakázána."
+
+msgid "Nastaveno globálně administrátorem."
+msgstr "Nastaveno globálně administrátorem."
+
+msgid "Vynuceno administrátorem."
+msgstr "Vynuceno administrátorem."
+
+msgid "Transcription secure mode is enabled globally by administrator"
+msgstr "Transcription secure mode is enabled globally by administrator"
+
+msgid "Transcription secure mode is enforced by administrator"
+msgstr "Transcription secure mode is enforced by administrator"
+
+msgid "Summarization secure mode is enabled globally by administrator"
+msgstr "Summarization secure mode is enabled globally by administrator"
+
+msgid "Summarization secure mode is enforced by administrator"
+msgstr "Summarization secure mode is enforced by administrator"
+
+msgid "Secure mode přepis"
+msgstr "Secure mode přepis"
+
+msgid "Secure mode sumarizace"
+msgstr "Secure mode sumarizace"
+
 #: core/models.py:35
 msgid "Live Recording"
 msgstr ""
