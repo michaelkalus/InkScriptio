@@ -289,7 +289,7 @@ docker compose down
 # No dependencies needed — runs standalone against any Ollama instance
 python3 scripts/benchmark_ollama.py
 python3 scripts/benchmark_ollama.py http://192.168.1.100:11434
-python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-120k
+python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-48k
 ```
 
 ---

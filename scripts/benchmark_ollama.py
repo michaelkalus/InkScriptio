@@ -13,7 +13,7 @@ Usage:
 Examples:
     python3 scripts/benchmark_ollama.py
     python3 scripts/benchmark_ollama.py http://localhost:11434
-    python3 scripts/benchmark_ollama.py http://192.168.1.100:11434 qwen3-8b-120k
+    python3 scripts/benchmark_ollama.py http://192.168.1.100:11434 qwen3-8b-48k
     python3 scripts/benchmark_ollama.py http://192.168.1.100:11434 qwen2.5-72b-instruct-q4_K_M-120k
 """
 
@@ -225,8 +225,11 @@ def main():
     if len(sys.argv) > 2:
         model = sys.argv[2]
     else:
-        # Auto-select: prefer inkscriptio models, else first available
-        preferred = [m for m in models if "120k" in m or "24k" in m or "qwen" in m.lower()]
+        # Auto-select: prefer 48k, then 24k, then 120k, then any qwen model
+        preferred = [m for m in models if "48k" in m] or \
+                    [m for m in models if "24k" in m] or \
+                    [m for m in models if "120k" in m] or \
+                    [m for m in models if "qwen" in m.lower()]
         model = preferred[0] if preferred else models[0]
         print(f"Model autodetekován: {model}")
         print(f"Dostupné modely: {', '.join(models)}")
