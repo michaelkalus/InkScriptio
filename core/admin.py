@@ -493,6 +493,13 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     add_form = UserCreationForm
     change_form_template = 'admin/auth/user/change_form.html'
     inlines = [UserProfileInline]
+
+    def get_inlines(self, request, obj):
+        # Don't show UserProfileInline on add view — the signal creates the profile,
+        # and the inline would try to INSERT a second one (UNIQUE constraint error).
+        if obj is None:
+            return []
+        return super().get_inlines(request, obj)
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
