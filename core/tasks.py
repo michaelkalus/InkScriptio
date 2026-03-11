@@ -1779,7 +1779,7 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
 
 
 @shared_task(bind=True, max_retries=0)
-def generate_summary_task(self, transcription_id, template_id, provider="ollama"):
+def generate_summary_task(self, transcription_id, template_id, provider="ollama", result_id=None):
     """
     Vygeneruje sumarizaci přepisu pomocí AI modelu.
 
@@ -1819,16 +1819,26 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         if not transcription.text:
             raise ValueError("Transcription has no text content")
 
-        # 2. Create AIToolResult in processing state
-        result = AIToolResult.objects.create(
-            transcription=transcription,
-            tool_type=AIToolResult.ToolType.SUMMARY,
-            template=template,
-            llm_provider=provider,
-            result={"status": "processing"}
-        )
-
-        logger.info(f"Created AIToolResult {result.id} for summary generation")
+        # 2. Load existing AIToolResult (created by view with status="queued")
+        #    or create one for backward compatibility (direct task calls)
+        if result_id:
+            try:
+                result = AIToolResult.objects.get(id=result_id)
+            except AIToolResult.DoesNotExist:
+                logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
+                return {"success": False, "error": "AIToolResult not found"}
+            result.result = {"status": "processing"}
+            result.save(update_fields=['result'])
+            logger.info(f"Loaded AIToolResult {result.id}, status: queued → processing")
+        else:
+            result = AIToolResult.objects.create(
+                transcription=transcription,
+                tool_type=AIToolResult.ToolType.SUMMARY,
+                template=template,
+                llm_provider=provider,
+                result={"status": "processing"}
+            )
+            logger.info(f"Created AIToolResult {result.id} for summary generation")
 
         # Construct progress key for Redis tracking
         progress_key = f"summary_progress:{result.id}"

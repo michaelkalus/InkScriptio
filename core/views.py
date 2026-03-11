@@ -416,7 +416,7 @@ def transcription_detail(request, pk):
 
     # Detect if any summary is currently being generated
     processing_summary = next(
-        (s for s in summaries if s.result.get('status') == 'processing'),
+        (s for s in summaries if s.result.get('status') in ('processing', 'queued')),
         None
     )
 
@@ -1468,14 +1468,26 @@ def generate_summary(request, pk):
             status=503
         )
 
-    task = generate_summary_task.apply_async(
+    # Create AIToolResult immediately so frontend can see "queued" status
+    result = AIToolResult.objects.create(
+        transcription=transcription,
+        tool_type=AIToolResult.ToolType.SUMMARY,
+        template=template,
+        llm_provider=provider,
+        result={"status": "queued"}
+    )
+
+    # Dispatch task after DB commit to avoid race condition
+    from django.db import transaction
+    transaction.on_commit(lambda: generate_summary_task.apply_async(
         kwargs={
             'transcription_id': str(transcription.id),
             'template_id': str(template.id),
             'provider': provider,
+            'result_id': str(result.id),
         },
         queue=queue
-    )
+    ))
 
     # Audit log
     AuditEvent.log(
@@ -1485,13 +1497,13 @@ def generate_summary(request, pk):
             'transcription_id': str(transcription.id),
             'template_name': template.name,
             'provider': provider,
-            'task_id': task.id
+            'result_id': str(result.id)
         }
     )
 
     return JsonResponse({
         "success": True,
-        "task_id": task.id,
+        "result_id": str(result.id),
         "message": _("Summary generation started")
     })
 
