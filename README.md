@@ -242,23 +242,24 @@ docker compose --profile ollama --profile nginx up -d
 
 ## Data directories
 
-Docker volumes are bound to `/data/inkscriptio/` on the host:
+All persistent data is stored under a single base directory controlled by the `DATA_DIR` variable (default: `./data` relative to `docker-compose.yml`).
 
-| Path | Contents |
+| Subdirectory | Contents |
 |---|---|
-| `/data/inkscriptio/media/` | Uploaded audio/video files |
-| `/data/inkscriptio/models/whisper/` | Whisper models |
-| `/data/inkscriptio/models/pyannote/` | Pyannote diarization models |
-| `/data/inkscriptio/models/qwen3/` | Qwen3-ASR model |
-| `/data/inkscriptio/models/parakeet/` | Parakeet TDT model |
-| `/data/inkscriptio/postgres/` | PostgreSQL data |
-| `/data/inkscriptio/logs/` | Application logs |
-| `/data/inkscriptio/ollama/` | Ollama model cache (--profile ollama) |
+| `media/` | Uploaded audio/video files |
+| `models/whisper/` | Whisper models |
+| `models/pyannote/` | Pyannote diarization models |
+| `models/qwen3/` | Qwen3-ASR model |
+| `models/parakeet/` | Parakeet TDT model |
+| `postgres/` | PostgreSQL data |
+| `logs/` | Application logs |
+| `ollama/` | Ollama model cache (--profile ollama) |
 
-Make sure the base directory exists before first start:
+**Default (no configuration needed):** Docker creates `./data/` automatically next to `docker-compose.yml`.
+
+**Custom path** (e.g. dedicated disk): add to `.env`:
 ```bash
-sudo mkdir -p /data/inkscriptio
-sudo chown $USER:$USER /data/inkscriptio
+DATA_DIR=/data/inkscriptio
 ```
 
 ---
