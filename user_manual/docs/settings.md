@@ -2,6 +2,8 @@
 
 V sekci **Nastavení** (ikona ozubeného kola v horním menu) si můžete přizpůsobit chování aplikace svým potřebám.
 
+![Nastavení profilu](assets/screenshots/settings.png)
+
 ## Osobní preference
 
 Zde můžete nastavit výchozí hodnoty, které se vám budou automaticky předvyplňovat při nahrávání nových souborů:

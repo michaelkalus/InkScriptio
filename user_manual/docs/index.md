@@ -2,6 +2,8 @@
 
 Inkscriptio je moderní webová aplikace určená k automatickému přepisu audio a video nahrávek do textové podoby pomocí umělé inteligence (AI).
 
+![Dashboard](assets/screenshots/dashboard.png)
+
 ## Ochrana dat a bezpečnost
 
 Bezpečnost vašich informací je pro nás prioritou. Aplikace umožňuje dva režimy zpracování:

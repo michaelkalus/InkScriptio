@@ -4,6 +4,8 @@ Všechny vaše transkripce najdete v sekci **Přepisy**, kde je můžete spravov
 
 ## Seznam přepisů
 
+![Seznam přepisů](assets/screenshots/transcription-list.png)
+
 Zde vidíte přehled všech vašich nahrávek.
 
 - **Status**: Každý přepis má svůj stav (**Čeká**, **Zpracovává se**, **Dokončeno**, **Chyba**).

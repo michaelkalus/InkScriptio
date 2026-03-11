@@ -6,6 +6,8 @@ Inkscriptio rozlišuje dva oddělené pracovní postupy: **nahrání souboru** (
 
 ## Způsob 1: Nový přepis (soubor + přepis najednou)
 
+![Formulář nového přepisu](assets/screenshots/upload.png)
+
 Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis.
 
 1. Klikněte na tlačítko **+ Nový** v pravém horním rohu a zvolte **Nový přepis**.

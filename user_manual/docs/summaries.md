@@ -2,6 +2,8 @@
 
 Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované shrnutí. Hodí se zejména pro dlouhé schůzky, přednášky nebo rozhovory, kde potřebujete rychle zachytit klíčové body bez čtení celého textu.
 
+![Šablony shrnutí](assets/screenshots/summary-templates.png)
+
 ## Jak vygenerovat shrnutí
 
 1. Otevřete detail dokončeného přepisu.
