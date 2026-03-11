@@ -1,6 +1,7 @@
 import logging
 import os
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
@@ -163,9 +164,30 @@ class SummaryTemplateAdmin(UnfoldModelAdmin):
         super().save_model(request, obj, form, change)
 
 
+class SiteSettingsAdminForm(forms.ModelForm):
+    secure_mode_both = forms.BooleanField(
+        required=False,
+        label='Secure Mode (přepis + sumarizace)',
+        help_text='Zkratka — zapne/vypne oba přepínače níže najednou. Uložení se řídí hodnotami dílčích přepínačů.',
+    )
+
+    class Meta:
+        model = SiteSettings
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        instance = kwargs.get('instance')
+        if instance and instance.pk:
+            self.fields['secure_mode_both'].initial = (
+                instance.secure_mode_transcription and instance.secure_mode_summarization
+            )
+
+
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(UnfoldModelAdmin):
     """Admin for organization-wide settings (singleton)."""
+    form = SiteSettingsAdminForm
     change_form_template = 'admin/core/sitesettings/change_form.html'
 
     fieldsets = (
@@ -217,8 +239,8 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             ),
         }),
         ('Security', {
-            'fields': ('secure_mode_transcription', 'secure_mode_summarization'),
-            'description': 'Force secure mode for all users — disables cloud processing site-wide (superusers exempt). Check both to disable all cloud.'
+            'fields': ('secure_mode_both', 'secure_mode_transcription', 'secure_mode_summarization'),
+            'description': 'Force secure mode for all users — disables cloud processing site-wide (superusers exempt).'
         }),
         ('Live Transcription', {
             'fields': (
