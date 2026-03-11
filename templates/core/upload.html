@@ -203,7 +203,7 @@
                     </label>
 
                     <!-- Cloud Option -->
-                    {% if not request.user.profile.is_secure_mode %}
+                    {% if not request.user.profile.is_transcription_secure %}
                     <label class="relative flex cursor-pointer rounded-lg border border-stone-300 bg-white p-4 shadow-sm focus:outline-none hover:bg-stone-50" id="option-cloud">
                         <input type="radio" name="processing_strategy" value="cloud_fast" class="sr-only">
                         <span class="flex flex-1">
