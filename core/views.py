@@ -1952,9 +1952,8 @@ import mimetypes
 from pathlib import Path as _Path
 
 
-@login_required
 def user_manual(request, path='index.html'):
-    """Serve MkDocs-built user manual files. Login required."""
+    """Serve MkDocs-built user manual files. Public access."""
     safe_path = _Path(path).as_posix().lstrip('/')
     if '..' in safe_path:
         raise Http404
