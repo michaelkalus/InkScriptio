@@ -10,6 +10,7 @@ Custom backend for mozilla-django-oidc that:
 import logging
 from urllib.parse import urlencode
 
+import requests
 from django.conf import settings
 from django.contrib import messages
 from django.urls import reverse
@@ -140,7 +141,22 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
     def authenticate(self, request, **kwargs):
         """Override to add audit logging."""
-        user = super().authenticate(request, **kwargs)
+        try:
+            user = super().authenticate(request, **kwargs)
+        except requests.exceptions.HTTPError as e:
+            logger.error(f"SSO authentication failed due to HTTP error (misconfiguration?): {e}")
+            if request:
+                messages.error(
+                    request,
+                    'SSO sign-in failed due to a configuration error. '
+                    'Please contact your administrator.',
+                )
+            AuditEvent.log(
+                AuditEvent.EventType.SSO_LOGIN_FAILED,
+                request=request,
+                details={'provider': 'azure_ad', 'error': str(e)},
+            )
+            return None
 
         if user:
             AuditEvent.log(
