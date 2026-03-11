@@ -153,8 +153,23 @@ def dashboard_processing(request):
         status__in=['pending', 'processing']
     ).select_related('media_file').order_by('created_at')
 
+    # Active summaries (queued or processing) for this user.
+    # Only Ollama — Anthropic goes to celery queue (concurrency=4, rarely queues).
+    from core.models import AIToolResult
+    from django.utils import timezone
+    from datetime import timedelta
+    active_summaries = [
+        r for r in AIToolResult.objects.filter(
+            transcription__owner=request.user,
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        ).select_related('transcription', 'transcription__media_file', 'template')
+        if r.result.get('status') in ('queued', 'processing')
+    ]
+
     return render(request, 'core/partials/dashboard_processing.html', {
         'processing': processing,
+        'active_summaries': active_summaries,
     })
 
 
