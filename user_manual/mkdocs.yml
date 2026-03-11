@@ -56,6 +56,7 @@ nav:
   - Nastavení:
       - Uživatelský profil: settings.md
   - FAQ: faq.md
+  - Historie verzí: changelog.md
 
 markdown_extensions:
   - admonition
