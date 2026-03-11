@@ -86,7 +86,7 @@ WHISPER_DEVICE=cuda
 WHISPER_COMPUTE=float16
 
 # Model to use (downloaded automatically on first start):
-WHISPER_DEFAULT_MODEL=large-v3
+WHISPER_DEFAULT_MODEL=whisperx-large-v3
 
 # Download multiple models at once (comma-separated):
 # WHISPER_DOWNLOAD_MODELS=large-v3,turbo
