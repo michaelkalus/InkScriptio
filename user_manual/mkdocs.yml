@@ -52,6 +52,7 @@ nav:
       - Export: export.md
   - Referenční příručka:
       - Modely a strategie: models.md
+      - Bezpečnost a soukromí: privacy.md
   - Nastavení:
       - Uživatelský profil: settings.md
   - FAQ: faq.md
