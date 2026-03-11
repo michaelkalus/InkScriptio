@@ -1,4 +1,7 @@
-# Živé nahrávání
+# Živé nahrávání <span style="font-size: 0.6em; vertical-align: middle; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 4px; padding: 2px 8px; font-weight: 600;">Beta</span>
+
+!!! warning "Funkce ve vývoji"
+    Živé nahrávání je aktuálně v beta verzi a může se chovat nestandardně. Funkce je aktivně testována a vylepšována. Pokud narazíte na problém, kontaktujte správce systému.
 
 Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeči. K dispozici jsou dva režimy:
 
