@@ -16,6 +16,7 @@ Bezpečnost vašich informací je pro nás prioritou. Aplikace umožňuje dva re
 - **Přepis nahrávek**: Nahrajte soubor v běžných formátech (MP3, WAV, MP4 atd.) a nechte AI vytvořit textový záznam.
 - **Identifikace mluvčích**: Aplikace dokáže rozpoznat různé hlasy a přisoudit text konkrétním osobám.
 - **Živé nahrávání**: Přepisujte schůzky nebo poznámky v reálném čase přímo v prohlížeči.
+- **Extrakce audia z videa**: Nahrajte video soubor a nechte aplikaci automaticky extrahovat zvukovou stopu — tu pak přepište nebo stáhněte jako MP3.
 - **Editace a export**: Upravujte výsledný text, opravujte jména mluvčích a exportujte výsledky.
 - **Chytré shrnutí**: Nechte si zdlouhavé nahrávky shrnout do stručných bodů pomocí lokální nebo cloudové AI.
 
