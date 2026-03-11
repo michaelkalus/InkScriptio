@@ -4,6 +4,12 @@
 
 ## Přidání štítku k přepisu
 
+Štítky lze přidat dvěma způsoby:
+
+**Při nahrávání souboru** — v upload formuláři je pole pro štítky. Zadejte název (nebo více názvů oddělených čárkou) ještě před spuštěním přepisu.
+
+**V detailu přepisu** — po dokončení přepisu:
+
 1. Otevřete detail přepisu.
 2. V sekci štítků (pod názvem souboru) klikněte na **+ Přidat štítek**.
 3. Začněte psát — aplikace nabídne existující štítky, které jste dříve použili.

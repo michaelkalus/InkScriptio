@@ -11,7 +11,12 @@ Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
 5. Vyčkejte — zpracování trvá obvykle 20–180 sekund podle délky nahrávky.
 
 !!! info "Dostupnost funkce"
-    Shrnutí je dostupné pouze pokud administrátor nakonfiguroval AI model (lokální Ollama nebo cloudového poskytovatele). Pokud záložka Shrnutí chybí, obraťte se na správce systému.
+    Shrnutí je dostupné pouze pokud administrátor nakonfiguroval AI model. Pokud záložka Shrnutí chybí, obraťte se na správce systému.
+
+    **Aktuálně dostupné modely pro shrnutí:**
+
+    - **Lokální — Qwen3:8B** (Ollama): data neopouštějí server, zpracování probíhá přímo na serveru organizace.
+    - **Cloud — Claude Haiku** (Anthropic): vyšší rychlost a kapacita pro velmi dlouhé přepisy; data jsou odeslána do cloudu Anthropic. *(Momentálně vypnuto administrátorem.)* Před použitím zkontrolujte podmínky Anthropic — viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
 
 ## Šablony shrnutí
 

@@ -48,6 +48,10 @@ Pokud máte video soubor (MP4, MOV, AVI…) a potřebujete pouze zvukovou stopu 
     - Máte záznam ze schůzky jako video, ale chcete archivovat jen přepis a zvuk.
     - Potřebujete odeslat nahrávku jako MP3 bez obrazu.
     - Chcete zmenšit objem dat — audio je mnohonásobně menší než video.
+    - Chcete nahrávku použít v externích nástrojích jako **NotebookLM**, **ChatGPT** nebo jiné AI platformy, které mají limit velikosti souboru — MP3 z extrakce je výrazně menší než původní video.
+
+!!! warning "Podmínky použití externích nástrojů"
+    Pokud nahrávku nahráváte do externích služeb (NotebookLM, ChatGPT apod.), zkontrolujte jejich podmínky použití dat — zejména jak nakládají s nahraným obsahem a zda ho využívají pro trénování modelů. Viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
 
 ## Smazání souboru
 

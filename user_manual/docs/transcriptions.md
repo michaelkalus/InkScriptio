@@ -7,40 +7,49 @@ Všechny vaše transkripce najdete v sekci **Přepisy**, kde je můžete spravov
 Zde vidíte přehled všech vašich nahrávek.
 
 - **Status**: Každý přepis má svůj stav (**Čeká**, **Zpracovává se**, **Dokončeno**, **Chyba**).
-- **Filtrování**: Můžete filtrovat podle jazyka nebo modelu.
-- **Vyhledávání**: Hledejte podle názvu souboru nebo textu v přepisu.
+- **Filtrování**: Filtrujte podle stavu, jazyka, modelu nebo přiřazených štítků.
+- **Vyhledávání**: Hledejte podle názvu souboru.
 
 ## Detail přepisu
 
 Kliknutím na název v seznamu se dostanete do detailního zobrazení.
 
-### Přehrávač a Synchronizace
-V horní části najdete audio přehrávač. Při přehrávání aplikace automaticky zvýrazňuje aktuálně mluvený segment v textu.
+### Přehrávač a synchronizace
+
+V horní části najdete audio přehrávač. Při přehrávání aplikace automaticky zvýrazňuje aktuálně mluvený segment v textu. Kliknutím na libovolný segment v textu se přehrávání přesune na příslušné místo v nahrávce.
 
 ### Editace textu
+
 Přepis vytvořený AI můžete kdykoliv opravit:
-1. Klikněte na tlačítko **Upravit**.
-2. Upravte text v jednotlivých polích.
+
+1. Klikněte na tlačítko **Upravit** u daného segmentu.
+2. Upravte text v poli.
 3. Změny potvrďte kliknutím na **Uložit**.
 
 ### Práce s mluvčími
+
 Pokud AI identifikovala mluvčí, můžete je přejmenovat:
+
 1. Klikněte na jméno mluvčího (např. **SPEAKER_00**).
 2. Zadejte skutečné jméno.
 3. Vyberte, zda chcete přejmenovat pouze tento výskyt, nebo všechna místa, kde tento člověk mluví.
 
 ## Štítky (Tags)
 
-Ke každému přepisu můžete přiřadit libovolné štítky pro snadnou organizaci. Klikněte na **+ Přidat štítek** v detailu přepisu, zadejte název nebo vyberte z existujících. V seznamu přepisů lze pak filtrovat kliknutím na libovolný štítek.
+Ke každému přepisu můžete přiřadit libovolné štítky pro snadnou organizaci. Klikněte na **+ Přidat štítek** v detailu přepisu, zadejte název nebo vyberte z existujících. Štítky lze přidat i přímo při nahrávání souboru. V seznamu přepisů lze filtrovat kliknutím na libovolný štítek.
 
 Podrobněji viz [Štítky](tags.md).
 
 ## Segmentové značky (Flags)
 
-Během nahrávání nebo při prohlížení detailu můžete důležitá místa označit "praporkem" (Flags). To vám usnadní pozdější hledání klíčových informací v dlouhých záznamech.
+Během nahrávání nebo při prohlížení detailu můžete důležitá místa označit "praporkem" (Flag). To vám usnadní pozdější hledání klíčových informací v dlouhých záznamech. Označené segmenty jsou vizuálně zvýrazněny.
 
-## Smazání přepisu
+## Smazání přepisu nebo nahrávky
 
-Pokud už přepis nepotřebujete, můžete jej smazat pomocí tlačítka s ikonou koše.
+U každého přepisu jsou k dispozici dvě možnosti smazání:
+
+- **Smazat pouze nahrávku** — odstraní originální audio/video soubor, textový přepis zůstane zachován (včetně segmentů, štítků a shrnutí). Vhodné pro úsporu místa.
+- **Smazat přepis** — odstraní celý záznam včetně textu. Pokud je k přepisu stále přiložen soubor, bude smazán i ten.
+
 !!! warning "Pozor"
-    Smazáním přepisu dojde k trvalému odstranění dat. Pokud byl u přepisu ponechán i původní audio soubor, bude smazán také.
+    Smazání je nevratné.

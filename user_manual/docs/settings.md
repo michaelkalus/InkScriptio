@@ -6,15 +6,27 @@ V sekci **Nastavení** (ikona ozubeného kola v horním menu) si můžete přizp
 
 Zde můžete nastavit výchozí hodnoty, které se vám budou automaticky předvyplňovat při nahrávání nových souborů:
 
-- **Výchozí jazyk**: Nastavte si češtinu nebo angličtinu jako preferovaný jazyk.
-- **Výchozí model**: Pokud nejčastěji používáte například model **Medium**, uložte si jej zde jako výchozí.
+- **Výchozí jazyk**: Nastavte si češtinu nebo angličtinu jako preferovaný jazyk nahrávek.
+- **Výchozí model**: Pokud nejčastěji používáte například model **WhisperX**, uložte si jej zde jako výchozí.
+- **Jazyk rozhraní**: Přepínejte mezi češtinou a angličtinou pomocí přepínače jazyka v horní navigaci.
 
 ## E-mailové notifikace
 
 Inkscriptio vás může informovat o dokončení přepisu e-mailem. To je užitečné zejména u dlouhých nahrávek, jejichž zpracování může trvat déle.
 
 - **Dostávat upozornění**: Zapněte nebo vypněte zasílání e-mailů.
-- **Upozornění u jednotlivých nahrávek**: I když máte notifikace globálně vypnuté, můžete si je zapnout individuálně u konkrétního nahrávání.
+- **Upozornění u jednotlivých nahrávek**: I když máte notifikace globálně vypnuté, můžete si je zapnout individuálně u konkrétního nahrávání zaškrtnutím volby při uploadu.
+
+## Secure Mode
+
+Secure mode zakazuje odesílání dat cloudovým poskytovatelům. Lze nastavit **nezávisle pro přepis a sumarizaci**.
+
+- **Secure Mode (přepis + sumarizace)** — zkratka, která zapne oba níže uvedené přepínače najednou.
+- **Secure Mode přepis** — při zapnutí je dostupná pouze lokální strategie přepisu; cloudové modely (OpenAI, Google, ElevenLabs, Deepgram) jsou skryty.
+- **Secure Mode sumarizace** — při zapnutí je dostupná pouze lokální sumarizace (Ollama); cloudové poskytovatele shrnutí (Claude, OpenAI) jsou skryty.
+
+!!! warning "Administrátorská omezení"
+    Administrátor může Secure mode vynutit globálně nebo pro váš účet. V takovém případě je příslušný přepínač zobrazený jako zakázaný (šedý) a nelze ho změnit. Svůj Secure mode lze pouze zpřísnit, ne zmírnit nad rámec toho, co povolil administrátor.
 
 ## Automatické mazání (Retence)
 

@@ -1,13 +1,20 @@
 # Živé nahrávání
 
-Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeči a sledovat přepis v reálném čase.
+Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeči. K dispozici jsou dva režimy:
+
+- **Nahrát pouze** — aplikace nahrávku zaznamená a uloží, přepis spustíte ručně po skončení.
+- **Živý přepis** — text se zobrazuje průběžně v reálném čase během nahrávání.
 
 ## Jak spustit nahrávání
 
 1. V horním menu klikněte na **Nahrát živě** (ikona mikrofonu).
 2. Povolte prohlížeči přístup k mikrofonu.
-3. Vyberte jazyk a model (doporučujeme modely označené jako **Live capable**).
-4. Klikněte na červené tlačítko **Start**.
+3. Vyberte **režim**: Nahrát pouze nebo Živý přepis.
+4. Pokud zvolíte Živý přepis, vyberte jazyk a model (doporučujeme **WhisperX** — lokálně dostupný a podporuje live přepis).
+5. Klikněte na červené tlačítko **Start**.
+
+!!! info "Dostupné modely pro live přepis"
+    Živý přepis podporují pouze modely na bázi faster-whisper (WhisperX, Turbo, Large-v3 apod.) a cloudový Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
 
 ## Práce během nahrávání
 
@@ -17,8 +24,10 @@ Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeč
 
 ## Dokončení nahrávky
 
-Jakmile skončíte, klikněte na tlačítko **Zastavit**.
-Aplikace dokončí finální zpracování (včetně identifikace mluvčích, pokud byla zvolena) a uloží záznam do vaší knihovny.
+Jakmile skončíte, klikněte na tlačítko **Zastavit**. Aplikace nahrávku uloží a spustí finální zpracování na pozadí:
+
+- **Identifikace mluvčích** (diarizace) probíhá asynchronně po zastavení. V detailu přepisu uvidíte indikátor *"Přiřazuji mluvčí…"*, který zmizí po dokončení — obvykle do několika minut.
+- Výsledný přepis je dostupný okamžitě, jména mluvčích se doplní automaticky.
 
 !!! tip "Záloha nahrávky"
     Během nahrávání si můžete stáhnout audio soubor jako lokální zálohu do svého počítače.

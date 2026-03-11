@@ -1,69 +1,66 @@
-# Nahrávání souborů
+# Nahrávání souborů a spuštění přepisu
 
-Inkscriptio umožňuje nahrávat audio a video soubory různými způsoby, aby byl přepis co nejjednodušší.
+Inkscriptio rozlišuje dva oddělené pracovní postupy: **nahrání souboru** (bez okamžitého přepisu) a **spuštění nového přepisu** (soubor + přepis dohromady).
 
-## Jak nahrát soubor
+---
 
-V horní navigační liště klikněte na tlačítko **Nahrát** (ikona mraku).
+## Způsob 1: Nový přepis (soubor + přepis najednou)
 
-### 1. Přetažení souboru (Drag & Drop)
-Můžete jednoduše přetáhnout jeden nebo více souborů přímo do označené oblasti na stránce.
+Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis.
 
-### 2. Výběr z počítače
-Kliknutím do označené oblasti se otevře dialogové okno pro výběr souboru z vašeho disku.
+1. Klikněte na tlačítko **+ Nový** v pravém horním rohu a zvolte **Nový přepis**.
+2. Vyplňte formulář (viz níže) a klikněte na **Nahrát a přepsat** (nebo **Stáhnout a přepsat** při zadání URL).
 
-### 3. Stažení z internetu (URL)
-Do pole **URL** můžete vložit přímý odkaz na soubor. Systém si soubor stáhne sám na pozadí.
+### Pole formuláře
 
-**Přímé URL** (např. odkaz na MP3 nebo MP4 soubor) fungují bez dalšího nastavení.
+**Zdroj souboru** (záložky):
 
-**SharePoint a OneDrive** fungují za podmínky, že odkaz je nastaven jako **Sdílet s kýmkoli (Anyone)**:
+- **Nahrát soubor** — přetáhněte soubor do pole nebo klikněte pro výběr z disku.
+- **Stáhnout z URL** — vložte přímý odkaz na audio/video. Podporovány jsou přímé URL a SharePoint/OneDrive odkazy nastavené jako „Kdokoli s odkazem". Viz [Správa souborů](files.md) pro podrobnosti o SharePoint.
 
-1. V SharePointu nebo OneDrivu klikněte na soubor pravým tlačítkem → **Sdílet**.
-2. V dialogu nastavte přístup na **Kdokoli s odkazem** (Anyone with the link).
-3. Zkopírujte vygenerovaný odkaz a vložte ho do Inkscriptio.
+**Jazyk** — vyberte jazyk nahrávky (např. Čeština, Angličtina). Správná volba zlepšuje přesnost přepisu.
 
-!!! warning "Firemní (organizační) odkaz nefunguje"
-    Odkaz sdílený pouze *v rámci organizace* (Organization) vyžaduje speciální konfiguraci Azure AD na straně administrátora. Pokud nahráváte ze SharePointu a stahování selže, ověřte, že odkaz je skutečně nastaven na „Kdokoli".
+**Strategie zpracování**:
 
-## Nastavení přepisu
+- **Secure Local** — přepis probíhá na vašem serveru, data nikam neodesílá. Doporučeno pro citlivé nahrávky.
+- **Cloud Fast** — přepis odešle nahrávku ke cloudovému poskytovateli (rychlejší, zejména pro dlouhé nahrávky). Zobrazí se pouze pokud administrátor cloudové zpracování povolil a není zapnutý Secure mode. Viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
 
-Před spuštěním nahrávání můžete nastavit několik parametrů:
+**Model** — závisí na zvolené strategii. Dostupné modely povoluje administrátor. Popis modelů viz [Modely a strategie](models.md).
 
-- **Jazyk**: Vyberte jazyk nahrávky (např. Čeština, Angličtina). Správný jazyk zlepšuje přesnost přepisu.
-- **Strategie**: **Local** zpracuje nahrávku na vašem serveru (data nikam neodesílá), **Cloud** ji odešle ke cloudovému poskytovateli. Viz [Modely a strategie](models.md).
-- **Model**: Výběr závisí na tom, které modely povolil administrátor. Dostupné modely jsou vždy viditelné v rozbalovacím seznamu — popis každého najdete v [Modely a strategie](models.md).
-- **Identifikace mluvčích**: Pokud vybraný model diarizaci podporuje (např. WhisperX), aplikace automaticky rozdělí text podle mluvčích.
+**Identifikace mluvčích** — pokud vybraný model diarizaci podporuje (např. WhisperX), aplikace automaticky rozdělí text podle mluvčích.
 
-!!! info "Dostupné modely se liší podle instalace"
-    Administrátor může povolit nebo zakázat jednotlivé modely podle potřeb organizace. Pokud model v seznamu nevidíte, není na vašem serveru aktivní.
+**Smazat soubor po přepisu** *(volitelné)* — originální soubor bude po dokončení přepisu automaticky smazán. Hodí se pokud nepotřebujete archivovat nahrávku.
 
-## Volba modelu: Lokální vs. Cloud
+**Upozornit e-mailem po dokončení** *(volitelné)* — zobrazí se pouze pokud máte nastavenu e-mailovou adresu a administrátor e-mailová upozornění povolil. Výchozí hodnota vychází z vašeho [nastavení profilu](settings.md).
 
-Při nahrávání souboru máte na výběr mezi dvěma hlavními typy zpracování. Každý z nich má své specifické výhody:
+**Štítky** *(volitelné)* — přiřaďte přepisu štítky pro pozdější organizaci a filtrování. Zadejte název a stiskněte Enter nebo čárku. Štítky lze přidat nebo odebrat i dodatečně v detailu přepisu. Viz [Štítky](tags.md).
 
-### Lokální zpracování (Local)
-*   **Bezpečnost**: Data nikdy neopouštějí váš server. Je to ideální volba pro citlivé schůzky a interní data.
-*   **Náklady**: Zpracování probíhá na vlastní infrastruktuře bez dalších poplatků externím dodavatelům.
-*   **Rychlost**: Je závislá na výkonu vašeho serveru. U velmi dlouhých nahrávek může být pomalejší než v cloudu.
+### Podporované formáty
 
-### Cloudové zpracování (Cloud)
-*   **Kvalita**: Cloudové modely (např. OpenAI Whisper v3 nebo Deepgram Nova-3) jsou neustále aktualizovány a často nabízí nejvyšší možnou přesnost přepisu i u nekvalitních nahrávek.
-*   **Výkon a rychlost**: Cloudoví poskytovatelé disponují obrovským výpočetním výkonem, díky čemuž je přepis i sumarizace hotová v extrémně krátkém čase, bez ohledu na délku souboru.
-*   **Dostupnost**: Fronty pro cloudové a lokální zpracování jsou **zcela oddělené**. Pokud je lokální server vytížen, cloudové zpracování na něj nemusí čekat a proběhne okamžitě.
-
-## Nemusíte čekat u obrazovky
-
-Zpracování dlouhých nahrávek může trvat několik minut. V aplikaci Inkscriptio nemusíte mít otevřené okno ani čekat na dokončení:
-
-1.  **Zavření prohlížeče**: Po nahrání souboru můžete okno zavřít nebo aplikaci opustit. Zpracování běží na pozadí na serveru.
-2.  **E-mailové notifikace**: Pokud si v [nastavení profilu](settings.md#e-mailove-notifikace) aktivujete upozornění, pošleme vám e-mail v momentě, kdy je přepis hotový. V e-mailu najdete i přímý odkaz na výsledek.
-
-## Podporované formáty
-
-Inkscriptio si poradí s většinou běžných formátů:
 - **Audio**: MP3, WAV, FLAC, M4A, OGG
 - **Video**: MP4, WebM, MOV, AVI
 
 !!! note "Zpracování videa"
-    Při nahrání video souboru aplikace automaticky extrahuje zvukovou stopu a tu následně přepíše. Samotné video nezůstává uloženo, pokud nenastavíte jinak.
+    Při nahrání videa aplikace automaticky extrahuje zvukovou stopu a tu přepíše. Samotné video zůstane uloženo v sekci Soubory, pokud nezaškrtnete „Smazat soubor po přepisu".
+
+---
+
+## Způsob 2: Nahrání souboru bez přepisu
+
+Pokud chcete soubor nejdříve uložit a přepis spustit později (nebo vůbec), použijte sekci **Soubory**.
+
+1. Klikněte na **Soubory** v horní navigaci.
+2. V horní části stránky je upload zona — soubory lze přidat přetažením nebo přes tlačítko pro výběr, případně zadat URL.
+3. Soubor se uloží bez spuštění přepisu.
+4. Přepis zahájíte kdykoli kliknutím na ikonu **+** u daného souboru.
+
+Viz [Správa souborů](files.md) pro podrobnosti.
+
+---
+
+## Nemusíte čekat u obrazovky
+
+Zpracování dlouhých nahrávek může trvat několik minut. V Inkscriptiu nemusíte mít otevřené okno ani čekat na dokončení:
+
+1. **Zavření prohlížeče** — po nahrání souboru můžete okno zavřít. Zpracování běží na pozadí na serveru.
+2. **E-mailová notifikace** — pokud si v [nastavení profilu](settings.md#e-mailove-notifikace) aktivujete upozornění, pošleme vám e-mail v momentě, kdy je přepis hotový. V e-mailu najdete přímý odkaz na výsledek.

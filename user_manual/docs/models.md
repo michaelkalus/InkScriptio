@@ -5,6 +5,8 @@ Při každém přepisu si volíte **strategii** (kde se zpracování provede) a 
 !!! info "Dostupné modely závisí na konfiguraci administrátora"
     Tato stránka popisuje všechny modely, které Inkscriptio podporuje. Na vašem serveru jsou aktivní pouze ty, které povolil administrátor — ostatní se v nabídce nezobrazí.
 
+    **Aktuálně aktivní modely:** lokálně **WhisperX** a **Qwen3-ASR**. Pro sumarizaci lokálně **Qwen3:8B**, cloudově **Claude Haiku** (cloud sumarizace momentálně vypnuta).
+
 ## Strategie: Local vs. Cloud
 
 | | Local | Cloud |
@@ -19,7 +21,7 @@ Při každém přepisu si volíte **strategii** (kde se zpracování provede) a 
     Pro citlivé nahrávky (interní schůzky, osobní data) vždy volte **Local**. Cloud použijte pro nárazové velké objemy nebo pokud lokální hardware nestačí.
 
 !!! info "Secure mode"
-    Pokud je zapnutý Secure mode (administrátorem nebo ve vašem profilu), Cloud strategie je skryta a nelze ji použít.
+    Secure mode lze nastavit samostatně pro **přepis** a pro **sumarizaci**. Pokud je zapnutý Secure mode pro přepis (administrátorem nebo ve vašem profilu), Cloud strategie přepisu je skryta. Secure mode pro sumarizaci nezávisle omezuje cloudové poskytovatele shrnutí.
 
 ## Lokální modely
 
@@ -40,13 +42,14 @@ WhisperX je vylepšená verze Whisper s **přesným zarovnáním na úrovni slov
 
 - Ideální pro: nahrávky s více mluvčími (schůzky, rozhovory, panely)
 - Výstup: každý segment je označen, kdo mluví (SPEAKER_00, SPEAKER_01, …)
+- Rychlost: přibližně 1/10 délky nahrávky
 - Podporuje live přepis: **Ano**
 
 ### Qwen3-ASR
 
 Model od Alibaba, výborný pro **češtinu a 52 dalších jazyků**.
 
-- Rychlý, vhodný pro střední délky nahrávek
+- Rychlý, srovnatelný s WhisperX (přibližně 1/10 délky nahrávky)
 - Časy segmentů jsou odhadované (ne z analýzy zvuku)
 - Podporuje live přepis: **Ne**
 
@@ -62,12 +65,15 @@ Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesn
 
 Cloudové modely jsou dostupné pouze pokud má administrátor nastaveny API klíče příslušných služeb.
 
+!!! warning "Podmínky použití dat"
+    Při použití cloudových modelů jsou vaše nahrávky odesílány externímu poskytovateli. Před použitím zkontrolujte jejich podmínky — zejména zda data využívají pro trénování modelů. Viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
+
 | Model | Poskytovatel | Silné stránky |
 |-------|-------------|---------------|
 | **OpenAI Whisper v3** | OpenAI | Univerzální, vysoká přesnost |
 | **Google Chirp 3** | Google Cloud | Nahrávky až 8 hodin bez rozdělení |
 | **ElevenLabs Scribe v2** | ElevenLabs | Vestavěná diarizace až 32 mluvčích |
-| **Deepgram Nova-3** | Deepgram | Pouze pro živé nahrávání (live přepis), ne pro dávkové soubory |
+| **Deepgram Nova-3** | Deepgram | Dávkové soubory i živé nahrávání, vestavěná diarizace |
 
 ## Identifikace mluvčích (Diarizace)
 
@@ -75,7 +81,7 @@ Automatické rozlišení, kdo mluví, podporují tyto modely:
 
 - **WhisperX** — lokální, velmi přesné
 - **ElevenLabs Scribe v2** — cloudový, až 32 mluvčích
-- **Deepgram Nova-3** — cloudový, pouze v režimu živého nahrávání
+- **Deepgram Nova-3** — cloudový, dávkové i live nahrávání
 
 Ostatní modely přepis vytvoří bez označení mluvčích.
 
@@ -85,4 +91,4 @@ Pro soubory delší než **15 minut** aplikace automaticky nahrávku rozdělí n
 
 ## Live přepis
 
-Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Deepgram Nova-3 je **výhradně** live model — pro dávkové nahrávání souborů není dostupný. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
