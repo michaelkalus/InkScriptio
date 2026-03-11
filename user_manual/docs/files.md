@@ -53,7 +53,7 @@ Pokud máte video soubor (MP4, MOV, AVI…) a potřebujete pouze zvukovou stopu 
     - Chcete nahrávku použít v externích nástrojích jako **NotebookLM**, **ChatGPT** nebo jiné AI platformy, které mají limit velikosti souboru — MP3 z extrakce je výrazně menší než původní video.
 
 !!! warning "Podmínky použití externích nástrojů"
-    Pokud nahrávku nahráváte do externích služeb (NotebookLM, ChatGPT apod.), zkontrolujte jejich podmínky použití dat — zejména jak nakládají s nahraným obsahem a zda ho využívají pro trénování modelů. Viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
+    Pokud nahrávku nahráváte do externích služeb (NotebookLM, ChatGPT apod.), zkontrolujte jejich podmínky použití dat — zejména jak nakládají s nahraným obsahem a zda ho využívají pro trénování modelů. Viz [Bezpečnost a soukromí](privacy.md).
 
 ## Smazání souboru
 

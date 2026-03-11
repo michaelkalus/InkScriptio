@@ -66,7 +66,7 @@ Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesn
 Cloudové modely jsou dostupné pouze pokud má administrátor nastaveny API klíče příslušných služeb.
 
 !!! warning "Podmínky použití dat"
-    Při použití cloudových modelů jsou vaše nahrávky odesílány externímu poskytovateli. Před použitím zkontrolujte jejich podmínky — zejména zda data využívají pro trénování modelů. Viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
+    Při použití cloudových modelů jsou vaše nahrávky odesílány externímu poskytovateli. Před použitím zkontrolujte jejich podmínky — zejména zda data využívají pro trénování modelů. Viz [Bezpečnost a soukromí](privacy.md).
 
 | Model | Poskytovatel | Silné stránky |
 |-------|-------------|---------------|

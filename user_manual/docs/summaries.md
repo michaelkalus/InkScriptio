@@ -18,7 +18,7 @@ Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
     **Aktuálně dostupné modely pro shrnutí:**
 
     - **Lokální — Qwen3:8B** (Ollama): data neopouštějí server, zpracování probíhá přímo na serveru organizace.
-    - **Cloud — Claude Haiku** (Anthropic): vyšší rychlost a kapacita pro velmi dlouhé přepisy; data jsou odeslána do cloudu Anthropic. *(Momentálně vypnuto administrátorem.)* Před použitím zkontrolujte podmínky Anthropic — viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
+    - **Cloud — Claude Haiku** (Anthropic): vyšší rychlost a kapacita pro velmi dlouhé přepisy; data jsou odeslána do cloudu Anthropic. *(Momentálně vypnuto administrátorem.)* Před použitím zkontrolujte podmínky Anthropic — viz [Bezpečnost a soukromí](privacy.md).
 
 ## Šablony shrnutí
 

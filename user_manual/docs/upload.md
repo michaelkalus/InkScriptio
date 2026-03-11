@@ -25,7 +25,7 @@ Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis
 **Strategie zpracování**:
 
 - **Secure Local** — přepis probíhá na vašem serveru, data nikam neodesílá. Doporučeno pro citlivé nahrávky.
-- **Cloud Fast** — přepis odešle nahrávku ke cloudovému poskytovateli (rychlejší, zejména pro dlouhé nahrávky). Zobrazí se pouze pokud administrátor cloudové zpracování povolil a není zapnutý Secure mode. Viz [Bezpečnost a soukromí](/security) *(připravujeme)*.
+- **Cloud Fast** — přepis odešle nahrávku ke cloudovému poskytovateli (rychlejší, zejména pro dlouhé nahrávky). Zobrazí se pouze pokud administrátor cloudové zpracování povolil a není zapnutý Secure mode. Viz [Bezpečnost a soukromí](privacy.md).
 
 **Model** — závisí na zvolené strategii. Dostupné modely povoluje administrátor. Popis modelů viz [Modely a strategie](models.md).
 
