@@ -1838,7 +1838,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         if site_settings.ollama_model_large:
             # Czech averages ~2.5 chars/token; reserve 4k tokens for prompt+response
             estimated_tokens = len(transcription.text) / 2.5
-            gpu_context_limit = 20000
+            gpu_context_limit = 45000  # 48k context window - 3k buffer for system prompt + output
             if estimated_tokens > gpu_context_limit:
                 ollama_model_name = site_settings.ollama_model_large
                 logger.info(
