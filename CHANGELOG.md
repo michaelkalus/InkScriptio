@@ -13,7 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Local transcription with faster-whisper (base → large-v3 models)
 - WhisperX integration with word-level alignment and speaker diarization
 - Qwen3-ASR 1.7B (Alibaba) for multilingual transcription including Czech
-- NVIDIA Parakeet TDT 0.6B (NeMo) for 25 EU languages including Czech
+- NVIDIA Parakeet TDT 0.6B (NeMo) — implemented but not available in this release due to dependency conflicts
 - Cloud transcription: OpenAI Whisper API, Google Cloud Speech-to-Text V2 (Chirp 3), ElevenLabs Scribe v2, Deepgram Nova-3
 - Speaker diarization via pyannote.audio with smart segment merging
 - Automatic chunking for long files (>15 min) with exponential backoff retry

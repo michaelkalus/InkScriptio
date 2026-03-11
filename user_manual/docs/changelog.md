@@ -8,7 +8,8 @@ Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
 
 **Přepis**
 - Nahrání audio/video souboru nebo stažení z URL (včetně SharePoint/OneDrive)
-- Lokální přepis pomocí Whisper (faster-whisper, WhisperX, Qwen3-ASR, Parakeet)
+- Lokální přepis pomocí Whisper (faster-whisper, WhisperX, Qwen3-ASR)
+- NVIDIA Parakeet TDT 0.6B — implementován, v této verzi nedostupný kvůli závislostem
 - Cloudový přepis přes OpenAI, Google Cloud, ElevenLabs nebo Deepgram
 - Automatická identifikace mluvčích (diarizace) a přejmenování mluvčích
 - Automatické rozdělení dlouhých nahrávek do bloků pro spolehlivé zpracování
