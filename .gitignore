@@ -19,8 +19,8 @@ static/user_manual/
 
 # Environment
 .env
-.env.local
-.env.production
+.env.*
+!.env.*.example
 
 # IDE
 .idea/
