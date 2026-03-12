@@ -421,9 +421,9 @@ function tagInput() {
     <div class="px-4 py-5 sm:p-6">
         {% if transcription.media_file %}
         <h3 class="text-lg font-display font-medium text-stone-900 mb-4">
-            {% if transcription.media_file.mime_type|slice:":5" == "video" and transcription.media_file.source != "recording" %}{% trans "Video" %}{% else %}{% trans "Audio" %}{% endif %}
+            {% if transcription.media_file.is_true_video %}{% trans "Video" %}{% else %}{% trans "Audio" %}{% endif %}
         </h3>
-        {% if transcription.media_file.mime_type|slice:":5" == "video" and transcription.media_file.source != "recording" %}
+        {% if transcription.media_file.is_true_video %}
         <video id="media-player" controls class="w-full max-h-96 rounded-lg bg-black">
             <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
             {% trans "Your browser does not support the video element." %}

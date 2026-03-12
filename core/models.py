@@ -50,6 +50,23 @@ class MediaFile(models.Model):
         return self.original_filename
 
     @property
+    def is_true_video(self):
+        """Check if this is a real video file (not a WebM audio recording).
+
+        MediaRecorder API creates video/webm containers for audio-only recordings.
+        These should be treated as audio, not video.
+        """
+        if not self.mime_type or not self.mime_type.startswith('video/'):
+            return False
+        # Recordings are always audio-only, even with video/webm MIME type
+        if self.source == 'recording':
+            return False
+        # WebM files with recording-style filenames (legacy, before source field)
+        if self.mime_type == 'video/webm' and self.original_filename and self.original_filename.startswith('recording_'):
+            return False
+        return True
+
+    @property
     def has_pending_extraction_download(self):
         """Check if a temporary extracted audio file is available for download."""
         from django.conf import settings
