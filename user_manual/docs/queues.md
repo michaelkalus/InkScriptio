@@ -28,11 +28,11 @@ Aplikace používá **tři oddělené fronty**:
 
 Na hlavní stránce (Dashboard) najdete dvě oblasti zobrazující stav front:
 
-**Karty front** — v horní části dashboardu se zobrazují tři karty:
+**Karty front** — v horní části dashboardu se zobrazují tři karty. U každé fronty vidíte zvlášť, kolik úloh se právě zpracovává a kolik čeká:
 
-- **Lokální přepis** — počet souborů čekajících na lokální přepis a odhadovaná doba zpracování.
-- **Cloud přepis** — počet souborů čekajících na cloudový přepis.
-- **Lokální sumarizace** — počet shrnutí čekajících ve frontě. Zobrazuje se pouze pokud je nakonfigurován lokální AI model.
+- **Lokální přepis** — počet souborů zpracovávaných a čekajících na lokální přepis, s odhadovanou dobou.
+- **Cloud přepis** — počet souborů ve cloudové frontě.
+- **Lokální sumarizace** — počet shrnutí ve frontě. Zobrazuje se pouze pokud je nakonfigurován lokální AI model.
 
 **Widget zpracování** — pod kartami se zobrazuje seznam právě zpracovávaných úloh. Uvidíte zde:
 
@@ -41,16 +41,22 @@ Na hlavní stránce (Dashboard) najdete dvě oblasti zobrazující stav front:
 
 Widget se automaticky obnovuje každé 3 sekundy, takže vidíte aktuální stav bez nutnosti obnovovat stránku.
 
+![Dashboard — karty front a widget zpracování](assets/screenshots/dashboard-queues.png)
+
 ### Stránka nového přepisu
 
 Na stránce **Nový přepis** se nad formulářem zobrazí informační banner, pokud ve frontě čeká alespoň jedna úloha. Díky tomu před odesláním souboru vidíte, zda budete čekat.
 
+![Banner stavu fronty na stránce nového přepisu](assets/screenshots/upload-queue-banner.png)
+
 ### Detail přepisu
 
-Při generování shrnutí se v detailu přepisu zobrazuje průběh:
+V záložce **Souhrn** se zobrazuje aktuální stav fronty sumarizace — kolik shrnutí se zpracovává a kolik čeká. Při generování shrnutí vidíte průběh:
 
 - **„Čeká ve frontě na zpracování..."** — shrnutí čeká, než se uvolní kapacita.
 - **Progress bar** — jakmile zpracování začne, uvidíte průběh s počtem vygenerovaných tokenů.
+
+![Stav fronty sumarizace v detailu přepisu](assets/screenshots/summary-queue-banner.png)
 
 ---
 
