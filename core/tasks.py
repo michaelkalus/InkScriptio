@@ -1787,6 +1787,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         transcription_id: UUID transcription (string)
         template_id: UUID summary template (string)
         provider: "ollama" | "openai" | "anthropic"
+        result_id: UUID of pre-created AIToolResult (None = create new, for backward compat)
 
     Returns:
         dict: {"success": True, "result_id": uuid}
