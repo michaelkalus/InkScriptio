@@ -1642,8 +1642,8 @@ def cleanup_orphaned_summaries(on_startup=False):
     Find AIToolResults stuck in 'queued' or 'processing' state and mark them
     as failed. Summaries don't store celery_task_id, so we use a time threshold.
 
-    On startup (after worker restart): 2 min threshold — any in-flight task is
-    definitely lost after a restart.
+    On startup (after worker restart): no time threshold — ALL queued/processing
+    summaries are orphaned because no Celery task survives a restart.
     Periodic (every 10 min): 30 min threshold — conservative, avoids killing
     legitimately slow summaries.
 
@@ -1651,12 +1651,17 @@ def cleanup_orphaned_summaries(on_startup=False):
     """
     from core.models import AIToolResult
 
-    threshold = 2 if on_startup else 30
-    cutoff = timezone.now() - timedelta(minutes=threshold)
-    recent = AIToolResult.objects.filter(created_at__lt=cutoff)
+    if on_startup:
+        # After worker restart, ALL queued/processing summaries are orphaned —
+        # no Celery task survives a restart. No time threshold needed.
+        candidates = AIToolResult.objects.all()
+    else:
+        # Periodic check: only flag summaries stuck for 30+ minutes
+        cutoff = timezone.now() - timedelta(minutes=30)
+        candidates = AIToolResult.objects.filter(created_at__lt=cutoff)
 
     count = 0
-    for r in recent:
+    for r in candidates:
         status = r.result.get('status')
         if status in ('queued', 'processing'):
             r.result['status'] = 'failed'
