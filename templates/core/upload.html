@@ -59,13 +59,13 @@
             <p class="font-medium text-stone-700">{% trans "Current queue status" %}</p>
             <ul class="mt-1 space-y-0.5">
                 {% if queue_stats.local.count > 0 %}
-                <li>{% trans "Local transcription:" %} {% blocktrans with count=queue_stats.local.count %}{{ count }} files{% endblocktrans %}{% if queue_stats.local.estimated_minutes > 0 %} {% blocktrans with minutes=queue_stats.local.estimated_minutes %}(~{{ minutes }} min){% endblocktrans %}{% endif %}</li>
+                <li>{% trans "Local transcription:" %} {% if queue_stats.local.processing > 0 %}{% blocktrans with count=queue_stats.local.processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if queue_stats.local.processing > 0 and queue_stats.local.queued > 0 %}, {% endif %}{% if queue_stats.local.queued > 0 %}{% blocktrans with count=queue_stats.local.queued %}{{ count }} waiting{% endblocktrans %}{% endif %}{% if queue_stats.local.estimated_minutes > 0 %} {% blocktrans with minutes=queue_stats.local.estimated_minutes %}(~{{ minutes }} min){% endblocktrans %}{% endif %}</li>
                 {% endif %}
                 {% if queue_stats.cloud.count > 0 %}
-                <li>{% trans "Cloud transcription:" %} {% blocktrans with count=queue_stats.cloud.count %}{{ count }} files{% endblocktrans %}</li>
+                <li>{% trans "Cloud transcription:" %} {% if queue_stats.cloud.processing > 0 %}{% blocktrans with count=queue_stats.cloud.processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if queue_stats.cloud.processing > 0 and queue_stats.cloud.queued > 0 %}, {% endif %}{% if queue_stats.cloud.queued > 0 %}{% blocktrans with count=queue_stats.cloud.queued %}{{ count }} waiting{% endblocktrans %}{% endif %}</li>
                 {% endif %}
                 {% if queue_stats.summary.count > 0 %}
-                <li>{% trans "Local summarization:" %} {% blocktrans with count=queue_stats.summary.count %}{{ count }} items{% endblocktrans %}</li>
+                <li>{% trans "Local summarization:" %} {% if queue_stats.summary.processing > 0 %}{% blocktrans with count=queue_stats.summary.processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if queue_stats.summary.processing > 0 and queue_stats.summary.queued > 0 %}, {% endif %}{% if queue_stats.summary.queued > 0 %}{% blocktrans with count=queue_stats.summary.queued %}{{ count }} waiting{% endblocktrans %}{% endif %}</li>
                 {% endif %}
             </ul>
         </div>

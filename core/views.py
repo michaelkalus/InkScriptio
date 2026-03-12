@@ -47,15 +47,27 @@ def get_queue_stats():
         pending = Transcription.objects.filter(
             status=Transcription.Status.PENDING,
             processing_strategy=strategy
+        ).count()
+
+        processing = Transcription.objects.filter(
+            status=Transcription.Status.PROCESSING,
+            processing_strategy=strategy
+        ).count()
+
+        pending_qs = Transcription.objects.filter(
+            status=Transcription.Status.PENDING,
+            processing_strategy=strategy
         ).order_by('created_at')
 
         total_wait = sum(
             t.get_estimated_seconds() or 300  # Default 5 min if unknown
-            for t in pending
+            for t in pending_qs
         )
 
         stats[label] = {
-            'count': pending.count(),
+            'count': pending + processing,
+            'processing': processing,
+            'queued': pending,
             'estimated_seconds': total_wait,
             'estimated_minutes': total_wait // 60
         }
@@ -64,6 +76,8 @@ def get_queue_stats():
     site_settings = SiteSettings.get()
     stats['summary'] = {
         'count': 0,
+        'processing': 0,
+        'queued': 0,
         'ollama_configured': bool(site_settings.ollama_base_url),
     }
     if stats['summary']['ollama_configured']:
@@ -71,9 +85,13 @@ def get_queue_stats():
             llm_provider='ollama',
             created_at__gte=timezone.now() - timedelta(hours=1)
         )
-        stats['summary']['count'] = sum(
-            1 for r in recent if r.result.get('status') in ('queued', 'processing')
-        )
+        for r in recent:
+            status = r.result.get('status')
+            if status == 'processing':
+                stats['summary']['processing'] += 1
+            elif status == 'queued':
+                stats['summary']['queued'] += 1
+        stats['summary']['count'] = stats['summary']['processing'] + stats['summary']['queued']
 
     return stats
 
@@ -476,8 +494,9 @@ def transcription_detail(request, pk):
         and not request.user.profile.is_summarization_secure
     )
 
-    # Summary queue count (all users) for queue info in summary tab
-    summary_queue_count = 0
+    # Summary queue counts (all users) for queue info in summary tab
+    summary_queue_processing = 0
+    summary_queue_waiting = 0
     if bool(site_settings.ollama_base_url):
         from django.utils import timezone
         from datetime import timedelta
@@ -485,9 +504,12 @@ def transcription_detail(request, pk):
             llm_provider='ollama',
             created_at__gte=timezone.now() - timedelta(hours=1)
         )
-        summary_queue_count = sum(
-            1 for r in recent if r.result.get('status') in ('queued', 'processing')
-        )
+        for r in recent:
+            status = r.result.get('status')
+            if status == 'processing':
+                summary_queue_processing += 1
+            elif status == 'queued':
+                summary_queue_waiting += 1
 
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
@@ -502,7 +524,8 @@ def transcription_detail(request, pk):
         'flagged_segments_data': flagged_segments_data,
         'cloud_summarization_available': cloud_summarization_available,
         'anthropic_model_name': site_settings.anthropic_model,
-        'summary_queue_count': summary_queue_count,
+        'summary_queue_processing': summary_queue_processing,
+        'summary_queue_waiting': summary_queue_waiting,
     })
 
 

@@ -1308,8 +1308,21 @@ msgid "Copy to clipboard"
 msgstr "Kopírovat do schránky"
 
 #, python-format
-msgid "%(count)s items waiting in summary queue"
-msgstr "Ve frontě sumarizace čeká %(count)s položek"
+msgid "%(count)s processing"
+msgstr "%(count)s zpracovává"
+
+#, python-format
+msgid "%(count)s waiting"
+msgstr "%(count)s čeká"
+
+msgid "Summary queue:"
+msgstr "Fronta sumarizace:"
+
+msgid "0 files"
+msgstr "0 souborů"
+
+msgid "0 items"
+msgstr "0 položek"
 
 msgid "Waiting in summary queue..."
 msgstr "Čeká ve frontě na zpracování..."

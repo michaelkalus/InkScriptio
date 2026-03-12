@@ -9,7 +9,9 @@
             </svg>
             <div>
                 <span class="text-sm text-stone-600">{% trans "Local transcription:" %}</span>
-                <span class="font-medium">{% blocktrans with count=queue_stats.local.count %}{{ count }} files{% endblocktrans %}</span>
+                <span class="font-medium">
+                    {% if queue_stats.local.processing > 0 %}{% blocktrans with count=queue_stats.local.processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if queue_stats.local.processing > 0 and queue_stats.local.queued > 0 %}, {% endif %}{% if queue_stats.local.queued > 0 %}{% blocktrans with count=queue_stats.local.queued %}{{ count }} waiting{% endblocktrans %}{% endif %}{% if queue_stats.local.count == 0 %}{% blocktrans %}0 files{% endblocktrans %}{% endif %}
+                </span>
                 {% if queue_stats.local.estimated_minutes > 0 %}
                 <span class="text-xs text-stone-500">{% blocktrans with minutes=queue_stats.local.estimated_minutes %}(~{{ minutes }} min){% endblocktrans %}</span>
                 {% endif %}
@@ -21,7 +23,9 @@
             </svg>
             <div>
                 <span class="text-sm text-stone-600">{% trans "Cloud transcription:" %}</span>
-                <span class="font-medium">{% blocktrans with count=queue_stats.cloud.count %}{{ count }} files{% endblocktrans %}</span>
+                <span class="font-medium">
+                    {% if queue_stats.cloud.processing > 0 %}{% blocktrans with count=queue_stats.cloud.processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if queue_stats.cloud.processing > 0 and queue_stats.cloud.queued > 0 %}, {% endif %}{% if queue_stats.cloud.queued > 0 %}{% blocktrans with count=queue_stats.cloud.queued %}{{ count }} waiting{% endblocktrans %}{% endif %}{% if queue_stats.cloud.count == 0 %}{% blocktrans %}0 files{% endblocktrans %}{% endif %}
+                </span>
                 {% if queue_stats.cloud.estimated_minutes > 0 %}
                 <span class="text-xs text-stone-500">{% blocktrans with minutes=queue_stats.cloud.estimated_minutes %}(~{{ minutes }} min){% endblocktrans %}</span>
                 {% endif %}
@@ -34,7 +38,9 @@
             </svg>
             <div>
                 <span class="text-sm text-stone-600">{% trans "Local summarization:" %}</span>
-                <span class="font-medium">{% blocktrans with count=queue_stats.summary.count %}{{ count }} items{% endblocktrans %}</span>
+                <span class="font-medium">
+                    {% if queue_stats.summary.processing > 0 %}{% blocktrans with count=queue_stats.summary.processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if queue_stats.summary.processing > 0 and queue_stats.summary.queued > 0 %}, {% endif %}{% if queue_stats.summary.queued > 0 %}{% blocktrans with count=queue_stats.summary.queued %}{{ count }} waiting{% endblocktrans %}{% endif %}{% if queue_stats.summary.count == 0 %}{% blocktrans %}0 items{% endblocktrans %}{% endif %}
+                </span>
             </div>
         </div>
         {% endif %}

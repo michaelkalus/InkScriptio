@@ -1288,7 +1288,20 @@ msgid "Copy to clipboard"
 msgstr ""
 
 #, python-format
-msgid "%(count)s items waiting in summary queue"
+msgid "%(count)s processing"
+msgstr ""
+
+#, python-format
+msgid "%(count)s waiting"
+msgstr ""
+
+msgid "Summary queue:"
+msgstr ""
+
+msgid "0 files"
+msgstr ""
+
+msgid "0 items"
 msgstr ""
 
 msgid "Waiting in summary queue..."
