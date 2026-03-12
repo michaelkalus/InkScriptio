@@ -69,4 +69,4 @@ Shrnutí lze exportovat ve formátech **TXT**, **PDF** a **DOCX** — stejně ja
 
 ## Délka nahrávky a limity
 
-Lokální AI zpracuje nahrávky až do délky přibližně **5–6 hodin**. Delší přepisy mohou být zkráceny. Zpracování neblokuje ostatní přepisy — shrnutí probíhají ve vlastní frontě.
+Lokální AI zpracuje nahrávky až do délky přibližně **5–6 hodin**. Delší přepisy mohou být zkráceny. Zpracování neblokuje ostatní přepisy — shrnutí probíhají ve vlastní frontě. Podrobnosti o fungování front viz [Fronty zpracování](queues.md).

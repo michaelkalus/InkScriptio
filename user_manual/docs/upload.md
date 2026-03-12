@@ -62,6 +62,10 @@ Viz [Správa souborů](files.md) pro podrobnosti.
 
 ---
 
+## Fronta zpracování
+
+Při nahrání souboru se přepis zařadí do fronty. Pokud ve frontě čekají soubory od ostatních uživatelů, zobrazí se nad formulářem informační banner s aktuálním stavem. Podrobnosti o fungování front viz [Fronty zpracování](queues.md).
+
 ## Nemusíte čekat u obrazovky
 
 Zpracování dlouhých nahrávek může trvat několik minut. V Inkscriptiu nemusíte mít otevřené okno ani čekat na dokončení:

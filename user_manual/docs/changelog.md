@@ -1,5 +1,21 @@
 # Historie verzí
 
+## 0.2.0 — březen 2026
+
+### Přidáno
+
+- Zobrazení stavu front na dashboardu — karty lokálního přepisu, cloud přepisu a lokální sumarizace
+- Widget zpracování na dashboardu zobrazuje čekající a probíhající přepisy i shrnutí
+- Informační banner o stavu front na stránce nového přepisu
+- Indikátor „Čeká ve frontě" při generování shrnutí v detailu přepisu
+- Stránka [Fronty zpracování](queues.md) v uživatelském manuálu
+
+### Opraveno
+
+- Pole pro štítky na stránce nového přepisu a v detailu přepisu nyní vizuálně odpovídá ostatním formulářovým polím
+
+---
+
 ## 0.1.0 — březen 2026
 
 Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
@@ -7,6 +23,7 @@ Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
 ### Přidáno
 
 **Přepis**
+
 - Nahrání audio/video souboru nebo stažení z URL (včetně SharePoint/OneDrive)
 - Lokální přepis pomocí Whisper (faster-whisper, WhisperX, Qwen3-ASR)
 - NVIDIA Parakeet TDT 0.6B — implementován, v této verzi nedostupný kvůli závislostem
@@ -15,11 +32,13 @@ Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
 - Automatické rozdělení dlouhých nahrávek do bloků pro spolehlivé zpracování
 
 **Živé nahrávání**
+
 - Nahrávání přes mikrofon přímo v prohlížeči
 - Režim „pouze záznam" (diktafon) nebo „živý přepis" s real-time zobrazením textu
 - Přiřazení mluvčích probíhá automaticky na pozadí po ukončení nahrávání
 
 **Správa přepisů**
+
 - Seznam přepisů s filtrováním podle stavu, jazyka, modelu a štítků
 - Detail přepisu se synchronizovaným přehrávačem (klik na segment → přeskočení na místo v nahrávce)
 - Inline editace textu v jednotlivých segmentech
@@ -28,16 +47,19 @@ Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
 - Export do TXT, PDF a DOCX
 
 **Správa souborů**
+
 - Přehled všech nahrávek s inline přehrávačem
 - Extrakce audia z video souboru (stáhnout jako MP3 nebo uložit do knihovny)
 - Možnost smazat pouze nahrávku (text přepisu zůstane zachován)
 
 **Štítky**
+
 - Vlastní štítky pro organizaci přepisů
 - Automatické doplňování při zadávání
 - Filtrování v seznamu přepisů podle štítku
 
 **AI shrnutí**
+
 - Generování strukturovaného shrnutí z dokončeného přepisu
 - Tři předdefinované šablony: Klíčové body a akce, Komplexní shrnutí, Rychlý brief
 - Vlastní šablony shrnutí
@@ -45,11 +67,13 @@ Toto je první veřejná beta verze Inkscriptia, připravená pro testování.
 - Export shrnutí do TXT, PDF a DOCX
 
 **Uživatelské nastavení**
+
 - Výběr jazyka rozhraní (čeština / angličtina)
 - Výchozí model a strategie zpracování
 - E-mailová upozornění po dokončení přepisu
 - Konfigurovatelná automatická správa uložených dat
 
 **Přihlášení**
+
 - Přihlášení jménem a heslem
 - Single Sign-On přes Azure AD (Microsoft účty)

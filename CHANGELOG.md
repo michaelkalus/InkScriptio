@@ -5,6 +5,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-03-12
+
+### Added
+
+- Summary queue visibility: AIToolResult created with `status="queued"` before Celery dispatch, visible on dashboard and transcription detail
+- Dashboard queue stats: renamed cards ("Local transcription", "Cloud transcription") + new "Local summarization" card (shown when Ollama configured)
+- Dashboard processing widget: shows active summaries (queued/processing) with template name and status
+- Upload page: queue status banner shown when items are waiting
+- Transcription detail: "Waiting in summary queue..." indicator with transition to progress bar when processing starts
+- User manual: "Fronty zpracování" (Queue processing) reference page
+
+### Fixed
+
+- Tag input styling on upload and transcription detail pages now matches standard form fields
+
 ## [0.1.0] - 2026-03-11
 
 ### Added

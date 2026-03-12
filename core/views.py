@@ -379,6 +379,7 @@ def upload(request):
         'whisper_status': whisper_status,
         'site_settings': site_settings,
         'user_profile': user_profile,
+        'queue_stats': get_queue_stats(),
     })
 
 
