@@ -1594,7 +1594,7 @@ def post_process_live_recording(self, transcription_id: str):
 
 
 @shared_task
-def cleanup_orphaned_transcriptions():
+def cleanup_orphaned_transcriptions(on_startup=False):
     """
     Find transcriptions stuck in 'processing' state with no active Celery task
     and mark them as failed. Called on worker startup (with delay) and periodically.
@@ -1632,6 +1632,47 @@ def cleanup_orphaned_transcriptions():
         logger.warning(f"cleanup_orphaned_transcriptions: marked {count} orphaned transcription(s) as failed")
     else:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
+
+    # Also clean up orphaned summaries (queued/processing with no active Celery task)
+    cleanup_orphaned_summaries(on_startup=on_startup)
+
+
+def cleanup_orphaned_summaries(on_startup=False):
+    """
+    Find AIToolResults stuck in 'queued' or 'processing' state and mark them
+    as failed. Summaries don't store celery_task_id, so we use a time threshold.
+
+    On startup (after worker restart): no time threshold — ALL queued/processing
+    summaries are orphaned because no Celery task survives a restart.
+    Periodic (every 10 min): 30 min threshold — conservative, avoids killing
+    legitimately slow summaries.
+
+    Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
+    """
+    from core.models import AIToolResult
+
+    if on_startup:
+        # After worker restart, ALL queued/processing summaries are orphaned —
+        # no Celery task survives a restart. No time threshold needed.
+        candidates = AIToolResult.objects.all()
+    else:
+        # Periodic check: only flag summaries stuck for 30+ minutes
+        cutoff = timezone.now() - timedelta(minutes=30)
+        candidates = AIToolResult.objects.filter(created_at__lt=cutoff)
+
+    count = 0
+    for r in candidates:
+        status = r.result.get('status')
+        if status in ('queued', 'processing'):
+            r.result['status'] = 'failed'
+            r.result['error'] = 'Task was interrupted (worker restart or crash)'
+            r.save(update_fields=['result'])
+            count += 1
+
+    if count:
+        logger.warning(f"cleanup_orphaned_summaries: marked {count} orphaned summary(ies) as failed")
+    else:
+        logger.info("cleanup_orphaned_summaries: no orphaned summaries found")
 
 
 @shared_task
@@ -1779,7 +1820,7 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
 
 
 @shared_task(bind=True, max_retries=0)
-def generate_summary_task(self, transcription_id, template_id, provider="ollama"):
+def generate_summary_task(self, transcription_id, template_id, provider="ollama", result_id=None):
     """
     Vygeneruje sumarizaci přepisu pomocí AI modelu.
 
@@ -1787,6 +1828,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         transcription_id: UUID transcription (string)
         template_id: UUID summary template (string)
         provider: "ollama" | "openai" | "anthropic"
+        result_id: UUID of pre-created AIToolResult (None = create new, for backward compat)
 
     Returns:
         dict: {"success": True, "result_id": uuid}
@@ -1819,16 +1861,26 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         if not transcription.text:
             raise ValueError("Transcription has no text content")
 
-        # 2. Create AIToolResult in processing state
-        result = AIToolResult.objects.create(
-            transcription=transcription,
-            tool_type=AIToolResult.ToolType.SUMMARY,
-            template=template,
-            llm_provider=provider,
-            result={"status": "processing"}
-        )
-
-        logger.info(f"Created AIToolResult {result.id} for summary generation")
+        # 2. Load existing AIToolResult (created by view with status="queued")
+        #    or create one for backward compatibility (direct task calls)
+        if result_id:
+            try:
+                result = AIToolResult.objects.get(id=result_id)
+            except AIToolResult.DoesNotExist:
+                logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
+                return {"success": False, "error": "AIToolResult not found"}
+            result.result = {"status": "processing"}
+            result.save(update_fields=['result'])
+            logger.info(f"Loaded AIToolResult {result.id}, status: queued → processing")
+        else:
+            result = AIToolResult.objects.create(
+                transcription=transcription,
+                tool_type=AIToolResult.ToolType.SUMMARY,
+                template=template,
+                llm_provider=provider,
+                result={"status": "processing"}
+            )
+            logger.info(f"Created AIToolResult {result.id} for summary generation")
 
         # Construct progress key for Redis tracking
         progress_key = f"summary_progress:{result.id}"

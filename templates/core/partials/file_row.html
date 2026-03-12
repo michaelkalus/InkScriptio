@@ -135,7 +135,7 @@
                     </a>
 
                     <!-- Extract audio (video files only, not recordings) -->
-                    {% if file.mime_type|slice:":5" == "video" and file.source != "recording" %}
+                    {% if file.is_true_video %}
                         {% if file.extraction_task_id %}
                         <span class="block px-4 py-2 text-sm text-stone-400 cursor-not-allowed italic">
                             {% trans "Extracting audio..." %}

@@ -106,6 +106,24 @@
   color: #8da8c2;
 }
 
+/* Search overlay (open state) — dark background so white text stays readable */
+[data-md-toggle="search"]:checked ~ .md-header .md-search__form {
+  background-color: #1e2d40;
+}
+
+[data-md-toggle="search"]:checked ~ .md-header .md-search__input {
+  color: #ffffff;
+}
+
+/* Search result list — ensure readable text */
+.md-search-result__link {
+  color: #1c1917;
+}
+
+[data-md-color-scheme="slate"] .md-search-result__link {
+  color: #e7e5e4;
+}
+
 /* -- Typography: Lora for headings --------------------------- */
 .md-typeset h1,
 .md-typeset h2,

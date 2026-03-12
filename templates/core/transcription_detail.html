@@ -260,7 +260,7 @@
                                    type="text"
                                    placeholder="{% trans "Tag name..." %}"
                                    maxlength="50"
-                                   class="w-32 rounded-md border-0 py-1 px-2 text-xs text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600">
+                                   class="w-48 h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                             <!-- Autocomplete dropdown -->
                             <div x-show="suggestions.length > 0"
                                  x-cloak
@@ -421,9 +421,9 @@ function tagInput() {
     <div class="px-4 py-5 sm:p-6">
         {% if transcription.media_file %}
         <h3 class="text-lg font-display font-medium text-stone-900 mb-4">
-            {% if transcription.media_file.mime_type|slice:":5" == "video" and transcription.media_file.source != "recording" %}{% trans "Video" %}{% else %}{% trans "Audio" %}{% endif %}
+            {% if transcription.media_file.is_true_video %}{% trans "Video" %}{% else %}{% trans "Audio" %}{% endif %}
         </h3>
-        {% if transcription.media_file.mime_type|slice:":5" == "video" and transcription.media_file.source != "recording" %}
+        {% if transcription.media_file.is_true_video %}
         <video id="media-player" controls class="w-full max-h-96 rounded-lg bg-black">
             <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
             {% trans "Your browser does not support the video element." %}
@@ -592,6 +592,20 @@ function tagInput() {
 
     <!-- Tab: Summary -->
     <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
+        {% if summary_queue_processing > 0 or summary_queue_waiting > 0 %}
+        {% if not processing_summary %}
+        <div class="rounded-md bg-stone-50 border border-stone-200 p-3 mb-4">
+            <div class="flex items-center text-sm text-stone-600">
+                <svg class="h-4 w-4 text-stone-400 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                {% trans "Summary queue:" %}
+                {% if summary_queue_processing > 0 %}{% blocktrans with count=summary_queue_processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if summary_queue_processing > 0 and summary_queue_waiting > 0 %}, {% endif %}{% if summary_queue_waiting > 0 %}{% blocktrans with count=summary_queue_waiting %}{{ count }} waiting{% endblocktrans %}{% endif %}
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+
         <!-- Generate form (always visible at top) -->
         <div class="mb-6">
             {% include 'core/partials/summary_generate_form.html' %}
@@ -600,16 +614,25 @@ function tagInput() {
         <!-- Progress container (hidden, shown during generation) -->
         <div id="summary-progress-container" class="hidden mb-6">
             <div class="bg-stone-100 rounded-lg p-4">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-sm font-medium text-stone-700">{% trans "Generating summary..." %}</span>
-                    <span id="progress-stats" class="text-xs text-stone-500"></span>
+                <div id="summary-queue-message" class="hidden flex items-center text-sm text-stone-600">
+                    <svg class="animate-spin h-4 w-4 mr-2 text-stone-400" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    {% trans "Waiting in summary queue..." %}
                 </div>
-                <div class="w-full bg-stone-200 rounded-full h-2.5">
-                    <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                <div id="summary-progress-section">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm font-medium text-stone-700">{% trans "Generating summary..." %}</span>
+                        <span id="progress-stats" class="text-xs text-stone-500"></span>
+                    </div>
+                    <div class="w-full bg-stone-200 rounded-full h-2.5">
+                        <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                    </div>
+                    <span id="cpu-model-warning" class="hidden mt-2 inline-block text-xs text-yellow-700 font-medium">
+                        &#9888; {% trans "CPU model" %} &mdash; {% trans "long texts take several minutes" %}
+                    </span>
                 </div>
-                <span id="cpu-model-warning" class="hidden mt-2 inline-block text-xs text-yellow-700 font-medium">
-                    &#9888; {% trans "CPU model" %} &mdash; {% trans "long texts take several minutes" %}
-                </span>
             </div>
         </div>
 
@@ -917,7 +940,7 @@ function formatTime(seconds) {
 if (waveformContainer) {
     const audioUrl = '{% if transcription.media_file %}{% url "core:file_stream" transcription.media_file.pk %}{% endif %}';
 
-    wavesurfer = WaveSurfer.create({
+    const wsOptions = {
         container: '#waveform',
         waveColor: '#b3c5d7',
         progressColor: '#385573',
@@ -928,7 +951,8 @@ if (waveformContainer) {
         barGap: 1,
         barRadius: 2,
         url: audioUrl,
-    });
+    };
+    wavesurfer = WaveSurfer.create(wsOptions);
 
     const loadingEl = document.getElementById('waveform-loading');
     const controlsEl = document.getElementById('waveform-controls');
@@ -937,6 +961,31 @@ if (waveformContainer) {
     const iconPause = document.getElementById('icon-pause');
     const timeDisplay = document.getElementById('waveform-time');
     const volumeSlider = document.getElementById('waveform-volume');
+
+    // Fallback for formats that Web Audio API cannot decode (e.g. WebM/Opus)
+    wavesurfer.on('error', function(err) {
+        console.warn('WaveSurfer decode failed, falling back to media element:', err);
+        wavesurfer.destroy();
+        // Use native <audio> element — browser can play WebM even if Web Audio can't decode it
+        const audio = document.createElement('audio');
+        audio.src = audioUrl;
+        audio.crossOrigin = 'anonymous';
+        wavesurfer = WaveSurfer.create({
+            container: '#waveform',
+            waveColor: '#b3c5d7',
+            progressColor: '#385573',
+            cursorColor: '#4a6e91',
+            height: 80,
+            normalize: true,
+            barWidth: 2,
+            barGap: 1,
+            barRadius: 2,
+            media: audio,
+        });
+        setupWavesurferEvents();
+    });
+
+    function setupWavesurferEvents() {
 
     // Hide loading, show controls when ready; also render flag markers
     wavesurfer.on('ready', function() {
@@ -980,6 +1029,11 @@ if (waveformContainer) {
         iconPause.classList.add('hidden');
         iconPlay.classList.remove('hidden');
     });
+
+    } // end setupWavesurferEvents
+
+    // Register wavesurfer events for initial instance
+    setupWavesurferEvents();
 
     // Play/pause button click
     playBtn.addEventListener('click', function() {
@@ -1326,6 +1380,8 @@ function pollSummaryStatus() {
     const progressContainer = document.getElementById('summary-progress-container');
     const progressBar = document.getElementById('progress-bar');
     const progressStats = document.getElementById('progress-stats');
+    const queueMessage = document.getElementById('summary-queue-message');
+    const progressSection = document.getElementById('summary-progress-section');
 
     // Show progress container
     progressContainer.classList.remove('hidden');
@@ -1345,6 +1401,20 @@ function pollSummaryStatus() {
         fetch('{% url "core:get_summaries" pk=transcription.id %}')
             .then(response => response.json())
             .then(data => {
+                const latestSummary = data.summaries[0];
+                if (!latestSummary) return;
+
+                // Handle queued state — show waiting message, hide progress bar
+                if (latestSummary.status === 'queued') {
+                    queueMessage.classList.remove('hidden');
+                    progressSection.classList.add('hidden');
+                    return;
+                }
+
+                // Switch from queue message to progress bar when processing starts
+                queueMessage.classList.add('hidden');
+                progressSection.classList.remove('hidden');
+
                 // Update progress bar if progress data exists
                 if (data.progress) {
                     const p = data.progress;
@@ -1353,15 +1423,13 @@ function pollSummaryStatus() {
                     progressStats.textContent = p.tokens_generated + ' / ~' + p.estimated_total + ' tokens (' + Math.round(p.elapsed_seconds) + 's)';
                 }
 
-                const latestSummary = data.summaries[0];
-
                 // Show CPU model warning if using large (CPU) model
-                if (latestSummary && latestSummary.is_large_model) {
+                if (latestSummary.is_large_model) {
                     const cpuWarn = document.getElementById('cpu-model-warning');
                     if (cpuWarn) cpuWarn.classList.remove('hidden');
                 }
 
-                if (latestSummary && latestSummary.status === 'completed') {
+                if (latestSummary.status === 'completed') {
                     clearInterval(interval);
                     // Show 100% completion
                     progressBar.style.width = '100%';
@@ -1373,7 +1441,7 @@ function pollSummaryStatus() {
                         window.location.hash = 'summary';
                         location.reload();
                     }, 1000);
-                } else if (latestSummary && latestSummary.status === 'failed') {
+                } else if (latestSummary.status === 'failed') {
                     clearInterval(interval);
                     progressContainer.classList.add('hidden');
                     const errorMsg = latestSummary.error || 'Unknown error';

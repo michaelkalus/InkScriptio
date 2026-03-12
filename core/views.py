@@ -36,8 +36,10 @@ logger = logging.getLogger(__name__)
 
 
 def get_queue_stats():
-    """Get queue statistics for both local and cloud queues."""
-    from core.models import Transcription
+    """Get queue statistics for local, cloud, and summary queues."""
+    from core.models import Transcription, AIToolResult, SiteSettings
+    from django.utils import timezone
+    from datetime import timedelta
 
     stats = {}
 
@@ -45,18 +47,51 @@ def get_queue_stats():
         pending = Transcription.objects.filter(
             status=Transcription.Status.PENDING,
             processing_strategy=strategy
+        ).count()
+
+        processing = Transcription.objects.filter(
+            status=Transcription.Status.PROCESSING,
+            processing_strategy=strategy
+        ).count()
+
+        pending_qs = Transcription.objects.filter(
+            status=Transcription.Status.PENDING,
+            processing_strategy=strategy
         ).order_by('created_at')
 
         total_wait = sum(
             t.get_estimated_seconds() or 300  # Default 5 min if unknown
-            for t in pending
+            for t in pending_qs
         )
 
         stats[label] = {
-            'count': pending.count(),
+            'count': pending + processing,
+            'processing': processing,
+            'queued': pending,
             'estimated_seconds': total_wait,
             'estimated_minutes': total_wait // 60
         }
+
+    # Summary queue: count AIToolResults with queued/processing status (last hour)
+    site_settings = SiteSettings.get()
+    stats['summary'] = {
+        'count': 0,
+        'processing': 0,
+        'queued': 0,
+        'ollama_configured': bool(site_settings.ollama_base_url),
+    }
+    if stats['summary']['ollama_configured']:
+        recent = AIToolResult.objects.filter(
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        )
+        for r in recent:
+            status = r.result.get('status')
+            if status == 'processing':
+                stats['summary']['processing'] += 1
+            elif status == 'queued':
+                stats['summary']['queued'] += 1
+        stats['summary']['count'] = stats['summary']['processing'] + stats['summary']['queued']
 
     return stats
 
@@ -136,8 +171,23 @@ def dashboard_processing(request):
         status__in=['pending', 'processing']
     ).select_related('media_file').order_by('created_at')
 
+    # Active summaries (queued or processing) for this user.
+    # Only Ollama — Anthropic goes to celery queue (concurrency=4, rarely queues).
+    from core.models import AIToolResult
+    from django.utils import timezone
+    from datetime import timedelta
+    active_summaries = [
+        r for r in AIToolResult.objects.filter(
+            transcription__owner=request.user,
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        ).select_related('transcription', 'transcription__media_file', 'template')
+        if r.result.get('status') in ('queued', 'processing')
+    ]
+
     return render(request, 'core/partials/dashboard_processing.html', {
         'processing': processing,
+        'active_summaries': active_summaries,
     })
 
 
@@ -347,6 +397,7 @@ def upload(request):
         'whisper_status': whisper_status,
         'site_settings': site_settings,
         'user_profile': user_profile,
+        'queue_stats': get_queue_stats(),
     })
 
 
@@ -416,7 +467,7 @@ def transcription_detail(request, pk):
 
     # Detect if any summary is currently being generated
     processing_summary = next(
-        (s for s in summaries if s.result.get('status') == 'processing'),
+        (s for s in summaries if s.result.get('status') in ('processing', 'queued')),
         None
     )
 
@@ -443,6 +494,23 @@ def transcription_detail(request, pk):
         and not request.user.profile.is_summarization_secure
     )
 
+    # Summary queue counts (all users) for queue info in summary tab
+    summary_queue_processing = 0
+    summary_queue_waiting = 0
+    if bool(site_settings.ollama_base_url):
+        from django.utils import timezone
+        from datetime import timedelta
+        recent = AIToolResult.objects.filter(
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        )
+        for r in recent:
+            status = r.result.get('status')
+            if status == 'processing':
+                summary_queue_processing += 1
+            elif status == 'queued':
+                summary_queue_waiting += 1
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'tags': transcription.tags.all(),
@@ -456,6 +524,8 @@ def transcription_detail(request, pk):
         'flagged_segments_data': flagged_segments_data,
         'cloud_summarization_available': cloud_summarization_available,
         'anthropic_model_name': site_settings.anthropic_model,
+        'summary_queue_processing': summary_queue_processing,
+        'summary_queue_waiting': summary_queue_waiting,
     })
 
 
@@ -1468,14 +1538,26 @@ def generate_summary(request, pk):
             status=503
         )
 
-    task = generate_summary_task.apply_async(
+    # Create AIToolResult immediately so frontend can see "queued" status
+    result = AIToolResult.objects.create(
+        transcription=transcription,
+        tool_type=AIToolResult.ToolType.SUMMARY,
+        template=template,
+        llm_provider=provider,
+        result={"status": "queued"}
+    )
+
+    # Dispatch task after DB commit to avoid race condition
+    from django.db import transaction
+    transaction.on_commit(lambda: generate_summary_task.apply_async(
         kwargs={
             'transcription_id': str(transcription.id),
             'template_id': str(template.id),
             'provider': provider,
+            'result_id': str(result.id),
         },
         queue=queue
-    )
+    ))
 
     # Audit log
     AuditEvent.log(
@@ -1485,13 +1567,13 @@ def generate_summary(request, pk):
             'transcription_id': str(transcription.id),
             'template_name': template.name,
             'provider': provider,
-            'task_id': task.id
+            'result_id': str(result.id)
         }
     )
 
     return JsonResponse({
         "success": True,
-        "task_id": task.id,
+        "result_id": str(result.id),
         "message": _("Summary generation started")
     })
 

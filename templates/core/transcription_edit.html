@@ -23,9 +23,9 @@
 <div class="bg-white shadow sm:rounded-lg mb-6">
     <div class="px-4 py-5 sm:p-6">
         <h3 class="text-lg font-display font-medium text-stone-900 mb-4">
-            {% if transcription.media_file.mime_type|slice:":5" == "video" %}Video{% else %}Audio{% endif %}
+            {% if transcription.media_file.is_true_video %}Video{% else %}Audio{% endif %}
         </h3>
-        {% if transcription.media_file.mime_type|slice:":5" == "video" %}
+        {% if transcription.media_file.is_true_video %}
         <video id="media-player" controls class="w-full max-h-64 rounded-lg bg-black">
             <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
             Your browser does not support the video element.
