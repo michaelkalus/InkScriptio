@@ -6,13 +6,19 @@
 
 - Zobrazení stavu front na dashboardu — karty lokálního přepisu, cloud přepisu a lokální sumarizace
 - Widget zpracování na dashboardu zobrazuje čekající a probíhající přepisy i shrnutí
+- Rozdělení zobrazení front na „X zpracovává, Y čeká" pro přepis i sumarizaci
 - Informační banner o stavu front na stránce nového přepisu
 - Indikátor „Čeká ve frontě" při generování shrnutí v detailu přepisu
-- Stránka [Fronty zpracování](queues.md) v uživatelském manuálu
+- Zobrazení stavu fronty sumarizace v záložce Souhrn u všech přepisů
+- Stránka [Fronty zpracování](queues.md) v uživatelském manuálu se screenshoty
 
 ### Opraveno
 
 - Pole pro štítky na stránce nového přepisu a v detailu přepisu nyní vizuálně odpovídá ostatním formulářovým polím
+- Automatické označení zaseknutých sumarizací jako neúspěšných po restartu serveru
+- Waveform přehrávač nyní funguje i pro WebM/Opus nahrávky z mikrofonu
+- Nahrávky z mikrofonu (WebM) se správně zobrazují s waveformem místo video přehrávače
+- Viditelnost textu ve vyhledávacím poli uživatelského manuálu
 
 ---
 
