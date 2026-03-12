@@ -570,10 +570,12 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
             messages.warning(request, f'User "{obj.username}" created. SMTP is not configured (EMAIL_HOST) — no welcome email sent.')
             return
 
-        # Queue welcome email
+        # Queue welcome email after transaction commits (avoid race condition
+        # where Celery picks up the task before the User row is committed)
         try:
+            from django.db import transaction
             from core.notifications import send_notification_email
-            send_notification_email.delay('welcome', obj.id)
+            transaction.on_commit(lambda: send_notification_email.delay('welcome', obj.id))
         except Exception as e:
             logger.error(f"Failed to queue welcome email for {obj.username}: {e}")
             messages.error(request, f'User "{obj.username}" created, but failed to queue welcome email: {e}')
