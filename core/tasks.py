@@ -1594,7 +1594,7 @@ def post_process_live_recording(self, transcription_id: str):
 
 
 @shared_task
-def cleanup_orphaned_transcriptions():
+def cleanup_orphaned_transcriptions(on_startup=False):
     """
     Find transcriptions stuck in 'processing' state with no active Celery task
     and mark them as failed. Called on worker startup (with delay) and periodically.
@@ -1632,6 +1632,42 @@ def cleanup_orphaned_transcriptions():
         logger.warning(f"cleanup_orphaned_transcriptions: marked {count} orphaned transcription(s) as failed")
     else:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
+
+    # Also clean up orphaned summaries (queued/processing with no active Celery task)
+    cleanup_orphaned_summaries(on_startup=on_startup)
+
+
+def cleanup_orphaned_summaries(on_startup=False):
+    """
+    Find AIToolResults stuck in 'queued' or 'processing' state and mark them
+    as failed. Summaries don't store celery_task_id, so we use a time threshold.
+
+    On startup (after worker restart): 2 min threshold — any in-flight task is
+    definitely lost after a restart.
+    Periodic (every 10 min): 30 min threshold — conservative, avoids killing
+    legitimately slow summaries.
+
+    Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
+    """
+    from core.models import AIToolResult
+
+    threshold = 2 if on_startup else 30
+    cutoff = timezone.now() - timedelta(minutes=threshold)
+    recent = AIToolResult.objects.filter(created_at__lt=cutoff)
+
+    count = 0
+    for r in recent:
+        status = r.result.get('status')
+        if status in ('queued', 'processing'):
+            r.result['status'] = 'failed'
+            r.result['error'] = 'Task was interrupted (worker restart or crash)'
+            r.save(update_fields=['result'])
+            count += 1
+
+    if count:
+        logger.warning(f"cleanup_orphaned_summaries: marked {count} orphaned summary(ies) as failed")
+    else:
+        logger.info("cleanup_orphaned_summaries: no orphaned summaries found")
 
 
 @shared_task

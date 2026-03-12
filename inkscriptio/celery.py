@@ -36,4 +36,4 @@ def on_worker_ready(sender, **kwargs):
     before we inspect — avoids false positives during simultaneous restarts.
     """
     from core.tasks import cleanup_orphaned_transcriptions
-    cleanup_orphaned_transcriptions.apply_async(countdown=15)
+    cleanup_orphaned_transcriptions.apply_async(kwargs={'on_startup': True}, countdown=15)
