@@ -940,7 +940,7 @@ function formatTime(seconds) {
 if (waveformContainer) {
     const audioUrl = '{% if transcription.media_file %}{% url "core:file_stream" transcription.media_file.pk %}{% endif %}';
 
-    wavesurfer = WaveSurfer.create({
+    const wsOptions = {
         container: '#waveform',
         waveColor: '#b3c5d7',
         progressColor: '#385573',
@@ -951,7 +951,8 @@ if (waveformContainer) {
         barGap: 1,
         barRadius: 2,
         url: audioUrl,
-    });
+    };
+    wavesurfer = WaveSurfer.create(wsOptions);
 
     const loadingEl = document.getElementById('waveform-loading');
     const controlsEl = document.getElementById('waveform-controls');
@@ -960,6 +961,31 @@ if (waveformContainer) {
     const iconPause = document.getElementById('icon-pause');
     const timeDisplay = document.getElementById('waveform-time');
     const volumeSlider = document.getElementById('waveform-volume');
+
+    // Fallback for formats that Web Audio API cannot decode (e.g. WebM/Opus)
+    wavesurfer.on('error', function(err) {
+        console.warn('WaveSurfer decode failed, falling back to media element:', err);
+        wavesurfer.destroy();
+        // Use native <audio> element — browser can play WebM even if Web Audio can't decode it
+        const audio = document.createElement('audio');
+        audio.src = audioUrl;
+        audio.crossOrigin = 'anonymous';
+        wavesurfer = WaveSurfer.create({
+            container: '#waveform',
+            waveColor: '#b3c5d7',
+            progressColor: '#385573',
+            cursorColor: '#4a6e91',
+            height: 80,
+            normalize: true,
+            barWidth: 2,
+            barGap: 1,
+            barRadius: 2,
+            media: audio,
+        });
+        setupWavesurferEvents();
+    });
+
+    function setupWavesurferEvents() {
 
     // Hide loading, show controls when ready; also render flag markers
     wavesurfer.on('ready', function() {
@@ -1003,6 +1029,11 @@ if (waveformContainer) {
         iconPause.classList.add('hidden');
         iconPlay.classList.remove('hidden');
     });
+
+    } // end setupWavesurferEvents
+
+    // Register wavesurfer events for initial instance
+    setupWavesurferEvents();
 
     // Play/pause button click
     playBtn.addEventListener('click', function() {
