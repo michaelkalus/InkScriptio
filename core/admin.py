@@ -492,7 +492,18 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_form_template = 'admin/auth/user/change_form.html'
+    list_display = ['username', 'email', 'first_name', 'last_name', 'auth_method', 'is_staff']
+    list_filter = ['is_staff', 'is_superuser', 'is_active', 'profile__is_sso_user']
     inlines = [UserProfileInline]
+
+    @admin.display(description='Auth', ordering='profile__is_sso_user')
+    def auth_method(self, obj):
+        try:
+            if obj.profile.is_sso_user:
+                return 'SSO'
+        except Exception:
+            pass
+        return 'Local'
 
     def get_inlines(self, request, obj):
         # Don't show UserProfileInline on add view — the signal creates the profile,
