@@ -3,6 +3,9 @@
 !!! warning "Funkce ve vývoji"
     Živé nahrávání je aktuálně v beta verzi a může se chovat nestandardně. Funkce je aktivně testována a vylepšována. Pokud narazíte na problém, kontaktujte správce systému.
 
+!!! warning "Souhlas s nahráváním"
+    Před nahráváním schůzky vždy informujte všechny účastníky a získejte jejich souhlas. Nahrávání bez vědomí zúčastněných je v ČR v rozporu se zákonem (§ 86 občanského zákoníku).
+
 Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeči. K dispozici jsou dva režimy:
 
 - **Nahrát pouze** — aplikace nahrávku zaznamená a uloží, přepis spustíte ručně po skončení.
