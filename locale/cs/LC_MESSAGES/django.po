@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Inkscriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-12 09:36+0100\n"
+"POT-Creation-Date: 2026-03-12 12:22+0100\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Czech\n"
@@ -1307,6 +1307,10 @@ msgstr "Hledat v segmentech..."
 msgid "Copy to clipboard"
 msgstr "Kopírovat do schránky"
 
+#, python-format
+msgid "%(count)s items waiting in summary queue"
+msgstr "Ve frontě sumarizace čeká %(count)s položek"
+
 msgid "Waiting in summary queue..."
 msgstr "Čeká ve frontě na zpracování..."
 
@@ -1473,6 +1477,9 @@ msgstr "Offline režim"
 
 msgid "Available models:"
 msgstr "Dostupné modely:"
+
+msgid "Current queue status"
+msgstr "Aktuální stav fronty"
 
 msgid "Audio/Video File"
 msgstr "Audio/Video soubor"

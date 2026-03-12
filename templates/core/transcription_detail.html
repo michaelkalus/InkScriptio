@@ -592,6 +592,17 @@ function tagInput() {
 
     <!-- Tab: Summary -->
     <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
+        {% if summary_queue_count > 0 and not processing_summary %}
+        <div class="rounded-md bg-stone-50 border border-stone-200 p-3 mb-4">
+            <div class="flex items-center text-sm text-stone-600">
+                <svg class="h-4 w-4 text-stone-400 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                {% blocktrans with count=summary_queue_count %}{{ count }} items waiting in summary queue{% endblocktrans %}
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Generate form (always visible at top) -->
         <div class="mb-6">
             {% include 'core/partials/summary_generate_form.html' %}

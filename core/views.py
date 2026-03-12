@@ -476,6 +476,19 @@ def transcription_detail(request, pk):
         and not request.user.profile.is_summarization_secure
     )
 
+    # Summary queue count (all users) for queue info in summary tab
+    summary_queue_count = 0
+    if bool(site_settings.ollama_base_url):
+        from django.utils import timezone
+        from datetime import timedelta
+        recent = AIToolResult.objects.filter(
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        )
+        summary_queue_count = sum(
+            1 for r in recent if r.result.get('status') in ('queued', 'processing')
+        )
+
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
         'tags': transcription.tags.all(),
@@ -489,6 +502,7 @@ def transcription_detail(request, pk):
         'flagged_segments_data': flagged_segments_data,
         'cloud_summarization_available': cloud_summarization_available,
         'anthropic_model_name': site_settings.anthropic_model,
+        'summary_queue_count': summary_queue_count,
     })
 
 

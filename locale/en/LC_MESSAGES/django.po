@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Inkscriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-12 09:36+0100\n"
+"POT-Creation-Date: 2026-03-12 12:22+0100\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: English\n"
@@ -1287,6 +1287,10 @@ msgstr ""
 msgid "Copy to clipboard"
 msgstr ""
 
+#, python-format
+msgid "%(count)s items waiting in summary queue"
+msgstr ""
+
 msgid "Waiting in summary queue..."
 msgstr ""
 
@@ -1448,6 +1452,9 @@ msgid "Offline mode"
 msgstr ""
 
 msgid "Available models:"
+msgstr ""
+
+msgid "Current queue status"
 msgstr ""
 
 msgid "Audio/Video File"
