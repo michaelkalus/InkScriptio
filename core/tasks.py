@@ -210,7 +210,16 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
 
     device = WHISPER_DEVICE
     compute_type = WHISPER_COMPUTE
-    batch_size = 16  # reduce if low on GPU mem
+    batch_size = 16
+
+    # Release cached faster-whisper model before loading WhisperX to avoid double VRAM load
+    if device == "cuda" and _model_cache:
+        logger.info("WhisperX: Clearing faster-whisper model cache to free VRAM...")
+        _model_cache.clear()
+        import gc
+        import torch
+        gc.collect()
+        torch.cuda.empty_cache()
 
     # Configure HuggingFace cache for pyannote models
     if PYANNOTE_MODELS_DIR:
@@ -227,7 +236,17 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
 
         logger.info("WhisperX: Transcribing...")
         audio = whisperx.load_audio(audio_path)
-        result = model.transcribe(audio, batch_size=batch_size, language=language)
+        try:
+            result = model.transcribe(audio, batch_size=batch_size, language=language)
+        except RuntimeError as e:
+            if "out of memory" in str(e).lower() and device == "cuda":
+                logger.warning(f"WhisperX: OOM at batch_size={batch_size}, retrying with batch_size={batch_size // 2}")
+                import torch
+                torch.cuda.empty_cache()
+                gc.collect()
+                result = model.transcribe(audio, batch_size=batch_size // 2, language=language)
+            else:
+                raise
 
         # Cleanup model to free VRAM for alignment/diarization
         del model
@@ -608,7 +627,17 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
         # Load and transcribe
         model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
         audio = whisperx.load_audio(chunk_path)
-        result = model.transcribe(audio, batch_size=batch_size, language=language)
+        try:
+            result = model.transcribe(audio, batch_size=batch_size, language=language)
+        except RuntimeError as e:
+            if "out of memory" in str(e).lower() and device == "cuda":
+                logger.warning(f"WhisperX chunk: OOM at batch_size={batch_size}, retrying with batch_size={batch_size // 2}")
+                import torch
+                torch.cuda.empty_cache()
+                gc.collect()
+                result = model.transcribe(audio, batch_size=batch_size // 2, language=language)
+            else:
+                raise
 
         del model
         gc.collect()
