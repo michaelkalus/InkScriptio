@@ -1979,6 +1979,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 text=transcription.text,
                 model_name=site_settings.anthropic_model,
                 api_key=api_key,
+                language=transcription.language,
             )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]
