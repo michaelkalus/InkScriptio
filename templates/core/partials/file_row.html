@@ -141,7 +141,7 @@
                             {% trans "Extracting audio..." %}
                         </span>
                         {% else %}
-                        <button @click="open = false; $dispatch('open-extract-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}' })"
+                        <button @click="open = false; $dispatch('open-extract-modal', { fileId: '{{ file.pk }}', fileName: '{{ file.original_filename|escapejs }}', extractUrl: '{% url 'core:file_extract_audio' pk=file.pk %}' })"
                                 class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
                             {% trans "Extract audio" %}
                         </button>
