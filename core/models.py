@@ -13,7 +13,7 @@ class MediaFile(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='media_files')
-    file = models.FileField(upload_to='uploads/%Y/%m/')
+    file = models.FileField(upload_to='uploads/%Y/%m/', blank=True)
     original_filename = models.CharField(max_length=255)
     mime_type = models.CharField(max_length=100)
     file_size = models.PositiveIntegerField(help_text='Size in bytes')
@@ -39,6 +39,16 @@ class MediaFile(models.Model):
         choices=Source.choices,
         default=Source.UPLOAD,
         help_text='How the file was created'
+    )
+    download_url = models.CharField(
+        max_length=2000,
+        blank=True,
+        default='',
+        help_text='Original URL when file is being downloaded asynchronously'
+    )
+    is_downloading = models.BooleanField(
+        default=False,
+        help_text='True while async download task is running; file field is empty'
     )
 
     class Meta:
@@ -96,6 +106,7 @@ class Transcription(models.Model):
 
     class Status(models.TextChoices):
         PENDING = 'pending', _('Pending')
+        DOWNLOADING = 'downloading', _('Downloading')
         PROCESSING = 'processing', _('Processing')
         COMPLETED = 'completed', _('Completed')
         FAILED = 'failed', _('Failed')
