@@ -10,6 +10,7 @@ Security model:
 import base64
 import logging
 import re
+import time
 from typing import Optional
 from urllib.parse import urlparse, parse_qs
 
@@ -129,46 +130,67 @@ def try_direct_sharepoint_download(sharing_url: str, max_size_mb: int = 500) -> 
         filename_match = re.search(r'"name":"([^"]+)"', response.text)
         filename = filename_match.group(1) if filename_match else "downloaded_file"
 
-        # Download the file
+        # Download the file with retry on transient connection errors
         max_bytes = max_size_mb * 1024 * 1024
-        dl_response = session.get(download_url, stream=True, timeout=120)
+        max_retries = 3
+        last_error = None
 
-        if not dl_response.ok:
-            return {
-                "success": False,
-                "needs_auth": dl_response.status_code in [401, 403],
-                "error": f"Download failed: HTTP {dl_response.status_code}",
-            }
+        for attempt in range(max_retries):
+            if attempt > 0:
+                time.sleep(2 ** attempt)  # 2s, 4s backoff
+                logger.info(f"Retrying SharePoint download (attempt {attempt + 1}/{max_retries})")
 
-        # Get actual filename from Content-Disposition if available
-        cd = dl_response.headers.get("Content-Disposition", "")
-        cd_filename_match = re.search(r'filename[*]?=["\']?(?:utf-8\'\')?([^"\';]+)', cd)
-        if cd_filename_match:
-            from urllib.parse import unquote
-            filename = unquote(cd_filename_match.group(1))
+            try:
+                dl_response = session.get(download_url, stream=True, timeout=120)
 
-        # Read content with size limit
-        content = b""
-        for chunk in dl_response.iter_content(chunk_size=8192):
-            content += chunk
-            if len(content) > max_bytes:
+                if not dl_response.ok:
+                    return {
+                        "success": False,
+                        "needs_auth": dl_response.status_code in [401, 403],
+                        "error": f"Download failed: HTTP {dl_response.status_code}",
+                    }
+
+                # Get actual filename from Content-Disposition if available
+                cd = dl_response.headers.get("Content-Disposition", "")
+                cd_filename_match = re.search(r'filename[*]?=["\']?(?:utf-8\'\')?([^"\';]+)', cd)
+                if cd_filename_match:
+                    from urllib.parse import unquote
+                    filename = unquote(cd_filename_match.group(1))
+
+                # Read content with size limit
+                content = b""
+                for chunk in dl_response.iter_content(chunk_size=8192):
+                    content += chunk
+                    if len(content) > max_bytes:
+                        return {
+                            "success": False,
+                            "needs_auth": False,
+                            "error": f"File exceeds maximum size of {max_size_mb} MB",
+                        }
+
+                mime_type = dl_response.headers.get("Content-Type", "application/octet-stream")
+                if ";" in mime_type:
+                    mime_type = mime_type.split(";")[0].strip()
+
                 return {
-                    "success": False,
+                    "success": True,
+                    "content": content,
+                    "filename": filename,
+                    "mime_type": mime_type,
+                    "file_size": len(content),
                     "needs_auth": False,
-                    "error": f"File exceeds maximum size of {max_size_mb} MB",
                 }
 
-        mime_type = dl_response.headers.get("Content-Type", "application/octet-stream")
-        if ";" in mime_type:
-            mime_type = mime_type.split(";")[0].strip()
+            except (requests.exceptions.ChunkedEncodingError, requests.exceptions.ConnectionError) as e:
+                last_error = e
+                logger.warning(f"SharePoint download interrupted (attempt {attempt + 1}/{max_retries}): {e}")
+                continue
 
+        logger.error(f"SharePoint download failed after {max_retries} attempts: {last_error}")
         return {
-            "success": True,
-            "content": content,
-            "filename": filename,
-            "mime_type": mime_type,
-            "file_size": len(content),
+            "success": False,
             "needs_auth": False,
+            "error": f"Download failed after {max_retries} attempts: connection repeatedly interrupted",
         }
 
     except requests.exceptions.Timeout:
@@ -178,7 +200,7 @@ def try_direct_sharepoint_download(sharing_url: str, max_size_mb: int = 500) -> 
             "error": "Connection timed out.",
         }
     except requests.exceptions.RequestException as e:
-        logger.exception(f"Error in direct SharePoint download: {e}")
+        logger.warning(f"Error in direct SharePoint download: {e}")
         return {
             "success": False,
             "needs_auth": False,
