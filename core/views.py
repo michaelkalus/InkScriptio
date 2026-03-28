@@ -1083,23 +1083,31 @@ def file_upload(request):
         return redirect('core:files_list')
 
     if url:
-        download_result = download_file_from_url(url, microsoft_token=request.session.get('microsoft_access_token'))
-        if not download_result['success']:
-            if request.headers.get('HX-Request'):
-                return HttpResponse(
-                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(download_result["error"])}</div>',
-                    status=400
-                )
-            messages.error(request, download_result['error'])
-            return redirect('core:files_list')
+        microsoft_token = request.session.get('microsoft_access_token')
 
-        media_file = MediaFile(
+        # Create placeholder MediaFile (no file yet)
+        media_file = MediaFile.objects.create(
             owner=request.user,
-            original_filename=download_result['filename'],
-            mime_type=download_result['mime_type'],
-            file_size=download_result['file_size'],
+            original_filename=url[:255],
+            mime_type='',
+            file_size=0,
+            source=MediaFile.Source.URL,
+            download_url=url,
+            is_downloading=True,
         )
-        media_file.file.save(download_result['filename'], ContentFile(download_result['content']), save=True)
+
+        from .tasks import download_url_task
+        download_url_task.delay(str(media_file.id), microsoft_token=microsoft_token)
+
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-green-50 p-3 text-sm text-green-700">'
+                + str(_('File is being downloaded in the background.'))
+                + '</div>',
+                status=200,
+            )
+        messages.success(request, _('File is being downloaded in the background.'))
+        return redirect('core:files_list')
     else:
         from .utils import validate_content_is_media
         file_content = uploaded_file.read(4096)
