@@ -168,7 +168,7 @@ def dashboard_processing(request):
     """HTMX endpoint for processing queue on dashboard."""
     processing = Transcription.objects.filter(
         owner=request.user,
-        status__in=['pending', 'processing']
+        status__in=['pending', 'processing', 'downloading']
     ).select_related('media_file').order_by('created_at')
 
     # Active summaries (queued or processing) for this user.
