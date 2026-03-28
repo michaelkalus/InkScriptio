@@ -300,7 +300,7 @@ def upload(request):
                 language=language,
                 whisper_model=whisper_model,
                 processing_strategy=strategy,
-                status=Transcription.Status.DOWNLOADING,
+                status=Transcription.Status.DOWNLOADING if url else Transcription.Status.PENDING,
                 delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
                 notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
