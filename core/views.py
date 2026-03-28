@@ -238,42 +238,20 @@ def upload(request):
                 )
                 return render_upload_error(request, error_msg, form, whisper_status)
 
-            # Handle URL download
+            # Handle URL download — async via Celery
             if url:
-                # Get Microsoft token from session if available
                 microsoft_token = request.session.get('microsoft_access_token')
 
-                download_result = download_file_from_url(url, microsoft_token=microsoft_token)
-
-                if not download_result['success']:
-                    # If SharePoint link needs authentication, show login option
-                    if download_result.get('needs_auth') and download_result.get('is_sharepoint'):
-                        from .sharepoint import is_azure_ad_configured
-                        error_msg = (
-                            'This SharePoint link requires authentication. '
-                            'Please change the sharing settings to "Anyone with the link" or download the file manually.'
-                        )
-                        return render_upload_error(request, error_msg, form, whisper_status)
-
-                    return render_upload_error(request, download_result['error'], form, whisper_status)
-
-                # Create a file-like object from downloaded content
-                filename = download_result['filename']
-                content = download_result['content']
-                mime_type = download_result['mime_type']
-                file_size = download_result['file_size']
-
-                # Content was already validated by download_file_from_url
-                detected_mime = mime_type
-
-                # Create MediaFile with downloaded content
-                media_file = MediaFile(
+                # Create placeholder MediaFile (no file yet)
+                media_file = MediaFile.objects.create(
                     owner=request.user,
-                    original_filename=filename,
-                    mime_type=detected_mime,
-                    file_size=file_size,
+                    original_filename=url[:255],
+                    mime_type='',
+                    file_size=0,
+                    source=MediaFile.Source.URL,
+                    download_url=url,
+                    is_downloading=True,
                 )
-                media_file.file.save(filename, ContentFile(content), save=True)
 
             # Handle file upload
             else:
@@ -322,6 +300,7 @@ def upload(request):
                 language=language,
                 whisper_model=whisper_model,
                 processing_strategy=strategy,
+                status=Transcription.Status.DOWNLOADING,
                 delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
                 notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
@@ -336,11 +315,19 @@ def upload(request):
                         tag, _created = Tag.objects.get_or_create(name=name, owner=request.user)
                         transcription.tags.add(tag)
 
-            # Trigger Celery transcription task
-            from .tasks import transcribe_audio
-            task = transcribe_audio.delay(str(transcription.id))
-            transcription.celery_task_id = task.id
-            transcription.save(update_fields=['celery_task_id'])
+            # Trigger Celery task
+            if url:
+                from .tasks import download_url_task
+                download_url_task.delay(
+                    str(media_file.id),
+                    str(transcription.id),
+                    microsoft_token=microsoft_token,
+                )
+            else:
+                from .tasks import transcribe_audio
+                task = transcribe_audio.delay(str(transcription.id))
+                transcription.celery_task_id = task.id
+                transcription.save(update_fields=['celery_task_id'])
 
             source = _('downloaded from URL') if url else _('uploaded')
             messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
