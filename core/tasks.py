@@ -1534,6 +1534,76 @@ def extract_audio_task(self, file_id, action, user_id):
     media_file.save(update_fields=['extraction_task_id'])
 
 
+@shared_task(bind=True, queue='celery')
+def download_url_task(self, media_file_id: str, transcription_id: str = None, microsoft_token: str = None):
+    """
+    Download a file from URL asynchronously.
+
+    Creates a real MediaFile from a placeholder (is_downloading=True).
+    If transcription_id is provided, transitions it from DOWNLOADING → PENDING
+    and dispatches transcribe_audio.
+    """
+    from django.core.files.base import ContentFile
+    from core.models import MediaFile, Transcription
+
+    logger.info(f"download_url_task: starting for media_file={media_file_id}")
+
+    # Load placeholder MediaFile
+    try:
+        media_file = MediaFile.objects.get(pk=media_file_id)
+    except MediaFile.DoesNotExist:
+        logger.warning(f"download_url_task: MediaFile {media_file_id} no longer exists, aborting")
+        return
+
+    transcription = None
+    if transcription_id:
+        try:
+            transcription = Transcription.objects.get(pk=transcription_id)
+        except Transcription.DoesNotExist:
+            logger.warning(f"download_url_task: Transcription {transcription_id} no longer exists")
+            # Still delete the placeholder MediaFile
+            media_file.delete()
+            return
+
+    # Perform the download
+    from core.utils import download_file_from_url
+    download_result = download_file_from_url(
+        media_file.download_url,
+        microsoft_token=microsoft_token,
+    )
+
+    if not download_result['success']:
+        error_msg = download_result.get('error', 'Download failed')
+        logger.error(f"download_url_task: download failed for {media_file_id}: {error_msg}")
+        media_file.delete()
+        if transcription:
+            transcription.fail(error_msg)
+        return
+
+    # Save the real file into the placeholder
+    filename = download_result['filename']
+    content = download_result['content']
+    mime_type = download_result['mime_type']
+    file_size = download_result['file_size']
+
+    media_file.original_filename = filename
+    media_file.mime_type = mime_type
+    media_file.file_size = file_size
+    media_file.is_downloading = False
+    media_file.download_url = ''  # Clear URL after successful download
+    media_file.file.save(filename, ContentFile(content), save=False)
+    media_file.save(update_fields=['original_filename', 'mime_type', 'file_size', 'is_downloading', 'download_url', 'file'])
+
+    logger.info(f"download_url_task: file saved for media_file={media_file_id} ({filename}, {file_size} bytes)")
+
+    # Trigger transcription if applicable
+    if transcription:
+        transcription.status = Transcription.Status.PENDING
+        transcription.save(update_fields=['status'])
+        transcribe_audio.delay(str(transcription.pk))
+        logger.info(f"download_url_task: queued transcription {transcription_id}")
+
+
 @shared_task(bind=True, queue='local_queue')
 def post_process_live_recording(self, transcription_id: str):
     """
