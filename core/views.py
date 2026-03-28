@@ -1177,6 +1177,17 @@ def file_upload(request):
 
 
 @login_required
+def file_row_partial(request, pk):
+    """HTMX endpoint: returns a single file row (used for polling downloading state)."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    transcription_count = media_file.transcriptions.count()
+    return render(request, 'core/partials/file_row.html', {
+        'file': media_file,
+        'transcription_count': transcription_count,
+    })
+
+
+@login_required
 @require_POST
 def file_rename(request, pk):
     """Rename a media file (HTMX)."""

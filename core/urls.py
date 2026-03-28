@@ -38,6 +38,7 @@ urlpatterns = [
     # Files management
     path('files/', views.files_list, name='files_list'),
     path('files/upload/', views.file_upload, name='file_upload'),
+    path('files/<uuid:pk>/row/', views.file_row_partial, name='file_row_partial'),
     path('files/<uuid:pk>/rename/', views.file_rename, name='file_rename'),
     path('files/<uuid:pk>/stream/', views.file_stream, name='file_stream'),
     path('files/<uuid:pk>/download/', views.file_download, name='file_download'),
