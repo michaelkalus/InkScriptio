@@ -1598,6 +1598,11 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
 
     # Trigger transcription if applicable
     if transcription:
+        # Reload to avoid race with cancellation — only proceed if still DOWNLOADING
+        transcription.refresh_from_db(fields=['status'])
+        if transcription.status != Transcription.Status.DOWNLOADING:
+            logger.info(f"download_url_task: transcription {transcription_id} is {transcription.status}, not queuing")
+            return
         transcription.status = Transcription.Status.PENDING
         transcription.save(update_fields=['status'])
         transcribe_audio.delay(str(transcription.pk))

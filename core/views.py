@@ -116,9 +116,9 @@ def dashboard(request):
         owner=request.user
     ).select_related('media_file')
 
-    # Active processing (pending + processing)
+    # Active processing (pending + processing + downloading)
     processing = user_transcriptions.filter(
-        status__in=['pending', 'processing']
+        status__in=['pending', 'processing', 'downloading']
     ).order_by('created_at')
 
     # Recent completed/failed (last 5)
@@ -810,7 +810,7 @@ def transcription_cancel(request, pk):
         owner=request.user
     )
 
-    if transcription.status not in ['pending', 'processing']:
+    if transcription.status not in ['pending', 'processing', 'downloading']:
         messages.error(request, _('Only pending or processing transcriptions can be cancelled.'))
         return redirect('core:transcription_detail', pk=pk)
 
