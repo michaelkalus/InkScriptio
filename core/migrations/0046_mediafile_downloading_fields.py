@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='mediafile',
             name='file',
-            field=models.FileField(blank=True, upload_to='uploads/%Y/%m/'),
+            field=models.FileField(blank=True, max_length=500, upload_to='core.models._media_upload_to'),
         ),
         migrations.AddField(
             model_name='mediafile',
