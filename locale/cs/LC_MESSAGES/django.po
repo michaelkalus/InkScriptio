@@ -1871,3 +1871,12 @@ msgstr "Tento odkaz pro obnovení hesla je neplatný nebo vypršel."
 
 msgid "Go to login page"
 msgstr "Přejít na přihlašovací stránku"
+
+msgid "Downloading"
+msgstr "Stahování"
+
+msgid "File is being downloaded..."
+msgstr "Soubor se stahuje..."
+
+msgid "File is being downloaded in the background."
+msgstr "Soubor se stahuje na pozadí."

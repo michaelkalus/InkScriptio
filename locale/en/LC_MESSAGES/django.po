@@ -1816,6 +1816,15 @@ msgstr ""
 msgid "Go to login page"
 msgstr ""
 
+msgid "Downloading"
+msgstr "Downloading"
+
+msgid "File is being downloaded..."
+msgstr "File is being downloaded..."
+
+msgid "File is being downloaded in the background."
+msgstr "File is being downloaded in the background."
+
 #~ msgid "Nastaveno globálně administrátorem."
 #~ msgstr "Nastaveno globálně administrátorem."
 
