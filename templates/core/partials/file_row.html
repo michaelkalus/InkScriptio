@@ -1,9 +1,25 @@
 {% load i18n %}
 {% load transcription_tags %}
-<tbody x-data="{ editing: false, playing: false, showTranscriptions: false }" id="file-group-{{ file.pk }}" class="bg-white divide-y divide-stone-200 border-b border-stone-200 last:border-0">
+<tbody x-data="{ editing: false, playing: false, showTranscriptions: false }"
+       id="file-group-{{ file.pk }}"
+       class="bg-white divide-y divide-stone-200 border-b border-stone-200 last:border-0"
+       {% if file.is_downloading %}
+       hx-get="{% url 'core:file_row_partial' pk=file.pk %}"
+       hx-trigger="every 3s"
+       hx-swap="outerHTML"
+       hx-target="#file-group-{{ file.pk }}"
+       {% endif %}>
 <tr id="file-row-{{ file.pk }}">
     <!-- Play button -->
     <td class="px-3 py-4 whitespace-nowrap">
+        {% if file.is_downloading %}
+        <span class="text-stone-300" title="{% trans "File is being downloaded..." %}">
+            <svg class="animate-spin h-5 w-5 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+        </span>
+        {% else %}
         <button @click="playing = !playing; if(playing) { $nextTick(() => $refs.player.play()); } else { $refs.player.pause(); }"
                 class="text-stone-400 hover:text-ink-600 transition-colors"
                 title="{% trans "Preview file" %}">
@@ -14,6 +30,7 @@
                 <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
             </svg>
         </button>
+        {% endif %}
     </td>
 
     <!-- Filename (with pencil icon to edit) -->
@@ -112,6 +129,9 @@
 
     <!-- Actions dropdown -->
     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+        {% if file.is_downloading %}
+        <span class="text-xs text-amber-600 italic">{% trans "Downloading..." %}</span>
+        {% else %}
         <div class="relative inline-block text-left" x-data="{ open: false }">
             <button @click="open = !open" type="button"
                     class="inline-flex items-center px-2 py-1 text-stone-400 hover:text-stone-600">
@@ -168,6 +188,7 @@
                 </div>
             </div>
         </div>
+        {% endif %}
     </td>
 </tr>
 
@@ -221,6 +242,8 @@
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{% trans "Processing" %}</span>
                             {% elif t.status == 'pending' %}
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">{% trans "Pending" %}</span>
+                            {% elif t.status == 'downloading' %}
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">{% trans "Downloading" %}</span>
                             {% elif t.status == 'failed' %}
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">{% trans "Failed" %}</span>
                             {% elif t.status == 'cancelled' %}
