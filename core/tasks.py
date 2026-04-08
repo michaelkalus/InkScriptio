@@ -210,7 +210,16 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
 
     device = WHISPER_DEVICE
     compute_type = WHISPER_COMPUTE
-    batch_size = 16  # reduce if low on GPU mem
+    batch_size = 16
+
+    # Release cached faster-whisper model before loading WhisperX to avoid double VRAM load
+    if device == "cuda" and _model_cache:
+        logger.info("WhisperX: Clearing faster-whisper model cache to free VRAM...")
+        _model_cache.clear()
+        import gc
+        import torch
+        gc.collect()
+        torch.cuda.empty_cache()
 
     # Configure HuggingFace cache for pyannote models
     if PYANNOTE_MODELS_DIR:
@@ -227,7 +236,17 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
 
         logger.info("WhisperX: Transcribing...")
         audio = whisperx.load_audio(audio_path)
-        result = model.transcribe(audio, batch_size=batch_size, language=language)
+        try:
+            result = model.transcribe(audio, batch_size=batch_size, language=language)
+        except RuntimeError as e:
+            if "out of memory" in str(e).lower() and device == "cuda":
+                logger.warning(f"WhisperX: OOM at batch_size={batch_size}, retrying with batch_size={batch_size // 2}")
+                import torch
+                torch.cuda.empty_cache()
+                gc.collect()
+                result = model.transcribe(audio, batch_size=batch_size // 2, language=language)
+            else:
+                raise
 
         # Cleanup model to free VRAM for alignment/diarization
         del model
@@ -608,7 +627,17 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
         # Load and transcribe
         model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
         audio = whisperx.load_audio(chunk_path)
-        result = model.transcribe(audio, batch_size=batch_size, language=language)
+        try:
+            result = model.transcribe(audio, batch_size=batch_size, language=language)
+        except RuntimeError as e:
+            if "out of memory" in str(e).lower() and device == "cuda":
+                logger.warning(f"WhisperX chunk: OOM at batch_size={batch_size}, retrying with batch_size={batch_size // 2}")
+                import torch
+                torch.cuda.empty_cache()
+                gc.collect()
+                result = model.transcribe(audio, batch_size=batch_size // 2, language=language)
+            else:
+                raise
 
         del model
         gc.collect()
@@ -1505,6 +1534,81 @@ def extract_audio_task(self, file_id, action, user_id):
     media_file.save(update_fields=['extraction_task_id'])
 
 
+@shared_task(bind=True, queue='celery')
+def download_url_task(self, media_file_id: str, transcription_id: str = None, microsoft_token: str = None):
+    """
+    Download a file from URL asynchronously.
+
+    Creates a real MediaFile from a placeholder (is_downloading=True).
+    If transcription_id is provided, transitions it from DOWNLOADING → PENDING
+    and dispatches transcribe_audio.
+    """
+    from django.core.files.base import ContentFile
+    from core.models import MediaFile, Transcription
+
+    logger.info(f"download_url_task: starting for media_file={media_file_id}")
+
+    # Load placeholder MediaFile
+    try:
+        media_file = MediaFile.objects.get(pk=media_file_id)
+    except MediaFile.DoesNotExist:
+        logger.warning(f"download_url_task: MediaFile {media_file_id} no longer exists, aborting")
+        return
+
+    transcription = None
+    if transcription_id:
+        try:
+            transcription = Transcription.objects.get(pk=transcription_id)
+        except Transcription.DoesNotExist:
+            logger.warning(f"download_url_task: Transcription {transcription_id} no longer exists")
+            # Still delete the placeholder MediaFile
+            media_file.delete()
+            return
+
+    # Perform the download
+    from core.utils import download_file_from_url
+    download_result = download_file_from_url(
+        media_file.download_url,
+        microsoft_token=microsoft_token,
+    )
+
+    if not download_result['success']:
+        error_msg = download_result.get('error', 'Download failed')
+        logger.error(f"download_url_task: download failed for {media_file_id}: {error_msg}")
+        media_file.delete()
+        if transcription:
+            transcription.fail(error_msg)
+        return
+
+    # Save the real file into the placeholder
+    filename = download_result['filename']
+    content = download_result['content']
+    mime_type = download_result['mime_type']
+    file_size = download_result['file_size']
+
+    media_file.original_filename = filename
+    media_file.mime_type = mime_type
+    media_file.file_size = file_size
+    media_file.is_downloading = False
+    media_file.download_url = ''  # Clear URL after successful download
+    media_file.file.save(filename, ContentFile(content), save=False)
+    media_file.save(update_fields=['original_filename', 'mime_type', 'file_size', 'is_downloading', 'download_url', 'file'])
+
+    logger.info(f"download_url_task: file saved for media_file={media_file_id} ({filename}, {file_size} bytes)")
+
+    # Trigger transcription if applicable
+    if transcription:
+        # Reload to avoid race with cancellation — only proceed if still DOWNLOADING
+        transcription.refresh_from_db(fields=['status'])
+        if transcription.status != Transcription.Status.DOWNLOADING:
+            logger.info(f"download_url_task: transcription {transcription_id} is {transcription.status}, not queuing")
+            return
+        transcription.status = Transcription.Status.PENDING
+        transcription.save(update_fields=['status'])
+        transcribe_audio.delay(str(transcription.pk))
+        logger.info(f"download_url_task: queued transcription {transcription_id}")
+
+
 @shared_task(bind=True, queue='local_queue')
 def post_process_live_recording(self, transcription_id: str):
     """
@@ -1950,6 +2054,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 text=transcription.text,
                 model_name=site_settings.anthropic_model,
                 api_key=api_key,
+                language=transcription.language,
             )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]

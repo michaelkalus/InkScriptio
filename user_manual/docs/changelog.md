@@ -1,5 +1,14 @@
 # Historie verzí
 
+## 0.2.1 — březen 2026
+
+### Opraveno
+
+- WhisperX: automatický fallback `batch_size` při chybě CUDA out-of-memory — velikost dávky se postupně snižuje (až 3 pokusy)
+- Sumarizace přes Anthropic: explicitní vynucení jazyka výstupu pomocí systémového pokynu — dříve záviselo na implicitním chování modelu
+
+---
+
 ## 0.2.0 — březen 2026
 
 ### Přidáno

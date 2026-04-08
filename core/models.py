@@ -4,8 +4,26 @@ from django.conf import settings as django_settings
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
+from django.utils.text import get_valid_filename
 from django.utils.translation import gettext_lazy as _
 from auditlog.registry import auditlog
+
+
+def _media_upload_to(instance, filename):
+    """
+    Return upload path, truncating filename if needed.
+
+    FileField default max_length=100 is too short for long filenames combined
+    with the uploads/YYYY/MM/ prefix. Cap the stem at 80 chars so the full
+    path comfortably fits within max_length=500 even after Django appends
+    uniqueness suffixes (_abc12345).
+    """
+    today = timezone.now().strftime('%Y/%m')
+    filename = get_valid_filename(filename)
+    stem, ext = os.path.splitext(filename)
+    ext = ext[:20]           # cap extension (e.g. long double extensions)
+    stem = stem[:80]         # cap stem — leaves room for prefix + suffix
+    return f'uploads/{today}/{stem}{ext}'
 
 
 class MediaFile(models.Model):
@@ -13,7 +31,7 @@ class MediaFile(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='media_files')
-    file = models.FileField(upload_to='uploads/%Y/%m/')
+    file = models.FileField(upload_to=_media_upload_to, max_length=500, blank=True)
     original_filename = models.CharField(max_length=255)
     mime_type = models.CharField(max_length=100)
     file_size = models.PositiveIntegerField(help_text='Size in bytes')
@@ -39,6 +57,16 @@ class MediaFile(models.Model):
         choices=Source.choices,
         default=Source.UPLOAD,
         help_text='How the file was created'
+    )
+    download_url = models.CharField(
+        max_length=2000,
+        blank=True,
+        default='',
+        help_text='Original URL when file is being downloaded asynchronously'
+    )
+    is_downloading = models.BooleanField(
+        default=False,
+        help_text='True while async download task is running; file field is empty'
     )
 
     class Meta:
@@ -96,6 +124,7 @@ class Transcription(models.Model):
 
     class Status(models.TextChoices):
         PENDING = 'pending', _('Pending')
+        DOWNLOADING = 'downloading', _('Downloading')
         PROCESSING = 'processing', _('Processing')
         COMPLETED = 'completed', _('Completed')
         FAILED = 'failed', _('Failed')
@@ -726,6 +755,31 @@ class SiteSettings(models.Model):
     sso_auto_create_users = models.BooleanField(
         default=True,
         help_text='Automatically create Django user on first SSO login (if user passes group check)'
+    )
+
+    # Demo access
+    demo_user = models.ForeignKey(
+        'auth.User',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text='User account for demo magic link login. Leave empty to disable demo links.'
+    )
+    demo_link_default_days = models.PositiveIntegerField(
+        default=7,
+        help_text='Default expiration in days for generated demo links'
+    )
+    demo_link_nonce = models.CharField(
+        max_length=32,
+        blank=True,
+        default='',
+        help_text='Active demo link nonce. Empty = no active link. Auto-set on generate.'
+    )
+    demo_link_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Expiration time of the current active demo link'
     )
 
     # Live transcription

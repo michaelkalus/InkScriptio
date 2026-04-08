@@ -98,19 +98,23 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
         logger.info(f"SSO: created new user {email}")
 
-        # Queue welcome email (SSO variant)
+        # Queue welcome email (SSO variant) — after transaction commits
         try:
             if site_settings.email_notifications_enabled and settings.EMAIL_HOST:
+                from django.db import transaction
                 from core.notifications import send_notification_email
-                send_notification_email.delay('welcome', user.id)
+                user_id = user.id
+                transaction.on_commit(lambda: send_notification_email.delay('welcome', user_id))
         except Exception as e:
             logger.error(f"Failed to queue SSO welcome email for {email}: {e}")
 
-        # Queue admin notification about new SSO user
+        # Queue admin notification about new SSO user — after transaction commits
         try:
             if site_settings.email_notifications_enabled and site_settings.sso_admin_notification_enabled and settings.EMAIL_HOST:
+                from django.db import transaction
                 from core.notifications import notify_admins_sso_registration
-                notify_admins_sso_registration.delay(user.id)
+                user_id = user.id
+                transaction.on_commit(lambda: notify_admins_sso_registration.delay(user_id))
         except Exception as e:
             logger.error(f"Failed to queue SSO admin notification for {email}: {e}")
 

@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-03-20
+
+### Fixed
+
+- WhisperX: automatic `batch_size` fallback on CUDA out-of-memory error (halves batch size and retries up to 3 times)
+- Anthropic summarization: explicit language enforcement via system prompt prefix (`Respond entirely in Czech/English`) — previously relied on model's implicit behavior
+
 ## [0.2.0] - 2026-03-12
 
 ### Added

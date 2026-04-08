@@ -269,6 +269,14 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
                            'and AZURE_SSO_TENANT_ID to be set in .env'
         }),
+        ('Demo Access', {
+            'fields': (
+                'demo_user',
+                'demo_link_default_days',
+            ),
+            'description': 'Configure a demo user account and generate time-limited login links. '
+                           'The selected user should have secure mode enforced to restrict cloud access.'
+        }),
     )
 
     def save_model(self, request, obj, form, change):
@@ -316,6 +324,12 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             path('usage-report/',
                  self.admin_site.admin_view(self.usage_report),
                  name='sitesettings_usage_report'),
+            path('generate-demo-link/',
+                 self.admin_site.admin_view(self.generate_demo_link),
+                 name='sitesettings_generate_demo_link'),
+            path('revoke-demo-link/',
+                 self.admin_site.admin_view(self.revoke_demo_link),
+                 name='sitesettings_revoke_demo_link'),
         ]
         return custom_urls + super().get_urls()
 
@@ -346,6 +360,77 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         result = test_fn()
         return JsonResponse(result)
+
+    def generate_demo_link(self, request):
+        """AJAX endpoint for generating signed demo login links. Superuser only."""
+        if not request.user.is_superuser:
+            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+        if request.method != 'POST':
+            return JsonResponse({'ok': False, 'message': 'POST required'}, status=405)
+
+        import json
+        from django.core.signing import TimestampSigner
+
+        site_settings = SiteSettings.get()
+        if not site_settings.demo_user:
+            return JsonResponse({
+                'ok': False,
+                'message': 'No demo user configured. Select a user in Demo Access settings and save first.'
+            })
+
+        if not site_settings.demo_user.is_active:
+            return JsonResponse({'ok': False, 'message': 'Demo user account is inactive.'})
+
+        try:
+            body = json.loads(request.body) if request.body else {}
+        except json.JSONDecodeError:
+            body = {}
+        days = body.get('days', site_settings.demo_link_default_days)
+        try:
+            days = int(days)
+            if days < 1 or days > 365:
+                raise ValueError
+        except (ValueError, TypeError):
+            return JsonResponse({'ok': False, 'message': 'Days must be between 1 and 365.'})
+
+        import secrets
+        max_age = days * 86400
+        nonce = secrets.token_hex(16)
+        signer = TimestampSigner(salt='demo-login')
+        token = signer.sign(f"{site_settings.demo_user.pk}:{max_age}:{nonce}")
+
+        from django.utils import timezone
+        from datetime import timedelta
+        expires = timezone.now() + timedelta(days=days)
+
+        # Save nonce and expiry — invalidates any previous link
+        site_settings.demo_link_nonce = nonce
+        site_settings.demo_link_expires_at = expires
+        site_settings.save(update_fields=['demo_link_nonce', 'demo_link_expires_at'])
+
+        url = request.build_absolute_uri(f'/demo/{token}/')
+
+        return JsonResponse({
+            'ok': True,
+            'url': url,
+            'expires': expires.strftime('%Y-%m-%d %H:%M'),
+            'days': days,
+            'username': site_settings.demo_user.username,
+        })
+
+    def revoke_demo_link(self, request):
+        """AJAX endpoint for revoking the active demo link. Superuser only."""
+        if not request.user.is_superuser:
+            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+        if request.method != 'POST':
+            return JsonResponse({'ok': False, 'message': 'POST required'}, status=405)
+
+        site_settings = SiteSettings.get()
+        site_settings.demo_link_nonce = ''
+        site_settings.demo_link_expires_at = None
+        site_settings.save(update_fields=['demo_link_nonce', 'demo_link_expires_at'])
+
+        return JsonResponse({'ok': True})
 
     def usage_report(self, request):
         """Usage report view. Superuser only."""
@@ -492,7 +577,18 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     form = UserChangeForm
     add_form = UserCreationForm
     change_form_template = 'admin/auth/user/change_form.html'
+    list_display = ['username', 'email', 'first_name', 'last_name', 'auth_method', 'is_staff']
+    list_filter = ['is_staff', 'is_superuser', 'is_active', 'profile__is_sso_user']
     inlines = [UserProfileInline]
+
+    @admin.display(description='Auth', ordering='profile__is_sso_user')
+    def auth_method(self, obj):
+        try:
+            if obj.profile.is_sso_user:
+                return 'SSO'
+        except Exception:
+            pass
+        return 'Local'
 
     def get_inlines(self, request, obj):
         # Don't show UserProfileInline on add view — the signal creates the profile,
@@ -570,10 +666,12 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
             messages.warning(request, f'User "{obj.username}" created. SMTP is not configured (EMAIL_HOST) — no welcome email sent.')
             return
 
-        # Queue welcome email
+        # Queue welcome email after transaction commits (avoid race condition
+        # where Celery picks up the task before the User row is committed)
         try:
+            from django.db import transaction
             from core.notifications import send_notification_email
-            send_notification_email.delay('welcome', obj.id)
+            transaction.on_commit(lambda: send_notification_email.delay('welcome', obj.id))
         except Exception as e:
             logger.error(f"Failed to queue welcome email for {obj.username}: {e}")
             messages.error(request, f'User "{obj.username}" created, but failed to queue welcome email: {e}')

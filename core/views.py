@@ -116,9 +116,9 @@ def dashboard(request):
         owner=request.user
     ).select_related('media_file')
 
-    # Active processing (pending + processing)
+    # Active processing (pending + processing + downloading)
     processing = user_transcriptions.filter(
-        status__in=['pending', 'processing']
+        status__in=['pending', 'processing', 'downloading']
     ).order_by('created_at')
 
     # Recent completed/failed (last 5)
@@ -168,7 +168,7 @@ def dashboard_processing(request):
     """HTMX endpoint for processing queue on dashboard."""
     processing = Transcription.objects.filter(
         owner=request.user,
-        status__in=['pending', 'processing']
+        status__in=['pending', 'processing', 'downloading']
     ).select_related('media_file').order_by('created_at')
 
     # Active summaries (queued or processing) for this user.
@@ -238,42 +238,20 @@ def upload(request):
                 )
                 return render_upload_error(request, error_msg, form, whisper_status)
 
-            # Handle URL download
+            # Handle URL download — async via Celery
             if url:
-                # Get Microsoft token from session if available
                 microsoft_token = request.session.get('microsoft_access_token')
 
-                download_result = download_file_from_url(url, microsoft_token=microsoft_token)
-
-                if not download_result['success']:
-                    # If SharePoint link needs authentication, show login option
-                    if download_result.get('needs_auth') and download_result.get('is_sharepoint'):
-                        from .sharepoint import is_azure_ad_configured
-                        error_msg = (
-                            'This SharePoint link requires authentication. '
-                            'Please change the sharing settings to "Anyone with the link" or download the file manually.'
-                        )
-                        return render_upload_error(request, error_msg, form, whisper_status)
-
-                    return render_upload_error(request, download_result['error'], form, whisper_status)
-
-                # Create a file-like object from downloaded content
-                filename = download_result['filename']
-                content = download_result['content']
-                mime_type = download_result['mime_type']
-                file_size = download_result['file_size']
-
-                # Content was already validated by download_file_from_url
-                detected_mime = mime_type
-
-                # Create MediaFile with downloaded content
-                media_file = MediaFile(
+                # Create placeholder MediaFile (no file yet)
+                media_file = MediaFile.objects.create(
                     owner=request.user,
-                    original_filename=filename,
-                    mime_type=detected_mime,
-                    file_size=file_size,
+                    original_filename=url[:255],
+                    mime_type='',
+                    file_size=0,
+                    source=MediaFile.Source.URL,
+                    download_url=url,
+                    is_downloading=True,
                 )
-                media_file.file.save(filename, ContentFile(content), save=True)
 
             # Handle file upload
             else:
@@ -322,6 +300,7 @@ def upload(request):
                 language=language,
                 whisper_model=whisper_model,
                 processing_strategy=strategy,
+                status=Transcription.Status.DOWNLOADING if url else Transcription.Status.PENDING,
                 delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
                 notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
@@ -336,11 +315,19 @@ def upload(request):
                         tag, _created = Tag.objects.get_or_create(name=name, owner=request.user)
                         transcription.tags.add(tag)
 
-            # Trigger Celery transcription task
-            from .tasks import transcribe_audio
-            task = transcribe_audio.delay(str(transcription.id))
-            transcription.celery_task_id = task.id
-            transcription.save(update_fields=['celery_task_id'])
+            # Trigger Celery task
+            if url:
+                from .tasks import download_url_task
+                download_url_task.delay(
+                    str(media_file.id),
+                    str(transcription.id),
+                    microsoft_token=microsoft_token,
+                )
+            else:
+                from .tasks import transcribe_audio
+                task = transcribe_audio.delay(str(transcription.id))
+                transcription.celery_task_id = task.id
+                transcription.save(update_fields=['celery_task_id'])
 
             source = _('downloaded from URL') if url else _('uploaded')
             messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
@@ -823,7 +810,7 @@ def transcription_cancel(request, pk):
         owner=request.user
     )
 
-    if transcription.status not in ['pending', 'processing']:
+    if transcription.status not in ['pending', 'processing', 'downloading']:
         messages.error(request, _('Only pending or processing transcriptions can be cancelled.'))
         return redirect('core:transcription_detail', pk=pk)
 
@@ -1096,23 +1083,31 @@ def file_upload(request):
         return redirect('core:files_list')
 
     if url:
-        download_result = download_file_from_url(url, microsoft_token=request.session.get('microsoft_access_token'))
-        if not download_result['success']:
-            if request.headers.get('HX-Request'):
-                return HttpResponse(
-                    f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(download_result["error"])}</div>',
-                    status=400
-                )
-            messages.error(request, download_result['error'])
-            return redirect('core:files_list')
+        microsoft_token = request.session.get('microsoft_access_token')
 
-        media_file = MediaFile(
+        # Create placeholder MediaFile (no file yet)
+        media_file = MediaFile.objects.create(
             owner=request.user,
-            original_filename=download_result['filename'],
-            mime_type=download_result['mime_type'],
-            file_size=download_result['file_size'],
+            original_filename=url[:255],
+            mime_type='',
+            file_size=0,
+            source=MediaFile.Source.URL,
+            download_url=url,
+            is_downloading=True,
         )
-        media_file.file.save(download_result['filename'], ContentFile(download_result['content']), save=True)
+
+        from .tasks import download_url_task
+        download_url_task.delay(str(media_file.id), microsoft_token=microsoft_token)
+
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-green-50 p-3 text-sm text-green-700">'
+                + str(_('File is being downloaded in the background.'))
+                + '</div>',
+                status=200,
+            )
+        messages.success(request, _('File is being downloaded in the background.'))
+        return redirect('core:files_list')
     else:
         from .utils import validate_content_is_media
         file_content = uploaded_file.read(4096)
@@ -1179,6 +1174,17 @@ def file_upload(request):
 
     messages.success(request, _('File "%(filename)s" uploaded.') % {'filename': media_file.original_filename})
     return redirect('core:files_list')
+
+
+@login_required
+def file_row_partial(request, pk):
+    """HTMX endpoint: returns a single file row (used for polling downloading state)."""
+    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    transcription_count = media_file.transcriptions.count()
+    return render(request, 'core/partials/file_row.html', {
+        'file': media_file,
+        'transcription_count': transcription_count,
+    })
 
 
 @login_required
@@ -1677,15 +1683,15 @@ def export_transcription(request, pk, format):
 
     # Generate content based on format
     if format == 'txt':
-        content = generate_transcription_txt(transcription)
+        content = generate_transcription_txt(transcription, request=request)
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
     elif format == 'pdf':
-        content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags)
+        content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
     else:  # docx
-        content = generate_transcription_docx(transcription, highlight_flags=highlight_flags)
+        content = generate_transcription_docx(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -1728,15 +1734,15 @@ def export_summary(request, pk, summary_id, format):
 
     # Generate content based on format
     if format == 'txt':
-        content = generate_summary_txt(summary, transcription)
+        content = generate_summary_txt(summary, transcription, request=request)
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.txt"'
     elif format == 'pdf':
-        content = generate_summary_pdf(summary, transcription)
+        content = generate_summary_pdf(summary, transcription, request=request)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.pdf"'
     else:  # docx
-        content = generate_summary_docx(summary, transcription)
+        content = generate_summary_docx(summary, transcription, request=request)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'

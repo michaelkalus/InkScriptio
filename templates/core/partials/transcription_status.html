@@ -1,7 +1,7 @@
 {% load i18n %}
 <div id="transcription-status"
      class="bg-white shadow sm:rounded-lg mb-6"
-     {% if transcription.status == 'pending' or transcription.status == 'processing' or transcription.diarization_pending %}
+     {% if transcription.status == 'pending' or transcription.status == 'processing' or transcription.status == 'downloading' or transcription.diarization_pending %}
      hx-get="{% url 'core:transcription_status' pk=transcription.id %}"
      hx-trigger="every 2s"
      hx-swap="outerHTML"
@@ -11,6 +11,14 @@
             {% include 'core/partials/status_badge.html' with status=transcription.status %}
             {% if transcription.status == 'processing' %}
             <span class="ml-3 text-sm text-stone-500">{% if transcription.current_step %}{{ transcription.current_step }}{% else %}{% trans "Processing..." %}{% endif %}</span>
+            {% elif transcription.status == 'downloading' %}
+            <span class="ml-3 inline-flex items-center gap-1.5 text-sm text-amber-600">
+                <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                {% trans "Downloading file..." %}
+            </span>
             {% elif transcription.status == 'pending' %}
             <span class="ml-3 text-sm text-stone-500">{% trans "Waiting in queue..." %}</span>
             {% elif transcription.status == 'completed' %}

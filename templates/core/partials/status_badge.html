@@ -3,6 +3,10 @@
 <span class="inline-flex items-center rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
     {% trans "Pending" %}
 </span>
+{% elif status == 'downloading' %}
+<span class="inline-flex items-center rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
+    {% trans "Downloading" %}
+</span>
 {% elif status == 'processing' %}
 <span class="inline-flex items-center rounded-full bg-ink-100 px-2.5 py-0.5 text-xs font-medium text-ink-800">
     <svg class="animate-spin -ml-0.5 mr-1.5 h-3 w-3 text-ink-800" fill="none" viewBox="0 0 24 24">

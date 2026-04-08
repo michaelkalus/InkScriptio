@@ -8,7 +8,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def generate_summary_with_anthropic(prompt, text, model_name, api_key):
+def generate_summary_with_anthropic(prompt, text, model_name, api_key, language='cs'):
     """
     Generate a summary using the Anthropic Claude API.
 
@@ -17,6 +17,7 @@ def generate_summary_with_anthropic(prompt, text, model_name, api_key):
         text: The transcription text to summarize
         model_name: Claude model ID (e.g. 'claude-haiku-4-5-20251001')
         api_key: Anthropic API key
+        language: Language code for the response ('cs' or 'en', default 'cs')
 
     Returns:
         dict: {"text": str, "model": str, "tokens": int, "generation_time": float}
@@ -32,12 +33,22 @@ def generate_summary_with_anthropic(prompt, text, model_name, api_key):
 
     client = anthropic.Anthropic(api_key=api_key)
 
+    language_names = {'cs': 'Czech', 'en': 'English'}
+    language_name = language_names.get(language)
+    if language_name is None:
+        logger.warning(
+            f"Unknown language code '{language}' for Anthropic summary generation, "
+            f"defaulting to Czech instruction"
+        )
+        language_name = 'Czech'
+    system_content = f"Respond entirely in {language_name}.\n\n{prompt}"
+
     start_time = time.time()
 
     response = client.messages.create(
         model=model_name,
         max_tokens=4096,
-        system=prompt,
+        system=system_content,
         messages=[
             {"role": "user", "content": text}
         ]

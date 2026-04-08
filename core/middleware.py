@@ -59,3 +59,31 @@ class HtmxLoginMiddleware:
         return response
 
 from django.conf import settings
+
+
+class PermissionsPolicyMiddleware:
+    """
+    Add Permissions-Policy header to every response.
+
+    Disables all browser features the app does not use.
+    Microphone is allowed on self for the live recording feature.
+    """
+
+    _POLICY = (
+        "camera=(), "
+        "geolocation=(), "
+        "payment=(), "
+        "usb=(), "
+        "accelerometer=(), "
+        "gyroscope=(), "
+        "magnetometer=(), "
+        "microphone=(self)"
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response["Permissions-Policy"] = self._POLICY
+        return response

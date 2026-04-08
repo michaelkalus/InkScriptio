@@ -4,10 +4,11 @@
     open: false,
     fileId: '',
     fileName: '',
+    extractUrl: '',
     action: 'download'
 }"
      x-cloak
-     @open-extract-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName; action = 'download'"
+     @open-extract-modal.window="open = true; fileId = $event.detail.fileId; fileName = $event.detail.fileName; extractUrl = $event.detail.extractUrl; action = 'download'"
      @keydown.escape.window="if(open) open = false">
 
     <!-- Backdrop -->
@@ -22,7 +23,7 @@
             <div class="relative transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-md"
                  @click.away="open = false">
 
-                <form :action="'/files/' + fileId + '/extract-audio/'" method="post">
+                <form :action="extractUrl" method="post">
                     {% csrf_token %}
                     <input type="hidden" name="action" :value="action">
 
