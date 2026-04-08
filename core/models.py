@@ -757,6 +757,20 @@ class SiteSettings(models.Model):
         help_text='Automatically create Django user on first SSO login (if user passes group check)'
     )
 
+    # Demo access
+    demo_user = models.ForeignKey(
+        'auth.User',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        help_text='User account for demo magic link login. Leave empty to disable demo links.'
+    )
+    demo_link_default_days = models.PositiveIntegerField(
+        default=7,
+        help_text='Default expiration in days for generated demo links'
+    )
+
     # Live transcription
     live_streaming_enabled = models.BooleanField(
         default=True,
