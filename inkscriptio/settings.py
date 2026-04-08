@@ -385,13 +385,13 @@ if not DEBUG:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
 
-    # Cookie security - follows SECURE_SSL_REDIRECT (no HTTPS = no secure cookies)
-    SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
+    # Cookie security - always Secure when behind HTTPS (reverse proxy handles TLS)
+    SESSION_COOKIE_SECURE = True
     SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript access
     SESSION_COOKIE_SAMESITE = 'Lax'  # CSRF protection
 
     # CSRF cookie security
-    CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
+    CSRF_COOKIE_SECURE = True
     CSRF_COOKIE_HTTPONLY = True
     CSRF_COOKIE_SAMESITE = 'Lax'
 
