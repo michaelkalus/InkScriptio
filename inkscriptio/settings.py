@@ -378,6 +378,7 @@ if not DEBUG:
     # HTTPS/TLS - redirect all HTTP to HTTPS
     SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 'yes')
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    USE_X_FORWARDED_HOST = True
 
     # HSTS - tell browsers to only use HTTPS
     SECURE_HSTS_SECONDS = 31536000  # 1 year
