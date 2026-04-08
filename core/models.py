@@ -770,6 +770,17 @@ class SiteSettings(models.Model):
         default=7,
         help_text='Default expiration in days for generated demo links'
     )
+    demo_link_nonce = models.CharField(
+        max_length=32,
+        blank=True,
+        default='',
+        help_text='Active demo link nonce. Empty = no active link. Auto-set on generate.'
+    )
+    demo_link_expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Expiration time of the current active demo link'
+    )
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(

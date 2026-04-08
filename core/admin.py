@@ -327,6 +327,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             path('generate-demo-link/',
                  self.admin_site.admin_view(self.generate_demo_link),
                  name='sitesettings_generate_demo_link'),
+            path('revoke-demo-link/',
+                 self.admin_site.admin_view(self.revoke_demo_link),
+                 name='sitesettings_revoke_demo_link'),
         ]
         return custom_urls + super().get_urls()
 
@@ -390,13 +393,20 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         except (ValueError, TypeError):
             return JsonResponse({'ok': False, 'message': 'Days must be between 1 and 365.'})
 
+        import secrets
         max_age = days * 86400
+        nonce = secrets.token_hex(16)
         signer = TimestampSigner(salt='demo-login')
-        token = signer.sign(f"{site_settings.demo_user.pk}:{max_age}")
+        token = signer.sign(f"{site_settings.demo_user.pk}:{max_age}:{nonce}")
 
         from django.utils import timezone
         from datetime import timedelta
         expires = timezone.now() + timedelta(days=days)
+
+        # Save nonce and expiry — invalidates any previous link
+        site_settings.demo_link_nonce = nonce
+        site_settings.demo_link_expires_at = expires
+        site_settings.save(update_fields=['demo_link_nonce', 'demo_link_expires_at'])
 
         url = request.build_absolute_uri(f'/demo/{token}/')
 
@@ -407,6 +417,20 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'days': days,
             'username': site_settings.demo_user.username,
         })
+
+    def revoke_demo_link(self, request):
+        """AJAX endpoint for revoking the active demo link. Superuser only."""
+        if not request.user.is_superuser:
+            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+        if request.method != 'POST':
+            return JsonResponse({'ok': False, 'message': 'POST required'}, status=405)
+
+        site_settings = SiteSettings.get()
+        site_settings.demo_link_nonce = ''
+        site_settings.demo_link_expires_at = None
+        site_settings.save(update_fields=['demo_link_nonce', 'demo_link_expires_at'])
+
+        return JsonResponse({'ok': True})
 
     def usage_report(self, request):
         """Usage report view. Superuser only."""

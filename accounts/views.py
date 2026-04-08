@@ -180,9 +180,9 @@ def demo_login(request, token):
     try:
         data = signer.unsign(token, max_age=None)
         parts = data.split(':')
-        if len(parts) != 2:
+        if len(parts) != 3:
             raise BadSignature('Invalid token format')
-        user_pk, max_age_str = parts
+        user_pk, max_age_str, nonce = parts
         max_age = int(max_age_str)
         # Re-verify with actual max_age
         signer.unsign(token, max_age=max_age)
@@ -213,6 +213,13 @@ def demo_login(request, token):
     if not site_settings.demo_user or site_settings.demo_user.pk != user.pk:
         AuditEvent.log(AuditEvent.EventType.DEMO_LOGIN_FAILED, request=request, details={
             'reason': 'user_mismatch', 'token_prefix': token[:8],
+        })
+        return render(request, 'core/demo_link_invalid.html', status=403)
+
+    # Verify nonce matches current active link
+    if not site_settings.demo_link_nonce or nonce != site_settings.demo_link_nonce:
+        AuditEvent.log(AuditEvent.EventType.DEMO_LOGIN_FAILED, request=request, details={
+            'reason': 'revoked', 'token_prefix': token[:8],
         })
         return render(request, 'core/demo_link_invalid.html', status=403)
 
