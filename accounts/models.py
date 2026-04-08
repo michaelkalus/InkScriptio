@@ -34,6 +34,8 @@ class AuditEvent(models.Model):
         TAG_ADD = 'tag_add', _('Tag Added')
         TAG_REMOVE = 'tag_remove', _('Tag Removed')
         USER_DELETED = 'user_deleted', _('User Deleted')
+        DEMO_LOGIN = 'demo_login', _('Demo Login')
+        DEMO_LOGIN_FAILED = 'demo_login_failed', _('Demo Login Failed')
 
     user = models.ForeignKey(
         User,
