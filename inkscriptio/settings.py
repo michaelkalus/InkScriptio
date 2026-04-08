@@ -403,55 +403,23 @@ if not DEBUG:
 # =============================================================================
 # CONTENT SECURITY POLICY (CSP)
 # =============================================================================
-# Using django-csp 4.0+ with nonces for inline scripts
+# Using django-csp 4.0+ dict-based configuration with nonces for inline scripts
 from csp.constants import NONE, SELF, NONCE
 
-CONTENT_SECURITY_POLICY = None  # Deprecated config format removed
-
-# Directives
-# Default: block everything not explicitly allowed
-CSP_DEFAULT_SRC = (SELF,)
-
-# Scripts: self + CDNs + nonce for inline scripts + unsafe-eval (required for standard Alpine.js)
-CSP_SCRIPT_SRC = (
-    SELF,
-    NONCE,
-    "https://cdn.tailwindcss.com",
-    "https://unpkg.com",
-    "'unsafe-eval'"
-)
-
-# Styles: self + CDNs + unsafe-inline (Tailwind generates inline styles) + Google Fonts
-CSP_STYLE_SRC = (
-    SELF,
-    "'unsafe-inline'",
-    "https://cdn.tailwindcss.com",
-    "https://fonts.googleapis.com",
-)
-
-# Images: self + data URIs (for inline images)
-CSP_IMG_SRC = (SELF, "data:", "blob:")
-
-# Media: self (for audio/video playback)
-CSP_MEDIA_SRC = (SELF, "blob:")
-
-# Fonts: self + Google Fonts
-CSP_FONT_SRC = (SELF, "https://fonts.gstatic.com")
-
-# Connect: self (for HTMX/fetch requests)
-CSP_CONNECT_SRC = (SELF,)
-
-# Frame ancestors: none (prevent clickjacking - same as X-Frame-Options)
-CSP_FRAME_ANCESTORS = (NONE,)
-
-# Form actions: self + Azure AD (SSO redirect)
-CSP_FORM_ACTION = (SELF, "https://login.microsoftonline.com")
-
-# Base URI: self
-CSP_BASE_URI = (SELF,)
-
-# Include nonce in script-src
-CSP_INCLUDE_NONCE_IN = ('script-src',)
+CONTENT_SECURITY_POLICY = {
+    "DIRECTIVES": {
+        "default-src": [SELF],
+        "script-src": [SELF, NONCE, "https://cdn.tailwindcss.com", "https://unpkg.com", "'unsafe-eval'"],
+        "style-src": [SELF, "'unsafe-inline'", "https://cdn.tailwindcss.com", "https://fonts.googleapis.com"],
+        "img-src": [SELF, "data:", "blob:"],
+        "media-src": [SELF, "blob:"],
+        "font-src": [SELF, "https://fonts.gstatic.com"],
+        "connect-src": [SELF],
+        "frame-ancestors": [NONE],
+        "form-action": [SELF, "https://login.microsoftonline.com"],
+        "base-uri": [SELF],
+    }
+}
 
 # Rate limiting configuration (django-ratelimit)
 # Rates: 'X/s' (per second), 'X/m' (per minute), 'X/h' (per hour), 'X/d' (per day)

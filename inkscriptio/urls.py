@@ -3,6 +3,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
+from django.http import HttpResponse
 from django.shortcuts import render
 from accounts import views as accounts_views
 from core import views as core_views
@@ -16,8 +17,18 @@ def handler403(request, exception=None):
     return render(request, '403.html', status=403)
 
 
+def security_txt(request):
+    content = (
+        "Contact: mailto:security@example.com\n"
+        "Preferred-Languages: cs, en\n"
+        "Canonical: https://inkscriptio.example.com/.well-known/security.txt\n"
+    )
+    return HttpResponse(content, content_type="text/plain")
+
+
 # Non-i18n patterns: OIDC callbacks must have stable URLs, language switcher endpoint
 urlpatterns = [
+    path('.well-known/security.txt', security_txt),
     path('oidc/', include('mozilla_django_oidc.urls')),
     path('i18n/setlang/', core_views.set_language, name='set_language'),  # custom - before generic
     path('i18n/', include('django.conf.urls.i18n')),
