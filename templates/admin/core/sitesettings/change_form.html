@@ -48,6 +48,43 @@ document.addEventListener('DOMContentLoaded', function () {
     </a>
 </div>
 
+<!-- Demo Link Generator -->
+<div class="border border-base-200 dark:border-base-700 mb-8 rounded-default">
+    <div class="border-b border-base-200 dark:border-base-700 px-4 py-3">
+        <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">Demo Link Generator</h2>
+        <p class="text-sm text-base-500 dark:text-base-400 mt-1">Generate a time-limited login link for the demo account.</p>
+    </div>
+    <div class="p-4">
+        <div class="flex items-end gap-4 mb-4">
+            <div>
+                <label for="demo-link-days" class="block text-sm font-medium text-base-700 dark:text-base-300 mb-1">Expiration (days)</label>
+                <input type="number" id="demo-link-days" min="1" max="365" value="{{ original.demo_link_default_days }}"
+                       class="rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm text-base-900 dark:text-base-100 w-24">
+            </div>
+            <button type="button" onclick="generateDemoLink()"
+                    class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-4 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
+                <span class="material-symbols-outlined text-sm">link</span> Generate Link
+            </button>
+        </div>
+        <div id="demo-link-result" style="display: none;">
+            <div class="bg-base-50 dark:bg-base-800 rounded-default border border-base-200 dark:border-base-600 p-3">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs text-base-500 dark:text-base-400">
+                        User: <strong id="demo-link-user"></strong> &middot; Expires: <strong id="demo-link-expires"></strong>
+                    </span>
+                    <button type="button" onclick="copyDemoLink()"
+                            class="inline-flex items-center gap-1 text-xs text-ink-600 hover:text-ink-500 font-medium">
+                        <span class="material-symbols-outlined text-sm">content_copy</span> <span id="demo-copy-label">Copy</span>
+                    </button>
+                </div>
+                <input type="text" id="demo-link-url" readonly
+                       class="w-full rounded border border-base-300 dark:border-base-600 bg-white dark:bg-base-900 px-2 py-1 text-sm text-base-900 dark:text-base-100 font-mono select-all">
+            </div>
+        </div>
+        <div id="demo-link-error" style="display: none;" class="text-sm text-red-600 dark:text-red-400 mt-2"></div>
+    </div>
+</div>
+
 <!-- Celery Workers & Queues Monitor -->
 <div class="border border-base-200 dark:border-base-700 mb-8 rounded-default" id="celery-monitor-panel">
     <div class="border-b border-base-200 dark:border-base-700 px-4 py-3 flex items-center justify-between">
@@ -396,6 +433,48 @@ function runAllDiagnostics() {
     document.querySelectorAll('[data-test]').forEach(function(row) {
         var testName = row.getAttribute('data-test');
         runDiagnostic(testName, null);
+    });
+}
+
+function generateDemoLink() {
+    var days = document.getElementById('demo-link-days').value;
+    var resultDiv = document.getElementById('demo-link-result');
+    var errorDiv = document.getElementById('demo-link-error');
+    resultDiv.style.display = 'none';
+    errorDiv.style.display = 'none';
+
+    fetch('{% url "admin:sitesettings_generate_demo_link" %}', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+        },
+        body: JSON.stringify({days: parseInt(days)})
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.ok) {
+            document.getElementById('demo-link-url').value = data.url;
+            document.getElementById('demo-link-user').textContent = data.username;
+            document.getElementById('demo-link-expires').textContent = data.expires;
+            document.getElementById('demo-copy-label').textContent = 'Copy';
+            resultDiv.style.display = 'block';
+        } else {
+            errorDiv.textContent = data.message;
+            errorDiv.style.display = 'block';
+        }
+    })
+    .catch(function(err) {
+        errorDiv.textContent = 'Request failed: ' + err.message;
+        errorDiv.style.display = 'block';
+    });
+}
+
+function copyDemoLink() {
+    var input = document.getElementById('demo-link-url');
+    input.select();
+    navigator.clipboard.writeText(input.value).then(function() {
+        document.getElementById('demo-copy-label').textContent = 'Copied!';
     });
 }
 

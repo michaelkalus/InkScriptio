@@ -269,6 +269,14 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
                            'and AZURE_SSO_TENANT_ID to be set in .env'
         }),
+        ('Demo Access', {
+            'fields': (
+                'demo_user',
+                'demo_link_default_days',
+            ),
+            'description': 'Configure a demo user account and generate time-limited login links. '
+                           'The selected user should have secure mode enforced to restrict cloud access.'
+        }),
     )
 
     def save_model(self, request, obj, form, change):
@@ -316,6 +324,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             path('usage-report/',
                  self.admin_site.admin_view(self.usage_report),
                  name='sitesettings_usage_report'),
+            path('generate-demo-link/',
+                 self.admin_site.admin_view(self.generate_demo_link),
+                 name='sitesettings_generate_demo_link'),
         ]
         return custom_urls + super().get_urls()
 
@@ -346,6 +357,56 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         result = test_fn()
         return JsonResponse(result)
+
+    def generate_demo_link(self, request):
+        """AJAX endpoint for generating signed demo login links. Superuser only."""
+        if not request.user.is_superuser:
+            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+        if request.method != 'POST':
+            return JsonResponse({'ok': False, 'message': 'POST required'}, status=405)
+
+        import json
+        from django.core.signing import TimestampSigner
+
+        site_settings = SiteSettings.get()
+        if not site_settings.demo_user:
+            return JsonResponse({
+                'ok': False,
+                'message': 'No demo user configured. Select a user in Demo Access settings and save first.'
+            })
+
+        if not site_settings.demo_user.is_active:
+            return JsonResponse({'ok': False, 'message': 'Demo user account is inactive.'})
+
+        try:
+            body = json.loads(request.body) if request.body else {}
+        except json.JSONDecodeError:
+            body = {}
+        days = body.get('days', site_settings.demo_link_default_days)
+        try:
+            days = int(days)
+            if days < 1 or days > 365:
+                raise ValueError
+        except (ValueError, TypeError):
+            return JsonResponse({'ok': False, 'message': 'Days must be between 1 and 365.'})
+
+        max_age = days * 86400
+        signer = TimestampSigner(salt='demo-login')
+        token = signer.sign(f"{site_settings.demo_user.pk}:{max_age}")
+
+        from django.utils import timezone
+        from datetime import timedelta
+        expires = timezone.now() + timedelta(days=days)
+
+        url = request.build_absolute_uri(f'/demo/{token}/')
+
+        return JsonResponse({
+            'ok': True,
+            'url': url,
+            'expires': expires.strftime('%Y-%m-%d %H:%M'),
+            'days': days,
+            'username': site_settings.demo_user.username,
+        })
 
     def usage_report(self, request):
         """Usage report view. Superuser only."""
