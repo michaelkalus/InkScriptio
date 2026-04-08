@@ -4,6 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
 from django.shortcuts import render
+from accounts import views as accounts_views
 from core import views as core_views
 
 
@@ -24,6 +25,9 @@ urlpatterns = [
     # User Manual - login required, served via Django view
     path('manual/', core_views.user_manual, name='user_manual'),
     path('manual/<path:path>', core_views.user_manual),
+
+    # Demo magic link - outside i18n (no language prefix)
+    path('demo/<path:token>/', accounts_views.demo_login, name='demo_login'),
 ]
 
 # i18n-wrapped patterns: admin, accounts, core app
