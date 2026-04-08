@@ -1683,15 +1683,15 @@ def export_transcription(request, pk, format):
 
     # Generate content based on format
     if format == 'txt':
-        content = generate_transcription_txt(transcription)
+        content = generate_transcription_txt(transcription, request=request)
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
     elif format == 'pdf':
-        content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags)
+        content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
     else:  # docx
-        content = generate_transcription_docx(transcription, highlight_flags=highlight_flags)
+        content = generate_transcription_docx(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
@@ -1734,15 +1734,15 @@ def export_summary(request, pk, summary_id, format):
 
     # Generate content based on format
     if format == 'txt':
-        content = generate_summary_txt(summary, transcription)
+        content = generate_summary_txt(summary, transcription, request=request)
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
         response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.txt"'
     elif format == 'pdf':
-        content = generate_summary_pdf(summary, transcription)
+        content = generate_summary_pdf(summary, transcription, request=request)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
         response['Content-Disposition'] = f'attachment; filename="{base_name}-summary.pdf"'
     else:  # docx
-        content = generate_summary_docx(summary, transcription)
+        content = generate_summary_docx(summary, transcription, request=request)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
