@@ -44,6 +44,18 @@
     <style nonce="{{ request.csp_nonce }}">
         [x-cloak] { display: none !important; }
         html { scroll-behavior: smooth; }
+        .progress-indeterminate {
+            background: linear-gradient(90deg,
+                rgb(68 64 60) 0%,
+                rgb(168 162 158) 50%,
+                rgb(68 64 60) 100%);
+            background-size: 200% 100%;
+            animation: progress-slide 1.5s linear infinite;
+        }
+        @keyframes progress-slide {
+            0% { background-position: 100% 0; }
+            100% { background-position: -100% 0; }
+        }
     </style>
 </head>
 <body class="h-full bg-stone-50 font-body" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>

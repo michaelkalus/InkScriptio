@@ -100,22 +100,21 @@
                 <p class="mt-1 text-xs text-stone-400">{% trans "SharePoint/OneDrive links are supported." %}</p>
             </div>
 
-            <!-- Progress bar -->
-            <div x-show="uploading" x-cloak class="mb-4">
+            <!-- Progress bar (shown on submit) -->
+            <div id="file-upload-progress" class="hidden mb-4">
                 <div class="flex justify-between mb-1">
-                    <span class="text-sm font-medium text-ink-700" x-text="tab === 'url' ? i18n.downloading : i18n.uploading"></span>
-                    <span class="text-sm font-medium text-ink-700" x-text="progress + '%'"></span>
+                    <span id="file-upload-progress-label" class="text-sm font-medium text-ink-700">{% trans "Uploading file..." %}</span>
+                    <span id="file-upload-progress-text" class="text-sm font-medium text-ink-700"></span>
                 </div>
-                <div class="w-full bg-stone-200 rounded-full h-2">
-                    <div class="bg-ink-600 h-2 rounded-full transition-all duration-300" :style="'width: ' + progress + '%'"></div>
+                <div class="w-full bg-stone-200 rounded-full h-2 overflow-hidden">
+                    <div id="file-upload-progress-bar" class="h-2 rounded-full progress-indeterminate transition-all duration-300" style="width: 100%"></div>
                 </div>
             </div>
 
             <div class="flex justify-end">
-                <button type="submit" :disabled="uploading"
-                        :class="uploading ? 'opacity-50 cursor-not-allowed' : ''"
+                <button type="submit"
                         class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                    <span x-text="uploading ? i18n.processing : i18n.upload">{% trans "Upload" %}</span>
+                    {% trans "Upload" %}
                 </button>
             </div>
         </form>
@@ -295,8 +294,6 @@ function fileUpload() {
         tab: 'file',
         fileName: '',
         dragging: false,
-        uploading: false,
-        progress: 0,
         handleDrop(event) {
             const files = event.dataTransfer.files;
             if (files.length > 0) {
@@ -308,17 +305,71 @@ function fileUpload() {
     };
 }
 
-// Track upload progress for file upload form
-document.body.addEventListener('htmx:xhr:progress', function(evt) {
-    if (evt.detail.elt && evt.detail.elt.id === 'file-upload-form') {
+// File upload progress — native submit handler (guaranteed visibility) +
+// htmx:xhr:progress for percentage updates when available.
+(function() {
+    const form = document.getElementById('file-upload-form');
+    if (!form) return;
+
+    let uploadInProgress = false;
+
+    const i18n = {
+        uploadingFile: "{% trans "Uploading file..." %}",
+        processingOnServer: "{% trans "Processing on server..." %}",
+    };
+
+    form.addEventListener('submit', function() {
+        // Only track file-tab submits (URL tab redirects immediately)
+        const activeTab = form._x_dataStack && form._x_dataStack[0] && form._x_dataStack[0].tab;
+        if (activeTab && activeTab !== 'file') return;
+
+        uploadInProgress = true;
+        const container = document.getElementById('file-upload-progress');
+        const bar = document.getElementById('file-upload-progress-bar');
+        const text = document.getElementById('file-upload-progress-text');
+        const label = document.getElementById('file-upload-progress-label');
+
+        container.classList.remove('hidden');
+        bar.classList.add('progress-indeterminate');
+        bar.classList.remove('bg-ink-600');
+        bar.style.width = '100%';
+        text.innerText = '';
+        label.innerText = i18n.uploadingFile;
+    });
+
+    document.body.addEventListener('htmx:xhr:progress', function(evt) {
+        if (!uploadInProgress) return;
+        if (evt.detail.elt && evt.detail.elt.id !== 'file-upload-form') return;
+        if (!evt.detail.total || evt.detail.total === 0) return;
+
+        const bar = document.getElementById('file-upload-progress-bar');
+        const text = document.getElementById('file-upload-progress-text');
         const percent = Math.round((evt.detail.loaded / evt.detail.total) * 100);
-        const formEl = document.getElementById('file-upload-form');
-        if (formEl && formEl._x_dataStack) {
-            formEl._x_dataStack[0].uploading = true;
-            formEl._x_dataStack[0].progress = percent;
-        }
+
+        bar.classList.remove('progress-indeterminate');
+        bar.classList.add('bg-ink-600');
+        bar.style.width = percent + '%';
+        text.innerText = percent + '%';
+    });
+
+    document.body.addEventListener('htmx:xhr:loadend', function(evt) {
+        if (!uploadInProgress) return;
+        if (evt.detail.elt && evt.detail.elt.id !== 'file-upload-form') return;
+        const label = document.getElementById('file-upload-progress-label');
+        const text = document.getElementById('file-upload-progress-text');
+        if (label) label.innerText = i18n.processingOnServer;
+        if (text) text.innerText = '';
+    });
+
+    function resetProgress(evt) {
+        if (evt.detail.elt && evt.detail.elt.id !== 'file-upload-form') return;
+        uploadInProgress = false;
+        const container = document.getElementById('file-upload-progress');
+        if (container) container.classList.add('hidden');
     }
-});
+    document.body.addEventListener('htmx:sendError', resetProgress);
+    document.body.addEventListener('htmx:responseError', resetProgress);
+})();
 </script>
 
 {% endblock %}

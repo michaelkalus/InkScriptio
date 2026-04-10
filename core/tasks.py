@@ -1543,7 +1543,8 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
     If transcription_id is provided, transitions it from DOWNLOADING → PENDING
     and dispatches transcribe_audio.
     """
-    from django.core.files.base import ContentFile
+    import os
+    from django.core.files import File
     from core.models import MediaFile, Transcription
 
     logger.info(f"download_url_task: starting for media_file={media_file_id}")
@@ -1565,10 +1566,11 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
             media_file.delete()
             return
 
-    # Perform the download
-    from core.utils import download_file_from_url
-    download_result = download_file_from_url(
+    # Perform the download (streaming to disk with progress updates on media_file)
+    from core.utils import download_file_from_url_streaming
+    download_result = download_file_from_url_streaming(
         media_file.download_url,
+        media_file=media_file,
         microsoft_token=microsoft_token,
     )
 
@@ -1580,19 +1582,30 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
             transcription.fail(error_msg)
         return
 
-    # Save the real file into the placeholder
+    # Save the real file into the placeholder (read from temp file, delete when done)
     filename = download_result['filename']
-    content = download_result['content']
+    tmp_path = download_result['file_path']
     mime_type = download_result['mime_type']
     file_size = download_result['file_size']
+
+    try:
+        with open(tmp_path, 'rb') as f:
+            media_file.file.save(filename, File(f), save=False)
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
 
     media_file.original_filename = filename
     media_file.mime_type = mime_type
     media_file.file_size = file_size
     media_file.is_downloading = False
     media_file.download_url = ''  # Clear URL after successful download
-    media_file.file.save(filename, ContentFile(content), save=False)
-    media_file.save(update_fields=['original_filename', 'mime_type', 'file_size', 'is_downloading', 'download_url', 'file'])
+    media_file.save(update_fields=[
+        'original_filename', 'mime_type', 'file_size',
+        'is_downloading', 'download_url', 'file',
+    ])
 
     logger.info(f"download_url_task: file saved for media_file={media_file_id} ({filename}, {file_size} bytes)")
 

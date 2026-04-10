@@ -19,6 +19,11 @@
                 </svg>
                 {% trans "Downloading file..." %}
             </span>
+            {% if transcription.media_file and transcription.media_file.is_downloading %}
+            <div class="ml-3">
+                {% include 'core/partials/download_progress.html' with file=transcription.media_file %}
+            </div>
+            {% endif %}
             {% elif transcription.status == 'pending' %}
             <span class="ml-3 text-sm text-stone-500">{% trans "Waiting in queue..." %}</span>
             {% elif transcription.status == 'completed' %}

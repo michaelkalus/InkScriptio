@@ -130,7 +130,7 @@
     <!-- Actions dropdown -->
     <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
         {% if file.is_downloading %}
-        <span class="text-xs text-amber-600 italic">{% trans "Downloading..." %}</span>
+        {% include 'core/partials/download_progress.html' with file=file %}
         {% else %}
         <div class="relative inline-block text-left" x-data="{ open: false }">
             <button @click="open = !open" type="button"

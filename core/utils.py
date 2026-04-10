@@ -176,6 +176,211 @@ def validate_content_is_media(content: bytes) -> dict:
     }
 
 
+def download_file_from_url_streaming(
+    url: str,
+    media_file=None,
+    timeout: int = 120,
+    max_size_mb: int = 500,
+    microsoft_token: str = None,
+) -> dict:
+    """
+    Stream-download a URL directly to a temp file on disk, updating
+    media_file.download_bytes / download_total_bytes periodically.
+
+    Unlike download_file_from_url, this function does NOT accumulate the full
+    file in memory — critical for large videos. Progress is throttled so DB
+    writes happen no more than once per 500KB OR once per second.
+
+    For SharePoint/OneDrive URLs, delegates to the existing non-streaming
+    download_file_from_url (memory-bound, no progress tracking). SharePoint
+    streaming is a future improvement.
+
+    Returns dict with:
+    - success: bool
+    - error: str (if failed)
+    - filename: str
+    - file_path: str (absolute path to temp file; caller must consume and delete)
+    - mime_type: str
+    - file_size: int
+    """
+    import time
+
+    # SharePoint falls back to the in-memory path for now
+    if is_sharepoint_url(url):
+        legacy = download_file_from_url(
+            url,
+            timeout=timeout,
+            max_size_mb=max_size_mb,
+            microsoft_token=microsoft_token,
+        )
+        if not legacy.get('success'):
+            return legacy
+        # Write the in-memory content to a temp file so caller gets the same shape
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.download')
+        try:
+            tmp.write(legacy['content'])
+        finally:
+            tmp.close()
+        if media_file is not None:
+            media_file.download_bytes = legacy['file_size']
+            media_file.download_total_bytes = legacy['file_size']
+            media_file.save(update_fields=['download_bytes', 'download_total_bytes'])
+        return {
+            'success': True,
+            'filename': legacy['filename'],
+            'file_path': tmp.name,
+            'mime_type': legacy['mime_type'],
+            'file_size': legacy['file_size'],
+        }
+
+    # Reset progress state (defensive against retries)
+    if media_file is not None:
+        media_file.download_bytes = 0
+        media_file.download_total_bytes = 0
+        media_file.save(update_fields=['download_bytes', 'download_total_bytes'])
+
+    try:
+        # HEAD check for size and content type (best-effort — some servers don't support HEAD)
+        try:
+            head = requests.head(url, timeout=10, allow_redirects=True)
+            content_length = head.headers.get('Content-Length')
+            if content_length:
+                size_mb = int(content_length) / (1024 * 1024)
+                if size_mb > max_size_mb:
+                    return {
+                        'success': False,
+                        'error': f'File too large: {size_mb:.1f} MB (max {max_size_mb} MB)',
+                    }
+            head_ctype = head.headers.get('Content-Type', '').lower()
+            if 'text/html' in head_ctype:
+                return {
+                    'success': False,
+                    'error': (
+                        'URL returns HTML instead of a media file. '
+                        'This might be a login page. Please use a direct download URL.'
+                    ),
+                }
+        except requests.RequestException:
+            # HEAD failed — continue with GET
+            pass
+
+        response = requests.get(url, timeout=timeout, allow_redirects=True, stream=True)
+        response.raise_for_status()
+
+        ctype = response.headers.get('Content-Type', '').lower()
+        if 'text/html' in ctype:
+            return {
+                'success': False,
+                'error': 'URL returns HTML instead of a media file. Please use a direct download URL.',
+            }
+
+        # Content-Length may be missing (chunked transfer) — 0 = unknown
+        total = int(response.headers.get('Content-Length', 0) or 0)
+        if media_file is not None and total:
+            media_file.download_total_bytes = total
+            media_file.save(update_fields=['download_total_bytes'])
+
+        max_bytes = max_size_mb * 1024 * 1024
+        CHUNK_SIZE = 64 * 1024
+        BYTES_THRESHOLD = 500 * 1024
+        TIME_THRESHOLD = 1.0
+
+        downloaded = 0
+        last_bytes_update = 0
+        last_time_update = time.monotonic()
+        content_validated = False
+        head_buffer = b''
+
+        tmp = tempfile.NamedTemporaryFile(delete=False, suffix='.download')
+        tmp_path = tmp.name
+        try:
+            for chunk in response.iter_content(chunk_size=CHUNK_SIZE):
+                if not chunk:
+                    continue
+                tmp.write(chunk)
+                downloaded += len(chunk)
+
+                # Validate media type after first ~8KB (same rule as download_file_from_url)
+                if not content_validated:
+                    head_buffer += chunk
+                    if len(head_buffer) >= 8192:
+                        validation = validate_content_is_media(head_buffer)
+                        if not validation['valid']:
+                            tmp.close()
+                            try:
+                                os.unlink(tmp_path)
+                            except OSError:
+                                pass
+                            return {
+                                'success': False,
+                                'error': validation['error'],
+                            }
+                        content_validated = True
+                        detected_mime = validation['mime_type']
+
+                if downloaded > max_bytes:
+                    tmp.close()
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+                    return {
+                        'success': False,
+                        'error': f'File exceeds maximum size of {max_size_mb} MB',
+                    }
+
+                # Throttled progress update: every 500KB OR every 1s
+                if media_file is not None:
+                    now = time.monotonic()
+                    if (downloaded - last_bytes_update >= BYTES_THRESHOLD
+                            or now - last_time_update >= TIME_THRESHOLD):
+                        media_file.download_bytes = downloaded
+                        media_file.save(update_fields=['download_bytes'])
+                        last_bytes_update = downloaded
+                        last_time_update = now
+        finally:
+            tmp.close()
+
+        # Small file (<8KB) — validate now
+        if not content_validated:
+            with open(tmp_path, 'rb') as f:
+                head_buffer = f.read(8192)
+            validation = validate_content_is_media(head_buffer)
+            if not validation['valid']:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
+                return {'success': False, 'error': validation['error']}
+            detected_mime = validation['mime_type']
+
+        # Final progress update so the UI sees 100% / final byte count
+        if media_file is not None:
+            media_file.download_bytes = downloaded
+            if not media_file.download_total_bytes:
+                media_file.download_total_bytes = downloaded
+            media_file.save(update_fields=['download_bytes', 'download_total_bytes'])
+
+        filename = extract_filename_from_url(url, response)
+        mime_type = detected_mime or get_mime_type_from_response(response, filename)
+
+        return {
+            'success': True,
+            'filename': filename,
+            'file_path': tmp_path,
+            'mime_type': mime_type,
+            'file_size': downloaded,
+        }
+
+    except requests.exceptions.Timeout:
+        return {'success': False, 'error': 'Download timed out. The server might be slow or unreachable.'}
+    except requests.exceptions.RequestException as e:
+        return {'success': False, 'error': f'Download failed: {str(e)}'}
+    except Exception as e:
+        logger.exception(f"Unexpected error streaming from URL: {url}")
+        return {'success': False, 'error': f'Unexpected error: {str(e)}'}
+
+
 def download_file_from_url(
     url: str,
     timeout: int = 60,

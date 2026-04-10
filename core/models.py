@@ -68,6 +68,14 @@ class MediaFile(models.Model):
         default=False,
         help_text='True while async download task is running; file field is empty'
     )
+    download_bytes = models.BigIntegerField(
+        default=0,
+        help_text='Bytes downloaded so far (updated during async URL download)'
+    )
+    download_total_bytes = models.BigIntegerField(
+        default=0,
+        help_text='Expected total bytes from Content-Length header; 0 = unknown'
+    )
 
     class Meta:
         ordering = ['-created_at']

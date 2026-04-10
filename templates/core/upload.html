@@ -179,14 +179,14 @@
             </div>
             {% endif %}
 
-            <!-- Progress Bar (Initially hidden) -->
+            <!-- Progress Bar (shown on submit) -->
             <div id="progress-container" class="hidden">
                 <div class="flex justify-between mb-1">
-                    <span class="text-sm font-medium text-ink-700">{% trans "Uploading file..." %}</span>
-                    <span id="progress-text" class="text-sm font-medium text-ink-700">0%</span>
+                    <span id="progress-label" class="text-sm font-medium text-ink-700">{% trans "Uploading file..." %}</span>
+                    <span id="progress-text" class="text-sm font-medium text-ink-700"></span>
                 </div>
-                <div class="w-full bg-stone-200 rounded-full h-2.5">
-                    <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                <div class="w-full bg-stone-200 rounded-full h-2.5 overflow-hidden">
+                    <div id="progress-bar" class="h-2.5 rounded-full progress-indeterminate transition-all duration-300" style="width: 100%"></div>
                 </div>
             </div>
 
@@ -488,34 +488,63 @@
         }
     }
 
-    document.body.addEventListener('htmx:xhr:progress', function(evt) {
-        const percent = Math.round((evt.detail.loaded / evt.detail.total) * 100);
-        const progressContainer = document.getElementById('progress-container');
-        const progressBar = document.getElementById('progress-bar');
-        const progressText = document.getElementById('progress-text');
+    // Upload progress — uses native submit event for guaranteed visibility,
+    // then htmx:xhr:progress for percentage updates when available.
+    let uploadInProgress = false;
+
+    document.getElementById('upload-form').addEventListener('submit', function() {
+        // URL tab redirects immediately — no progress bar needed
+        if (currentTab !== 'file') return;
+
+        uploadInProgress = true;
+        const container = document.getElementById('progress-container');
+        const bar = document.getElementById('progress-bar');
+        const text = document.getElementById('progress-text');
+        const label = document.getElementById('progress-label');
         const submitBtn = document.querySelector('#upload-form button[type=submit]');
 
-        // Show container on start
-        progressContainer.classList.remove('hidden');
+        container.classList.remove('hidden');
+        // Start in indeterminate mode
+        bar.classList.add('progress-indeterminate');
+        bar.classList.remove('bg-ink-600');
+        bar.style.width = '100%';
+        text.innerText = '';
+        label.innerText = i18n.uploadingFile;
 
-        // Disable button
         if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-            submitBtn.innerText = currentTab === 'url' ? i18n.downloading : i18n.uploading;
+            submitBtn.innerText = i18n.uploading;
         }
+    });
 
-        // Update bar and text
-        progressBar.style.width = percent + '%';
-        progressText.innerText = percent + '%';
+    document.body.addEventListener('htmx:xhr:progress', function(evt) {
+        if (!uploadInProgress) return;
+        if (!evt.detail.total || evt.detail.total === 0) return;  // stay indeterminate
 
-        if (percent >= 100) {
-            progressText.innerText = i18n.processingOnServer;
-        }
+        const bar = document.getElementById('progress-bar');
+        const text = document.getElementById('progress-text');
+        const percent = Math.round((evt.detail.loaded / evt.detail.total) * 100);
+
+        // Switch to determinate mode
+        bar.classList.remove('progress-indeterminate');
+        bar.classList.add('bg-ink-600');
+        bar.style.width = percent + '%';
+        text.innerText = percent + '%';
+    });
+
+    // When upload bytes are fully sent, switch to "Processing on server..."
+    document.body.addEventListener('htmx:xhr:loadend', function() {
+        if (!uploadInProgress) return;
+        const label = document.getElementById('progress-label');
+        const text = document.getElementById('progress-text');
+        if (label) label.innerText = i18n.processingOnServer;
+        if (text) text.innerText = '';
     });
 
     // Handle network errors (htmx:sendError) and HTTP errors (htmx:responseError)
     function handleUploadError(evt) {
+        uploadInProgress = false;
         const submitBtn = document.querySelector('#upload-form button[type=submit]');
         if (submitBtn) {
             submitBtn.disabled = false;
