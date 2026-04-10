@@ -80,6 +80,7 @@
     <div class="px-4 py-5 sm:p-6">
         <form id="upload-form"
               method="POST"
+              enctype="multipart/form-data"
               hx-post="{% url 'core:upload' %}"
               hx-encoding="multipart/form-data"
               hx-trigger="submit"

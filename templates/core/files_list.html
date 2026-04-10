@@ -41,6 +41,7 @@
     <div class="bg-white shadow sm:rounded-lg overflow-hidden">
         <form id="file-upload-form"
               method="POST"
+              enctype="multipart/form-data"
               action="{% url 'core:file_upload' %}"
               hx-post="{% url 'core:file_upload' %}"
               hx-encoding="multipart/form-data"
