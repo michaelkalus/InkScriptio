@@ -5,6 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Device API: optional `tags` field in upload meta (list or comma-separated string, max 10) + automatic tag derived from the API key name — recordings are filterable per device in the existing tag UI
+
+### Fixed
+
+- Migration 0037: `core_tag` table was never created on fresh databases (SeparateDatabaseAndState with empty database_operations) — unwrapped to real operations; existing databases unaffected
+- MkDocs user manual search was broken by the site-wide CSP (Material's nonce-less inline scripts) — manual view now allows inline scripts via `@csp_replace`
+- API Keys section on the settings page rendered outside the settings card
+- Client IP attribution now uses the rightmost `X-Forwarded-For` entry (spoof-resistant behind appending proxies like Nginx Proxy Manager)
+
 ## [0.4.0] - 2026-08-05
 
 ### Added

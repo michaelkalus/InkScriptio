@@ -10,7 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
 from accounts.models import ApiKey, AuditEvent
-from core.models import MediaFile, SiteSettings, Transcription
+from core.models import MediaFile, SiteSettings, Tag, Transcription
 
 
 def make_wav_bytes(num_samples=16000):
@@ -170,3 +170,66 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(second.status_code, 200)
         self.assertEqual(second.json()['job_id'], str(t.id))
         self.assertEqual(Transcription.objects.count(), 1)
+
+
+class DeviceApiUploadTagsTest(TestCase):
+    """meta.tags attachment + auto-tag from the API key name."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.user = User.objects.create_user('taguser', 'tag@example.com', 'pw')
+        self.key, self.plaintext = ApiKey.create_key(self.user, 'AI Noter')
+        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {self.plaintext}'}
+        self.wav = make_wav_bytes()
+
+    def _post(self, meta=None):
+        data = {'audio': SimpleUploadedFile('rec.wav', self.wav, content_type='audio/wav')}
+        if meta is not None:
+            data['meta'] = json.dumps(meta)
+        return self.client.post('/api/device/recordings', data, **self.auth)
+
+    def _tags(self, response):
+        t = Transcription.objects.get(pk=response.json()['job_id'])
+        return sorted(t.tags.values_list('name', flat=True))
+
+    @patch('core.api_views.transcribe_audio')
+    def test_auto_tag_from_key_name(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        response = self._post(meta={'device_id': 'noter-01'})
+        self.assertEqual(self._tags(response), ['ai noter'])
+
+    @patch('core.api_views.transcribe_audio')
+    def test_meta_tags_list_attached(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        response = self._post(meta={'tags': ['Schůzka', 'projekt-x']})
+        self.assertEqual(self._tags(response), ['ai noter', 'projekt-x', 'schůzka'])
+
+    @patch('core.api_views.transcribe_audio')
+    def test_meta_tags_comma_string_attached(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        response = self._post(meta={'tags': 'schůzka, Porada '})
+        self.assertEqual(self._tags(response), ['ai noter', 'porada', 'schůzka'])
+
+    @patch('core.api_views.transcribe_audio')
+    def test_meta_tags_invalid_type_ignored(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        response = self._post(meta={'tags': 123})
+        self.assertEqual(self._tags(response), ['ai noter'])
+        response2 = self._post(meta={'tags': ['ok', 42, None]})
+        self.assertEqual(self._tags(response2), ['ai noter', 'ok'])
+
+    @patch('core.api_views.transcribe_audio')
+    def test_meta_tags_capped_at_ten(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        response = self._post(meta={'tags': [f'tag{i}' for i in range(15)]})
+        tags = self._tags(response)
+        self.assertEqual(len(tags), 11)  # 10 meta tags + auto-tag
+        self.assertIn('ai noter', tags)
+
+    @patch('core.api_views.transcribe_audio')
+    def test_tags_reused_not_duplicated(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        self._post(meta={'tags': ['schůzka'], 'device_id': 'a', 'recording_id': '1'})
+        self._post(meta={'tags': ['schůzka'], 'device_id': 'a', 'recording_id': '2'})
+        self.assertEqual(Tag.objects.filter(owner=self.user, name='schůzka').count(), 1)

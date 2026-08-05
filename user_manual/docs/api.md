@@ -51,11 +51,18 @@ Content-Type: multipart/form-data
   "device_id": "noter-01",
   "recording_id": "rec_0042",
   "title": "volitelný název",
-  "language": "cs"
+  "language": "cs",
+  "tags": ["schůzka", "projekt-x"]
 }
 ```
 
 - `language` — `cs` nebo `en`; bez uvedení se použije čeština.
+- `tags` — volitelné štítky přepisu (pole řetězců nebo text s čárkami, max 10);
+  chovají se stejně jako štítky z webu a lze podle nich rovnou filtrovat.
+- **Auto-tag:** každá nahrávka přes API navíc automaticky dostane štítek podle
+  **názvu použitého API klíče** (klíč „AI Noter" → štítek `ai noter`). Když má
+  každé zařízení vlastní klíč, máte tak filtrování podle zařízení zdarma — bez
+  jakéhokoli nastavování na zařízení.
 - `device_id` + `recording_id` — pokud jsou obě pole vyplněná, funguje **ochrana proti duplicitám**: opakované odeslání stejné nahrávky (např. po výpadku spojení) nevytvoří druhý přepis, ale vrátí `job_id` toho původního.
 - Nevalidní či chybějící metadata nahrávku neshodí — použijí se výchozí hodnoty.
 

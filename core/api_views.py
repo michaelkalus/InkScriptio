@@ -131,6 +131,35 @@ def _build_upload_key(device_id: str, recording_id: str) -> str:
     return key
 
 
+MAX_META_TAGS = 10
+
+
+def _attach_tags(transcription, meta: dict, api_key) -> None:
+    """Attach meta-supplied tags plus an auto-tag from the API key name.
+
+    The auto-tag pairs every upload with the device/app that sent it (one
+    key per device), so recordings are filterable in the existing tag UI
+    with no firmware support. Meta tags are best-effort untrusted input —
+    invalid entries are skipped, never an error.
+    """
+    from core.models import Tag
+
+    raw = meta.get('tags')
+    if isinstance(raw, str):
+        raw = raw.split(',')
+    if not isinstance(raw, list):
+        raw = []
+
+    names = [api_key.name] + [t for t in raw if isinstance(t, str)][:MAX_META_TAGS]
+    for name in names:
+        name = _META_STRIP.sub('', name).strip().lower()[:50]
+        if not name:
+            continue
+        tag, _created = Tag.objects.get_or_create(
+            name=name, owner=transcription.owner)
+        transcription.tags.add(tag)
+
+
 def _existing_job_response(transcription) -> JsonResponse:
     return JsonResponse(
         {'job_id': str(transcription.id),
@@ -218,6 +247,8 @@ def upload_recording(request):
         if existing is not None:
             return _existing_job_response(existing)
         raise
+
+    _attach_tags(transcription, meta, request.api_key)
 
     task = transcribe_audio.delay(str(transcription.id))
     transcription.celery_task_id = task.id

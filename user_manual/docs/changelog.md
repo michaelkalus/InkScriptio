@@ -6,7 +6,8 @@
 
 - **API pro zařízení a aplikace** — nahrávání zvuku a stahování přepisů přes HTTP API s Bearer autentizací (endpointy `ping`, nahrání nahrávky, stav přepisu). Podrobnosti na stránce [API přístup](api.md)
 - **API klíče v Nastavení** — vytváření a revokace vlastních API klíčů (klíč se zobrazí pouze jednou, v databázi se ukládá jen otisk); správa dostupná i v administraci
-- Ochrana proti duplicitním nahrávkám z zařízení — opakované odeslání téže nahrávky vrátí původní přepis místo vytvoření kopie
+- Ochrana proti duplicitním nahrávkám ze zařízení — opakované odeslání téže nahrávky vrátí původní přepis místo vytvoření kopie
+- Štítky přes API: pole `tags` v metadatech nahrávky + automatický štítek podle názvu API klíče (filtrování podle zařízení)
 
 ### Bezpečnost
 
