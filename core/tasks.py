@@ -1742,10 +1742,17 @@ def cleanup_orphaned_transcriptions(on_startup=False):
     orphaned = processing.exclude(celery_task_id__in=active_task_ids)
     count = orphaned.count()
     if count:
+        # Snapshot the ephemeral rows before the bulk update below - bulk
+        # QuerySet.update() bypasses fail() and its call to
+        # _purge_ephemeral_media(), so ephemeral audio must be purged here
+        # explicitly (regular rows are left untouched).
+        ephemeral_orphaned = list(orphaned.filter(is_ephemeral=True))
         orphaned.update(
             status=Transcription.Status.FAILED,
             error_message='Task was interrupted (worker restart or crash)',
         )
+        for t in ephemeral_orphaned:
+            t._purge_ephemeral_media()
         logger.warning(f"cleanup_orphaned_transcriptions: marked {count} orphaned transcription(s) as failed")
     else:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")

@@ -1,8 +1,14 @@
+import shutil
+import tempfile
+from unittest.mock import MagicMock, patch
+
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 
 from auditlog.models import LogEntry
-from core.models import SiteSettings, Transcription
+from core.models import MediaFile, SiteSettings, Transcription, TranscriptionLog
+from core.tasks import _create_transcription_log, cleanup_orphaned_transcriptions
 
 
 class NotesModelTest(TestCase):
@@ -23,12 +29,6 @@ class NotesModelTest(TestCase):
         for e in entries:
             self.assertNotIn('text', e.changes_dict)
             self.assertNotIn('segments', e.changes_dict)
-
-
-import shutil, tempfile
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
-from core.models import MediaFile, TranscriptionLog
 
 
 class NotesTerminalPurgeTest(TestCase):
@@ -73,3 +73,107 @@ class NotesTerminalPurgeTest(TestCase):
         t.complete(text='hi', segments=[])
         t.refresh_from_db()
         self.assertIsNotNone(t.media_file)
+
+
+class TranscriptionLogAnonymizationTest(TestCase):
+    """Covers Step 4: _create_transcription_log must blank original_filename
+    for ephemeral notes and leave it intact for regular transcriptions."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._root = tempfile.mkdtemp()
+        o = override_settings(MEDIA_ROOT=cls._root)
+        o.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._root, ignore_errors=True)
+        cls.addClassCleanup(o.disable)
+
+    def setUp(self):
+        self.user = User.objects.create_user('lguser', 'lg@example.com', 'pw')
+
+    def _note(self, ephemeral):
+        mf = MediaFile.objects.create(
+            owner=self.user, file=SimpleUploadedFile('log.wav', b'RIFFxxxxWAVE'),
+            original_filename='log_note.wav', mime_type='audio/wav', file_size=12,
+            source=MediaFile.Source.API)
+        return Transcription.objects.create(
+            owner=self.user, media_file=mf, is_ephemeral=ephemeral)
+
+    def test_log_anonymizes_ephemeral_filename(self):
+        t = self._note(ephemeral=True)
+        t.complete(text='hi', segments=[])
+        t.refresh_from_db()
+
+        _create_transcription_log(t, 'completed')
+
+        log = TranscriptionLog.objects.get(username='lguser', status='completed')
+        self.assertEqual(log.original_filename, '')
+
+    def test_log_keeps_filename_for_non_ephemeral(self):
+        t = self._note(ephemeral=False)
+        t.complete(text='hi', segments=[])
+        t.refresh_from_db()
+
+        _create_transcription_log(t, 'completed')
+
+        log = TranscriptionLog.objects.get(username='lguser', status='completed')
+        self.assertEqual(log.original_filename, t.display_filename)
+        self.assertNotEqual(log.original_filename, '')
+
+
+class CleanupOrphanedTranscriptionsPurgeTest(TestCase):
+    """Covers Finding 2: the bulk-update orphan-cleanup path must also purge
+    ephemeral audio, since it bypasses fail() and its call to
+    _purge_ephemeral_media()."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._root = tempfile.mkdtemp()
+        o = override_settings(MEDIA_ROOT=cls._root)
+        o.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._root, ignore_errors=True)
+        cls.addClassCleanup(o.disable)
+
+    def setUp(self):
+        self.user = User.objects.create_user('ouser', 'o@example.com', 'pw')
+
+    def _stuck_note(self, ephemeral, celery_task_id):
+        mf = MediaFile.objects.create(
+            owner=self.user, file=SimpleUploadedFile('a.wav', b'RIFFxxxxWAVE'),
+            original_filename='stuck.wav', mime_type='audio/wav', file_size=12,
+            source=MediaFile.Source.API)
+        t = Transcription.objects.create(
+            owner=self.user, media_file=mf, is_ephemeral=ephemeral,
+            status=Transcription.Status.PROCESSING, celery_task_id=celery_task_id)
+        return t
+
+    @patch('inkscriptio.celery.app.control.inspect')
+    def test_orphan_cleanup_purges_ephemeral_but_not_regular(self, mock_inspect):
+        inspector = MagicMock()
+        inspector.active.return_value = {}
+        inspector.reserved.return_value = {}
+        mock_inspect.return_value = inspector
+
+        eph = self._stuck_note(ephemeral=True, celery_task_id='task-eph')
+        reg = self._stuck_note(ephemeral=False, celery_task_id='task-reg')
+        eph_mf_id = eph.media_file_id
+        reg_mf_id = reg.media_file_id
+
+        # on_startup=True: avoids an unrelated pre-existing bug in
+        # cleanup_orphaned_summaries's periodic (on_startup=False) branch
+        # (missing local timezone/timedelta imports), out of scope for this
+        # fix. on_startup does not affect the orphaned-transcription purge
+        # logic under test here.
+        cleanup_orphaned_transcriptions(on_startup=True)
+
+        eph.refresh_from_db()
+        reg.refresh_from_db()
+
+        self.assertEqual(eph.status, Transcription.Status.FAILED)
+        self.assertIsNone(eph.media_file)
+        self.assertFalse(MediaFile.objects.filter(pk=eph_mf_id).exists())
+
+        self.assertEqual(reg.status, Transcription.Status.FAILED)
+        self.assertIsNotNone(reg.media_file)
+        self.assertTrue(MediaFile.objects.filter(pk=reg_mf_id).exists())

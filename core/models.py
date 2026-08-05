@@ -400,8 +400,13 @@ class Transcription(models.Model):
 
     def _purge_ephemeral_media(self):
         """Delete the audio of an ephemeral note once it reaches a terminal state.
-        Single guaranteed path: every in-task exit and external cancel() route
-        through complete()/fail()/cancel(). No-op for regular transcriptions.
+        Called from complete()/fail()/cancel() for the normal in-task and
+        user-cancel paths. Bulk-status paths that bypass those methods (e.g.
+        cleanup_orphaned_transcriptions, which uses QuerySet.update()) must
+        call this explicitly per-row - it is NOT invoked automatically by a
+        bare status change. The hourly cleanup_expired_notes task (added
+        separately) is the final backstop for any remaining gap.
+        No-op for regular (non-ephemeral) transcriptions.
         """
         if not self.is_ephemeral or self.media_file is None:
             return
