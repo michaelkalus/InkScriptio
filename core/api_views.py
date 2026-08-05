@@ -4,6 +4,7 @@ Contract consumed by ai-noter-device firmware — field names job_id,
 status, transcript and the status enum queued/processing/done/error
 are fixed. All responses (including errors) are English JSON.
 """
+import hashlib
 import json
 import logging
 import re
@@ -112,10 +113,20 @@ def _parse_meta(request) -> dict:
 
 
 def _build_upload_key(device_id: str, recording_id: str) -> str:
-    """Idempotency key: percent-encoded device_id + ':' + percent-encoded recording_id."""
+    """Idempotency key: percent-encoded device_id + ':' + percent-encoded recording_id.
+
+    Percent-encoding can expand each sanitized value well beyond its original
+    length (punctuation/space -> 3x, multi-byte UTF-8 -> up to 12x), which can
+    overflow Transcription.api_upload_key's max_length=150. Fall back to a
+    deterministic fixed-length digest in that case — idempotency semantics
+    (same inputs -> same key) are preserved.
+    """
     if not device_id or not recording_id:
         return ''
-    return quote(device_id, safe='') + ':' + quote(recording_id, safe='')
+    key = quote(device_id, safe='') + ':' + quote(recording_id, safe='')
+    if len(key) > 150:
+        key = 'sha256:' + hashlib.sha256(key.encode()).hexdigest()
+    return key
 
 
 def _existing_job_response(transcription) -> JsonResponse:

@@ -1,5 +1,5 @@
-import io
 import json
+import shutil
 import struct
 import tempfile
 from unittest.mock import patch
@@ -22,8 +22,16 @@ def make_wav_bytes(num_samples=16000):
     return header + b'\x00' * data_size
 
 
-@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
 class DeviceApiUploadTest(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._media_root = tempfile.mkdtemp()
+        override = override_settings(MEDIA_ROOT=cls._media_root)
+        override.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._media_root, ignore_errors=True)
+        cls.addClassCleanup(override.disable)
+
     def setUp(self):
         cache.clear()
         self.user = User.objects.create_user('upuser', 'up@example.com', 'pw')
@@ -132,3 +140,25 @@ class DeviceApiUploadTest(TestCase):
     def test_wrong_method_405(self):
         response = self.client.get('/api/device/recordings', **self.auth)
         self.assertEqual(response.status_code, 405)
+
+    @patch('core.api_views.transcribe_audio')
+    def test_upload_key_digest_fallback_for_wide_chars(self, mock_task):
+        """device_id/recording_id with spaces, colons and unicode at the max
+        sanitized length (64 chars) percent-encode far past 150 chars —
+        the view must fall back to a fixed-length digest so the DB write
+        never overflows Transcription.api_upload_key (max_length=150)."""
+        mock_task.delay.return_value.id = 't'
+        device_id = ('a: \U0001F3A4') * 16  # 64 chars, ':', ' ', 4-byte emoji
+        recording_id = ('b: \U0001F3A5') * 16  # 64 chars, distinct emoji
+        meta = {'device_id': device_id, 'recording_id': recording_id}
+
+        first = self._post(meta=meta, audio_bytes=self.wav)
+        self.assertEqual(first.status_code, 201)
+        t = Transcription.objects.get(pk=first.json()['job_id'])
+        self.assertTrue(t.api_upload_key.startswith('sha256:'))
+        self.assertLessEqual(len(t.api_upload_key), 150)
+
+        second = self._post(meta=meta, audio_bytes=self.wav)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(second.json()['job_id'], str(t.id))
+        self.assertEqual(Transcription.objects.count(), 1)
