@@ -47,6 +47,8 @@ urlpatterns = [
 
     # Device API — Bearer token auth, exact no-slash paths (device contract)
     path('api/device/ping', api_views.ping, name='api_device_ping'),
+    path('api/device/recordings', api_views.upload_recording,
+         name='api_device_recordings'),
     path('api/device/recordings/<str:job_id>', api_views.recording_status,
          name='api_device_recording_status'),
 ]

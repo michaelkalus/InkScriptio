@@ -4,16 +4,24 @@ Contract consumed by ai-noter-device firmware — field names job_id,
 status, transcript and the status enum queued/processing/done/error
 are fixed. All responses (including errors) are English JSON.
 """
+import json
 import logging
+import re
 import uuid as uuid_module
+from urllib.parse import quote
 
 from django.conf import settings
+from django.db import IntegrityError, transaction
 from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.decorators import ratelimit
 
 from accounts.api_auth import api_key_required
-from core.models import AIToolResult, Transcription
+from accounts.models import AuditEvent
+from core.models import AIToolResult, MediaFile, Transcription
+from core.tasks import transcribe_audio
+from core.utils import validate_content_is_media
 
 logger = logging.getLogger(__name__)
 
@@ -74,3 +82,148 @@ def recording_status(request, job_id):
         payload['error'] = transcription.error_message or 'transcription cancelled'
 
     return JsonResponse(payload)
+
+
+_META_STRIP = re.compile(r'[\x00-\x1f\x7f/\\]')
+
+
+def _sanitize_meta_value(value, max_len: int) -> str:
+    """Meta values are untrusted: strip control chars and path separators, truncate."""
+    if not isinstance(value, str):
+        return ''
+    return _META_STRIP.sub('', value)[:max_len].strip()
+
+
+def _parse_meta(request) -> dict:
+    """Best-effort parse of the 'meta' multipart part. Never raises."""
+    raw = request.POST.get('meta')
+    if raw is None and 'meta' in request.FILES:
+        try:
+            raw = request.FILES['meta'].read().decode('utf-8', errors='replace')
+        except Exception:
+            raw = None
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _build_upload_key(device_id: str, recording_id: str) -> str:
+    """Idempotency key: percent-encoded device_id + ':' + percent-encoded recording_id."""
+    if not device_id or not recording_id:
+        return ''
+    return quote(device_id, safe='') + ':' + quote(recording_id, safe='')
+
+
+def _existing_job_response(transcription) -> JsonResponse:
+    return JsonResponse(
+        {'job_id': str(transcription.id),
+         'status': STATUS_MAP.get(transcription.status, 'queued')},
+        status=200,
+    )
+
+
+@csrf_exempt
+@api_key_required
+@ratelimit(key='user', rate='20/h', method='POST', block=True)
+def upload_recording(request):
+    if request.method != 'POST':
+        return _method_not_allowed()
+
+    max_bytes = settings.API_MAX_UPLOAD_MB * 1024 * 1024
+
+    # Early Content-Length rejection is an optimization only —
+    # the authoritative check is audio.size below.
+    content_length = request.META.get('CONTENT_LENGTH')
+    if content_length:
+        try:
+            if int(content_length) > max_bytes + 1024 * 1024:  # multipart overhead slack
+                return JsonResponse({'error': 'file too large'}, status=413)
+        except ValueError:
+            pass
+
+    audio = request.FILES.get('audio')
+    if audio is None or audio.size == 0:
+        return JsonResponse({'error': 'missing audio part'}, status=400)
+    if audio.size > max_bytes:
+        return JsonResponse({'error': 'file too large'}, status=413)
+
+    head = audio.read(4096)
+    audio.seek(0)
+    validation = validate_content_is_media(head)
+    if not validation['valid']:
+        return JsonResponse({'error': validation['error']}, status=400)
+
+    meta = _parse_meta(request)
+    device_id = _sanitize_meta_value(meta.get('device_id'), 64)
+    recording_id = _sanitize_meta_value(meta.get('recording_id'), 64)
+    title = _sanitize_meta_value(meta.get('title'), 200)
+    language = meta.get('language')
+    if language not in dict(Transcription.Language.choices):
+        language = Transcription.Language.CZECH
+
+    api_upload_key = _build_upload_key(device_id, recording_id)
+    if api_upload_key:
+        existing = Transcription.objects.filter(
+            owner=request.user, api_upload_key=api_upload_key).first()
+        if existing is not None:
+            return _existing_job_response(existing)
+
+    filename = title or '{}_{}.wav'.format(
+        device_id or 'api-upload', timezone.now().strftime('%Y%m%d_%H%M%S'))
+
+    media_file = MediaFile.objects.create(
+        owner=request.user,
+        file=audio,
+        original_filename=filename[:255],
+        mime_type=validation['mime_type'],
+        file_size=audio.size,
+        source=MediaFile.Source.API,
+    )
+
+    profile = request.user.profile
+    try:
+        with transaction.atomic():
+            transcription = Transcription.objects.create(
+                media_file=media_file,
+                owner=request.user,
+                language=language,
+                whisper_model=profile.effective_default_model,
+                processing_strategy=profile.effective_default_strategy,
+                status=Transcription.Status.PENDING,
+                notify_on_completion=False,
+                api_upload_key=api_upload_key,
+            )
+    except IntegrityError:
+        # Concurrent idempotent retry lost the race — return the winner's job.
+        media_file.delete()
+        existing = Transcription.objects.filter(
+            owner=request.user, api_upload_key=api_upload_key).first()
+        if existing is not None:
+            return _existing_job_response(existing)
+        raise
+
+    task = transcribe_audio.delay(str(transcription.id))
+    transcription.celery_task_id = task.id
+    transcription.save(update_fields=['celery_task_id'])
+
+    AuditEvent.log(
+        AuditEvent.EventType.API_UPLOAD,
+        request=request,
+        user=request.user,
+        details={
+            'transcription_id': str(transcription.id),
+            'device_id': device_id,
+            'file_size': audio.size,
+            'api_key_prefix': request.api_key.key_prefix,
+        },
+    )
+    logger.info(
+        'API upload: %s (user=%s, device=%s, %d bytes)',
+        filename, request.user.username, device_id or '-', audio.size)
+
+    return JsonResponse(
+        {'job_id': str(transcription.id), 'status': 'queued'}, status=201)
