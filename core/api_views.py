@@ -114,7 +114,7 @@ def _parse_meta(request) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _build_upload_key(device_id: str, recording_id: str) -> str:
+def _build_upload_key(device_id: str, recording_id: str, namespace: str = '') -> str:
     """Idempotency key: percent-encoded device_id + ':' + percent-encoded recording_id.
 
     Percent-encoding can expand each sanitized value well beyond its original
@@ -122,10 +122,16 @@ def _build_upload_key(device_id: str, recording_id: str) -> str:
     overflow Transcription.api_upload_key's max_length=150. Fall back to a
     deterministic fixed-length digest in that case — idempotency semantics
     (same inputs -> same key) are preserved.
+
+    namespace prefixes the key (e.g. 'note') so notes and recordings with the
+    same device_id/recording_id never collide. Recordings use the empty
+    namespace, so their key format is unchanged from before namespacing.
     """
     if not device_id or not recording_id:
         return ''
     key = quote(device_id, safe='') + ':' + quote(recording_id, safe='')
+    if namespace:
+        key = namespace + ':' + key
     if len(key) > 150:
         key = 'sha256:' + hashlib.sha256(key.encode()).hexdigest()
     return key
@@ -168,10 +174,13 @@ def _existing_job_response(transcription) -> JsonResponse:
     )
 
 
-@csrf_exempt
-@api_key_required
-@ratelimit(key='user', rate='20/h', method='POST', block=True)
-def upload_recording(request):
+def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
+    """Shared upload core for /recordings and /notes.
+
+    endpoint_kind: 'recording' | 'note'. Notes are ephemeral unless meta.save is
+    strictly True; notes use the 'note:' idempotency namespace; ephemeral notes
+    get no tags and a generated filename (title ignored).
+    """
     if request.method != 'POST':
         return _method_not_allowed()
 
@@ -207,15 +216,25 @@ def upload_recording(request):
     if not isinstance(language, str) or language not in dict(Transcription.Language.choices):
         language = Transcription.Language.CZECH
 
-    api_upload_key = _build_upload_key(device_id, recording_id)
+    is_note = endpoint_kind == 'note'
+    save = (meta.get('save') is True)
+    is_ephemeral = is_note and not save
+    namespace = 'note' if is_note else ''
+
+    api_upload_key = _build_upload_key(device_id, recording_id, namespace=namespace)
     if api_upload_key:
         existing = Transcription.objects.filter(
             owner=request.user, api_upload_key=api_upload_key).first()
         if existing is not None:
             return _existing_job_response(existing)
 
-    filename = title or '{}_{}.wav'.format(
-        device_id or 'api-upload', timezone.now().strftime('%Y%m%d_%H%M%S'))
+    # Ephemeral notes ignore title (no user content in short-lived metadata).
+    if is_ephemeral:
+        filename = '{}_{}.wav'.format(
+            device_id or 'note', timezone.now().strftime('%Y%m%d_%H%M%S'))
+    else:
+        filename = title or '{}_{}.wav'.format(
+            device_id or 'api-upload', timezone.now().strftime('%Y%m%d_%H%M%S'))
 
     media_file = MediaFile.objects.create(
         owner=request.user,
@@ -238,6 +257,7 @@ def upload_recording(request):
                 status=Transcription.Status.PENDING,
                 notify_on_completion=False,
                 api_upload_key=api_upload_key,
+                is_ephemeral=is_ephemeral,
             )
     except IntegrityError:
         # Concurrent idempotent retry lost the race — return the winner's job.
@@ -248,7 +268,9 @@ def upload_recording(request):
             return _existing_job_response(existing)
         raise
 
-    _attach_tags(transcription, meta, request.api_key)
+    # Tags only for non-ephemeral uploads (recordings + saved notes).
+    if not is_ephemeral:
+        _attach_tags(transcription, meta, request.api_key)
 
     task = transcribe_audio.delay(str(transcription.id))
     transcription.celery_task_id = task.id
@@ -263,11 +285,26 @@ def upload_recording(request):
             'device_id': device_id,
             'file_size': audio.size,
             'api_key_prefix': request.api_key.key_prefix,
+            'kind': endpoint_kind,
         },
     )
     logger.info(
-        'API upload: %s (user=%s, device=%s, %d bytes)',
-        filename, request.user.username, device_id or '-', audio.size)
+        'API %s upload: %s (user=%s, device=%s, %d bytes)',
+        endpoint_kind, filename, request.user.username, device_id or '-', audio.size)
 
     return JsonResponse(
         {'job_id': str(transcription.id), 'status': 'queued'}, status=201)
+
+
+@csrf_exempt
+@api_key_required
+@ratelimit(key='user', rate='20/h', method='POST', block=True)
+def upload_recording(request):
+    return _handle_device_upload(request, 'recording')
+
+
+@csrf_exempt
+@api_key_required
+@ratelimit(key='user', rate='20/h', method='POST', block=True)
+def upload_note(request):
+    return _handle_device_upload(request, 'note')

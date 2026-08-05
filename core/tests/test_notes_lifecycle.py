@@ -242,3 +242,44 @@ class FileStreamHidesEphemeralAudioTest(TestCase):
 
         resp = self.client.get(f'/en/files/{mf.id}/stream/')
         self.assertIn(resp.status_code, (200, 206))
+
+
+class FileCreateTranscriptionHidesEphemeralTest(TestCase):
+    """Covers the Task 4 carry-over guard: file_create_transcription must not
+    resolve a MediaFile that only has an ephemeral note attached, even if its
+    UUID is known directly (bypassing the files/transcription list pages)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._root = tempfile.mkdtemp()
+        o = override_settings(MEDIA_ROOT=cls._root)
+        o.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._root, ignore_errors=True)
+        cls.addClassCleanup(o.disable)
+
+    def setUp(self):
+        self.user = User.objects.create_user('fcuser', 'fc@example.com', 'pw')
+        self.client.force_login(self.user)
+
+    def _media_file(self):
+        return MediaFile.objects.create(
+            owner=self.user, file=SimpleUploadedFile('a.wav', b'RIFFxxxxWAVE'),
+            original_filename='a.wav', mime_type='audio/wav', file_size=12,
+            source=MediaFile.Source.API)
+
+    def test_ephemeral_note_media_file_returns_404(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=True)
+
+        resp = self.client.post(f'/en/files/{mf.id}/create-transcription/')
+        self.assertEqual(resp.status_code, 404)
+
+    @patch('core.tasks.transcribe_audio')
+    def test_regular_file_still_works(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=False)
+
+        resp = self.client.post(f'/en/files/{mf.id}/create-transcription/')
+        self.assertNotEqual(resp.status_code, 404)

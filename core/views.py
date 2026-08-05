@@ -1431,7 +1431,11 @@ def file_delete(request, pk):
 @require_POST
 def file_create_transcription(request, pk):
     """Create a new transcription from an existing file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk,
+        owner=request.user
+    )
     user_profile = request.user.profile
     site_settings = SiteSettings.get()
 
