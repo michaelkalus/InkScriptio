@@ -51,6 +51,7 @@ class MediaFile(models.Model):
         UPLOAD = 'upload', _('File Upload')
         URL = 'url', _('URL Download')
         RECORDING = 'recording', _('Live Recording')
+        API = 'api', _('API Upload')
 
     source = models.CharField(
         max_length=20,
@@ -244,6 +245,15 @@ class Transcription(models.Model):
         help_text='Whether speaker diarization is running in the background'
     )
 
+    # API upload idempotency
+    api_upload_key = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        db_index=True,
+        help_text='Idempotency key for API uploads: quote(device_id) + ":" + quote(recording_id)'
+    )
+
     # Snapshot of media file metadata (preserved when file is deleted)
     original_filename_snapshot = models.CharField(
         max_length=255,
@@ -322,6 +332,13 @@ class Transcription(models.Model):
         ordering = ['-created_at']
         verbose_name = _('Transcription')
         verbose_name_plural = _('Transcriptions')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['owner', 'api_upload_key'],
+                condition=~models.Q(api_upload_key=''),
+                name='unique_owner_api_upload_key',
+            ),
+        ]
 
     def __str__(self):
         return self.title or f"Transcription of {self.display_filename}"
