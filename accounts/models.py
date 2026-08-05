@@ -150,9 +150,14 @@ class ApiKey(models.Model):
         return hashlib.sha256(plaintext.encode()).hexdigest()
 
     @classmethod
+    def generate_plaintext(cls) -> str:
+        """Generate a new plaintext API key."""
+        return cls.KEY_PREFIX + secrets.token_urlsafe(32)
+
+    @classmethod
     def create_key(cls, owner, name: str):
         """Generate a new key. Returns (instance, plaintext) — plaintext is shown once, never stored."""
-        plaintext = cls.KEY_PREFIX + secrets.token_urlsafe(32)
+        plaintext = cls.generate_plaintext()
         instance = cls.objects.create(
             owner=owner,
             name=name,

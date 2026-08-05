@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 
 from django.contrib.auth.models import User
 from django.http import JsonResponse
@@ -138,7 +139,21 @@ class ApiKeyAdminTest(TestCase):
         key = ApiKey.objects.get(name='admin-made')
         self.assertTrue(key.key_hash)
         self.assertTrue(key.key_prefix.startswith('ink_'))
-        self.assertIn('ink_', response.content.decode())
-        # second load: plaintext gone
+
+        # Extract the full plaintext token from the response content
+        content = response.content.decode()
+        match = re.search(r'ink_[A-Za-z0-9_-]{30,}', content)
+        self.assertIsNotNone(match, "Full plaintext token not found in response")
+        plaintext = match.group(0)
+
+        # Assert token is longer than prefix
+        self.assertGreater(len(plaintext), len(key.key_prefix))
+
+        # Assert token matches the stored key_hash
+        self.assertEqual(hashlib.sha256(plaintext.encode()).hexdigest(), key.key_hash)
+
+        # Second load: plaintext is gone, but prefix still appears
         response2 = self.client.get('/en/admin/accounts/apikey/')
-        self.assertEqual(response2.content.decode().count(key.key_prefix), 1)
+        content2 = response2.content.decode()
+        self.assertNotIn(plaintext, content2, "Plaintext token should not appear on second load")
+        self.assertIn(key.key_prefix, content2, "Prefix should still appear in changelist")

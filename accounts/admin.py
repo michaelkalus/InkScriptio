@@ -1,5 +1,3 @@
-import secrets
-
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
@@ -43,7 +41,7 @@ class ApiKeyAdmin(ModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if not change:
-            plaintext = ApiKey.KEY_PREFIX + secrets.token_urlsafe(32)
+            plaintext = ApiKey.generate_plaintext()
             obj.key_prefix = plaintext[:12]
             obj.key_hash = ApiKey.hash_key(plaintext)
             # single-use server-side flash (NOT messages — default fallback
