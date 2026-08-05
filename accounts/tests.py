@@ -1,9 +1,19 @@
 import hashlib
+import json
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.http import JsonResponse
+from django.test import TestCase, RequestFactory, override_settings
+from django.utils import timezone
+from datetime import timedelta
 
 from accounts.models import ApiKey, AuditEvent
+from accounts.api_auth import api_key_required
+
+
+@api_key_required
+def _dummy_view(request):
+    return JsonResponse({'ok': True, 'user': request.user.username})
 
 
 class ApiKeyModelTest(TestCase):
@@ -41,3 +51,74 @@ class ApiKeyModelTest(TestCase):
         self.assertEqual(AuditEvent.EventType.API_KEY_REVOKED, 'api_key_revoked')
         self.assertEqual(AuditEvent.EventType.API_UPLOAD, 'api_upload')
         self.assertEqual(AuditEvent.EventType.API_AUTH_FAILED, 'api_auth_failed')
+
+
+class ApiKeyRequiredDecoratorTest(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = User.objects.create_user('apiuser2', 'api2@example.com', 'pw')
+        self.key, self.plaintext = ApiKey.create_key(self.user, 'test')
+
+    def _get(self, auth_header=None):
+        kwargs = {}
+        if auth_header is not None:
+            kwargs['HTTP_AUTHORIZATION'] = auth_header
+        return self.factory.get('/api/device/ping', **kwargs)
+
+    def test_valid_key_calls_view_and_sets_user(self):
+        response = _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('apiuser2', response.content.decode())
+
+    def test_missing_header_401(self):
+        response = _dummy_view(self._get())
+        self.assertEqual(response.status_code, 401)
+        self.assertIn('error', json.loads(response.content))
+
+    def test_malformed_header_401(self):
+        for bad in ['Bearer', 'Basic abc', f'Bearer {self.plaintext} extra',
+                    'Bearer ' + 'x' * 200, 'Bearer wrongprefix_abc123']:
+            response = _dummy_view(self._get(bad))
+            self.assertEqual(response.status_code, 401, msg=bad)
+
+    def test_unknown_key_401_and_audit(self):
+        response = _dummy_view(self._get('Bearer ink_' + 'a' * 40))
+        self.assertEqual(response.status_code, 401)
+        event = AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.API_AUTH_FAILED).first()
+        self.assertIsNotNone(event)
+        # token must never appear in audit details
+        self.assertNotIn('a' * 40, str(event.details))
+
+    def test_revoked_key_401(self):
+        self.key.is_active = False
+        self.key.save()
+        response = _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.assertEqual(response.status_code, 401)
+
+    def test_inactive_owner_401(self):
+        self.user.is_active = False
+        self.user.save()
+        response = _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.assertEqual(response.status_code, 401)
+
+    def test_last_used_at_set_on_first_use(self):
+        self.assertIsNone(self.key.last_used_at)
+        _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.key.refresh_from_db()
+        self.assertIsNotNone(self.key.last_used_at)
+
+    def test_last_used_at_throttled_within_60s(self):
+        _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.key.refresh_from_db()
+        first = self.key.last_used_at
+        _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.key.refresh_from_db()
+        self.assertEqual(self.key.last_used_at, first)
+
+    def test_last_used_at_updates_after_60s(self):
+        old = timezone.now() - timedelta(seconds=120)
+        ApiKey.objects.filter(pk=self.key.pk).update(last_used_at=old)
+        _dummy_view(self._get(f'Bearer {self.plaintext}'))
+        self.key.refresh_from_db()
+        self.assertGreater(self.key.last_used_at, old)
