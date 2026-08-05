@@ -10,7 +10,7 @@
 
 ### Bezpečnost
 
-- Reverse proxy nyní přepisuje hlavičku `X-Forwarded-For` — zabraňuje podvržení IP adresy pro limity a audit
+- Přibalená nginx konfigurace (`--profile nginx`) nyní přepisuje hlavičku `X-Forwarded-For` — zabraňuje podvržení IP adresy pro API limity a audit. Při použití vlastní reverse proxy (např. Nginx Proxy Manager) je potřeba ekvivalentní nastavení provést v její konfiguraci
 
 ---
 
