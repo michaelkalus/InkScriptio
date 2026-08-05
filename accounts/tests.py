@@ -122,3 +122,23 @@ class ApiKeyRequiredDecoratorTest(TestCase):
         _dummy_view(self._get(f'Bearer {self.plaintext}'))
         self.key.refresh_from_db()
         self.assertGreater(self.key.last_used_at, old)
+
+
+class ApiKeyAdminTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser('adm', 'adm@example.com', 'pw')
+        self.client.login(username='adm', password='pw')
+
+    def test_admin_create_generates_key_and_flashes_once(self):
+        response = self.client.post(
+            '/en/admin/accounts/apikey/add/',
+            {'owner': self.admin.pk, 'name': 'admin-made', 'is_active': 'on'},
+            follow=True)
+        self.assertEqual(response.status_code, 200)
+        key = ApiKey.objects.get(name='admin-made')
+        self.assertTrue(key.key_hash)
+        self.assertTrue(key.key_prefix.startswith('ink_'))
+        self.assertIn('ink_', response.content.decode())
+        # second load: plaintext gone
+        response2 = self.client.get('/en/admin/accounts/apikey/')
+        self.assertEqual(response2.content.decode().count(key.key_prefix), 1)
