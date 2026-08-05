@@ -329,3 +329,94 @@ class NotesCleanupTest(TestCase):
             cleanup_expired_notes()
             revoke.assert_called_once()
         self.assertEqual(Transcription.objects.count(), 0)
+
+
+class FileDownloadHidesEphemeralAudioTest(TestCase):
+    """Covers final-review Fix 1: file_download, file_extract_audio, and
+    file_download_extraction must not resolve a MediaFile that only has an
+    ephemeral note attached, even if the MediaFile UUID is known directly
+    (bypassing the files/transcription list pages). Mirrors
+    FileStreamHidesEphemeralAudioTest."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._root = tempfile.mkdtemp()
+        o = override_settings(MEDIA_ROOT=cls._root)
+        o.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._root, ignore_errors=True)
+        cls.addClassCleanup(o.disable)
+
+    def setUp(self):
+        self.user = User.objects.create_user('fduser', 'fd@example.com', 'pw')
+        self.client.force_login(self.user)
+
+    def _media_file(self):
+        return MediaFile.objects.create(
+            owner=self.user, file=SimpleUploadedFile('a.wav', b'RIFFxxxxWAVE'),
+            original_filename='a.wav', mime_type='audio/wav', file_size=12,
+            source=MediaFile.Source.API)
+
+    def test_file_download_of_ephemeral_note_404(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=True)
+
+        resp = self.client.get(f'/en/files/{mf.id}/download/')
+        self.assertEqual(resp.status_code, 404)
+
+    def test_file_download_of_regular_file_still_works(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=False)
+
+        resp = self.client.get(f'/en/files/{mf.id}/download/')
+        self.assertEqual(resp.status_code, 200)
+
+    def test_file_extract_audio_of_ephemeral_note_404(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=True)
+
+        resp = self.client.post(f'/en/files/{mf.id}/extract-audio/')
+        self.assertEqual(resp.status_code, 404)
+
+    def test_file_download_extraction_of_ephemeral_note_404(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=True)
+
+        resp = self.client.get(f'/en/files/{mf.id}/download-extraction/')
+        self.assertEqual(resp.status_code, 404)
+
+
+class DashboardStorageStatsExcludesEphemeralTest(TestCase):
+    """Covers final-review Fix 2: dashboard storage_stats must not count an
+    ephemeral note's MediaFile toward the user's storage usage."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._root = tempfile.mkdtemp()
+        o = override_settings(MEDIA_ROOT=cls._root)
+        o.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._root, ignore_errors=True)
+        cls.addClassCleanup(o.disable)
+
+    def setUp(self):
+        self.user = User.objects.create_user('dsuser', 'ds@example.com', 'pw')
+        self.client.force_login(self.user)
+
+    def _media_file(self, size):
+        return MediaFile.objects.create(
+            owner=self.user, file=SimpleUploadedFile('a.wav', b'RIFFxxxxWAVE'),
+            original_filename='a.wav', mime_type='audio/wav', file_size=size,
+            source=MediaFile.Source.API)
+
+    def test_ephemeral_media_file_excluded_from_storage_stats(self):
+        visible_mf = self._media_file(1000)
+        Transcription.objects.create(owner=self.user, media_file=visible_mf, is_ephemeral=False)
+
+        eph_mf = self._media_file(9000)
+        Transcription.objects.create(owner=self.user, media_file=eph_mf, is_ephemeral=True)
+
+        resp = self.client.get('/en/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context['storage_stats']['file_count'], 1)
+        self.assertEqual(resp.context['storage_stats']['total_size'], 1000)

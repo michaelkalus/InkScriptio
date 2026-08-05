@@ -149,10 +149,12 @@ def dashboard(request):
     }
 
     # Storage stats
-    storage_stats = MediaFile.objects.filter(owner=request.user).aggregate(
-        file_count=Count('id'),
-        total_size=Sum('file_size')
-    )
+    storage_stats = (MediaFile.objects.filter(owner=request.user)
+                      .exclude(transcriptions__is_ephemeral=True)
+                      .aggregate(
+                          file_count=Count('id'),
+                          total_size=Sum('file_size')
+                      ))
 
     return render(request, 'core/dashboard.html', {
         'processing': processing,
@@ -1320,7 +1322,10 @@ def file_stream(request, pk):
 @login_required
 def file_download(request, pk):
     """Download a media file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk, owner=request.user,
+    )
 
     if not media_file.file:
         raise Http404("File not found")
@@ -1338,7 +1343,10 @@ def file_download(request, pk):
 @require_POST
 def file_extract_audio(request, pk):
     """Start async audio extraction from a video file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk, owner=request.user,
+    )
 
     if not media_file.file:
         raise Http404("File not found")
@@ -1378,7 +1386,10 @@ def file_extract_audio(request, pk):
 @login_required
 def file_download_extraction(request, pk):
     """Download a previously extracted audio file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk, owner=request.user,
+    )
     download_path = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions', f'{pk}.mp3')
 
     if not os.path.isfile(download_path):
