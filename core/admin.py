@@ -218,8 +218,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'description': 'Maximum retention allowed. Overrides user preferences if exceeded.'
         }),
         ('Chunking Configuration', {
-            'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds'),
-            'description': 'Settings for processing large audio files (>15 min) in chunks'
+            'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds', 'note_retention_hours'),
+            'description': 'Settings for processing large audio files (>15 min) in chunks. '
+                           'note_retention_hours controls how long ephemeral device notes are kept before purge.'
         }),
         ('AI Summarization (Ollama)', {
             'fields': (
