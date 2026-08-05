@@ -52,6 +52,8 @@ urlpatterns = [
     path('api/device/recordings/<str:job_id>', api_views.recording_status,
          name='api_device_recording_status'),
     path('api/device/notes', api_views.upload_note, name='api_device_notes'),
+    path('api/device/notes/<str:job_id>', api_views.recording_status,
+         name='api_device_note_status'),
 ]
 
 # i18n-wrapped patterns: admin, accounts, core app

@@ -91,3 +91,25 @@ class DeviceApiNotesUploadTest(TestCase):
 
     def test_wrong_method_405(self):
         self.assertEqual(self.client.get('/api/device/notes', **self.auth).status_code, 405)
+
+
+class DeviceApiNotesStatusTest(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('ns', 'ns@example.com', 'pw')
+        self.key, self.pt = ApiKey.create_key(self.user, 'device')
+        self.auth = {'HTTP_AUTHORIZATION': f'Bearer {self.pt}'}
+
+    def test_note_status_returns_transcript(self):
+        t = Transcription.objects.create(
+            owner=self.user, status=Transcription.Status.COMPLETED,
+            text='note text', is_ephemeral=True)
+        r = self.client.get(f'/api/device/notes/{t.id}', **self.auth)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['status'], 'done')
+        self.assertEqual(r.json()['transcript'], 'note text')
+
+    def test_unknown_note_404(self):
+        import uuid
+        r = self.client.get(f'/api/device/notes/{uuid.uuid4()}', **self.auth)
+        self.assertEqual(r.status_code, 404)
