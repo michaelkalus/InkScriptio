@@ -245,6 +245,13 @@ class Transcription(models.Model):
         help_text='Whether speaker diarization is running in the background'
     )
 
+    # Ephemeral device notes
+    is_ephemeral = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Ephemeral device note: hidden from the web UI and purged after note_retention_hours.',
+    )
+
     # API upload idempotency
     api_upload_key = models.CharField(
         max_length=150,
@@ -694,6 +701,10 @@ class SiteSettings(models.Model):
     chunk_overlap_seconds = models.PositiveIntegerField(
         default=5,
         help_text='Overlap between chunks in seconds to avoid word cutoff'
+    )
+    note_retention_hours = models.PositiveIntegerField(
+        default=24,
+        help_text='Hours to keep an ephemeral device note before it is purged.',
     )
 
     # Enabled models configuration
@@ -1241,6 +1252,9 @@ auditlog.register(
         'chunk_results',          # Large data, changes frequently
         'queue_position',         # Changes frequently as queue processes
         'estimated_wait_seconds', # Calculated field, changes frequently
+        'text',            # Transcript content - not audited (privacy + noise)
+        'segments',        # Large transcript JSON - not audited
+        'live_segments',   # Large live transcript JSON - not audited
     ]
 )
 
