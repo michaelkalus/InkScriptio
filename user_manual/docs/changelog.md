@@ -8,6 +8,7 @@
 - **API klíče v Nastavení** — vytváření a revokace vlastních API klíčů (klíč se zobrazí pouze jednou, v databázi se ukládá jen otisk); správa dostupná i v administraci
 - Ochrana proti duplicitním nahrávkám ze zařízení — opakované odeslání téže nahrávky vrátí původní přepis místo vytvoření kopie
 - Štítky přes API: pole `tags` v metadatech nahrávky + automatický štítek podle názvu API klíče (filtrování podle zařízení)
+- **Rychlé poznámky přes API** (`/api/device/notes`) — poznámka se ve výchozím stavu nikde v aplikaci nezobrazuje: zvuk se po přepisu okamžitě smaže a text přepisu je dostupný ke stažení jen dočasně (výchozí 24 hodin, nastavitelné administrátorem), poté je natrvalo odstraněn. Pole `meta.save: true` poznámku změní na běžnou trvalou nahrávku se štítky. Podrobnosti na stránce [API přístup](api.md)
 
 ### Bezpečnost
 

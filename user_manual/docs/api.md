@@ -83,6 +83,48 @@ Odpověď obsahuje pole `status` s jednou z hodnot:
 | `done` | hotovo — odpověď obsahuje `transcript` s celým textem (a `summary`, pokud shrnutí existuje) |
 | `error` | selhalo — odpověď obsahuje `error` s důvodem |
 
+### Rychlá poznámka (ephemeral)
+
+```
+POST /api/device/notes
+Content-Type: multipart/form-data
+```
+
+Stejný formát požadavku jako `/api/device/recordings` (části `meta` + `audio`), navíc s jedním polem v `meta`:
+
+```json
+{
+  "device_id": "noter-01",
+  "recording_id": "note_0007",
+  "save": false
+}
+```
+
+- `save` — `true`/`false`, výchozí `false`.
+
+**Výchozí chování (`save` chybí nebo `false`) — poznámka je ephemerní:**
+
+- Poznámka se **nezobrazuje** na `/transcriptions/` ani `/files/` — v aplikaci je zcela neviditelná, i pro majitele klíče.
+- Nedostává žádné štítky (ani meta `tags`, ani automatický štítek podle názvu API klíče).
+- Jakmile je přepis hotový (nebo selže), zvukový soubor se okamžitě smaže — zůstává jen text přepisu.
+- Samotný text přepisu je dostupný přes `GET /api/device/notes/{job_id}` po dobu **`note_retention_hours`** (výchozí **24 hodin**, nastavitelné administrátorem v `SiteSettings`). Po uplynutí této doby je celý záznam trvale odstraněn a `job_id` už nic nevrátí (`404`).
+
+**`meta.save: true` — poznámka se stane běžnou nahrávkou:**
+
+- Chová se identicky jako `/api/device/recordings` — trvalý přepis, viditelný v `/transcriptions/`, se štítky (meta `tags` + automatický štítek podle klíče), bez automatického mazání.
+
+**Ochrana proti duplicitám je oddělená od `/recordings`:** stejná dvojice `device_id` + `recording_id` odeslaná na `/notes` a na `/recordings` vytvoří dva nezávislé přepisy — obor idempotence je pro každý endpoint samostatný.
+
+Odpověď: `201 {"job_id": "<id>", "status": "queued"}` — stejně jako u `/recordings`.
+
+### Stav poznámky
+
+```
+GET /api/device/notes/{job_id}
+```
+
+Naprosto stejný kontrakt jako `GET /api/device/recordings/{job_id}` (`queued` / `processing` / `done` s `transcript` / `error`). U ephemerních poznámek přestane endpoint po uplynutí `note_retention_hours` vracet `200` — záznam už neexistuje.
+
 ## Limity
 
 | co | limit |
