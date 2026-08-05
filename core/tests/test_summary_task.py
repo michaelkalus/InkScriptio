@@ -182,3 +182,40 @@ class SummaryTaskAnthropicTest(TestCase):
         ai_result = AIToolResult.objects.get(id=result['result_id'])
         self.assertEqual(ai_result.result['text'], 'Claude summary.')
         self.assertEqual(ai_result.llm_provider, 'anthropic')
+
+
+class OrphanSummaryCleanupTest(TestCase):
+    """Regression: the periodic (on_startup=False) branch of
+    cleanup_orphaned_summaries used timezone/timedelta without importing them,
+    raising NameError on every 10-minute run."""
+
+    def setUp(self):
+        self.user = User.objects.create_user('orphanuser', 'o@example.com', 'pw')
+        self.transcription = Transcription.objects.create(
+            owner=self.user, status=Transcription.Status.COMPLETED, text='x')
+
+    def _stuck_summary(self, minutes_ago):
+        from datetime import timedelta
+        from django.utils import timezone
+        r = AIToolResult.objects.create(
+            transcription=self.transcription, tool_type='summary',
+            llm_provider='ollama', result={'status': 'queued'})
+        # created_at is auto_now_add; backdate it via a raw update.
+        AIToolResult.objects.filter(pk=r.pk).update(
+            created_at=timezone.now() - timedelta(minutes=minutes_ago))
+        return r
+
+    def test_periodic_cleanup_marks_old_stuck_summary_failed(self):
+        from core.tasks import cleanup_orphaned_summaries
+        r = self._stuck_summary(minutes_ago=45)
+        # Must not raise NameError on the periodic branch.
+        cleanup_orphaned_summaries(on_startup=False)
+        r.refresh_from_db()
+        self.assertEqual(r.result['status'], 'failed')
+
+    def test_periodic_cleanup_leaves_recent_summary(self):
+        from core.tasks import cleanup_orphaned_summaries
+        r = self._stuck_summary(minutes_ago=5)
+        cleanup_orphaned_summaries(on_startup=False)
+        r.refresh_from_db()
+        self.assertEqual(r.result['status'], 'queued')

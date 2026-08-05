@@ -1773,6 +1773,10 @@ def cleanup_orphaned_summaries(on_startup=False):
 
     Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
     """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
     from core.models import AIToolResult
 
     if on_startup:
