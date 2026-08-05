@@ -32,7 +32,10 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "${WEB_PORT:-8000}:8000"
+      # WEB_BIND_IP: bind address for the published port. Default 0.0.0.0 (all
+      # interfaces); set to the host's LAN IP so only the reverse proxy network
+      # can reach daphne directly (required for trusted X-Forwarded-For).
+      - "${WEB_BIND_IP:-0.0.0.0}:${WEB_PORT:-8000}:8000"
     volumes:
       - ${DATA_DIR:-./data}/models/whisper:/app/models/whisper
       - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
