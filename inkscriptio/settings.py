@@ -316,6 +316,9 @@ CHANNEL_LAYERS = {
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 
+# Device/API upload limit in MB (1h WAV 16kHz mono ~= 115 MB)
+API_MAX_UPLOAD_MB = int(os.getenv('API_MAX_UPLOAD_MB', '200'))
+
 # Allowed upload formats
 ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/ogg', 'application/ogg', 'audio/m4a', 'audio/x-m4a', 'audio/webm']
 ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo']

@@ -3,14 +3,19 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from accounts import views as accounts_views
 from core import views as core_views
+from core import api_views
 
 
 def handler403(request, exception=None):
     """Custom 403 handler for rate limiting and permission errors."""
+    if request.path.startswith('/api/device/'):
+        if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
+            return JsonResponse({'error': 'rate limited'}, status=429)
+        return JsonResponse({'error': 'forbidden'}, status=403)
     # Check if it's a rate limit exception
     if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
         return render(request, '403_ratelimit.html', status=429)
@@ -39,6 +44,9 @@ urlpatterns = [
 
     # Demo magic link - outside i18n (no language prefix)
     path('demo/<path:token>/', accounts_views.demo_login, name='demo_login'),
+
+    # Device API — Bearer token auth, exact no-slash paths (device contract)
+    path('api/device/ping', api_views.ping, name='api_device_ping'),
 ]
 
 # i18n-wrapped patterns: admin, accounts, core app
