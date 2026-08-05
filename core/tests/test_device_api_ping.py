@@ -31,3 +31,11 @@ class DeviceApiPingTest(TestCase):
         response = self.client.post('/api/device/ping', **self.auth)
         self.assertEqual(response.status_code, 405)
         self.assertIn('error', response.json())
+
+    def test_ping_rate_limit_429_json(self):
+        self.client.raise_request_exception = False
+        response = None
+        for _ in range(31):
+            response = self.client.get('/api/device/ping', **self.auth)
+        self.assertEqual(response.status_code, 429)
+        self.assertIn('error', response.json())

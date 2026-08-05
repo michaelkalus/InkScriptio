@@ -105,6 +105,14 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(t.language, 'cs')
 
     @patch('core.api_views.transcribe_audio')
+    def test_language_defaulted_when_unhashable(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        response = self._post(meta={'language': ['cs']}, audio_bytes=self.wav)
+        self.assertEqual(response.status_code, 201)
+        t = Transcription.objects.get(pk=response.json()['job_id'])
+        self.assertEqual(t.language, 'cs')
+
+    @patch('core.api_views.transcribe_audio')
     def test_meta_sanitization(self, mock_task):
         mock_task.delay.return_value.id = 't'
         meta = {'device_id': 'a/../b\x00c' + 'x' * 100,

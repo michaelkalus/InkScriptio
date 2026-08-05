@@ -80,7 +80,9 @@ def recording_status(request, job_id):
                 payload['summary'] = result.result.get('text', '')
                 break
     elif api_status == 'error':
-        payload['error'] = transcription.error_message or 'transcription cancelled'
+        payload['error'] = transcription.error_message or (
+            'cancelled' if transcription.status == Transcription.Status.CANCELLED
+            else 'transcription failed')
 
     return JsonResponse(payload)
 
@@ -173,7 +175,7 @@ def upload_recording(request):
     recording_id = _sanitize_meta_value(meta.get('recording_id'), 64)
     title = _sanitize_meta_value(meta.get('title'), 200)
     language = meta.get('language')
-    if language not in dict(Transcription.Language.choices):
+    if not isinstance(language, str) or language not in dict(Transcription.Language.choices):
         language = Transcription.Language.CZECH
 
     api_upload_key = _build_upload_key(device_id, recording_id)
