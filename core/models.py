@@ -128,6 +128,12 @@ class Tag(models.Model):
         return self.name
 
 
+class TranscriptionQuerySet(models.QuerySet):
+    def visible(self):
+        """Web-UI-visible transcriptions (excludes ephemeral device notes)."""
+        return self.filter(is_ephemeral=False)
+
+
 class Transcription(models.Model):
     """Transcription of a media file."""
 
@@ -164,6 +170,8 @@ class Transcription(models.Model):
     class Strategy(models.TextChoices):
         LOCAL = 'local_secure', _('Local Secure (100% Private)')
         CLOUD = 'cloud_fast', _('Cloud Fast (API Based)')
+
+    objects = TranscriptionQuerySet.as_manager()
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     media_file = models.ForeignKey(

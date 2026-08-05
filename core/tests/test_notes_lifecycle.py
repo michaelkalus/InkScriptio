@@ -177,3 +177,25 @@ class CleanupOrphanedTranscriptionsPurgeTest(TestCase):
         self.assertEqual(reg.status, Transcription.Status.FAILED)
         self.assertIsNotNone(reg.media_file)
         self.assertTrue(MediaFile.objects.filter(pk=reg_mf_id).exists())
+
+
+class NotesHiddenFromUiTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('huser', 'h@example.com', 'pw', is_staff=False)
+        self.client.force_login(self.user)
+        self.visible = Transcription.objects.create(owner=self.user, is_ephemeral=False)
+        self.hidden = Transcription.objects.create(owner=self.user, is_ephemeral=True)
+
+    def test_visible_queryset_excludes_ephemeral(self):
+        ids = set(Transcription.objects.visible().values_list('id', flat=True))
+        self.assertIn(self.visible.id, ids)
+        self.assertNotIn(self.hidden.id, ids)
+
+    def test_transcription_list_hides_ephemeral(self):
+        resp = self.client.get('/en/transcriptions/')
+        self.assertContains(resp, str(self.visible.id))
+        self.assertNotContains(resp, str(self.hidden.id))
+
+    def test_detail_of_ephemeral_returns_404(self):
+        resp = self.client.get(f'/en/transcriptions/{self.hidden.id}/')
+        self.assertEqual(resp.status_code, 404)
