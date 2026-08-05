@@ -312,4 +312,94 @@
         </form>
     </div>
 </div>
+
+<!-- API Keys -->
+<div class="mt-10 border-t border-stone-200 pt-8">
+    <h2 class="text-lg font-semibold text-stone-900">{% trans "API Keys" %}</h2>
+    <p class="mt-1 text-sm text-stone-500">
+        {% trans "Keys for devices and applications accessing the API (e.g. a recording device)." %}
+    </p>
+
+    {% if new_api_key %}
+    <div class="mt-4 rounded-md bg-amber-50 border border-amber-300 p-4">
+        <p class="text-sm font-medium text-amber-800">
+            {% trans "Your new API key — copy it now, it will not be shown again:" %}
+        </p>
+        <div class="mt-2 flex items-center gap-2">
+            <code id="new-api-key" class="block flex-1 overflow-x-auto rounded bg-white px-3 py-2 text-sm text-stone-900 ring-1 ring-amber-300">{{ new_api_key }}</code>
+            <button type="button" id="copy-api-key"
+                    class="rounded-md bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-500">
+                {% trans "Copy" %}
+            </button>
+        </div>
+    </div>
+    <script nonce="{{ request.csp_nonce }}">
+        document.getElementById('copy-api-key').addEventListener('click', function () {
+            navigator.clipboard.writeText(document.getElementById('new-api-key').textContent);
+            this.textContent = '✓';
+        });
+    </script>
+    {% endif %}
+
+    {% if api_keys %}
+    <table class="mt-4 w-full text-sm">
+        <thead>
+            <tr class="border-b border-stone-200 text-left text-stone-500">
+                <th class="py-2 pr-4">{% trans "Name" %}</th>
+                <th class="py-2 pr-4">{% trans "Key" %}</th>
+                <th class="py-2 pr-4">{% trans "Created" %}</th>
+                <th class="py-2 pr-4">{% trans "Last used" %}</th>
+                <th class="py-2 pr-4">{% trans "Status" %}</th>
+                <th class="py-2"></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for key in api_keys %}
+            <tr class="border-b border-stone-100">
+                <td class="py-2 pr-4 font-medium text-stone-900">{{ key.name }}</td>
+                <td class="py-2 pr-4 font-mono text-stone-500">{{ key.key_prefix }}&hellip;</td>
+                <td class="py-2 pr-4 text-stone-500">{{ key.created_at|date:"SHORT_DATE_FORMAT" }}</td>
+                <td class="py-2 pr-4 text-stone-500">
+                    {% if key.last_used_at %}{{ key.last_used_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "never" %}{% endif %}
+                </td>
+                <td class="py-2 pr-4">
+                    {% if key.is_active %}
+                    <span class="text-green-700">{% trans "active" %}</span>
+                    {% else %}
+                    <span class="text-stone-400">{% trans "revoked" %}</span>
+                    {% endif %}
+                </td>
+                <td class="py-2 text-right">
+                    {% if key.is_active %}
+                    <form method="POST" action="{% url 'core:api_key_revoke' key.pk %}"
+                          onsubmit="return confirm('{% trans "Revoke this API key? Devices using it will stop working." %}');">
+                        {% csrf_token %}
+                        <button type="submit" class="text-sm text-red-600 hover:text-red-500">
+                            {% trans "Revoke" %}
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+
+    <form method="POST" action="{% url 'core:api_key_create' %}" class="mt-4 flex items-end gap-3">
+        {% csrf_token %}
+        <div class="flex-1">
+            <label for="id_api_key_name" class="block text-sm font-medium text-stone-700">
+                {% trans "New key name" %}
+            </label>
+            <input type="text" name="name" id="id_api_key_name" maxlength="100" required
+                   placeholder="{% trans 'e.g. AI Noter' %}"
+                   class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 sm:text-sm">
+        </div>
+        <button type="submit"
+                class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">
+            {% trans "Create key" %}
+        </button>
+    </form>
+</div>
 {% endblock %}

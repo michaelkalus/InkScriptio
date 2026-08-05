@@ -30,7 +30,7 @@ from .utils import check_whisper_configuration, is_whisper_model_available, down
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
-from accounts.models import AuditEvent
+from accounts.models import AuditEvent, ApiKey
 
 logger = logging.getLogger(__name__)
 
@@ -845,11 +845,57 @@ def user_settings(request):
     else:
         form = UserSettingsForm(instance=profile, site_settings=site)
 
+    api_keys = request.user.api_keys.all()
+    new_api_key = request.session.pop('new_api_key', None)
+
     return render(request, 'core/user_settings.html', {
         'form': form,
         'profile': profile,
         'site': site,
+        'api_keys': api_keys,
+        'new_api_key': new_api_key,
     })
+
+
+@login_required
+def api_key_create(request):
+    """Create a new API key; plaintext is flashed once via session."""
+    if request.method != 'POST':
+        return redirect('core:user_settings')
+    name = request.POST.get('name', '').strip()[:100]
+    if not name:
+        messages.error(request, _('Please provide a name for the API key.'))
+        return redirect('core:user_settings')
+
+    api_key, plaintext = ApiKey.create_key(request.user, name)
+    request.session['new_api_key'] = plaintext  # single-use, popped by user_settings
+
+    AuditEvent.log(
+        AuditEvent.EventType.API_KEY_CREATED,
+        request=request,
+        details={'key_id': str(api_key.id), 'name': name,
+                 'key_prefix': api_key.key_prefix},
+    )
+    return redirect('core:user_settings')
+
+
+@login_required
+def api_key_revoke(request, pk):
+    """Revoke (deactivate) an API key. No hard delete — audit trail preserved."""
+    if request.method != 'POST':
+        return redirect('core:user_settings')
+    api_key = get_object_or_404(ApiKey, pk=pk, owner=request.user)
+    api_key.is_active = False
+    api_key.save(update_fields=['is_active'])
+
+    AuditEvent.log(
+        AuditEvent.EventType.API_KEY_REVOKED,
+        request=request,
+        details={'key_id': str(api_key.id), 'name': api_key.name,
+                 'key_prefix': api_key.key_prefix},
+    )
+    messages.success(request, _('API key revoked.'))
+    return redirect('core:user_settings')
 
 
 @login_required
