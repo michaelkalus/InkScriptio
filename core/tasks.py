@@ -50,7 +50,7 @@ def _create_transcription_log(transcription, status):
             processing_strategy=transcription.processing_strategy,
             whisper_model=transcription.whisper_model,
             status=status,
-            original_filename=transcription.display_filename or '',
+            original_filename='' if transcription.is_ephemeral else (transcription.display_filename or ''),
             language=transcription.language or '',
         )
     except Exception as e:

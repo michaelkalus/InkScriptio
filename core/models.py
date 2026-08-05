@@ -375,12 +375,14 @@ class Transcription(models.Model):
             self.processing_duration_seconds = delta.total_seconds()
 
         self.save(update_fields=['status', 'text', 'segments', 'completed_at', 'processing_duration_seconds', 'processing_notes'])
+        self._purge_ephemeral_media()
 
     def fail(self, error_message: str):
         self.status = self.Status.FAILED
         self.error_message = error_message
         self.completed_at = timezone.now()
         self.save(update_fields=['status', 'error_message', 'completed_at'])
+        self._purge_ephemeral_media()
 
     def cancel(self):
         """Cancel the transcription and revoke Celery task."""
@@ -394,6 +396,17 @@ class Transcription(models.Model):
         self.status = self.Status.CANCELLED
         self.completed_at = timezone.now()
         self.save(update_fields=['status', 'completed_at'])
+        self._purge_ephemeral_media()
+
+    def _purge_ephemeral_media(self):
+        """Delete the audio of an ephemeral note once it reaches a terminal state.
+        Single guaranteed path: every in-task exit and external cancel() route
+        through complete()/fail()/cancel(). No-op for regular transcriptions.
+        """
+        if not self.is_ephemeral or self.media_file is None:
+            return
+        self.snapshot_media_metadata()  # persists snapshot fields
+        self.media_file.delete()        # SET_NULL + post_delete removes the blob
 
     def get_estimated_seconds(self):
         """Estimate how many seconds the transcription will take."""
