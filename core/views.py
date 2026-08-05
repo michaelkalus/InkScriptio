@@ -2085,9 +2085,18 @@ def tag_autocomplete(request):
 import mimetypes
 from pathlib import Path as _Path
 
+from csp.constants import SELF, UNSAFE_INLINE
+from csp.decorators import csp_replace
 
+
+@csp_replace({"script-src": [SELF, UNSAFE_INLINE]})
 def user_manual(request, path='index.html'):
-    """Serve MkDocs-built user manual files. Public access."""
+    """Serve MkDocs-built user manual files. Public access.
+
+    MkDocs Material embeds nonce-less inline scripts (__md_scope etc.) that
+    the site-wide CSP would block — breaking search. The manual is static,
+    self-authored content, so inline scripts are allowed for this view only.
+    """
     safe_path = _Path(path).as_posix().lstrip('/')
     if '..' in safe_path:
         raise Http404
