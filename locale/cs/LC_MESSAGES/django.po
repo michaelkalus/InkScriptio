@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Inkscriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-10 18:01+0200\n"
+"POT-Creation-Date: 2026-08-05 16:45+0200\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
 "Last-Translator: \n"
 "Language-Team: Czech\n"
@@ -17,117 +17,141 @@ msgstr ""
 "Plural-Forms: nplurals=4; plural=(n == 1 && n % 1 == 0) ? 0 : (n >= 2 && n "
 "<= 4 && n % 1 == 0) ? 1: (n % 1 != 0 ) ? 2 : 3;\n"
 
-#: accounts/models.py:13
+#: accounts/models.py:19
 msgid "Login Success"
 msgstr "Úspěšné přihlášení"
 
-#: accounts/models.py:14
+#: accounts/models.py:20
 msgid "Login Failed"
 msgstr "Neúspěšné přihlášení"
 
-#: accounts/models.py:15 templates/base.html:194 templates/base.html:329
+#: accounts/models.py:21 templates/base.html:194 templates/base.html:329
 msgid "Logout"
 msgstr "Odhlášení"
 
-#: accounts/models.py:16 core/models.py:51
+#: accounts/models.py:22 core/models.py:51
 msgid "File Upload"
 msgstr "Nahrání souboru"
 
-#: accounts/models.py:17 core/models.py:52
+#: accounts/models.py:23 core/models.py:52
 msgid "URL Download"
 msgstr "Stažení z URL"
 
-#: accounts/models.py:18
+#: accounts/models.py:24
 msgid "Transcription Cancelled"
 msgstr "Přepis zrušen"
 
-#: accounts/models.py:19
+#: accounts/models.py:25
 msgid "Transcription Deleted"
 msgstr "Přepis smazán"
 
-#: accounts/models.py:20
+#: accounts/models.py:26
 msgid "Media File Deleted"
 msgstr "Mediální soubor smazán"
 
-#: accounts/models.py:21
+#: accounts/models.py:27
 msgid "Media File Renamed"
 msgstr "Mediální soubor přejmenován"
 
-#: accounts/models.py:22
+#: accounts/models.py:28
 msgid "Summary Generated"
 msgstr "Souhrn vygenerován"
 
-#: accounts/models.py:23
+#: accounts/models.py:29
 msgid "Template Created"
 msgstr "Šablona vytvořena"
 
-#: accounts/models.py:24
+#: accounts/models.py:30
 msgid "Template Edited"
 msgstr "Šablona upravena"
 
-#: accounts/models.py:25
+#: accounts/models.py:31
 msgid "Template Deleted"
 msgstr "Šablona smazána"
 
-#: accounts/models.py:26
+#: accounts/models.py:32
 msgid "Summary Exported"
 msgstr "Souhrn exportován"
 
-#: accounts/models.py:27
+#: accounts/models.py:33
 msgid "Transcription Exported"
 msgstr "Přepis exportován"
 
-#: accounts/models.py:28
+#: accounts/models.py:34
 msgid "Email Sent"
 msgstr "Email odeslán"
 
-#: accounts/models.py:29
+#: accounts/models.py:35
 msgid "Audio Extracted"
 msgstr "Audio extrahováno"
 
-#: accounts/models.py:30
+#: accounts/models.py:36
 msgid "Live Recording Started"
 msgstr "Živé nahrávání zahájeno"
 
-#: accounts/models.py:31
+#: accounts/models.py:37
 msgid "Live Recording Stopped"
 msgstr "Živé nahrávání zastaveno"
 
-#: accounts/models.py:32
+#: accounts/models.py:38
 msgid "SSO Login Success"
 msgstr "Úspěšné SSO přihlášení"
 
-#: accounts/models.py:33
+#: accounts/models.py:39
 msgid "SSO Login Failed"
 msgstr "Neúspěšné SSO přihlášení"
 
-#: accounts/models.py:34
+#: accounts/models.py:40
 msgid "Tag Added"
 msgstr "Štítek přidán"
 
-#: accounts/models.py:35
+#: accounts/models.py:41
 msgid "Tag Removed"
 msgstr "Štítek odebrán"
 
-#: accounts/models.py:36
+#: accounts/models.py:42
 msgid "User Deleted"
 msgstr "Uživatel smazán"
 
-#: accounts/models.py:37
+#: accounts/models.py:43
 msgid "Demo Login"
 msgstr "Demo přihlášení"
 
-#: accounts/models.py:38
+#: accounts/models.py:44
 msgid "Demo Login Failed"
 msgstr "Neúspěšné demo přihlášení"
 
-#: accounts/models.py:65
+#: accounts/models.py:45
+msgid "API Key Created"
+msgstr "API klíč vytvořen"
+
+#: accounts/models.py:46
+msgid "API Key Revoked"
+msgstr "API klíč revokován"
+
+#: accounts/models.py:47 core/models.py:54
+msgid "API Upload"
+msgstr "Nahrání přes API"
+
+#: accounts/models.py:48
+msgid "API Auth Failed"
+msgstr "Selhání API autentizace"
+
+#: accounts/models.py:75
 msgid "Audit Event"
 msgstr "Událost auditu"
 
-#: accounts/models.py:66
+#: accounts/models.py:76
 msgid "Audit Events"
 msgstr "Události auditu"
+
+#: accounts/models.py:142
+msgid "API Key"
+msgstr "API klíč"
+
+#: accounts/models.py:143 templates/core/user_settings.html:318
+msgid "API Keys"
+msgstr "API klíče"
 
 #: accounts/views.py:63 templates/accounts/login.html:63
 msgid "Invalid username or password."
@@ -165,7 +189,7 @@ msgstr ""
 msgid "Disconnected from Microsoft."
 msgstr "Odpojeno od Microsoftu."
 
-#: core/forms.py:73 core/models.py:164
+#: core/forms.py:73 core/models.py:165
 msgid "Local Secure (100% Private)"
 msgstr "Lokální zabezpečené (100% soukromé)"
 
@@ -205,145 +229,145 @@ msgstr "Bezpečný režim sumarizace je vynucen administrátorem"
 msgid "Live Recording"
 msgstr "Živý záznam"
 
-#: core/models.py:82
+#: core/models.py:83
 msgid "Media File"
 msgstr "Mediální soubor"
 
-#: core/models.py:83
+#: core/models.py:84
 msgid "Media Files"
 msgstr "Mediální soubory"
 
-#: core/models.py:123 templates/core/partials/transcription_filters.html:37
+#: core/models.py:124 templates/core/partials/transcription_filters.html:37
 msgid "Tag"
 msgstr "Štítek"
 
-#: core/models.py:124 templates/core/transcription_detail.html:237
+#: core/models.py:125 templates/core/transcription_detail.html:237
 #: templates/core/upload.html:299
 msgid "Tags"
 msgstr "Štítky"
 
-#: core/models.py:134 templates/core/partials/file_row.html:244
+#: core/models.py:135 templates/core/partials/file_row.html:244
 #: templates/core/partials/status_badge.html:4
 #: templates/core/partials/transcription_filters.html:26
 msgid "Pending"
 msgstr "Čeká"
 
-#: core/models.py:135 templates/core/partials/file_row.html:246
+#: core/models.py:136 templates/core/partials/file_row.html:246
 #: templates/core/partials/status_badge.html:8
 msgid "Downloading"
 msgstr "Stahování"
 
-#: core/models.py:136 core/models.py:1173
+#: core/models.py:137 core/models.py:1190
 #: templates/core/partials/file_row.html:242
 #: templates/core/partials/status_badge.html:16
 #: templates/core/partials/transcription_filters.html:27
 msgid "Processing"
 msgstr "Zpracovává se"
 
-#: core/models.py:137 core/models.py:1174
+#: core/models.py:138 core/models.py:1191
 #: templates/core/partials/file_row.html:240
 #: templates/core/partials/status_badge.html:20
 #: templates/core/partials/transcription_filters.html:28
 msgid "Completed"
 msgstr "Dokončeno"
 
-#: core/models.py:138 core/models.py:1175 templates/core/dashboard.html:100
+#: core/models.py:139 core/models.py:1192 templates/core/dashboard.html:100
 #: templates/core/partials/file_row.html:248
 #: templates/core/partials/status_badge.html:24
 #: templates/core/partials/transcription_filters.html:29
 msgid "Failed"
 msgstr "Selhalo"
 
-#: core/models.py:139 templates/core/partials/file_row.html:250
+#: core/models.py:140 templates/core/partials/file_row.html:250
 #: templates/core/partials/status_badge.html:28
 #: templates/core/partials/transcription_filters.html:30
 msgid "Cancelled"
 msgstr "Zrušeno"
 
-#: core/models.py:143
+#: core/models.py:144
 msgid "Whisper Tiny (Local)"
 msgstr "Whisper Tiny (lokální)"
 
-#: core/models.py:144
+#: core/models.py:145
 msgid "Whisper Base (Local)"
 msgstr "Whisper Base (lokální)"
 
-#: core/models.py:145
+#: core/models.py:146
 msgid "Whisper Small (Local)"
 msgstr "Whisper Small (lokální)"
 
-#: core/models.py:146
+#: core/models.py:147
 msgid "Whisper Medium (Local)"
 msgstr "Whisper Medium (lokální)"
 
-#: core/models.py:147
+#: core/models.py:148
 msgid "Whisper Large v3 (Local)"
 msgstr "Whisper Large v3 (lokální)"
 
-#: core/models.py:148
+#: core/models.py:149
 msgid "Whisper Large v3 Turbo (Local - Recommended)"
 msgstr "Whisper Large v3 Turbo (lokální — doporučený)"
 
-#: core/models.py:149
+#: core/models.py:150
 msgid "WhisperX Large v3 (Local)"
 msgstr "WhisperX Large v3 (lokální)"
 
-#: core/models.py:150
+#: core/models.py:151
 msgid "Qwen3-ASR 1.7B (Local)"
 msgstr "Qwen3-ASR 1.7B (lokální)"
 
-#: core/models.py:151
+#: core/models.py:152
 msgid "NVIDIA Parakeet TDT 0.6B (Local)"
 msgstr "NVIDIA Parakeet TDT 0.6B (lokální)"
 
-#: core/models.py:154
+#: core/models.py:155
 msgid "OpenAI Whisper v3 (Cloud)"
 msgstr "OpenAI Whisper v3 (cloud)"
 
-#: core/models.py:155
+#: core/models.py:156
 msgid "Google Cloud Speech-to-Text (Cloud)"
 msgstr "Google Cloud Speech-to-Text (cloud)"
 
-#: core/models.py:156
+#: core/models.py:157
 msgid "ElevenLabs Scribe v2 (Cloud)"
 msgstr "ElevenLabs Scribe v2 (cloud)"
 
-#: core/models.py:157
+#: core/models.py:158
 msgid "Deepgram Nova-3 (Cloud)"
 msgstr "Deepgram Nova-3 (cloud)"
 
-#: core/models.py:160
+#: core/models.py:161
 #: templates/core/partials/create_transcription_modal.html:86
 #: templates/core/upload.html:200
 msgid "Czech"
 msgstr "Čeština"
 
-#: core/models.py:161 inkscriptio/settings.py:112
+#: core/models.py:162 inkscriptio/settings.py:112
 #: templates/core/partials/create_transcription_modal.html:87
 #: templates/core/upload.html:201
 msgid "English"
 msgstr "Angličtina"
 
-#: core/models.py:165
+#: core/models.py:166
 msgid "Cloud Fast (API Based)"
 msgstr "Cloudové rychlé (přes API)"
 
-#: core/models.py:323
+#: core/models.py:333
 msgid "Transcription"
 msgstr "Přepis"
 
-#: core/models.py:324 templates/base.html:88 templates/base.html:262
+#: core/models.py:334 templates/base.html:88 templates/base.html:262
 #: templates/core/files_list.html:222 templates/core/partials/file_row.html:224
 #: templates/core/transcription_list.html:4
 msgid "Transcriptions"
 msgstr "Přepisy"
 
-#: core/models.py:405 core/templatetags/transcription_tags.py:98
+#: core/models.py:422 core/templatetags/transcription_tags.py:98
 #: core/templatetags/transcription_tags.py:102
 msgid "unknown"
 msgstr "neznámý"
 
-#: core/models.py:442
+#: core/models.py:459
 #, python-format
 msgid ""
 "Google Cloud failed to transcribe segments: %(ranges)s. These parts were "
@@ -352,75 +376,75 @@ msgstr ""
 "Google Cloud nedokázal přepsat segmenty: %(ranges)s. Tyto části byly "
 "přepsány lokálně pomocí Whisper."
 
-#: core/models.py:516
+#: core/models.py:533
 msgid "Unknown file"
 msgstr "Neznámý soubor"
 
-#: core/models.py:544 templates/core/transcription_detail.html:523
+#: core/models.py:561 templates/core/transcription_detail.html:523
 msgid "Summary"
 msgstr "Souhrn"
 
-#: core/models.py:545
+#: core/models.py:562
 msgid "Flashcards"
 msgstr "Kartičky"
 
-#: core/models.py:583 core/models.py:584
+#: core/models.py:600 core/models.py:601
 msgid "Generated Content"
 msgstr "Vygenerovaný obsah"
 
-#: core/models.py:617
+#: core/models.py:634
 msgid "Summary Template"
 msgstr "Šablona souhrnu"
 
-#: core/models.py:618 templates/core/template_list.html:10
+#: core/models.py:635 templates/core/template_list.html:10
 msgid "Summary Templates"
 msgstr "Šablony souhrnů"
 
-#: core/models.py:817 core/models.py:818
+#: core/models.py:834 core/models.py:835
 msgid "Site Settings"
 msgstr "Nastavení webu"
 
-#: core/models.py:1014
+#: core/models.py:1031
 msgid "User Profile"
 msgstr "Uživatelský profil"
 
-#: core/models.py:1015
+#: core/models.py:1032
 msgid "User Profiles"
 msgstr "Uživatelské profily"
 
-#: core/models.py:1126
+#: core/models.py:1143
 msgid "Transcription Log"
 msgstr "Záznam přepisů"
 
-#: core/models.py:1127
+#: core/models.py:1144
 msgid "Transcription Logs"
 msgstr "Záznamy přepisů"
 
-#: core/models.py:1155
+#: core/models.py:1172
 msgid "Summary Log"
 msgstr "Záznam souhrnů"
 
-#: core/models.py:1156
+#: core/models.py:1173
 msgid "Summary Logs"
 msgstr "Záznamy souhrnů"
 
-#: core/models.py:1170
+#: core/models.py:1187
 msgid "Active"
 msgstr "Aktivní"
 
-#: core/models.py:1171
+#: core/models.py:1188
 msgid "Stopped"
 msgstr "Zastaveno"
 
-#: core/models.py:1172
+#: core/models.py:1189
 msgid "Uploading"
 msgstr "Nahrávání"
 
-#: core/models.py:1196
+#: core/models.py:1213
 msgid "Live Session"
 msgstr "Živá relace"
 
-#: core/models.py:1197
+#: core/models.py:1214
 msgid "Live Sessions"
 msgstr "Živé relace"
 
@@ -534,170 +558,178 @@ msgstr "Přepis zrušen."
 msgid "Settings saved successfully."
 msgstr "Nastavení úspěšně uloženo."
 
-#: core/views.py:875 core/views.py:905
+#: core/views.py:867
+msgid "Please provide a name for the API key."
+msgstr "Zadejte prosím název API klíče."
+
+#: core/views.py:897
+msgid "API key revoked."
+msgstr "API klíč byl revokován."
+
+#: core/views.py:921 core/views.py:951
 msgid "Name and prompt are required."
 msgstr "Název a prompt jsou povinné."
 
-#: core/views.py:891
+#: core/views.py:937
 #, python-format
 msgid "Template \"%(name)s\" created."
 msgstr "Šablona \"%(name)s\" vytvořena."
 
-#: core/views.py:918
+#: core/views.py:964
 #, python-format
 msgid "Template \"%(name)s\" updated."
 msgstr "Šablona \"%(name)s\" aktualizována."
 
-#: core/views.py:936
+#: core/views.py:982
 #, python-format
 msgid "Template \"%(name)s\" deleted."
 msgstr "Šablona \"%(name)s\" smazána."
 
-#: core/views.py:963
+#: core/views.py:1009
 #, python-format
 msgid "Template \"%(name)s\" duplicated to your collection."
 msgstr "Šablona \"%(name)s\" zduplikována do vaší sbírky."
 
-#: core/views.py:982
+#: core/views.py:1028
 msgid "This chunk is not marked as failed."
 msgstr "Tento chunk není označen jako selhavší."
 
-#: core/views.py:992
+#: core/views.py:1038
 #, python-format
 msgid "Retrying chunk %(number)s..."
 msgstr "Opakování chunku %(number)s..."
 
-#: core/views.py:1070 core/views.py:1073
+#: core/views.py:1116 core/views.py:1119
 msgid "Please provide a file or URL."
 msgstr "Zadejte soubor nebo URL adresu."
 
-#: core/views.py:1079 core/views.py:1082
+#: core/views.py:1125 core/views.py:1128
 msgid "Please provide either a file or URL, not both."
 msgstr "Zadejte buď soubor, nebo URL adresu, ne obojí."
 
-#: core/views.py:1105 core/views.py:1109
+#: core/views.py:1151 core/views.py:1155
 msgid "File is being downloaded in the background."
 msgstr "Soubor se stahuje na pozadí."
 
-#: core/views.py:1169 core/views.py:1175
+#: core/views.py:1215 core/views.py:1221
 #, python-format
 msgid "File \"%(filename)s\" uploaded."
 msgstr "Soubor \"%(filename)s\" nahrán."
 
-#: core/views.py:1198
+#: core/views.py:1244
 msgid "Filename cannot be empty"
 msgstr "Název souboru nesmí být prázdný"
 
-#: core/views.py:1200
+#: core/views.py:1246
 msgid "Filename too long (max 255 characters)"
 msgstr "Název souboru je příliš dlouhý (max. 255 znaků)"
 
-#: core/views.py:1295
+#: core/views.py:1341
 msgid "Not a video file"
 msgstr "Nejedná se o video soubor"
 
-#: core/views.py:1298
+#: core/views.py:1344
 msgid "Audio extraction is already in progress for this file."
 msgstr "Extrakce audia pro tento soubor již probíhá."
 
-#: core/views.py:1321
+#: core/views.py:1367
 msgid "will be saved to your library"
 msgstr "bude uloženo do vaší knihovny"
 
-#: core/views.py:1321
+#: core/views.py:1367
 msgid "will be available for download shortly"
 msgstr "bude brzy k dispozici ke stažení"
 
-#: core/views.py:1322
+#: core/views.py:1368
 #, python-format
 msgid "Audio extraction started for \"%(filename)s\". The MP3 %(action)s."
 msgstr "Extrakce audia zahájena pro \"%(filename)s\". MP3 %(action)s."
 
-#: core/views.py:1374
+#: core/views.py:1420
 #, python-format
 msgid "File '%(filename)s' has been deleted."
 msgstr "Soubor '%(filename)s' byl smazán."
 
-#: core/views.py:1395 core/views.py:1848
+#: core/views.py:1441 core/views.py:1894
 msgid "Cloud processing is disabled in secure mode"
 msgstr "Cloudové zpracování je v bezpečném režimu zakázáno"
 
-#: core/views.py:1404
+#: core/views.py:1450
 #, python-format
 msgid "Model %(model)s is not available"
 msgstr "Model %(model)s není k dispozici"
 
-#: core/views.py:1450
+#: core/views.py:1496
 #, python-format
 msgid "Transcription started for '%(filename)s'"
 msgstr "Přepis zahájen pro '%(filename)s'"
 
-#: core/views.py:1473
+#: core/views.py:1519
 msgid "Rate limit exceeded. Max 10 summaries per hour."
 msgstr "Překročen limit požadavků. Maximálně 10 souhrnů za hodinu."
 
-#: core/views.py:1481
+#: core/views.py:1527
 msgid "Transcription must be completed first"
 msgstr "Přepis musí být nejdříve dokončen"
 
-#: core/views.py:1490
+#: core/views.py:1536
 msgid "template_id is required"
 msgstr "template_id je povinný"
 
-#: core/views.py:1499
+#: core/views.py:1545
 msgid "Template not found"
 msgstr "Šablona nenalezena"
 
-#: core/views.py:1505
+#: core/views.py:1551
 msgid "You don't have access to this template"
 msgstr "K této šabloně nemáte přístup"
 
-#: core/views.py:1510
+#: core/views.py:1556
 msgid "Cloud providers are disabled in secure mode"
 msgstr "Cloudoví poskytovatelé jsou v bezpečném režimu zakázáni"
 
-#: core/views.py:1520
+#: core/views.py:1566
 msgid "Cloud summarization is not enabled"
 msgstr "Cloud sumarizace není povolena"
 
-#: core/views.py:1525
+#: core/views.py:1571
 msgid "Anthropic API key is not configured"
 msgstr ""
 
-#: core/views.py:1533 templates/core/transcription_detail.html:798
+#: core/views.py:1579 templates/core/transcription_detail.html:798
 msgid "Ollama server is not running. Start it with: ollama serve"
 msgstr "Server Ollama neběží. Spusťte jej příkazem: ollama serve"
 
-#: core/views.py:1543
+#: core/views.py:1589
 msgid "Background worker is not running. Start Celery to generate summaries."
 msgstr ""
 
-#: core/views.py:1583
+#: core/views.py:1629
 msgid "Summary generation started"
 msgstr "Generování souhrnu zahájeno"
 
-#: core/views.py:1647
+#: core/views.py:1693
 msgid "Method not allowed"
 msgstr "Metoda není povolena"
 
-#: core/views.py:1776
+#: core/views.py:1822
 msgid "Live transcription is not enabled."
 msgstr "Živý přepis není povolen."
 
-#: core/views.py:1808
+#: core/views.py:1854
 msgid "No audio file provided"
 msgstr "Nebyl poskytnut audio soubor"
 
-#: core/views.py:1813
+#: core/views.py:1859
 msgid "Recording too large (max 500 MB)"
 msgstr "Nahrávka je příliš velká (max. 500 MB)"
 
-#: core/views.py:1821
+#: core/views.py:1867
 #, python-format
 msgid "Invalid file type: %(mime)s"
 msgstr "Neplatný typ souboru: %(mime)s"
 
-#: core/views.py:1830
+#: core/views.py:1876
 msgid "Session not found"
 msgstr "Relace nenalezena"
 
@@ -982,6 +1014,7 @@ msgstr "Hledat podle názvu souboru..."
 
 #: templates/core/files_list.html:144 templates/core/partials/file_row.html:228
 #: templates/core/partials/transcription_filters.html:20
+#: templates/core/user_settings.html:352
 msgid "Status"
 msgstr "Stav"
 
@@ -1076,7 +1109,7 @@ msgid "filtered"
 msgstr "filtrováno"
 
 #: templates/core/files_list.html:217 templates/core/template_list.html:39
-#: templates/core/template_list.html:95
+#: templates/core/template_list.html:95 templates/core/user_settings.html:348
 msgid "Name"
 msgstr "Název"
 
@@ -1336,6 +1369,7 @@ msgstr "Zavřít náhled"
 #: templates/core/partials/file_row.html:231
 #: templates/core/template_list.html:76
 #: templates/core/transcription_detail.html:215
+#: templates/core/user_settings.html:350
 msgid "Created"
 msgstr "Vytvořeno"
 
@@ -1919,6 +1953,7 @@ msgid "%(count)s tokens"
 msgstr "%(count)s tokenů"
 
 #: templates/core/transcription_detail.html:675
+#: templates/core/user_settings.html:332
 msgid "Copy"
 msgstr "Kopírovat"
 
@@ -2425,6 +2460,58 @@ msgstr "Bezpečný režim sumarizace"
 #: templates/core/user_settings.html:309
 msgid "Save Settings"
 msgstr "Uložit nastavení"
+
+#: templates/core/user_settings.html:320
+msgid ""
+"Keys for devices and applications accessing the API (e.g. a recording "
+"device)."
+msgstr ""
+"Klíče pro zařízení a aplikace přistupující k API (např. nahrávací "
+"zařízení)."
+
+#: templates/core/user_settings.html:326
+msgid "Your new API key — copy it now, it will not be shown again:"
+msgstr "Váš nový API klíč — zkopírujte si ho hned, znovu se nezobrazí:"
+
+#: templates/core/user_settings.html:349
+msgid "Key"
+msgstr "Klíč"
+
+#: templates/core/user_settings.html:351
+msgid "Last used"
+msgstr "Naposledy použit"
+
+#: templates/core/user_settings.html:363
+msgid "never"
+msgstr "nikdy"
+
+#: templates/core/user_settings.html:367
+msgid "active"
+msgstr "aktivní"
+
+#: templates/core/user_settings.html:369
+msgid "revoked"
+msgstr "revokován"
+
+#: templates/core/user_settings.html:377
+msgid "Revoke"
+msgstr "Revokovat"
+
+#: templates/core/user_settings.html:387
+msgid "Revoke this API key? Devices using it will stop working."
+msgstr "Revokovat tento API klíč? Zařízení, která ho používají, přestanou fungovat."
+
+#: templates/core/user_settings.html:402
+msgid "New key name"
+msgstr "Název nového klíče"
+
+#: templates/core/user_settings.html:405
+msgid "e.g. AI Noter"
+msgstr "např. AI Noter"
+
+#: templates/core/user_settings.html:410
+msgid "Create key"
+msgstr "Vytvořit klíč"
 
 #: templates/emails/base.html:29 templates/emails/password_reset.txt:15
 #: templates/emails/transcription_completed.txt:15

@@ -5,6 +5,39 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Device API for hardware recorders (`/api/device/ping`, `/api/device/recordings`, `/api/device/recordings/{job_id}`) with Bearer API-key auth
+- Self-service API key management in user settings + Django admin
+- Idempotent uploads via `device_id`+`recording_id` meta fields
+
+### Security
+
+- nginx now overwrites `X-Forwarded-For` (anti-spoofing for API rate limits and audit)
+
+## [0.3.0] - 2026-04-10
+
+### Added
+
+- Demo magic link: time-limited signed URLs for auto-login as a demo user. Admin generates links in SiteSettings (Demo Access fieldset with link generator UI). Nonce-based so only one link is active at a time; revoke button invalidates it. Rate limited (5/min), `DEMO_LOGIN` / `DEMO_LOGIN_FAILED` audit events
+- Async URL downloads: URL submissions now download in the background via Celery `download_url_task` instead of blocking the upload request. New `DOWNLOADING` status with per-file HTMX polling (`file_row_partial` endpoint), dashboard processing panel integration, and cancellable in-progress downloads
+- Upload & URL download progress indicators: client-side upload progress bar (indeterminate animation on submit, upgrading to determinate percentage via `htmx:xhr:progress`); server-side URL downloads stream to a temp file and report live byte progress via shared `download_progress.html` partial on the files list and transcription detail pages
+- Export branding uses the incoming request host instead of the static `SITE_URL` (correct domain in multi-host / reverse-proxy setups)
+
+### Fixed
+
+- Upload forms: added native `enctype="multipart/form-data"` so HTMX sends XHR as multipart — previously `request.FILES` was empty and validation failed with "provide file or URL"
+- SharePoint download: retry logic for transient `BrokenPipe` errors
+- Audio extraction: resolved 405 error by including the i18n prefix in the form action
+- Long filenames: truncate in `upload_to` to prevent `SuspiciousFileOperation`; `FileField` `max_length` increased to 500
+- Exports behind a reverse proxy: enabled `USE_X_FORWARDED_HOST` for the correct domain
+
+### Security
+
+- Enabled Content Security Policy header with SRI hashes for external scripts, `security.txt`, and `autocomplete` attributes on auth forms
+- Always set the `Secure` flag on cookies in production
+- Added `Permissions-Policy` header via middleware — disables unused browser features, allows microphone for live recording
+
 ## [0.2.1] - 2026-03-20
 
 ### Fixed
