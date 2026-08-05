@@ -55,10 +55,15 @@ def log_security_event(event_type: str, message: str, request=None, level='WARNI
 
 
 def get_client_ip(request) -> str:
-    """Get client IP address from request, handling proxies."""
+    """Get client IP address from request, handling proxies.
+
+    Uses the RIGHTMOST X-Forwarded-For entry: the reverse proxy appends the
+    real client IP last, while leftmost entries are client-controlled and
+    spoofable (NPM and default nginx use $proxy_add_x_forwarded_for).
+    """
     x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
     if x_forwarded_for:
-        ip = x_forwarded_for.split(',')[0].strip()
+        ip = x_forwarded_for.split(',')[-1].strip()
     else:
         ip = request.META.get('REMOTE_ADDR', 'unknown')
     return ip

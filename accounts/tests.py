@@ -157,3 +157,28 @@ class ApiKeyAdminTest(TestCase):
         content2 = response2.content.decode()
         self.assertNotIn(plaintext, content2, "Plaintext token should not appear on second load")
         self.assertIn(key.key_prefix, content2, "Prefix should still appear in changelist")
+
+
+class ClientIpSpoofingTest(TestCase):
+    """Rightmost X-Forwarded-For entry wins — leftmost is client-spoofable."""
+
+    def test_get_client_ip_uses_rightmost_xff(self):
+        from django.test import RequestFactory
+        from core.utils import get_client_ip
+        request = RequestFactory().get(
+            '/', HTTP_X_FORWARDED_FOR='6.6.6.6, 192.168.2.50')
+        self.assertEqual(get_client_ip(request), '192.168.2.50')
+
+    def test_get_client_ip_falls_back_to_remote_addr(self):
+        from django.test import RequestFactory
+        from core.utils import get_client_ip
+        request = RequestFactory().get('/')
+        self.assertEqual(get_client_ip(request), '127.0.0.1')
+
+    def test_audit_event_logs_rightmost_xff(self):
+        from django.test import RequestFactory
+        request = RequestFactory().get(
+            '/', HTTP_X_FORWARDED_FOR='6.6.6.6, 192.168.2.50')
+        event = AuditEvent.log(
+            AuditEvent.EventType.LOGIN_FAILED, request=request, username='x')
+        self.assertEqual(event.ip_address, '192.168.2.50')
