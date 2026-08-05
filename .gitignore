@@ -52,3 +52,6 @@ debug_*.mp3
 
 # Worktrees
 .worktrees/
+.venv/
+.superpowers/
+.codegraph/
