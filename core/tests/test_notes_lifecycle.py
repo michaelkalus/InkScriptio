@@ -283,3 +283,49 @@ class FileCreateTranscriptionHidesEphemeralTest(TestCase):
 
         resp = self.client.post(f'/en/files/{mf.id}/create-transcription/')
         self.assertNotEqual(resp.status_code, 404)
+
+
+from datetime import timedelta
+from unittest.mock import patch
+from django.utils import timezone
+from core.tasks import cleanup_expired_notes
+
+
+class NotesCleanupTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('cu', 'c@example.com', 'pw')
+        s = SiteSettings.get()
+        s.note_retention_hours = 24
+        s.save()
+
+    def _aged(self, hours, **kw):
+        t = Transcription.objects.create(owner=self.user, is_ephemeral=True, **kw)
+        Transcription.objects.filter(pk=t.pk).update(
+            created_at=timezone.now() - timedelta(hours=hours))
+        return t
+
+    def test_terminal_expired_note_deleted(self):
+        self._aged(30, status=Transcription.Status.COMPLETED, text='old')
+        cleanup_expired_notes()
+        self.assertEqual(Transcription.objects.count(), 0)
+
+    def test_fresh_note_kept(self):
+        self._aged(1, status=Transcription.Status.COMPLETED, text='new')
+        cleanup_expired_notes()
+        self.assertEqual(Transcription.objects.count(), 1)
+
+    def test_non_ephemeral_never_deleted(self):
+        t = Transcription.objects.create(
+            owner=self.user, is_ephemeral=False, status=Transcription.Status.COMPLETED)
+        Transcription.objects.filter(pk=t.pk).update(
+            created_at=timezone.now() - timedelta(hours=99))
+        cleanup_expired_notes()
+        self.assertEqual(Transcription.objects.count(), 1)
+
+    def test_stuck_nonterminal_note_revoked_and_deleted(self):
+        self._aged(30, status=Transcription.Status.PROCESSING, celery_task_id='abc')
+        # celery_app is imported locally inside the task, so patch it at its source module.
+        with patch('inkscriptio.celery.app.control.revoke') as revoke:
+            cleanup_expired_notes()
+            revoke.assert_called_once()
+        self.assertEqual(Transcription.objects.count(), 0)

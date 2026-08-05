@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand
-from core.tasks import cleanup_expired_files
+from core.tasks import cleanup_expired_files, cleanup_expired_notes
 
 
 class Command(BaseCommand):
@@ -19,3 +19,6 @@ class Command(BaseCommand):
 
         result = cleanup_expired_files()
         self.stdout.write(self.style.SUCCESS(result))
+
+        notes_result = cleanup_expired_notes()
+        self.stdout.write(self.style.SUCCESS(notes_result))

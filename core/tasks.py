@@ -1880,6 +1880,35 @@ def cleanup_expired_files():
     return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions"
 
 
+@shared_task
+def cleanup_expired_notes():
+    """Purge ephemeral device notes older than SiteSettings.note_retention_hours.
+
+    Terminal notes are deleted outright. Non-terminal notes past the full TTL are
+    genuinely stuck (real note transcription takes seconds/minutes) - revoke the
+    Celery task first, then delete, so a live worker never hits a deleted row.
+    """
+    from datetime import timedelta
+    from django.utils import timezone
+    from core.models import Transcription, SiteSettings
+    from inkscriptio.celery import app as celery_app
+
+    hours = SiteSettings.get().note_retention_hours
+    cutoff = timezone.now() - timedelta(hours=hours)
+    terminal = {Transcription.Status.COMPLETED, Transcription.Status.FAILED,
+                Transcription.Status.CANCELLED}
+    deleted = 0
+    for note in Transcription.objects.filter(is_ephemeral=True, created_at__lt=cutoff):
+        if note.status not in terminal and note.celery_task_id:
+            celery_app.control.revoke(note.celery_task_id, terminate=True, signal='SIGKILL')
+        if note.media_file is not None:
+            note.media_file.delete()
+        note.delete()
+        deleted += 1
+    logger.info('[Inkscriptio] Purged %d expired ephemeral notes', deleted)
+    return f"Deleted {deleted} expired notes"
+
+
 @shared_task(bind=True, queue='local_queue')
 def retry_single_chunk(self, transcription_id: str, chunk_index: int):
     """Retry a specific failed chunk."""
