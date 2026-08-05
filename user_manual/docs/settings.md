@@ -30,6 +30,16 @@ Secure mode zakazuje odesílání dat cloudovým poskytovatelům. Lze nastavit *
 !!! warning "Administrátorská omezení"
     Administrátor může Secure mode vynutit globálně nebo pro váš účet. V takovém případě je příslušný přepínač zobrazený jako zakázaný (šedý) a nelze ho změnit. Svůj Secure mode lze pouze zpřísnit, ne zmírnit nad rámec toho, co povolil administrátor.
 
+## API klíče
+
+Sekce **API klíče** slouží k připojení externích zařízení a aplikací (např. hardwarového diktafonu) k vašemu účtu přes API.
+
+- **Vytvořit klíč**: zadejte název a klikněte na tlačítko — klíč se zobrazí **pouze jednou**, hned si ho zkopírujte.
+- **Tabulka klíčů**: u každého klíče vidíte název, prefix, datum vytvoření a poslední použití.
+- **Revokovat**: okamžitě a nevratně zneplatní klíč; zařízení s tímto klíčem ztratí přístup.
+
+Podrobnosti o samotném API (endpointy, limity, bezpečnost) najdete na stránce [API přístup](api.md).
+
 ## Automatické mazání (Retence)
 
 Pro ochranu vašeho soukromí a úsporu místa na serveru můžete nastavit, po jaké době se mají data automaticky smazat:

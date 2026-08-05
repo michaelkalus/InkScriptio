@@ -54,6 +54,7 @@ nav:
       - Modely a strategie: models.md
       - Fronty zpracování: queues.md
       - Bezpečnost a soukromí: privacy.md
+      - API přístup: api.md
   - Nastavení:
       - Uživatelský profil: settings.md
   - FAQ: faq.md

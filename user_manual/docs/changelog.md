@@ -1,5 +1,19 @@
 # Historie verzí
 
+## Připravovaná verze
+
+### Přidáno
+
+- **API pro zařízení a aplikace** — nahrávání zvuku a stahování přepisů přes HTTP API s Bearer autentizací (endpointy `ping`, nahrání nahrávky, stav přepisu). Podrobnosti na stránce [API přístup](api.md)
+- **API klíče v Nastavení** — vytváření a revokace vlastních API klíčů (klíč se zobrazí pouze jednou, v databázi se ukládá jen otisk); správa dostupná i v administraci
+- Ochrana proti duplicitním nahrávkám z zařízení — opakované odeslání téže nahrávky vrátí původní přepis místo vytvoření kopie
+
+### Bezpečnost
+
+- Reverse proxy nyní přepisuje hlavičku `X-Forwarded-For` — zabraňuje podvržení IP adresy pro limity a audit
+
+---
+
 ## 0.2.1 — březen 2026
 
 ### Opraveno
