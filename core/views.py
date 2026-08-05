@@ -664,7 +664,7 @@ def transcription_edit(request, pk):
 def transcription_save(request, pk):
     """Save transcription changes (HTMX endpoint)."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -1269,7 +1269,11 @@ def file_rename(request, pk):
 @login_required
 def file_stream(request, pk):
     """Stream a media file for inline playback (supports HTTP Range requests for seeking)."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk,
+        owner=request.user
+    )
 
     if not media_file.file:
         raise Http404("File not found")

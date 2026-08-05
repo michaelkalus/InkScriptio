@@ -199,3 +199,46 @@ class NotesHiddenFromUiTest(TestCase):
     def test_detail_of_ephemeral_returns_404(self):
         resp = self.client.get(f'/en/transcriptions/{self.hidden.id}/')
         self.assertEqual(resp.status_code, 404)
+
+    def test_save_of_ephemeral_returns_404(self):
+        resp = self.client.post(f'/en/transcriptions/{self.hidden.id}/save/', {'title': 'x'})
+        self.assertEqual(resp.status_code, 404)
+
+
+class FileStreamHidesEphemeralAudioTest(TestCase):
+    """Covers Finding 2 (fix round 1): file_stream must not stream audio
+    still attached to an ephemeral note, even if the MediaFile UUID is known
+    directly (bypassing the transcription detail/list pages)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._root = tempfile.mkdtemp()
+        o = override_settings(MEDIA_ROOT=cls._root)
+        o.enable()
+        cls.addClassCleanup(shutil.rmtree, cls._root, ignore_errors=True)
+        cls.addClassCleanup(o.disable)
+
+    def setUp(self):
+        self.user = User.objects.create_user('fsuser', 'fs@example.com', 'pw')
+        self.client.force_login(self.user)
+
+    def _media_file(self):
+        return MediaFile.objects.create(
+            owner=self.user, file=SimpleUploadedFile('a.wav', b'RIFFxxxxWAVE'),
+            original_filename='a.wav', mime_type='audio/wav', file_size=12,
+            source=MediaFile.Source.API)
+
+    def test_file_stream_of_ephemeral_note_404(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=True)
+
+        resp = self.client.get(f'/en/files/{mf.id}/stream/')
+        self.assertEqual(resp.status_code, 404)
+
+    def test_file_stream_of_regular_file_still_works(self):
+        mf = self._media_file()
+        Transcription.objects.create(owner=self.user, media_file=mf, is_ephemeral=False)
+
+        resp = self.client.get(f'/en/files/{mf.id}/stream/')
+        self.assertIn(resp.status_code, (200, 206))
