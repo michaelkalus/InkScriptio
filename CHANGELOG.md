@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-08-05
+
 ### Added
 
 - Device API for hardware recorders (`/api/device/ping`, `/api/device/recordings`, `/api/device/recordings/{job_id}`) with Bearer API-key auth

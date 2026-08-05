@@ -1,6 +1,6 @@
 # Historie verzí
 
-## Připravovaná verze
+## 0.4.0 — srpen 2026
 
 ### Přidáno
 
@@ -11,6 +11,30 @@
 ### Bezpečnost
 
 - Reverse proxy nyní přepisuje hlavičku `X-Forwarded-For` — zabraňuje podvržení IP adresy pro limity a audit
+
+---
+
+## 0.3.0 — duben 2026
+
+### Přidáno
+
+- **Demo přístup** — časově omezené magické odkazy pro automatické přihlášení jako demo uživatel; generují se v administraci, aktivní je vždy jen jeden odkaz a lze ho kdykoli zneplatnit
+- **Stahování z URL na pozadí** — odeslání URL už neblokuje stránku; průběh stahování se zobrazuje u souboru i na dashboardu a probíhající stahování lze zrušit
+- **Indikátory průběhu** při nahrávání souborů (progress bar s procenty) a při stahování z URL
+
+### Opraveno
+
+- Nahrávací formuláře správně odesílají soubory — oprava chyby „zadejte soubor nebo URL"
+- Spolehlivější stahování ze SharePointu (automatické opakování při přechodných chybách sítě)
+- Extrakce audia z videa: oprava chyby 405
+- Velmi dlouhé názvy souborů už nezpůsobí chybu při nahrání
+- Exporty za reverse proxy používají správnou doménu
+
+### Bezpečnost
+
+- Zapnutá hlavička Content Security Policy a další bezpečnostní hlavičky (Permissions-Policy)
+- Cookies se v produkci vždy odesílají pouze přes HTTPS (Secure flag)
+- Přidán soubor `security.txt` a `autocomplete` atributy na přihlašovacích formulářích
 
 ---
 
