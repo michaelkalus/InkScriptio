@@ -40,6 +40,39 @@ def _method_not_allowed() -> JsonResponse:
     return JsonResponse({'error': 'method not allowed'}, status=405)
 
 
+def _job_status_payload(transcription) -> dict:
+    """Device-facing status payload for a job. Single source of truth.
+
+    Contract invariant: whenever status == 'done', the 'transcript' key is
+    present in the SAME payload. complete() persists status + text + segments in
+    one atomic UPDATE, so a COMPLETED row always carries its final text (empty
+    only for a genuinely silent recording). Building every response here
+    guarantees the invariant holds for ALL paths that can report 'done' -
+    including the idempotent re-upload path, which previously returned 'done'
+    with no 'transcript' and made the device store an empty file, then stop
+    polling. done+'' is a valid FINAL state (silent clip); done without the key
+    is never emitted, so the device can trust 'done' == "text is here".
+    """
+    api_status = STATUS_MAP.get(transcription.status, 'processing')
+    payload = {'status': api_status}
+    if api_status == 'done':
+        payload['transcript'] = transcription.text
+        summary = (
+            transcription.ai_results
+            .filter(tool_type=AIToolResult.ToolType.SUMMARY)
+            .order_by('-created_at')
+        )
+        for result in summary:
+            if result.result.get('status') == 'completed':
+                payload['summary'] = result.result.get('text', '')
+                break
+    elif api_status == 'error':
+        payload['error'] = transcription.error_message or (
+            'cancelled' if transcription.status == Transcription.Status.CANCELLED
+            else 'transcription failed')
+    return payload
+
+
 @csrf_exempt
 @api_key_required
 @ratelimit(key='user', rate='30/m', block=True)
@@ -65,26 +98,7 @@ def recording_status(request, job_id):
     if transcription is None:
         return JsonResponse({'error': 'not found'}, status=404)
 
-    api_status = STATUS_MAP.get(transcription.status, 'processing')
-    payload = {'status': api_status}
-
-    if api_status == 'done':
-        payload['transcript'] = transcription.text
-        summary = (
-            transcription.ai_results
-            .filter(tool_type=AIToolResult.ToolType.SUMMARY)
-            .order_by('-created_at')
-        )
-        for result in summary:
-            if result.result.get('status') == 'completed':
-                payload['summary'] = result.result.get('text', '')
-                break
-    elif api_status == 'error':
-        payload['error'] = transcription.error_message or (
-            'cancelled' if transcription.status == Transcription.Status.CANCELLED
-            else 'transcription failed')
-
-    return JsonResponse(payload)
+    return JsonResponse(_job_status_payload(transcription))
 
 
 _META_STRIP = re.compile(r'[\x00-\x1f\x7f/\\]')
@@ -192,11 +206,15 @@ def _attach_tags(transcription, meta: dict, api_key) -> None:
 
 
 def _existing_job_response(transcription) -> JsonResponse:
-    return JsonResponse(
-        {'job_id': str(transcription.id),
-         'status': STATUS_MAP.get(transcription.status, 'queued')},
-        status=200,
-    )
+    """Idempotent re-upload response for an already-known job.
+
+    Uses the shared status payload so a re-upload of a job that already finished
+    reports 'done' WITH its transcript in the same response - never 'done' with
+    the transcript missing (which made the device store an empty file).
+    """
+    payload = {'job_id': str(transcription.id)}
+    payload.update(_job_status_payload(transcription))
+    return JsonResponse(payload, status=200)
 
 
 def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:

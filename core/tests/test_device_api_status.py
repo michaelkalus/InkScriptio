@@ -1,9 +1,11 @@
+import json
 import uuid
 
 from django.contrib.auth.models import User
 from django.test import TestCase
 
 from accounts.models import ApiKey
+from core.api_views import _existing_job_response, _job_status_payload
 from core.models import AIToolResult, Transcription
 
 
@@ -82,3 +84,50 @@ class DeviceApiStatusTest(TestCase):
         t = self._make(Transcription.Status.PENDING)
         response = self.client.post(f'/api/device/recordings/{t.id}', **self.auth)
         self.assertEqual(response.status_code, 405)
+
+    # --- Invariant: status=="done" => 'transcript' present in the SAME response ---
+    # The device stops polling and persists 'transcript' the instant it sees
+    # 'done'. Any response that reports 'done' without a 'transcript' key makes
+    # the device store an empty file for a recording the server actually has.
+
+    def test_existing_job_response_completed_includes_transcript(self):
+        """Idempotent re-upload of a finished job must carry the transcript.
+
+        Regression: _existing_job_response previously returned {'status': 'done'}
+        with no 'transcript' field, so a device re-uploading a short clip that
+        had already finished stored an empty file.
+        """
+        t = self._make(Transcription.Status.COMPLETED, text='the real transcript')
+        body = json.loads(_existing_job_response(t).content)
+        self.assertEqual(body['status'], 'done')
+        self.assertEqual(body['transcript'], 'the real transcript')
+
+    def test_existing_job_response_processing_has_no_transcript(self):
+        """A still-processing idempotent re-upload stays 'processing', no leak."""
+        t = self._make(Transcription.Status.PROCESSING)
+        body = json.loads(_existing_job_response(t).content)
+        self.assertEqual(body['status'], 'processing')
+        self.assertNotIn('transcript', body)
+
+    def test_done_always_includes_transcript_invariant(self):
+        """Every payload builder that can emit 'done' must include 'transcript'."""
+        t = self._make(Transcription.Status.COMPLETED, text='final text')
+        payloads = [
+            self._get(t.id).json(),
+            json.loads(_existing_job_response(t).content),
+            _job_status_payload(t),
+        ]
+        for body in payloads:
+            if body.get('status') == 'done':
+                self.assertIn('transcript', body)
+        # And the silent-recording edge: done + empty is a legitimate final state,
+        # but the key must still be present so the device can tell "done+empty"
+        # (final) apart from "not ready".
+        silent = self._make(Transcription.Status.COMPLETED, text='')
+        for body in (
+            self._get(silent.id).json(),
+            json.loads(_existing_job_response(silent).content),
+        ):
+            self.assertEqual(body['status'], 'done')
+            self.assertIn('transcript', body)
+            self.assertEqual(body['transcript'], '')
