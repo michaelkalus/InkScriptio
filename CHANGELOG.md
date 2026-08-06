@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Device API: optional `notify_on_completion` and `delete_after_transcription` boolean flags in upload meta — control per-recording email notification and post-transcription audio deletion from the device; accepts real JSON booleans or strings (`"true"`/`"1"`); when omitted, falls back to the user's profile defaults. Ignored for ephemeral notes (purged wholesale)
 - Device API: optional `tags` field in upload meta (list or comma-separated string, max 10) + automatic tag derived from the API key name — recordings are filterable per device in the existing tag UI
 - Device API: new ephemeral `/api/device/notes` endpoint — transcribe-and-return without persistence; `meta.save:true` promotes to a permanent recording; notes are hidden from the web UI, get no tags, and are purged after `note_retention_hours` (default 24h); transcript content excluded from auditlog
 

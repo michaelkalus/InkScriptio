@@ -89,6 +89,27 @@ class DeviceApiNotesUploadTest(TestCase):
         self.assertEqual(a.json()['job_id'], b.json()['job_id'])
         self.assertTrue(Transcription.objects.get(pk=a.json()['job_id']).is_ephemeral)  # save on replay ignored
 
+    @patch('core.api_views.transcribe_audio')
+    def test_ephemeral_note_ignores_notify_and_delete_flags(self, m):
+        """Ephemeral notes are purged wholesale — per-upload notify/delete
+        flags must not apply even when the device sends them."""
+        m.delay.return_value.id = 't'
+        r = self._post(meta={'notify_on_completion': True,
+                             'delete_after_transcription': True})
+        t = Transcription.objects.get(pk=r.json()['job_id'])
+        self.assertTrue(t.is_ephemeral)
+        self.assertFalse(t.notify_on_completion)
+        self.assertFalse(t.delete_file_after_transcription)
+
+    @patch('core.api_views.transcribe_audio')
+    def test_saved_note_honors_notify_flag(self, m):
+        """A saved (non-ephemeral) note behaves like a recording."""
+        m.delay.return_value.id = 't'
+        r = self._post(meta={'save': True, 'notify_on_completion': True})
+        t = Transcription.objects.get(pk=r.json()['job_id'])
+        self.assertFalse(t.is_ephemeral)
+        self.assertTrue(t.notify_on_completion)
+
     def test_wrong_method_405(self):
         self.assertEqual(self.client.get('/api/device/notes', **self.auth).status_code, 405)
 

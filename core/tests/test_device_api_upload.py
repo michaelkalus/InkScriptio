@@ -150,6 +150,51 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(response.status_code, 405)
 
     @patch('core.api_views.transcribe_audio')
+    def test_notify_and_delete_flags_from_meta(self, mock_task):
+        """Explicit meta booleans map onto the transcription fields."""
+        mock_task.delay.return_value.id = 't'
+        meta = {'notify_on_completion': True, 'delete_after_transcription': True}
+        response = self._post(meta=meta, audio_bytes=self.wav)
+        t = Transcription.objects.get(pk=response.json()['job_id'])
+        self.assertTrue(t.notify_on_completion)
+        self.assertTrue(t.delete_file_after_transcription)
+
+    @patch('core.api_views.transcribe_audio')
+    def test_flags_default_from_profile_when_absent(self, mock_task):
+        """Missing meta flags fall back to the user's profile preferences."""
+        mock_task.delay.return_value.id = 't'
+        profile = self.user.profile
+        profile.email_notifications = True
+        profile.delete_file_after_transcription = True
+        profile.save()
+        response = self._post(meta={'device_id': 'd'}, audio_bytes=self.wav)
+        t = Transcription.objects.get(pk=response.json()['job_id'])
+        self.assertTrue(t.notify_on_completion)
+        self.assertTrue(t.delete_file_after_transcription)
+
+    @patch('core.api_views.transcribe_audio')
+    def test_flag_string_coercion(self, mock_task):
+        """Firmware may send strings — coerce '1'/'false' etc."""
+        mock_task.delay.return_value.id = 't'
+        meta = {'notify_on_completion': '1', 'delete_after_transcription': 'false'}
+        response = self._post(meta=meta, audio_bytes=self.wav)
+        t = Transcription.objects.get(pk=response.json()['job_id'])
+        self.assertTrue(t.notify_on_completion)
+        self.assertFalse(t.delete_file_after_transcription)
+
+    @patch('core.api_views.transcribe_audio')
+    def test_explicit_meta_flag_overrides_profile_default(self, mock_task):
+        """meta flag wins even when the profile default differs."""
+        mock_task.delay.return_value.id = 't'
+        profile = self.user.profile
+        profile.email_notifications = True
+        profile.save()
+        response = self._post(
+            meta={'notify_on_completion': False}, audio_bytes=self.wav)
+        t = Transcription.objects.get(pk=response.json()['job_id'])
+        self.assertFalse(t.notify_on_completion)
+
+    @patch('core.api_views.transcribe_audio')
     def test_upload_key_digest_fallback_for_wide_chars(self, mock_task):
         """device_id/recording_id with spaces, colons and unicode at the max
         sanitized length (64 chars) percent-encode far past 150 chars —

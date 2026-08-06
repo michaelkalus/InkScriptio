@@ -97,6 +97,31 @@ def _sanitize_meta_value(value, max_len: int) -> str:
     return _META_STRIP.sub('', value)[:max_len].strip()
 
 
+_TRUTHY = {'true', '1', 'yes', 'on'}
+_FALSY = {'false', '0', 'no', 'off'}
+
+
+def _parse_meta_bool(value, default: bool) -> bool:
+    """Coerce an untrusted meta value to bool. Missing key -> default.
+
+    Firmware may send a real JSON bool, or a string ("true"/"1"). An
+    unrecognized non-null value falls back to default rather than erroring.
+    """
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in _TRUTHY:
+            return True
+        if lowered in _FALSY:
+            return False
+    return default
+
+
 def _parse_meta(request) -> dict:
     """Best-effort parse of the 'meta' multipart part. Never raises."""
     raw = request.POST.get('meta')
@@ -246,6 +271,18 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
     )
 
     profile = request.user.profile
+    # Ephemeral notes are purged wholesale after processing, so per-upload
+    # notify/delete flags apply only to persistent uploads (recordings +
+    # saved notes). Explicit meta flag wins; absent -> user profile default.
+    if is_ephemeral:
+        notify_on_completion = False
+        delete_after = False
+    else:
+        notify_on_completion = _parse_meta_bool(
+            meta.get('notify_on_completion'), profile.email_notifications)
+        delete_after = _parse_meta_bool(
+            meta.get('delete_after_transcription'),
+            profile.delete_file_after_transcription)
     try:
         with transaction.atomic():
             transcription = Transcription.objects.create(
@@ -255,7 +292,8 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
                 whisper_model=profile.effective_default_model,
                 processing_strategy=profile.effective_default_strategy,
                 status=Transcription.Status.PENDING,
-                notify_on_completion=False,
+                notify_on_completion=notify_on_completion,
+                delete_file_after_transcription=delete_after,
                 api_upload_key=api_upload_key,
                 is_ephemeral=is_ephemeral,
             )
