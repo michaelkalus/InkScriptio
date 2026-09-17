@@ -2695,6 +2695,46 @@ msgstr "Tento odkaz pro obnovení hesla je neplatný nebo vypršel."
 msgid "Go to login page"
 msgstr "Přejít na přihlašovací stránku"
 
+#: templates/core/record.html
+msgid "Capture meeting / system audio"
+msgstr "Zachytit i zvuk schůzky / systému"
+
+#: templates/core/record.html
+msgid ""
+"In the sharing dialog pick the browser tab with your meeting and enable "
+"'Share tab audio'. On macOS, native Teams/Zoom apps and full screen do not "
+"provide audio."
+msgstr ""
+"V dialogu sdílení vyberte záložku prohlížeče se schůzkou a zapněte „Sdílet "
+"zvuk záložky“. Na macOS nativní aplikace Teams/Zoom ani celá obrazovka zvuk "
+"nepředají."
+
+#: templates/core/record.html
+msgid ""
+"In the sharing dialog pick a window or your whole screen and enable 'Share "
+"system audio'."
+msgstr ""
+"V dialogu sdílení vyberte okno nebo celou obrazovku a zapněte „Sdílet zvuk "
+"systému“."
+
+#: templates/core/record.html
+msgid "This browser cannot capture meeting/system audio. Use Chrome or Edge."
+msgstr ""
+"Tento prohlížeč neumí zachytit zvuk schůzky/systému. Použijte Chrome nebo "
+"Edge."
+
+#: templates/core/record.html
+msgid "The selected source has no audio track. Recording microphone only."
+msgstr "Vybraný zdroj nemá zvukovou stopu. Nahrávám jen mikrofon."
+
+#: templates/core/record.html
+msgid "Screen sharing was cancelled. Recording microphone only."
+msgstr "Sdílení obrazovky bylo zrušeno. Nahrávám jen mikrofon."
+
+#: templates/core/record.html
+msgid "Screen sharing stopped. Recording continues with the microphone only."
+msgstr "Sdílení obrazovky skončilo. Nahrávání pokračuje jen s mikrofonem."
+
 #, python-format
 #~ msgid "%(count)s items"
 #~ msgstr "%(count)s položek"
