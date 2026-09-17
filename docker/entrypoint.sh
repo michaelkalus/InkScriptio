@@ -26,6 +26,11 @@ DOWNLOAD_MODELS="${WHISPER_DOWNLOAD_MODELS:-${WHISPER_DEFAULT_MODEL:-base}}"
 IFS=',' read -ra MODELS <<< "$DOWNLOAD_MODELS"
 for model in "${MODELS[@]}"; do
     model=$(echo "$model" | xargs)  # trim whitespace
+    model="${model#=}"              # strip a stray leading '=' (guards against a WHISPER_DEFAULT_MODEL==value typo)
+    model="${model#whisperx-}"      # WhisperX runs on the faster-whisper size (whisperx-large-v3 -> large-v3)
+    if [ -z "$model" ]; then
+        continue
+    fi
     echo "Checking Whisper model: $model ..."
     python scripts/download_models.py "$model" || echo "WARNING: Whisper model '$model' download failed."
 done
