@@ -2672,6 +2672,10 @@ msgstr ""
 msgid "Screen sharing stopped. Recording continues with the microphone only."
 msgstr ""
 
+#: templates/core/record.html
+msgid "Why do I need this? Read more in the manual"
+msgstr ""
+
 #~ msgid "Nastaveno globálně administrátorem."
 #~ msgstr "Nastaveno globálně administrátorem."
 

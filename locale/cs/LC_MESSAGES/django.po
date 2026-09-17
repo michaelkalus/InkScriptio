@@ -2735,6 +2735,10 @@ msgstr "Sdílení obrazovky bylo zrušeno. Nahrávám jen mikrofon."
 msgid "Screen sharing stopped. Recording continues with the microphone only."
 msgstr "Sdílení obrazovky skončilo. Nahrávání pokračuje jen s mikrofonem."
 
+#: templates/core/record.html
+msgid "Why do I need this? Read more in the manual"
+msgstr "Proč to potřebuji? Více v příručce"
+
 #, python-format
 #~ msgid "%(count)s items"
 #~ msgstr "%(count)s položek"

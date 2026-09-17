@@ -103,18 +103,28 @@
             <!-- Meeting / system audio capture -->
             <div>
                 <template x-if="systemAudioSupported">
-                    <label class="flex items-start gap-3 cursor-pointer">
-                        <input type="checkbox" x-model="captureSystemAudio"
-                               class="mt-0.5 h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
-                        <span>
-                            <span class="block text-sm font-medium text-stone-900">{% trans "Capture meeting / system audio" %}</span>
-                            <span class="block text-xs text-stone-500 mt-0.5" x-text="systemAudioHint"></span>
-                        </span>
-                    </label>
+                    <div>
+                        <label class="flex items-start gap-3 cursor-pointer">
+                            <input type="checkbox" x-model="captureSystemAudio"
+                                   class="mt-0.5 h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
+                            <span>
+                                <span class="block text-sm font-medium text-stone-900">{% trans "Capture meeting / system audio" %}</span>
+                                <span class="block text-xs text-stone-500 mt-0.5" x-text="systemAudioHint"></span>
+                            </span>
+                        </label>
+                        <a href="{% url 'user_manual' %}record.html#zachyceni-zvuku-schuzky" target="_blank" rel="noopener"
+                           class="inline-block text-xs text-ink-600 hover:text-ink-700 underline underline-offset-2 mt-1 ml-7">
+                            {% trans "Why do I need this? Read more in the manual" %}
+                        </a>
+                    </div>
                 </template>
                 <template x-if="!systemAudioSupported">
                     <div class="rounded-md bg-amber-50 p-3">
-                        <span class="text-xs text-amber-700" x-text="i18n.sysUnsupported"></span>
+                        <span class="block text-xs text-amber-700" x-text="i18n.sysUnsupported"></span>
+                        <a href="{% url 'user_manual' %}record.html#zachyceni-zvuku-schuzky" target="_blank" rel="noopener"
+                           class="inline-block text-xs text-amber-800 hover:text-amber-900 underline underline-offset-2 mt-1">
+                            {% trans "Why do I need this? Read more in the manual" %}
+                        </a>
                     </div>
                 </template>
             </div>
