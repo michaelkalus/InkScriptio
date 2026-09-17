@@ -1713,13 +1713,27 @@ def post_process_live_recording(self, transcription_id: str):
 @shared_task
 def cleanup_orphaned_transcriptions(on_startup=False):
     """
-    Find transcriptions stuck in 'processing' state with no active Celery task
-    and mark them as failed. Called on worker startup (with delay) and periodically.
+    Reconcile transcriptions whose Celery task no longer exists. Called on worker
+    startup (with delay) and periodically.
+
+    - PROCESSING with no active/reserved task -> marked failed. The task started
+      then died mid-run; re-running from scratch is not assumed safe here.
+    - PENDING with no active/reserved task -> re-dispatched. A pending task never
+      started, so re-running is safe. Done ONLY on worker startup: a legitimately
+      queued PENDING is not visible via inspect active/reserved, so a periodic
+      re-dispatch would double-run the backlog. On startup the surviving queued
+      messages are already reserved by the time this runs (15s delay), so a
+      still-PENDING one is genuinely orphaned (its prefetched message was lost
+      with the old worker).
     """
     from core.models import Transcription
 
     processing = Transcription.objects.filter(status=Transcription.Status.PROCESSING).exclude(celery_task_id='')
-    if not processing.exists():
+    pending = (
+        Transcription.objects.filter(status=Transcription.Status.PENDING).exclude(celery_task_id='')
+        if on_startup else Transcription.objects.none()
+    )
+    if not processing.exists() and not pending.exists():
         return
 
     # Collect all active + reserved task IDs across all workers
@@ -1739,6 +1753,7 @@ def cleanup_orphaned_transcriptions(on_startup=False):
         logger.warning(f"cleanup_orphaned_transcriptions: could not inspect workers, skipping ({e})")
         return
 
+    # PROCESSING orphans -> failed
     orphaned = processing.exclude(celery_task_id__in=active_task_ids)
     count = orphaned.count()
     if count:
@@ -1754,7 +1769,18 @@ def cleanup_orphaned_transcriptions(on_startup=False):
         for t in ephemeral_orphaned:
             t._purge_ephemeral_media()
         logger.warning(f"cleanup_orphaned_transcriptions: marked {count} orphaned transcription(s) as failed")
-    else:
+
+    # PENDING orphans -> re-dispatch (never started, safe to re-run)
+    pending_orphaned = list(pending.exclude(celery_task_id__in=active_task_ids))
+    for t in pending_orphaned:
+        result = transcribe_audio.delay(str(t.pk))
+        # Point the record at the fresh task so a concurrent cleanup pass (another
+        # worker starting at the same time) does not re-dispatch it a second time.
+        Transcription.objects.filter(pk=t.pk).update(celery_task_id=result.id)
+    if pending_orphaned:
+        logger.warning(f"cleanup_orphaned_transcriptions: re-dispatched {len(pending_orphaned)} orphaned pending transcription(s)")
+
+    if not count and not pending_orphaned:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
 
     # Also clean up orphaned summaries (queued/processing with no active Celery task)
