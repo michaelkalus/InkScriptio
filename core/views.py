@@ -635,8 +635,12 @@ def transcription_status(request, pk):
 
     response = render(request, 'core/partials/transcription_status.html', context)
 
-    # If completed or failed, tell HTMX to refresh the full page to show results
-    if transcription.status in ['completed', 'failed']:
+    # If truly done, tell HTMX to refresh the full page to show results.
+    # While diarization is still pending (live recordings finish as 'completed'
+    # immediately, then assign speakers in the background), keep polling the
+    # partial in place instead — otherwise every poll reloads the whole page in
+    # a loop and the detail stays stuck on "Assigning speakers...".
+    if transcription.status in ['completed', 'failed'] and not transcription.diarization_pending:
         response['HX-Refresh'] = 'true'
 
     return response
