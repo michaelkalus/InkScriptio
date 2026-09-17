@@ -1,5 +1,17 @@
 # Historie verzí
 
+## 0.5.0 — září 2026
+
+### Přidáno
+
+- **Zachycení zvuku schůzky při živém nahrávání** — nový přepínač „Zachytit i zvuk schůzky / systému" na stránce [Živé nahrávání](record.md). Kromě mikrofonu lze nyní zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa; zvuk sdílené obrazovky/záložky se automaticky smíchá s mikrofonem (v nahrávce i v živém přepisu). Dostupnost a postup se liší podle operačního systému a prohlížeče — viz [Zachycení zvuku schůzky](record.md#zachyceni-zvuku-schuzky)
+
+### Opraveno
+
+- Živé nahrávání i Beta živý přepis dříve zaznamenávaly pouze mikrofon uživatele — po zapnutí nového přepínače zachytí i zvuk schůzky (webové schůzky na macOS i Windows, systémový zvuk na Windows)
+
+---
+
 ## 0.4.0 — srpen 2026
 
 ### Přidáno

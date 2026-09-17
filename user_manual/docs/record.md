@@ -19,10 +19,40 @@ Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeč
 2. Povolte prohlížeči přístup k mikrofonu.
 3. Vyberte **režim**: Nahrát pouze nebo Živý přepis.
 4. Pokud zvolíte Živý přepis, vyberte jazyk a model (doporučujeme **WhisperX** — lokálně dostupný a podporuje live přepis).
-5. Klikněte na červené tlačítko **Start**.
+5. Chcete-li zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa, zaškrtněte **Zachytit i zvuk schůzky / systému** (viz [Zachycení zvuku schůzky](#zachyceni-zvuku-schuzky) níže).
+6. Klikněte na červené tlačítko **Start**.
 
 !!! info "Dostupné modely pro live přepis"
     Živý přepis podporují pouze modely na bázi faster-whisper (WhisperX, Turbo, Large-v3 apod.) a cloudový Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+
+## Zachycení zvuku schůzky
+
+Ve výchozím stavu prohlížeč nahrává **pouze váš mikrofon**. Hlas ostatních účastníků online schůzky ani zvuk přehrávaného videa se do nahrávky (ani do živého přepisu) sám nedostane — reprodukovaný zvuk jde do reproduktorů, ke kterým prohlížeč z bezpečnostních důvodů nemá přístup.
+
+Chcete-li zaznamenat i zvuk schůzky, zaškrtněte před spuštěním přepínač **Zachytit i zvuk schůzky / systému**. Po kliknutí na Start prohlížeč zobrazí druhý dialog pro sdílení obrazovky — vybraný zvuk se pak automaticky smíchá s vaším mikrofonem do jedné nahrávky.
+
+!!! warning "Toto je zásadní omezení prohlížeče"
+    Co lze zachytit, určuje operační systém a prohlížeč, nikoli aplikace. Nejde o chybu Inkscriptia — stejné omezení má každá webová aplikace.
+
+### Co funguje na které platformě
+
+| Scénář | Windows (Chrome/Edge) | macOS (Chrome/Edge) | Safari |
+|---|---|---|---|
+| Schůzka běžící v **záložce prohlížeče** (Teams/Meet ve webu) | ✅ ano | ✅ ano | ❌ ne |
+| **Nativní aplikace** Teams / Zoom | ✅ ano (sdílet zvuk systému) | ❌ **nelze** | ❌ ne |
+| Zvuk celé obrazovky | ✅ ano | ❌ ne | ❌ ne |
+
+**Postup podle systému:**
+
+- **Windows** — v dialogu sdílení vyberte okno nebo celou obrazovku a zapněte volbu **„Sdílet zvuk systému"**.
+- **macOS** — v dialogu vyberte konkrétní **záložku prohlížeče** se schůzkou a zapněte **„Sdílet zvuk záložky"**. macOS neumožňuje aplikacím odposlouchávat zvuk jiných programů, takže nativní aplikaci Teams/Zoom ani celou obrazovku zde zachytit nelze.
+- **Safari** — zachycení systémového zvuku nepodporuje. Použijte Chrome nebo Edge.
+
+!!! tip "Nativní Teams/Zoom na macOS"
+    Pokud schůzku vedete v nativní aplikaci na Macu, spusťte ji raději ve **webové verzi v záložce prohlížeče**. Plnohodnotné řešení pro nativní aplikace (samostatná desktopová aplikace) je v plánu.
+
+!!! info "Zrušení nebo zdroj bez zvuku"
+    Když dialog sdílení zavřete nebo vyberete zdroj bez zvukové stopy, nahrávání se nepřeruší — pokračuje pouze s mikrofonem a zobrazí se upozornění.
 
 ## Práce během nahrávání
 
