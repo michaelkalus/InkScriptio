@@ -507,8 +507,13 @@
     }
 
     // Upload progress — uses native submit event for guaranteed visibility,
-    // then htmx:xhr:progress for percentage updates when available.
+    // then xhr.upload progress for real percentage of the bytes being sent.
     let uploadInProgress = false;
+
+    // Format a byte count as MB with one decimal (ASCII only, no locale chars).
+    function fmtMB(bytes) {
+        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
 
     document.getElementById('upload-form').addEventListener('submit', function() {
         // URL tab redirects immediately — no progress bar needed
@@ -536,19 +541,49 @@
         }
     });
 
-    document.body.addEventListener('htmx:xhr:progress', function(evt) {
+    // Format seconds as ~m:ss (language-neutral, no translatable words).
+    function fmtEta(seconds) {
+        if (!isFinite(seconds) || seconds < 0) return '';
+        seconds = Math.round(seconds);
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return '~' + m + ':' + (s < 10 ? '0' + s : s);
+    }
+
+    // Real upload progress: htmx's htmx:xhr:progress tracks the RESPONSE
+    // download, not the bytes being uploaded, so hook xhr.upload directly.
+    // xhr is available on htmx:beforeSend before the request is sent.
+    let uploadStartTime = 0;
+
+    document.body.addEventListener('htmx:beforeSend', function(evt) {
         if (!uploadInProgress) return;
-        if (!evt.detail.total || evt.detail.total === 0) return;  // stay indeterminate
+        const xhr = evt.detail && evt.detail.xhr;
+        if (!xhr || !xhr.upload) return;
 
-        const bar = document.getElementById('progress-bar');
-        const text = document.getElementById('progress-text');
-        const percent = Math.round((evt.detail.loaded / evt.detail.total) * 100);
+        uploadStartTime = Date.now();
 
-        // Switch to determinate mode
-        bar.classList.remove('progress-indeterminate');
-        bar.classList.add('bg-ink-600');
-        bar.style.width = percent + '%';
-        text.innerText = percent + '%';
+        xhr.upload.addEventListener('progress', function(e) {
+            if (!uploadInProgress || !e.lengthComputable || !e.total) return;  // stay indeterminate
+
+            const bar = document.getElementById('progress-bar');
+            const text = document.getElementById('progress-text');
+            const percent = Math.round((e.loaded / e.total) * 100);
+
+            // Switch to determinate mode
+            bar.classList.remove('progress-indeterminate');
+            bar.classList.add('bg-ink-600');
+            bar.style.width = percent + '%';
+
+            // Speed (average since start) and estimated time remaining.
+            const elapsed = (Date.now() - uploadStartTime) / 1000;
+            let extra = '';
+            if (elapsed > 0.3) {
+                const speed = e.loaded / elapsed;  // bytes/s
+                const eta = speed > 0 ? (e.total - e.loaded) / speed : 0;
+                extra = ' \u00B7 ' + fmtMB(speed) + '/s \u00B7 ' + fmtEta(eta);
+            }
+            text.innerText = percent + '% \u00B7 ' + fmtMB(e.loaded) + ' / ' + fmtMB(e.total) + extra;
+        });
     });
 
     // When upload bytes are fully sent, switch to "Processing on server..."
