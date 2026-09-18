@@ -13,6 +13,7 @@ No inline scripts are emitted (CSP-friendly).
 from django import forms
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 
 class ModelChoiceCheckboxWidget(forms.Widget):
@@ -84,6 +85,14 @@ class ModelChoiceCheckboxWidget(forms.Widget):
                 extra_rows,
             )
 
+        custom_input = UnfoldAdminTextInputWidget().render(
+            name + '_custom', '',
+            attrs={
+                'id': 'id_%s_custom' % name,
+                'placeholder': 'e.g. my-finetuned-model, another-key',
+            },
+        )
+
         return format_html(
             '<div class="inkscriptio-model-field">'
             '<div class="inkscriptio-model-section">'
@@ -91,15 +100,14 @@ class ModelChoiceCheckboxWidget(forms.Widget):
             '<div class="inkscriptio-model-grid">{}</div>'
             '</div>'
             '{}'
+            '<p class="help inkscriptio-model-help">Nothing checked = all models available '
+            'to users. Check only the models you want to expose.</p>'
             '<div class="inkscriptio-model-add">'
             '<label for="id_{}_custom">Add custom model keys (comma-separated)</label>'
-            '<input type="text" id="id_{}_custom" name="{}_custom" value="" '
-            'placeholder="e.g. my-finetuned-model, another-key">'
+            '{}'
             '</div>'
-            '<p class="help">Nothing checked = all models available to users. '
-            'Check only the models you want to expose.</p>'
             '</div>',
-            verified_rows, custom_section, name, name, name,
+            verified_rows, custom_section, name, custom_input,
         )
 
 

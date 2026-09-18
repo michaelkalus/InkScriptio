@@ -57,9 +57,13 @@
     white-space: nowrap;
 }
 
+.inkscriptio-model-help {
+    margin: 10px 0;
+}
+
 .inkscriptio-model-add {
-    margin-top: 10px;
-    padding-top: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
     border-top: 1px solid rgba(128, 128, 128, 0.25);
 }
 
@@ -71,10 +75,4 @@
     letter-spacing: 0.04em;
     opacity: 0.7;
     margin-bottom: 4px;
-}
-
-.inkscriptio-model-add input[type="text"] {
-    width: 100%;
-    max-width: 480px;
-    box-sizing: border-box;
 }

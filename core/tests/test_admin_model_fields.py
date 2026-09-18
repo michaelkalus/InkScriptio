@@ -118,6 +118,19 @@ class ModelListWidgetRenderTest(TestCase):
         widget = ModelListField(known_choices=LOCAL_CHOICES).widget
         self.assertIn('admin/inkscriptio_model_field.css', widget.media._css['all'])
 
+    def test_help_text_precedes_add_custom_input(self):
+        # "Nothing checked = all" applies to every checkbox, so it must sit
+        # above the add-custom block, not read as part of it.
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        html = widget.render('models', ['turbo'])
+        self.assertLess(html.index('Nothing checked'), html.index('name="models_custom"'))
+
+    def test_custom_input_uses_unfold_styling(self):
+        # The free-text input must match the rest of the admin form inputs.
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        html = widget.render('models', [])
+        self.assertIn('border-base-200', html)
+
 
 class SiteSettingsAdminFormIntegrationTest(TestCase):
     def _form_class(self):
