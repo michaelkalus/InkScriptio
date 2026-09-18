@@ -15,7 +15,7 @@
 {% block after_field_sets %}
 {{ block.super }}
 
-<script>
+<script nonce="{{ request.csp_nonce }}">
 document.addEventListener('DOMContentLoaded', function () {
     var both = document.getElementById('id_secure_mode_both');
     var transcription = document.getElementById('id_secure_mode_transcription');
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <span class="material-symbols-outlined text-sm align-middle">check_circle</span>
                     Active link &middot; Expires: <strong>{{ original.demo_link_expires_at|date:"Y-m-d H:i" }}</strong>
                 </span>
-                <button type="button" onclick="revokeDemoLink()"
+                <button type="button" data-action="revoke-demo"
                         class="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 font-medium">
                     <span class="material-symbols-outlined text-sm">block</span> Revoke
                 </button>
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <input type="number" id="demo-link-days" min="1" max="365" value="{{ original.demo_link_default_days }}"
                        class="rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm text-base-900 dark:text-base-100 w-24">
             </div>
-            <button type="button" onclick="generateDemoLink()"
+            <button type="button" id="demo-generate-btn"
                     class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-4 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">link</span> Generate New Link
             </button>
@@ -93,7 +93,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <span class="text-xs text-base-500 dark:text-base-400">
                         User: <strong id="demo-link-user"></strong> &middot; Expires: <strong id="demo-link-expires"></strong>
                     </span>
-                    <button type="button" onclick="copyDemoLink()"
+                    <button type="button" id="demo-copy-btn"
                             class="inline-flex items-center gap-1 text-xs text-ink-600 hover:text-ink-500 font-medium">
                         <span class="material-symbols-outlined text-sm">content_copy</span> <span id="demo-copy-label">Copy</span>
                     </button>
@@ -115,7 +115,7 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
         <div class="flex items-center gap-2">
             <span id="monitor-status" class="text-xs text-base-400"></span>
-            <button type="button" onclick="refreshMonitor()"
+            <button type="button" id="refresh-monitor-btn"
                     class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">refresh</span> Refresh
             </button>
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">System Diagnostics</h2>
             <p class="text-sm text-base-500 dark:text-base-400 mt-1">Test connectivity to external services and verify configuration.</p>
         </div>
-        <button type="button" onclick="runAllDiagnostics()"
+        <button type="button" id="run-all-diagnostics-btn"
                 class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
             <span class="material-symbols-outlined text-sm">refresh</span> Run All
         </button>
@@ -147,7 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Send a test email to your address ({{ user.email|default:"no email set" }})</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('smtp', this)" {% if not user.email %}disabled title="Set your email first"{% endif %}
+            <button type="button" {% if not user.email %}disabled title="Set your email first"{% endif %}
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700 disabled:opacity-50 disabled:cursor-not-allowed">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -161,7 +161,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Check connectivity and model availability</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('ollama', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -175,7 +175,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for OpenAI Whisper</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('openai', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for Claude summarization</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('anthropic', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -203,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Verify Google Cloud credentials</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('google_cloud', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -217,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for ElevenLabs Scribe</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('elevenlabs', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for Deepgram Nova-3</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('deepgram', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -245,7 +245,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Check message broker and task workers</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('redis_celery', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Check locally available transcription models</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('whisper_models', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -273,7 +273,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     <div class="text-sm diag-message" style="color: #6b7280;">Verify Azure AD OpenID Connect configuration</div>
                 </div>
             </div>
-            <button type="button" onclick="runDiagnostic('sso', this)"
+            <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
                 <span class="material-symbols-outlined text-sm">play_arrow</span> Test
             </button>
@@ -398,10 +398,36 @@ function formatDuration(seconds) {
     return h + 'h ' + m + 'm';
 }
 
-// Auto-refresh every 10 seconds
+// Auto-refresh every 10 seconds + CSP-safe event wiring (no inline onclick)
 document.addEventListener('DOMContentLoaded', function() {
     refreshMonitor();
     monitorInterval = setInterval(refreshMonitor, 10000);
+
+    var refreshBtn = document.getElementById('refresh-monitor-btn');
+    if (refreshBtn) refreshBtn.addEventListener('click', refreshMonitor);
+
+    var runAllBtn = document.getElementById('run-all-diagnostics-btn');
+    if (runAllBtn) runAllBtn.addEventListener('click', runAllDiagnostics);
+
+    document.querySelectorAll('#diagnostics-panel [data-test]').forEach(function(row) {
+        var testName = row.getAttribute('data-test');
+        var btn = row.querySelector('.diag-btn');
+        if (btn) btn.addEventListener('click', function() { runDiagnostic(testName, btn); });
+    });
+
+    var genBtn = document.getElementById('demo-generate-btn');
+    if (genBtn) genBtn.addEventListener('click', generateDemoLink);
+
+    var copyBtn = document.getElementById('demo-copy-btn');
+    if (copyBtn) copyBtn.addEventListener('click', copyDemoLink);
+
+    // Revoke button is re-rendered dynamically inside #demo-active-link -> delegate
+    var demoActive = document.getElementById('demo-active-link');
+    if (demoActive) {
+        demoActive.addEventListener('click', function(e) {
+            if (e.target.closest('[data-action="revoke-demo"]')) revokeDemoLink();
+        });
+    }
 });
 
 function runDiagnostic(testName, btn) {
@@ -465,7 +491,7 @@ function updateActiveLinkStatus(expires, active) {
             '<span class="text-sm text-green-800 dark:text-green-300">' +
             '<span class="material-symbols-outlined text-sm align-middle">check_circle</span> ' +
             'Active link &middot; Expires: <strong>' + expires + '</strong></span>' +
-            '<button type="button" onclick="revokeDemoLink()" ' +
+            '<button type="button" data-action="revoke-demo" ' +
             'class="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 font-medium">' +
             '<span class="material-symbols-outlined text-sm">block</span> Revoke</button></div>';
     } else {
