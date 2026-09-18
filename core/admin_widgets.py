@@ -1,10 +1,14 @@
 """Admin form widgets for SiteSettings.
 
-Renders the JSONField "enabled models" lists as checkboxes over the known
-(verified) model keys plus a free-text field for adding custom, not-yet-verified
-keys. The stored/submitted value stays a plain list of strings, so the model
-helpers that read these JSONFields (get_local_model_choices, etc.) keep working
-unchanged and no migration is needed.
+Renders the JSONField "enabled models" lists as checkboxes over the built-in
+model keys (the WhisperModel enum) plus a free-text field for adding custom keys
+that are not in the built-in list. The stored/submitted value stays a plain list
+of strings, so the model helpers that read these JSONFields
+(get_local_model_choices, etc.) keep working unchanged and no migration is needed.
+
+Note: a built-in model being listed does NOT mean it works on this deployment -
+availability still depends on installed dependencies (e.g. nvidia-parakeet needs
+the NeMo toolkit) and downloaded model files.
 
 Admin-facing strings are English on purpose (the admin stays in English).
 No inline scripts are emitted (CSP-friendly).
@@ -19,10 +23,10 @@ from unfold.widgets import UnfoldAdminTextInputWidget
 class ModelChoiceCheckboxWidget(forms.Widget):
     """Checkbox list over known model keys + a comma-separated custom text input.
 
-    - Known choices render as checkboxes (checked when present in the value).
-    - Stored values that are not among the known choices render as extra checked
-      checkboxes so the admin can see and remove them.
-    - The text input lets the admin add new custom keys we have not verified yet.
+    - Built-in choices render as checkboxes (checked when present in the value).
+    - Stored values that are not among the built-in choices render as extra
+      checked checkboxes so the admin can see and remove them.
+    - The text input lets the admin add custom keys not in the built-in list.
     """
 
     class Media:
@@ -79,7 +83,7 @@ class ModelChoiceCheckboxWidget(forms.Widget):
             )
             custom_section = format_html(
                 '<div class="inkscriptio-model-custom-section">'
-                '<p class="inkscriptio-model-subhead">Custom (unverified)</p>'
+                '<p class="inkscriptio-model-subhead">Custom</p>'
                 '<div class="inkscriptio-model-grid">{}</div>'
                 '</div>',
                 extra_rows,
@@ -96,7 +100,7 @@ class ModelChoiceCheckboxWidget(forms.Widget):
         return format_html(
             '<div class="inkscriptio-model-field">'
             '<div class="inkscriptio-model-section">'
-            '<p class="inkscriptio-model-subhead">Verified models</p>'
+            '<p class="inkscriptio-model-subhead">Built-in models</p>'
             '<div class="inkscriptio-model-grid">{}</div>'
             '</div>'
             '{}'
@@ -115,7 +119,7 @@ class ModelListField(forms.Field):
     """Form field storing a JSON list of model keys, edited via checkboxes.
 
     Accepts arbitrary (custom) keys - it does NOT validate against known_choices,
-    so admins can enable models we have not verified yet.
+    so admins can enable models that are not in the built-in list.
     """
 
     widget = ModelChoiceCheckboxWidget

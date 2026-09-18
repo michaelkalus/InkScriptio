@@ -97,7 +97,10 @@ Pouze modely označené jako **Live capable** jsou dostupné při živém nahrá
 
 Které modely uvidí uživatelé v nabídce, se nastavuje v administraci (**Site settings → Enabled Models**, resp. **Live Transcription** pro živé nahrávání).
 
-- Modely se zapínají **zaškrtávacími políčky** — není potřeba psát JSON. Ověřené modely jsou v seznamu předvyplněné.
+- Modely se zapínají **zaškrtávacími políčky** — není potřeba psát JSON. V sekci **Built-in models** jsou předvyplněné všechny modely, které aplikace zná (z výčtu `WhisperModel`).
 - **Nic nezaškrtnuto = všechny modely dostupné.** Zaškrtněte pouze ty, které chcete zpřístupnit; ostatní se v nabídce skryjí.
 - U živých polí se nabízejí jen modely schopné streamování (faster-whisper varianty pro lokální, Deepgram Nova-3 pro cloud).
-- Chcete-li povolit **vlastní, zatím neověřený model**, zadejte jeho klíč (identifikátor) do textového pole „Add custom model keys" (více klíčů oddělte čárkou). Takový model se přidá jako zaškrtnutá vlastní položka, kterou lze později odebrat.
+- Chcete-li povolit **vlastní model** (klíč, který není mezi built-in), zadejte jeho identifikátor do textového pole „Add custom model keys" (více klíčů oddělte čárkou). Takový model se přidá jako zaškrtnutá vlastní položka, kterou lze později odebrat.
+
+!!! warning "Zaškrtnutelný ≠ funkční na tomto serveru"
+    To, že je model v seznamu **Built-in models**, neznamená, že na daném serveru poběží — dostupnost závisí na nainstalovaných závislostech a stažených modelech. Například **NVIDIA Parakeet** vyžaduje knihovnu **NeMo** (`pip install nemo_toolkit[asr]`); bez ní přepis selže s hláškou „NeMo not found". Před zpřístupněním modelu uživatelům jeho funkčnost ověřte (viz **System Diagnostics** v administraci).

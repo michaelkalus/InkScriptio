@@ -195,8 +195,8 @@ class SiteSettingsAdminForm(forms.ModelForm):
         help_text='Zkratka — zapne/vypne oba přepínače níže najednou. Uložení se řídí hodnotami dílčích přepínačů.',
     )
 
-    # Model lists edited via checkboxes (verified models) + a free-text field for
-    # custom, not-yet-verified keys. Stored value stays a plain JSON list.
+    # Model lists edited via checkboxes (built-in models) + a free-text field for
+    # custom keys not in the built-in list. Stored value stays a plain JSON list.
     enabled_local_models = ModelListField(known_choices=_local_model_choices())
     enabled_cloud_models = ModelListField(known_choices=_cloud_model_choices())
     enabled_live_local_models = ModelListField(known_choices=_live_local_model_choices())
@@ -237,8 +237,10 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'enabled_cloud_models',
             ),
             'description': 'Check the models available in the upload form dropdown. '
-                           'Nothing checked = all models shown. '
-                           'Use the text field to add custom keys we have not verified yet.'
+                           'Nothing checked = all models shown. Listed models are the '
+                           'built-in ones; availability still depends on installed '
+                           'dependencies (e.g. nvidia-parakeet needs NeMo). '
+                           'Use the text field to add custom keys not in the built-in list.'
         }),
         ('Organization-wide Limits', {
             'fields': (

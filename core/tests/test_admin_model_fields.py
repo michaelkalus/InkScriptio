@@ -131,6 +131,14 @@ class ModelListWidgetRenderTest(TestCase):
         html = widget.render('models', [])
         self.assertIn('border-base-200', html)
 
+    def test_builtin_section_not_labelled_verified(self):
+        # These are the built-in enum models, not a curated "verified" list -
+        # availability still depends on installed deps (e.g. Parakeet needs NeMo).
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        html = widget.render('models', ['turbo'])
+        self.assertIn('Built-in models', html)
+        self.assertNotIn('Verified models', html)
+
 
 class SiteSettingsAdminFormIntegrationTest(TestCase):
     def _form_class(self):
