@@ -92,3 +92,12 @@ Pro soubory delší než **15 minut** aplikace automaticky nahrávku rozdělí n
 ## Live přepis
 
 Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+
+## Pro administrátory: povolování modelů
+
+Které modely uvidí uživatelé v nabídce, se nastavuje v administraci (**Site settings → Enabled Models**, resp. **Live Transcription** pro živé nahrávání).
+
+- Modely se zapínají **zaškrtávacími políčky** — není potřeba psát JSON. Ověřené modely jsou v seznamu předvyplněné.
+- **Nic nezaškrtnuto = všechny modely dostupné.** Zaškrtněte pouze ty, které chcete zpřístupnit; ostatní se v nabídce skryjí.
+- U živých polí se nabízejí jen modely schopné streamování (faster-whisper varianty pro lokální, Deepgram Nova-3 pro cloud).
+- Chcete-li povolit **vlastní, zatím neověřený model**, zadejte jeho klíč (identifikátor) do textového pole „Add custom model keys" (více klíčů oddělte čárkou). Takový model se přidá jako zaškrtnutá vlastní položka, kterou lze později odebrat.
