@@ -96,6 +96,28 @@ class ModelListWidgetRenderTest(TestCase):
         html = widget.render('models', ['turbo'])
         self.assertNotIn('<script', html.lower())
 
+    def test_render_uses_grid_container_for_verified_models(self):
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        html = widget.render('models', ['turbo'])
+        self.assertIn('inkscriptio-model-grid', html)
+
+    def test_render_separates_verified_and_custom_sections(self):
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        html = widget.render('models', ['turbo', 'weird-custom'])
+        # A distinct custom section wraps unverified stored values.
+        self.assertIn('inkscriptio-model-custom-section', html)
+
+    def test_no_custom_section_when_no_extras(self):
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        html = widget.render('models', ['turbo'])
+        self.assertNotIn('inkscriptio-model-custom-section', html)
+
+    def test_widget_declares_css_media(self):
+        # Assert on the raw declaration (str(media) would resolve URLs via the
+        # staticfiles manifest, which is not built in the test env).
+        widget = ModelListField(known_choices=LOCAL_CHOICES).widget
+        self.assertIn('admin/inkscriptio_model_field.css', widget.media._css['all'])
+
 
 class SiteSettingsAdminFormIntegrationTest(TestCase):
     def _form_class(self):

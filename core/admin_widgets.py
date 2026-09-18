@@ -24,6 +24,9 @@ class ModelChoiceCheckboxWidget(forms.Widget):
     - The text input lets the admin add new custom keys we have not verified yet.
     """
 
+    class Media:
+        css = {'all': ('admin/inkscriptio_model_field.css',)}
+
     def __init__(self, known_choices=(), attrs=None):
         self.known_choices = list(known_choices)
         super().__init__(attrs)
@@ -51,46 +54,52 @@ class ModelChoiceCheckboxWidget(forms.Widget):
         selected_set = set(selected)
         known_keys = {key for key, _ in self.known_choices}
 
-        rows = []
-        for key, label in self.known_choices:
-            checked = mark_safe(' checked') if key in selected_set else ''
-            rows.append(format_html(
-                '<label class="inkscriptio-model-checkbox" style="display:block;margin:2px 0">'
-                '<input type="checkbox" name="{}" value="{}"{}> {} <code>{}</code>'
-                '</label>',
-                name, key, checked, label, key,
-            ))
-        boxes = mark_safe(''.join(rows))
+        verified_rows = format_html_join(
+            '',
+            '<label class="inkscriptio-model-checkbox">'
+            '<input type="checkbox" name="{}" value="{}"{}> '
+            '<span class="inkscriptio-model-label">{}</span> <code>{}</code>'
+            '</label>',
+            (
+                (name, key, mark_safe(' checked') if key in selected_set else '', label, key)
+                for key, label in self.known_choices
+            ),
+        )
 
         extras = [v for v in selected if v not in known_keys]
-        extra_html = ''
+        custom_section = ''
         if extras:
             extra_rows = format_html_join(
                 '',
-                '<label class="inkscriptio-model-checkbox" style="display:block;margin:2px 0">'
-                '<input type="checkbox" name="{}" value="{}" checked> <code>{}</code> (custom)'
-                '</label>',
+                '<label class="inkscriptio-model-checkbox">'
+                '<input type="checkbox" name="{}" value="{}" checked> '
+                '<code>{}</code></label>',
                 ((name, v, v) for v in extras),
             )
-            extra_html = format_html(
-                '<div class="inkscriptio-model-extras" style="margin-top:6px">'
-                '<p style="margin:0 0 2px">Custom (unverified) models:</p>{}</div>',
+            custom_section = format_html(
+                '<div class="inkscriptio-model-custom-section">'
+                '<p class="inkscriptio-model-subhead">Custom (unverified)</p>'
+                '<div class="inkscriptio-model-grid">{}</div>'
+                '</div>',
                 extra_rows,
             )
 
         return format_html(
             '<div class="inkscriptio-model-field">'
-            '<div class="inkscriptio-model-boxes">{}</div>'
+            '<div class="inkscriptio-model-section">'
+            '<p class="inkscriptio-model-subhead">Verified models</p>'
+            '<div class="inkscriptio-model-grid">{}</div>'
+            '</div>'
             '{}'
-            '<p class="inkscriptio-model-custom" style="margin-top:6px">'
-            'Add custom model keys (comma-separated): '
-            '<input type="text" name="{}_custom" value="" size="40" '
+            '<div class="inkscriptio-model-add">'
+            '<label for="id_{}_custom">Add custom model keys (comma-separated)</label>'
+            '<input type="text" id="id_{}_custom" name="{}_custom" value="" '
             'placeholder="e.g. my-finetuned-model, another-key">'
-            '</p>'
+            '</div>'
             '<p class="help">Nothing checked = all models available to users. '
             'Check only the models you want to expose.</p>'
             '</div>',
-            boxes, extra_html, name,
+            verified_rows, custom_section, name, name, name,
         )
 
 
