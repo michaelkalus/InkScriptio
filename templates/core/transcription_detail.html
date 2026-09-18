@@ -170,14 +170,11 @@
 </div>
 
 <!-- Status -->
-<div id="transcription-status"
-     {% if transcription.status == 'pending' or transcription.status == 'processing' or transcription.status == 'downloading' or transcription.diarization_pending %}
-     hx-get="{% url 'core:transcription_status' pk=transcription.id %}"
-     hx-trigger="every 2s"
-     hx-swap="outerHTML"
-     {% endif %}>
-    {% include 'core/partials/transcription_status.html' %}
-</div>
+{# The partial IS the #transcription-status element and self-polls while the #}
+{# transcription is still working; do NOT wrap it in a second polling div — #}
+{# a duplicate id + two nested "every 2s" pollers break HTMX polling, leaving #}
+{# the page stuck on "Initializing..." and never showing completion/failure. #}
+{% include 'core/partials/transcription_status.html' %}
 
 <!-- Metadata -->
 <div class="bg-white shadow sm:rounded-lg mb-6">

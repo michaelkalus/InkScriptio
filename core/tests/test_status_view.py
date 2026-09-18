@@ -80,3 +80,56 @@ class TranscriptionStatusViewTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('HX-Refresh', response)
+
+
+class TranscriptionDetailPollerTest(TestCase):
+    """The detail page must render exactly ONE self-polling status element.
+
+    Regression: the detail template wrapped the status partial in a second
+    <div id="transcription-status"> that also polled, producing a duplicate id
+    and two nested 'every 2s' pollers. That broke HTMX polling, so the page
+    stayed stuck on 'Initializing...' and only revealed completion/failure
+    after a manual page reload.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.user = User.objects.create_user('poller', 'poller@example.com', 'pw')
+        self.client.login(username='poller', password='pw')
+        self.media_file = MediaFile.objects.create(
+            owner=self.user,
+            file='a.mp3',
+            original_filename='a.mp3',
+            mime_type='audio/mpeg',
+            file_size=1024,
+            duration_seconds=5,
+        )
+
+    def _make(self, **kwargs):
+        return Transcription.objects.create(
+            owner=self.user, media_file=self.media_file, **kwargs
+        )
+
+    def _detail_html(self, transcription):
+        url = reverse('core:transcription_detail', kwargs={'pk': transcription.id})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_single_poller_while_processing(self):
+        t = self._make(status='processing', current_step='Initializing...')
+        html = self._detail_html(t)
+        self.assertEqual(html.count('id="transcription-status"'), 1)
+        self.assertEqual(html.count('every 2s'), 1)
+
+    def test_no_poller_when_failed(self):
+        t = self._make(status='failed', error_message='boom')
+        html = self._detail_html(t)
+        self.assertEqual(html.count('id="transcription-status"'), 1)
+        self.assertEqual(html.count('every 2s'), 0)
+
+    def test_single_poller_while_diarization_pending(self):
+        t = self._make(status='completed', diarization_pending=True, text='hi')
+        html = self._detail_html(t)
+        self.assertEqual(html.count('id="transcription-status"'), 1)
+        self.assertEqual(html.count('every 2s'), 1)
