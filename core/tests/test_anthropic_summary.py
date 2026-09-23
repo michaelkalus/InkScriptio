@@ -57,20 +57,34 @@ class BuildSummaryResultTest(SimpleTestCase):
         self.assertEqual(data["text"], "")
 
 
+class _FakeBadRequestError(Exception):
+    """Stand-in for anthropic.BadRequestError in tests."""
+
+    def __init__(self, message):
+        super().__init__(message)
+        self.message = message
+
+
 class GenerateSummaryRequestTest(SimpleTestCase):
-    def _run_with_fake_client(self, response):
-        captured = {}
+    def _run_with_fake_client(self, response, reject_effort=False):
+        calls = []
 
         class FakeMessages:
             def create(self, **kwargs):
-                captured.update(kwargs)
+                calls.append(kwargs)
+                if reject_effort and "output_config" in kwargs:
+                    raise _FakeBadRequestError(
+                        "output_config.effort is not supported for this model"
+                    )
                 return response
 
         class FakeClient:
             def __init__(self, api_key=None):
                 self.messages = FakeMessages()
 
-        fake_anthropic = SimpleNamespace(Anthropic=FakeClient)
+        fake_anthropic = SimpleNamespace(
+            Anthropic=FakeClient, BadRequestError=_FakeBadRequestError
+        )
         with mock.patch.dict(sys.modules, {"anthropic": fake_anthropic}):
             result = generate_summary_with_anthropic(
                 prompt="Summarize this",
@@ -79,15 +93,30 @@ class GenerateSummaryRequestTest(SimpleTestCase):
                 api_key="key",
                 language="cs",
             )
-        return captured, result
+        return calls, result
 
-    def test_request_disables_thinking_and_uses_configured_max_tokens(self):
-        captured, _ = self._run_with_fake_client(
+    def test_request_uses_low_effort_and_no_thinking(self):
+        calls, _ = self._run_with_fake_client(
             _fake_response(["ok"], 10, 5, "end_turn")
         )
+        self.assertEqual(len(calls), 1)
+        captured = calls[0]
         self.assertEqual(captured["max_tokens"], MAX_SUMMARY_TOKENS)
         self.assertEqual(captured["max_tokens"], 8192)
-        self.assertEqual(captured["thinking"], {"type": "disabled"})
+        self.assertEqual(captured["output_config"], {"effort": "low"})
+        # Never send thinking: models where thinking is always on (Opus 5.5,
+        # Fable) reject thinking={"type": "disabled"} with a 400.
+        self.assertNotIn("thinking", captured)
+
+    def test_falls_back_without_output_config_when_model_rejects_effort(self):
+        calls, result = self._run_with_fake_client(
+            _fake_response(["ok"], 10, 5, "end_turn"), reject_effort=True
+        )
+        # First attempt carries effort, gets rejected; retry drops it.
+        self.assertEqual(len(calls), 2)
+        self.assertIn("output_config", calls[0])
+        self.assertNotIn("output_config", calls[1])
+        self.assertEqual(result["text"], "ok")
 
     def test_truncation_flag_propagates_from_response(self):
         _, result = self._run_with_fake_client(

@@ -7,10 +7,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# Output token ceiling for a summary. Thinking is disabled on the request so the
-# whole budget goes to the summary text. Non-streaming keeps this well under the
-# SDK HTTP timeout. Bump if long meetings start hitting the limit (see truncated
-# flag in the result / WARNING log).
+# Output token ceiling for a summary. Summarization asks for the lowest thinking
+# effort so reasoning tokens do not eat into this budget. Non-streaming keeps
+# this well under the SDK HTTP timeout. Bump if long meetings start hitting the
+# limit (see truncated flag in the result / WARNING log).
 MAX_SUMMARY_TOKENS = 8192
 
 
@@ -45,6 +45,38 @@ def _build_summary_result(response, model_name, max_output_tokens, generation_ti
         "truncated": truncated,
         "generation_time": generation_time,
     }
+
+
+def _create_summary_message(client, anthropic, model_name, system_content, text):
+    """Call the Messages API for a summary, portably across model families.
+
+    Summarization does not need extended thinking, so we ask for the lowest
+    thinking effort to keep reasoning tokens from eating the summary budget.
+    We never send thinking={"type": "disabled"}: models where thinking is
+    always on (Opus 5.5, Fable) reject it with a 400. Older models (Haiku 4.5,
+    Sonnet 4.5) in turn reject output_config/effort, so if the request is
+    rejected for that reason we retry once without it. No model-version lists,
+    so newly released models keep working.
+    """
+    base_kwargs = dict(
+        model=model_name,
+        max_tokens=MAX_SUMMARY_TOKENS,
+        system=system_content,
+        messages=[{"role": "user", "content": text}],
+    )
+    try:
+        return client.messages.create(
+            output_config={"effort": "low"}, **base_kwargs
+        )
+    except anthropic.BadRequestError as exc:
+        message = str(getattr(exc, "message", exc) or exc).lower()
+        if "effort" in message or "output_config" in message:
+            logger.info(
+                "Model %s rejected output_config/effort; retrying without it",
+                model_name,
+            )
+            return client.messages.create(**base_kwargs)
+        raise
 
 
 def generate_summary_with_anthropic(prompt, text, model_name, api_key, language='cs'):
@@ -85,17 +117,8 @@ def generate_summary_with_anthropic(prompt, text, model_name, api_key, language=
 
     start_time = time.time()
 
-    response = client.messages.create(
-        model=model_name,
-        max_tokens=MAX_SUMMARY_TOKENS,
-        # Disable thinking: summarization does not need it, and on models where
-        # thinking is on by default (Sonnet 5, Opus 5) it would share the
-        # max_tokens budget and could truncate the summary.
-        thinking={"type": "disabled"},
-        system=system_content,
-        messages=[
-            {"role": "user", "content": text}
-        ]
+    response = _create_summary_message(
+        client, anthropic, model_name, system_content, text
     )
 
     generation_time = time.time() - start_time
