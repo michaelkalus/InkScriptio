@@ -2676,6 +2676,19 @@ msgstr ""
 msgid "Why do I need this? Read more in the manual"
 msgstr ""
 
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "%(inp)s in / %(out)s out"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid ""
+"This summary was likely cut off — it reached the %(limit)s-token output "
+"limit. Try a shorter summary template, or ask your administrator to raise "
+"the limit."
+msgstr ""
+
 #~ msgid "Nastaveno globálně administrátorem."
 #~ msgstr "Nastaveno globálně administrátorem."
 

@@ -664,6 +664,7 @@ function tagInput() {
                             {{ summary.created_at|date:"d.m.Y H:i" }}
                             {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
                             {% if summary.tokens_used %} &bull; {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}
+                            {% if summary.result.input_tokens %} &bull; {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}
                             {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
                         </p>
                     </div>
@@ -695,6 +696,15 @@ function tagInput() {
                                 class="text-sm text-red-600 hover:text-red-800" title="{% trans "Delete" %}">{% trans "Delete" %}</button>
                     </div>
                 </div>
+                <!-- Truncation warning -->
+                {% if summary.result.truncated %}
+                <div class="mb-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                    </svg>
+                    <span>{% blocktrans with limit=summary.result.max_output_tokens %}This summary was likely cut off — it reached the {{ limit }}-token output limit. Try a shorter summary template, or ask your administrator to raise the limit.{% endblocktrans %}</span>
+                </div>
+                {% endif %}
                 <!-- Summary text -->
                 <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
                     <div id="summary-{{ summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ summary.result.text }}</div>

@@ -2140,7 +2140,11 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.generation_time_seconds = summary_data["generation_time"]
             result.result = {
                 "status": "completed",
-                "text": summary_data["text"]
+                "text": summary_data["text"],
+                "input_tokens": summary_data.get("input_tokens"),
+                "output_tokens": summary_data.get("output_tokens"),
+                "max_output_tokens": summary_data.get("max_output_tokens"),
+                "truncated": summary_data.get("truncated", False),
             }
 
         else:

@@ -2739,6 +2739,22 @@ msgstr "Sdílení obrazovky skončilo. Nahrávání pokračuje jen s mikrofonem.
 msgid "Why do I need this? Read more in the manual"
 msgstr "Proč to potřebuji? Více v příručce"
 
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "%(inp)s in / %(out)s out"
+msgstr "%(inp)s vstup / %(out)s výstup"
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid ""
+"This summary was likely cut off — it reached the %(limit)s-token output "
+"limit. Try a shorter summary template, or ask your administrator to raise "
+"the limit."
+msgstr ""
+"Shrnutí bylo pravděpodobně zkráceno — dosáhlo limitu %(limit)s tokenů na "
+"výstupu. Zkuste kratší šablonu shrnutí nebo požádejte správce o navýšení "
+"limitu."
+
 #, python-format
 #~ msgid "%(count)s items"
 #~ msgstr "%(count)s položek"

@@ -125,9 +125,12 @@ class AnthropicUtilsTest(TestCase):
         mock_client = MagicMock()
         mock_anthropic_cls.return_value = mock_client
         mock_response = MagicMock()
-        mock_response.content = [MagicMock(text='Test summary.')]
+        # Realistic Anthropic response: content blocks carry a .type, and a
+        # normal completion stops with 'end_turn'.
+        mock_response.content = [MagicMock(type='text', text='Test summary.')]
         mock_response.usage.input_tokens = 100
         mock_response.usage.output_tokens = 20
+        mock_response.stop_reason = 'end_turn'
         mock_client.messages.create.return_value = mock_response
 
         result = generate_summary_with_anthropic(
@@ -139,7 +142,10 @@ class AnthropicUtilsTest(TestCase):
 
         self.assertEqual(result['text'], 'Test summary.')
         self.assertEqual(result['tokens'], 120)
+        self.assertEqual(result['input_tokens'], 100)
+        self.assertEqual(result['output_tokens'], 20)
         self.assertEqual(result['model'], 'claude-haiku-4-5-20251001')
+        self.assertFalse(result['truncated'])
         self.assertIn('generation_time', result)
 
 
