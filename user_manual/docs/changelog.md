@@ -4,6 +4,7 @@
 
 ### Přidáno
 
+- **Přepis s časy a řečníky přes API** — stavové endpointy `GET /api/device/recordings/{job_id}` a `/api/device/notes/{job_id}` přijímají volitelný parametr `format`: `segments` (pole segmentů s časy a řečníky), `txt` (shodné s TXT exportem z webu), `srt` a `vtt` (titulky). Bez parametru se odpověď nemění. Podrobnosti na stránce [API přístup](api.md#vystupni-format-format)
 - **Zachycení zvuku schůzky při živém nahrávání** — nový přepínač „Zachytit i zvuk schůzky / systému" na stránce [Živé nahrávání](record.md). Kromě mikrofonu lze nyní zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa; zvuk sdílené obrazovky/záložky se automaticky smíchá s mikrofonem (v nahrávce i v živém přepisu). Dostupnost a postup se liší podle operačního systému a prohlížeče — viz [Zachycení zvuku schůzky](record.md#zachyceni-zvuku-schuzky)
 
 ### Opraveno

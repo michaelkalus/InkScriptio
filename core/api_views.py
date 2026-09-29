@@ -40,6 +40,49 @@ def _method_not_allowed() -> JsonResponse:
     return JsonResponse({'error': 'method not allowed'}, status=405)
 
 
+SUPPORTED_FORMATS = ['text', 'segments', 'txt', 'srt', 'vtt']
+
+
+def _api_segments(transcription) -> list:
+    """Stored segments -> API schema. Missing end / speaker are null, never
+    inferred from neighbouring segments."""
+    result = []
+    for segment in transcription.segments or []:
+        end = segment.get('end')
+        result.append({
+            'start': float(segment.get('start') or 0),
+            'end': float(end) if end is not None else None,
+            'speaker': segment.get('speaker') or None,
+            'text': (segment.get('text') or '').strip(),
+        })
+    return result
+
+
+def _apply_output_format(payload: dict, transcription, fmt: str, request) -> None:
+    """Enrich a 'done' payload per ?format=. 'text' leaves it untouched."""
+    if fmt == 'segments':
+        segments = _api_segments(transcription)
+        duration = transcription.display_duration
+        payload.update({
+            'language': transcription.language,
+            'duration_s': float(duration) if duration is not None else None,
+            'diarization': any(s['speaker'] for s in segments),
+            'segments': segments,
+        })
+    elif fmt in ('txt', 'srt', 'vtt'):
+        from core.export_utils import (
+            generate_transcription_srt, generate_transcription_txt,
+            generate_transcription_vtt,
+        )
+        if fmt == 'txt':
+            # Same generator and request host as the UI TXT export -> byte-identical.
+            payload['transcript'] = generate_transcription_txt(transcription, request=request)
+        elif fmt == 'srt':
+            payload['transcript'] = generate_transcription_srt(transcription)
+        else:
+            payload['transcript'] = generate_transcription_vtt(transcription)
+
+
 def _job_status_payload(transcription) -> dict:
     """Device-facing status payload for a job. Single source of truth.
 
@@ -88,6 +131,11 @@ def ping(request):
 def recording_status(request, job_id):
     if request.method != 'GET':
         return _method_not_allowed()
+    fmt = request.GET.get('format') or 'text'
+    if fmt not in SUPPORTED_FORMATS:
+        return JsonResponse(
+            {'error': 'unsupported format', 'supported': SUPPORTED_FORMATS},
+            status=400)
     try:
         job_uuid = uuid_module.UUID(job_id)
     except (ValueError, AttributeError):
@@ -98,7 +146,10 @@ def recording_status(request, job_id):
     if transcription is None:
         return JsonResponse({'error': 'not found'}, status=404)
 
-    return JsonResponse(_job_status_payload(transcription))
+    payload = _job_status_payload(transcription)
+    if payload['status'] == 'done':
+        _apply_output_format(payload, transcription, fmt, request)
+    return JsonResponse(payload)
 
 
 _META_STRIP = re.compile(r'[\x00-\x1f\x7f/\\]')
