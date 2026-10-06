@@ -5,10 +5,13 @@
 ### Přidáno
 
 - **Přepis s časy a řečníky přes API** — stavové endpointy `GET /api/device/recordings/{job_id}` a `/api/device/notes/{job_id}` přijímají volitelný parametr `format`: `segments` (pole segmentů s časy a řečníky), `txt` (shodné s TXT exportem z webu), `srt` a `vtt` (titulky). Bez parametru se odpověď nemění. Podrobnosti na stránce [API přístup](api.md#vystupni-format-format)
+- **Přehlednější automatické mazání (retence)** — v Nastavení je vidět aktuálně platná doba uchování i maximum; detail přepisu a stránka Soubory ukazují datum plánovaného smazání (žlutě, zbývá-li méně než 7 dní); u smazané nahrávky je uvedeno, zda ji smazala retence, uživatel, nebo volba „smazat po přepisu“. Podrobnosti v [Nastavení](settings.md#automaticke-mazani-retence)
 - **Zachycení zvuku schůzky při živém nahrávání** — nový přepínač „Zachytit i zvuk schůzky / systému" na stránce [Živé nahrávání](record.md). Kromě mikrofonu lze nyní zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa; zvuk sdílené obrazovky/záložky se automaticky smíchá s mikrofonem (v nahrávce i v živém přepisu). Dostupnost a postup se liší podle operačního systému a prohlížeče — viz [Zachycení zvuku schůzky](record.md#zachyceni-zvuku-schuzky)
 
 ### Opraveno
 
+- Dobu uchování dat nelze nastavit delší, než povolil administrátor (dříve se vyšší hodnota uložila a potichu ořízla až při mazání)
+- Automatické mazání přepisů nyní funguje i u přepisů, jejichž nahrávka už byla smazána
 - Živé nahrávání i Beta živý přepis dříve zaznamenávaly pouze mikrofon uživatele — po zapnutí nového přepínače zachytí i zvuk schůzky (webové schůzky na macOS i Windows, systémový zvuk na Windows)
 
 ---

@@ -62,6 +62,8 @@ Klikněte na ikonu **koše** u souboru a potvrďte smazání. Pokud je k souboru
 !!! warning "Pozor"
     Smazání souboru je nevratné. Ujistěte se, že nepotřebujete originální nahrávku (např. pro opakované zpracování jiným modelem).
 
+Pokud je nastavené automatické mazání, je pod datem nahrání každého souboru uvedeno, kdy bude smazán (viz [Automatické mazání](settings.md#automaticke-mazani-retence)).
+
 ## Stažení souboru
 
 U každého souboru je k dispozici tlačítko **Stáhnout** pro uložení originálu do vašeho počítače.

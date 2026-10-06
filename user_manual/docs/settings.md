@@ -42,10 +42,17 @@ Podrobnosti o samotném API (endpointy, limity, bezpečnost) najdete na stránce
 
 ## Automatické mazání (Retence)
 
-Pro ochranu vašeho soukromí a úsporu místa na serveru můžete nastavit, po jaké době se mají data automaticky smazat:
+Pro ochranu soukromí a úsporu místa na serveru se data po určité době automaticky mažou. V sekci **Data Retention** nastavíte, po kolika dnech:
 
-- **Smazat audio soubor**: Po kolika dnech má být odstraněna původní nahrávka (přepis zůstane zachován).
-- **Smazat přepis**: Po kolika dnech má být smazán i samotný textový záznam.
+- **Keep files for (days)** — se smaže původní nahrávka (audio/video). Přepis zůstane zachován.
+- **Keep transcriptions for (days)** — se smaže samotný přepis.
 
-!!! warning "Pozor"
-    Tyto limity mohou být omezeny administrátorem systému pro celou organizaci.
+Pod každým polem vidíte, co pro vás **aktuálně platí** a jaké je **maximum** povolené administrátorem.
+
+- **Prázdné pole** znamená „použít výchozí hodnotu organizace“ — ta je uvedená šedě přímo v poli (např. *Výchozí: 60 dní*). Prázdné tedy **neznamená** „nikdy nemazat“.
+- Vlastní hodnotou můžete dobu uchování **jen zkrátit**. Hodnotu vyšší než maximum formulář odmítne.
+
+!!! info "Kdy se data skutečně smažou"
+    Mazání probíhá jednou denně v noci. Datum plánovaného smazání najdete v **detailu přepisu** (u souboru i přepisu) a u každého souboru na stránce [Soubory](files.md). Méně než 7 dní před smazáním je datum zvýrazněné žlutě a upozornění se objeví i v seznamu přepisů — pokud nahrávku potřebujete, stáhněte si ji včas.
+
+Když retence smaže nahrávku, detail přepisu to uvede (např. *Automaticky smazáno 6. 12. 2026 podle pravidla uchování dat.*). Stejně tak je rozlišeno ruční smazání a smazání po přepisu zvolené při nahrání.
