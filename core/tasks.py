@@ -1408,7 +1408,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             if transcription.delete_file_after_transcription and transcription.media_file:
                 media_file = transcription.media_file
                 # Snapshot metadata before deletion
-                transcription.snapshot_media_metadata()
+                transcription.snapshot_media_metadata(Transcription.MediaDeletedReason.AFTER_TRANSCRIPTION)
                 if media_file.file:
                     logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
                     media_file.file.delete(save=False)
@@ -1829,6 +1829,10 @@ def cleanup_orphaned_summaries(on_startup=False):
         logger.info("cleanup_orphaned_summaries: no orphaned summaries found")
 
 
+# Cap per-user item lists in the retention audit event (counts stay exact)
+RETENTION_AUDIT_MAX_ITEMS = 500
+
+
 @shared_task
 def cleanup_expired_files():
     """
@@ -1838,6 +1842,7 @@ def cleanup_expired_files():
     from django.utils import timezone
     from datetime import timedelta
     from django.db.models import Q
+    from accounts.models import AuditEvent
     from core.models import MediaFile, Transcription, UserProfile
 
     now = timezone.now()
@@ -1846,38 +1851,64 @@ def cleanup_expired_files():
 
     for profile in UserProfile.objects.select_related('user'):
         user = profile.user
+        audit_files = []
+        audit_transcriptions = []
 
         # Delete expired media files
         retention_files = profile.effective_retention_files_days
+        files_count = 0
         if retention_files is not None:
             cutoff = now - timedelta(days=retention_files)
             expired = MediaFile.objects.filter(
                 owner=user,
                 created_at__lt=cutoff
             )
-            count = expired.count()
-            if count > 0:
-                logger.info(f"[Inkscriptio] Deleting {count} expired files for user {user.username}")
+            files_count = expired.count()
+            if files_count > 0:
+                logger.info(f"[Inkscriptio] Deleting {files_count} expired files for user {user.username}")
+                audit_files = [
+                    {'id': str(pk), 'filename': name}
+                    for pk, name in expired.values_list('pk', 'original_filename')[:RETENTION_AUDIT_MAX_ITEMS]
+                ]
                 # Transcriptions survive (SET_NULL) - keep file metadata on them first
                 for t in Transcription.objects.filter(media_file__in=expired):
-                    t.snapshot_media_metadata()
+                    t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
                 expired.delete()
-                deleted_files += count
+                deleted_files += files_count
 
         # Delete expired transcriptions (keeps file, deletes transcription record)
         retention_trans = profile.effective_retention_transcriptions_days
+        trans_count = 0
         if retention_trans is not None:
             cutoff = now - timedelta(days=retention_trans)
             # Match by owner: transcriptions whose file was already deleted have media_file=NULL
             expired = Transcription.objects.filter(
                 Q(owner=user) | Q(owner__isnull=True, media_file__owner=user),
                 created_at__lt=cutoff
-            )
-            count = expired.count()
-            if count > 0:
-                logger.info(f"[Inkscriptio] Deleting {count} expired transcriptions for user {user.username}")
+            ).select_related('media_file')
+            trans_count = expired.count()
+            if trans_count > 0:
+                logger.info(f"[Inkscriptio] Deleting {trans_count} expired transcriptions for user {user.username}")
+                audit_transcriptions = [
+                    {'id': str(t.pk), 'filename': str(t.display_filename)}
+                    for t in expired[:RETENTION_AUDIT_MAX_ITEMS]
+                ]
                 expired.delete()
-                deleted_transcriptions += count
+                deleted_transcriptions += trans_count
+
+        if files_count or trans_count:
+            AuditEvent.log(
+                AuditEvent.EventType.RETENTION_CLEANUP,
+                user=user,
+                details={
+                    'retention_files_days': retention_files,
+                    'retention_transcriptions_days': retention_trans,
+                    'files_deleted': files_count,
+                    'transcriptions_deleted': trans_count,
+                    'files': audit_files,
+                    'transcriptions': audit_transcriptions,
+                },
+            )
 
     # Delete expired AI summaries (global setting, not per-user)
     deleted_summaries = 0

@@ -167,6 +167,11 @@ class Transcription(models.Model):
         CZECH = 'cs', _('Czech')
         ENGLISH = 'en', _('English')
 
+    class MediaDeletedReason(models.TextChoices):
+        MANUAL = 'manual', _('Deleted by user')
+        RETENTION = 'retention', _('Data retention')
+        AFTER_TRANSCRIPTION = 'after_transcription', _('Deleted after transcription')
+
     class Strategy(models.TextChoices):
         LOCAL = 'local_secure', _('Local Secure (100% Private)')
         CLOUD = 'cloud_fast', _('Cloud Fast (API Based)')
@@ -295,6 +300,17 @@ class Transcription(models.Model):
         blank=True,
         help_text='Original upload timestamp (preserved when media file is deleted)'
     )
+    media_deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the media file was deleted'
+    )
+    media_deleted_reason = models.CharField(
+        max_length=20,
+        blank=True,
+        choices=MediaDeletedReason.choices,
+        help_text='Why the media file was deleted (empty = unknown, deleted before this was tracked)'
+    )
 
     # Chunking state
     is_chunked = models.BooleanField(
@@ -418,7 +434,7 @@ class Transcription(models.Model):
         """
         if not self.is_ephemeral or self.media_file is None:
             return
-        self.snapshot_media_metadata()  # persists snapshot fields
+        self.snapshot_media_metadata(self.MediaDeletedReason.AFTER_TRANSCRIPTION)  # persists snapshot fields
         self.media_file.delete()        # SET_NULL + post_delete removes the blob
 
     def get_estimated_seconds(self):
@@ -536,20 +552,24 @@ class Transcription(models.Model):
 
         return updated_count
 
-    def snapshot_media_metadata(self):
-        """Save media file metadata before deletion."""
+    def snapshot_media_metadata(self, reason=''):
+        """Save media file metadata (and why/when it goes away) before deletion."""
         if self.media_file:
             self.original_filename_snapshot = self.media_file.original_filename
             self.original_mime_type_snapshot = self.media_file.mime_type
             self.original_file_size_snapshot = self.media_file.file_size
             self.original_duration_snapshot = self.media_file.duration_seconds
             self.original_uploaded_at_snapshot = self.media_file.created_at
+            self.media_deleted_at = timezone.now()
+            self.media_deleted_reason = reason
             self.save(update_fields=[
                 'original_filename_snapshot',
                 'original_mime_type_snapshot',
                 'original_file_size_snapshot',
                 'original_duration_snapshot',
-                'original_uploaded_at_snapshot'
+                'original_uploaded_at_snapshot',
+                'media_deleted_at',
+                'media_deleted_reason',
             ])
 
     def get_sibling_transcriptions(self):

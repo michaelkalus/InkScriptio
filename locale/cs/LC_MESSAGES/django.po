@@ -2779,3 +2779,52 @@ msgstr "Výchozí: nemazat"
 #, python-format
 msgid "Maximum allowed by administrator is %(days)s days."
 msgstr "Administrátor povolil maximálně %(days)s dní."
+
+msgid "Deleted by user"
+msgstr "Smazáno uživatelem"
+
+msgid "Data retention"
+msgstr "Doba uchování dat"
+
+msgid "Deleted after transcription"
+msgstr "Smazáno po přepisu"
+
+msgid "Retention Cleanup"
+msgstr "Úklid podle doby uchování"
+
+msgid "Media file will be deleted"
+msgstr "Mediální soubor bude smazán"
+
+msgid "Transcription will be deleted"
+msgstr "Přepis bude smazán"
+
+msgid "Automatic deletion under the data retention policy"
+msgstr "Automatické smazání podle pravidla uchování dat"
+
+#, python-format
+msgid "Automatically deleted on %(deleted)s under the data retention policy."
+msgstr "Automaticky smazáno %(deleted)s podle pravidla uchování dat."
+
+#, python-format
+msgid "Deleted on %(deleted)s after transcription, as requested at upload."
+msgstr "Smazáno %(deleted)s po přepisu, jak bylo zvoleno při nahrání."
+
+#, python-format
+msgid "Deleted by user on %(deleted)s."
+msgstr "Smazáno uživatelem %(deleted)s."
+
+#, python-format
+msgid "Deleted on %(deleted)s."
+msgstr "Smazáno %(deleted)s."
+
+#, python-format
+msgid "Will be deleted on %(date)s"
+msgstr "Bude smazáno %(date)s"
+
+#, python-format
+msgid "in %(days)s day"
+msgid_plural "in %(days)s days"
+msgstr[0] "za %(days)s den"
+msgstr[1] "za %(days)s dny"
+msgstr[2] "za %(days)s dne"
+msgstr[3] "za %(days)s dní"

@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Data retention visibility: transcription detail shows when the media file and the transcription will be auto-deleted (amber within 7 days), the files list shows each file's deletion date, the transcription list flags transcriptions expiring within 7 days
+- Deleted media files now record why and when (`Transcription.media_deleted_reason`: manual / retention / after_transcription, `media_deleted_at`); the transcription detail says e.g. "Automatically deleted on … under the data retention policy". Older deletions keep the generic message
+- `AuditEvent.RETENTION_CLEANUP`: one event per user per cleanup run with retention days, counts and ids/filenames of deleted files and transcriptions (lists capped at 500, counts exact)
 - Device API: optional `?format=` on `GET /api/device/recordings/{job_id}` and `/notes/{job_id}` — `segments` (timestamped segments with speakers, `language`, `duration_s`, `diarization`), `txt` (byte-identical to the web UI TXT export), `srt`, `vtt` (speaker as `<v SPEAKER_00>`). Default / `text` response unchanged; unknown value returns `400 {"error": "unsupported format", "supported": [...]}`; records without segments return `segments: []` + `diarization: false`
 - Device API: optional `notify_on_completion` and `delete_after_transcription` boolean flags in upload meta — control per-recording email notification and post-transcription audio deletion from the device; accepts real JSON booleans or strings (`"true"`/`"1"`); when omitted, falls back to the user's profile defaults. Ignored for ephemeral notes (purged wholesale)
 - Device API: optional `tags` field in upload meta (list or comma-separated string, max 10) + automatic tag derived from the API key name — recordings are filterable per device in the existing tag UI

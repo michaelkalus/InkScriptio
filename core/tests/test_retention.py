@@ -134,3 +134,108 @@ class RetentionSettingsPageTest(RetentionTestBase):
         self.assertIn('retention_files_days', response.context['form'].errors)
         self.profile.refresh_from_db()
         self.assertIsNone(self.profile.retention_files_days)
+
+
+class MediaDeletedReasonTest(RetentionTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.login(username='retuser', password='password')
+        self.media = MediaFile.objects.create(
+            owner=self.user, file='d.mp3', original_filename='d.mp3',
+            mime_type='audio/mpeg', file_size=1024, duration_seconds=60,
+        )
+        self.t = Transcription.objects.create(
+            media_file=self.media, owner=self.user, status=Transcription.Status.COMPLETED,
+        )
+
+    def test_retention_cleanup_records_reason(self):
+        MediaFile.objects.filter(pk=self.media.pk).update(created_at=timezone.now() - timedelta(days=61))
+        cleanup_expired_files()
+        self.t.refresh_from_db()
+        self.assertEqual(self.t.media_deleted_reason, Transcription.MediaDeletedReason.RETENTION)
+        self.assertIsNotNone(self.t.media_deleted_at)
+
+    def test_manual_file_delete_records_reason(self):
+        self.client.post(reverse('core:file_delete', args=[self.media.pk]))
+        self.t.refresh_from_db()
+        self.assertEqual(self.t.media_deleted_reason, Transcription.MediaDeletedReason.MANUAL)
+
+    def test_detail_shows_retention_reason(self):
+        self.t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
+        self.media.delete()
+        response = self.client.get(reverse('core:transcription_detail', args=[self.t.pk]))
+        self.assertContains(response, 'under the data retention policy')
+
+    def test_detail_without_reason_keeps_generic_message(self):
+        self.media.delete()
+        response = self.client.get(reverse('core:transcription_detail', args=[self.t.pk]))
+        self.assertContains(response, 'Media file was deleted')
+        self.assertNotContains(response, 'under the data retention policy.')
+
+
+class RetentionExpiryHintTest(RetentionTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.login(username='retuser', password='password')
+        self.media = MediaFile.objects.create(
+            owner=self.user, file='e.mp3', original_filename='e.mp3',
+            mime_type='audio/mpeg', file_size=1024, duration_seconds=60,
+        )
+        self.t = Transcription.objects.create(
+            media_file=self.media, owner=self.user, status=Transcription.Status.COMPLETED,
+        )
+
+    def _expected(self, obj, days):
+        return timezone.localtime(obj.created_at + timedelta(days=days)).strftime('%d.%m.%Y')
+
+    def test_detail_shows_file_and_transcription_expiry(self):
+        response = self.client.get(reverse('core:transcription_detail', args=[self.t.pk]))
+        self.assertContains(response, 'Media file will be deleted')
+        self.assertContains(response, 'Transcription will be deleted')
+        self.assertContains(response, self._expected(self.media, 60))
+        self.assertContains(response, self._expected(self.t, 730))
+
+    def test_files_list_shows_expiry(self):
+        response = self.client.get(reverse('core:files_list'))
+        self.assertContains(response, 'Will be deleted on %s' % self._expected(self.media, 60))
+
+    def test_no_expiry_without_retention(self):
+        self.site.default_retention_files_days = None
+        self.site.max_retention_files_days = None
+        self.site.default_retention_transcriptions_days = None
+        self.site.max_retention_transcriptions_days = None
+        self.site.save()
+        response = self.client.get(reverse('core:transcription_detail', args=[self.t.pk]))
+        self.assertNotContains(response, 'will be deleted')
+
+    def test_transcription_list_hint_only_when_soon(self):
+        response = self.client.get(reverse('core:transcription_list'))
+        self.assertNotContains(response, 'Will be deleted on')
+        Transcription.objects.filter(pk=self.t.pk).update(created_at=timezone.now() - timedelta(days=725))
+        response = self.client.get(reverse('core:transcription_list'))
+        self.assertContains(response, 'Will be deleted on')
+
+
+class RetentionAuditTest(RetentionTestBase):
+    def test_cleanup_logs_audit_event(self):
+        from accounts.models import AuditEvent
+        mf = MediaFile.objects.create(
+            owner=self.user, file='a.mp3', original_filename='a.mp3',
+            mime_type='audio/mpeg', file_size=1024, duration_seconds=60,
+        )
+        MediaFile.objects.filter(pk=mf.pk).update(created_at=timezone.now() - timedelta(days=61))
+        old = Transcription.objects.create(owner=self.user, original_filename_snapshot='old.mp3')
+        Transcription.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=731))
+        cleanup_expired_files()
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.RETENTION_CLEANUP)
+        self.assertEqual(event.user, self.user)
+        self.assertEqual(event.details['files_deleted'], 1)
+        self.assertEqual(event.details['transcriptions_deleted'], 1)
+        self.assertEqual(event.details['files'][0]['filename'], 'a.mp3')
+        self.assertEqual(event.details['transcriptions'][0]['id'], str(old.pk))
+        self.assertEqual(event.details['retention_files_days'], 60)
+
+    def test_no_audit_event_when_nothing_deleted(self):
+        from accounts.models import AuditEvent
+        cleanup_expired_files()
+        self.assertFalse(AuditEvent.objects.filter(event_type=AuditEvent.EventType.RETENTION_CLEANUP).exists())

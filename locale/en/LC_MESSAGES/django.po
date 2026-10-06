@@ -2715,3 +2715,50 @@ msgstr ""
 #, python-format
 msgid "Maximum allowed by administrator is %(days)s days."
 msgstr ""
+
+msgid "Deleted by user"
+msgstr ""
+
+msgid "Data retention"
+msgstr ""
+
+msgid "Deleted after transcription"
+msgstr ""
+
+msgid "Retention Cleanup"
+msgstr ""
+
+msgid "Media file will be deleted"
+msgstr ""
+
+msgid "Transcription will be deleted"
+msgstr ""
+
+msgid "Automatic deletion under the data retention policy"
+msgstr ""
+
+#, python-format
+msgid "Automatically deleted on %(deleted)s under the data retention policy."
+msgstr ""
+
+#, python-format
+msgid "Deleted on %(deleted)s after transcription, as requested at upload."
+msgstr ""
+
+#, python-format
+msgid "Deleted by user on %(deleted)s."
+msgstr ""
+
+#, python-format
+msgid "Deleted on %(deleted)s."
+msgstr ""
+
+#, python-format
+msgid "Will be deleted on %(date)s"
+msgstr ""
+
+#, python-format
+msgid "in %(days)s day"
+msgid_plural "in %(days)s days"
+msgstr[0] ""
+msgstr[1] ""

@@ -546,7 +546,7 @@ def transcription_delete(request, pk):
         if transcription.media_file:
             # Snapshot metadata for sibling transcriptions before deleting the file
             for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
-                t.snapshot_media_metadata()
+                t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
             if transcription.media_file.file:
                 transcription.media_file.file.delete(save=False)
             transcription.media_file.delete()
@@ -584,7 +584,7 @@ def delete_media_file(request, pk):
 
     # Snapshot metadata to ALL transcriptions from this file
     for t in media_file.transcriptions.all():
-        t.snapshot_media_metadata()
+        t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
 
     # Delete physical file from disk
     if media_file.file:
@@ -1418,7 +1418,7 @@ def file_delete(request, pk):
 
     # Snapshot metadata for all transcriptions before delete
     for t in media_file.transcriptions.all():
-        t.snapshot_media_metadata()
+        t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
 
     # Delete physical file
     if media_file.file:
