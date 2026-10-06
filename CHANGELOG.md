@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Admin: `default_retention_summaries_days` relabelled to "Summary retention days" with clearer help text (it is a global rule, not a per-user default)
 - GDPR: summary text (`AIToolResult.result`) and live transcript (`LiveSession.streaming_segments`) were stored in full in django-auditlog and outlived retention — now excluded from auditing; migration `0054` strips them from existing log entries (irreversible)
 - GDPR: `LiveSession` rows (holding live transcript text) were never deleted — now CASCADE with their transcription; orphaned sessions purged after 2 days
 - Data retention: users could save a retention above the admin maximum (it was only silently capped at cleanup time). The settings form now rejects values above the cap (lower of org-wide and per-user max), sets `max` on the input, shows the inherited default as placeholder and the currently applied value + max under each field; the misleading "No limit set" no longer appears when only a default is configured

@@ -734,9 +734,11 @@ class SiteSettings(models.Model):
         help_text='Maximum transcription retention allowed (null = no limit)'
     )
     default_retention_summaries_days = models.PositiveIntegerField(
+        'Summary retention days',
         null=True,
         blank=True,
-        help_text='Delete AI summaries older than N days (null = never delete). Global setting for security cleanup.'
+        help_text='Delete AI summaries older than N days, for all users (null = no separate limit). '
+                  'A summary is always deleted together with its transcription as well.'
     )
     audit_retention_days = models.PositiveIntegerField(
         null=True,
