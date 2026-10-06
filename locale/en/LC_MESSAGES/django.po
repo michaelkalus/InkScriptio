@@ -2694,3 +2694,24 @@ msgstr ""
 
 #~ msgid "Vynuceno administrátorem."
 #~ msgstr "Vynuceno administrátorem."
+
+msgid "Automatically delete old files and transcriptions. Leave empty to use the site default. You can only shorten the retention, not exceed the administrator's maximum."
+msgstr ""
+
+#, python-format
+msgid "Currently applied: %(days)s days"
+msgstr ""
+
+msgid "Currently applied: never delete"
+msgstr ""
+
+#, python-format
+msgid "Default: %(days)s days"
+msgstr ""
+
+msgid "Default: never delete"
+msgstr ""
+
+#, python-format
+msgid "Maximum allowed by administrator is %(days)s days."
+msgstr ""

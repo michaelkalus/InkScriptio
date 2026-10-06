@@ -161,3 +161,32 @@ class UserSettingsForm(forms.ModelForm):
                 self.fields['secure_mode_summarization_user'].help_text = _('Secure mode for summarization is enabled globally by administrator')
             else:
                 self.fields['secure_mode_summarization_user'].help_text = _('Secure mode for summarization is enforced by administrator')
+
+        # Retention: show the inherited default and cap the input at the admin limit
+        if instance:
+            for field_name, default, cap in (
+                ('retention_files_days', instance.default_retention_files_days, instance.retention_files_cap),
+                ('retention_transcriptions_days', instance.default_retention_transcriptions_days,
+                 instance.retention_transcriptions_cap),
+            ):
+                attrs = self.fields[field_name].widget.attrs
+                if default is not None:
+                    attrs['placeholder'] = _('Default: %(days)s days') % {'days': default}
+                else:
+                    attrs['placeholder'] = _('Default: never delete')
+                if cap is not None:
+                    attrs['max'] = cap
+
+    def _clean_retention(self, field_name, cap):
+        value = self.cleaned_data.get(field_name)
+        if value is not None and cap is not None and value > cap:
+            raise forms.ValidationError(
+                _('Maximum allowed by administrator is %(days)s days.') % {'days': cap}
+            )
+        return value
+
+    def clean_retention_files_days(self):
+        return self._clean_retention('retention_files_days', self.instance.retention_files_cap)
+
+    def clean_retention_transcriptions_days(self):
+        return self._clean_retention('retention_transcriptions_days', self.instance.retention_transcriptions_cap)

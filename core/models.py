@@ -1116,46 +1116,55 @@ class UserProfile(models.Model):
             return self.default_strategy
         return SiteSettings.get().default_strategy
 
+    @staticmethod
+    def _lowest_limit(*limits):
+        """Lowest of the non-null limits, or None when no limit is set."""
+        limits = [v for v in limits if v is not None]
+        return min(limits) if limits else None
+
+    @property
+    def retention_files_cap(self):
+        """Max file retention this user may set (per-user and org-wide max)."""
+        return self._lowest_limit(self.max_retention_files_days, SiteSettings.get().max_retention_files_days)
+
+    @property
+    def retention_transcriptions_cap(self):
+        """Max transcription retention this user may set (per-user and org-wide max)."""
+        return self._lowest_limit(
+            self.max_retention_transcriptions_days, SiteSettings.get().max_retention_transcriptions_days
+        )
+
+    @property
+    def default_retention_files_days(self):
+        """Site default file retention, capped for this user (used when the user leaves it empty)."""
+        return self._capped(SiteSettings.get().default_retention_files_days, self.retention_files_cap)
+
+    @property
+    def default_retention_transcriptions_days(self):
+        """Site default transcription retention, capped for this user."""
+        return self._capped(
+            SiteSettings.get().default_retention_transcriptions_days, self.retention_transcriptions_cap
+        )
+
+    @staticmethod
+    def _capped(value, cap):
+        if cap is not None and (value is None or value > cap):
+            return cap
+        return value
+
     @property
     def effective_retention_files_days(self):
-        """User preference, capped by admin/org limits."""
-        site = SiteSettings.get()
-
-        # Start with user preference or site default
-        value = self.retention_files_days
-        if value is None:
-            value = site.default_retention_files_days
-
-        # Apply per-user max (if set)
-        if self.max_retention_files_days is not None:
-            if value is None or value > self.max_retention_files_days:
-                value = self.max_retention_files_days
-
-        # Apply org-wide max (if set)
-        if site.max_retention_files_days is not None:
-            if value is None or value > site.max_retention_files_days:
-                value = site.max_retention_files_days
-
-        return value  # None = never delete
+        """User preference (or site default), capped by admin/org limits. None = never delete."""
+        if self.retention_files_days is None:
+            return self.default_retention_files_days
+        return self._capped(self.retention_files_days, self.retention_files_cap)
 
     @property
     def effective_retention_transcriptions_days(self):
-        """User preference, capped by admin/org limits."""
-        site = SiteSettings.get()
-
-        value = self.retention_transcriptions_days
-        if value is None:
-            value = site.default_retention_transcriptions_days
-
-        if self.max_retention_transcriptions_days is not None:
-            if value is None or value > self.max_retention_transcriptions_days:
-                value = self.max_retention_transcriptions_days
-
-        if site.max_retention_transcriptions_days is not None:
-            if value is None or value > site.max_retention_transcriptions_days:
-                value = site.max_retention_transcriptions_days
-
-        return value
+        """User preference (or site default), capped by admin/org limits. None = never delete."""
+        if self.retention_transcriptions_days is None:
+            return self.default_retention_transcriptions_days
+        return self._capped(self.retention_transcriptions_days, self.retention_transcriptions_cap)
 
 
 class TranscriptionLog(models.Model):

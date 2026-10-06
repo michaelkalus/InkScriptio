@@ -14,6 +14,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Data retention: users could save a retention above the admin maximum (it was only silently capped at cleanup time). The settings form now rejects values above the cap (lower of org-wide and per-user max), sets `max` on the input, shows the inherited default as placeholder and the currently applied value + max under each field; the misleading "No limit set" no longer appears when only a default is configured
+- Retention cleanup never deleted transcriptions whose media file was already removed (filtered by `media_file__owner`, NULL after file retention) — now matched by `owner`; media metadata is snapshotted onto transcriptions before expired files are deleted
 - Device API: idempotent re-upload of an already-finished job (`POST /api/device/recordings` or `/notes` with the same `device_id`+`recording_id`) returned `status:"done"` **without** the `transcript` field, so a device that re-uploaded a short clip after it had finished stored an empty file and stopped polling. Status responses now share one payload builder, enforcing the invariant: `status=="done"` always carries the final `transcript` in the same response (empty only for a genuinely silent recording)
 - Migration 0037: `core_tag` table was never created on fresh databases (SeparateDatabaseAndState with empty database_operations) — unwrapped to real operations; existing databases unaffected
 - MkDocs user manual search was broken by the site-wide CSP (Material's nonce-less inline scripts) — manual view now allows inline scripts via `@csp_replace`

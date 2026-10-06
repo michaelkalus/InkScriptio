@@ -2758,3 +2758,24 @@ msgstr ""
 #, python-format
 #~ msgid "%(count)s items"
 #~ msgstr "%(count)s položek"
+
+msgid "Automatically delete old files and transcriptions. Leave empty to use the site default. You can only shorten the retention, not exceed the administrator's maximum."
+msgstr "Automaticky mazat staré soubory a přepisy. Nechte prázdné pro výchozí hodnotu. Dobu uchování můžete jen zkrátit, maximum nastavené administrátorem překročit nelze."
+
+#, python-format
+msgid "Currently applied: %(days)s days"
+msgstr "Aktuálně platí: %(days)s dní"
+
+msgid "Currently applied: never delete"
+msgstr "Aktuálně platí: nemazat"
+
+#, python-format
+msgid "Default: %(days)s days"
+msgstr "Výchozí: %(days)s dní"
+
+msgid "Default: never delete"
+msgstr "Výchozí: nemazat"
+
+#, python-format
+msgid "Maximum allowed by administrator is %(days)s days."
+msgstr "Administrátor povolil maximálně %(days)s dní."

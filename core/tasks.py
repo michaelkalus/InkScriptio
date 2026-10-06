@@ -1837,6 +1837,7 @@ def cleanup_expired_files():
     """
     from django.utils import timezone
     from datetime import timedelta
+    from django.db.models import Q
     from core.models import MediaFile, Transcription, UserProfile
 
     now = timezone.now()
@@ -1857,15 +1858,19 @@ def cleanup_expired_files():
             count = expired.count()
             if count > 0:
                 logger.info(f"[Inkscriptio] Deleting {count} expired files for user {user.username}")
-                expired.delete()  # Cascades to Transcription
+                # Transcriptions survive (SET_NULL) - keep file metadata on them first
+                for t in Transcription.objects.filter(media_file__in=expired):
+                    t.snapshot_media_metadata()
+                expired.delete()
                 deleted_files += count
 
         # Delete expired transcriptions (keeps file, deletes transcription record)
         retention_trans = profile.effective_retention_transcriptions_days
         if retention_trans is not None:
             cutoff = now - timedelta(days=retention_trans)
+            # Match by owner: transcriptions whose file was already deleted have media_file=NULL
             expired = Transcription.objects.filter(
-                media_file__owner=user,
+                Q(owner=user) | Q(owner__isnull=True, media_file__owner=user),
                 created_at__lt=cutoff
             )
             count = expired.count()
