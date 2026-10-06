@@ -2828,3 +2828,10 @@ msgstr[0] "za %(days)s den"
 msgstr[1] "za %(days)s dny"
 msgstr[2] "za %(days)s dne"
 msgstr[3] "za %(days)s dní"
+
+#, python-format
+msgid "Summary will be deleted on %(date)s"
+msgstr "Shrnutí bude smazáno %(date)s"
+
+msgid "Audit Log Cleanup"
+msgstr "Úklid auditních logů"

@@ -706,6 +706,13 @@ function tagInput() {
                             {% if summary.result.input_tokens %} &bull; {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}
                             {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
                         </p>
+                        {% summary_retention_expiry summary transcription as sum_exp %}
+                        {% if sum_exp %}
+                        <p class="text-xs {% if sum_exp.soon %}text-amber-700 font-medium{% else %}text-stone-400{% endif %}"
+                           title="{% trans 'Automatic deletion under the data retention policy' %}">
+                            {% blocktrans with date=sum_exp.date|date:"d.m.Y" %}Summary will be deleted on {{ date }}{% endblocktrans %}
+                        </p>
+                        {% endif %}
                     </div>
                     <div class="flex gap-2">
                         <button data-copy-summary="{{ summary.id }}"

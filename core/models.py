@@ -738,6 +738,13 @@ class SiteSettings(models.Model):
         blank=True,
         help_text='Delete AI summaries older than N days (null = never delete). Global setting for security cleanup.'
     )
+    audit_retention_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        default=730,
+        help_text='Delete audit logs (auditlog entries, audit events) older than N days and strip '
+                  'filenames from usage statistics older than N days (null = keep forever).'
+    )
 
     # Chunking configuration
     chunk_duration_minutes = models.PositiveIntegerField(
@@ -1264,9 +1271,9 @@ class LiveSession(models.Model):
     model_name = models.CharField(max_length=50)
     language = models.CharField(max_length=10, choices=Transcription.Language.choices, default='cs')
     transcription = models.OneToOneField(
-        Transcription, null=True, blank=True, on_delete=models.SET_NULL,
+        Transcription, null=True, blank=True, on_delete=models.CASCADE,
         related_name='live_session'
-    )
+    )  # CASCADE: streaming_segments hold transcript text, must not outlive retention
     streaming_segments = models.JSONField(default=list, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     stopped_at = models.DateTimeField(null=True, blank=True)
@@ -1313,8 +1320,11 @@ auditlog.register(
     ]
 )
 
-# AIToolResult: track all changes
-auditlog.register(AIToolResult)
+# AIToolResult: track metadata changes, not the summary content
+auditlog.register(
+    AIToolResult,
+    exclude_fields=['result'],  # Summary content - not audited (privacy, would outlive retention)
+)
 
 # SummaryTemplate: track all changes
 auditlog.register(SummaryTemplate)
@@ -1330,8 +1340,11 @@ auditlog.register(
     ]
 )
 
-# LiveSession: track all changes
-auditlog.register(LiveSession)
+# LiveSession: track metadata changes, not the live transcript
+auditlog.register(
+    LiveSession,
+    exclude_fields=['streaming_segments'],  # Live transcript content - not audited
+)
 
 # Tag: track all changes
 auditlog.register(Tag)

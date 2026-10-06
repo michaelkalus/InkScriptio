@@ -2762,3 +2762,10 @@ msgid "in %(days)s day"
 msgid_plural "in %(days)s days"
 msgstr[0] ""
 msgstr[1] ""
+
+#, python-format
+msgid "Summary will be deleted on %(date)s"
+msgstr ""
+
+msgid "Audit Log Cleanup"
+msgstr ""

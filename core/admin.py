@@ -247,8 +247,11 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
                 'default_retention_summaries_days',
+                'audit_retention_days',
             ),
-            'description': 'Maximum retention allowed. Overrides user preferences if exceeded.'
+            'description': 'Maximum retention allowed. Overrides user preferences if exceeded. '
+                           'audit_retention_days limits how long audit logs are kept '
+                           '(GDPR minimisation vs. NIS2 traceability; recommended 365-730).'
         }),
         ('Chunking Configuration', {
             'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds', 'note_retention_hours'),

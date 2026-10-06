@@ -47,6 +47,7 @@ class AuditEvent(models.Model):
         API_UPLOAD = 'api_upload', _('API Upload')
         API_AUTH_FAILED = 'api_auth_failed', _('API Auth Failed')
         RETENTION_CLEANUP = 'retention_cleanup', _('Retention Cleanup')
+        AUDIT_LOG_CLEANUP = 'audit_log_cleanup', _('Audit Log Cleanup')
 
     user = models.ForeignKey(
         User,

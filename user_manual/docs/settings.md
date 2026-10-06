@@ -55,4 +55,6 @@ Pod každým polem vidíte, co pro vás **aktuálně platí** a jaké je **maxim
 !!! info "Kdy se data skutečně smažou"
     Mazání probíhá jednou denně v noci. Datum plánovaného smazání najdete v **detailu přepisu** (u souboru i přepisu) a u každého souboru na stránce [Soubory](files.md). Méně než 7 dní před smazáním je datum zvýrazněné žlutě a upozornění se objeví i v seznamu přepisů — pokud nahrávku potřebujete, stáhněte si ji včas.
 
+**AI shrnutí** se smažou spolu s přepisem (nebo dříve, pokud administrátor nastavil kratší dobu pro shrnutí); datum je uvedeno u každého shrnutí. Přehled všech dob uchování najdete na stránce [Bezpečnost a soukromí dat](privacy.md#jak-dlouho-inkscriptio-data-uchovava).
+
 Když retence smaže nahrávku, detail přepisu to uvede (např. *Automaticky smazáno 6. 12. 2026 podle pravidla uchování dat.*). Stejně tak je rozlišeno ruční smazání a smazání po přepisu zvolené při nahrání.

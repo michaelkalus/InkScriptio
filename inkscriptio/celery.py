@@ -22,6 +22,10 @@ app.conf.beat_schedule = {
         'task': 'core.tasks.cleanup_orphaned_transcriptions',
         'schedule': 600,  # Every 10 minutes
     },
+    'cleanup-audit-logs': {
+        'task': 'core.tasks.cleanup_audit_logs',
+        'schedule': crontab(hour=3, minute=30),  # Daily, after file cleanup
+    },
     'cleanup-expired-notes': {
         'task': 'core.tasks.cleanup_expired_notes',
         'schedule': crontab(minute=0),  # hourly

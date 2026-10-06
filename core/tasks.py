@@ -1832,6 +1832,9 @@ def cleanup_orphaned_summaries(on_startup=False):
 # Cap per-user item lists in the retention audit event (counts stay exact)
 RETENTION_AUDIT_MAX_ITEMS = 500
 
+# Live sessions without a transcription (abandoned/failed) are purged after this many days
+LIVE_SESSION_ORPHAN_DAYS = 2
+
 
 @shared_task
 def cleanup_expired_files():
@@ -1926,6 +1929,21 @@ def cleanup_expired_files():
     except Exception as e:
         logger.warning(f"[Inkscriptio] Failed to clean up expired summaries: {e}")
 
+    # Delete orphaned live sessions: their streaming_segments hold transcript text.
+    # Sessions linked to a transcription go away with it (CASCADE); unlinked ones
+    # (abandoned / failed uploads) are kept only briefly.
+    deleted_live_sessions = 0
+    try:
+        from core.models import LiveSession
+        orphan_cutoff = now - timedelta(days=LIVE_SESSION_ORPHAN_DAYS)
+        deleted_live_sessions = LiveSession.objects.filter(
+            transcription__isnull=True, started_at__lt=orphan_cutoff
+        ).delete()[0]
+        if deleted_live_sessions:
+            logger.info(f"[Inkscriptio] Deleted {deleted_live_sessions} orphaned live sessions")
+    except Exception as e:
+        logger.warning(f"[Inkscriptio] Failed to clean up orphaned live sessions: {e}")
+
     # Delete expired temporary audio extractions (older than 1 hour)
     deleted_extractions = 0
     try:
@@ -1942,8 +1960,53 @@ def cleanup_expired_files():
     except Exception as e:
         logger.warning(f"[Inkscriptio] Failed to clean up temp extractions: {e}")
 
-    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions"
+    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions deleted")
+    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions"
+
+
+@shared_task
+def cleanup_audit_logs():
+    """
+    Enforce SiteSettings.audit_retention_days on audit trails (GDPR minimisation,
+    NIS2 keeps logs for a defined period): delete auditlog LogEntry and AuditEvent
+    rows older than the cutoff and strip filenames from usage statistics
+    (TranscriptionLog / SummaryLog keep their numbers for reports).
+    The cleanup itself is recorded as an AUDIT_LOG_CLEANUP event.
+    Run daily via Celery Beat.
+    """
+    from django.utils import timezone
+    from datetime import timedelta
+    from auditlog.models import LogEntry
+    from accounts.models import AuditEvent
+    from core.models import SiteSettings, SummaryLog, TranscriptionLog
+
+    days = SiteSettings.get().audit_retention_days
+    if days is None:
+        return "Audit retention disabled"
+
+    cutoff = timezone.now() - timedelta(days=days)
+    deleted_log_entries = LogEntry.objects.filter(timestamp__lt=cutoff).delete()[0]
+    deleted_events = AuditEvent.objects.filter(timestamp__lt=cutoff).delete()[0]
+    anonymized_transcription_logs = (TranscriptionLog.objects
+                                     .filter(created_at__lt=cutoff)
+                                     .exclude(original_filename='')
+                                     .update(original_filename=''))
+    anonymized_summary_logs = (SummaryLog.objects
+                               .filter(created_at__lt=cutoff)
+                               .exclude(transcription_filename='')
+                               .update(transcription_filename=''))
+
+    counts = {
+        'audit_retention_days': days,
+        'log_entries_deleted': deleted_log_entries,
+        'audit_events_deleted': deleted_events,
+        'transcription_logs_anonymized': anonymized_transcription_logs,
+        'summary_logs_anonymized': anonymized_summary_logs,
+    }
+    if any(v for k, v in counts.items() if k != 'audit_retention_days'):
+        AuditEvent.log(AuditEvent.EventType.AUDIT_LOG_CLEANUP, details=counts)
+    logger.info(f"[Inkscriptio] Audit log cleanup: {counts}")
+    return counts
 
 
 @shared_task

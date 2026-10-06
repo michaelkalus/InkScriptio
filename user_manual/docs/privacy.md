@@ -111,6 +111,23 @@ Pokud administrátor nakonfiguroval lokální AI model přes Ollama (např. Qwen
 
 ---
 
+## Jak dlouho Inkscriptio data uchovává
+
+| Data | Kdy se smažou |
+|---|---|
+| **Nahrávka** (audio/video) | Podle doby uchování souborů — viz [Automatické mazání](settings.md#automaticke-mazani-retence) |
+| **Přepis** | Podle doby uchování přepisů; se smazáním přepisu zmizí i jeho shrnutí a záznam živého nahrávání |
+| **AI shrnutí** | Spolu s přepisem, případně dříve, pokud administrátor nastavil kratší dobu pro shrnutí. Datum smazání je uvedeno u každého shrnutí |
+| **Auditní záznamy** (kdo, kdy, jaká akce) | Po době nastavené administrátorem (výchozí 730 dní) — slouží k dohledání bezpečnostních incidentů |
+| **Statistiky využití** | Počty a délky zůstávají pro přehledy; **názvy souborů se po uplynutí stejné doby odstraní** |
+
+Obsah přepisů a shrnutí se do auditních záznamů **neukládá** — audit obsahuje jen metadata (kdo, kdy, co).
+
+!!! info "Zálohy"
+    Server může být zálohován. Smazaná data mohou v zálohách přetrvat po dobu jejich uchování podle pravidel vaší organizace.
+
+---
+
 ## Doporučení pro citlivá data
 
 | Scénář | Doporučená konfigurace |
