@@ -1034,43 +1034,64 @@ def transcribe_parakeet(audio_path: str, language: str):
         os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
         os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
 
-    # Resolve model path (local cache or HF)
-    model_path = "nvidia/parakeet-tdt-0.6b-v3"
-    if PARAKEET_MODELS_DIR:
-        os.makedirs(PARAKEET_MODELS_DIR, exist_ok=True)
-        local_model_path = os.path.join(PARAKEET_MODELS_DIR, "parakeet-tdt-0.6b-v3")
-        if os.path.isdir(local_model_path):
-            model_path = local_model_path
+    # NeMo (lhotse) loads audio through torchaudio's FFmpeg extension, which is not
+    # available in our image (m4a/mp3/webm fail with AudioLoadingError). Convert
+    # everything to 16 kHz mono WAV first; soundfile reads that natively.
+    temp_wav = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+    temp_wav.close()
+    wav_path = temp_wav.name
+    if not extract_audio_from_video(audio_path, wav_path):
+        if os.path.exists(wav_path):
+            os.unlink(wav_path)
+        raise Exception("Parakeet: failed to convert audio to WAV (ffmpeg)")
 
-    logger.info(f"Parakeet: Loading model from {model_path}...")
-    asr_model = nemo_asr.models.ASRModel.from_pretrained(model_path)
-    if device == "cuda":
-        asr_model = asr_model.cuda()
-
-    # Determine audio duration
     try:
-        info = sf.info(audio_path)
-        audio_duration = info.duration
-    except Exception:
-        audio_duration = None
+        # Resolve model: local .nemo checkpoint (restore_from) or HF hub (from_pretrained).
+        # from_pretrained() only accepts HF repo ids, never a local directory.
+        hf_model_id = "nvidia/parakeet-tdt-0.6b-v3"
+        local_nemo_file = None
+        if PARAKEET_MODELS_DIR:
+            os.makedirs(PARAKEET_MODELS_DIR, exist_ok=True)
+            candidate = os.path.join(PARAKEET_MODELS_DIR, "parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v3.nemo")
+            if os.path.isfile(candidate):
+                local_nemo_file = candidate
 
-    # Switch to local attention for long audio (>24 min)
-    LONG_AUDIO_THRESHOLD = 24 * 60  # seconds
-    if audio_duration and audio_duration > LONG_AUDIO_THRESHOLD:
-        logger.info(f"Parakeet: Audio {audio_duration:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
-        asr_model.change_attention_model(
-            self_attention_model="rel_pos_local_attn",
-            att_context_size=[256, 256],
-        )
+        if local_nemo_file:
+            logger.info(f"Parakeet: Loading model from {local_nemo_file}...")
+            asr_model = nemo_asr.models.ASRModel.restore_from(local_nemo_file)
+        else:
+            logger.info(f"Parakeet: Loading model from HF hub ({hf_model_id})...")
+            asr_model = nemo_asr.models.ASRModel.from_pretrained(hf_model_id)
+        if device == "cuda":
+            asr_model = asr_model.cuda()
 
-    logger.info("Parakeet: Transcribing...")
-    output = asr_model.transcribe([audio_path], timestamps=True)
+        # Determine audio duration
+        try:
+            info = sf.info(wav_path)
+            audio_duration = info.duration
+        except Exception:
+            audio_duration = None
 
-    # Unload model VRAM
-    del asr_model
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
+        # Switch to local attention for long audio (>24 min)
+        LONG_AUDIO_THRESHOLD = 24 * 60  # seconds
+        if audio_duration and audio_duration > LONG_AUDIO_THRESHOLD:
+            logger.info(f"Parakeet: Audio {audio_duration:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
+            asr_model.change_attention_model(
+                self_attention_model="rel_pos_local_attn",
+                att_context_size=[256, 256],
+            )
+
+        logger.info("Parakeet: Transcribing...")
+        output = asr_model.transcribe([wav_path], timestamps=True)
+
+        # Unload model VRAM
+        del asr_model
+        gc.collect()
+        if device == "cuda":
+            torch.cuda.empty_cache()
+    finally:
+        if os.path.exists(wav_path):
+            os.unlink(wav_path)
 
     logger.info("Parakeet: Transcription complete")
 

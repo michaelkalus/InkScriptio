@@ -11,6 +11,7 @@
 
 ### Opraveno
 
+- Model **NVIDIA Parakeet TDT 0.6B** je nyní skutečně použitelný — dosud byl v nabídce, ale každý přepis selhal kvůli chybějícím knihovnám v instalaci. Administrátor ho zpřístupní po stažení modelu (viz [Modely](models.md#nvidia-parakeet-tdt-06b))
 - Dobu uchování dat nelze nastavit delší, než povolil administrátor (dříve se vyšší hodnota uložila a potichu ořízla až při mazání)
 - Automatické mazání přepisů nyní funguje i u přepisů, jejichž nahrávka už byla smazána
 - Živé nahrávání i Beta živý přepis dříve zaznamenávaly pouze mikrofon uživatele — po zapnutí nového přepínače zachytí i zvuk schůzky (webové schůzky na macOS i Windows, systémový zvuk na Windows)

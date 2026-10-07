@@ -306,8 +306,8 @@ def test_whisper_models():
 
     # Parakeet
     parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', '')
-    parakeet_model_path = os.path.join(parakeet_dir, 'parakeet-tdt-0.6b-v3') if parakeet_dir else ''
-    if parakeet_model_path and os.path.isdir(parakeet_model_path) and os.listdir(parakeet_model_path):
+    parakeet_nemo_file = os.path.join(parakeet_dir, 'parakeet-tdt-0.6b-v3', 'parakeet-tdt-0.6b-v3.nemo') if parakeet_dir else ''
+    if parakeet_nemo_file and os.path.isfile(parakeet_nemo_file):
         extras.append('nvidia-parakeet (TDT 0.6B)')
 
     # Pyannote (diarization)
