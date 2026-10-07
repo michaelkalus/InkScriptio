@@ -1,7 +1,8 @@
 """
 Tests for transcribe_parakeet() without NeMo installed.
 
-NeMo is injected as a fake module via sys.modules; ffmpeg and diarization are mocked.
+NeMo is injected as a fake module via sys.modules; ffmpeg, ffprobe, audio
+splitting, SiteSettings and diarization are mocked.
 """
 import os
 import shutil
@@ -39,7 +40,10 @@ def _fake_nemo(asr_model_mock):
     }
 
 
-class TranscribeParakeetTests(SimpleTestCase):
+class ParakeetTestBase(SimpleTestCase):
+    chunk_config = (10, 5)  # minutes, overlap seconds
+    duration = 120.0
+
     def setUp(self):
         self.model = mock.MagicMock()
         self.model.cuda.return_value = self.model
@@ -67,21 +71,23 @@ class TranscribeParakeetTests(SimpleTestCase):
                 f.write(b"RIFF")
             return True
 
-        fake_soundfile = mock.MagicMock()
-        fake_soundfile.info.return_value.duration = 120.0
-
         self.patches = [
             mock.patch.dict(sys.modules, _fake_nemo(self.asr_model_cls)),
+            # Light test env has no ML libs
+            mock.patch.dict(sys.modules, {"torch": mock.MagicMock()}),
             mock.patch.object(tasks, "extract_audio_from_video", side_effect=fake_ffmpeg),
+            mock.patch.object(tasks, "get_audio_duration", return_value=self.duration),
+            mock.patch.object(tasks, "_parakeet_chunk_config", return_value=self.chunk_config),
             mock.patch.object(tasks, "WHISPERX_HF_TOKEN", ""),
             mock.patch.object(tasks, "WHISPER_DEVICE", "cpu"),
-            # Light test env has no ML libs
-            mock.patch.dict(sys.modules, {"soundfile": fake_soundfile, "torch": mock.MagicMock()}),
+            mock.patch.object(tasks, "PARAKEET_MODELS_DIR", ""),
         ]
         for p in self.patches:
             p.start()
             self.addCleanup(p.stop)
 
+
+class TranscribeParakeetTests(ParakeetTestBase):
     def test_local_model_loaded_with_restore_from(self):
         models_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, models_dir, ignore_errors=True)
@@ -98,25 +104,23 @@ class TranscribeParakeetTests(SimpleTestCase):
         self.asr_model_cls.from_pretrained.assert_not_called()
 
     def test_falls_back_to_hf_hub_when_no_local_model(self):
-        with mock.patch.object(tasks, "PARAKEET_MODELS_DIR", ""):
-            tasks.transcribe_parakeet("/media/input.m4a", "cs")
+        tasks.transcribe_parakeet("/media/input.m4a", "cs")
 
         self.asr_model_cls.from_pretrained.assert_called_once_with("nvidia/parakeet-tdt-0.6b-v3")
         self.asr_model_cls.restore_from.assert_not_called()
 
     def test_audio_converted_to_wav_before_transcribe_and_cleaned_up(self):
-        with mock.patch.object(tasks, "PARAKEET_MODELS_DIR", ""):
-            tasks.transcribe_parakeet("/media/input.m4a", "cs")
+        tasks.transcribe_parakeet("/media/input.m4a", "cs")
 
         self.assertEqual(len(self.converted_paths), 1)
         wav_path = self.converted_paths[0]
         self.assertTrue(wav_path.endswith(".wav"))
         self.model.transcribe.assert_called_once_with([wav_path], timestamps=True)
-        self.assertFalse(os.path.exists(wav_path), "temp WAV must be removed after transcription")
+        self.assertFalse(os.path.exists(os.path.dirname(wav_path)), "temp work dir must be removed")
+        self.model.change_attention_model.assert_not_called()
 
     def test_segments_built_from_word_timestamps(self):
-        with mock.patch.object(tasks, "PARAKEET_MODELS_DIR", ""):
-            full_text, segments = tasks.transcribe_parakeet("/media/input.m4a", "cs")
+        full_text, segments = tasks.transcribe_parakeet("/media/input.m4a", "cs")
 
         self.assertEqual(full_text, "Dobry den. Jak se mate")
         self.assertEqual(len(segments), 2)
@@ -126,9 +130,79 @@ class TranscribeParakeetTests(SimpleTestCase):
         self.assertEqual(segments[1]["text"], "Jak se mate")
 
     def test_conversion_failure_raises(self):
-        with mock.patch.object(tasks, "PARAKEET_MODELS_DIR", ""), \
-                mock.patch.object(tasks, "extract_audio_from_video", return_value=False):
+        with mock.patch.object(tasks, "extract_audio_from_video", return_value=False):
             with self.assertRaises(Exception) as ctx:
                 tasks.transcribe_parakeet("/media/input.m4a", "cs")
         self.assertIn("WAV", str(ctx.exception))
         self.model.transcribe.assert_not_called()
+
+    def test_local_attention_for_single_pass_over_24_min(self):
+        with mock.patch.object(tasks, "get_audio_duration", return_value=30 * 60.0), \
+                mock.patch.object(tasks, "_parakeet_chunk_config", return_value=(60, 5)):
+            tasks.transcribe_parakeet("/media/input.m4a", "cs")
+
+        self.model.change_attention_model.assert_called_once()
+        self.model.transcribe.assert_called_once()
+
+
+class TranscribeParakeetChunkedTests(ParakeetTestBase):
+    """Audio longer than chunk_duration_minutes is split; words in the overlap are de-duplicated."""
+    chunk_config = (10, 10)   # 600 s chunks, 10 s overlap -> cut 5 s into the overlap
+    duration = 1500.0
+
+    def setUp(self):
+        super().setUp()
+        # split_audio returns (path, start, end) with the overlap appended to each chunk
+        self.chunks = [
+            ("/tmp/chunk_000.wav", 0, 610),
+            ("/tmp/chunk_001.wav", 600, 1210),
+            ("/tmp/chunk_002.wav", 1200, 1500),
+        ]
+        p = mock.patch("core.utils.split_audio", return_value=self.chunks)
+        p.start()
+        self.addCleanup(p.stop)
+
+        def transcribe(paths, timestamps=True):
+            idx = [c[0] for c in self.chunks].index(paths[0])
+            if idx == 0:
+                words = [
+                    {"word": "a", "start": 1.0, "end": 1.5},
+                    {"word": "b.", "start": 603.0, "end": 603.5},   # abs 603, before cut 605 -> kept
+                    {"word": "c", "start": 607.0, "end": 607.5},    # abs 607, after cut -> dropped
+                ]
+            elif idx == 1:
+                words = [
+                    {"word": "c", "start": 7.0, "end": 7.5},        # abs 607 -> kept here
+                    {"word": "x", "start": 2.0, "end": 2.5},        # abs 602 -> dropped (chunk 0 owns it)
+                    {"word": "d.", "start": 300.0, "end": 300.5},   # abs 900
+                    {"word": "e", "start": 608.0, "end": 608.5},    # abs 1208, after cut 1205 -> dropped
+                ]
+            else:
+                words = [
+                    {"word": "e", "start": 8.0, "end": 8.5},        # abs 1208 -> kept here
+                    {"word": "f.", "start": 290.0, "end": 290.5},   # abs 1490
+                ]
+            return [_FakeHypothesis(" ".join(w["word"] for w in words), words)]
+
+        self.model.transcribe.side_effect = transcribe
+
+    def test_chunks_transcribed_once_each_with_single_model_load(self):
+        tasks.transcribe_parakeet("/media/long.m4a", "cs")
+
+        self.assertEqual(self.model.transcribe.call_count, 3)
+        self.assertEqual(
+            [c.args[0][0] for c in self.model.transcribe.call_args_list],
+            [c[0] for c in self.chunks],
+        )
+        self.asr_model_cls.from_pretrained.assert_called_once()
+        self.model.change_attention_model.assert_not_called()  # 10 min chunks < 24 min
+        self.assertEqual(self.converted_paths, [], "chunked path must not pre-convert the whole file")
+
+    def test_words_offset_and_deduplicated_in_overlap(self):
+        full_text, segments = tasks.transcribe_parakeet("/media/long.m4a", "cs")
+
+        self.assertEqual(full_text, "a b. c d. e f.")
+        # every word here is followed by a pause > 0.5 s, so each becomes its own segment
+        self.assertEqual([s["start"] for s in segments], [1.0, 603.0, 607.0, 900.0, 1208.0, 1490.0])
+        self.assertEqual([s["text"] for s in segments], ["a", "b.", "c", "d.", "e", "f."])
+        self.assertEqual(segments[-1]["end"], 1490.5)

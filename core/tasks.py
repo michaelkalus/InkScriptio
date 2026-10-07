@@ -1010,11 +1010,19 @@ def get_audio_duration(file_path: str) -> float:
         return 0.0
 
 
+def _parakeet_chunk_config():
+    """(chunk_minutes, overlap_seconds) from SiteSettings - shared with WhisperX chunking."""
+    from core.models import SiteSettings
+    site_settings = SiteSettings.get()
+    return site_settings.chunk_duration_minutes, site_settings.chunk_overlap_seconds
+
+
 def transcribe_parakeet(audio_path: str, language: str):
     """
     Transcribe using NVIDIA Parakeet TDT 0.6B with NeMo.
-    Uses native long-form support: full attention ≤24 min, local attention >24 min.
-    Word-level timestamps → sentence segments. Pyannote diarization.
+    Input is converted to 16 kHz WAV; files longer than SiteSettings.chunk_duration_minutes
+    are split into overlapping chunks (one model load, words de-duplicated in the overlap).
+    Word-level timestamps → sentence segments. Pyannote diarization on the full file.
     """
     try:
         import torch
@@ -1024,7 +1032,6 @@ def transcribe_parakeet(audio_path: str, language: str):
         raise Exception("NeMo not found. Run: pip install nemo_toolkit[asr]")
 
     import re
-    import soundfile as sf
 
     device = WHISPER_DEVICE
 
@@ -1034,18 +1041,29 @@ def transcribe_parakeet(audio_path: str, language: str):
         os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
         os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
 
-    # NeMo (lhotse) loads audio through torchaudio's FFmpeg extension, which is not
-    # available in our image (m4a/mp3/webm fail with AudioLoadingError). Convert
-    # everything to 16 kHz mono WAV first; soundfile reads that natively.
-    temp_wav = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
-    temp_wav.close()
-    wav_path = temp_wav.name
-    if not extract_audio_from_video(audio_path, wav_path):
-        if os.path.exists(wav_path):
-            os.unlink(wav_path)
-        raise Exception("Parakeet: failed to convert audio to WAV (ffmpeg)")
+    from core.utils import split_audio
 
+    # Determine audio duration (ffprobe, works for any container format)
+    audio_duration = get_audio_duration(audio_path) or None
+
+    # NeMo (lhotse) loads audio through torchaudio's FFmpeg extension, which is not
+    # available in our image (m4a/mp3/webm fail with AudioLoadingError), so every
+    # input is converted to 16 kHz mono WAV first. Long files are also split into
+    # chunks (same SiteSettings as WhisperX) - a 12 GB GPU runs out of memory on a
+    # single-pass 30 min file even with local attention.
+    chunk_minutes, overlap_seconds = _parakeet_chunk_config()
+    chunk_seconds = chunk_minutes * 60
+    work_dir = tempfile.mkdtemp(prefix="parakeet_")
     try:
+        if audio_duration and audio_duration > chunk_seconds:
+            chunks = split_audio(audio_path, chunk_minutes, overlap_seconds, work_dir)
+            logger.info(f"Parakeet: Audio {audio_duration:.0f}s split into {len(chunks)} chunks of {chunk_minutes} min")
+        else:
+            wav_path = os.path.join(work_dir, "audio.wav")
+            if not extract_audio_from_video(audio_path, wav_path):
+                raise Exception("Parakeet: failed to convert audio to WAV (ffmpeg)")
+            chunks = [(wav_path, 0.0, audio_duration or 0.0)]
+
         # Resolve model: local .nemo checkpoint (restore_from) or HF hub (from_pretrained).
         # from_pretrained() only accepts HF repo ids, never a local directory.
         hf_model_id = "nvidia/parakeet-tdt-0.6b-v3"
@@ -1065,24 +1083,48 @@ def transcribe_parakeet(audio_path: str, language: str):
         if device == "cuda":
             asr_model = asr_model.cuda()
 
-        # Determine audio duration
-        try:
-            info = sf.info(wav_path)
-            audio_duration = info.duration
-        except Exception:
-            audio_duration = None
-
-        # Switch to local attention for long audio (>24 min)
+        # Switch to local attention when a single pass exceeds 24 min
         LONG_AUDIO_THRESHOLD = 24 * 60  # seconds
-        if audio_duration and audio_duration > LONG_AUDIO_THRESHOLD:
-            logger.info(f"Parakeet: Audio {audio_duration:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
+        longest_chunk = max((end - start) for _, start, end in chunks)
+        if longest_chunk > LONG_AUDIO_THRESHOLD:
+            logger.info(f"Parakeet: Chunk {longest_chunk:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
             asr_model.change_attention_model(
                 self_attention_model="rel_pos_local_attn",
                 att_context_size=[256, 256],
             )
 
-        logger.info("Parakeet: Transcribing...")
-        output = asr_model.transcribe([wav_path], timestamps=True)
+        word_timestamps = []
+        text_parts = []
+        half_overlap = overlap_seconds / 2.0
+        for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
+            logger.info(f"Parakeet: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
+            output = asr_model.transcribe([chunk_path], timestamps=True)
+            if not output:
+                continue
+            result = output[0]
+            chunk_text = getattr(result, 'text', '').strip()
+            chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
+            if not chunk_words:
+                if chunk_text:
+                    text_parts.append(chunk_text)
+                continue
+            # Overlap de-duplication: consecutive chunks share `overlap_seconds` of
+            # audio; each chunk keeps the words whose midpoint lies on its side of
+            # the middle of that shared region.
+            lower = chunk_start + half_overlap if i > 0 else None
+            upper = chunk_end - half_overlap if i < len(chunks) - 1 else None
+            kept = []
+            for w in chunk_words:
+                start = w.get('start', 0.0) + chunk_start
+                end = w.get('end', 0.0) + chunk_start
+                mid = (start + end) / 2.0
+                if lower is not None and mid < lower:
+                    continue
+                if upper is not None and mid >= upper:
+                    continue
+                kept.append({**w, 'start': start, 'end': end})
+            word_timestamps.extend(kept)
+            text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
 
         # Unload model VRAM
         del asr_model
@@ -1090,60 +1132,56 @@ def transcribe_parakeet(audio_path: str, language: str):
         if device == "cuda":
             torch.cuda.empty_cache()
     finally:
-        if os.path.exists(wav_path):
-            os.unlink(wav_path)
+        shutil.rmtree(work_dir, ignore_errors=True)
 
     logger.info("Parakeet: Transcription complete")
 
     # Build segments from word-level timestamps
     segments_list = []
-    if output and len(output) > 0:
-        result = output[0]
-        word_timestamps = getattr(result, 'timestamp', {}).get('word', [])
-        full_text_raw = getattr(result, 'text', '').strip()
+    full_text_raw = ' '.join(t for t in text_parts if t).strip()
 
-        if word_timestamps:
-            # Group words into sentences by punctuation and pauses (>0.5s gap)
-            PAUSE_THRESHOLD = 0.5
-            current_words = []
-            current_start = None
+    if word_timestamps:
+        # Group words into sentences by punctuation and pauses (>0.5s gap)
+        PAUSE_THRESHOLD = 0.5
+        current_words = []
+        current_start = None
 
-            for i, word_info in enumerate(word_timestamps):
-                word = word_info.get('word', '').strip()
-                start = word_info.get('start', 0.0)
-                end = word_info.get('end', 0.0)
+        for i, word_info in enumerate(word_timestamps):
+            word = word_info.get('word', '').strip()
+            start = word_info.get('start', 0.0)
+            end = word_info.get('end', 0.0)
 
-                if current_start is None:
-                    current_start = start
-                current_words.append(word)
+            if current_start is None:
+                current_start = start
+            current_words.append(word)
 
-                # Check if we should end this segment
-                is_last = (i == len(word_timestamps) - 1)
-                ends_sentence = bool(re.search(r'[.!?]$', word))
-                next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
-                has_pause = (next_start - end) > PAUSE_THRESHOLD
+            # Check if we should end this segment
+            is_last = (i == len(word_timestamps) - 1)
+            ends_sentence = bool(re.search(r'[.!?]$', word))
+            next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
+            has_pause = (next_start - end) > PAUSE_THRESHOLD
 
-                if ends_sentence or has_pause or is_last:
-                    segment_text = ' '.join(current_words).strip()
-                    if segment_text:
-                        segments_list.append({
-                            "start": round(current_start, 2),
-                            "end": round(end, 2),
-                            "text": segment_text,
-                            "speaker": None,
-                        })
-                    current_words = []
-                    current_start = None
+            if ends_sentence or has_pause or is_last:
+                segment_text = ' '.join(current_words).strip()
+                if segment_text:
+                    segments_list.append({
+                        "start": round(current_start, 2),
+                        "end": round(end, 2),
+                        "text": segment_text,
+                        "speaker": None,
+                    })
+                current_words = []
+                current_start = None
 
-        elif full_text_raw:
-            # Fallback: no word timestamps — single segment
-            duration = audio_duration or 0.0
-            segments_list.append({
-                "start": 0.0,
-                "end": round(duration, 2),
-                "text": full_text_raw,
-                "speaker": None,
-            })
+    elif full_text_raw:
+        # Fallback: no word timestamps — single segment
+        duration = audio_duration or 0.0
+        segments_list.append({
+            "start": 0.0,
+            "end": round(duration, 2),
+            "text": full_text_raw,
+            "speaker": None,
+        })
 
     logger.info(f"Parakeet: {len(segments_list)} segments built")
 
