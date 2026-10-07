@@ -1083,22 +1083,41 @@ def transcribe_parakeet(audio_path: str, language: str):
         if device == "cuda":
             asr_model = asr_model.cuda()
 
-        # Switch to local attention when a single pass exceeds 24 min
-        LONG_AUDIO_THRESHOLD = 24 * 60  # seconds
+        # Full attention is quadratic in audio length: 5 min already peaks at ~6 GB
+        # on top of the 5 GB model, 10 min no longer fits a 12 GB GPU. Switch to
+        # local (linear) attention above that; NVIDIA reports negligible WER impact.
+        FULL_ATTENTION_MAX_SECONDS = 5 * 60
         longest_chunk = max((end - start) for _, start, end in chunks)
-        if longest_chunk > LONG_AUDIO_THRESHOLD:
-            logger.info(f"Parakeet: Chunk {longest_chunk:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
+        local_attention = False
+
+        def _use_local_attention(reason):
+            nonlocal local_attention
+            logger.info(f"Parakeet: switching to local attention mode ({reason})")
             asr_model.change_attention_model(
                 self_attention_model="rel_pos_local_attn",
                 att_context_size=[256, 256],
             )
+            local_attention = True
+
+        if longest_chunk > FULL_ATTENTION_MAX_SECONDS:
+            _use_local_attention(f"chunk {longest_chunk:.0f}s > {FULL_ATTENTION_MAX_SECONDS}s")
 
         word_timestamps = []
         text_parts = []
         half_overlap = overlap_seconds / 2.0
         for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
             logger.info(f"Parakeet: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
-            output = asr_model.transcribe([chunk_path], timestamps=True)
+            try:
+                output = asr_model.transcribe([chunk_path], timestamps=True)
+            except torch.OutOfMemoryError:
+                if local_attention:
+                    raise
+                # Last resort for a GPU shared with other models (e.g. Ollama)
+                logger.warning("Parakeet: CUDA out of memory with full attention - retrying chunk with local attention")
+                gc.collect()
+                torch.cuda.empty_cache()
+                _use_local_attention("CUDA OOM fallback")
+                output = asr_model.transcribe([chunk_path], timestamps=True)
             if not output:
                 continue
             result = output[0]

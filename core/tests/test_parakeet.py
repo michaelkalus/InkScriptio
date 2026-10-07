@@ -71,10 +71,13 @@ class ParakeetTestBase(SimpleTestCase):
                 f.write(b"RIFF")
             return True
 
+        fake_torch = mock.MagicMock()
+        fake_torch.OutOfMemoryError = type("OutOfMemoryError", (RuntimeError,), {})
+
         self.patches = [
             mock.patch.dict(sys.modules, _fake_nemo(self.asr_model_cls)),
             # Light test env has no ML libs
-            mock.patch.dict(sys.modules, {"torch": mock.MagicMock()}),
+            mock.patch.dict(sys.modules, {"torch": fake_torch}),
             mock.patch.object(tasks, "extract_audio_from_video", side_effect=fake_ffmpeg),
             mock.patch.object(tasks, "get_audio_duration", return_value=self.duration),
             mock.patch.object(tasks, "_parakeet_chunk_config", return_value=self.chunk_config),
@@ -136,13 +139,35 @@ class TranscribeParakeetTests(ParakeetTestBase):
         self.assertIn("WAV", str(ctx.exception))
         self.model.transcribe.assert_not_called()
 
-    def test_local_attention_for_single_pass_over_24_min(self):
-        with mock.patch.object(tasks, "get_audio_duration", return_value=30 * 60.0), \
+    def test_local_attention_for_single_pass_over_5_min(self):
+        with mock.patch.object(tasks, "get_audio_duration", return_value=6 * 60.0), \
                 mock.patch.object(tasks, "_parakeet_chunk_config", return_value=(60, 5)):
             tasks.transcribe_parakeet("/media/input.m4a", "cs")
 
-        self.model.change_attention_model.assert_called_once()
+        self.model.change_attention_model.assert_called_once_with(
+            self_attention_model="rel_pos_local_attn", att_context_size=[256, 256]
+        )
         self.model.transcribe.assert_called_once()
+
+    def test_cuda_oom_retries_chunk_with_local_attention(self):
+        oom = sys.modules["torch"].OutOfMemoryError
+        good = self.model.transcribe.return_value
+        self.model.transcribe.side_effect = [oom("CUDA out of memory"), good]
+
+        full_text, _ = tasks.transcribe_parakeet("/media/input.m4a", "cs")
+
+        self.assertEqual(full_text, "Dobry den. Jak se mate")
+        self.assertEqual(self.model.transcribe.call_count, 2)
+        self.model.change_attention_model.assert_called_once()
+
+    def test_cuda_oom_in_local_attention_propagates(self):
+        oom = sys.modules["torch"].OutOfMemoryError
+        self.model.transcribe.side_effect = oom("CUDA out of memory")
+        with mock.patch.object(tasks, "get_audio_duration", return_value=6 * 60.0), \
+                mock.patch.object(tasks, "_parakeet_chunk_config", return_value=(60, 5)):
+            with self.assertRaises(oom):
+                tasks.transcribe_parakeet("/media/input.m4a", "cs")
+        self.assertEqual(self.model.transcribe.call_count, 1)
 
 
 class TranscribeParakeetChunkedTests(ParakeetTestBase):
@@ -195,7 +220,7 @@ class TranscribeParakeetChunkedTests(ParakeetTestBase):
             [c[0] for c in self.chunks],
         )
         self.asr_model_cls.from_pretrained.assert_called_once()
-        self.model.change_attention_model.assert_not_called()  # 10 min chunks < 24 min
+        self.model.change_attention_model.assert_called_once()  # 10 min chunks > 5 min full-attention limit
         self.assertEqual(self.converted_paths, [], "chunked path must not pre-convert the whole file")
 
     def test_words_offset_and_deduplicated_in_overlap(self):
