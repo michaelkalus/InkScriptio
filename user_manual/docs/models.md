@@ -59,6 +59,16 @@ Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesn
 
 - Vynikající volba pro české nahrávky — velmi rychlý (půlhodinová nahrávka za desítky sekund)
 - Dlouhé nahrávky se zpracovávají po částech (stejné nastavení délky části jako u WhisperX), délka není omezena
+- Jazyk nahrávky detekuje sám, volba jazyka při nahrání se u něj nepoužije
+- Podporuje live přepis: **Ne**
+
+### NVIDIA Canary 1B v2
+
+Větší model stejné rodiny pro **25 evropských jazyků** včetně češtiny s časovými značkami na úrovni slov.
+
+- Přepisuje v jazyce zvoleném při nahrání (čeština / angličtina) — jazyk nedetekuje automaticky, proto u nahrávky vyberte správný jazyk
+- Dlouhé nahrávky se zpracovávají po částech stejně jako u Parakeetu
+- Pomalejší než Parakeet, ale zpravidla přesnější; model má 6,4 GB
 - Podporuje live přepis: **Ne**
 
 ## Cloudové modely
@@ -91,7 +101,7 @@ Pro soubory delší než **15 minut** aplikace automaticky nahrávku rozdělí n
 
 ## Live přepis
 
-Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR, Parakeet a Canary live přepis nepodporují.
 
 ## Pro administrátory: povolování modelů
 
@@ -103,4 +113,4 @@ Které modely uvidí uživatelé v nabídce, se nastavuje v administraci (**Site
 - Chcete-li povolit **vlastní model** (klíč, který není mezi built-in), zadejte jeho identifikátor do textového pole „Add custom model keys" (více klíčů oddělte čárkou). Takový model se přidá jako zaškrtnutá vlastní položka, kterou lze později odebrat.
 
 !!! warning "Zaškrtnutelný ≠ funkční na tomto serveru"
-    To, že je model v seznamu **Built-in models**, neznamená, že na daném serveru poběží — dostupnost závisí na nainstalovaných závislostech a stažených modelech. Například **NVIDIA Parakeet** vyžaduje stažený soubor modelu (`DOWNLOAD_PARAKEET_MODEL=true` v `.env` před prvním startem, nebo `python scripts/download_parakeet_models.py`) a knihovnu **NeMo** — ta je od verze 0.5.0 součástí Docker image, při ruční instalaci ji doplňte přes `pip install -r requirements.txt`. Bez ní přepis selže s hláškou „NeMo not found". Před zpřístupněním modelu uživatelům jeho funkčnost ověřte (viz **System Diagnostics** v administraci — Parakeet se v testu modelů zobrazí jen tehdy, když je soubor `.nemo` na místě).
+    To, že je model v seznamu **Built-in models**, neznamená, že na daném serveru poběží — dostupnost závisí na nainstalovaných závislostech a stažených modelech. Například **NVIDIA Parakeet** vyžaduje stažený soubor modelu (`DOWNLOAD_PARAKEET_MODEL=true` v `.env` před prvním startem, nebo `python scripts/download_parakeet_models.py`; obdobně `DOWNLOAD_CANARY_MODEL=true` / `download_canary_models.py` pro **Canary**) a knihovnu **NeMo** — ta je od verze 0.5.0 součástí Docker image, při ruční instalaci ji doplňte přes `pip install -r requirements.txt`. Bez ní přepis selže s hláškou „NeMo not found". Před zpřístupněním modelu uživatelům jeho funkčnost ověřte (viz **System Diagnostics** v administraci — Parakeet i Canary se v testu modelů zobrazí jen tehdy, když je soubor `.nemo` na místě).

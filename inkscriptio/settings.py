@@ -264,6 +264,7 @@ WHISPERX_HF_TOKEN = os.getenv('WHISPERX_HF_TOKEN', '')  # Required for pyannote 
 PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' / 'pyannote'))
 QWEN3_MODELS_DIR = os.getenv('QWEN3_MODELS_DIR', str(BASE_DIR / 'models' / 'qwen3'))
 PARAKEET_MODELS_DIR = os.getenv('PARAKEET_MODELS_DIR', str(BASE_DIR / 'models' / 'parakeet'))
+CANARY_MODELS_DIR = os.getenv('CANARY_MODELS_DIR', str(BASE_DIR / 'models' / 'canary'))
 
 # Email configuration
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')

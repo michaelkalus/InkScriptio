@@ -4,6 +4,7 @@
 
 ### Přidáno
 
+- **Nový lokální model NVIDIA Canary 1B v2** — 25 evropských jazyků včetně češtiny, přesné časové značky slov. Na rozdíl od Parakeetu se řídí jazykem zvoleným při nahrání (nedetekuje ho sám). Administrátor ho zpřístupní po stažení modelu, viz [Modely](models.md#nvidia-canary-1b-v2)
 - **Přepis s časy a řečníky přes API** — stavové endpointy `GET /api/device/recordings/{job_id}` a `/api/device/notes/{job_id}` přijímají volitelný parametr `format`: `segments` (pole segmentů s časy a řečníky), `txt` (shodné s TXT exportem z webu), `srt` a `vtt` (titulky). Bez parametru se odpověď nemění. Podrobnosti na stránce [API přístup](api.md#vystupni-format-format)
 - **Přehlednější automatické mazání (retence)** — v Nastavení je vidět aktuálně platná doba uchování i maximum; detail přepisu a stránka Soubory ukazují datum plánovaného smazání (žlutě, zbývá-li méně než 7 dní); u smazané nahrávky je uvedeno, zda ji smazala retence, uživatel, nebo volba „smazat po přepisu“. Podrobnosti v [Nastavení](settings.md#automaticke-mazani-retence)
 - **Ochrana dat v auditu** — u AI shrnutí je uvedeno datum smazání; obsah shrnutí a živých přepisů se už neukládá do auditních záznamů (a byl z nich odstraněn); auditní záznamy se mažou po době nastavené administrátorem a ze statistik se odstraňují názvy souborů. Přehled na stránce [Bezpečnost a soukromí dat](privacy.md#jak-dlouho-inkscriptio-data-uchovava)

@@ -156,6 +156,7 @@ class Transcription(models.Model):
         WHISPERX = 'whisperx-large-v3', _('WhisperX Large v3 (Local)')
         QWEN3_ASR = 'qwen3-asr-1.7b', _('Qwen3-ASR 1.7B (Local)')
         PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet TDT 0.6B (Local)')
+        CANARY = 'nvidia-canary-1b-v2', _('NVIDIA Canary 1B v2 (Local)')
 
         # Cloud Models
         OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
@@ -455,6 +456,7 @@ class Transcription(models.Model):
             self.WhisperModel.WHISPERX: 0.09,  # measured: 3939s audio / 360s = 0.091
             self.WhisperModel.QWEN3_ASR: 0.07,
             self.WhisperModel.PARAKEET: 0.05,
+            self.WhisperModel.CANARY: 0.08,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
             self.WhisperModel.ELEVENLABS: 0.1,

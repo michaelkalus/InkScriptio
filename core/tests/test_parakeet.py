@@ -80,7 +80,7 @@ class ParakeetTestBase(SimpleTestCase):
             mock.patch.dict(sys.modules, {"torch": fake_torch}),
             mock.patch.object(tasks, "extract_audio_from_video", side_effect=fake_ffmpeg),
             mock.patch.object(tasks, "get_audio_duration", return_value=self.duration),
-            mock.patch.object(tasks, "_parakeet_chunk_config", return_value=self.chunk_config),
+            mock.patch.object(tasks, "_nemo_chunk_config", return_value=self.chunk_config),
             mock.patch.object(tasks, "WHISPERX_HF_TOKEN", ""),
             mock.patch.object(tasks, "WHISPER_DEVICE", "cpu"),
             mock.patch.object(tasks, "PARAKEET_MODELS_DIR", ""),
@@ -141,7 +141,7 @@ class TranscribeParakeetTests(ParakeetTestBase):
 
     def test_local_attention_for_single_pass_over_5_min(self):
         with mock.patch.object(tasks, "get_audio_duration", return_value=6 * 60.0), \
-                mock.patch.object(tasks, "_parakeet_chunk_config", return_value=(60, 5)):
+                mock.patch.object(tasks, "_nemo_chunk_config", return_value=(60, 5)):
             tasks.transcribe_parakeet("/media/input.m4a", "cs")
 
         self.model.change_attention_model.assert_called_once_with(
@@ -164,7 +164,7 @@ class TranscribeParakeetTests(ParakeetTestBase):
         oom = sys.modules["torch"].OutOfMemoryError
         self.model.transcribe.side_effect = oom("CUDA out of memory")
         with mock.patch.object(tasks, "get_audio_duration", return_value=6 * 60.0), \
-                mock.patch.object(tasks, "_parakeet_chunk_config", return_value=(60, 5)):
+                mock.patch.object(tasks, "_nemo_chunk_config", return_value=(60, 5)):
             with self.assertRaises(oom):
                 tasks.transcribe_parakeet("/media/input.m4a", "cs")
         self.assertEqual(self.model.transcribe.call_count, 1)

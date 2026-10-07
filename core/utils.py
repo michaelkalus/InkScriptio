@@ -576,7 +576,7 @@ def is_whisper_model_available(model_size: str) -> bool:
     - it is a cloud-based model or placeholder
     """
     # Cloud models and placeholders are always "available" for the dispatcher
-    if model_size in ['openai-whisper', 'google-stt', 'nvidia-parakeet', 'elevenlabs-stt', 'deepgram-nova3']:
+    if model_size in ['openai-whisper', 'google-stt', 'nvidia-parakeet', 'nvidia-canary-1b-v2', 'elevenlabs-stt', 'deepgram-nova3']:
         return True
 
     config = get_whisper_config()

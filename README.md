@@ -127,12 +127,18 @@ DOWNLOAD_QWEN3_MODEL=true
 ```
 
 #### Parakeet TDT 0.6B
-NeMo-based ASR, 25 EU languages including Czech. Native word-level timestamps.
+NeMo-based ASR, 25 EU languages including Czech. Native word-level timestamps, automatic language detection.
 ```ini
 DOWNLOAD_PARAKEET_MODEL=true
 ```
 
-Both models are downloaded automatically on first start when the variable is set. Enable them in **Admin → Site Settings → Enabled Models** after download.
+#### Canary 1B v2
+NeMo-based ASR, 25 EU languages including Czech. Word-level timestamps, uses the language selected at upload (no auto-detection). ~6.4 GB download.
+```ini
+DOWNLOAD_CANARY_MODEL=true
+```
+
+The models are downloaded automatically on first start when the variable is set. Enable them in **Admin → Site Settings → Enabled Models** after download.
 
 ---
 
@@ -251,6 +257,7 @@ All persistent data is stored under a single base directory controlled by the `D
 | `models/pyannote/` | Pyannote diarization models |
 | `models/qwen3/` | Qwen3-ASR model |
 | `models/parakeet/` | Parakeet TDT model |
+| `models/canary/` | Canary 1B v2 model |
 | `postgres/` | PostgreSQL data |
 | `logs/` | Application logs |
 | `ollama/` | Ollama model cache (--profile ollama) |

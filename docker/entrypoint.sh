@@ -67,6 +67,16 @@ if [ "${DOWNLOAD_PARAKEET_MODEL:-false}" = "true" ]; then
     fi
 fi
 
+CANARY_DIR="/app/models/canary"
+if [ "${DOWNLOAD_CANARY_MODEL:-false}" = "true" ]; then
+    if [ ! -f "$CANARY_DIR/canary-1b-v2/canary-1b-v2.nemo" ]; then
+        echo "Downloading Canary 1B v2 model (~6.4 GB)..."
+        python scripts/download_canary_models.py || echo "WARNING: Canary model download failed. You can download manually later."
+    else
+        echo "Canary model found in $CANARY_DIR"
+    fi
+fi
+
 # Execute the command passed to docker run
 echo "Starting: $@"
 exec "$@"

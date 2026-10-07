@@ -41,6 +41,7 @@ services:
       - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
       - ${DATA_DIR:-./data}/models/qwen3:/app/models/qwen3
       - ${DATA_DIR:-./data}/models/parakeet:/app/models/parakeet
+      - ${DATA_DIR:-./data}/models/canary:/app/models/canary
       - ${DATA_DIR:-./data}/media:/app/media
       - ${DATA_DIR:-./data}/static:/app/staticfiles
       - ${DATA_DIR:-./data}/logs:/app/logs
@@ -75,6 +76,7 @@ services:
       - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
       - ${DATA_DIR:-./data}/models/qwen3:/app/models/qwen3
       - ${DATA_DIR:-./data}/models/parakeet:/app/models/parakeet
+      - ${DATA_DIR:-./data}/models/canary:/app/models/canary
       - ${DATA_DIR:-./data}/media:/app/media
       - ${DATA_DIR:-./data}/logs:/app/logs
     depends_on:

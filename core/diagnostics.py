@@ -310,6 +310,12 @@ def test_whisper_models():
     if parakeet_nemo_file and os.path.isfile(parakeet_nemo_file):
         extras.append('nvidia-parakeet (TDT 0.6B)')
 
+    # Canary
+    canary_dir = getattr(settings, 'CANARY_MODELS_DIR', '')
+    canary_nemo_file = os.path.join(canary_dir, 'canary-1b-v2', 'canary-1b-v2.nemo') if canary_dir else ''
+    if canary_nemo_file and os.path.isfile(canary_nemo_file):
+        extras.append('nvidia-canary-1b-v2')
+
     # Pyannote (diarization)
     pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')
     if pyannote_dir and os.path.isdir(pyannote_dir) and os.listdir(pyannote_dir):

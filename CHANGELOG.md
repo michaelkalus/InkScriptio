@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- NVIDIA Canary 1B v2 as a local model (`nvidia-canary-1b-v2`): NeMo EncDecMultiTask, 25 EU languages incl. Czech, word-level timestamps, CC-BY-4.0. Unlike Parakeet it uses the language chosen at upload (`source_lang == target_lang`, transcription only, no translation). Shares the NeMo pipeline with Parakeet (WAV conversion, chunking by `chunk_duration_minutes`, overlap de-duplication, pyannote diarization). `CANARY_MODELS_DIR` (default `models/canary`), `DOWNLOAD_CANARY_MODEL=true` for the entrypoint download (`canary-1b-v2.nemo`, 6.4 GB) or `python scripts/download_canary_models.py`; enable in Site settings → Enabled Models
 - `SiteSettings.audit_retention_days` (default 730, null = keep forever) + daily `cleanup_audit_logs` task (03:30): deletes auditlog `LogEntry` and `AuditEvent` rows older than the cutoff, blanks filenames in `TranscriptionLog`/`SummaryLog` (numbers kept for reports); logs `AuditEvent.AUDIT_LOG_CLEANUP` with counts
 - Summary deletion date shown on each AI summary (earlier of summary retention and transcription retention)
 - Data retention visibility: transcription detail shows when the media file and the transcription will be auto-deleted (amber within 7 days), the files list shows each file's deletion date, the transcription list flags transcriptions expiring within 7 days

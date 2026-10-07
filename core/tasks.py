@@ -23,6 +23,7 @@ WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
 PYANNOTE_MODELS_DIR = getattr(settings, 'PYANNOTE_MODELS_DIR', None)
 QWEN3_MODELS_DIR = getattr(settings, 'QWEN3_MODELS_DIR', None)
 PARAKEET_MODELS_DIR = getattr(settings, 'PARAKEET_MODELS_DIR', None)
+CANARY_MODELS_DIR = getattr(settings, 'CANARY_MODELS_DIR', None)
 
 # Model cache - load once per worker
 _model_cache = {}
@@ -1010,28 +1011,104 @@ def get_audio_duration(file_path: str) -> float:
         return 0.0
 
 
-def _parakeet_chunk_config():
+def _nemo_chunk_config():
     """(chunk_minutes, overlap_seconds) from SiteSettings - shared with WhisperX chunking."""
     from core.models import SiteSettings
     site_settings = SiteSettings.get()
     return site_settings.chunk_duration_minutes, site_settings.chunk_overlap_seconds
 
 
-def transcribe_parakeet(audio_path: str, language: str):
+def _load_nemo_model(label: str, models_dir: str, model_subdir: str, nemo_filename: str, hf_model_id: str):
     """
-    Transcribe using NVIDIA Parakeet TDT 0.6B with NeMo.
-    Input is converted to 16 kHz WAV; files longer than SiteSettings.chunk_duration_minutes
-    are split into overlapping chunks (one model load, words de-duplicated in the overlap).
-    Word-level timestamps → sentence segments. Pyannote diarization on the full file.
+    Load a NeMo ASR model: local .nemo checkpoint via restore_from(), otherwise HF hub
+    via from_pretrained(). from_pretrained() only accepts HF repo ids, never a local path.
+    """
+    import nemo.collections.asr as nemo_asr
+
+    local_nemo_file = None
+    if models_dir:
+        os.makedirs(models_dir, exist_ok=True)
+        candidate = os.path.join(models_dir, model_subdir, nemo_filename)
+        if os.path.isfile(candidate):
+            local_nemo_file = candidate
+
+    if local_nemo_file:
+        logger.info(f"{label}: Loading model from {local_nemo_file}...")
+        return nemo_asr.models.ASRModel.restore_from(local_nemo_file)
+    logger.info(f"{label}: Loading model from HF hub ({hf_model_id})...")
+    return nemo_asr.models.ASRModel.from_pretrained(hf_model_id)
+
+
+def _words_to_segments(word_timestamps: list, full_text_raw: str, audio_duration) -> list:
+    """Group word-level timestamps into sentence segments (punctuation .!? or pause > 0.5 s)."""
+    import re
+
+    segments_list = []
+    if word_timestamps:
+        PAUSE_THRESHOLD = 0.5
+        current_words = []
+        current_start = None
+
+        for i, word_info in enumerate(word_timestamps):
+            word = word_info.get('word', '').strip()
+            start = word_info.get('start', 0.0)
+            end = word_info.get('end', 0.0)
+
+            if current_start is None:
+                current_start = start
+            current_words.append(word)
+
+            is_last = (i == len(word_timestamps) - 1)
+            ends_sentence = bool(re.search(r'[.!?]$', word))
+            next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
+            has_pause = (next_start - end) > PAUSE_THRESHOLD
+
+            if ends_sentence or has_pause or is_last:
+                segment_text = ' '.join(current_words).strip()
+                if segment_text:
+                    segments_list.append({
+                        "start": round(current_start, 2),
+                        "end": round(end, 2),
+                        "text": segment_text,
+                        "speaker": None,
+                    })
+                current_words = []
+                current_start = None
+
+    elif full_text_raw:
+        # Fallback: no word timestamps - single segment
+        segments_list.append({
+            "start": 0.0,
+            "end": round(audio_duration or 0.0, 2),
+            "text": full_text_raw,
+            "speaker": None,
+        })
+    return segments_list
+
+
+def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: str, nemo_filename: str,
+                     hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool):
+    """
+    Shared NeMo pipeline for Parakeet and Canary.
+
+    - Input is converted to 16 kHz mono WAV: NeMo (lhotse) loads audio through
+      torchaudio's FFmpeg extension, which our image lacks (m4a/mp3/webm fail with
+      AudioLoadingError).
+    - Files longer than SiteSettings.chunk_duration_minutes are split into
+      overlapping chunks (same settings as WhisperX); a 12 GB GPU cannot run a
+      30 min single pass. One model load for all chunks; word timestamps are
+      offset by the chunk start and de-duplicated in the overlap.
+    - attention_switching (Parakeet/FastConformer only): local attention above
+      5 min and a one-shot local-attention retry on CUDA OOM.
+    - Word-level timestamps -> sentence segments, pyannote diarization on the
+      original file, smart speaker merging.
     """
     try:
         import torch
         import gc
-        import nemo.collections.asr as nemo_asr
+        import nemo.collections.asr  # noqa: F401 - availability check
     except ImportError:
         raise Exception("NeMo not found. Run: pip install nemo_toolkit[asr]")
-
-    import re
 
     device = WHISPER_DEVICE
 
@@ -1046,40 +1123,20 @@ def transcribe_parakeet(audio_path: str, language: str):
     # Determine audio duration (ffprobe, works for any container format)
     audio_duration = get_audio_duration(audio_path) or None
 
-    # NeMo (lhotse) loads audio through torchaudio's FFmpeg extension, which is not
-    # available in our image (m4a/mp3/webm fail with AudioLoadingError), so every
-    # input is converted to 16 kHz mono WAV first. Long files are also split into
-    # chunks (same SiteSettings as WhisperX) - a 12 GB GPU runs out of memory on a
-    # single-pass 30 min file even with local attention.
-    chunk_minutes, overlap_seconds = _parakeet_chunk_config()
+    chunk_minutes, overlap_seconds = _nemo_chunk_config()
     chunk_seconds = chunk_minutes * 60
-    work_dir = tempfile.mkdtemp(prefix="parakeet_")
+    work_dir = tempfile.mkdtemp(prefix="nemo_")
     try:
         if audio_duration and audio_duration > chunk_seconds:
             chunks = split_audio(audio_path, chunk_minutes, overlap_seconds, work_dir)
-            logger.info(f"Parakeet: Audio {audio_duration:.0f}s split into {len(chunks)} chunks of {chunk_minutes} min")
+            logger.info(f"{label}: Audio {audio_duration:.0f}s split into {len(chunks)} chunks of {chunk_minutes} min")
         else:
             wav_path = os.path.join(work_dir, "audio.wav")
             if not extract_audio_from_video(audio_path, wav_path):
-                raise Exception("Parakeet: failed to convert audio to WAV (ffmpeg)")
+                raise Exception(f"{label}: failed to convert audio to WAV (ffmpeg)")
             chunks = [(wav_path, 0.0, audio_duration or 0.0)]
 
-        # Resolve model: local .nemo checkpoint (restore_from) or HF hub (from_pretrained).
-        # from_pretrained() only accepts HF repo ids, never a local directory.
-        hf_model_id = "nvidia/parakeet-tdt-0.6b-v3"
-        local_nemo_file = None
-        if PARAKEET_MODELS_DIR:
-            os.makedirs(PARAKEET_MODELS_DIR, exist_ok=True)
-            candidate = os.path.join(PARAKEET_MODELS_DIR, "parakeet-tdt-0.6b-v3", "parakeet-tdt-0.6b-v3.nemo")
-            if os.path.isfile(candidate):
-                local_nemo_file = candidate
-
-        if local_nemo_file:
-            logger.info(f"Parakeet: Loading model from {local_nemo_file}...")
-            asr_model = nemo_asr.models.ASRModel.restore_from(local_nemo_file)
-        else:
-            logger.info(f"Parakeet: Loading model from HF hub ({hf_model_id})...")
-            asr_model = nemo_asr.models.ASRModel.from_pretrained(hf_model_id)
+        asr_model = _load_nemo_model(label, models_dir, model_subdir, nemo_filename, hf_model_id)
         if device == "cuda":
             asr_model = asr_model.cuda()
 
@@ -1092,32 +1149,32 @@ def transcribe_parakeet(audio_path: str, language: str):
 
         def _use_local_attention(reason):
             nonlocal local_attention
-            logger.info(f"Parakeet: switching to local attention mode ({reason})")
+            logger.info(f"{label}: switching to local attention mode ({reason})")
             asr_model.change_attention_model(
                 self_attention_model="rel_pos_local_attn",
                 att_context_size=[256, 256],
             )
             local_attention = True
 
-        if longest_chunk > FULL_ATTENTION_MAX_SECONDS:
+        if attention_switching and longest_chunk > FULL_ATTENTION_MAX_SECONDS:
             _use_local_attention(f"chunk {longest_chunk:.0f}s > {FULL_ATTENTION_MAX_SECONDS}s")
 
         word_timestamps = []
         text_parts = []
         half_overlap = overlap_seconds / 2.0
         for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
-            logger.info(f"Parakeet: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
+            logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
             try:
-                output = asr_model.transcribe([chunk_path], timestamps=True)
+                output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
             except torch.OutOfMemoryError:
-                if local_attention:
+                if not attention_switching or local_attention:
                     raise
                 # Last resort for a GPU shared with other models (e.g. Ollama)
-                logger.warning("Parakeet: CUDA out of memory with full attention - retrying chunk with local attention")
+                logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
                 gc.collect()
                 torch.cuda.empty_cache()
                 _use_local_attention("CUDA OOM fallback")
-                output = asr_model.transcribe([chunk_path], timestamps=True)
+                output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
             if not output:
                 continue
             result = output[0]
@@ -1153,80 +1210,71 @@ def transcribe_parakeet(audio_path: str, language: str):
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 
-    logger.info("Parakeet: Transcription complete")
+    logger.info(f"{label}: Transcription complete")
 
-    # Build segments from word-level timestamps
-    segments_list = []
     full_text_raw = ' '.join(t for t in text_parts if t).strip()
-
-    if word_timestamps:
-        # Group words into sentences by punctuation and pauses (>0.5s gap)
-        PAUSE_THRESHOLD = 0.5
-        current_words = []
-        current_start = None
-
-        for i, word_info in enumerate(word_timestamps):
-            word = word_info.get('word', '').strip()
-            start = word_info.get('start', 0.0)
-            end = word_info.get('end', 0.0)
-
-            if current_start is None:
-                current_start = start
-            current_words.append(word)
-
-            # Check if we should end this segment
-            is_last = (i == len(word_timestamps) - 1)
-            ends_sentence = bool(re.search(r'[.!?]$', word))
-            next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
-            has_pause = (next_start - end) > PAUSE_THRESHOLD
-
-            if ends_sentence or has_pause or is_last:
-                segment_text = ' '.join(current_words).strip()
-                if segment_text:
-                    segments_list.append({
-                        "start": round(current_start, 2),
-                        "end": round(end, 2),
-                        "text": segment_text,
-                        "speaker": None,
-                    })
-                current_words = []
-                current_start = None
-
-    elif full_text_raw:
-        # Fallback: no word timestamps — single segment
-        duration = audio_duration or 0.0
-        segments_list.append({
-            "start": 0.0,
-            "end": round(duration, 2),
-            "text": full_text_raw,
-            "speaker": None,
-        })
-
-    logger.info(f"Parakeet: {len(segments_list)} segments built")
+    segments_list = _words_to_segments(word_timestamps, full_text_raw, audio_duration)
+    logger.info(f"{label}: {len(segments_list)} segments built")
 
     # Diarization with pyannote
     if WHISPERX_HF_TOKEN:
-        logger.info("Parakeet: Starting diarization...")
+        logger.info(f"{label}: Starting diarization...")
         diarize_df = run_diarization_only(audio_path)
         if len(diarize_df) > 0:
             segments_list = assign_speakers_to_segments(segments_list, diarize_df)
-            logger.info("Parakeet: Diarization completed")
+            logger.info(f"{label}: Diarization completed")
         else:
-            logger.warning("Parakeet: No speakers detected by diarization")
+            logger.warning(f"{label}: No speakers detected by diarization")
     else:
-        logger.warning("Parakeet: Skipping diarization (No HF Token in .env)")
+        logger.warning(f"{label}: Skipping diarization (No HF Token in .env)")
 
     # Smart merging
     unique_speakers = set(s["speaker"] for s in segments_list if s["speaker"])
     if len(unique_speakers) > 1:
-        logger.info(f"Parakeet: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
+        logger.info(f"{label}: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
         segments_list = _merge_speaker_segments(segments_list)
     elif len(unique_speakers) == 1:
-        logger.info("Parakeet: Single speaker detected, keeping original segmentation")
+        logger.info(f"{label}: Single speaker detected, keeping original segmentation")
 
     full_text = " ".join([s["text"] for s in segments_list])
 
     return full_text, segments_list
+
+
+def transcribe_parakeet(audio_path: str, language: str):
+    """
+    NVIDIA Parakeet TDT 0.6B v3 (NeMo). Language is detected automatically by the
+    model; `language` is accepted only for interface parity. See _transcribe_nemo().
+    """
+    return _transcribe_nemo(
+        audio_path,
+        label="Parakeet",
+        models_dir=PARAKEET_MODELS_DIR,
+        model_subdir="parakeet-tdt-0.6b-v3",
+        nemo_filename="parakeet-tdt-0.6b-v3.nemo",
+        hf_model_id="nvidia/parakeet-tdt-0.6b-v3",
+        transcribe_kwargs={"timestamps": True},
+        attention_switching=True,
+    )
+
+
+def transcribe_canary(audio_path: str, language: str):
+    """
+    NVIDIA Canary 1B v2 (NeMo, EncDecMultiTask). Needs an explicit language:
+    source_lang == target_lang gives plain transcription (no translation).
+    Canary has its own dynamic long-form chunking and no attention switching;
+    our chunking still applies to bound VRAM. See _transcribe_nemo().
+    """
+    return _transcribe_nemo(
+        audio_path,
+        label="Canary",
+        models_dir=CANARY_MODELS_DIR,
+        model_subdir="canary-1b-v2",
+        nemo_filename="canary-1b-v2.nemo",
+        hf_model_id="nvidia/canary-1b-v2",
+        transcribe_kwargs={"source_lang": language, "target_lang": language, "timestamps": True, "batch_size": 1},
+        attention_switching=False,
+    )
 
 
 def transcribe_openai(audio_path: str, language: str):
@@ -1446,6 +1494,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             elif model_choice == Transcription.WhisperModel.PARAKEET or model_choice == 'nvidia-parakeet':
                 transcription.update_step("Processing with Parakeet...")
                 full_text, segments_list = transcribe_parakeet(audio_path, transcription.language)
+            elif model_choice == Transcription.WhisperModel.CANARY or model_choice == 'nvidia-canary-1b-v2':
+                transcription.update_step("Processing with Canary...")
+                full_text, segments_list = transcribe_canary(audio_path, transcription.language)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)
