@@ -57,8 +57,8 @@ Model od Alibaba, výborný pro **češtinu a 52 dalších jazyků**.
 
 Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesnými časovými razítky na úrovni slov.
 
-- Vynikající volba pro české nahrávky
-- Zvládá soubory až 3 hodiny v jednom průchodu
+- Vynikající volba pro české nahrávky — velmi rychlý (půlhodinová nahrávka za desítky sekund)
+- Dlouhé nahrávky se zpracovávají po částech (stejné nastavení délky části jako u WhisperX), délka není omezena
 - Podporuje live přepis: **Ne**
 
 ## Cloudové modely
