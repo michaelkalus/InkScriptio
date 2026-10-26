@@ -266,6 +266,13 @@ QWEN3_MODELS_DIR = os.getenv('QWEN3_MODELS_DIR', str(BASE_DIR / 'models' / 'qwen
 PARAKEET_MODELS_DIR = os.getenv('PARAKEET_MODELS_DIR', str(BASE_DIR / 'models' / 'parakeet'))
 CANARY_MODELS_DIR = os.getenv('CANARY_MODELS_DIR', str(BASE_DIR / 'models' / 'canary'))
 
+# Optional shared GPU lock (hosts where other projects use the same GPU; see README)
+GPU_LOCK_DIR = os.getenv('GPU_LOCK_DIR', '')
+GPU_LOCK_UNLOAD_OLLAMA = os.getenv('GPU_LOCK_UNLOAD_OLLAMA', 'True').lower() == 'true'
+GPU_LOCK_SUMMARY = os.getenv('GPU_LOCK_SUMMARY', 'True').lower() == 'true'
+GPU_LOCK_STALE_SECONDS = int(os.getenv('GPU_LOCK_STALE_SECONDS', '7200'))
+GPU_LOCK_UNLOAD_TIMEOUT = int(os.getenv('GPU_LOCK_UNLOAD_TIMEOUT', '60'))
+
 # Email configuration
 EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 EMAIL_HOST = os.getenv('EMAIL_HOST', '')
