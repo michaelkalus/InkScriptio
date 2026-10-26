@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import time
+import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 
@@ -30,6 +31,10 @@ logger = logging.getLogger('core.gpu_lock')
 LOCK_NAME = 'gpu.lock'
 OWNER = 'inkscriptio'
 HTTP_TIMEOUT = 10
+
+# token of the lock this worker wrote last; release() leaves a lock rewritten by
+# another worker (celery-local and celery-summary are separate holders)
+_token = None
 
 
 def enabled():
@@ -94,9 +99,11 @@ def _existing_lock():
 
 def acquire(task, ollama_url=None):
     """Write the lock and evict Ollama models. False when disabled or the dir is unwritable."""
+    global _token
     if not enabled():
         return False
     path = _lock_path()
+    token = uuid.uuid4().hex
     try:
         os.makedirs(settings.GPU_LOCK_DIR, exist_ok=True)
         previous = _existing_lock()
@@ -107,6 +114,7 @@ def acquire(task, ollama_url=None):
             'owner': OWNER,
             'task': task,
             'pid': os.getpid(),
+            'token': token,
             'created_at': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         }
         tmp = path + '.tmp'
@@ -116,15 +124,26 @@ def acquire(task, ollama_url=None):
     except OSError as exc:
         logger.warning('gpu lock: cannot write %s (%s), running without lock', path, exc)
         return False
+    _token = token
     logger.info('gpu lock: acquired for %s (%s)', task, path)
     if getattr(settings, 'GPU_LOCK_UNLOAD_OLLAMA', True):
-        unload_ollama_models(ollama_api_base(ollama_url or _default_ollama_url()),
-                             getattr(settings, 'GPU_LOCK_UNLOAD_TIMEOUT', 60))
+        # the lock is already written: whatever fails here must not leak it or fail the task
+        try:
+            base = ollama_api_base(ollama_url or _default_ollama_url())
+            unload_ollama_models(base, getattr(settings, 'GPU_LOCK_UNLOAD_TIMEOUT', 60))
+        except Exception as exc:  # noqa: BLE001 - DB or settings failure resolving the URL
+            logger.warning('gpu lock: skipping Ollama unload (%s)', exc)
     return True
 
 
 def release():
+    """Remove the lock unless another worker rewrote it meanwhile (then it is theirs)."""
     if not enabled():
+        return
+    current = _existing_lock()
+    if current and current.get('token') and current.get('token') != _token:
+        logger.info('gpu lock: left in place, now held by %s (pid %s)',
+                    current.get('task'), current.get('pid'))
         return
     try:
         os.remove(_lock_path())

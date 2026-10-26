@@ -123,6 +123,22 @@ class AcquireReleaseTests(SimpleTestCase):
                 raise RuntimeError('boom')
         self.assertFalse(os.path.exists(self.lock))
 
+    def test_lock_not_leaked_when_ollama_url_lookup_fails(self):
+        with self.settings(GPU_LOCK_UNLOAD_OLLAMA=True), \
+                mock.patch.object(gpu_lock, '_default_ollama_url', side_effect=RuntimeError('db down')), \
+                self.assertLogs('core.gpu_lock', 'WARNING'):
+            with gpu_lock.held('transcribe') as acquired:
+                self.assertTrue(acquired)
+                self.assertTrue(os.path.exists(self.lock))
+        self.assertFalse(os.path.exists(self.lock))
+
+    def test_release_leaves_lock_rewritten_by_another_worker(self):
+        gpu_lock.acquire('summary')
+        with open(self.lock, 'w') as f:
+            f.write('{"owner": "inkscriptio", "task": "transcribe", "pid": 1, "token": "other"}')
+        gpu_lock.release()
+        self.assertTrue(os.path.exists(self.lock))
+
     def test_held_can_be_disabled_per_call(self):
         with gpu_lock.held('summary', enabled=False):
             self.assertFalse(os.path.exists(self.lock))
