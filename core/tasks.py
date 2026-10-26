@@ -6,6 +6,8 @@ import logging
 from celery import shared_task
 from django.conf import settings
 
+from core import gpu_lock
+
 logger = logging.getLogger(__name__)
 
 # Import cloud utilities
@@ -1319,6 +1321,7 @@ def transcribe_openai(audio_path: str, language: str):
 
 
 @shared_task(bind=True, queue='local_queue')
+@gpu_lock.holding('transcribe')
 def transcribe_local_task(self, transcription_id: str):
     """
     Dedicated task for LOCAL Whisper transcription.
@@ -1752,6 +1755,7 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
 
 
 @shared_task(bind=True, queue='local_queue')
+@gpu_lock.holding('diarization')
 def post_process_live_recording(self, transcription_id: str):
     """
     Post-process a live recording: run pyannote diarization on complete audio,
@@ -2168,6 +2172,7 @@ def cleanup_expired_notes():
 
 
 @shared_task(bind=True, queue='local_queue')
+@gpu_lock.holding('chunk-retry')
 def retry_single_chunk(self, transcription_id: str, chunk_index: int):
     """Retry a specific failed chunk."""
     from django.utils import timezone
@@ -2331,14 +2336,17 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         # 4. Generate summary based on provider
         if provider == "ollama":
-            summary_data = generate_summary_with_ollama(
-                text=transcription.text,
-                template_prompt=template.prompt,
-                model_name=ollama_model_name,
-                base_url=site_settings.ollama_base_url,
-                language=transcription.language,
-                progress_key=progress_key
-            )
+            # optional shared GPU lock: evict foreign models so the summary model gets the GPU
+            with gpu_lock.held('summary', ollama_url=site_settings.ollama_base_url,
+                               enabled=settings.GPU_LOCK_SUMMARY):
+                summary_data = generate_summary_with_ollama(
+                    text=transcription.text,
+                    template_prompt=template.prompt,
+                    model_name=ollama_model_name,
+                    base_url=site_settings.ollama_base_url,
+                    language=transcription.language,
+                    progress_key=progress_key
+                )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]
             result.generation_time_seconds = summary_data["generation_time"]

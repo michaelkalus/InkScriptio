@@ -12,7 +12,7 @@ import tempfile
 from unittest import mock
 
 import requests
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from core import gpu_lock
 
@@ -137,3 +137,74 @@ class AcquireReleaseTests(SimpleTestCase):
         self.assertFalse(os.path.exists(self.lock))
         self.assertEqual(work.gpu_lock_task, 'diarization')
         self.assertEqual(work.__name__, 'work')
+
+
+class TaskWiringTests(SimpleTestCase):
+    """The local_queue GPU tasks hold the lock around their whole body."""
+
+    def test_transcribe_local_task_holds_lock(self):
+        from core import tasks
+        order = []
+        with mock.patch.object(gpu_lock, 'acquire',
+                               side_effect=lambda task, ollama_url=None: order.append(('acquire', task)) or True), \
+                mock.patch.object(gpu_lock, 'release', side_effect=lambda: order.append('release')), \
+                mock.patch.object(tasks, 'transcribe_audio_logic',
+                                  side_effect=lambda *a, **k: order.append('work')):
+            tasks.transcribe_local_task.run('tid')
+        self.assertEqual(order, [('acquire', 'transcribe'), 'work', 'release'])
+
+    def test_lock_released_when_task_raises(self):
+        from core import tasks
+        with mock.patch.object(gpu_lock, 'acquire', return_value=True), \
+                mock.patch.object(gpu_lock, 'release') as rel, \
+                mock.patch.object(tasks, 'transcribe_audio_logic', side_effect=RuntimeError('boom')):
+            with self.assertRaises(RuntimeError):
+                tasks.transcribe_local_task.run('tid')
+        rel.assert_called_once()
+
+    def test_diarization_and_chunk_retry_are_wrapped(self):
+        from core import tasks
+        self.assertEqual(getattr(tasks.post_process_live_recording.run, 'gpu_lock_task', None),
+                         'diarization')
+        self.assertEqual(getattr(tasks.retry_single_chunk.run, 'gpu_lock_task', None), 'chunk-retry')
+
+
+class SummaryLockTests(TestCase):
+    """The Ollama summary branch holds the lock unless GPU_LOCK_SUMMARY is off."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from core.models import MediaFile, Transcription, SummaryTemplate
+        self.user = User.objects.create_user('gpuuser', 'gpu@example.com', 'password')
+        media = MediaFile.objects.create(owner=self.user, file='t.mp3', original_filename='t.mp3',
+                                         mime_type='audio/mpeg', file_size=1, duration_seconds=1)
+        self.transcription = Transcription.objects.create(
+            media_file=media, owner=self.user, status=Transcription.Status.COMPLETED,
+            text='Some text to summarize.')
+        self.template = SummaryTemplate.objects.create(name='T', prompt='Summarize.', is_global=True)
+
+    def _run(self):
+        from core.tasks import generate_summary_task
+        with mock.patch('core.ollama_utils.generate_summary_with_ollama',
+                        return_value={'text': 's', 'model': 'qwen3-8b-24k', 'tokens': 1,
+                                      'generation_time': 0.1}), \
+                mock.patch('core.models.SiteSettings.get',
+                           return_value=mock.MagicMock(ollama_base_url='http://ollama:11434/v1',
+                                                       ollama_model='qwen3-8b-24k',
+                                                       ollama_model_large='')), \
+                mock.patch.object(gpu_lock, 'acquire', return_value=True) as acquire, \
+                mock.patch.object(gpu_lock, 'release') as release:
+            generate_summary_task(transcription_id=str(self.transcription.id),
+                                  template_id=str(self.template.id), provider='ollama')
+        return acquire, release
+
+    def test_summary_holds_lock_with_site_ollama_url(self):
+        with self.settings(GPU_LOCK_SUMMARY=True):
+            acquire, release = self._run()
+        acquire.assert_called_once_with('summary', ollama_url='http://ollama:11434/v1')
+        release.assert_called_once()
+
+    def test_summary_lock_can_be_disabled(self):
+        with self.settings(GPU_LOCK_SUMMARY=False):
+            acquire, _ = self._run()
+        acquire.assert_not_called()
