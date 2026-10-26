@@ -213,6 +213,41 @@ docker compose exec ollama ollama pull qwen3:8b
 python3 scripts/setup_ollama_model.py qwen3:8b 24000
 ```
 
+## Sharing the GPU with other projects (optional)
+
+On a host where another project uses the same GPU (for example an image-scoring
+service holding a large model in Ollama), local transcription can fail with
+`CUDA failed with error out of memory`. CUDA has no priorities, so Inkscriptio
+offers a cooperative **lock file** instead:
+
+- Before local ASR, diarization or an Ollama summary the worker writes
+  `<GPU_LOCK_DIR>/gpu.lock` (JSON: `owner`, `task`, `pid`, `created_at`).
+- It then evicts every model loaded in the Ollama server (`keep_alive: 0`) and waits
+  until `/api/ps` is empty (at most `GPU_LOCK_UNLOAD_TIMEOUT` seconds).
+- When the task finishes (or fails) the lock is removed.
+- Other projects poll the file and pause their own GPU work while it exists; they
+  should treat a file older than `GPU_LOCK_STALE_SECONDS` as forgotten.
+
+Everything is off unless `GPU_LOCK_DIR` is set. Both compose stacks must mount the
+same host directory:
+
+```ini
+# Host directory shared with the other project (mounted as /gpu-lock in the workers)
+GPU_LOCK_HOST_DIR=/data/gpu-lock
+# Path inside the container; empty = feature disabled (default)
+GPU_LOCK_DIR=/gpu-lock
+
+# Optional tuning (defaults shown)
+GPU_LOCK_UNLOAD_OLLAMA=True     # evict Ollama models before the task
+GPU_LOCK_SUMMARY=True           # also hold the lock during Ollama summaries
+GPU_LOCK_STALE_SECONDS=7200     # advertised stale limit for consumers
+GPU_LOCK_UNLOAD_TIMEOUT=60      # seconds to wait for Ollama to free the GPU
+```
+
+Create the directory once on the host with `mkdir -m 777 /data/gpu-lock` so both
+stacks can write to it, then `docker compose up -d`. A consumer only needs to poll
+`<dir>/gpu.lock`; no other coupling with Inkscriptio is required.
+
 ---
 
 ## Nginx (optional)

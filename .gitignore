@@ -55,3 +55,6 @@ debug_*.mp3
 .venv/
 .superpowers/
 .codegraph/
+
+# Shared GPU lock dir (compose bind mount, see README)
+gpu-lock/
