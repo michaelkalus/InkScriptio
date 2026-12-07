@@ -133,6 +133,7 @@ class UploadModelAllowlistTest(TestCase):
         create.assert_not_called()
 
 
+@override_settings(CHANNEL_LAYERS={'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}})
 class LiveSocketPolicyTest(TransactionTestCase):
     """The WebSocket must enforce secure mode and the model allowlist itself."""
 
