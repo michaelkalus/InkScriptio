@@ -1,6 +1,6 @@
 # Přihlášení do aplikace
 
-Do aplikace Inkscriptio se můžete přihlásit dvěma způsoby, v závislosti na konfiguraci vaší organizace.
+Do aplikace InkScriptio se můžete přihlásit dvěma způsoby, v závislosti na konfiguraci vaší organizace.
 
 ## Klasické přihlášení (e-mail a heslo)
 
@@ -12,11 +12,11 @@ Tato metoda je určena pro uživatele, kterým administrátor vytvořil účet p
 
 ## Přihlášení přes Microsoft (SSO)
 
-Pokud vaše organizace používá Microsoft 365, můžete se přihlásit jedním kliknutím bez nutnosti zadávat samostatné heslo pro Inkscriptio.
+Pokud vaše organizace používá Microsoft 365, můžete se přihlásit jedním kliknutím bez nutnosti zadávat samostatné heslo pro InkScriptio.
 
 1. Na přihlašovací stránce klikněte na tlačítko **Sign in with Microsoft**.
 2. Pokud nejste přihlášeni v prohlížeči ke svému Microsoft účtu, budete k tomu vyzváni.
-3. Po úspěšném ověření u Microsoftu vás systém automaticky přesměruje do aplikace Inkscriptio.
+3. Po úspěšném ověření u Microsoftu vás systém automaticky přesměruje do aplikace InkScriptio.
 
 !!! tip "První přihlášení"
     Pokud se přihlašujete poprvé přes Microsoft a administrátor vaši skupinu povolil, systém vám automaticky vytvoří účet.

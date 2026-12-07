@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load transcription_tags %}
 
-{% block title %}{{ transcription.title|default:transcription.display_filename }} - Inkscriptio{% endblock %}
+{% block title %}{{ transcription.title|default:transcription.display_filename }} - InkScriptio{% endblock %}
 
 {% block content %}
 <script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>

@@ -1,5 +1,5 @@
 """
-System diagnostics for Inkscriptio admin.
+System diagnostics for InkScriptio admin.
 Each function returns a dict with 'ok' (bool) and 'message' (str).
 """
 import json
@@ -23,8 +23,8 @@ def test_smtp(recipient_email):
     try:
         from django.core.mail import send_mail
         send_mail(
-            subject='Inkscriptio — SMTP Test',
-            message='This is a test email from Inkscriptio. Your SMTP configuration is working correctly.',
+            subject='InkScriptio — SMTP Test',
+            message='This is a test email from InkScriptio. Your SMTP configuration is working correctly.',
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient_email],
             fail_silently=False,

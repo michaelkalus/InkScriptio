@@ -5,6 +5,36 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Live transcription WebSocket now enforces secure mode and the live model allowlist on the server before any audio is accepted; previously a client could request a cloud engine regardless of secure mode. The default strategy when the client sends none is local
+- Upload validates the selected model against the administrator's enabled models for the chosen strategy (previously only hidden in the interface)
+- Upload by URL refuses destinations that resolve to private or internal addresses, validated on every redirect (SSRF). `URL_DOWNLOAD_ALLOW_PRIVATE=True` restores the old behavior for hosts on your own network. SharePoint / OneDrive links are recognized by host name instead of a substring match
+- Admin Celery monitor escapes file names and task details (stored XSS reachable by any user through a file name)
+- No open redirect through `next` after sign-in or through the Microsoft OAuth return URL
+- The **SSO enabled** switch is now enforced by the OIDC backend, not only by hiding the button
+- Rate limits use the trusted client address behind a reverse proxy instead of the proxy's address (one shared bucket for all users)
+- The bundled nginx profile no longer serves `/media/` from disk; uploaded files are only available through the authenticated application views
+- `DEBUG` now defaults to `False`, and the application refuses to start with a missing or placeholder `SECRET_KEY` unless `DEBUG=True`. **Upgrade note:** development setups that relied on the old default must set `DEBUG=True`
+- The Docker entrypoint does not create the admin account while `DJANGO_SUPERUSER_PASSWORD` is still the `change-me` placeholder
+- `/.well-known/security.txt` is published only when `SECURITY_CONTACT` is set (it previously contained a hard-coded contact)
+- Patched releases of web-facing dependencies: Django 5.2.20, Daphne 4.2.3, Twisted 26.10.0, autobahn 26.7.1, cryptography 46.0.7, urllib3 2.8.0, requests 2.33.1, aiohttp 3.14.5, Pillow 12.3.0, sqlparse 0.6.1 and others
+- Private environment backup files removed from the repository; `.gitignore` and `.dockerignore` now exclude every `.env*` file except `.env.example`
+
+### Changed
+
+- README rewritten for the public release; detailed guides moved to `docs/guide/` (installation, configuration, hardware, privacy and data flow, operations)
+- New project files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `ROADMAP.md`, `THIRD_PARTY_NOTICES.md`, issue and pull request templates, CI workflow
+- `docker-compose.cpu.yml`: override that removes the NVIDIA GPU reservation for hosts without one (experimental)
+- `requirements-ci.txt`: light environment for running the test suite without the machine-learning stack
+
+### Fixed
+
+- The per-user interface language was never applied or saved (wrong related name)
+- Deleting the media of another user's transcription returned a redirect instead of 404 (no data was affected)
+- Unknown summarization providers are rejected with HTTP 400
+- Test suite: removed an empty `core/tests.py` that broke test discovery, ML-only tests are skipped when PyTorch is not installed, two stale tests updated
+
 ### Added
 
 - Optional shared GPU lock (`GPU_LOCK_DIR`): before local ASR, diarization and Ollama summaries the worker writes `<dir>/gpu.lock`, evicts all Ollama models (`keep_alive: 0`) and removes the lock afterwards, so other GPU projects on the same host can pause; `GPU_LOCK_HOST_DIR` compose mount, `GPU_LOCK_UNLOAD_OLLAMA`, `GPU_LOCK_SUMMARY`, `GPU_LOCK_STALE_SECONDS`, `GPU_LOCK_UNLOAD_TIMEOUT` (see README "Sharing the GPU with other projects")

@@ -1,355 +1,246 @@
-# Inkscriptio
+<p align="center">
+  <img src="static/inkscriptio_logo.png" alt="InkScriptio" width="260">
+</p>
 
-Django-based audio/video transcription application using [faster-whisper](https://github.com/SYSTRAN/faster-whisper) for speech-to-text. Supports local GPU processing, multiple ASR models, speaker diarization, live microphone recording with real-time transcription, and optional cloud APIs.
+<h1 align="center">InkScriptio</h1>
+
+<p align="center"><strong>Your recordings. Your infrastructure. Your AI.</strong></p>
+
+<p align="center">
+Self-hosted AI transcription and summarization for individuals and teams.<br>
+Local speech recognition, speaker diarization, live recording, Ollama summaries and optional cloud providers.
+</p>
+
+<p align="center">
+  <a href="docs/guide/installation.md">Installation</a> ·
+  <a href="docs/guide/configuration.md">Configuration</a> ·
+  <a href="docs/guide/hardware.md">Hardware</a> ·
+  <a href="docs/guide/privacy-and-data-flow.md">Privacy</a> ·
+  <a href="docs/guide/operations.md">Operations</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="SECURITY.md">Security</a>
+</p>
+
+---
+
+InkScriptio is a web application you run on your own server. People upload or
+record audio and video in the browser; the server transcribes it with local
+speech-recognition models, separates speakers, and can summarize the result with
+a local LLM. One GPU server can serve a whole team, and nobody needs to install
+anything on their computer.
+
+![Transcription detail with waveform player](user_manual/docs/assets/screenshots/transcription-detail.png)
+
+<details>
+<summary>More screenshots</summary>
+
+| Dashboard | Upload |
+|---|---|
+| ![Dashboard](user_manual/docs/assets/screenshots/dashboard.png) | ![Upload](user_manual/docs/assets/screenshots/upload.png) |
+
+| Transcript with speakers | AI summary |
+|---|---|
+| ![Segments](user_manual/docs/assets/screenshots/transcription-segments.png) | ![Summary](user_manual/docs/assets/screenshots/transcription-summary.png) |
+
+Screenshots show the Czech interface with synthetic test data. An English
+interface is included.
+
+</details>
+
+## Why InkScriptio?
+
+- **Runs on your infrastructure.** Recordings, transcripts and summaries are
+  stored on your server. Local models process them without sending content to a
+  third party.
+- **No mandatory subscription.** The application and the local models it uses
+  are free to run. Cloud providers are optional add-ons that an administrator
+  has to configure.
+- **Not tied to one model.** Choose between several local speech-recognition
+  backends (Whisper family, NVIDIA Parakeet and Canary, Qwen3-ASR) depending on
+  language, accuracy and hardware.
+- **Built for teams.** Multi-user from the start: per-user ownership of files
+  and transcripts, Microsoft Entra ID single sign-on, shared processing queues,
+  retention policies, an audit log and an admin interface.
+- **Czech and English.** Both the interface and the transcription workflow
+  support Czech and English.
+
+Running software on your own server does not make a deployment compliant with
+GDPR or any other regulation by itself, and no software is perfectly secure.
+See [Privacy and data flow](docs/guide/privacy-and-data-flow.md) for what
+InkScriptio does and does not do.
 
 ## Features
 
-- **Local transcription** — Whisper (faster-whisper), WhisperX, Qwen3-ASR, Parakeet TDT
-- **Speaker diarization** — via pyannote.audio (requires HuggingFace token)
-- **Live recording** — browser microphone capture with real-time transcription
-- **Cloud APIs** — OpenAI Whisper, Google Cloud STT (Chirp 3), ElevenLabs Scribe, Deepgram Nova-3
-- **AI summarization** — via local Ollama or Anthropic Claude API
-- **Multi-user** — per-user file/transcription ownership, SSO (Azure AD) support
-- **Multilingual UI** — Czech and English
+| Area | What is included |
+|---|---|
+| Input | File upload (audio and video), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, HTTP API with per-user API keys for scripts and recording devices |
+| Local speech recognition | faster-whisper, WhisperX, NVIDIA Parakeet TDT 0.6B v3, NVIDIA Canary 1B v2, Qwen3-ASR 1.7B |
+| Speaker diarization | pyannote.audio, with speaker renaming in the transcript |
+| Live transcription | Microphone (and shared tab or screen audio where the browser supports it) streamed over WebSocket with a live preview; speakers are assigned after the recording ends |
+| Transcript editor | Segment editing synchronized with a waveform player, speaker labels, flags, tags, search and filters |
+| AI summaries | Local LLM through Ollama, or Anthropic Claude if the administrator enables it; reusable summary templates |
+| Export | TXT, PDF and DOCX from the interface; SRT and VTT through the device API |
+| Users and access | Local accounts, Microsoft Entra ID (Azure AD) SSO with group restriction, per-user API keys, per-user data isolation |
+| Administration | Enabled-model management, secure mode (cloud processing disabled), retention policies, audit log, usage report, system diagnostics, queue monitoring |
+| Deployment | Docker Compose with PostgreSQL, Redis, Celery workers and an ASGI server; optional Nginx and Ollama profiles |
 
-## Requirements
+Optional cloud speech-to-text providers: OpenAI Whisper API, Google Cloud
+Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 and Deepgram Nova-3.
 
-- **Docker** with Docker Compose v2
-- **NVIDIA GPU** with CUDA support (for local transcription)
-- **NVIDIA Container Toolkit** — [installation guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
-- **Ollama** (optional) — for AI summarization
+### Supported models
 
-Verify GPU access in Docker:
+| Model | Type | Languages | Timestamps | Live | Notes |
+|---|---|---|---|---|---|
+| faster-whisper (`tiny` … `large-v3`, `turbo`) | Local | Multilingual | Segment level | `large-v3`, `turbo` | Runs on CPU or NVIDIA GPU |
+| WhisperX (`whisperx-large-v3`) | Local | Multilingual | Word level (aligned) | Yes | Recommended default with diarization |
+| NVIDIA Parakeet TDT 0.6B v3 | Local | 25 European languages | Word level | No | Fastest measured backend; automatic language detection |
+| NVIDIA Canary 1B v2 | Local | 25 European languages | Word level | No | Uses the language selected at upload |
+| Qwen3-ASR 1.7B | Local | 52 languages | Estimated from sentence length | No | The model returns text only |
+| OpenAI Whisper API | Cloud | Multilingual | Segment level | No | Optional |
+| Google Cloud STT (Chirp 3) | Cloud | Multilingual | Word level | No | Optional; needs a GCS bucket |
+| ElevenLabs Scribe v2 | Cloud | Multilingual | Word level | No | Optional; built-in diarization |
+| Deepgram Nova-3 | Cloud | Multilingual | Word level | Yes | Optional; built-in diarization |
+
+The upload form currently offers **Czech and English** as the transcription
+language. The models themselves support more languages; exposing them in the
+interface is on the [roadmap](ROADMAP.md).
+
+## Quick start
+
+Requirements: a Linux host with Docker and Docker Compose v2, an NVIDIA GPU with
+the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
+and internet access for the first model download. See
+[Hardware and platforms](docs/guide/hardware.md) for details and for running
+without a GPU.
+
 ```bash
-docker run --rm --gpus all nvidia/cuda:12.1.0-base-ubuntu22.04 nvidia-smi
-```
-
-## Installation
-
-### 1. Clone the repository
-
-```bash
-git clone <repo-url> inkscriptio
+git clone https://github.com/michaelkalus/InkScriptio.git inkscriptio
 cd inkscriptio
-```
-
-### 2. Create the `.env` file
-
-```bash
 cp .env.example .env
 ```
 
-Edit `.env` — see the [Configuration](#configuration) section below for all parameters.
-
-### 3. Start the application
-
-```bash
-docker compose up -d
-```
-
-On first start, the container will automatically:
-- Run database migrations
-- Collect static files
-- Download the default Whisper model (set by `WHISPER_DEFAULT_MODEL`)
-- Download pyannote diarization models (if `WHISPERX_HF_TOKEN` is set)
-- Create the admin superuser (from `DJANGO_SUPERUSER_*` variables)
-
-Then open: **http://localhost:8000**
-
-### 4. Admin setup (first login)
-
-Log in to the Django admin at `/admin/` with the superuser credentials you set in `.env`.
-
-In **Site Settings**, configure:
-- **Default model** and strategy
-- **Enabled models** (which local/cloud models are shown to users)
-- **AI summarization** — enable Ollama or cloud summarization
-
----
-
-## Configuration
-
-### Required settings
-
-| Variable | Description |
-|---|---|
-| `SECRET_KEY` | Django secret key — generate with: `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
-| `POSTGRES_PASSWORD` / `DB_PASSWORD` | PostgreSQL password (set both to the same value) |
-| `DJANGO_SUPERUSER_USERNAME` | Admin username for first login |
-| `DJANGO_SUPERUSER_PASSWORD` | Admin password for first login |
-| `ALLOWED_HOSTS` | Comma-separated hostnames (e.g. `localhost,192.168.1.10`) |
-
-### Whisper (GPU setup for RTX 4090)
+Edit `.env` and set at least:
 
 ```ini
+SECRET_KEY=<output of the command below>
+DB_PASSWORD=<a strong password>
+POSTGRES_PASSWORD=<the same password>
+DJANGO_SUPERUSER_PASSWORD=<your admin password>
+ALLOWED_HOSTS=localhost,<your server name or IP>
 WHISPER_DEVICE=cuda
 WHISPER_COMPUTE=float16
-
-# Model to use (downloaded automatically on first start):
-WHISPER_DEFAULT_MODEL=whisperx-large-v3
-
-# Download multiple models at once (comma-separated):
-# WHISPER_DOWNLOAD_MODELS=large-v3,turbo
-
-# After first download, set to True to prevent unnecessary network checks:
-WHISPER_LOCAL_FILES_ONLY=False
 ```
-
-Available models: `tiny`, `base`, `small`, `medium`, `large-v3`, `turbo`
-
-The GPU deploy block is already active in `docker-compose.yml` — no changes needed.
-
-### Speaker Diarization (pyannote) — optional but recommended
-
-Diarization identifies **who spoke when** in the transcript.
-
-**Setup:**
-
-1. Create a HuggingFace account at [huggingface.co](https://huggingface.co)
-2. Generate a token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) (read access is sufficient)
-3. Accept the model license terms (required — access is otherwise denied):
-   - [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
-   - [pyannote/speaker-diarization-3.1](https://huggingface.co/pyannote/speaker-diarization-3.1)
-4. Add to `.env`:
-
-```ini
-WHISPERX_HF_TOKEN=hf_your_token_here
-```
-
-Models are downloaded automatically on first start when the token is set. Download takes a few minutes (~500 MB).
-
-### Additional ASR models (optional)
-
-#### Qwen3-ASR 1.7B
-Fast multilingual ASR, 52 languages including Czech. No word-level timestamps (estimated).
-```ini
-DOWNLOAD_QWEN3_MODEL=true
-```
-
-#### Parakeet TDT 0.6B
-NeMo-based ASR, 25 EU languages including Czech. Native word-level timestamps, automatic language detection.
-```ini
-DOWNLOAD_PARAKEET_MODEL=true
-```
-
-#### Canary 1B v2
-NeMo-based ASR, 25 EU languages including Czech. Word-level timestamps, uses the language selected at upload (no auto-detection). ~6.4 GB download.
-```ini
-DOWNLOAD_CANARY_MODEL=true
-```
-
-The models are downloaded automatically on first start when the variable is set. Enable them in **Admin → Site Settings → Enabled Models** after download.
-
----
-
-## Ollama (AI Summarization)
-
-Ollama is used for generating summaries, flashcards, and other AI tools from transcripts.
-
-### Option A: Ollama running on the host machine (recommended)
-
-Install Ollama natively: [ollama.com](https://ollama.com)
 
 ```bash
-# Install and start Ollama (runs on port 11434)
-ollama serve
-```
+# Generate a secret key
+docker run --rm python:3.11-slim python -c "import secrets; print(secrets.token_urlsafe(50))"
 
-In `.env`:
-```ini
-OLLAMA_BASE_URL=http://host.docker.internal:11434/v1
-```
-
-The `host.docker.internal` hostname is automatically configured in `docker-compose.yml` to reach the host from inside Docker.
-
-**Setup Ollama models with the required context window:**
-
-The script pulls the base model and creates a custom variant with the desired context window:
-
-```bash
-# GPU variant — 24k context (fast, uses ~6GB VRAM)
-python3 scripts/setup_ollama_model.py qwen3:8b 24000
-
-# CPU fallback — 120k context (slower, handles long transcripts)
-python3 scripts/setup_ollama_model.py qwen3:8b 120000
-```
-
-After setup, add the model names to `.env` (the script prints the exact names):
-```ini
-OLLAMA_MODEL=qwen3-8b-24k        # GPU model — fast, used by default
-OLLAMA_MODEL_LARGE=qwen3-8b-120k  # CPU fallback for long transcripts (optional)
-```
-
-`OLLAMA_MODEL_LARGE` is optional. When set, transcriptions longer than ~20k tokens automatically use the large model. Leave it empty to always use the default model.
-
-**Note:** On RTX 4090 with 24 GB VRAM, the default `OLLAMA_NUM_PARALLEL=1` in the Docker profile is conservative. When running Ollama natively, you can use the Ollama defaults freely.
-
-You can use any model available in Ollama — just download it and set the name in `.env`. The setup script accepts any base model:
-```bash
-# Examples with other models
-python3 scripts/setup_ollama_model.py llama3.1:8b 24000
-python3 scripts/setup_ollama_model.py qwen2.5:14b 24000
-
-# List installed models:
-python3 scripts/setup_ollama_model.py
-```
-
-### Option B: Ollama in Docker (--profile ollama)
-
-Starts Ollama as a Docker service alongside the application.
-
-```bash
-docker compose --profile ollama up -d
-```
-
-In `.env`:
-```ini
-OLLAMA_BASE_URL=http://ollama:11434/v1
-```
-
-Then pull and set up models inside the container:
-```bash
-docker compose exec ollama ollama pull qwen3:8b
-python3 scripts/setup_ollama_model.py qwen3:8b 24000
-```
-
-## Sharing the GPU with other projects (optional)
-
-On a host where another project uses the same GPU (for example an image-scoring
-service holding a large model in Ollama), local transcription can fail with
-`CUDA failed with error out of memory`. CUDA has no priorities, so Inkscriptio
-offers a cooperative **lock file** instead:
-
-- Before local ASR, diarization or an Ollama summary the worker writes
-  `<GPU_LOCK_DIR>/gpu.lock` (JSON: `owner`, `task`, `pid`, `created_at`).
-- It then evicts every model loaded in the Ollama server (`keep_alive: 0`) and waits
-  until `/api/ps` is empty (at most `GPU_LOCK_UNLOAD_TIMEOUT` seconds).
-- When the task finishes (or fails) the lock is removed.
-- Other projects poll the file and pause their own GPU work while it exists; they
-  should treat a file older than `GPU_LOCK_STALE_SECONDS` as forgotten.
-
-Everything is off unless `GPU_LOCK_DIR` is set. Both compose stacks must mount the
-same host directory:
-
-```ini
-# Host directory shared with the other project (mounted as /gpu-lock in the workers)
-GPU_LOCK_HOST_DIR=/data/gpu-lock
-# Path inside the container; empty = feature disabled (default)
-GPU_LOCK_DIR=/gpu-lock
-
-# Optional tuning (defaults shown)
-GPU_LOCK_UNLOAD_OLLAMA=True     # evict Ollama models before the task
-GPU_LOCK_SUMMARY=True           # also hold the lock during Ollama summaries
-GPU_LOCK_STALE_SECONDS=7200     # advertised stale limit for consumers
-GPU_LOCK_UNLOAD_TIMEOUT=60      # seconds to wait for Ollama to free the GPU
-```
-
-Create the directory once on the host with `mkdir -m 777 /data/gpu-lock` so both
-stacks can write to it, then `docker compose up -d`. A consumer only needs to poll
-`<dir>/gpu.lock`; no other coupling with Inkscriptio is required.
-
----
-
-## Nginx (optional)
-
-The built-in Nginx profile adds a reverse proxy with static file serving and WebSocket support.
-
-```bash
-docker compose --profile nginx up -d
-```
-
-This exposes port 80. The `docker/nginx.conf` is pre-configured for the application (static files, WebSocket `/ws/`, large file uploads up to 500 MB).
-
-For HTTPS, use Nginx Proxy Manager or Caddy in front of the application instead. If using Nginx Proxy Manager, enable **Websockets Support** on the proxy host for live transcription.
-
-When running behind a reverse proxy that handles SSL:
-```ini
-SECURE_SSL_REDIRECT=False
-CSRF_TRUSTED_ORIGINS=https://inkscriptio.yourdomain.com
-SITE_URL=https://inkscriptio.yourdomain.com
-ALLOWED_HOSTS=inkscriptio.yourdomain.com
-```
-
----
-
-## Combining profiles
-
-```bash
-# Ollama in Docker + Nginx:
-docker compose --profile ollama --profile nginx up -d
-```
-
----
-
-## Data directories
-
-All persistent data is stored under a single base directory controlled by the `DATA_DIR` variable (default: `./data` relative to `docker-compose.yml`).
-
-| Subdirectory | Contents |
-|---|---|
-| `media/` | Uploaded audio/video files |
-| `models/whisper/` | Whisper models |
-| `models/pyannote/` | Pyannote diarization models |
-| `models/qwen3/` | Qwen3-ASR model |
-| `models/parakeet/` | Parakeet TDT model |
-| `models/canary/` | Canary 1B v2 model |
-| `postgres/` | PostgreSQL data |
-| `logs/` | Application logs |
-| `ollama/` | Ollama model cache (--profile ollama) |
-
-**Default (no configuration needed):** Docker creates `./data/` automatically next to `docker-compose.yml`.
-
-**Custom path** (e.g. dedicated disk): add to `.env`:
-```bash
-DATA_DIR=/data/inkscriptio
-```
-
----
-
-## Useful commands
-
-```bash
-# View logs
-docker compose logs -f web
-docker compose logs -f celery-local
-
-# Restart after code changes
+# Build and start
 docker compose up -d --build
-
-# Django management
-docker compose exec web python manage.py createsuperuser
-docker compose exec web python manage.py shell
-
-# Download models manually (if auto-download was skipped)
-docker compose exec web python scripts/download_models.py large-v3
-docker compose exec web python scripts/download_pyannote_models.py
-
-# Stop everything
-docker compose down
-
-# Benchmark Ollama summarization speed (tokens/s across short/medium/long prompts)
-# No dependencies needed — runs standalone against any Ollama instance
-python3 scripts/benchmark_ollama.py
-python3 scripts/benchmark_ollama.py http://192.168.1.100:11434
-python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-48k
+docker compose logs -f web
 ```
 
----
+The first start runs database migrations, downloads the default speech model
+and creates the admin account. The application refuses to start with the
+placeholder `SECRET_KEY`, and it does not create an admin account while
+`DJANGO_SUPERUSER_PASSWORD` is still `change-me`.
 
-## Cloud API integrations (optional)
+Open **http://localhost:8000**, sign in as the admin user and review
+**Admin → Site Settings** (default model, enabled models, retention, secure
+mode).
 
-All cloud integrations are disabled by default. Enable in **Admin → Site Settings → Enabled Cloud Models**.
+Continue with the [installation guide](docs/guide/installation.md) for speaker
+diarization, summaries with Ollama, HTTPS behind a reverse proxy and the
+additional models.
 
-| Service | Variable | Notes |
-|---|---|---|
-| OpenAI Whisper | `OPENAI_API_KEY` | Standard Whisper API |
-| Google Cloud STT | `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_STT_BUCKET` | Chirp 3, requires GCS bucket |
-| ElevenLabs Scribe | `ELEVENLABS_API_KEY` | Built-in diarization, up to 10h/file |
-| Deepgram Nova-3 | `DEEPGRAM_API_KEY` | Batch + live streaming, built-in diarization |
-| Anthropic Claude | `ANTHROPIC_API_KEY` | Cloud alternative to Ollama for summarization |
+## Hardware and platforms
 
----
+| Platform | Status |
+|---|---|
+| Linux + NVIDIA GPU (Docker) | Supported. Developed and operated on an RTX 3060 12 GB |
+| Linux, CPU only (Docker) | Works with the Whisper models using the CPU override file; slow, not smoke-tested for this release |
+| macOS / Apple Silicon | No GPU acceleration (no Metal/MLX backend). CPU only through Docker Desktop with the CPU override; not smoke-tested for this release |
+| Windows | Not tested |
 
-## Full `.env` reference
+Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:
+Parakeet TDT 0.6B transcribed it in about 12 s (about 95 s including
+diarization of 4 speakers); Canary 1B v2 in about 60 s (about 160 s including
+diarization, peak 10.7 GB VRAM). These are single runs on one machine, not a
+benchmark suite. Accuracy (WER) has not been measured yet. Details and VRAM
+guidance are in [Hardware and platforms](docs/guide/hardware.md).
 
-See `.env.example` for all available parameters with descriptions and examples.
+## Architecture
+
+```
+Browser ──HTTPS / WebSocket──▶ web (Django + Daphne, ASGI)
+                                 │
+                 ┌───────────────┼──────────────────────┐
+                 ▼               ▼                      ▼
+           PostgreSQL          Redis              media volume
+                                 │
+        ┌────────────────────────┼─────────────────────────┐
+        ▼                        ▼                         ▼
+  celery-local             celery-summary             celery-cloud
+  local ASR + diarization  summaries through Ollama   optional cloud APIs
+  (GPU, one job at a time) (one job at a time)        (only if enabled)
+```
+
+- **Local path (default):** audio stays on the server. `celery-local` runs the
+  speech model and pyannote diarization on the GPU; `celery-summary` sends the
+  transcript text to your Ollama server.
+- **Cloud path (optional):** when an administrator has configured a provider
+  API key and a user chooses a cloud model, `celery-cloud` sends the audio (or,
+  for Claude summaries, the transcript text) to that provider. Secure mode
+  disables this path on the server.
+
+More detail: [Privacy and data flow](docs/guide/privacy-and-data-flow.md).
+
+## Documentation
+
+| Guide | Contents |
+|---|---|
+| [Installation](docs/guide/installation.md) | Step-by-step setup, required settings, first login, model downloads |
+| [Configuration](docs/guide/configuration.md) | Diarization, Ollama, SSO, reverse proxy and HTTPS, cloud providers, data directories |
+| [Hardware and platforms](docs/guide/hardware.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
+| [Privacy and data flow](docs/guide/privacy-and-data-flow.md) | What leaves the server and when, secure mode, retention, network requirements |
+| [Operations](docs/guide/operations.md) | Backup and restore, upgrades, monitoring, troubleshooting |
+| [User manual](user_manual/docs/index.md) | End-user manual (Czech), also served inside the application at `/manual/` |
+| [API](user_manual/docs/api.md) | Upload recordings and fetch transcripts from scripts and recording devices |
+| [Translating](TRANSLATING.md) | How to add or improve a translation |
+
+## Project status
+
+InkScriptio is used in production by its author and is being opened to the
+community as a **public beta**. Expect rough edges; the [roadmap](ROADMAP.md)
+lists known limitations and planned work. Support is provided on a best-effort
+basis through GitHub issues.
+
+## Contributing
+
+Bug reports, translations and pull requests are welcome. Please read
+[CONTRIBUTING.md](CONTRIBUTING.md) first. Report security issues privately as
+described in [SECURITY.md](SECURITY.md), not in public issues.
+
+## License
+
+InkScriptio is released under the [MIT License](LICENSE).
+
+The speech and language models that InkScriptio downloads at runtime have their
+own licenses and terms (for example, the pyannote models require accepting
+their conditions on Hugging Face, and the NVIDIA models are published under
+CC-BY-4.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Acknowledgements
+
+InkScriptio builds on the work of many open-source projects, including
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper),
+[WhisperX](https://github.com/m-bain/whisperX),
+[pyannote.audio](https://github.com/pyannote/pyannote-audio),
+[NVIDIA NeMo](https://github.com/NVIDIA/NeMo), Qwen3-ASR,
+[Silero VAD](https://github.com/snakers4/silero-vad),
+[Ollama](https://ollama.com),
+[Django](https://www.djangoproject.com), [Celery](https://docs.celeryq.dev),
+[Django Channels](https://channels.readthedocs.io),
+[Django Unfold](https://unfoldadmin.com), [HTMX](https://htmx.org),
+[Alpine.js](https://alpinejs.dev), [Tailwind CSS](https://tailwindcss.com) and
+[wavesurfer.js](https://wavesurfer.xyz).

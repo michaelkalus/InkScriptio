@@ -22,7 +22,7 @@ Editovatelný dokument pro Microsoft Word nebo LibreOffice. Vhodný pokud chcete
 
 ## Branding footer
 
-Exportované dokumenty obsahují na konci malou poznámku *Vygenerováno pomocí Inkscriptio* s adresou vašeho serveru. Tuto poznámku nelze v základní konfiguraci vypnout.
+Exportované dokumenty obsahují na konci malou poznámku *Vygenerováno pomocí InkScriptio* s adresou vašeho serveru. Tuto poznámku nelze v základní konfiguraci vypnout.
 
 !!! info
     Footer se nezobrazuje, pokud administrátor nenastavil URL serveru (`SITE_URL`).

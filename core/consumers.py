@@ -36,7 +36,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         self.engine = None
         self.session = None
         await self.accept()
-        logger.info(f'[Inkscriptio] WS connected: user={self.user.username}')
+        logger.info(f'[InkScriptio] WS connected: user={self.user.username}')
 
     async def disconnect(self, code):
         if hasattr(self, 'engine') and self.engine:
@@ -45,8 +45,8 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 if self.session:
                     await self._update_session_segments(segments)
             except Exception as e:
-                logger.error(f'[Inkscriptio] Engine cleanup error: {e}')
-        logger.info(f'[Inkscriptio] WS disconnected: code={code}')
+                logger.error(f'[InkScriptio] Engine cleanup error: {e}')
+        logger.info(f'[InkScriptio] WS disconnected: code={code}')
 
     async def receive(self, text_data=None, bytes_data=None):
         if text_data:
@@ -73,14 +73,32 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                     if self.session:
                         await self._increment_chunk_count()
                 except Exception as e:
-                    logger.error(f'[Inkscriptio] Audio feed error: {e}')
+                    logger.error(f'[InkScriptio] Audio feed error: {e}')
                     await self._send_error(str(e), recoverable=True)
 
     async def _handle_start(self, msg):
         mode = msg.get('mode', 'live')
-        strategy = msg.get('strategy', 'cloud_fast')
-        model = msg.get('model', 'deepgram-nova3')
+        strategy = msg.get('strategy', 'local_secure')
+        model = msg.get('model', '')
         language = msg.get('language', 'cs')
+
+        # Never trust the client: enforce secure mode and the admin's model
+        # allowlist here, before any audio is accepted or forwarded.
+        error = await self._validate_start(strategy, model, language)
+        if error:
+            await self._log_audit('live_start', {
+                'denied': error,
+                'strategy': str(strategy)[:32],
+                'model': str(model)[:64],
+            })
+            await self._send_error(error, recoverable=False)
+            await self.close(code=4003)
+            return
+
+        # One session per connection: a repeated "start" must not leak engines
+        if self.session is not None:
+            await self._send_error('Session already started', recoverable=False)
+            return
 
         session = await self._create_session(strategy, model, language)
         self.session = session
@@ -97,7 +115,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 self.engine = await self._create_engine(strategy, model, language)
                 await self.engine.start()
             except Exception as e:
-                logger.error(f'[Inkscriptio] Engine start failed: {e}')
+                logger.error(f'[InkScriptio] Engine start failed: {e}')
                 await self._send_error(str(e), recoverable=False)
                 return
 
@@ -159,6 +177,29 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
     def _get_site_settings(self):
         from core.models import SiteSettings
         return SiteSettings.get()
+
+    @database_sync_to_async
+    def _validate_start(self, strategy, model, language):
+        """Return an error message when the requested session is not allowed."""
+        from core.models import SiteSettings, Transcription
+
+        if strategy not in ('local_secure', 'cloud_fast'):
+            return 'Unknown processing strategy'
+        if language not in dict(Transcription.Language.choices):
+            return 'Unsupported language'
+
+        site_settings = SiteSettings.get()
+        if strategy == 'cloud_fast':
+            profile = getattr(self.user, 'profile', None)
+            if profile is None or profile.is_transcription_secure:
+                return 'Cloud processing is disabled in secure mode'
+            allowed = [k for k, _label in site_settings.get_live_cloud_model_choices()]
+        else:
+            allowed = [k for k, _label in site_settings.get_live_local_model_choices()]
+
+        if model not in allowed:
+            return 'Model is not enabled for live transcription'
+        return None
 
     @database_sync_to_async
     def _count_active_sessions(self):

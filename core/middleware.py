@@ -15,7 +15,7 @@ class UserLanguageMiddleware(LocaleMiddleware):
 
         if hasattr(request, 'user') and request.user.is_authenticated:
             try:
-                profile = request.user.userprofile
+                profile = request.user.profile
                 if profile.language:
                     url_lang = translation.get_language_from_path(request.path_info)
                     if not url_lang:

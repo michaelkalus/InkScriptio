@@ -1,5 +1,5 @@
 """
-Email notification system for Inkscriptio.
+Email notification system for InkScriptio.
 Sends notifications via Celery task for non-blocking delivery.
 """
 import logging
@@ -183,7 +183,7 @@ def _send_welcome_email(user, ctx):
         ctx['is_sso'] = False
 
     _send_email(
-        subject=_('Welcome to Inkscriptio'),
+        subject=_('Welcome to InkScriptio'),
         template_name='welcome',
         context=ctx,
         recipient_email=user.email,
@@ -201,7 +201,7 @@ def _send_password_reset_email(user, ctx):
     )
 
     _send_email(
-        subject=_('Inkscriptio — Password Reset'),
+        subject=_('InkScriptio — Password Reset'),
         template_name='password_reset',
         context=ctx,
         recipient_email=user.email,

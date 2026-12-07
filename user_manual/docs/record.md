@@ -6,7 +6,7 @@
 !!! warning "Souhlas s nahráváním"
     Před nahráváním schůzky vždy informujte všechny účastníky a získejte jejich souhlas. Nahrávání bez vědomí zúčastněných je v ČR v rozporu se zákonem (§ 86 občanského zákoníku).
 
-Inkscriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeči. K dispozici jsou dva režimy:
+InkScriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeči. K dispozici jsou dva režimy:
 
 - **Nahrát pouze** — aplikace nahrávku zaznamená a uloží, přepis spustíte ručně po skončení.
 - **Živý přepis** — text se zobrazuje průběžně v reálném čase během nahrávání.

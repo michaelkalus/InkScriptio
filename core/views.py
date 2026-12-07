@@ -231,6 +231,21 @@ def upload(request):
             uploaded_file = form.cleaned_data.get('file')
             url = form.cleaned_data.get('url')
 
+            # Enforce the admin's model allowlist server-side (the UI only hides options)
+            strategy = form.cleaned_data['processing_strategy']
+            site_settings_for_models = SiteSettings.get()
+            if strategy == Transcription.Strategy.CLOUD:
+                allowed_models = [k for k, _label in site_settings_for_models.get_cloud_model_choices()]
+            else:
+                allowed_models = [k for k, _label in site_settings_for_models.get_local_model_choices()]
+            if whisper_model not in allowed_models:
+                return render_upload_error(
+                    request,
+                    _('Model %(model)s is not available for the selected processing strategy.') % {'model': whisper_model},
+                    form,
+                    whisper_status,
+                )
+
             # Check if selected model is available
             if not is_whisper_model_available(whisper_model):
                 error_msg = (
@@ -286,14 +301,14 @@ def upload(request):
 
             # Determine Strategy (prefer form value, fallback to model-based)
             strategy = form.cleaned_data.get('processing_strategy')
-            logger.info(f"[Inkscriptio] VIEW: Form strategy value: {strategy!r}")
+            logger.info(f"[InkScriptio] VIEW: Form strategy value: {strategy!r}")
             if not strategy:
                 strategy = Transcription.Strategy.LOCAL
                 if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
                     strategy = Transcription.Strategy.CLOUD
-                logger.info(f"[Inkscriptio] VIEW: Strategy auto-detected: {strategy!r}")
+                logger.info(f"[InkScriptio] VIEW: Strategy auto-detected: {strategy!r}")
 
-            logger.info(f"[Inkscriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
+            logger.info(f"[InkScriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
             # Create Transcription
             transcription = Transcription.objects.create(
@@ -306,7 +321,7 @@ def upload(request):
                 delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
                 notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
-            logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
+            logger.info(f"[InkScriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
             # Add tags if provided
             tag_names = request.POST.get('tags', '').strip()
@@ -363,7 +378,7 @@ def upload(request):
             return redirect('core:transcription_detail', pk=transcription.id)
         else:
             # Form is invalid (e.g., missing file and URL)
-            logger.warning(f"[Inkscriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
+            logger.warning(f"[InkScriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
             
             if form.non_field_errors():
                 error_msg = form.non_field_errors()[0]
@@ -572,6 +587,7 @@ def delete_media_file(request, pk):
     transcription = get_object_or_404(
         Transcription.objects.visible(),
         pk=pk,
+        owner=request.user,
     )
 
     # Check ownership via media_file
@@ -1555,6 +1571,8 @@ def generate_summary(request, pk):
 
     template_id = request.POST.get('template_id')
     provider = request.POST.get('provider', 'ollama')
+    if provider not in ('ollama', 'anthropic'):
+        return JsonResponse({"error": _("Unknown summarization provider")}, status=400)
 
     if not template_id:
         return JsonResponse(
@@ -2156,8 +2174,8 @@ def set_language(request):
         lang = request.POST.get('language', '')
         if lang:
             try:
-                request.user.userprofile.language = lang
-                request.user.userprofile.save(update_fields=['language'])
+                request.user.profile.language = lang
+                request.user.profile.save(update_fields=['language'])
             except Exception:
                 pass
     return response

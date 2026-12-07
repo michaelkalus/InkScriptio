@@ -14,7 +14,7 @@ Zde můžete nastavit výchozí hodnoty, které se vám budou automaticky předv
 
 ## E-mailové notifikace
 
-Inkscriptio vás může informovat o dokončení přepisu e-mailem. To je užitečné zejména u dlouhých nahrávek, jejichž zpracování může trvat déle.
+InkScriptio vás může informovat o dokončení přepisu e-mailem. To je užitečné zejména u dlouhých nahrávek, jejichž zpracování může trvat déle.
 
 - **Dostávat upozornění**: Zapněte nebo vypněte zasílání e-mailů.
 - **Upozornění u jednotlivých nahrávek**: I když máte notifikace globálně vypnuté, můžete si je zapnout individuálně u konkrétního nahrávání zaškrtnutím volby při uploadu.

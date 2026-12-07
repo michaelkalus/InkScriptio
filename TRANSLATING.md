@@ -1,6 +1,6 @@
-# Contributing Translations to Inkscriptio
+# Contributing Translations to InkScriptio
 
-Inkscriptio uses Django's built-in internationalization (i18n) framework with standard `.po` files.
+InkScriptio uses Django's built-in internationalization (i18n) framework with standard `.po` files.
 
 ## Current Languages
 
@@ -48,7 +48,7 @@ Inkscriptio uses Django's built-in internationalization (i18n) framework with st
 ## Rules
 
 - Do **not** translate `%(variable)s` placeholders — they are replaced at runtime
-- Do **not** translate brand names: Inkscriptio, Whisper, WhisperX, Ollama, etc.
+- Do **not** translate brand names: InkScriptio, Whisper, WhisperX, Ollama, etc.
 - Keep formatting consistent with the source string (punctuation, capitalization)
 - Test your translation by running the app locally:
   ```bash

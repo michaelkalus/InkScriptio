@@ -19,7 +19,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
     def update_status(message: str):
         if status_callback:
             status_callback(message)
-        logger.info(f"[Inkscriptio] Status: {message}")
+        logger.info(f"[InkScriptio] Status: {message}")
 
     try:
         from google.cloud.speech_v2 import SpeechClient
@@ -56,7 +56,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
     # Map language code
     language_code = "cs-CZ" if language == "cs" else f"{language}-{language.upper()}" if language else "en-US"
 
-    logger.info(f"[Inkscriptio] Google STT V2 (Chirp 3): Project={project_id}, Language={language_code}, Bucket={bucket_name}")
+    logger.info(f"[InkScriptio] Google STT V2 (Chirp 3): Project={project_id}, Language={language_code}, Bucket={bucket_name}")
 
     # Upload audio to GCS
     update_status("Uploading audio to Google Cloud Storage...")
@@ -68,7 +68,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
     try:
         blob.upload_from_filename(audio_path)
         gcs_uri = f"gs://{bucket_name}/{blob_name}"
-        logger.info(f"[Inkscriptio] Uploaded to {gcs_uri}")
+        logger.info(f"[InkScriptio] Uploaded to {gcs_uri}")
 
         # Configure BatchRecognize
         update_status("Sending to Google Cloud Chirp 3 for transcription...")
@@ -105,7 +105,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
 
         # Start BatchRecognize (returns long-running operation)
         operation = speech_client.batch_recognize(request=request)
-        logger.info(f"[Inkscriptio] BatchRecognize started, operation: {operation.operation.name}")
+        logger.info(f"[InkScriptio] BatchRecognize started, operation: {operation.operation.name}")
 
         # Poll for completion
         update_status("Google Cloud: Transcribing with Chirp 3...")
@@ -125,7 +125,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
             time.sleep(poll_interval)
 
         response = operation.result()
-        logger.info("[Inkscriptio] BatchRecognize completed")
+        logger.info("[InkScriptio] BatchRecognize completed")
 
         # Parse results
         update_status("Processing transcription results...")
@@ -134,7 +134,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
 
         # BatchRecognize returns results keyed by GCS URI
         if gcs_uri not in response.results:
-            logger.warning(f"[Inkscriptio] No results for {gcs_uri}")
+            logger.warning(f"[InkScriptio] No results for {gcs_uri}")
             return "", []
 
         file_result = response.results[gcs_uri]
@@ -193,19 +193,19 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
         full_text = " ".join(full_transcript_parts)
 
         if not full_text and not all_segments:
-            logger.warning("[Inkscriptio] Google STT V2 (Chirp 3): No transcription returned.")
+            logger.warning("[InkScriptio] Google STT V2 (Chirp 3): No transcription returned.")
             return "", []
 
-        logger.info(f"[Inkscriptio] Google STT V2 (Chirp 3): Success! {len(all_segments)} segments, {len(full_text)} chars")
+        logger.info(f"[InkScriptio] Google STT V2 (Chirp 3): Success! {len(all_segments)} segments, {len(full_text)} chars")
         return full_text, all_segments
 
     finally:
         # Always cleanup GCS temp file
         try:
             blob.delete()
-            logger.info(f"[Inkscriptio] Cleaned up GCS temp file: {blob_name}")
+            logger.info(f"[InkScriptio] Cleaned up GCS temp file: {blob_name}")
         except Exception as e:
-            logger.warning(f"[Inkscriptio] Failed to delete GCS temp file {blob_name}: {e}")
+            logger.warning(f"[InkScriptio] Failed to delete GCS temp file {blob_name}: {e}")
 
 
 def transcribe_elevenlabs(audio_path: str, language: str):
@@ -229,7 +229,7 @@ def transcribe_elevenlabs(audio_path: str, language: str):
     # ElevenLabs accepts ISO-639-1 codes (cs, en, etc.) or auto-detects if None
     lang_code = language if language else None
 
-    logger.info(f"[Inkscriptio] Transcribing with ElevenLabs Scribe v2 (Language: {lang_code or 'auto'})...")
+    logger.info(f"[InkScriptio] Transcribing with ElevenLabs Scribe v2 (Language: {lang_code or 'auto'})...")
 
     with open(audio_path, "rb") as audio_file:
         response = client.speech_to_text.convert(
@@ -244,7 +244,7 @@ def transcribe_elevenlabs(audio_path: str, language: str):
     full_text = response.text or ""
     segments_list = _build_segments_from_words(response.words or [])
 
-    logger.info(f"[Inkscriptio] ElevenLabs Scribe v2: Success! {len(segments_list)} segments, {len(full_text)} chars")
+    logger.info(f"[InkScriptio] ElevenLabs Scribe v2: Success! {len(segments_list)} segments, {len(full_text)} chars")
 
     return full_text, segments_list
 
@@ -332,7 +332,7 @@ def transcribe_deepgram(audio_path: str, language: str):
 
     client = DeepgramClient(api_key, config)
 
-    logger.info(f'[Inkscriptio] Transcribing with Deepgram Nova-3 (region={region})...')
+    logger.info(f'[InkScriptio] Transcribing with Deepgram Nova-3 (region={region})...')
 
     with open(audio_path, 'rb') as audio_file:
         buffer_data = audio_file.read()
@@ -373,7 +373,7 @@ def transcribe_deepgram(audio_path: str, language: str):
         if channel.alternatives and channel.alternatives[0].words:
             segments_list = _build_deepgram_segments(channel.alternatives[0].words)
 
-    logger.info(f'[Inkscriptio] Deepgram: {len(segments_list)} segments, {len(full_text)} chars')
+    logger.info(f'[InkScriptio] Deepgram: {len(segments_list)} segments, {len(full_text)} chars')
     return full_text, segments_list
 
 

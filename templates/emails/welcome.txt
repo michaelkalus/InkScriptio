@@ -1,9 +1,9 @@
-{% load i18n %}{% trans "Welcome to Inkscriptio" %}
+{% load i18n %}{% trans "Welcome to InkScriptio" %}
 ======================
 
 {% blocktrans %}Hello {{ username }},{% endblocktrans %}
 
-{% trans "Your account has been created. Inkscriptio is an audio and video transcription tool that converts speech to text using advanced AI models." %}
+{% trans "Your account has been created. InkScriptio is an audio and video transcription tool that converts speech to text using advanced AI models." %}
 
 {% if is_sso %}{% trans "You can sign in using your organization's SSO credentials:" %}
 {{ login_url }}{% else %}{% trans "To get started, please set your password:" %}
@@ -12,5 +12,5 @@
 {% blocktrans count days=token_expiry_days %}This link will expire in {{ days }} day. If it expires, contact your administrator.{% plural %}This link will expire in {{ days }} days. If it expires, contact your administrator.{% endblocktrans %}{% endif %}
 
 ---
-{% blocktrans %}You received this email because you have an account on{% endblocktrans %} Inkscriptio.
+{% blocktrans %}You received this email because you have an account on{% endblocktrans %} InkScriptio.
 {% trans "Manage notification settings" %}: {{ settings_url }}

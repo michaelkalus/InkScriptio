@@ -75,7 +75,7 @@ class AudioDecoder:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        logger.debug('[Inkscriptio] AudioDecoder: ffmpeg subprocess started (pid=%s)', self._process.pid)
+        logger.debug('[InkScriptio] AudioDecoder: ffmpeg subprocess started (pid=%s)', self._process.pid)
 
     async def decode_chunk(self, webm_chunk: bytes) -> np.ndarray:
         """Write a WebM chunk to ffmpeg stdin and read available PCM output.
@@ -95,7 +95,7 @@ class AudioDecoder:
         except (BrokenPipeError, ConnectionResetError):
             stderr_output = await self._read_stderr()
             logger.warning(
-                '[Inkscriptio] AudioDecoder: ffmpeg pipe broken after %d chunks, stderr: %s',
+                '[InkScriptio] AudioDecoder: ffmpeg pipe broken after %d chunks, stderr: %s',
                 self._chunks_received, stderr_output or '(empty)',
             )
             raise BrokenPipeError('ffmpeg process exited unexpectedly')
@@ -107,7 +107,7 @@ class AudioDecoder:
 
         if self._chunks_received % 20 == 0:
             logger.debug(
-                '[Inkscriptio] AudioDecoder: chunk #%d, decoded %.2fs, PCM samples=%d',
+                '[InkScriptio] AudioDecoder: chunk #%d, decoded %.2fs, PCM samples=%d',
                 self._chunks_received, self.elapsed_seconds, len(pcm),
             )
 
@@ -140,13 +140,13 @@ class AudioDecoder:
                 )
                 pcm_bytes = remaining
             except asyncio.TimeoutError:
-                logger.warning('[Inkscriptio] AudioDecoder: flush timed out reading remaining PCM')
+                logger.warning('[InkScriptio] AudioDecoder: flush timed out reading remaining PCM')
 
         # Wait for the process to exit
         try:
             await asyncio.wait_for(self._process.wait(), timeout=5.0)
         except asyncio.TimeoutError:
-            logger.warning('[Inkscriptio] AudioDecoder: ffmpeg did not exit within timeout, killing')
+            logger.warning('[InkScriptio] AudioDecoder: ffmpeg did not exit within timeout, killing')
             self._process.kill()
             await self._process.wait()
 
@@ -154,7 +154,7 @@ class AudioDecoder:
         self._total_samples_decoded += len(pcm)
 
         logger.debug(
-            '[Inkscriptio] AudioDecoder: flushed, total decoded %.2fs',
+            '[InkScriptio] AudioDecoder: flushed, total decoded %.2fs',
             self.elapsed_seconds,
         )
         self._process = None
@@ -173,7 +173,7 @@ class AudioDecoder:
         except asyncio.TimeoutError:
             pass
         self._process = None
-        logger.debug('[Inkscriptio] AudioDecoder: stopped')
+        logger.debug('[InkScriptio] AudioDecoder: stopped')
 
     # ------------------------------------------------------------------
     # Internal helpers

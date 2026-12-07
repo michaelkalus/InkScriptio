@@ -12,5 +12,5 @@
 {% trans "View transcription:" %} {{ detail_url }}
 
 ---
-{% blocktrans %}You received this email because you have an account on{% endblocktrans %} Inkscriptio.
+{% blocktrans %}You received this email because you have an account on{% endblocktrans %} InkScriptio.
 {% trans "Manage notification settings" %}: {{ settings_url }}

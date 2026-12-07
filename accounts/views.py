@@ -1,3 +1,4 @@
+from django.utils.http import url_has_allowed_host_and_scheme
 import secrets
 import logging
 from django.shortcuts import redirect, render
@@ -18,6 +19,20 @@ from core.utils import log_security_event, get_client_ip
 from accounts.models import AuditEvent
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_next_url(request, candidate, default):
+    """Return `candidate` only if it stays on this host; otherwise `default`.
+
+    Prevents open redirects through the `next` parameter or Referer header.
+    """
+    if candidate and url_has_allowed_host_and_scheme(
+        candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return candidate
+    return default
 
 
 @ratelimit(key='ip', rate=getattr(settings, 'RATELIMIT_LOGIN_RATE', '5/m'), method='POST', block=True)
@@ -45,8 +60,7 @@ def login(request):
                 request=request,
                 user=user,
             )
-            next_url = request.GET.get('next', settings.LOGIN_REDIRECT_URL)
-            return redirect(next_url)
+            return redirect(_safe_next_url(request, request.GET.get('next'), settings.LOGIN_REDIRECT_URL))
         else:
             log_security_event(
                 'LOGIN_FAILED',
@@ -100,7 +114,7 @@ def microsoft_login(request):
 
     # Store return URL (where to go after successful auth)
     return_url = request.GET.get('next', request.META.get('HTTP_REFERER', '/upload/'))
-    request.session['microsoft_auth_return_url'] = return_url
+    request.session['microsoft_auth_return_url'] = _safe_next_url(request, return_url, '/upload/')
 
     # Generate state for CSRF protection
     state = secrets.token_urlsafe(32)
@@ -154,7 +168,7 @@ def microsoft_callback(request):
 
     # Redirect back to original page
     return_url = request.session.pop('microsoft_auth_return_url', '/upload/')
-    return redirect(return_url)
+    return redirect(_safe_next_url(request, return_url, '/upload/'))
 
 
 @login_required

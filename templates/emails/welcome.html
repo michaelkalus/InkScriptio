@@ -2,14 +2,14 @@
 {% load i18n %}
 
 {% block content %}
-<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">{% trans "Welcome to Inkscriptio" %}</h2>
+<h2 style="margin: 0 0 16px; font-size: 22px; color: #1c1917;">{% trans "Welcome to InkScriptio" %}</h2>
 
 <p style="margin: 0 0 16px; font-size: 15px; color: #44403c; line-height: 1.6;">
     {% blocktrans %}Hello <strong>{{ username }}</strong>,{% endblocktrans %}
 </p>
 
 <p style="margin: 0 0 16px; font-size: 15px; color: #44403c; line-height: 1.6;">
-    {% trans "Your account has been created. Inkscriptio is an audio and video transcription tool that converts speech to text using advanced AI models." %}
+    {% trans "Your account has been created. InkScriptio is an audio and video transcription tool that converts speech to text using advanced AI models." %}
 </p>
 
 {% if is_sso %}

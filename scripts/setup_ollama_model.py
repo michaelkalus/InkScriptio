@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Setup Ollama model with custom context window for Inkscriptio.
+Setup Ollama model with custom context window for InkScriptio.
 
 Standalone script — no Django or pip dependencies required.
 Run directly on the host where Ollama is installed.
@@ -109,7 +109,7 @@ def get_installed_models():
 
 
 def main():
-    print("Ollama Model Setup for Inkscriptio")
+    print("Ollama Model Setup for InkScriptio")
     print()
 
     # 1. Check Ollama is running

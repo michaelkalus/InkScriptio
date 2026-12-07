@@ -1,10 +1,10 @@
-# English translations for Inkscriptio.
-# Copyright (C) 2026 Inkscriptio
-# This file is distributed under the same license as the Inkscriptio package.
+# English translations for InkScriptio.
+# Copyright (C) 2026 InkScriptio
+# This file is distributed under the same license as the InkScriptio package.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Inkscriptio 1.0\n"
+"Project-Id-Version: InkScriptio 1.0\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-08-05 16:45+0200\n"
 "PO-Revision-Date: 2026-03-03 14:00+0100\n"
@@ -446,11 +446,11 @@ msgstr ""
 
 #: core/notifications.py:186 templates/emails/welcome.html:5
 #: templates/emails/welcome.txt:1
-msgid "Welcome to Inkscriptio"
+msgid "Welcome to InkScriptio"
 msgstr ""
 
 #: core/notifications.py:204
-msgid "Inkscriptio — Password Reset"
+msgid "InkScriptio — Password Reset"
 msgstr ""
 
 #: core/notifications.py:217 core/notifications.py:232
@@ -2594,7 +2594,7 @@ msgstr ""
 
 #: templates/emails/welcome.html:12 templates/emails/welcome.txt:6
 msgid ""
-"Your account has been created. Inkscriptio is an audio and video "
+"Your account has been created. InkScriptio is an audio and video "
 "transcription tool that converts speech to text using advanced AI models."
 msgstr ""
 

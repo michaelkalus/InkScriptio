@@ -94,7 +94,7 @@ def get_whisper_model(model_size: str):
         raise ValueError(f"Model '{model_size}' is not a valid local Whisper model size.")
 
     if model_size not in _model_cache:
-        print(f"[Inkscriptio] Loading Whisper model: {model_size} (device={WHISPER_DEVICE}, compute={WHISPER_COMPUTE}, local_only={WHISPER_LOCAL_FILES_ONLY})")
+        print(f"[InkScriptio] Loading Whisper model: {model_size} (device={WHISPER_DEVICE}, compute={WHISPER_COMPUTE}, local_only={WHISPER_LOCAL_FILES_ONLY})")
         
         # Ensure models directory exists if specified
         if WHISPER_MODELS_DIR and not os.path.exists(WHISPER_MODELS_DIR):
@@ -995,7 +995,7 @@ def extract_audio_from_video(video_path: str, output_path: str) -> bool:
         subprocess.run(cmd, check=True, capture_output=True)
         return True
     except subprocess.CalledProcessError as e:
-        print(f"[Inkscriptio] FFmpeg error: {e.stderr.decode()}")
+        print(f"[InkScriptio] FFmpeg error: {e.stderr.decode()}")
         return False
 
 
@@ -1009,7 +1009,7 @@ def get_audio_duration(file_path: str) -> float:
         result = subprocess.run(cmd, check=True, capture_output=True, text=True)
         return float(result.stdout.strip())
     except (subprocess.CalledProcessError, ValueError) as e:
-        print(f"[Inkscriptio] ffprobe error: {e}")
+        print(f"[InkScriptio] ffprobe error: {e}")
         return 0.0
 
 
@@ -1298,7 +1298,7 @@ def transcribe_openai(audio_path: str, language: str):
     if file_size_mb > 25:
         raise Exception(f"File is too large ({file_size_mb:.1f}MB) for OpenAI API. Limit is 25MB. Please use a local model.")
 
-    print(f"[Inkscriptio] Transcribing with OpenAI (Language: {language})...")
+    print(f"[InkScriptio] Transcribing with OpenAI (Language: {language})...")
     
     with open(audio_path, "rb") as audio_file:
         response = client.audio.transcriptions.create(
@@ -1346,21 +1346,21 @@ def transcribe_audio(self, transcription_id: str):
         t = Transcription.objects.get(id=transcription_id)
 
         # Debug logging
-        print(f"[Inkscriptio] ROUTER: Received task for {t.id}")
-        print(f"[Inkscriptio] ROUTER: Strategy={t.processing_strategy!r}, Model={t.whisper_model!r}")
-        print(f"[Inkscriptio] ROUTER: Expected CLOUD value={Transcription.Strategy.CLOUD!r}")
-        print(f"[Inkscriptio] ROUTER: Comparison result: {t.processing_strategy == Transcription.Strategy.CLOUD}")
+        print(f"[InkScriptio] ROUTER: Received task for {t.id}")
+        print(f"[InkScriptio] ROUTER: Strategy={t.processing_strategy!r}, Model={t.whisper_model!r}")
+        print(f"[InkScriptio] ROUTER: Expected CLOUD value={Transcription.Strategy.CLOUD!r}")
+        print(f"[InkScriptio] ROUTER: Comparison result: {t.processing_strategy == Transcription.Strategy.CLOUD}")
 
         # Routing logic
         if t.processing_strategy == Transcription.Strategy.CLOUD:
-            print(f"[Inkscriptio] ROUTER: -> CLOUD queue")
+            print(f"[InkScriptio] ROUTER: -> CLOUD queue")
             transcribe_cloud_task.delay(transcription_id)
         else:
-            print(f"[Inkscriptio] ROUTER: -> LOCAL queue")
+            print(f"[InkScriptio] ROUTER: -> LOCAL queue")
             transcribe_local_task.delay(transcription_id)
 
     except Transcription.DoesNotExist:
-        print(f"[Inkscriptio] ROUTER: Transcription {transcription_id} not found")
+        print(f"[InkScriptio] ROUTER: Transcription {transcription_id} not found")
 
 
 def _send_transcription_notification(transcription, notification_type, error_message=None):
@@ -1442,7 +1442,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         
         # Cloud Logic
         if force_cloud or (is_cloud_strategy and is_cloud_model):
-            print(f"[Inkscriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
+            print(f"[InkScriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
             if model_choice in ['openai-whisper', Transcription.WhisperModel.OPENAI]:
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)
@@ -1466,7 +1466,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                     if len(diarize_df) > 0:
                         segments_list = assign_speakers_to_segments(segments_list, diarize_df)
                         unique_speakers = diarize_df['speaker'].nunique()
-                        logger.info(f"[Inkscriptio] Google STT: Diarization assigned {unique_speakers} speakers")
+                        logger.info(f"[InkScriptio] Google STT: Diarization assigned {unique_speakers} speakers")
                         # Merge consecutive same-speaker segments
                         if unique_speakers > 1:
                             segments_list = _merge_speaker_segments(segments_list)
@@ -1483,7 +1483,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
         # Local Logic
         else:
-            print(f"[Inkscriptio] DISPATCHER: Selected LOCAL branch for {model_choice}")
+            print(f"[InkScriptio] DISPATCHER: Selected LOCAL branch for {model_choice}")
             # Final safety check: if we got here with a cloud model string, it's an error
             if is_cloud_model:
                 raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
@@ -1542,7 +1542,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 # Snapshot metadata before deletion
                 transcription.snapshot_media_metadata(Transcription.MediaDeletedReason.AFTER_TRANSCRIPTION)
                 if media_file.file:
-                    logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
+                    logger.info(f"[InkScriptio] Deleting file after transcription: {media_file.original_filename}")
                     media_file.file.delete(save=False)
                 media_file.delete()
         else:
@@ -1575,15 +1575,15 @@ def extract_audio_task(self, file_id, action, user_id):
     try:
         media_file = MediaFile.objects.get(pk=file_id)
     except MediaFile.DoesNotExist:
-        logger.error(f"[Inkscriptio] extract_audio_task: MediaFile {file_id} not found")
+        logger.error(f"[InkScriptio] extract_audio_task: MediaFile {file_id} not found")
         return
 
     if media_file.owner_id != user_id:
-        logger.error(f"[Inkscriptio] extract_audio_task: User {user_id} does not own MediaFile {file_id}")
+        logger.error(f"[InkScriptio] extract_audio_task: User {user_id} does not own MediaFile {file_id}")
         return
 
     if not media_file.file or not media_file.mime_type.startswith('video/'):
-        logger.error(f"[Inkscriptio] extract_audio_task: {file_id} is not a video file")
+        logger.error(f"[InkScriptio] extract_audio_task: {file_id} is not a video file")
         media_file.extraction_task_id = None
         media_file.save(update_fields=['extraction_task_id'])
         return
@@ -1601,7 +1601,7 @@ def extract_audio_task(self, file_id, action, user_id):
     try:
         subprocess.run(cmd, check=True, capture_output=True, timeout=600)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
-        logger.error(f"[Inkscriptio] FFmpeg audio extraction failed for {file_id}: {e}")
+        logger.error(f"[InkScriptio] FFmpeg audio extraction failed for {file_id}: {e}")
         media_file.extraction_task_id = None
         media_file.save(update_fields=['extraction_task_id'])
         try:
@@ -1645,7 +1645,7 @@ def extract_audio_task(self, file_id, action, user_id):
         except Exception:
             pass
 
-        logger.info(f"[Inkscriptio] Audio extracted and saved: {audio_filename} from {media_file.original_filename}")
+        logger.info(f"[InkScriptio] Audio extracted and saved: {audio_filename} from {media_file.original_filename}")
 
     else:  # action == 'download'
         # Move temp file to a known location for download
@@ -1653,7 +1653,7 @@ def extract_audio_task(self, file_id, action, user_id):
         os.makedirs(download_dir, exist_ok=True)
         download_path = os.path.join(download_dir, f'{file_id}.mp3')
         shutil.move(tmp.name, download_path)
-        logger.info(f"[Inkscriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
+        logger.info(f"[InkScriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
 
     # Clean up temp file if it still exists (save action)
     try:
@@ -1797,7 +1797,7 @@ def post_process_live_recording(self, transcription_id: str):
         if diarize_df is not None and len(diarize_df) > 0:
             segments = assign_speakers_to_segments(segments, diarize_df)
             unique_speakers = diarize_df['speaker'].nunique()
-            logger.info(f'[Inkscriptio] Live post-process: {unique_speakers} speakers found')
+            logger.info(f'[InkScriptio] Live post-process: {unique_speakers} speakers found')
 
             if unique_speakers > 1:
                 segments = _merge_speaker_segments(segments)
@@ -1819,10 +1819,10 @@ def post_process_live_recording(self, transcription_id: str):
 
         _create_transcription_log(transcription, 'completed')
 
-        logger.info(f'[Inkscriptio] Live post-processing completed: {transcription.id}')
+        logger.info(f'[InkScriptio] Live post-processing completed: {transcription.id}')
 
     except Exception as e:
-        logger.error(f'[Inkscriptio] Live post-processing failed: {e}')
+        logger.error(f'[InkScriptio] Live post-processing failed: {e}')
         # Clear pending flag — transcription stays completed without speakers
         transcription.diarization_pending = False
         transcription.current_step = ''
@@ -2001,7 +2001,7 @@ def cleanup_expired_files():
             )
             files_count = expired.count()
             if files_count > 0:
-                logger.info(f"[Inkscriptio] Deleting {files_count} expired files for user {user.username}")
+                logger.info(f"[InkScriptio] Deleting {files_count} expired files for user {user.username}")
                 audit_files = [
                     {'id': str(pk), 'filename': name}
                     for pk, name in expired.values_list('pk', 'original_filename')[:RETENTION_AUDIT_MAX_ITEMS]
@@ -2024,7 +2024,7 @@ def cleanup_expired_files():
             ).select_related('media_file')
             trans_count = expired.count()
             if trans_count > 0:
-                logger.info(f"[Inkscriptio] Deleting {trans_count} expired transcriptions for user {user.username}")
+                logger.info(f"[InkScriptio] Deleting {trans_count} expired transcriptions for user {user.username}")
                 audit_transcriptions = [
                     {'id': str(t.pk), 'filename': str(t.display_filename)}
                     for t in expired[:RETENTION_AUDIT_MAX_ITEMS]
@@ -2056,11 +2056,11 @@ def cleanup_expired_files():
             expired_summaries = AIToolResult.objects.filter(created_at__lt=cutoff)
             count = expired_summaries.count()
             if count > 0:
-                logger.info(f"[Inkscriptio] Deleting {count} expired AI summaries")
+                logger.info(f"[InkScriptio] Deleting {count} expired AI summaries")
                 expired_summaries.delete()
                 deleted_summaries = count
     except Exception as e:
-        logger.warning(f"[Inkscriptio] Failed to clean up expired summaries: {e}")
+        logger.warning(f"[InkScriptio] Failed to clean up expired summaries: {e}")
 
     # Delete orphaned live sessions: their streaming_segments hold transcript text.
     # Sessions linked to a transcription go away with it (CASCADE); unlinked ones
@@ -2073,9 +2073,9 @@ def cleanup_expired_files():
             transcription__isnull=True, started_at__lt=orphan_cutoff
         ).delete()[0]
         if deleted_live_sessions:
-            logger.info(f"[Inkscriptio] Deleted {deleted_live_sessions} orphaned live sessions")
+            logger.info(f"[InkScriptio] Deleted {deleted_live_sessions} orphaned live sessions")
     except Exception as e:
-        logger.warning(f"[Inkscriptio] Failed to clean up orphaned live sessions: {e}")
+        logger.warning(f"[InkScriptio] Failed to clean up orphaned live sessions: {e}")
 
     # Delete expired temporary audio extractions (older than 1 hour)
     deleted_extractions = 0
@@ -2089,11 +2089,11 @@ def cleanup_expired_files():
                     os.unlink(filepath)
                     deleted_extractions += 1
             if deleted_extractions:
-                logger.info(f"[Inkscriptio] Deleted {deleted_extractions} expired audio extractions")
+                logger.info(f"[InkScriptio] Deleted {deleted_extractions} expired audio extractions")
     except Exception as e:
-        logger.warning(f"[Inkscriptio] Failed to clean up temp extractions: {e}")
+        logger.warning(f"[InkScriptio] Failed to clean up temp extractions: {e}")
 
-    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions deleted")
+    logger.info(f"[InkScriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions deleted")
     return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions"
 
 
@@ -2138,7 +2138,7 @@ def cleanup_audit_logs():
     }
     if any(v for k, v in counts.items() if k != 'audit_retention_days'):
         AuditEvent.log(AuditEvent.EventType.AUDIT_LOG_CLEANUP, details=counts)
-    logger.info(f"[Inkscriptio] Audit log cleanup: {counts}")
+    logger.info(f"[InkScriptio] Audit log cleanup: {counts}")
     return counts
 
 
@@ -2167,7 +2167,7 @@ def cleanup_expired_notes():
             note.media_file.delete()
         note.delete()
         deleted += 1
-    logger.info('[Inkscriptio] Purged %d expired ephemeral notes', deleted)
+    logger.info('[InkScriptio] Purged %d expired ephemeral notes', deleted)
     return f"Deleted {deleted} expired notes"
 
 

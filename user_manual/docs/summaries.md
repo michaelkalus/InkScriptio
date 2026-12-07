@@ -1,6 +1,6 @@
 # AI Shrnutí
 
-Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované shrnutí. Hodí se zejména pro dlouhé schůzky, přednášky nebo rozhovory, kde potřebujete rychle zachytit klíčové body bez čtení celého textu.
+InkScriptio umí z dokončeného přepisu automaticky vygenerovat strukturované shrnutí. Hodí se zejména pro dlouhé schůzky, přednášky nebo rozhovory, kde potřebujete rychle zachytit klíčové body bez čtení celého textu.
 
 ## Jak vygenerovat shrnutí
 
@@ -24,7 +24,7 @@ Inkscriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
 
 ![Správa šablon shrnutí](assets/screenshots/summary-templates.png)
 
-Šablona říká AI, jakým způsobem má přepis zpracovat. Inkscriptio nabízí předdefinované šablony a možnost vytvořit vlastní.
+Šablona říká AI, jakým způsobem má přepis zpracovat. InkScriptio nabízí předdefinované šablony a možnost vytvořit vlastní.
 
 ### Předdefinované šablony
 

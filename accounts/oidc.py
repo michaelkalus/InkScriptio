@@ -54,6 +54,9 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
         from core.models import SiteSettings
         site_settings = SiteSettings.get()
+        if not site_settings.sso_enabled:
+            logger.warning("SSO login denied: SSO is disabled in Site Settings")
+            return False
         allowed_groups = site_settings.sso_allowed_group_ids
 
         # Empty list = allow all users from tenant (dev/testing)

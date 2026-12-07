@@ -60,7 +60,7 @@ Při použití cloudového modelu je nahrávka odeslána poskytovateli ke zpraco
 |---|---|
 | **Trénování na datech** | Ne — Google Cloud API data nevyužívá pro zlepšování produktů bez souhlasu |
 | **Retence dat** | Audio po zpracování není dlouhodobě uchováváno; konfigurovatelné přes projekt |
-| **Lokace serverů** | Konfigurovatelná — Inkscriptio používá **EU region** (snižuje přenos dat mimo Evropu) |
+| **Lokace serverů** | Konfigurovatelná — InkScriptio používá **EU region** (snižuje přenos dat mimo Evropu) |
 | **GDPR** | Standardní smluvní doložky (SCC), DPA součástí Cloud podmínek |
 | **Privacy policy** | [cloud.google.com/terms/cloud-privacy-notice](https://cloud.google.com/terms/cloud-privacy-notice) |
 
@@ -78,9 +78,9 @@ Při použití cloudového modelu je nahrávka odeslána poskytovateli ke zpraco
 
 | | |
 |---|---|
-| **Trénování na datech** | Inkscriptio zasílá parametr `mip_opt_out=true` — **automaticky opt-out** z programu zlepšování modelů |
+| **Trénování na datech** | InkScriptio zasílá parametr `mip_opt_out=true` — **automaticky opt-out** z programu zlepšování modelů |
 | **Retence dat** | Dle podmínek; audio po přepisu není standardně uchováváno |
-| **Lokace serverů** | Inkscriptio používá **EU region** (Frankfurt, `api.eu.deepgram.com`) |
+| **Lokace serverů** | InkScriptio používá **EU region** (Frankfurt, `api.eu.deepgram.com`) |
 | **GDPR** | SOC 2 Type II; DPA dostupné |
 | **Privacy policy** | [deepgram.com/privacy](https://deepgram.com/privacy) |
 
@@ -111,7 +111,7 @@ Pokud administrátor nakonfiguroval lokální AI model přes Ollama (např. Qwen
 
 ---
 
-## Jak dlouho Inkscriptio data uchovává
+## Jak dlouho InkScriptio data uchovává
 
 | Data | Kdy se smažou |
 |---|---|

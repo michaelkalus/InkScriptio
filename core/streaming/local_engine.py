@@ -52,7 +52,7 @@ class LocalStreamingEngine(StreamingEngine):
         self._running = True
         await self._decoder.start()
         logger.info(
-            '[Inkscriptio] Local streaming engine started (model=%s)',
+            '[InkScriptio] Local streaming engine started (model=%s)',
             self.model_name,
         )
 
@@ -66,7 +66,7 @@ class LocalStreamingEngine(StreamingEngine):
         try:
             pcm = await self._decoder.decode_chunk(chunk)
         except BrokenPipeError:
-            logger.warning('[Inkscriptio] AudioDecoder ffmpeg pipe broken, stopping engine')
+            logger.warning('[InkScriptio] AudioDecoder ffmpeg pipe broken, stopping engine')
             self._running = False
             try:
                 await self.on_transcript({
@@ -81,7 +81,7 @@ class LocalStreamingEngine(StreamingEngine):
         if len(pcm) == 0:
             if self._chunks_fed % 20 == 0:
                 logger.debug(
-                    '[Inkscriptio] LocalEngine: chunk #%d produced empty PCM (total decoded=%.2fs)',
+                    '[InkScriptio] LocalEngine: chunk #%d produced empty PCM (total decoded=%.2fs)',
                     self._chunks_fed, self._total_decoded_seconds,
                 )
             return
@@ -91,7 +91,7 @@ class LocalStreamingEngine(StreamingEngine):
         completed_segments = self._vad.process_pcm(pcm)
         if completed_segments:
             logger.info(
-                '[Inkscriptio] LocalEngine: VAD produced %d segment(s) at chunk #%d (decoded=%.2fs)',
+                '[InkScriptio] LocalEngine: VAD produced %d segment(s) at chunk #%d (decoded=%.2fs)',
                 len(completed_segments), self._chunks_fed, self._total_decoded_seconds,
             )
         for speech_pcm in completed_segments:
@@ -105,7 +105,7 @@ class LocalStreamingEngine(StreamingEngine):
         segment_start = max(0.0, segment_end - segment_duration)
 
         logger.info(
-            '[Inkscriptio] LocalEngine: transcribing segment start=%.2f end=%.2f duration=%.2fs',
+            '[InkScriptio] LocalEngine: transcribing segment start=%.2f end=%.2f duration=%.2fs',
             segment_start, segment_end, segment_duration,
         )
 
@@ -118,7 +118,7 @@ class LocalStreamingEngine(StreamingEngine):
             if result and result.get('text'):
                 text = result['text']
                 logger.info(
-                    '[Inkscriptio] LocalEngine: transcription result: "%.80s" (len=%d)',
+                    '[InkScriptio] LocalEngine: transcription result: "%.80s" (len=%d)',
                     text, len(text),
                 )
                 self.segments.append({
@@ -139,12 +139,12 @@ class LocalStreamingEngine(StreamingEngine):
                 })
             else:
                 logger.debug(
-                    '[Inkscriptio] LocalEngine: empty transcription for segment %.2f-%.2fs',
+                    '[InkScriptio] LocalEngine: empty transcription for segment %.2f-%.2fs',
                     segment_start, segment_end,
                 )
 
         except Exception as e:
-            logger.error('[Inkscriptio] Local streaming transcription error: %s', e, exc_info=True)
+            logger.error('[InkScriptio] Local streaming transcription error: %s', e, exc_info=True)
 
     def _transcribe_sync(self, speech_pcm: np.ndarray) -> dict:
         """Run faster-whisper transcription on a speech segment (blocking).
@@ -192,7 +192,7 @@ class LocalStreamingEngine(StreamingEngine):
             }
 
         except Exception as e:
-            logger.error('[Inkscriptio] Local transcription sync error: %s', e, exc_info=True)
+            logger.error('[InkScriptio] Local transcription sync error: %s', e, exc_info=True)
             return {'text': '', 'words': []}
 
         finally:
@@ -222,7 +222,7 @@ class LocalStreamingEngine(StreamingEngine):
         await self._decoder.stop()
 
         logger.info(
-            '[Inkscriptio] Local streaming stopped. %d segments.',
+            '[InkScriptio] Local streaming stopped. %d segments.',
             len(self.segments),
         )
         return self.segments

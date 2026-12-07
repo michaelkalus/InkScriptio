@@ -4,6 +4,13 @@ These tests mock AudioDecoder and VoiceActivityDetector to verify
 the orchestration logic without needing ffmpeg, Silero-VAD, or Whisper.
 """
 
+import importlib.util
+import unittest
+
+# Needs the ML stack (full Docker image); skipped in light environments such as CI.
+if importlib.util.find_spec('soundfile') is None:
+    raise unittest.SkipTest('soundfile is not installed')
+
 import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
