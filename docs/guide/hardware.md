@@ -36,23 +36,43 @@ and set `OLLAMA_NUM_PARALLEL=1`, or run Ollama on a second GPU or host.
 
 ## Measurements
 
-Single runs on one machine: **NVIDIA RTX 3060 12 GB**, 32-minute Czech
-recording with 4 speakers, chunk length 10 minutes.
+Single runs on one machine: **NVIDIA RTX 3060 12 GB**, chunk length 10 minutes,
+models loaded from disk for each job (as in normal operation). Times are wall
+clock from upload to finished transcript.
 
-| Model | Transcription | Including diarization | Peak VRAM |
+**60-minute recording** (synthetic Czech speech, two voices, 3,638 s):
+
+| Model | Total, with diarization | Speech recognition only | Speed (total) | Peak GPU memory |
+|---|---|---|---|---|
+| WhisperX `large-v3` | 5 min 53 s | about 4 min 15 s, including word alignment | 10x real time | 11.4 GB |
+| NVIDIA Parakeet TDT 0.6B v3 | 2 min 32 s | 20 s | 24x real time | 7.1 GB |
+| NVIDIA Canary 1B v2 | 4 min 14 s | 1 min 50 s | 14x real time | 11.5 GB |
+
+Speaker diarization (pyannote) took about 1 min 37 s of each total; it runs on
+the whole recording and does not depend on the speech model. Peak GPU memory
+is the whole card as reported by `nvidia-smi`, including up to about 1 GB used
+by other software on that server.
+
+**32-minute recording** (real Czech meeting, 4 speakers):
+
+| Model | Speech recognition only | Total, with diarization | Peak GPU memory |
 |---|---|---|---|
 | NVIDIA Parakeet TDT 0.6B v3 | about 12 s | about 95 s | about 10 GB |
 | NVIDIA Canary 1B v2 | about 60 s | about 160 s | 10.7 GB |
 
-Not measured yet: the Whisper and WhisperX models, Qwen3-ASR, word error rate
-on reference transcripts, diarization error rate, concurrent load, and any
-other GPU. Contributions of reproducible measurements are welcome; please
-include the model, compute type, hardware, recording length and settings.
+These are timings, not accuracy results: the 60-minute recording is
+synthesized speech, which is easier than a real meeting. Not measured yet:
+Qwen3-ASR, the smaller Whisper models, word error rate on reference
+transcripts, diarization error rate, concurrent load, and any other GPU.
+Contributions of reproducible measurements are welcome; please include the
+model, compute type, hardware, recording length and settings.
 
 ## Model notes
 
-- **faster-whisper / WhisperX**: `large-v3` needs roughly 5 GB of VRAM in
-  `float16`; smaller models need less and also run on CPU (`int8`).
+- **faster-whisper / WhisperX**: the `large-v3` weights need roughly 5 GB of
+  VRAM in `float16`, but a WhisperX job with word alignment and diarization
+  peaked at 11.4 GB on a 12 GB card (see above). Smaller models need less and
+  also run on CPU (`int8`).
 - **Parakeet TDT 0.6B v3**: recordings longer than 5 minutes are processed with
   local attention to keep memory bounded. With 10-minute chunks the peak is
   about 10 GB; lower the chunk length on smaller GPUs.
