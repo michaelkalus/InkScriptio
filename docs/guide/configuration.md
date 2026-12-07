@@ -55,8 +55,11 @@ you must accept on Hugging Face once:
 WHISPERX_HF_TOKEN=hf_...
 ```
 
-The models (about 500 MB) are downloaded on the next start. The token is only
-used to download them; diarization itself runs locally. Without a token
+The models (about 500 MB) are downloaded on the next start. Diarization itself
+runs locally and no audio leaves the server, but the token must stay valid:
+the library checks the model files with Hugging Face each time it loads the
+pipeline. If the token is revoked, transcription still finishes, only without
+speaker labels. Without a token
 transcription still works, just without speaker labels.
 
 ## Summaries with Ollama
