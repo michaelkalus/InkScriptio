@@ -347,6 +347,10 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB
 # Device/API upload limit in MB (1h WAV 16kHz mono ~= 115 MB)
 API_MAX_UPLOAD_MB = int(os.getenv('API_MAX_UPLOAD_MB', '200'))
 
+# URL download (upload by link): refuse private/internal destinations (SSRF guard).
+# Set to True only if recordings are fetched from hosts on your own network.
+URL_DOWNLOAD_ALLOW_PRIVATE = os.getenv('URL_DOWNLOAD_ALLOW_PRIVATE', 'False').lower() == 'true'
+
 # Allowed upload formats
 ALLOWED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/flac', 'audio/ogg', 'application/ogg', 'audio/m4a', 'audio/x-m4a', 'audio/webm']
 ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo']
@@ -456,6 +460,10 @@ CONTENT_SECURITY_POLICY = {
 # Rates: 'X/s' (per second), 'X/m' (per minute), 'X/h' (per hour), 'X/d' (per day)
 RATELIMIT_ENABLE = True
 RATELIMIT_USE_CACHE = 'default'
+# Behind a reverse proxy REMOTE_ADDR is the proxy itself, which would put every
+# client into one bucket. Use the same trusted (rightmost X-Forwarded-For) IP as
+# the audit log.
+RATELIMIT_IP_META_KEY = 'core.utils.get_client_ip'
 RATELIMIT_VIEW_RATE = '100/m'  # Default rate for views
 RATELIMIT_UPLOAD_RATE = '10/h'  # Upload limit per user
 RATELIMIT_LOGIN_RATE = '5/m'  # Login attempts limit

@@ -231,6 +231,21 @@ def upload(request):
             uploaded_file = form.cleaned_data.get('file')
             url = form.cleaned_data.get('url')
 
+            # Enforce the admin's model allowlist server-side (the UI only hides options)
+            strategy = form.cleaned_data['processing_strategy']
+            site_settings_for_models = SiteSettings.get()
+            if strategy == Transcription.Strategy.CLOUD:
+                allowed_models = [k for k, _label in site_settings_for_models.get_cloud_model_choices()]
+            else:
+                allowed_models = [k for k, _label in site_settings_for_models.get_local_model_choices()]
+            if whisper_model not in allowed_models:
+                return render_upload_error(
+                    request,
+                    _('Model %(model)s is not available for the selected processing strategy.') % {'model': whisper_model},
+                    form,
+                    whisper_status,
+                )
+
             # Check if selected model is available
             if not is_whisper_model_available(whisper_model):
                 error_msg = (
@@ -572,6 +587,7 @@ def delete_media_file(request, pk):
     transcription = get_object_or_404(
         Transcription.objects.visible(),
         pk=pk,
+        owner=request.user,
     )
 
     # Check ownership via media_file
@@ -1555,6 +1571,8 @@ def generate_summary(request, pk):
 
     template_id = request.POST.get('template_id')
     provider = request.POST.get('provider', 'ollama')
+    if provider not in ('ollama', 'anthropic'):
+        return JsonResponse({"error": _("Unknown summarization provider")}, status=400)
 
     if not template_id:
         return JsonResponse(
@@ -2156,8 +2174,8 @@ def set_language(request):
         lang = request.POST.get('language', '')
         if lang:
             try:
-                request.user.userprofile.language = lang
-                request.user.userprofile.save(update_fields=['language'])
+                request.user.profile.language = lang
+                request.user.profile.save(update_fields=['language'])
             except Exception:
                 pass
     return response

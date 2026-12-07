@@ -15,25 +15,23 @@ from typing import Optional
 from urllib.parse import urlparse, parse_qs
 
 import requests
+from .net_guard import guarded_session
 from django.conf import settings
 from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
-# SharePoint URL patterns
-SHAREPOINT_PATTERNS = [
-    r'[\w-]+\.sharepoint\.com',
-    r'onedrive\.live\.com',
-    r'1drv\.ms',
-]
+# SharePoint/OneDrive hosts (matched against the URL host, never the whole URL)
+SHAREPOINT_HOST_SUFFIXES = ('sharepoint.com', 'onedrive.live.com', '1drv.ms')
 
 
 def is_sharepoint_url(url: str) -> bool:
     """Check if URL is a SharePoint or OneDrive sharing link."""
-    for pattern in SHAREPOINT_PATTERNS:
-        if re.search(pattern, url, re.IGNORECASE):
-            return True
-    return False
+    try:
+        host = (urlparse(url).hostname or '').lower()
+    except ValueError:
+        return False
+    return any(host == suffix or host.endswith('.' + suffix) for suffix in SHAREPOINT_HOST_SUFFIXES)
 
 
 def encode_sharing_url(sharing_url: str) -> str:
@@ -74,7 +72,7 @@ def try_direct_sharepoint_download(sharing_url: str, max_size_mb: int = 500) -> 
         dict with success, content, filename, mime_type, file_size, or error
     """
     try:
-        session = requests.Session()
+        session = guarded_session()
         session.headers.update({
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         })

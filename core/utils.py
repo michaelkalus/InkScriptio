@@ -12,6 +12,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 
 import requests
+from .net_guard import guarded_session
 
 logger = logging.getLogger(__name__)
 security_logger = logging.getLogger('django.security')
@@ -69,21 +70,17 @@ def get_client_ip(request) -> str:
     return ip
 
 
-# SharePoint/OneDrive URL patterns
-SHAREPOINT_PATTERNS = [
-    r'sharepoint\.com',
-    r'\.sharepoint\.com',
-    r'onedrive\.live\.com',
-    r'1drv\.ms',
-]
+# SharePoint/OneDrive hosts (matched against the URL host, never the whole URL)
+SHAREPOINT_HOST_SUFFIXES = ('sharepoint.com', 'onedrive.live.com', '1drv.ms')
 
 
 def is_sharepoint_url(url: str) -> bool:
     """Check if URL is a SharePoint or OneDrive sharing link."""
-    for pattern in SHAREPOINT_PATTERNS:
-        if re.search(pattern, url, re.IGNORECASE):
-            return True
-    return False
+    try:
+        host = (urlparse(url).hostname or '').lower()
+    except ValueError:
+        return False
+    return any(host == suffix or host.endswith('.' + suffix) for suffix in SHAREPOINT_HOST_SUFFIXES)
 
 
 def extract_filename_from_url(url: str, response: requests.Response = None) -> str:
@@ -247,7 +244,7 @@ def download_file_from_url_streaming(
     try:
         # HEAD check for size and content type (best-effort — some servers don't support HEAD)
         try:
-            head = requests.head(url, timeout=10, allow_redirects=True)
+            head = guarded_session().head(url, timeout=10, allow_redirects=True)
             content_length = head.headers.get('Content-Length')
             if content_length:
                 size_mb = int(content_length) / (1024 * 1024)
@@ -269,7 +266,7 @@ def download_file_from_url_streaming(
             # HEAD failed — continue with GET
             pass
 
-        response = requests.get(url, timeout=timeout, allow_redirects=True, stream=True)
+        response = guarded_session().get(url, timeout=timeout, allow_redirects=True, stream=True)
         response.raise_for_status()
 
         ctype = response.headers.get('Content-Type', '').lower()
@@ -444,7 +441,7 @@ def download_file_from_url(
 
     try:
         # First, make a HEAD request to check size and type
-        head_response = requests.head(url, timeout=10, allow_redirects=True)
+        head_response = guarded_session().head(url, timeout=10, allow_redirects=True)
 
         content_length = head_response.headers.get('Content-Length')
         if content_length:
@@ -478,7 +475,7 @@ def download_file_from_url(
                 }
 
         # Download the file with streaming
-        response = requests.get(url, timeout=timeout, allow_redirects=True, stream=True)
+        response = guarded_session().get(url, timeout=timeout, allow_redirects=True, stream=True)
         response.raise_for_status()
 
         # Check actual content type from response

@@ -326,11 +326,11 @@ function renderMonitor(data) {
             var statusDot = w.status === 'online'
                 ? '<span style="color: #16a34a;">&#9679;</span> online'
                 : '<span style="color: #dc2626;">&#9679;</span> offline';
-            var task = w.active_task ? w.active_task_detail : '<span style="color: #9ca3af;">idle</span>';
+            var task = w.active_task ? esc(w.active_task_detail) : '<span style="color: #9ca3af;">idle</span>';
             html += '<tr style="border-bottom: 1px solid #f3f4f6;">';
-            html += '<td style="padding: 6px 12px; font-weight: 500;">' + w.name + '</td>';
+            html += '<td style="padding: 6px 12px; font-weight: 500;">' + esc(w.name) + '</td>';
             html += '<td style="padding: 6px 12px;">' + statusDot + '</td>';
-            html += '<td style="padding: 6px 12px;">' + (w.queues.join(', ') || '\u2014') + '</td>';
+            html += '<td style="padding: 6px 12px;">' + (esc(w.queues.join(', ')) || '\u2014') + '</td>';
             html += '<td style="padding: 6px 12px;">' + task + '</td>';
             html += '</tr>';
         });
@@ -373,11 +373,11 @@ function renderMonitor(data) {
             var running = t.running_seconds !== null
                 ? formatDuration(t.running_seconds)
                 : '\u2014';
-            var step = t.current_step ? '<br><span style="color: #9ca3af; font-size: 0.75rem;">' + t.current_step + '</span>' : '';
+            var step = t.current_step ? '<br><span style="color: #9ca3af; font-size: 0.75rem;">' + esc(t.current_step) + '</span>' : '';
             html += '<tr style="border-bottom: 1px solid #f3f4f6;">';
-            html += '<td style="padding: 6px 12px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + t.filename + '</td>';
-            html += '<td style="padding: 6px 12px;">' + t.model + '</td>';
-            html += '<td style="padding: 6px 12px;">' + t.strategy + '</td>';
+            html += '<td style="padding: 6px 12px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + esc(t.filename) + '</td>';
+            html += '<td style="padding: 6px 12px;">' + esc(t.model) + '</td>';
+            html += '<td style="padding: 6px 12px;">' + esc(t.strategy) + '</td>';
             html += '<td style="padding: 6px 12px;">' + statusBadge + step + '</td>';
             html += '<td style="padding: 6px 12px;">' + running + '</td>';
             html += '</tr>';
@@ -386,6 +386,13 @@ function renderMonitor(data) {
     }
 
     document.getElementById('monitor-content').innerHTML = html;
+}
+
+// Escape untrusted values (file names, task details) before building innerHTML.
+function esc(value) {
+    return String(value === null || value === undefined ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function formatDuration(seconds) {

@@ -78,9 +78,27 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
 
     async def _handle_start(self, msg):
         mode = msg.get('mode', 'live')
-        strategy = msg.get('strategy', 'cloud_fast')
-        model = msg.get('model', 'deepgram-nova3')
+        strategy = msg.get('strategy', 'local_secure')
+        model = msg.get('model', '')
         language = msg.get('language', 'cs')
+
+        # Never trust the client: enforce secure mode and the admin's model
+        # allowlist here, before any audio is accepted or forwarded.
+        error = await self._validate_start(strategy, model, language)
+        if error:
+            await self._log_audit('live_start', {
+                'denied': error,
+                'strategy': str(strategy)[:32],
+                'model': str(model)[:64],
+            })
+            await self._send_error(error, recoverable=False)
+            await self.close(code=4003)
+            return
+
+        # One session per connection: a repeated "start" must not leak engines
+        if self.session is not None:
+            await self._send_error('Session already started', recoverable=False)
+            return
 
         session = await self._create_session(strategy, model, language)
         self.session = session
@@ -159,6 +177,29 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
     def _get_site_settings(self):
         from core.models import SiteSettings
         return SiteSettings.get()
+
+    @database_sync_to_async
+    def _validate_start(self, strategy, model, language):
+        """Return an error message when the requested session is not allowed."""
+        from core.models import SiteSettings, Transcription
+
+        if strategy not in ('local_secure', 'cloud_fast'):
+            return 'Unknown processing strategy'
+        if language not in dict(Transcription.Language.choices):
+            return 'Unsupported language'
+
+        site_settings = SiteSettings.get()
+        if strategy == 'cloud_fast':
+            profile = getattr(self.user, 'profile', None)
+            if profile is None or profile.is_transcription_secure:
+                return 'Cloud processing is disabled in secure mode'
+            allowed = [k for k, _label in site_settings.get_live_cloud_model_choices()]
+        else:
+            allowed = [k for k, _label in site_settings.get_live_local_model_choices()]
+
+        if model not in allowed:
+            return 'Model is not enabled for live transcription'
+        return None
 
     @database_sync_to_async
     def _count_active_sessions(self):
