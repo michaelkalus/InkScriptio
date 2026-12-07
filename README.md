@@ -73,7 +73,7 @@ InkScriptio does and does not do.
 
 | Area | What is included |
 |---|---|
-| Input | File upload (audio and video), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, upload API for recording devices |
+| Input | File upload (audio and video), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, HTTP API with per-user API keys for scripts and recording devices |
 | Local speech recognition | faster-whisper, WhisperX, NVIDIA Parakeet TDT 0.6B v3, NVIDIA Canary 1B v2, Qwen3-ASR 1.7B |
 | Speaker diarization | pyannote.audio, with speaker renaming in the transcript |
 | Live transcription | Microphone (and shared tab or screen audio where the browser supports it) streamed over WebSocket with a live preview; speakers are assigned after the recording ends |
@@ -205,7 +205,7 @@ More detail: [Privacy and data flow](docs/guide/privacy-and-data-flow.md).
 | [Privacy and data flow](docs/guide/privacy-and-data-flow.md) | What leaves the server and when, secure mode, retention, network requirements |
 | [Operations](docs/guide/operations.md) | Backup and restore, upgrades, monitoring, troubleshooting |
 | [User manual](user_manual/docs/index.md) | End-user manual (Czech), also served inside the application at `/manual/` |
-| [Device API](user_manual/docs/api.md) | Upload API for recording devices |
+| [API](user_manual/docs/api.md) | Upload recordings and fetch transcripts from scripts and recording devices |
 | [Translating](TRANSLATING.md) | How to add or improve a translation |
 
 ## Project status

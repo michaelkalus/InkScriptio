@@ -16,7 +16,9 @@ Often-requested features that exist today:
 - Retention policies with automatic deletion, and an audit log
 - Summary templates (global and per user)
 - Export to TXT, PDF and DOCX
-- Device upload API with API keys, with TXT, SRT and VTT output
+- HTTP API with per-user API keys: upload a recording, follow the job and
+  fetch the transcript as text, segments, TXT, SRT or VTT. It is used by
+  scripts and by recording devices (for example ESP32-based recorders)
 - Tags, search and filters
 
 ## Known limitations
@@ -25,10 +27,13 @@ Often-requested features that exist today:
   models support more languages.
 - SSO supports Microsoft Entra ID only.
 - No sharing of transcripts between users.
-- No REST API for general automation beyond the device upload API, and no
-  webhooks.
-- SRT and VTT export is available through the device API only, not in the web
+- The API covers uploading recordings and fetching transcripts. Listing and
+  managing existing transcripts, summaries and tags through the API, and
+  webhooks, are not available yet.
+- SRT and VTT export is available through the API only, not in the web
   interface. No Markdown export.
+- Recording in the browser depends on what the browser allows (the tab must
+  stay open, and background recording on phones is unreliable).
 - Front-end libraries are loaded from public CDNs.
 - No GPU acceleration on macOS; CPU-only operation is experimental.
 - No published accuracy (WER) or load benchmarks.
@@ -52,7 +57,9 @@ Near term:
 
 Later:
 
-- General REST API and webhooks
+- Wider API (listing and managing transcripts, summaries, tags) and webhooks
+- Native recording clients for desktop (Windows, macOS), mobile and watches,
+  to get past the limits of recording in a browser
 - Custom vocabulary (names, technical terms, abbreviations)
 - Sharing transcripts within a team
 - Chat over transcripts
@@ -62,5 +69,4 @@ Later:
 
 ## Not planned
 
-- A desktop application
 - A mandatory cloud service or account
