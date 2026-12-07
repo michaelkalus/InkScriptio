@@ -11,11 +11,27 @@ load_dotenv(os.getenv('ENV_FILE', '.env'))
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-dev-key-change-in-production')
+# Secure by default: DEBUG is off unless explicitly enabled (set DEBUG=True for development).
+DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
-DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
+_INSECURE_DEV_SECRET_KEY = 'django-insecure-dev-key-change-in-production'
+SECRET_KEY = os.getenv('SECRET_KEY', '') or _INSECURE_DEV_SECRET_KEY
 
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+# Refuse to start a production instance with a missing or placeholder secret key
+# (the value from .env.example or the development fallback).
+if not DEBUG and (
+    SECRET_KEY == _INSECURE_DEV_SECRET_KEY
+    or SECRET_KEY.lower().startswith(('change-me', 'changeme', 'django-insecure'))
+):
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        'SECRET_KEY is missing or still a placeholder. Generate one with: '
+        'python -c "from django.core.management.utils import get_random_secret_key; '
+        'print(get_random_secret_key())" and set it in .env '
+        '(or set DEBUG=True for local development).'
+    )
+
+ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 
 # CSRF trusted origins (for ngrok, external domains)
 # Format: https://domain.com (with protocol!)
@@ -282,6 +298,10 @@ EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Inkscriptio <noreply@example.com>')
 SITE_URL = os.getenv('SITE_URL', 'http://localhost:8000')
+
+# Contact published at /.well-known/security.txt (RFC 9116). Empty = endpoint returns 404.
+# Example: SECURITY_CONTACT=mailto:security@example.com
+SECURITY_CONTACT = os.getenv('SECURITY_CONTACT', '')
 
 # Chunking configuration for large files
 CHUNKING_THRESHOLD_MINUTES = 15      # Activate chunking for files > 15 min

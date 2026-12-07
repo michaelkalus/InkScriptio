@@ -9,9 +9,10 @@ venv/
 .vscode/
 .idea/
 
-# Git
+# Git and CI
 .git/
 .gitignore
+.github/
 
 # Data (mounted as volumes)
 models/
@@ -19,11 +20,19 @@ media/
 staticfiles/
 logs/
 db.sqlite3
+data/
+gpu-lock/
+debug_*
+.worktrees/
+.codegraph/
+.superpowers/
 
-# Environment
-.env
-.env.*
-!.env.docker.example
+# Environment and secrets (never bake them into the image)
+.env*
+google_creds.json
+*credentials*.json
+*.pem
+*.key
 
 # Docs
 docs/

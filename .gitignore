@@ -17,10 +17,9 @@ media/
 staticfiles/
 static/user_manual/
 
-# Environment
-.env
-.env.*
-!.env.*.example
+# Environment (everything that starts with .env is private, except the template)
+.env*
+!.env.example
 
 # IDE
 .idea/
@@ -35,16 +34,23 @@ Thumbs.db
 # Models
 models/
 
-# Documentation
-docs/
+# Documentation: docs/ holds private working notes; only docs/guide/ is published
+docs/*
+!docs/guide/
 !user_manual/docs/
 
 # Celery
 celerybeat-schedule
 celerybeat.pid
 
-# API files
+# API files, keys and local databases
 google_creds.json
+*credentials*.json
+*.pem
+*.key
+*.p12
+*.sql
+*.dump
 
 # Debug files
 debug_*.wav

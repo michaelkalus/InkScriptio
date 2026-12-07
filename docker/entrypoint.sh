@@ -17,7 +17,16 @@ python manage.py compilemessages --ignore=.venv 2>/dev/null || echo "WARNING: co
 
 # Create superuser if env vars are set and user doesn't exist yet
 if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
-    python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."
+    case "$DJANGO_SUPERUSER_PASSWORD" in
+        change-me*|changeme*|admin|password)
+            echo "WARNING: DJANGO_SUPERUSER_PASSWORD is a placeholder - superuser NOT created."
+            echo "         Set a strong password in .env and restart, or run:"
+            echo "         docker compose exec web python manage.py createsuperuser"
+            ;;
+        *)
+            python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."
+            ;;
+    esac
 fi
 
 # Download Whisper models (comma-separated list, e.g. "base,large-v3,turbo")

@@ -3,7 +3,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from accounts import views as accounts_views
 from core import views as core_views
@@ -23,10 +23,15 @@ def handler403(request, exception=None):
 
 
 def security_txt(request):
+    """RFC 9116 security.txt, published only when SECURITY_CONTACT is configured."""
+    contact = settings.SECURITY_CONTACT
+    if not contact:
+        raise Http404
+    canonical = f"{settings.SITE_URL.rstrip('/')}/.well-known/security.txt"
     content = (
-        "Contact: mailto:security@example.com\n"
-        "Preferred-Languages: cs, en\n"
-        "Canonical: https://inkscriptio.example.com/.well-known/security.txt\n"
+        f"Contact: {contact}\n"
+        "Preferred-Languages: en, cs\n"
+        f"Canonical: {canonical}\n"
     )
     return HttpResponse(content, content_type="text/plain")
 
