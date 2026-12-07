@@ -223,8 +223,7 @@ described in [SECURITY.md](SECURITY.md), not in public issues.
 
 ## License
 
-The license for InkScriptio is being finalized by the project owner and will be
-published in a `LICENSE` file before the first public release.
+InkScriptio is released under the [MIT License](LICENSE).
 
 The speech and language models that InkScriptio downloads at runtime have their
 own licenses and terms (for example, the pyannote models require accepting
