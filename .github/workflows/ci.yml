@@ -43,6 +43,8 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
       - name: Translations compile
         run: python manage.py compilemessages --ignore=.venv
+      - name: Collect static files (templates need the manifest)
+        run: python manage.py collectstatic --noinput
       - name: Tests
         run: python manage.py test
       - name: Deployment check with production-like settings
@@ -70,13 +72,13 @@ jobs:
     runs-on: ubuntu-latest
     # Informational: a few advisories are accepted for now (see SECURITY.md).
     # Review the output when it changes; it does not block merging.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Audit the packages of the light environment
+        continue-on-error: true
         run: |
           grep -v '\[' requirements.txt > /tmp/constraints.txt
           pip install -r requirements-ci.txt -c /tmp/constraints.txt
