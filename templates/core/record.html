@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load i18n %}
 
-{% block title %}{% trans "Record" %} - Inkscriptio{% endblock %}
+{% block title %}{% trans "Record" %} - InkScriptio{% endblock %}
 
 {% block content %}
 <div x-data="liveRecorder()" x-on:beforeunload.window="handleBeforeUnload($event)" class="max-w-4xl mx-auto">
@@ -98,6 +98,35 @@
                         {% endfor %}
                     </select>
                 </div>
+            </div>
+
+            <!-- Meeting / system audio capture -->
+            <div>
+                <template x-if="systemAudioSupported">
+                    <div>
+                        <label class="flex items-start gap-3 cursor-pointer">
+                            <input type="checkbox" x-model="captureSystemAudio"
+                                   class="mt-0.5 h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
+                            <span>
+                                <span class="block text-sm font-medium text-stone-900">{% trans "Capture meeting / system audio" %}</span>
+                                <span class="block text-xs text-stone-500 mt-0.5" x-text="systemAudioHint"></span>
+                            </span>
+                        </label>
+                        <a href="{% url 'user_manual' %}record.html#zachyceni-zvuku-schuzky" target="_blank" rel="noopener"
+                           class="inline-block text-xs text-ink-600 hover:text-ink-700 underline underline-offset-2 mt-1 ml-7">
+                            {% trans "Why do I need this? Read more in the manual" %}
+                        </a>
+                    </div>
+                </template>
+                <template x-if="!systemAudioSupported">
+                    <div class="rounded-md bg-amber-50 p-3">
+                        <span class="block text-xs text-amber-700" x-text="i18n.sysUnsupported"></span>
+                        <a href="{% url 'user_manual' %}record.html#zachyceni-zvuku-schuzky" target="_blank" rel="noopener"
+                           class="inline-block text-xs text-amber-800 hover:text-amber-900 underline underline-offset-2 mt-1">
+                            {% trans "Why do I need this? Read more in the manual" %}
+                        </a>
+                    </div>
+                </template>
             </div>
 
             <!-- Start button -->
@@ -346,6 +375,12 @@
         recordingSaved: "{% trans "Recording saved successfully!" %}",
         uploadFailedPrefix: "{% trans "Upload failed:" %}",
         recordingInProgress: "{% trans "Recording in progress. Are you sure you want to leave?" %}",
+        sysHintMac: "{% trans "In the sharing dialog pick the browser tab with your meeting and enable 'Share tab audio'. On macOS, native Teams/Zoom apps and full screen do not provide audio." %}",
+        sysHintWin: "{% trans "In the sharing dialog pick a window or your whole screen and enable 'Share system audio'." %}",
+        sysUnsupported: "{% trans "This browser cannot capture meeting/system audio. Use Chrome or Edge." %}",
+        noSystemAudio: "{% trans "The selected source has no audio track. Recording microphone only." %}",
+        systemAudioCancelled: "{% trans "Screen sharing was cancelled. Recording microphone only." %}",
+        systemShareEnded: "{% trans "Screen sharing stopped. Recording continues with the microphone only." %}",
     };
 </script>
 
@@ -374,6 +409,9 @@ function liveRecorder() {
         audioAnalyser: null,
         audioLevelInterval: null,
         audioContext: null,
+        captureSystemAudio: false,
+        displayStream: null,
+        recordStream: null,
 
         // WebSocket
         ws: null,
@@ -401,6 +439,24 @@ function liveRecorder() {
             return this.cloudModels;
         },
 
+        get isSafari() {
+            var ua = navigator.userAgent;
+            return /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua);
+        },
+
+        get isMacOS() {
+            return /Mac/i.test(navigator.platform || '') ||
+                   (/Mac/i.test(navigator.userAgent) && !/iPhone|iPad/i.test(navigator.userAgent));
+        },
+
+        get systemAudioSupported() {
+            return !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !this.isSafari;
+        },
+
+        get systemAudioHint() {
+            return this.isMacOS ? i18n.sysHintMac : i18n.sysHintWin;
+        },
+
         init() {
             // Set initial model from available models
             var models = this.availableModels;
@@ -418,8 +474,9 @@ function liveRecorder() {
         },
 
         async startRecording() {
+            var micStream;
             try {
-                this.audioStream = await navigator.mediaDevices.getUserMedia({
+                micStream = await navigator.mediaDevices.getUserMedia({
                     audio: {
                         echoCancellation: true,
                         noiseSuppression: true,
@@ -430,10 +487,42 @@ function liveRecorder() {
                 window.showToast('error', i18n.micDenied);
                 return;
             }
+            this.audioStream = micStream;
 
-            // Set up audio level meter
+            // Optionally capture meeting / system audio (shared browser tab or screen)
+            // and mix it with the microphone into a single recorded stream.
             this.audioContext = new AudioContext();
-            var source = this.audioContext.createMediaStreamSource(this.audioStream);
+            var recordStream = micStream;
+            this.displayStream = null;
+            if (this.captureSystemAudio && this.systemAudioSupported) {
+                try {
+                    var display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+                    // Video is required only to trigger the picker; we keep audio only.
+                    display.getVideoTracks().forEach(function(t) { t.stop(); });
+                    var sysAudioTracks = display.getAudioTracks();
+                    if (sysAudioTracks.length === 0) {
+                        display.getTracks().forEach(function(t) { t.stop(); });
+                        window.showToast('warning', i18n.noSystemAudio);
+                    } else {
+                        this.displayStream = display;
+                        var mixDest = this.audioContext.createMediaStreamDestination();
+                        this.audioContext.createMediaStreamSource(micStream).connect(mixDest);
+                        this.audioContext.createMediaStreamSource(new MediaStream(sysAudioTracks)).connect(mixDest);
+                        recordStream = mixDest.stream;
+                        // If the user stops screen sharing from the browser bar, keep recording the mic.
+                        sysAudioTracks[0].addEventListener('ended', function() {
+                            window.showToast('warning', i18n.systemShareEnded);
+                        });
+                    }
+                } catch (err) {
+                    // Dialog cancelled or blocked -> continue microphone only.
+                    window.showToast('warning', i18n.systemAudioCancelled);
+                }
+            }
+            this.recordStream = recordStream;
+
+            // Set up audio level meter from the stream we actually record
+            var source = this.audioContext.createMediaStreamSource(recordStream);
             this.audioAnalyser = this.audioContext.createAnalyser();
             this.audioAnalyser.fftSize = 256;
             source.connect(this.audioAnalyser);
@@ -452,9 +541,9 @@ function liveRecorder() {
 
             var options = { mimeType: mimeType };
             if (mimeType) {
-                this.mediaRecorder = new MediaRecorder(this.audioStream, options);
+                this.mediaRecorder = new MediaRecorder(recordStream, options);
             } else {
-                this.mediaRecorder = new MediaRecorder(this.audioStream);
+                this.mediaRecorder = new MediaRecorder(recordStream);
             }
 
             this.audioChunks = [];
@@ -541,6 +630,11 @@ function liveRecorder() {
 
             if (this.audioStream) {
                 this.audioStream.getTracks().forEach(function(track) { track.stop(); });
+            }
+
+            if (this.displayStream) {
+                this.displayStream.getTracks().forEach(function(track) { track.stop(); });
+                this.displayStream = null;
             }
 
             if (this.audioContext) {

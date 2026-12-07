@@ -106,3 +106,67 @@ def duration_format(seconds):
     minutes = (seconds % 3600) // 60
     secs = seconds % 60
     return f"{hours}:{minutes:02d}:{secs:02d}"
+
+
+# Days before deletion from which the expiry hint is highlighted
+RETENTION_WARNING_DAYS = 7
+
+
+def _retention_days(request):
+    """Effective retention per kind for the current user, cached on the request."""
+    cache = getattr(request, '_retention_days', None)
+    if cache is None:
+        from core.models import SiteSettings
+        profile = request.user.profile
+        cache = request._retention_days = {
+            'files': profile.effective_retention_files_days,
+            'transcriptions': profile.effective_retention_transcriptions_days,
+            'summaries': SiteSettings.get().default_retention_summaries_days,
+        }
+    return cache
+
+
+def _expiry(expires):
+    from django.utils import timezone
+    days_left = max((expires - timezone.now()).days, 0)
+    return {'date': expires, 'days_left': days_left, 'soon': days_left <= RETENTION_WARNING_DAYS}
+
+
+@register.simple_tag(takes_context=True)
+def retention_expiry(context, created_at, kind):
+    """When an item created at `created_at` will be removed by retention.
+
+    `kind` is 'files' or 'transcriptions'. Uses the current user's effective
+    retention (cached on the request). Returns None when nothing is deleted,
+    else {'date', 'days_left', 'soon'}. Cleanup runs daily, so actual deletion
+    happens on the first run after `date`.
+    """
+    from datetime import timedelta
+
+    request = context.get('request')
+    if request is None or created_at is None or not request.user.is_authenticated:
+        return None
+    days = _retention_days(request).get(kind)
+    if days is None:
+        return None
+    return _expiry(created_at + timedelta(days=days))
+
+
+@register.simple_tag(takes_context=True)
+def summary_retention_expiry(context, summary, transcription):
+    """Summary goes away by its own (global) retention or with its transcription (CASCADE),
+    whichever comes first. Same return shape as retention_expiry."""
+    from datetime import timedelta
+
+    request = context.get('request')
+    if request is None or not request.user.is_authenticated:
+        return None
+    days = _retention_days(request)
+    candidates = []
+    if days['summaries'] is not None:
+        candidates.append(summary.created_at + timedelta(days=days['summaries']))
+    if days['transcriptions'] is not None:
+        candidates.append(transcription.created_at + timedelta(days=days['transcriptions']))
+    if not candidates:
+        return None
+    return _expiry(min(candidates))

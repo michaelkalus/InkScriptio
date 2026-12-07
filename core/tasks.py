@@ -6,6 +6,8 @@ import logging
 from celery import shared_task
 from django.conf import settings
 
+from core import gpu_lock
+
 logger = logging.getLogger(__name__)
 
 # Import cloud utilities
@@ -23,6 +25,7 @@ WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
 PYANNOTE_MODELS_DIR = getattr(settings, 'PYANNOTE_MODELS_DIR', None)
 QWEN3_MODELS_DIR = getattr(settings, 'QWEN3_MODELS_DIR', None)
 PARAKEET_MODELS_DIR = getattr(settings, 'PARAKEET_MODELS_DIR', None)
+CANARY_MODELS_DIR = getattr(settings, 'CANARY_MODELS_DIR', None)
 
 # Model cache - load once per worker
 _model_cache = {}
@@ -50,7 +53,7 @@ def _create_transcription_log(transcription, status):
             processing_strategy=transcription.processing_strategy,
             whisper_model=transcription.whisper_model,
             status=status,
-            original_filename=transcription.display_filename or '',
+            original_filename='' if transcription.is_ephemeral else (transcription.display_filename or ''),
             language=transcription.language or '',
         )
     except Exception as e:
@@ -91,7 +94,7 @@ def get_whisper_model(model_size: str):
         raise ValueError(f"Model '{model_size}' is not a valid local Whisper model size.")
 
     if model_size not in _model_cache:
-        print(f"[Inkscriptio] Loading Whisper model: {model_size} (device={WHISPER_DEVICE}, compute={WHISPER_COMPUTE}, local_only={WHISPER_LOCAL_FILES_ONLY})")
+        print(f"[InkScriptio] Loading Whisper model: {model_size} (device={WHISPER_DEVICE}, compute={WHISPER_COMPUTE}, local_only={WHISPER_LOCAL_FILES_ONLY})")
         
         # Ensure models directory exists if specified
         if WHISPER_MODELS_DIR and not os.path.exists(WHISPER_MODELS_DIR):
@@ -992,7 +995,7 @@ def extract_audio_from_video(video_path: str, output_path: str) -> bool:
         subprocess.run(cmd, check=True, capture_output=True)
         return True
     except subprocess.CalledProcessError as e:
-        print(f"[Inkscriptio] FFmpeg error: {e.stderr.decode()}")
+        print(f"[InkScriptio] FFmpeg error: {e.stderr.decode()}")
         return False
 
 
@@ -1006,25 +1009,108 @@ def get_audio_duration(file_path: str) -> float:
         result = subprocess.run(cmd, check=True, capture_output=True, text=True)
         return float(result.stdout.strip())
     except (subprocess.CalledProcessError, ValueError) as e:
-        print(f"[Inkscriptio] ffprobe error: {e}")
+        print(f"[InkScriptio] ffprobe error: {e}")
         return 0.0
 
 
-def transcribe_parakeet(audio_path: str, language: str):
+def _nemo_chunk_config():
+    """(chunk_minutes, overlap_seconds) from SiteSettings - shared with WhisperX chunking."""
+    from core.models import SiteSettings
+    site_settings = SiteSettings.get()
+    return site_settings.chunk_duration_minutes, site_settings.chunk_overlap_seconds
+
+
+def _load_nemo_model(label: str, models_dir: str, model_subdir: str, nemo_filename: str, hf_model_id: str):
     """
-    Transcribe using NVIDIA Parakeet TDT 0.6B with NeMo.
-    Uses native long-form support: full attention ≤24 min, local attention >24 min.
-    Word-level timestamps → sentence segments. Pyannote diarization.
+    Load a NeMo ASR model: local .nemo checkpoint via restore_from(), otherwise HF hub
+    via from_pretrained(). from_pretrained() only accepts HF repo ids, never a local path.
+    """
+    import nemo.collections.asr as nemo_asr
+
+    local_nemo_file = None
+    if models_dir:
+        os.makedirs(models_dir, exist_ok=True)
+        candidate = os.path.join(models_dir, model_subdir, nemo_filename)
+        if os.path.isfile(candidate):
+            local_nemo_file = candidate
+
+    if local_nemo_file:
+        logger.info(f"{label}: Loading model from {local_nemo_file}...")
+        return nemo_asr.models.ASRModel.restore_from(local_nemo_file)
+    logger.info(f"{label}: Loading model from HF hub ({hf_model_id})...")
+    return nemo_asr.models.ASRModel.from_pretrained(hf_model_id)
+
+
+def _words_to_segments(word_timestamps: list, full_text_raw: str, audio_duration) -> list:
+    """Group word-level timestamps into sentence segments (punctuation .!? or pause > 0.5 s)."""
+    import re
+
+    segments_list = []
+    if word_timestamps:
+        PAUSE_THRESHOLD = 0.5
+        current_words = []
+        current_start = None
+
+        for i, word_info in enumerate(word_timestamps):
+            word = word_info.get('word', '').strip()
+            start = word_info.get('start', 0.0)
+            end = word_info.get('end', 0.0)
+
+            if current_start is None:
+                current_start = start
+            current_words.append(word)
+
+            is_last = (i == len(word_timestamps) - 1)
+            ends_sentence = bool(re.search(r'[.!?]$', word))
+            next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
+            has_pause = (next_start - end) > PAUSE_THRESHOLD
+
+            if ends_sentence or has_pause or is_last:
+                segment_text = ' '.join(current_words).strip()
+                if segment_text:
+                    segments_list.append({
+                        "start": round(current_start, 2),
+                        "end": round(end, 2),
+                        "text": segment_text,
+                        "speaker": None,
+                    })
+                current_words = []
+                current_start = None
+
+    elif full_text_raw:
+        # Fallback: no word timestamps - single segment
+        segments_list.append({
+            "start": 0.0,
+            "end": round(audio_duration or 0.0, 2),
+            "text": full_text_raw,
+            "speaker": None,
+        })
+    return segments_list
+
+
+def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: str, nemo_filename: str,
+                     hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool):
+    """
+    Shared NeMo pipeline for Parakeet and Canary.
+
+    - Input is converted to 16 kHz mono WAV: NeMo (lhotse) loads audio through
+      torchaudio's FFmpeg extension, which our image lacks (m4a/mp3/webm fail with
+      AudioLoadingError).
+    - Files longer than SiteSettings.chunk_duration_minutes are split into
+      overlapping chunks (same settings as WhisperX); a 12 GB GPU cannot run a
+      30 min single pass. One model load for all chunks; word timestamps are
+      offset by the chunk start and de-duplicated in the overlap.
+    - attention_switching (Parakeet/FastConformer only): local attention above
+      5 min and a one-shot local-attention retry on CUDA OOM.
+    - Word-level timestamps -> sentence segments, pyannote diarization on the
+      original file, smart speaker merging.
     """
     try:
         import torch
         import gc
-        import nemo.collections.asr as nemo_asr
+        import nemo.collections.asr  # noqa: F401 - availability check
     except ImportError:
         raise Exception("NeMo not found. Run: pip install nemo_toolkit[asr]")
-
-    import re
-    import soundfile as sf
 
     device = WHISPER_DEVICE
 
@@ -1034,121 +1120,163 @@ def transcribe_parakeet(audio_path: str, language: str):
         os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
         os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
 
-    # Resolve model path (local cache or HF)
-    model_path = "nvidia/parakeet-tdt-0.6b-v3"
-    if PARAKEET_MODELS_DIR:
-        os.makedirs(PARAKEET_MODELS_DIR, exist_ok=True)
-        local_model_path = os.path.join(PARAKEET_MODELS_DIR, "parakeet-tdt-0.6b-v3")
-        if os.path.isdir(local_model_path):
-            model_path = local_model_path
+    from core.utils import split_audio
 
-    logger.info(f"Parakeet: Loading model from {model_path}...")
-    asr_model = nemo_asr.models.ASRModel.from_pretrained(model_path)
-    if device == "cuda":
-        asr_model = asr_model.cuda()
+    # Determine audio duration (ffprobe, works for any container format)
+    audio_duration = get_audio_duration(audio_path) or None
 
-    # Determine audio duration
+    chunk_minutes, overlap_seconds = _nemo_chunk_config()
+    chunk_seconds = chunk_minutes * 60
+    work_dir = tempfile.mkdtemp(prefix="nemo_")
     try:
-        info = sf.info(audio_path)
-        audio_duration = info.duration
-    except Exception:
-        audio_duration = None
+        if audio_duration and audio_duration > chunk_seconds:
+            chunks = split_audio(audio_path, chunk_minutes, overlap_seconds, work_dir)
+            logger.info(f"{label}: Audio {audio_duration:.0f}s split into {len(chunks)} chunks of {chunk_minutes} min")
+        else:
+            wav_path = os.path.join(work_dir, "audio.wav")
+            if not extract_audio_from_video(audio_path, wav_path):
+                raise Exception(f"{label}: failed to convert audio to WAV (ffmpeg)")
+            chunks = [(wav_path, 0.0, audio_duration or 0.0)]
 
-    # Switch to local attention for long audio (>24 min)
-    LONG_AUDIO_THRESHOLD = 24 * 60  # seconds
-    if audio_duration and audio_duration > LONG_AUDIO_THRESHOLD:
-        logger.info(f"Parakeet: Audio {audio_duration:.0f}s > {LONG_AUDIO_THRESHOLD}s — switching to local attention mode")
-        asr_model.change_attention_model(
-            self_attention_model="rel_pos_local_attn",
-            att_context_size=[256, 256],
-        )
+        asr_model = _load_nemo_model(label, models_dir, model_subdir, nemo_filename, hf_model_id)
+        if device == "cuda":
+            asr_model = asr_model.cuda()
 
-    logger.info("Parakeet: Transcribing...")
-    output = asr_model.transcribe([audio_path], timestamps=True)
+        # Full attention is quadratic in audio length: 5 min already peaks at ~6 GB
+        # on top of the 5 GB model, 10 min no longer fits a 12 GB GPU. Switch to
+        # local (linear) attention above that; NVIDIA reports negligible WER impact.
+        FULL_ATTENTION_MAX_SECONDS = 5 * 60
+        longest_chunk = max((end - start) for _, start, end in chunks)
+        local_attention = False
 
-    # Unload model VRAM
-    del asr_model
-    gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
+        def _use_local_attention(reason):
+            nonlocal local_attention
+            logger.info(f"{label}: switching to local attention mode ({reason})")
+            asr_model.change_attention_model(
+                self_attention_model="rel_pos_local_attn",
+                att_context_size=[256, 256],
+            )
+            local_attention = True
 
-    logger.info("Parakeet: Transcription complete")
+        if attention_switching and longest_chunk > FULL_ATTENTION_MAX_SECONDS:
+            _use_local_attention(f"chunk {longest_chunk:.0f}s > {FULL_ATTENTION_MAX_SECONDS}s")
 
-    # Build segments from word-level timestamps
-    segments_list = []
-    if output and len(output) > 0:
-        result = output[0]
-        word_timestamps = getattr(result, 'timestamp', {}).get('word', [])
-        full_text_raw = getattr(result, 'text', '').strip()
+        word_timestamps = []
+        text_parts = []
+        half_overlap = overlap_seconds / 2.0
+        for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
+            logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
+            try:
+                output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+            except torch.OutOfMemoryError:
+                if not attention_switching or local_attention:
+                    raise
+                # Last resort for a GPU shared with other models (e.g. Ollama)
+                logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
+                gc.collect()
+                torch.cuda.empty_cache()
+                _use_local_attention("CUDA OOM fallback")
+                output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+            if not output:
+                continue
+            result = output[0]
+            chunk_text = getattr(result, 'text', '').strip()
+            chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
+            if not chunk_words:
+                if chunk_text:
+                    text_parts.append(chunk_text)
+                continue
+            # Overlap de-duplication: consecutive chunks share `overlap_seconds` of
+            # audio; each chunk keeps the words whose midpoint lies on its side of
+            # the middle of that shared region.
+            lower = chunk_start + half_overlap if i > 0 else None
+            upper = chunk_end - half_overlap if i < len(chunks) - 1 else None
+            kept = []
+            for w in chunk_words:
+                start = w.get('start', 0.0) + chunk_start
+                end = w.get('end', 0.0) + chunk_start
+                mid = (start + end) / 2.0
+                if lower is not None and mid < lower:
+                    continue
+                if upper is not None and mid >= upper:
+                    continue
+                kept.append({**w, 'start': start, 'end': end})
+            word_timestamps.extend(kept)
+            text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
 
-        if word_timestamps:
-            # Group words into sentences by punctuation and pauses (>0.5s gap)
-            PAUSE_THRESHOLD = 0.5
-            current_words = []
-            current_start = None
+        # Unload model VRAM
+        del asr_model
+        gc.collect()
+        if device == "cuda":
+            torch.cuda.empty_cache()
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
-            for i, word_info in enumerate(word_timestamps):
-                word = word_info.get('word', '').strip()
-                start = word_info.get('start', 0.0)
-                end = word_info.get('end', 0.0)
+    logger.info(f"{label}: Transcription complete")
 
-                if current_start is None:
-                    current_start = start
-                current_words.append(word)
-
-                # Check if we should end this segment
-                is_last = (i == len(word_timestamps) - 1)
-                ends_sentence = bool(re.search(r'[.!?]$', word))
-                next_start = word_timestamps[i + 1].get('start', end) if not is_last else end
-                has_pause = (next_start - end) > PAUSE_THRESHOLD
-
-                if ends_sentence or has_pause or is_last:
-                    segment_text = ' '.join(current_words).strip()
-                    if segment_text:
-                        segments_list.append({
-                            "start": round(current_start, 2),
-                            "end": round(end, 2),
-                            "text": segment_text,
-                            "speaker": None,
-                        })
-                    current_words = []
-                    current_start = None
-
-        elif full_text_raw:
-            # Fallback: no word timestamps — single segment
-            duration = audio_duration or 0.0
-            segments_list.append({
-                "start": 0.0,
-                "end": round(duration, 2),
-                "text": full_text_raw,
-                "speaker": None,
-            })
-
-    logger.info(f"Parakeet: {len(segments_list)} segments built")
+    full_text_raw = ' '.join(t for t in text_parts if t).strip()
+    segments_list = _words_to_segments(word_timestamps, full_text_raw, audio_duration)
+    logger.info(f"{label}: {len(segments_list)} segments built")
 
     # Diarization with pyannote
     if WHISPERX_HF_TOKEN:
-        logger.info("Parakeet: Starting diarization...")
+        logger.info(f"{label}: Starting diarization...")
         diarize_df = run_diarization_only(audio_path)
         if len(diarize_df) > 0:
             segments_list = assign_speakers_to_segments(segments_list, diarize_df)
-            logger.info("Parakeet: Diarization completed")
+            logger.info(f"{label}: Diarization completed")
         else:
-            logger.warning("Parakeet: No speakers detected by diarization")
+            logger.warning(f"{label}: No speakers detected by diarization")
     else:
-        logger.warning("Parakeet: Skipping diarization (No HF Token in .env)")
+        logger.warning(f"{label}: Skipping diarization (No HF Token in .env)")
 
     # Smart merging
     unique_speakers = set(s["speaker"] for s in segments_list if s["speaker"])
     if len(unique_speakers) > 1:
-        logger.info(f"Parakeet: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
+        logger.info(f"{label}: Multiple speakers ({len(unique_speakers)}), merging consecutive same-speaker segments")
         segments_list = _merge_speaker_segments(segments_list)
     elif len(unique_speakers) == 1:
-        logger.info("Parakeet: Single speaker detected, keeping original segmentation")
+        logger.info(f"{label}: Single speaker detected, keeping original segmentation")
 
     full_text = " ".join([s["text"] for s in segments_list])
 
     return full_text, segments_list
+
+
+def transcribe_parakeet(audio_path: str, language: str):
+    """
+    NVIDIA Parakeet TDT 0.6B v3 (NeMo). Language is detected automatically by the
+    model; `language` is accepted only for interface parity. See _transcribe_nemo().
+    """
+    return _transcribe_nemo(
+        audio_path,
+        label="Parakeet",
+        models_dir=PARAKEET_MODELS_DIR,
+        model_subdir="parakeet-tdt-0.6b-v3",
+        nemo_filename="parakeet-tdt-0.6b-v3.nemo",
+        hf_model_id="nvidia/parakeet-tdt-0.6b-v3",
+        transcribe_kwargs={"timestamps": True},
+        attention_switching=True,
+    )
+
+
+def transcribe_canary(audio_path: str, language: str):
+    """
+    NVIDIA Canary 1B v2 (NeMo, EncDecMultiTask). Needs an explicit language:
+    source_lang == target_lang gives plain transcription (no translation).
+    Canary has its own dynamic long-form chunking and no attention switching;
+    our chunking still applies to bound VRAM. See _transcribe_nemo().
+    """
+    return _transcribe_nemo(
+        audio_path,
+        label="Canary",
+        models_dir=CANARY_MODELS_DIR,
+        model_subdir="canary-1b-v2",
+        nemo_filename="canary-1b-v2.nemo",
+        hf_model_id="nvidia/canary-1b-v2",
+        transcribe_kwargs={"source_lang": language, "target_lang": language, "timestamps": True, "batch_size": 1},
+        attention_switching=False,
+    )
 
 
 def transcribe_openai(audio_path: str, language: str):
@@ -1170,7 +1298,7 @@ def transcribe_openai(audio_path: str, language: str):
     if file_size_mb > 25:
         raise Exception(f"File is too large ({file_size_mb:.1f}MB) for OpenAI API. Limit is 25MB. Please use a local model.")
 
-    print(f"[Inkscriptio] Transcribing with OpenAI (Language: {language})...")
+    print(f"[InkScriptio] Transcribing with OpenAI (Language: {language})...")
     
     with open(audio_path, "rb") as audio_file:
         response = client.audio.transcriptions.create(
@@ -1193,6 +1321,7 @@ def transcribe_openai(audio_path: str, language: str):
 
 
 @shared_task(bind=True, queue='local_queue')
+@gpu_lock.holding('transcribe')
 def transcribe_local_task(self, transcription_id: str):
     """
     Dedicated task for LOCAL Whisper transcription.
@@ -1217,21 +1346,21 @@ def transcribe_audio(self, transcription_id: str):
         t = Transcription.objects.get(id=transcription_id)
 
         # Debug logging
-        print(f"[Inkscriptio] ROUTER: Received task for {t.id}")
-        print(f"[Inkscriptio] ROUTER: Strategy={t.processing_strategy!r}, Model={t.whisper_model!r}")
-        print(f"[Inkscriptio] ROUTER: Expected CLOUD value={Transcription.Strategy.CLOUD!r}")
-        print(f"[Inkscriptio] ROUTER: Comparison result: {t.processing_strategy == Transcription.Strategy.CLOUD}")
+        print(f"[InkScriptio] ROUTER: Received task for {t.id}")
+        print(f"[InkScriptio] ROUTER: Strategy={t.processing_strategy!r}, Model={t.whisper_model!r}")
+        print(f"[InkScriptio] ROUTER: Expected CLOUD value={Transcription.Strategy.CLOUD!r}")
+        print(f"[InkScriptio] ROUTER: Comparison result: {t.processing_strategy == Transcription.Strategy.CLOUD}")
 
         # Routing logic
         if t.processing_strategy == Transcription.Strategy.CLOUD:
-            print(f"[Inkscriptio] ROUTER: -> CLOUD queue")
+            print(f"[InkScriptio] ROUTER: -> CLOUD queue")
             transcribe_cloud_task.delay(transcription_id)
         else:
-            print(f"[Inkscriptio] ROUTER: -> LOCAL queue")
+            print(f"[InkScriptio] ROUTER: -> LOCAL queue")
             transcribe_local_task.delay(transcription_id)
 
     except Transcription.DoesNotExist:
-        print(f"[Inkscriptio] ROUTER: Transcription {transcription_id} not found")
+        print(f"[InkScriptio] ROUTER: Transcription {transcription_id} not found")
 
 
 def _send_transcription_notification(transcription, notification_type, error_message=None):
@@ -1313,7 +1442,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         
         # Cloud Logic
         if force_cloud or (is_cloud_strategy and is_cloud_model):
-            print(f"[Inkscriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
+            print(f"[InkScriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
             if model_choice in ['openai-whisper', Transcription.WhisperModel.OPENAI]:
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)
@@ -1337,7 +1466,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                     if len(diarize_df) > 0:
                         segments_list = assign_speakers_to_segments(segments_list, diarize_df)
                         unique_speakers = diarize_df['speaker'].nunique()
-                        logger.info(f"[Inkscriptio] Google STT: Diarization assigned {unique_speakers} speakers")
+                        logger.info(f"[InkScriptio] Google STT: Diarization assigned {unique_speakers} speakers")
                         # Merge consecutive same-speaker segments
                         if unique_speakers > 1:
                             segments_list = _merge_speaker_segments(segments_list)
@@ -1354,7 +1483,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
         # Local Logic
         else:
-            print(f"[Inkscriptio] DISPATCHER: Selected LOCAL branch for {model_choice}")
+            print(f"[InkScriptio] DISPATCHER: Selected LOCAL branch for {model_choice}")
             # Final safety check: if we got here with a cloud model string, it's an error
             if is_cloud_model:
                 raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
@@ -1368,6 +1497,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             elif model_choice == Transcription.WhisperModel.PARAKEET or model_choice == 'nvidia-parakeet':
                 transcription.update_step("Processing with Parakeet...")
                 full_text, segments_list = transcribe_parakeet(audio_path, transcription.language)
+            elif model_choice == Transcription.WhisperModel.CANARY or model_choice == 'nvidia-canary-1b-v2':
+                transcription.update_step("Processing with Canary...")
+                full_text, segments_list = transcribe_canary(audio_path, transcription.language)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)
@@ -1408,9 +1540,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             if transcription.delete_file_after_transcription and transcription.media_file:
                 media_file = transcription.media_file
                 # Snapshot metadata before deletion
-                transcription.snapshot_media_metadata()
+                transcription.snapshot_media_metadata(Transcription.MediaDeletedReason.AFTER_TRANSCRIPTION)
                 if media_file.file:
-                    logger.info(f"[Inkscriptio] Deleting file after transcription: {media_file.original_filename}")
+                    logger.info(f"[InkScriptio] Deleting file after transcription: {media_file.original_filename}")
                     media_file.file.delete(save=False)
                 media_file.delete()
         else:
@@ -1443,15 +1575,15 @@ def extract_audio_task(self, file_id, action, user_id):
     try:
         media_file = MediaFile.objects.get(pk=file_id)
     except MediaFile.DoesNotExist:
-        logger.error(f"[Inkscriptio] extract_audio_task: MediaFile {file_id} not found")
+        logger.error(f"[InkScriptio] extract_audio_task: MediaFile {file_id} not found")
         return
 
     if media_file.owner_id != user_id:
-        logger.error(f"[Inkscriptio] extract_audio_task: User {user_id} does not own MediaFile {file_id}")
+        logger.error(f"[InkScriptio] extract_audio_task: User {user_id} does not own MediaFile {file_id}")
         return
 
     if not media_file.file or not media_file.mime_type.startswith('video/'):
-        logger.error(f"[Inkscriptio] extract_audio_task: {file_id} is not a video file")
+        logger.error(f"[InkScriptio] extract_audio_task: {file_id} is not a video file")
         media_file.extraction_task_id = None
         media_file.save(update_fields=['extraction_task_id'])
         return
@@ -1469,7 +1601,7 @@ def extract_audio_task(self, file_id, action, user_id):
     try:
         subprocess.run(cmd, check=True, capture_output=True, timeout=600)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as e:
-        logger.error(f"[Inkscriptio] FFmpeg audio extraction failed for {file_id}: {e}")
+        logger.error(f"[InkScriptio] FFmpeg audio extraction failed for {file_id}: {e}")
         media_file.extraction_task_id = None
         media_file.save(update_fields=['extraction_task_id'])
         try:
@@ -1513,7 +1645,7 @@ def extract_audio_task(self, file_id, action, user_id):
         except Exception:
             pass
 
-        logger.info(f"[Inkscriptio] Audio extracted and saved: {audio_filename} from {media_file.original_filename}")
+        logger.info(f"[InkScriptio] Audio extracted and saved: {audio_filename} from {media_file.original_filename}")
 
     else:  # action == 'download'
         # Move temp file to a known location for download
@@ -1521,7 +1653,7 @@ def extract_audio_task(self, file_id, action, user_id):
         os.makedirs(download_dir, exist_ok=True)
         download_path = os.path.join(download_dir, f'{file_id}.mp3')
         shutil.move(tmp.name, download_path)
-        logger.info(f"[Inkscriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
+        logger.info(f"[InkScriptio] Audio extracted for download: {audio_filename} from {media_file.original_filename}")
 
     # Clean up temp file if it still exists (save action)
     try:
@@ -1543,7 +1675,8 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
     If transcription_id is provided, transitions it from DOWNLOADING → PENDING
     and dispatches transcribe_audio.
     """
-    from django.core.files.base import ContentFile
+    import os
+    from django.core.files import File
     from core.models import MediaFile, Transcription
 
     logger.info(f"download_url_task: starting for media_file={media_file_id}")
@@ -1565,10 +1698,11 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
             media_file.delete()
             return
 
-    # Perform the download
-    from core.utils import download_file_from_url
-    download_result = download_file_from_url(
+    # Perform the download (streaming to disk with progress updates on media_file)
+    from core.utils import download_file_from_url_streaming
+    download_result = download_file_from_url_streaming(
         media_file.download_url,
+        media_file=media_file,
         microsoft_token=microsoft_token,
     )
 
@@ -1580,19 +1714,30 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
             transcription.fail(error_msg)
         return
 
-    # Save the real file into the placeholder
+    # Save the real file into the placeholder (read from temp file, delete when done)
     filename = download_result['filename']
-    content = download_result['content']
+    tmp_path = download_result['file_path']
     mime_type = download_result['mime_type']
     file_size = download_result['file_size']
+
+    try:
+        with open(tmp_path, 'rb') as f:
+            media_file.file.save(filename, File(f), save=False)
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
 
     media_file.original_filename = filename
     media_file.mime_type = mime_type
     media_file.file_size = file_size
     media_file.is_downloading = False
     media_file.download_url = ''  # Clear URL after successful download
-    media_file.file.save(filename, ContentFile(content), save=False)
-    media_file.save(update_fields=['original_filename', 'mime_type', 'file_size', 'is_downloading', 'download_url', 'file'])
+    media_file.save(update_fields=[
+        'original_filename', 'mime_type', 'file_size',
+        'is_downloading', 'download_url', 'file',
+    ])
 
     logger.info(f"download_url_task: file saved for media_file={media_file_id} ({filename}, {file_size} bytes)")
 
@@ -1610,6 +1755,7 @@ def download_url_task(self, media_file_id: str, transcription_id: str = None, mi
 
 
 @shared_task(bind=True, queue='local_queue')
+@gpu_lock.holding('diarization')
 def post_process_live_recording(self, transcription_id: str):
     """
     Post-process a live recording: run pyannote diarization on complete audio,
@@ -1651,7 +1797,7 @@ def post_process_live_recording(self, transcription_id: str):
         if diarize_df is not None and len(diarize_df) > 0:
             segments = assign_speakers_to_segments(segments, diarize_df)
             unique_speakers = diarize_df['speaker'].nunique()
-            logger.info(f'[Inkscriptio] Live post-process: {unique_speakers} speakers found')
+            logger.info(f'[InkScriptio] Live post-process: {unique_speakers} speakers found')
 
             if unique_speakers > 1:
                 segments = _merge_speaker_segments(segments)
@@ -1673,10 +1819,10 @@ def post_process_live_recording(self, transcription_id: str):
 
         _create_transcription_log(transcription, 'completed')
 
-        logger.info(f'[Inkscriptio] Live post-processing completed: {transcription.id}')
+        logger.info(f'[InkScriptio] Live post-processing completed: {transcription.id}')
 
     except Exception as e:
-        logger.error(f'[Inkscriptio] Live post-processing failed: {e}')
+        logger.error(f'[InkScriptio] Live post-processing failed: {e}')
         # Clear pending flag — transcription stays completed without speakers
         transcription.diarization_pending = False
         transcription.current_step = ''
@@ -1700,13 +1846,27 @@ def post_process_live_recording(self, transcription_id: str):
 @shared_task
 def cleanup_orphaned_transcriptions(on_startup=False):
     """
-    Find transcriptions stuck in 'processing' state with no active Celery task
-    and mark them as failed. Called on worker startup (with delay) and periodically.
+    Reconcile transcriptions whose Celery task no longer exists. Called on worker
+    startup (with delay) and periodically.
+
+    - PROCESSING with no active/reserved task -> marked failed. The task started
+      then died mid-run; re-running from scratch is not assumed safe here.
+    - PENDING with no active/reserved task -> re-dispatched. A pending task never
+      started, so re-running is safe. Done ONLY on worker startup: a legitimately
+      queued PENDING is not visible via inspect active/reserved, so a periodic
+      re-dispatch would double-run the backlog. On startup the surviving queued
+      messages are already reserved by the time this runs (15s delay), so a
+      still-PENDING one is genuinely orphaned (its prefetched message was lost
+      with the old worker).
     """
     from core.models import Transcription
 
     processing = Transcription.objects.filter(status=Transcription.Status.PROCESSING).exclude(celery_task_id='')
-    if not processing.exists():
+    pending = (
+        Transcription.objects.filter(status=Transcription.Status.PENDING).exclude(celery_task_id='')
+        if on_startup else Transcription.objects.none()
+    )
+    if not processing.exists() and not pending.exists():
         return
 
     # Collect all active + reserved task IDs across all workers
@@ -1726,15 +1886,34 @@ def cleanup_orphaned_transcriptions(on_startup=False):
         logger.warning(f"cleanup_orphaned_transcriptions: could not inspect workers, skipping ({e})")
         return
 
+    # PROCESSING orphans -> failed
     orphaned = processing.exclude(celery_task_id__in=active_task_ids)
     count = orphaned.count()
     if count:
+        # Snapshot the ephemeral rows before the bulk update below - bulk
+        # QuerySet.update() bypasses fail() and its call to
+        # _purge_ephemeral_media(), so ephemeral audio must be purged here
+        # explicitly (regular rows are left untouched).
+        ephemeral_orphaned = list(orphaned.filter(is_ephemeral=True))
         orphaned.update(
             status=Transcription.Status.FAILED,
             error_message='Task was interrupted (worker restart or crash)',
         )
+        for t in ephemeral_orphaned:
+            t._purge_ephemeral_media()
         logger.warning(f"cleanup_orphaned_transcriptions: marked {count} orphaned transcription(s) as failed")
-    else:
+
+    # PENDING orphans -> re-dispatch (never started, safe to re-run)
+    pending_orphaned = list(pending.exclude(celery_task_id__in=active_task_ids))
+    for t in pending_orphaned:
+        result = transcribe_audio.delay(str(t.pk))
+        # Point the record at the fresh task so a concurrent cleanup pass (another
+        # worker starting at the same time) does not re-dispatch it a second time.
+        Transcription.objects.filter(pk=t.pk).update(celery_task_id=result.id)
+    if pending_orphaned:
+        logger.warning(f"cleanup_orphaned_transcriptions: re-dispatched {len(pending_orphaned)} orphaned pending transcription(s)")
+
+    if not count and not pending_orphaned:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
 
     # Also clean up orphaned summaries (queued/processing with no active Celery task)
@@ -1753,6 +1932,10 @@ def cleanup_orphaned_summaries(on_startup=False):
 
     Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
     """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
     from core.models import AIToolResult
 
     if on_startup:
@@ -1779,6 +1962,13 @@ def cleanup_orphaned_summaries(on_startup=False):
         logger.info("cleanup_orphaned_summaries: no orphaned summaries found")
 
 
+# Cap per-user item lists in the retention audit event (counts stay exact)
+RETENTION_AUDIT_MAX_ITEMS = 500
+
+# Live sessions without a transcription (abandoned/failed) are purged after this many days
+LIVE_SESSION_ORPHAN_DAYS = 2
+
+
 @shared_task
 def cleanup_expired_files():
     """
@@ -1787,6 +1977,8 @@ def cleanup_expired_files():
     """
     from django.utils import timezone
     from datetime import timedelta
+    from django.db.models import Q
+    from accounts.models import AuditEvent
     from core.models import MediaFile, Transcription, UserProfile
 
     now = timezone.now()
@@ -1795,34 +1987,64 @@ def cleanup_expired_files():
 
     for profile in UserProfile.objects.select_related('user'):
         user = profile.user
+        audit_files = []
+        audit_transcriptions = []
 
         # Delete expired media files
         retention_files = profile.effective_retention_files_days
+        files_count = 0
         if retention_files is not None:
             cutoff = now - timedelta(days=retention_files)
             expired = MediaFile.objects.filter(
                 owner=user,
                 created_at__lt=cutoff
             )
-            count = expired.count()
-            if count > 0:
-                logger.info(f"[Inkscriptio] Deleting {count} expired files for user {user.username}")
-                expired.delete()  # Cascades to Transcription
-                deleted_files += count
+            files_count = expired.count()
+            if files_count > 0:
+                logger.info(f"[InkScriptio] Deleting {files_count} expired files for user {user.username}")
+                audit_files = [
+                    {'id': str(pk), 'filename': name}
+                    for pk, name in expired.values_list('pk', 'original_filename')[:RETENTION_AUDIT_MAX_ITEMS]
+                ]
+                # Transcriptions survive (SET_NULL) - keep file metadata on them first
+                for t in Transcription.objects.filter(media_file__in=expired):
+                    t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
+                expired.delete()
+                deleted_files += files_count
 
         # Delete expired transcriptions (keeps file, deletes transcription record)
         retention_trans = profile.effective_retention_transcriptions_days
+        trans_count = 0
         if retention_trans is not None:
             cutoff = now - timedelta(days=retention_trans)
+            # Match by owner: transcriptions whose file was already deleted have media_file=NULL
             expired = Transcription.objects.filter(
-                media_file__owner=user,
+                Q(owner=user) | Q(owner__isnull=True, media_file__owner=user),
                 created_at__lt=cutoff
-            )
-            count = expired.count()
-            if count > 0:
-                logger.info(f"[Inkscriptio] Deleting {count} expired transcriptions for user {user.username}")
+            ).select_related('media_file')
+            trans_count = expired.count()
+            if trans_count > 0:
+                logger.info(f"[InkScriptio] Deleting {trans_count} expired transcriptions for user {user.username}")
+                audit_transcriptions = [
+                    {'id': str(t.pk), 'filename': str(t.display_filename)}
+                    for t in expired[:RETENTION_AUDIT_MAX_ITEMS]
+                ]
                 expired.delete()
-                deleted_transcriptions += count
+                deleted_transcriptions += trans_count
+
+        if files_count or trans_count:
+            AuditEvent.log(
+                AuditEvent.EventType.RETENTION_CLEANUP,
+                user=user,
+                details={
+                    'retention_files_days': retention_files,
+                    'retention_transcriptions_days': retention_trans,
+                    'files_deleted': files_count,
+                    'transcriptions_deleted': trans_count,
+                    'files': audit_files,
+                    'transcriptions': audit_transcriptions,
+                },
+            )
 
     # Delete expired AI summaries (global setting, not per-user)
     deleted_summaries = 0
@@ -1834,11 +2056,26 @@ def cleanup_expired_files():
             expired_summaries = AIToolResult.objects.filter(created_at__lt=cutoff)
             count = expired_summaries.count()
             if count > 0:
-                logger.info(f"[Inkscriptio] Deleting {count} expired AI summaries")
+                logger.info(f"[InkScriptio] Deleting {count} expired AI summaries")
                 expired_summaries.delete()
                 deleted_summaries = count
     except Exception as e:
-        logger.warning(f"[Inkscriptio] Failed to clean up expired summaries: {e}")
+        logger.warning(f"[InkScriptio] Failed to clean up expired summaries: {e}")
+
+    # Delete orphaned live sessions: their streaming_segments hold transcript text.
+    # Sessions linked to a transcription go away with it (CASCADE); unlinked ones
+    # (abandoned / failed uploads) are kept only briefly.
+    deleted_live_sessions = 0
+    try:
+        from core.models import LiveSession
+        orphan_cutoff = now - timedelta(days=LIVE_SESSION_ORPHAN_DAYS)
+        deleted_live_sessions = LiveSession.objects.filter(
+            transcription__isnull=True, started_at__lt=orphan_cutoff
+        ).delete()[0]
+        if deleted_live_sessions:
+            logger.info(f"[InkScriptio] Deleted {deleted_live_sessions} orphaned live sessions")
+    except Exception as e:
+        logger.warning(f"[InkScriptio] Failed to clean up orphaned live sessions: {e}")
 
     # Delete expired temporary audio extractions (older than 1 hour)
     deleted_extractions = 0
@@ -1852,15 +2089,90 @@ def cleanup_expired_files():
                     os.unlink(filepath)
                     deleted_extractions += 1
             if deleted_extractions:
-                logger.info(f"[Inkscriptio] Deleted {deleted_extractions} expired audio extractions")
+                logger.info(f"[InkScriptio] Deleted {deleted_extractions} expired audio extractions")
     except Exception as e:
-        logger.warning(f"[Inkscriptio] Failed to clean up temp extractions: {e}")
+        logger.warning(f"[InkScriptio] Failed to clean up temp extractions: {e}")
 
-    logger.info(f"[Inkscriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_extractions} extractions"
+    logger.info(f"[InkScriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions deleted")
+    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions"
+
+
+@shared_task
+def cleanup_audit_logs():
+    """
+    Enforce SiteSettings.audit_retention_days on audit trails (GDPR minimisation,
+    NIS2 keeps logs for a defined period): delete auditlog LogEntry and AuditEvent
+    rows older than the cutoff and strip filenames from usage statistics
+    (TranscriptionLog / SummaryLog keep their numbers for reports).
+    The cleanup itself is recorded as an AUDIT_LOG_CLEANUP event.
+    Run daily via Celery Beat.
+    """
+    from django.utils import timezone
+    from datetime import timedelta
+    from auditlog.models import LogEntry
+    from accounts.models import AuditEvent
+    from core.models import SiteSettings, SummaryLog, TranscriptionLog
+
+    days = SiteSettings.get().audit_retention_days
+    if days is None:
+        return "Audit retention disabled"
+
+    cutoff = timezone.now() - timedelta(days=days)
+    deleted_log_entries = LogEntry.objects.filter(timestamp__lt=cutoff).delete()[0]
+    deleted_events = AuditEvent.objects.filter(timestamp__lt=cutoff).delete()[0]
+    anonymized_transcription_logs = (TranscriptionLog.objects
+                                     .filter(created_at__lt=cutoff)
+                                     .exclude(original_filename='')
+                                     .update(original_filename=''))
+    anonymized_summary_logs = (SummaryLog.objects
+                               .filter(created_at__lt=cutoff)
+                               .exclude(transcription_filename='')
+                               .update(transcription_filename=''))
+
+    counts = {
+        'audit_retention_days': days,
+        'log_entries_deleted': deleted_log_entries,
+        'audit_events_deleted': deleted_events,
+        'transcription_logs_anonymized': anonymized_transcription_logs,
+        'summary_logs_anonymized': anonymized_summary_logs,
+    }
+    if any(v for k, v in counts.items() if k != 'audit_retention_days'):
+        AuditEvent.log(AuditEvent.EventType.AUDIT_LOG_CLEANUP, details=counts)
+    logger.info(f"[InkScriptio] Audit log cleanup: {counts}")
+    return counts
+
+
+@shared_task
+def cleanup_expired_notes():
+    """Purge ephemeral device notes older than SiteSettings.note_retention_hours.
+
+    Terminal notes are deleted outright. Non-terminal notes past the full TTL are
+    genuinely stuck (real note transcription takes seconds/minutes) - revoke the
+    Celery task first, then delete, so a live worker never hits a deleted row.
+    """
+    from datetime import timedelta
+    from django.utils import timezone
+    from core.models import Transcription, SiteSettings
+    from inkscriptio.celery import app as celery_app
+
+    hours = SiteSettings.get().note_retention_hours
+    cutoff = timezone.now() - timedelta(hours=hours)
+    terminal = {Transcription.Status.COMPLETED, Transcription.Status.FAILED,
+                Transcription.Status.CANCELLED}
+    deleted = 0
+    for note in Transcription.objects.filter(is_ephemeral=True, created_at__lt=cutoff):
+        if note.status not in terminal and note.celery_task_id:
+            celery_app.control.revoke(note.celery_task_id, terminate=True, signal='SIGKILL')
+        if note.media_file is not None:
+            note.media_file.delete()
+        note.delete()
+        deleted += 1
+    logger.info('[InkScriptio] Purged %d expired ephemeral notes', deleted)
+    return f"Deleted {deleted} expired notes"
 
 
 @shared_task(bind=True, queue='local_queue')
+@gpu_lock.holding('chunk-retry')
 def retry_single_chunk(self, transcription_id: str, chunk_index: int):
     """Retry a specific failed chunk."""
     from django.utils import timezone
@@ -2024,14 +2336,17 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
 
         # 4. Generate summary based on provider
         if provider == "ollama":
-            summary_data = generate_summary_with_ollama(
-                text=transcription.text,
-                template_prompt=template.prompt,
-                model_name=ollama_model_name,
-                base_url=site_settings.ollama_base_url,
-                language=transcription.language,
-                progress_key=progress_key
-            )
+            # optional shared GPU lock: evict foreign models so the summary model gets the GPU
+            with gpu_lock.held('summary', ollama_url=site_settings.ollama_base_url,
+                               enabled=settings.GPU_LOCK_SUMMARY):
+                summary_data = generate_summary_with_ollama(
+                    text=transcription.text,
+                    template_prompt=template.prompt,
+                    model_name=ollama_model_name,
+                    base_url=site_settings.ollama_base_url,
+                    language=transcription.language,
+                    progress_key=progress_key
+                )
             result.model_name = summary_data["model"]
             result.tokens_used = summary_data["tokens"]
             result.generation_time_seconds = summary_data["generation_time"]
@@ -2061,7 +2376,11 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.generation_time_seconds = summary_data["generation_time"]
             result.result = {
                 "status": "completed",
-                "text": summary_data["text"]
+                "text": summary_data["text"],
+                "input_tokens": summary_data.get("input_tokens"),
+                "output_tokens": summary_data.get("output_tokens"),
+                "max_output_tokens": summary_data.get("max_output_tokens"),
+                "truncated": summary_data.get("truncated", False),
             }
 
         else:

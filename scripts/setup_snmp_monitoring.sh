@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# SNMP Monitoring Setup for Inkscriptio Server
+# SNMP Monitoring Setup for InkScriptio Server
 # Compatible with LibreNMS discovery
 #
 # Sets up:
@@ -74,7 +74,7 @@ if ! command -v apt-get &>/dev/null; then
 fi
 
 echo "============================================"
-echo "  SNMP Monitoring Setup for Inkscriptio"
+echo "  SNMP Monitoring Setup for InkScriptio"
 echo "============================================"
 echo ""
 echo "  Community:  $COMMUNITY"
@@ -122,7 +122,7 @@ SCRIPT
 # --- Docker Compose project status ---
 cat > "${EXTEND_DIR}/snmp-docker-inkscriptio.sh" << 'SCRIPT'
 #!/bin/bash
-# Inkscriptio-specific: check each expected container
+# InkScriptio-specific: check each expected container
 COMPOSE_DIR="/data/inkscriptio/app/InkScriptio"
 EXPECTED="postgres redis web celery-local celery-summary celery-cloud celery-beat"
 
@@ -304,7 +304,7 @@ echo "  Docker containers:"
 echo "  Docker count:"
 "${EXTEND_DIR}/snmp-docker-count.sh" | sed 's/^/    /'
 
-echo "  Inkscriptio services:"
+echo "  InkScriptio services:"
 "${EXTEND_DIR}/snmp-docker-inkscriptio.sh" | sed 's/^/    /'
 
 echo "  NVIDIA GPU:"

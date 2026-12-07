@@ -1,0 +1,27 @@
+{% load i18n %}
+{% comment %}
+Shared download progress display.
+Expects a `file` context variable that is a MediaFile with `download_bytes`
+and `download_total_bytes` fields.
+{% endcomment %}
+{% if file.download_total_bytes %}
+    <div class="text-xs text-amber-600">
+        {{ file.download_bytes|filesizeformat }} / {{ file.download_total_bytes|filesizeformat }}
+        ({% widthratio file.download_bytes file.download_total_bytes 100 %}%)
+    </div>
+    <div class="w-32 bg-stone-200 rounded-full h-1 mt-1 overflow-hidden">
+        <div class="bg-amber-500 h-1 rounded-full transition-all duration-300"
+             style="width: {% widthratio file.download_bytes file.download_total_bytes 100 %}%"></div>
+    </div>
+{% else %}
+    <div class="text-xs text-amber-600">
+        {% if file.download_bytes %}
+            {{ file.download_bytes|filesizeformat }} {% trans "downloaded" %}
+        {% else %}
+            {% trans "Downloading..." %}
+        {% endif %}
+    </div>
+    <div class="w-32 bg-stone-200 rounded-full h-1 mt-1 overflow-hidden">
+        <div class="bg-amber-500 h-1 rounded-full progress-indeterminate" style="width: 100%"></div>
+    </div>
+{% endif %}

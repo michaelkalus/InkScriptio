@@ -2,7 +2,7 @@
 New SSO User Registered
 =======================
 
-A new user has logged in to Inkscriptio via SSO for the first time.
+A new user has logged in to InkScriptio via SSO for the first time.
 
 Name: {{ new_user_full_name }}
 Email: {{ new_user_email }}
@@ -11,5 +11,5 @@ Registered at: {{ registered_at }}
 View user in admin: {{ admin_user_url }}
 
 ---
-You received this email because you are an administrator of Inkscriptio.
+You received this email because you are an administrator of InkScriptio.
 Manage settings: {{ settings_url }}

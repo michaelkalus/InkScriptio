@@ -51,6 +51,7 @@ class MediaFile(models.Model):
         UPLOAD = 'upload', _('File Upload')
         URL = 'url', _('URL Download')
         RECORDING = 'recording', _('Live Recording')
+        API = 'api', _('API Upload')
 
     source = models.CharField(
         max_length=20,
@@ -67,6 +68,14 @@ class MediaFile(models.Model):
     is_downloading = models.BooleanField(
         default=False,
         help_text='True while async download task is running; file field is empty'
+    )
+    download_bytes = models.BigIntegerField(
+        default=0,
+        help_text='Bytes downloaded so far (updated during async URL download)'
+    )
+    download_total_bytes = models.BigIntegerField(
+        default=0,
+        help_text='Expected total bytes from Content-Length header; 0 = unknown'
     )
 
     class Meta:
@@ -119,6 +128,12 @@ class Tag(models.Model):
         return self.name
 
 
+class TranscriptionQuerySet(models.QuerySet):
+    def visible(self):
+        """Web-UI-visible transcriptions (excludes ephemeral device notes)."""
+        return self.filter(is_ephemeral=False)
+
+
 class Transcription(models.Model):
     """Transcription of a media file."""
 
@@ -141,6 +156,7 @@ class Transcription(models.Model):
         WHISPERX = 'whisperx-large-v3', _('WhisperX Large v3 (Local)')
         QWEN3_ASR = 'qwen3-asr-1.7b', _('Qwen3-ASR 1.7B (Local)')
         PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet TDT 0.6B (Local)')
+        CANARY = 'nvidia-canary-1b-v2', _('NVIDIA Canary 1B v2 (Local)')
 
         # Cloud Models
         OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
@@ -152,9 +168,16 @@ class Transcription(models.Model):
         CZECH = 'cs', _('Czech')
         ENGLISH = 'en', _('English')
 
+    class MediaDeletedReason(models.TextChoices):
+        MANUAL = 'manual', _('Deleted by user')
+        RETENTION = 'retention', _('Data retention')
+        AFTER_TRANSCRIPTION = 'after_transcription', _('Deleted after transcription')
+
     class Strategy(models.TextChoices):
         LOCAL = 'local_secure', _('Local Secure (100% Private)')
         CLOUD = 'cloud_fast', _('Cloud Fast (API Based)')
+
+    objects = TranscriptionQuerySet.as_manager()
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     media_file = models.ForeignKey(
@@ -236,6 +259,22 @@ class Transcription(models.Model):
         help_text='Whether speaker diarization is running in the background'
     )
 
+    # Ephemeral device notes
+    is_ephemeral = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='Ephemeral device note: hidden from the web UI and purged after note_retention_hours.',
+    )
+
+    # API upload idempotency
+    api_upload_key = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        db_index=True,
+        help_text='Idempotency key for API uploads: quote(device_id) + ":" + quote(recording_id)'
+    )
+
     # Snapshot of media file metadata (preserved when file is deleted)
     original_filename_snapshot = models.CharField(
         max_length=255,
@@ -261,6 +300,17 @@ class Transcription(models.Model):
         null=True,
         blank=True,
         help_text='Original upload timestamp (preserved when media file is deleted)'
+    )
+    media_deleted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='When the media file was deleted'
+    )
+    media_deleted_reason = models.CharField(
+        max_length=20,
+        blank=True,
+        choices=MediaDeletedReason.choices,
+        help_text='Why the media file was deleted (empty = unknown, deleted before this was tracked)'
     )
 
     # Chunking state
@@ -314,6 +364,13 @@ class Transcription(models.Model):
         ordering = ['-created_at']
         verbose_name = _('Transcription')
         verbose_name_plural = _('Transcriptions')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['owner', 'api_upload_key'],
+                condition=~models.Q(api_upload_key=''),
+                name='unique_owner_api_upload_key',
+            ),
+        ]
 
     def __str__(self):
         return self.title or f"Transcription of {self.display_filename}"
@@ -343,12 +400,14 @@ class Transcription(models.Model):
             self.processing_duration_seconds = delta.total_seconds()
 
         self.save(update_fields=['status', 'text', 'segments', 'completed_at', 'processing_duration_seconds', 'processing_notes'])
+        self._purge_ephemeral_media()
 
     def fail(self, error_message: str):
         self.status = self.Status.FAILED
         self.error_message = error_message
         self.completed_at = timezone.now()
         self.save(update_fields=['status', 'error_message', 'completed_at'])
+        self._purge_ephemeral_media()
 
     def cancel(self):
         """Cancel the transcription and revoke Celery task."""
@@ -362,6 +421,22 @@ class Transcription(models.Model):
         self.status = self.Status.CANCELLED
         self.completed_at = timezone.now()
         self.save(update_fields=['status', 'completed_at'])
+        self._purge_ephemeral_media()
+
+    def _purge_ephemeral_media(self):
+        """Delete the audio of an ephemeral note once it reaches a terminal state.
+        Called from complete()/fail()/cancel() for the normal in-task and
+        user-cancel paths. Bulk-status paths that bypass those methods (e.g.
+        cleanup_orphaned_transcriptions, which uses QuerySet.update()) must
+        call this explicitly per-row - it is NOT invoked automatically by a
+        bare status change. The hourly cleanup_expired_notes task (added
+        separately) is the final backstop for any remaining gap.
+        No-op for regular (non-ephemeral) transcriptions.
+        """
+        if not self.is_ephemeral or self.media_file is None:
+            return
+        self.snapshot_media_metadata(self.MediaDeletedReason.AFTER_TRANSCRIPTION)  # persists snapshot fields
+        self.media_file.delete()        # SET_NULL + post_delete removes the blob
 
     def get_estimated_seconds(self):
         """Estimate how many seconds the transcription will take."""
@@ -381,6 +456,7 @@ class Transcription(models.Model):
             self.WhisperModel.WHISPERX: 0.09,  # measured: 3939s audio / 360s = 0.091
             self.WhisperModel.QWEN3_ASR: 0.07,
             self.WhisperModel.PARAKEET: 0.05,
+            self.WhisperModel.CANARY: 0.08,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
             self.WhisperModel.ELEVENLABS: 0.1,
@@ -478,20 +554,24 @@ class Transcription(models.Model):
 
         return updated_count
 
-    def snapshot_media_metadata(self):
-        """Save media file metadata before deletion."""
+    def snapshot_media_metadata(self, reason=''):
+        """Save media file metadata (and why/when it goes away) before deletion."""
         if self.media_file:
             self.original_filename_snapshot = self.media_file.original_filename
             self.original_mime_type_snapshot = self.media_file.mime_type
             self.original_file_size_snapshot = self.media_file.file_size
             self.original_duration_snapshot = self.media_file.duration_seconds
             self.original_uploaded_at_snapshot = self.media_file.created_at
+            self.media_deleted_at = timezone.now()
+            self.media_deleted_reason = reason
             self.save(update_fields=[
                 'original_filename_snapshot',
                 'original_mime_type_snapshot',
                 'original_file_size_snapshot',
                 'original_duration_snapshot',
-                'original_uploaded_at_snapshot'
+                'original_uploaded_at_snapshot',
+                'media_deleted_at',
+                'media_deleted_reason',
             ])
 
     def get_sibling_transcriptions(self):
@@ -656,9 +736,18 @@ class SiteSettings(models.Model):
         help_text='Maximum transcription retention allowed (null = no limit)'
     )
     default_retention_summaries_days = models.PositiveIntegerField(
+        'Summary retention days',
         null=True,
         blank=True,
-        help_text='Delete AI summaries older than N days (null = never delete). Global setting for security cleanup.'
+        help_text='Delete AI summaries older than N days, for all users (null = no separate limit). '
+                  'A summary is always deleted together with its transcription as well.'
+    )
+    audit_retention_days = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        default=730,
+        help_text='Delete audit logs (auditlog entries, audit events) older than N days and strip '
+                  'filenames from usage statistics older than N days (null = keep forever).'
     )
 
     # Chunking configuration
@@ -669,6 +758,10 @@ class SiteSettings(models.Model):
     chunk_overlap_seconds = models.PositiveIntegerField(
         default=5,
         help_text='Overlap between chunks in seconds to avoid word cutoff'
+    )
+    note_retention_hours = models.PositiveIntegerField(
+        default=24,
+        help_text='Hours to keep an ephemeral device note before it is purged.',
     )
 
     # Enabled models configuration
@@ -1054,46 +1147,55 @@ class UserProfile(models.Model):
             return self.default_strategy
         return SiteSettings.get().default_strategy
 
+    @staticmethod
+    def _lowest_limit(*limits):
+        """Lowest of the non-null limits, or None when no limit is set."""
+        limits = [v for v in limits if v is not None]
+        return min(limits) if limits else None
+
+    @property
+    def retention_files_cap(self):
+        """Max file retention this user may set (per-user and org-wide max)."""
+        return self._lowest_limit(self.max_retention_files_days, SiteSettings.get().max_retention_files_days)
+
+    @property
+    def retention_transcriptions_cap(self):
+        """Max transcription retention this user may set (per-user and org-wide max)."""
+        return self._lowest_limit(
+            self.max_retention_transcriptions_days, SiteSettings.get().max_retention_transcriptions_days
+        )
+
+    @property
+    def default_retention_files_days(self):
+        """Site default file retention, capped for this user (used when the user leaves it empty)."""
+        return self._capped(SiteSettings.get().default_retention_files_days, self.retention_files_cap)
+
+    @property
+    def default_retention_transcriptions_days(self):
+        """Site default transcription retention, capped for this user."""
+        return self._capped(
+            SiteSettings.get().default_retention_transcriptions_days, self.retention_transcriptions_cap
+        )
+
+    @staticmethod
+    def _capped(value, cap):
+        if cap is not None and (value is None or value > cap):
+            return cap
+        return value
+
     @property
     def effective_retention_files_days(self):
-        """User preference, capped by admin/org limits."""
-        site = SiteSettings.get()
-
-        # Start with user preference or site default
-        value = self.retention_files_days
-        if value is None:
-            value = site.default_retention_files_days
-
-        # Apply per-user max (if set)
-        if self.max_retention_files_days is not None:
-            if value is None or value > self.max_retention_files_days:
-                value = self.max_retention_files_days
-
-        # Apply org-wide max (if set)
-        if site.max_retention_files_days is not None:
-            if value is None or value > site.max_retention_files_days:
-                value = site.max_retention_files_days
-
-        return value  # None = never delete
+        """User preference (or site default), capped by admin/org limits. None = never delete."""
+        if self.retention_files_days is None:
+            return self.default_retention_files_days
+        return self._capped(self.retention_files_days, self.retention_files_cap)
 
     @property
     def effective_retention_transcriptions_days(self):
-        """User preference, capped by admin/org limits."""
-        site = SiteSettings.get()
-
-        value = self.retention_transcriptions_days
-        if value is None:
-            value = site.default_retention_transcriptions_days
-
-        if self.max_retention_transcriptions_days is not None:
-            if value is None or value > self.max_retention_transcriptions_days:
-                value = self.max_retention_transcriptions_days
-
-        if site.max_retention_transcriptions_days is not None:
-            if value is None or value > site.max_retention_transcriptions_days:
-                value = site.max_retention_transcriptions_days
-
-        return value
+        """User preference (or site default), capped by admin/org limits. None = never delete."""
+        if self.retention_transcriptions_days is None:
+            return self.default_retention_transcriptions_days
+        return self._capped(self.retention_transcriptions_days, self.retention_transcriptions_cap)
 
 
 class TranscriptionLog(models.Model):
@@ -1173,9 +1275,9 @@ class LiveSession(models.Model):
     model_name = models.CharField(max_length=50)
     language = models.CharField(max_length=10, choices=Transcription.Language.choices, default='cs')
     transcription = models.OneToOneField(
-        Transcription, null=True, blank=True, on_delete=models.SET_NULL,
+        Transcription, null=True, blank=True, on_delete=models.CASCADE,
         related_name='live_session'
-    )
+    )  # CASCADE: streaming_segments hold transcript text, must not outlive retention
     streaming_segments = models.JSONField(default=list, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     stopped_at = models.DateTimeField(null=True, blank=True)
@@ -1216,11 +1318,17 @@ auditlog.register(
         'chunk_results',          # Large data, changes frequently
         'queue_position',         # Changes frequently as queue processes
         'estimated_wait_seconds', # Calculated field, changes frequently
+        'text',            # Transcript content - not audited (privacy + noise)
+        'segments',        # Large transcript JSON - not audited
+        'live_segments',   # Large live transcript JSON - not audited
     ]
 )
 
-# AIToolResult: track all changes
-auditlog.register(AIToolResult)
+# AIToolResult: track metadata changes, not the summary content
+auditlog.register(
+    AIToolResult,
+    exclude_fields=['result'],  # Summary content - not audited (privacy, would outlive retention)
+)
 
 # SummaryTemplate: track all changes
 auditlog.register(SummaryTemplate)
@@ -1236,8 +1344,11 @@ auditlog.register(
     ]
 )
 
-# LiveSession: track all changes
-auditlog.register(LiveSession)
+# LiveSession: track metadata changes, not the live transcript
+auditlog.register(
+    LiveSession,
+    exclude_fields=['streaming_segments'],  # Live transcript content - not audited
+)
 
 # Tag: track all changes
 auditlog.register(Tag)

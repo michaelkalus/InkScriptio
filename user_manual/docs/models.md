@@ -3,7 +3,7 @@
 Při každém přepisu si volíte **strategii** (kde se zpracování provede) a **model** (jaký AI engine přepis vytvoří). Správná volba zásadně ovlivní přesnost, rychlost a soukromí vašich dat.
 
 !!! info "Dostupné modely závisí na konfiguraci administrátora"
-    Tato stránka popisuje všechny modely, které Inkscriptio podporuje. Na vašem serveru jsou aktivní pouze ty, které povolil administrátor — ostatní se v nabídce nezobrazí.
+    Tato stránka popisuje všechny modely, které InkScriptio podporuje. Na vašem serveru jsou aktivní pouze ty, které povolil administrátor — ostatní se v nabídce nezobrazí.
 
     **Aktuálně aktivní modely:** lokálně **WhisperX** a **Qwen3-ASR**. Pro sumarizaci lokálně **Qwen3:8B**, cloudově **Claude Haiku** (cloud sumarizace momentálně vypnuta).
 
@@ -57,8 +57,18 @@ Model od Alibaba, výborný pro **češtinu a 52 dalších jazyků**.
 
 Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesnými časovými razítky na úrovni slov.
 
-- Vynikající volba pro české nahrávky
-- Zvládá soubory až 3 hodiny v jednom průchodu
+- Vynikající volba pro české nahrávky — velmi rychlý (půlhodinová nahrávka za desítky sekund)
+- Dlouhé nahrávky se zpracovávají po částech (stejné nastavení délky části jako u WhisperX), délka není omezena
+- Jazyk nahrávky detekuje sám, volba jazyka při nahrání se u něj nepoužije
+- Podporuje live přepis: **Ne**
+
+### NVIDIA Canary 1B v2
+
+Větší model stejné rodiny pro **25 evropských jazyků** včetně češtiny s časovými značkami na úrovni slov.
+
+- Přepisuje v jazyce zvoleném při nahrání (čeština / angličtina) — jazyk nedetekuje automaticky, proto u nahrávky vyberte správný jazyk
+- Dlouhé nahrávky se zpracovávají po částech stejně jako u Parakeetu
+- Pomalejší než Parakeet, ale zpravidla přesnější; model má 6,4 GB
 - Podporuje live přepis: **Ne**
 
 ## Cloudové modely
@@ -91,4 +101,16 @@ Pro soubory delší než **15 minut** aplikace automaticky nahrávku rozdělí n
 
 ## Live přepis
 
-Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR, Parakeet a Canary live přepis nepodporují.
+
+## Pro administrátory: povolování modelů
+
+Které modely uvidí uživatelé v nabídce, se nastavuje v administraci (**Site settings → Enabled Models**, resp. **Live Transcription** pro živé nahrávání).
+
+- Modely se zapínají **zaškrtávacími políčky** — není potřeba psát JSON. V sekci **Built-in models** jsou předvyplněné všechny modely, které aplikace zná (z výčtu `WhisperModel`).
+- **Nic nezaškrtnuto = všechny modely dostupné.** Zaškrtněte pouze ty, které chcete zpřístupnit; ostatní se v nabídce skryjí.
+- U živých polí se nabízejí jen modely schopné streamování (faster-whisper varianty pro lokální, Deepgram Nova-3 pro cloud).
+- Chcete-li povolit **vlastní model** (klíč, který není mezi built-in), zadejte jeho identifikátor do textového pole „Add custom model keys" (více klíčů oddělte čárkou). Takový model se přidá jako zaškrtnutá vlastní položka, kterou lze později odebrat.
+
+!!! warning "Zaškrtnutelný ≠ funkční na tomto serveru"
+    To, že je model v seznamu **Built-in models**, neznamená, že na daném serveru poběží — dostupnost závisí na nainstalovaných závislostech a stažených modelech. Například **NVIDIA Parakeet** vyžaduje stažený soubor modelu (`DOWNLOAD_PARAKEET_MODEL=true` v `.env` před prvním startem, nebo `python scripts/download_parakeet_models.py`; obdobně `DOWNLOAD_CANARY_MODEL=true` / `download_canary_models.py` pro **Canary**) a knihovnu **NeMo** — ta je od verze 0.5.0 součástí Docker image, při ruční instalaci ji doplňte přes `pip install -r requirements.txt`. Bez ní přepis selže s hláškou „NeMo not found". Před zpřístupněním modelu uživatelům jeho funkčnost ověřte (viz **System Diagnostics** v administraci — Parakeet i Canary se v testu modelů zobrazí jen tehdy, když je soubor `.nemo` na místě).

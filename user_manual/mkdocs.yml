@@ -1,4 +1,4 @@
-site_name: Inkscriptio - Uživatelský manuál
+site_name: InkScriptio - Uživatelský manuál
 site_description: Průvodce aplikací pro přepis audia a videa
 site_author: Michael Kalus
 site_dir: ../static/user_manual
@@ -37,7 +37,7 @@ theme:
     - content.code.copy
 
 nav:
-  - Zpět do Inkscriptio: /
+  - Zpět do InkScriptio: /
   - Úvod: index.md
   - Začínáme:
       - Přihlášení: login.md
@@ -54,6 +54,7 @@ nav:
       - Modely a strategie: models.md
       - Fronty zpracování: queues.md
       - Bezpečnost a soukromí: privacy.md
+      - API přístup: api.md
   - Nastavení:
       - Uživatelský profil: settings.md
   - FAQ: faq.md

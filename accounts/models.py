@@ -1,6 +1,12 @@
+import hashlib
+import secrets
+import uuid
+
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils.translation import gettext_lazy as _
+
+from auditlog.registry import auditlog
 
 
 class AuditEvent(models.Model):
@@ -36,6 +42,12 @@ class AuditEvent(models.Model):
         USER_DELETED = 'user_deleted', _('User Deleted')
         DEMO_LOGIN = 'demo_login', _('Demo Login')
         DEMO_LOGIN_FAILED = 'demo_login_failed', _('Demo Login Failed')
+        API_KEY_CREATED = 'api_key_created', _('API Key Created')
+        API_KEY_REVOKED = 'api_key_revoked', _('API Key Revoked')
+        API_UPLOAD = 'api_upload', _('API Upload')
+        API_AUTH_FAILED = 'api_auth_failed', _('API Auth Failed')
+        RETENTION_CLEANUP = 'retention_cleanup', _('Retention Cleanup')
+        AUDIT_LOG_CLEANUP = 'audit_log_cleanup', _('Audit Log Cleanup')
 
     user = models.ForeignKey(
         User,
@@ -89,10 +101,11 @@ class AuditEvent(models.Model):
         user_agent = ''
 
         if request:
-            # Get IP address
+            # Get IP address — rightmost X-Forwarded-For entry (appended by
+            # the trusted reverse proxy; leftmost entries are spoofable)
             x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
             if x_forwarded_for:
-                ip_address = x_forwarded_for.split(',')[0].strip()
+                ip_address = x_forwarded_for.split(',')[-1].strip()
             else:
                 ip_address = request.META.get('REMOTE_ADDR')
 
@@ -111,3 +124,50 @@ class AuditEvent(models.Model):
             user_agent=user_agent,
             details=details or {},
         )
+
+
+class ApiKey(models.Model):
+    """Generic per-user API key (Bearer token). Only the SHA-256 hash is stored."""
+
+    KEY_PREFIX = 'ink_'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
+    name = models.CharField(max_length=100, help_text='User label, e.g. "AI Noter"')
+    key_prefix = models.CharField(max_length=12, db_index=True)
+    key_hash = models.CharField(max_length=64, unique=True)
+    is_active = models.BooleanField(default=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('API Key')
+        verbose_name_plural = _('API Keys')
+
+    def __str__(self):
+        return f'{self.name} ({self.key_prefix}…)'
+
+    @staticmethod
+    def hash_key(plaintext: str) -> str:
+        return hashlib.sha256(plaintext.encode()).hexdigest()
+
+    @classmethod
+    def generate_plaintext(cls) -> str:
+        """Generate a new plaintext API key."""
+        return cls.KEY_PREFIX + secrets.token_urlsafe(32)
+
+    @classmethod
+    def create_key(cls, owner, name: str):
+        """Generate a new key. Returns (instance, plaintext) — plaintext is shown once, never stored."""
+        plaintext = cls.generate_plaintext()
+        instance = cls.objects.create(
+            owner=owner,
+            name=name,
+            key_prefix=plaintext[:12],
+            key_hash=cls.hash_key(plaintext),
+        )
+        return instance, plaintext
+
+
+auditlog.register(ApiKey, exclude_fields=['last_used_at'])

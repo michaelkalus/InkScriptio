@@ -32,10 +32,12 @@ def download_model():
     try:
         from huggingface_hub import snapshot_download
 
+        # Only the .nemo checkpoint is used (ASRModel.restore_from); skip the
+        # safetensors/GGUF variants (~3 GB) that the HF repo also contains.
         snapshot_download(
             repo_id=model_name,
             local_dir=local_dir,
-            local_dir_use_symlinks=False,
+            allow_patterns=["*.nemo", "README.md"],
         )
 
         print("-" * 40)

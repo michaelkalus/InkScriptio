@@ -26,6 +26,8 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/export/<str:format>/', views.export_transcription, name='export_transcription'),
     path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/export/<str:format>/', views.export_summary, name='export_summary'),
     path('settings/', views.user_settings, name='user_settings'),
+    path('settings/api-keys/create/', views.api_key_create, name='api_key_create'),
+    path('settings/api-keys/<uuid:pk>/revoke/', views.api_key_revoke, name='api_key_revoke'),
     # Template management
     path('templates/', views.template_list, name='template_list'),
     path('templates/create/', views.template_create, name='template_create'),

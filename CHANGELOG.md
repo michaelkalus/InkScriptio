@@ -5,6 +5,99 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Live transcription WebSocket now enforces secure mode and the live model allowlist on the server before any audio is accepted; previously a client could request a cloud engine regardless of secure mode. The default strategy when the client sends none is local
+- Upload validates the selected model against the administrator's enabled models for the chosen strategy (previously only hidden in the interface)
+- Upload by URL refuses destinations that resolve to private or internal addresses, validated on every redirect (SSRF). `URL_DOWNLOAD_ALLOW_PRIVATE=True` restores the old behavior for hosts on your own network. SharePoint / OneDrive links are recognized by host name instead of a substring match
+- Admin Celery monitor escapes file names and task details (stored XSS reachable by any user through a file name)
+- No open redirect through `next` after sign-in or through the Microsoft OAuth return URL
+- The **SSO enabled** switch is now enforced by the OIDC backend, not only by hiding the button
+- Rate limits use the trusted client address behind a reverse proxy instead of the proxy's address (one shared bucket for all users)
+- The bundled nginx profile no longer serves `/media/` from disk; uploaded files are only available through the authenticated application views
+- `DEBUG` now defaults to `False`, and the application refuses to start with a missing or placeholder `SECRET_KEY` unless `DEBUG=True`. **Upgrade note:** development setups that relied on the old default must set `DEBUG=True`
+- The Docker entrypoint does not create the admin account while `DJANGO_SUPERUSER_PASSWORD` is still the `change-me` placeholder
+- `/.well-known/security.txt` is published only when `SECURITY_CONTACT` is set (it previously contained a hard-coded contact)
+- Patched releases of web-facing dependencies: Django 5.2.20, Daphne 4.2.3, Twisted 26.10.0, autobahn 26.7.1, cryptography 46.0.7, urllib3 2.8.0, requests 2.33.1, aiohttp 3.14.5, Pillow 12.3.0, sqlparse 0.6.1 and others
+- Private environment backup files removed from the repository; `.gitignore` and `.dockerignore` now exclude every `.env*` file except `.env.example`
+
+### Changed
+
+- README rewritten for the public release; detailed guides moved to `docs/guide/` (installation, configuration, hardware, privacy and data flow, operations)
+- New project files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `ROADMAP.md`, `THIRD_PARTY_NOTICES.md`, issue and pull request templates, CI workflow
+- `docker-compose.cpu.yml`: override that removes the NVIDIA GPU reservation for hosts without one (experimental)
+- `requirements-ci.txt`: light environment for running the test suite without the machine-learning stack
+
+### Fixed
+
+- The per-user interface language was never applied or saved (wrong related name)
+- Deleting the media of another user's transcription returned a redirect instead of 404 (no data was affected)
+- Unknown summarization providers are rejected with HTTP 400
+- Test suite: removed an empty `core/tests.py` that broke test discovery, ML-only tests are skipped when PyTorch is not installed, two stale tests updated
+
+### Added
+
+- Optional shared GPU lock (`GPU_LOCK_DIR`): before local ASR, diarization and Ollama summaries the worker writes `<dir>/gpu.lock`, evicts all Ollama models (`keep_alive: 0`) and removes the lock afterwards, so other GPU projects on the same host can pause; `GPU_LOCK_HOST_DIR` compose mount, `GPU_LOCK_UNLOAD_OLLAMA`, `GPU_LOCK_SUMMARY`, `GPU_LOCK_STALE_SECONDS`, `GPU_LOCK_UNLOAD_TIMEOUT` (see README "Sharing the GPU with other projects")
+- NVIDIA Canary 1B v2 as a local model (`nvidia-canary-1b-v2`): NeMo EncDecMultiTask, 25 EU languages incl. Czech, word-level timestamps, CC-BY-4.0. Unlike Parakeet it uses the language chosen at upload (`source_lang == target_lang`, transcription only, no translation). Shares the NeMo pipeline with Parakeet (WAV conversion, chunking by `chunk_duration_minutes`, overlap de-duplication, pyannote diarization). `CANARY_MODELS_DIR` (default `models/canary`), `DOWNLOAD_CANARY_MODEL=true` for the entrypoint download (`canary-1b-v2.nemo`, 6.4 GB) or `python scripts/download_canary_models.py`; enable in Site settings → Enabled Models
+- `SiteSettings.audit_retention_days` (default 730, null = keep forever) + daily `cleanup_audit_logs` task (03:30): deletes auditlog `LogEntry` and `AuditEvent` rows older than the cutoff, blanks filenames in `TranscriptionLog`/`SummaryLog` (numbers kept for reports); logs `AuditEvent.AUDIT_LOG_CLEANUP` with counts
+- Summary deletion date shown on each AI summary (earlier of summary retention and transcription retention)
+- Data retention visibility: transcription detail shows when the media file and the transcription will be auto-deleted (amber within 7 days), the files list shows each file's deletion date, the transcription list flags transcriptions expiring within 7 days
+- Deleted media files now record why and when (`Transcription.media_deleted_reason`: manual / retention / after_transcription, `media_deleted_at`); the transcription detail says e.g. "Automatically deleted on … under the data retention policy". Older deletions keep the generic message
+- `AuditEvent.RETENTION_CLEANUP`: one event per user per cleanup run with retention days, counts and ids/filenames of deleted files and transcriptions (lists capped at 500, counts exact)
+- Device API: optional `?format=` on `GET /api/device/recordings/{job_id}` and `/notes/{job_id}` — `segments` (timestamped segments with speakers, `language`, `duration_s`, `diarization`), `txt` (byte-identical to the web UI TXT export), `srt`, `vtt` (speaker as `<v SPEAKER_00>`). Default / `text` response unchanged; unknown value returns `400 {"error": "unsupported format", "supported": [...]}`; records without segments return `segments: []` + `diarization: false`
+- Device API: optional `notify_on_completion` and `delete_after_transcription` boolean flags in upload meta — control per-recording email notification and post-transcription audio deletion from the device; accepts real JSON booleans or strings (`"true"`/`"1"`); when omitted, falls back to the user's profile defaults. Ignored for ephemeral notes (purged wholesale)
+- Device API: optional `tags` field in upload meta (list or comma-separated string, max 10) + automatic tag derived from the API key name — recordings are filterable per device in the existing tag UI
+- Device API: new ephemeral `/api/device/notes` endpoint — transcribe-and-return without persistence; `meta.save:true` promotes to a permanent recording; notes are hidden from the web UI, get no tags, and are purged after `note_retention_hours` (default 24h); transcript content excluded from auditlog
+
+### Fixed
+
+- NVIDIA Parakeet TDT 0.6B is now usable in the Docker image (it was listed since 0.3 but every transcription failed with "NeMo not found"): NeMo transitive dependencies added to `requirements.txt` (image installs with `pip --no-deps`), `nemo_toolkit` bumped to 3.0.0 (drops the `protobuf~=5.29`/`fsspec==2024.12` pins that clashed with Google Cloud STT), `lightning`/`pytorch-lightning` pinned to 2.4.0 (NeMo's `nv_one_logger` `@override` check rejects the 2.5+ `Trainer.save_checkpoint` signature; pyannote only needs >=2.0.1). Local model is loaded with `ASRModel.restore_from(<.nemo>)` instead of `from_pretrained` (which only accepts HF repo ids), and input audio is converted to 16 kHz mono WAV before inference because NeMo's loader needs torchaudio FFmpeg bindings the image lacks. Long files are split into chunks (same `chunk_duration_minutes`/`chunk_overlap_seconds` as WhisperX, words de-duplicated in the overlap) and anything over 5 min runs with local attention, with a one-shot local-attention retry on CUDA OOM — a 12 GB GPU could not run even a 10 min pass with full attention (verified: 32 min Czech recording in 12 s + diarization, peak 10 GB VRAM). Model download fetches only the `.nemo` checkpoint (2.5 GB instead of 5.4 GB)
+- Admin: `default_retention_summaries_days` relabelled to "Summary retention days" with clearer help text (it is a global rule, not a per-user default)
+- GDPR: summary text (`AIToolResult.result`) and live transcript (`LiveSession.streaming_segments`) were stored in full in django-auditlog and outlived retention — now excluded from auditing; migration `0054` strips them from existing log entries (irreversible)
+- GDPR: `LiveSession` rows (holding live transcript text) were never deleted — now CASCADE with their transcription; orphaned sessions purged after 2 days
+- Data retention: users could save a retention above the admin maximum (it was only silently capped at cleanup time). The settings form now rejects values above the cap (lower of org-wide and per-user max), sets `max` on the input, shows the inherited default as placeholder and the currently applied value + max under each field; the misleading "No limit set" no longer appears when only a default is configured
+- Retention cleanup never deleted transcriptions whose media file was already removed (filtered by `media_file__owner`, NULL after file retention) — now matched by `owner`; media metadata is snapshotted onto transcriptions before expired files are deleted
+- Device API: idempotent re-upload of an already-finished job (`POST /api/device/recordings` or `/notes` with the same `device_id`+`recording_id`) returned `status:"done"` **without** the `transcript` field, so a device that re-uploaded a short clip after it had finished stored an empty file and stopped polling. Status responses now share one payload builder, enforcing the invariant: `status=="done"` always carries the final `transcript` in the same response (empty only for a genuinely silent recording)
+- Migration 0037: `core_tag` table was never created on fresh databases (SeparateDatabaseAndState with empty database_operations) — unwrapped to real operations; existing databases unaffected
+- MkDocs user manual search was broken by the site-wide CSP (Material's nonce-less inline scripts) — manual view now allows inline scripts via `@csp_replace`
+- API Keys section on the settings page rendered outside the settings card
+- Client IP attribution now uses the rightmost `X-Forwarded-For` entry (spoof-resistant behind appending proxies like Nginx Proxy Manager)
+
+## [0.4.0] - 2026-08-05
+
+### Added
+
+- Device API for hardware recorders (`/api/device/ping`, `/api/device/recordings`, `/api/device/recordings/{job_id}`) with Bearer API-key auth
+- Self-service API key management in user settings + Django admin
+- Idempotent uploads via `device_id`+`recording_id` meta fields
+
+### Security
+
+- nginx now overwrites `X-Forwarded-For` (anti-spoofing for API rate limits and audit)
+
+## [0.3.0] - 2026-04-10
+
+### Added
+
+- Demo magic link: time-limited signed URLs for auto-login as a demo user. Admin generates links in SiteSettings (Demo Access fieldset with link generator UI). Nonce-based so only one link is active at a time; revoke button invalidates it. Rate limited (5/min), `DEMO_LOGIN` / `DEMO_LOGIN_FAILED` audit events
+- Async URL downloads: URL submissions now download in the background via Celery `download_url_task` instead of blocking the upload request. New `DOWNLOADING` status with per-file HTMX polling (`file_row_partial` endpoint), dashboard processing panel integration, and cancellable in-progress downloads
+- Upload & URL download progress indicators: client-side upload progress bar (indeterminate animation on submit, upgrading to determinate percentage via `htmx:xhr:progress`); server-side URL downloads stream to a temp file and report live byte progress via shared `download_progress.html` partial on the files list and transcription detail pages
+- Export branding uses the incoming request host instead of the static `SITE_URL` (correct domain in multi-host / reverse-proxy setups)
+
+### Fixed
+
+- Upload forms: added native `enctype="multipart/form-data"` so HTMX sends XHR as multipart — previously `request.FILES` was empty and validation failed with "provide file or URL"
+- SharePoint download: retry logic for transient `BrokenPipe` errors
+- Audio extraction: resolved 405 error by including the i18n prefix in the form action
+- Long filenames: truncate in `upload_to` to prevent `SuspiciousFileOperation`; `FileField` `max_length` increased to 500
+- Exports behind a reverse proxy: enabled `USE_X_FORWARDED_HOST` for the correct domain
+
+### Security
+
+- Enabled Content Security Policy header with SRI hashes for external scripts, `security.txt`, and `autocomplete` attributes on auth forms
+- Always set the `Secure` flag on cookies in production
+- Added `Permissions-Policy` header via middleware — disables unused browser features, allows microphone for live recording
+
 ## [0.2.1] - 2026-03-20
 
 ### Fixed

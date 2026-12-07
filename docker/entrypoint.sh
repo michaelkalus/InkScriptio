@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "=== Inkscriptio Entrypoint ==="
+echo "=== InkScriptio Entrypoint ==="
 
 # Run migrations
 echo "Running database migrations..."
@@ -17,7 +17,16 @@ python manage.py compilemessages --ignore=.venv 2>/dev/null || echo "WARNING: co
 
 # Create superuser if env vars are set and user doesn't exist yet
 if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
-    python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."
+    case "$DJANGO_SUPERUSER_PASSWORD" in
+        change-me*|changeme*|admin|password)
+            echo "WARNING: DJANGO_SUPERUSER_PASSWORD is a placeholder - superuser NOT created."
+            echo "         Set a strong password in .env and restart, or run:"
+            echo "         docker compose exec web python manage.py createsuperuser"
+            ;;
+        *)
+            python manage.py createsuperuser --noinput 2>/dev/null && echo "Superuser created." || echo "Superuser already exists."
+            ;;
+    esac
 fi
 
 # Download Whisper models (comma-separated list, e.g. "base,large-v3,turbo")
@@ -26,6 +35,11 @@ DOWNLOAD_MODELS="${WHISPER_DOWNLOAD_MODELS:-${WHISPER_DEFAULT_MODEL:-base}}"
 IFS=',' read -ra MODELS <<< "$DOWNLOAD_MODELS"
 for model in "${MODELS[@]}"; do
     model=$(echo "$model" | xargs)  # trim whitespace
+    model="${model#=}"              # strip a stray leading '=' (guards against a WHISPER_DEFAULT_MODEL==value typo)
+    model="${model#whisperx-}"      # WhisperX runs on the faster-whisper size (whisperx-large-v3 -> large-v3)
+    if [ -z "$model" ]; then
+        continue
+    fi
     echo "Checking Whisper model: $model ..."
     python scripts/download_models.py "$model" || echo "WARNING: Whisper model '$model' download failed."
 done
@@ -59,6 +73,16 @@ if [ "${DOWNLOAD_PARAKEET_MODEL:-false}" = "true" ]; then
         python scripts/download_parakeet_models.py || echo "WARNING: Parakeet model download failed. You can download manually later."
     else
         echo "Parakeet model found in $PARAKEET_DIR"
+    fi
+fi
+
+CANARY_DIR="/app/models/canary"
+if [ "${DOWNLOAD_CANARY_MODEL:-false}" = "true" ]; then
+    if [ ! -f "$CANARY_DIR/canary-1b-v2/canary-1b-v2.nemo" ]; then
+        echo "Downloading Canary 1B v2 model (~6.4 GB)..."
+        python scripts/download_canary_models.py || echo "WARNING: Canary model download failed. You can download manually later."
+    else
+        echo "Canary model found in $CANARY_DIR"
     fi
 fi
 

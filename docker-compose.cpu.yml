@@ -1,0 +1,13 @@
+# CPU-only override: removes the NVIDIA GPU reservations so the stack starts on
+# hosts without an NVIDIA GPU (for example macOS / Apple Silicon or a small VM).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
+#
+# Use WHISPER_DEVICE=cpu and WHISPER_COMPUTE=int8 in .env. Expect slow
+# transcription; the NeMo models (Parakeet, Canary) and Qwen3-ASR are not
+# practical on CPU. Requires Docker Compose v2.24 or newer (for !reset).
+services:
+  web:
+    deploy: !reset null
+  celery-local:
+    deploy: !reset null

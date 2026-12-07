@@ -37,7 +37,7 @@ Na stránce Soubory je k dispozici upload zona — soubory lze přidat přetaže
 
 ## Extrakce audia z videa
 
-Pokud máte video soubor (MP4, MOV, AVI…) a potřebujete pouze zvukovou stopu — například pro archivaci nebo sdílení bez obrazu — Inkscriptio ji dokáže z videa extrahovat.
+Pokud máte video soubor (MP4, MOV, AVI…) a potřebujete pouze zvukovou stopu — například pro archivaci nebo sdílení bez obrazu — InkScriptio ji dokáže z videa extrahovat.
 
 1. U video souboru klikněte na ikonu **Extrahovat audio** (ikona vlny/nůžek).
 2. Potvrďte spuštění v dialogovém okně.
@@ -61,6 +61,8 @@ Klikněte na ikonu **koše** u souboru a potvrďte smazání. Pokud je k souboru
 
 !!! warning "Pozor"
     Smazání souboru je nevratné. Ujistěte se, že nepotřebujete originální nahrávku (např. pro opakované zpracování jiným modelem).
+
+Pokud je nastavené automatické mazání, je pod datem nahrání každého souboru uvedeno, kdy bude smazán (viz [Automatické mazání](settings.md#automaticke-mazani-retence)).
 
 ## Stažení souboru
 

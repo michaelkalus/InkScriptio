@@ -1,0 +1,25 @@
+# Light environment for the test suite and CI (no machine-learning stack).
+# Versions come from requirements.txt, used as a constraints file:
+#   grep -v '\[' requirements.txt > /tmp/constraints.txt
+#   pip install -r requirements-ci.txt -c /tmp/constraints.txt
+Django
+celery
+redis
+channels
+channels-redis
+daphne
+whitenoise
+django-auditlog
+django-csp
+django-ratelimit
+django-unfold
+mozilla-django-oidc
+python-dotenv
+python-magic
+requests
+numpy
+python-docx
+reportlab
+anthropic
+elevenlabs
+deepgram-sdk

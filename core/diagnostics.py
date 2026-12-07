@@ -1,5 +1,5 @@
 """
-System diagnostics for Inkscriptio admin.
+System diagnostics for InkScriptio admin.
 Each function returns a dict with 'ok' (bool) and 'message' (str).
 """
 import json
@@ -23,8 +23,8 @@ def test_smtp(recipient_email):
     try:
         from django.core.mail import send_mail
         send_mail(
-            subject='Inkscriptio — SMTP Test',
-            message='This is a test email from Inkscriptio. Your SMTP configuration is working correctly.',
+            subject='InkScriptio — SMTP Test',
+            message='This is a test email from InkScriptio. Your SMTP configuration is working correctly.',
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient_email],
             fail_silently=False,
@@ -306,9 +306,15 @@ def test_whisper_models():
 
     # Parakeet
     parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', '')
-    parakeet_model_path = os.path.join(parakeet_dir, 'parakeet-tdt-0.6b-v3') if parakeet_dir else ''
-    if parakeet_model_path and os.path.isdir(parakeet_model_path) and os.listdir(parakeet_model_path):
+    parakeet_nemo_file = os.path.join(parakeet_dir, 'parakeet-tdt-0.6b-v3', 'parakeet-tdt-0.6b-v3.nemo') if parakeet_dir else ''
+    if parakeet_nemo_file and os.path.isfile(parakeet_nemo_file):
         extras.append('nvidia-parakeet (TDT 0.6B)')
+
+    # Canary
+    canary_dir = getattr(settings, 'CANARY_MODELS_DIR', '')
+    canary_nemo_file = os.path.join(canary_dir, 'canary-1b-v2', 'canary-1b-v2.nemo') if canary_dir else ''
+    if canary_nemo_file and os.path.isfile(canary_nemo_file):
+        extras.append('nvidia-canary-1b-v2')
 
     # Pyannote (diarization)
     pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')

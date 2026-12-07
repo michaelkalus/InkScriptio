@@ -37,28 +37,33 @@ class SummaryViewsTest(TestCase):
             is_global=True
         )
 
+    @patch('core.views.check_celery_worker_available', return_value=True)
     @patch('core.views.check_ollama_available', return_value=True)
     @patch('core.views.generate_summary_task')
-    def test_generate_summary_success(self, mock_task, mock_ollama_check):
+    def test_generate_summary_success(self, mock_task, mock_ollama_check, mock_worker_check):
         """Test successful summary generation request."""
-        mock_task.delay.return_value.id = 'test-task-id'
-
         url = reverse('core:generate_summary', kwargs={'pk': self.transcription.id})
-        response = self.client.post(url, {
-            'template_id': str(self.template.id),
-            'provider': 'ollama'
-        })
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url, {
+                'template_id': str(self.template.id),
+                'provider': 'ollama'
+            })
 
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertTrue(data['success'])
-        self.assertEqual(data['task_id'], 'test-task-id')
 
-        # Verify task was called
-        mock_task.delay.assert_called_once_with(
-            transcription_id=str(self.transcription.id),
-            template_id=str(self.template.id),
-            provider='ollama'
+        # The view creates a queued result and dispatches the task after commit
+        result = AIToolResult.objects.get(pk=data['result_id'])
+        self.assertEqual(result.transcription, self.transcription)
+        mock_task.apply_async.assert_called_once_with(
+            kwargs={
+                'transcription_id': str(self.transcription.id),
+                'template_id': str(self.template.id),
+                'provider': 'ollama',
+                'result_id': str(result.id),
+            },
+            queue='summary_queue',
         )
 
     def test_generate_summary_not_completed(self):

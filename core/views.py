@@ -30,7 +30,7 @@ from .utils import check_whisper_configuration, is_whisper_model_available, down
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.translation import gettext as _
-from accounts.models import AuditEvent
+from accounts.models import AuditEvent, ApiKey
 
 logger = logging.getLogger(__name__)
 
@@ -44,17 +44,17 @@ def get_queue_stats():
     stats = {}
 
     for strategy, label in [('local_secure', 'local'), ('cloud_fast', 'cloud')]:
-        pending = Transcription.objects.filter(
+        pending = Transcription.objects.visible().filter(
             status=Transcription.Status.PENDING,
             processing_strategy=strategy
         ).count()
 
-        processing = Transcription.objects.filter(
+        processing = Transcription.objects.visible().filter(
             status=Transcription.Status.PROCESSING,
             processing_strategy=strategy
         ).count()
 
-        pending_qs = Transcription.objects.filter(
+        pending_qs = Transcription.objects.visible().filter(
             status=Transcription.Status.PENDING,
             processing_strategy=strategy
         ).order_by('created_at')
@@ -112,7 +112,7 @@ def dashboard(request):
     from django.db.models import Sum
     from django.utils import timezone
 
-    user_transcriptions = Transcription.objects.filter(
+    user_transcriptions = Transcription.objects.visible().filter(
         owner=request.user
     ).select_related('media_file')
 
@@ -149,10 +149,12 @@ def dashboard(request):
     }
 
     # Storage stats
-    storage_stats = MediaFile.objects.filter(owner=request.user).aggregate(
-        file_count=Count('id'),
-        total_size=Sum('file_size')
-    )
+    storage_stats = (MediaFile.objects.filter(owner=request.user)
+                      .exclude(transcriptions__is_ephemeral=True)
+                      .aggregate(
+                          file_count=Count('id'),
+                          total_size=Sum('file_size')
+                      ))
 
     return render(request, 'core/dashboard.html', {
         'processing': processing,
@@ -166,7 +168,7 @@ def dashboard(request):
 @login_required
 def dashboard_processing(request):
     """HTMX endpoint for processing queue on dashboard."""
-    processing = Transcription.objects.filter(
+    processing = Transcription.objects.visible().filter(
         owner=request.user,
         status__in=['pending', 'processing', 'downloading']
     ).select_related('media_file').order_by('created_at')
@@ -229,6 +231,21 @@ def upload(request):
             uploaded_file = form.cleaned_data.get('file')
             url = form.cleaned_data.get('url')
 
+            # Enforce the admin's model allowlist server-side (the UI only hides options)
+            strategy = form.cleaned_data['processing_strategy']
+            site_settings_for_models = SiteSettings.get()
+            if strategy == Transcription.Strategy.CLOUD:
+                allowed_models = [k for k, _label in site_settings_for_models.get_cloud_model_choices()]
+            else:
+                allowed_models = [k for k, _label in site_settings_for_models.get_local_model_choices()]
+            if whisper_model not in allowed_models:
+                return render_upload_error(
+                    request,
+                    _('Model %(model)s is not available for the selected processing strategy.') % {'model': whisper_model},
+                    form,
+                    whisper_status,
+                )
+
             # Check if selected model is available
             if not is_whisper_model_available(whisper_model):
                 error_msg = (
@@ -284,14 +301,14 @@ def upload(request):
 
             # Determine Strategy (prefer form value, fallback to model-based)
             strategy = form.cleaned_data.get('processing_strategy')
-            logger.info(f"[Inkscriptio] VIEW: Form strategy value: {strategy!r}")
+            logger.info(f"[InkScriptio] VIEW: Form strategy value: {strategy!r}")
             if not strategy:
                 strategy = Transcription.Strategy.LOCAL
                 if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
                     strategy = Transcription.Strategy.CLOUD
-                logger.info(f"[Inkscriptio] VIEW: Strategy auto-detected: {strategy!r}")
+                logger.info(f"[InkScriptio] VIEW: Strategy auto-detected: {strategy!r}")
 
-            logger.info(f"[Inkscriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
+            logger.info(f"[InkScriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
             # Create Transcription
             transcription = Transcription.objects.create(
@@ -304,7 +321,7 @@ def upload(request):
                 delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
                 notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
-            logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
+            logger.info(f"[InkScriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
             # Add tags if provided
             tag_names = request.POST.get('tags', '').strip()
@@ -361,7 +378,7 @@ def upload(request):
             return redirect('core:transcription_detail', pk=transcription.id)
         else:
             # Form is invalid (e.g., missing file and URL)
-            logger.warning(f"[Inkscriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
+            logger.warning(f"[InkScriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
             
             if form.non_field_errors():
                 error_msg = form.non_field_errors()[0]
@@ -391,7 +408,7 @@ def upload(request):
 @login_required
 def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
-    transcriptions = Transcription.objects.filter(
+    transcriptions = Transcription.objects.visible().filter(
         owner=request.user
     ).select_related('media_file').prefetch_related('tags').annotate(
         summary_count=Count('ai_results', filter=Q(ai_results__tool_type='summary'))
@@ -440,7 +457,7 @@ def transcription_list(request):
 def transcription_detail(request, pk):
     """Show transcription detail."""
     transcription = get_object_or_404(
-        Transcription.objects.select_related('media_file'),
+        Transcription.objects.visible().select_related('media_file'),
         pk=pk,
         owner=request.user
     )
@@ -520,7 +537,7 @@ def transcription_detail(request, pk):
 def transcription_delete(request, pk):
     """Delete a transcription."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -544,7 +561,7 @@ def transcription_delete(request, pk):
         if transcription.media_file:
             # Snapshot metadata for sibling transcriptions before deleting the file
             for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
-                t.snapshot_media_metadata()
+                t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
             if transcription.media_file.file:
                 transcription.media_file.file.delete(save=False)
             transcription.media_file.delete()
@@ -568,8 +585,9 @@ def transcription_delete(request, pk):
 def delete_media_file(request, pk):
     """Delete only the media file, keep the transcription."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
+        owner=request.user,
     )
 
     # Check ownership via media_file
@@ -582,7 +600,7 @@ def delete_media_file(request, pk):
 
     # Snapshot metadata to ALL transcriptions from this file
     for t in media_file.transcriptions.all():
-        t.snapshot_media_metadata()
+        t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
 
     # Delete physical file from disk
     if media_file.file:
@@ -612,7 +630,7 @@ def delete_media_file(request, pk):
 def transcription_status(request, pk):
     """Return transcription status (for HTMX polling)."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -633,8 +651,12 @@ def transcription_status(request, pk):
 
     response = render(request, 'core/partials/transcription_status.html', context)
 
-    # If completed or failed, tell HTMX to refresh the full page to show results
-    if transcription.status in ['completed', 'failed']:
+    # If truly done, tell HTMX to refresh the full page to show results.
+    # While diarization is still pending (live recordings finish as 'completed'
+    # immediately, then assign speakers in the background), keep polling the
+    # partial in place instead — otherwise every poll reloads the whole page in
+    # a loop and the detail stays stuck on "Assigning speakers...".
+    if transcription.status in ['completed', 'failed'] and not transcription.diarization_pending:
         response['HX-Refresh'] = 'true'
 
     return response
@@ -644,7 +666,7 @@ def transcription_status(request, pk):
 def transcription_edit(request, pk):
     """Edit transcription page."""
     transcription = get_object_or_404(
-        Transcription.objects.select_related('media_file'),
+        Transcription.objects.visible().select_related('media_file'),
         pk=pk,
         owner=request.user
     )
@@ -664,7 +686,7 @@ def transcription_edit(request, pk):
 def transcription_save(request, pk):
     """Save transcription changes (HTMX endpoint)."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -739,7 +761,7 @@ def transcription_save(request, pk):
 @require_POST
 def transcription_toggle_flag(request, pk):
     """Toggle flagged state on a single segment (HTMX endpoint)."""
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
@@ -769,7 +791,7 @@ def transcription_toggle_flag(request, pk):
 def transcription_rename_speaker(request, pk):
     """Rename a speaker across all segments (HTMX endpoint)."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -805,7 +827,7 @@ def transcription_rename_speaker(request, pk):
 def transcription_cancel(request, pk):
     """Cancel a pending or processing transcription."""
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -845,11 +867,57 @@ def user_settings(request):
     else:
         form = UserSettingsForm(instance=profile, site_settings=site)
 
+    api_keys = request.user.api_keys.all()
+    new_api_key = request.session.pop('new_api_key', None)
+
     return render(request, 'core/user_settings.html', {
         'form': form,
         'profile': profile,
         'site': site,
+        'api_keys': api_keys,
+        'new_api_key': new_api_key,
     })
+
+
+@login_required
+def api_key_create(request):
+    """Create a new API key; plaintext is flashed once via session."""
+    if request.method != 'POST':
+        return redirect('core:user_settings')
+    name = request.POST.get('name', '').strip()[:100]
+    if not name:
+        messages.error(request, _('Please provide a name for the API key.'))
+        return redirect('core:user_settings')
+
+    api_key, plaintext = ApiKey.create_key(request.user, name)
+    request.session['new_api_key'] = plaintext  # single-use, popped by user_settings
+
+    AuditEvent.log(
+        AuditEvent.EventType.API_KEY_CREATED,
+        request=request,
+        details={'key_id': str(api_key.id), 'name': name,
+                 'key_prefix': api_key.key_prefix},
+    )
+    return redirect('core:user_settings')
+
+
+@login_required
+def api_key_revoke(request, pk):
+    """Revoke (deactivate) an API key. No hard delete — audit trail preserved."""
+    if request.method != 'POST':
+        return redirect('core:user_settings')
+    api_key = get_object_or_404(ApiKey, pk=pk, owner=request.user)
+    api_key.is_active = False
+    api_key.save(update_fields=['is_active'])
+
+    AuditEvent.log(
+        AuditEvent.EventType.API_KEY_REVOKED,
+        request=request,
+        details={'key_id': str(api_key.id), 'name': api_key.name,
+                 'key_prefix': api_key.key_prefix},
+    )
+    messages.success(request, _('API key revoked.'))
+    return redirect('core:user_settings')
 
 
 @login_required
@@ -971,7 +1039,7 @@ def retry_failed_chunk(request, pk, chunk_index):
     from core.tasks import retry_single_chunk
 
     transcription = get_object_or_404(
-        Transcription,
+        Transcription.objects.visible(),
         pk=pk,
         owner=request.user
     )
@@ -996,7 +1064,9 @@ def retry_failed_chunk(request, pk, chunk_index):
 @login_required
 def files_list(request):
     """List all media files for the current user."""
-    files = MediaFile.objects.filter(owner=request.user).prefetch_related('transcriptions')
+    files = (MediaFile.objects.filter(owner=request.user)
+             .exclude(transcriptions__is_ephemeral=True)
+             .prefetch_related('transcriptions'))
 
     # Annotate with transcription counts
     files = files.annotate(
@@ -1221,7 +1291,11 @@ def file_rename(request, pk):
 @login_required
 def file_stream(request, pk):
     """Stream a media file for inline playback (supports HTTP Range requests for seeking)."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk,
+        owner=request.user
+    )
 
     if not media_file.file:
         raise Http404("File not found")
@@ -1268,7 +1342,10 @@ def file_stream(request, pk):
 @login_required
 def file_download(request, pk):
     """Download a media file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk, owner=request.user,
+    )
 
     if not media_file.file:
         raise Http404("File not found")
@@ -1286,7 +1363,10 @@ def file_download(request, pk):
 @require_POST
 def file_extract_audio(request, pk):
     """Start async audio extraction from a video file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk, owner=request.user,
+    )
 
     if not media_file.file:
         raise Http404("File not found")
@@ -1326,7 +1406,10 @@ def file_extract_audio(request, pk):
 @login_required
 def file_download_extraction(request, pk):
     """Download a previously extracted audio file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk, owner=request.user,
+    )
     download_path = os.path.join(settings.MEDIA_ROOT, 'temp', 'extractions', f'{pk}.mp3')
 
     if not os.path.isfile(download_path):
@@ -1351,7 +1434,7 @@ def file_delete(request, pk):
 
     # Snapshot metadata for all transcriptions before delete
     for t in media_file.transcriptions.all():
-        t.snapshot_media_metadata()
+        t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
 
     # Delete physical file
     if media_file.file:
@@ -1379,7 +1462,11 @@ def file_delete(request, pk):
 @require_POST
 def file_create_transcription(request, pk):
     """Create a new transcription from an existing file."""
-    media_file = get_object_or_404(MediaFile, pk=pk, owner=request.user)
+    media_file = get_object_or_404(
+        MediaFile.objects.exclude(transcriptions__is_ephemeral=True),
+        pk=pk,
+        owner=request.user
+    )
     user_profile = request.user.profile
     site_settings = SiteSettings.get()
 
@@ -1474,7 +1561,7 @@ def generate_summary(request, pk):
             status=429
         )
 
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
     if transcription.status != Transcription.Status.COMPLETED:
         return JsonResponse(
@@ -1484,6 +1571,8 @@ def generate_summary(request, pk):
 
     template_id = request.POST.get('template_id')
     provider = request.POST.get('provider', 'ollama')
+    if provider not in ('ollama', 'anthropic'):
+        return JsonResponse({"error": _("Unknown summarization provider")}, status=400)
 
     if not template_id:
         return JsonResponse(
@@ -1591,7 +1680,7 @@ def get_summaries(request, pk):
 
     GET /transcriptions/<pk>/summaries/
     """
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
     summaries = transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
@@ -1646,7 +1735,7 @@ def delete_summary(request, pk, summary_id):
     if request.method != 'DELETE':
         return JsonResponse({"error": _("Method not allowed")}, status=405)
 
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
@@ -1665,7 +1754,7 @@ def delete_summary(request, pk, summary_id):
 @login_required
 def export_transcription(request, pk, format):
     """Export transcription in TXT, PDF, or DOCX format."""
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
     # Validate format
     if format not in ('txt', 'pdf', 'docx'):
@@ -1711,7 +1800,7 @@ def export_transcription(request, pk, format):
 @login_required
 def export_summary(request, pk, summary_id, format):
     """Export summary in TXT, PDF, or DOCX format."""
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
@@ -1973,7 +2062,7 @@ def record_upload(request):
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def transcription_add_tag(request, pk):
     """Add a tag to a transcription. Creates the tag if it doesn't exist."""
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
     name = request.POST.get('name', '').strip().lower()[:50]
     if not name:
         return HttpResponse(status=400)
@@ -1995,7 +2084,7 @@ def transcription_add_tag(request, pk):
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def transcription_remove_tag(request, pk):
     """Remove a tag from a transcription."""
-    transcription = get_object_or_404(Transcription, pk=pk, owner=request.user)
+    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
     tag_id = request.POST.get('tag_id')
     if not tag_id:
         return HttpResponse(status=400)
@@ -2039,9 +2128,18 @@ def tag_autocomplete(request):
 import mimetypes
 from pathlib import Path as _Path
 
+from csp.constants import SELF, UNSAFE_INLINE
+from csp.decorators import csp_replace
 
+
+@csp_replace({"script-src": [SELF, UNSAFE_INLINE]})
 def user_manual(request, path='index.html'):
-    """Serve MkDocs-built user manual files. Public access."""
+    """Serve MkDocs-built user manual files. Public access.
+
+    MkDocs Material embeds nonce-less inline scripts (__md_scope etc.) that
+    the site-wide CSP would block — breaking search. The manual is static,
+    self-authored content, so inline scripts are allowed for this view only.
+    """
     safe_path = _Path(path).as_posix().lstrip('/')
     if '..' in safe_path:
         raise Http404
@@ -2076,8 +2174,8 @@ def set_language(request):
         lang = request.POST.get('language', '')
         if lang:
             try:
-                request.user.userprofile.language = lang
-                request.user.userprofile.save(update_fields=['language'])
+                request.user.profile.language = lang
+                request.user.profile.save(update_fields=['language'])
             except Exception:
                 pass
     return response

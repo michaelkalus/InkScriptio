@@ -1,3 +1,10 @@
+import importlib.util
+import unittest
+
+# Needs the ML stack (full Docker image); skipped in light environments such as CI.
+if importlib.util.find_spec('torch') is None:
+    raise unittest.SkipTest('torch is not installed')
+
 from unittest.mock import patch, MagicMock
 
 import numpy as np

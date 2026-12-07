@@ -1,5 +1,64 @@
 # Historie verzí
 
+## 0.5.0 — září 2026
+
+### Přidáno
+
+- **Nový lokální model NVIDIA Canary 1B v2** — 25 evropských jazyků včetně češtiny, přesné časové značky slov. Na rozdíl od Parakeetu se řídí jazykem zvoleným při nahrání (nedetekuje ho sám). Administrátor ho zpřístupní po stažení modelu, viz [Modely](models.md#nvidia-canary-1b-v2)
+- **Přepis s časy a řečníky přes API** — stavové endpointy `GET /api/device/recordings/{job_id}` a `/api/device/notes/{job_id}` přijímají volitelný parametr `format`: `segments` (pole segmentů s časy a řečníky), `txt` (shodné s TXT exportem z webu), `srt` a `vtt` (titulky). Bez parametru se odpověď nemění. Podrobnosti na stránce [API přístup](api.md#vystupni-format-format)
+- **Přehlednější automatické mazání (retence)** — v Nastavení je vidět aktuálně platná doba uchování i maximum; detail přepisu a stránka Soubory ukazují datum plánovaného smazání (žlutě, zbývá-li méně než 7 dní); u smazané nahrávky je uvedeno, zda ji smazala retence, uživatel, nebo volba „smazat po přepisu“. Podrobnosti v [Nastavení](settings.md#automaticke-mazani-retence)
+- **Ochrana dat v auditu** — u AI shrnutí je uvedeno datum smazání; obsah shrnutí a živých přepisů se už neukládá do auditních záznamů (a byl z nich odstraněn); auditní záznamy se mažou po době nastavené administrátorem a ze statistik se odstraňují názvy souborů. Přehled na stránce [Bezpečnost a soukromí dat](privacy.md#jak-dlouho-inkscriptio-data-uchovava)
+- **Zachycení zvuku schůzky při živém nahrávání** — nový přepínač „Zachytit i zvuk schůzky / systému" na stránce [Živé nahrávání](record.md). Kromě mikrofonu lze nyní zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa; zvuk sdílené obrazovky/záložky se automaticky smíchá s mikrofonem (v nahrávce i v živém přepisu). Dostupnost a postup se liší podle operačního systému a prohlížeče — viz [Zachycení zvuku schůzky](record.md#zachyceni-zvuku-schuzky)
+
+### Opraveno
+
+- Model **NVIDIA Parakeet TDT 0.6B** je nyní skutečně použitelný — dosud byl v nabídce, ale každý přepis selhal kvůli chybějícím knihovnám v instalaci. Administrátor ho zpřístupní po stažení modelu (viz [Modely](models.md#nvidia-parakeet-tdt-06b))
+- Dobu uchování dat nelze nastavit delší, než povolil administrátor (dříve se vyšší hodnota uložila a potichu ořízla až při mazání)
+- Automatické mazání přepisů nyní funguje i u přepisů, jejichž nahrávka už byla smazána
+- Živé nahrávání i Beta živý přepis dříve zaznamenávaly pouze mikrofon uživatele — po zapnutí nového přepínače zachytí i zvuk schůzky (webové schůzky na macOS i Windows, systémový zvuk na Windows)
+
+---
+
+## 0.4.0 — srpen 2026
+
+### Přidáno
+
+- **API pro zařízení a aplikace** — nahrávání zvuku a stahování přepisů přes HTTP API s Bearer autentizací (endpointy `ping`, nahrání nahrávky, stav přepisu). Podrobnosti na stránce [API přístup](api.md)
+- **API klíče v Nastavení** — vytváření a revokace vlastních API klíčů (klíč se zobrazí pouze jednou, v databázi se ukládá jen otisk); správa dostupná i v administraci
+- Ochrana proti duplicitním nahrávkám ze zařízení — opakované odeslání téže nahrávky vrátí původní přepis místo vytvoření kopie
+- Štítky přes API: pole `tags` v metadatech nahrávky + automatický štítek podle názvu API klíče (filtrování podle zařízení)
+- **Rychlé poznámky přes API** (`/api/device/notes`) — poznámka se ve výchozím stavu nikde v aplikaci nezobrazuje: zvuk se po přepisu okamžitě smaže a text přepisu je dostupný ke stažení jen dočasně (výchozí 24 hodin, nastavitelné administrátorem), poté je natrvalo odstraněn. Pole `meta.save: true` poznámku změní na běžnou trvalou nahrávku se štítky. Podrobnosti na stránce [API přístup](api.md)
+
+### Bezpečnost
+
+- Přibalená nginx konfigurace (`--profile nginx`) nyní přepisuje hlavičku `X-Forwarded-For` — zabraňuje podvržení IP adresy pro API limity a audit. Při použití vlastní reverse proxy (např. Nginx Proxy Manager) je potřeba ekvivalentní nastavení provést v její konfiguraci
+
+---
+
+## 0.3.0 — duben 2026
+
+### Přidáno
+
+- **Demo přístup** — časově omezené magické odkazy pro automatické přihlášení jako demo uživatel; generují se v administraci, aktivní je vždy jen jeden odkaz a lze ho kdykoli zneplatnit
+- **Stahování z URL na pozadí** — odeslání URL už neblokuje stránku; průběh stahování se zobrazuje u souboru i na dashboardu a probíhající stahování lze zrušit
+- **Indikátory průběhu** při nahrávání souborů (progress bar s procenty) a při stahování z URL
+
+### Opraveno
+
+- Nahrávací formuláře správně odesílají soubory — oprava chyby „zadejte soubor nebo URL"
+- Spolehlivější stahování ze SharePointu (automatické opakování při přechodných chybách sítě)
+- Extrakce audia z videa: oprava chyby 405
+- Velmi dlouhé názvy souborů už nezpůsobí chybu při nahrání
+- Exporty za reverse proxy používají správnou doménu
+
+### Bezpečnost
+
+- Zapnutá hlavička Content Security Policy a další bezpečnostní hlavičky (Permissions-Policy)
+- Cookies se v produkci vždy odesílají pouze přes HTTPS (Secure flag)
+- Přidán soubor `security.txt` a `autocomplete` atributy na přihlašovacích formulářích
+
+---
+
 ## 0.2.1 — březen 2026
 
 ### Opraveno

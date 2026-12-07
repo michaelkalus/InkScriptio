@@ -3,14 +3,19 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from accounts import views as accounts_views
 from core import views as core_views
+from core import api_views
 
 
 def handler403(request, exception=None):
     """Custom 403 handler for rate limiting and permission errors."""
+    if request.path.startswith('/api/device/'):
+        if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
+            return JsonResponse({'error': 'rate limited'}, status=429)
+        return JsonResponse({'error': 'forbidden'}, status=403)
     # Check if it's a rate limit exception
     if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
         return render(request, '403_ratelimit.html', status=429)
@@ -18,10 +23,15 @@ def handler403(request, exception=None):
 
 
 def security_txt(request):
+    """RFC 9116 security.txt, published only when SECURITY_CONTACT is configured."""
+    contact = settings.SECURITY_CONTACT
+    if not contact:
+        raise Http404
+    canonical = f"{settings.SITE_URL.rstrip('/')}/.well-known/security.txt"
     content = (
-        "Contact: mailto:security@example.com\n"
-        "Preferred-Languages: cs, en\n"
-        "Canonical: https://inkscriptio.example.com/.well-known/security.txt\n"
+        f"Contact: {contact}\n"
+        "Preferred-Languages: en, cs\n"
+        f"Canonical: {canonical}\n"
     )
     return HttpResponse(content, content_type="text/plain")
 
@@ -39,6 +49,16 @@ urlpatterns = [
 
     # Demo magic link - outside i18n (no language prefix)
     path('demo/<path:token>/', accounts_views.demo_login, name='demo_login'),
+
+    # Device API — Bearer token auth, exact no-slash paths (device contract)
+    path('api/device/ping', api_views.ping, name='api_device_ping'),
+    path('api/device/recordings', api_views.upload_recording,
+         name='api_device_recordings'),
+    path('api/device/recordings/<str:job_id>', api_views.recording_status,
+         name='api_device_recording_status'),
+    path('api/device/notes', api_views.upload_note, name='api_device_notes'),
+    path('api/device/notes/<str:job_id>', api_views.recording_status,
+         name='api_device_note_status'),
 ]
 
 # i18n-wrapped patterns: admin, accounts, core app

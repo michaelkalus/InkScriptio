@@ -2,7 +2,7 @@
 {% load i18n %}
 {% load transcription_tags %}
 
-{% block title %}{{ transcription.title|default:transcription.display_filename }} - Inkscriptio{% endblock %}
+{% block title %}{{ transcription.title|default:transcription.display_filename }} - InkScriptio{% endblock %}
 
 {% block content %}
 <script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
@@ -170,14 +170,11 @@
 </div>
 
 <!-- Status -->
-<div id="transcription-status"
-     {% if transcription.status == 'pending' or transcription.status == 'processing' or transcription.status == 'downloading' or transcription.diarization_pending %}
-     hx-get="{% url 'core:transcription_status' pk=transcription.id %}"
-     hx-trigger="every 2s"
-     hx-swap="outerHTML"
-     {% endif %}>
-    {% include 'core/partials/transcription_status.html' %}
-</div>
+{# The partial IS the #transcription-status element and self-polls while the #}
+{# transcription is still working; do NOT wrap it in a second polling div — #}
+{# a duplicate id + two nested "every 2s" pollers break HTMX polling, leaving #}
+{# the page stuck on "Initializing..." and never showing completion/failure. #}
+{% include 'core/partials/transcription_status.html' %}
 
 <!-- Metadata -->
 <div class="bg-white shadow sm:rounded-lg mb-6">
@@ -215,6 +212,30 @@
                 <dt class="text-sm font-medium text-stone-500">{% trans "Created" %}</dt>
                 <dd class="mt-1 text-sm text-stone-900">{{ transcription.created_at|date:"d.m.Y H:i" }}</dd>
             </div>
+            {% if transcription.media_file %}
+            {% retention_expiry transcription.media_file.created_at 'files' as file_exp %}
+            {% if file_exp %}
+            <div>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Media file will be deleted" %}</dt>
+                <dd class="mt-1 text-sm {% if file_exp.soon %}text-amber-700 font-medium{% else %}text-stone-900{% endif %}"
+                    title="{% trans 'Automatic deletion under the data retention policy' %}">
+                    {{ file_exp.date|date:"d.m.Y" }}
+                    <span class="text-xs {% if file_exp.soon %}text-amber-600{% else %}text-stone-400{% endif %} ml-1">({% blocktrans count days=file_exp.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})</span>
+                </dd>
+            </div>
+            {% endif %}
+            {% endif %}
+            {% retention_expiry transcription.created_at 'transcriptions' as trans_exp %}
+            {% if trans_exp %}
+            <div>
+                <dt class="text-sm font-medium text-stone-500">{% trans "Transcription will be deleted" %}</dt>
+                <dd class="mt-1 text-sm {% if trans_exp.soon %}text-amber-700 font-medium{% else %}text-stone-900{% endif %}"
+                    title="{% trans 'Automatic deletion under the data retention policy' %}">
+                    {{ trans_exp.date|date:"d.m.Y" }}
+                    <span class="text-xs {% if trans_exp.soon %}text-amber-600{% else %}text-stone-400{% endif %} ml-1">({% blocktrans count days=trans_exp.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})</span>
+                </dd>
+            </div>
+            {% endif %}
             {% if transcription.processing_duration_seconds %}
             <div>
                 <dt class="text-sm font-medium text-stone-500">{% trans "Processing Time" %}</dt>
@@ -474,6 +495,21 @@ function tagInput() {
                       d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
             <h3 class="mt-4 text-sm font-medium text-stone-900">{% trans "Media file was deleted" %}</h3>
+            {% if transcription.media_deleted_reason or transcription.media_deleted_at %}
+            <p class="mt-1 text-sm text-stone-600">
+                {% with deleted=transcription.media_deleted_at|date:"d.m.Y" %}
+                {% if transcription.media_deleted_reason == 'retention' %}
+                {% blocktrans %}Automatically deleted on {{ deleted }} under the data retention policy.{% endblocktrans %}
+                {% elif transcription.media_deleted_reason == 'after_transcription' %}
+                {% blocktrans %}Deleted on {{ deleted }} after transcription, as requested at upload.{% endblocktrans %}
+                {% elif transcription.media_deleted_reason == 'manual' %}
+                {% blocktrans %}Deleted by user on {{ deleted }}.{% endblocktrans %}
+                {% else %}
+                {% blocktrans %}Deleted on {{ deleted }}.{% endblocktrans %}
+                {% endif %}
+                {% endwith %}
+            </p>
+            {% endif %}
             <p class="mt-2 text-sm text-stone-500">
                 {{ transcription.original_filename_snapshot }}
             </p>
@@ -667,8 +703,16 @@ function tagInput() {
                             {{ summary.created_at|date:"d.m.Y H:i" }}
                             {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
                             {% if summary.tokens_used %} &bull; {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}
+                            {% if summary.result.input_tokens %} &bull; {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}
                             {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
                         </p>
+                        {% summary_retention_expiry summary transcription as sum_exp %}
+                        {% if sum_exp %}
+                        <p class="text-xs {% if sum_exp.soon %}text-amber-700 font-medium{% else %}text-stone-400{% endif %}"
+                           title="{% trans 'Automatic deletion under the data retention policy' %}">
+                            {% blocktrans with date=sum_exp.date|date:"d.m.Y" %}Summary will be deleted on {{ date }}{% endblocktrans %}
+                        </p>
+                        {% endif %}
                     </div>
                     <div class="flex gap-2">
                         <button data-copy-summary="{{ summary.id }}"
@@ -698,6 +742,15 @@ function tagInput() {
                                 class="text-sm text-red-600 hover:text-red-800" title="{% trans "Delete" %}">{% trans "Delete" %}</button>
                     </div>
                 </div>
+                <!-- Truncation warning -->
+                {% if summary.result.truncated %}
+                <div class="mb-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                    </svg>
+                    <span>{% blocktrans with limit=summary.result.max_output_tokens %}This summary was likely cut off — it reached the {{ limit }}-token output limit. Try a shorter summary template, or ask your administrator to raise the limit.{% endblocktrans %}</span>
+                </div>
+                {% endif %}
                 <!-- Summary text -->
                 <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
                     <div id="summary-{{ summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ summary.result.text }}</div>

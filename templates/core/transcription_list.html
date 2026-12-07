@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
 {% load i18n %}
+{% load transcription_tags %}
 
-{% block title %}{% trans "Transcriptions" %} - Inkscriptio{% endblock %}
+{% block title %}{% trans "Transcriptions" %} - InkScriptio{% endblock %}
 
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
@@ -78,6 +79,13 @@
                         </div>
                         <div class="mt-2 flex items-center text-sm text-stone-500 sm:mt-0">
                             {{ t.created_at|date:"d.m.Y H:i" }}
+                            {% retention_expiry t.created_at 'transcriptions' as trans_exp %}
+                            {% if trans_exp.soon %}
+                            <span class="ml-2 text-xs text-amber-700 font-medium"
+                                  title="{% trans 'Automatic deletion under the data retention policy' %}">
+                                {% blocktrans with date=trans_exp.date|date:"d.m.Y" %}Will be deleted on {{ date }}{% endblocktrans %}
+                            </span>
+                            {% endif %}
                         </div>
                     </div>
                 </div>

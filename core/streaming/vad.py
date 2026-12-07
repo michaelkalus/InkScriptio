@@ -65,7 +65,7 @@ class VoiceActivityDetector:
         model, _utils = torch.hub.load(
             'snakers4/silero-vad', 'silero_vad', trust_repo=True,
         )
-        logger.info('[Inkscriptio] Silero-VAD model loaded')
+        logger.info('[InkScriptio] Silero-VAD model loaded')
         return model
 
     # ------------------------------------------------------------------
@@ -101,7 +101,7 @@ class VoiceActivityDetector:
 
         if self._total_frames_processed % 500 == 0 and self._total_frames_processed > 0:
             logger.debug(
-                '[Inkscriptio] VAD: frames=%d, audio=%.2fs, segments_emitted=%d, in_speech=%s',
+                '[InkScriptio] VAD: frames=%d, audio=%.2fs, segments_emitted=%d, in_speech=%s',
                 self._total_frames_processed,
                 self._total_frames_processed * VAD_FRAME_SIZE / SAMPLE_RATE,
                 self._segments_emitted,
@@ -111,7 +111,7 @@ class VoiceActivityDetector:
         for seg in completed:
             self._segments_emitted += 1
             logger.info(
-                '[Inkscriptio] VAD: segment #%d completed, duration=%.2fs, samples=%d',
+                '[InkScriptio] VAD: segment #%d completed, duration=%.2fs, samples=%d',
                 self._segments_emitted, len(seg) / SAMPLE_RATE, len(seg),
             )
 
@@ -166,7 +166,7 @@ class VoiceActivityDetector:
             if not self._in_speech:
                 # Silence -> Speech transition
                 logger.info(
-                    '[Inkscriptio] VAD: speech start at frame %d (%.2fs)',
+                    '[InkScriptio] VAD: speech start at frame %d (%.2fs)',
                     self._total_frames_processed,
                     self._total_frames_processed * VAD_FRAME_SIZE / SAMPLE_RATE,
                 )

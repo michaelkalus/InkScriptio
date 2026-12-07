@@ -60,7 +60,7 @@ Při použití cloudového modelu je nahrávka odeslána poskytovateli ke zpraco
 |---|---|
 | **Trénování na datech** | Ne — Google Cloud API data nevyužívá pro zlepšování produktů bez souhlasu |
 | **Retence dat** | Audio po zpracování není dlouhodobě uchováváno; konfigurovatelné přes projekt |
-| **Lokace serverů** | Konfigurovatelná — Inkscriptio používá **EU region** (snižuje přenos dat mimo Evropu) |
+| **Lokace serverů** | Konfigurovatelná — InkScriptio používá **EU region** (snižuje přenos dat mimo Evropu) |
 | **GDPR** | Standardní smluvní doložky (SCC), DPA součástí Cloud podmínek |
 | **Privacy policy** | [cloud.google.com/terms/cloud-privacy-notice](https://cloud.google.com/terms/cloud-privacy-notice) |
 
@@ -78,9 +78,9 @@ Při použití cloudového modelu je nahrávka odeslána poskytovateli ke zpraco
 
 | | |
 |---|---|
-| **Trénování na datech** | Inkscriptio zasílá parametr `mip_opt_out=true` — **automaticky opt-out** z programu zlepšování modelů |
+| **Trénování na datech** | InkScriptio zasílá parametr `mip_opt_out=true` — **automaticky opt-out** z programu zlepšování modelů |
 | **Retence dat** | Dle podmínek; audio po přepisu není standardně uchováváno |
-| **Lokace serverů** | Inkscriptio používá **EU region** (Frankfurt, `api.eu.deepgram.com`) |
+| **Lokace serverů** | InkScriptio používá **EU region** (Frankfurt, `api.eu.deepgram.com`) |
 | **GDPR** | SOC 2 Type II; DPA dostupné |
 | **Privacy policy** | [deepgram.com/privacy](https://deepgram.com/privacy) |
 
@@ -108,6 +108,23 @@ Sumarizace pomocí Claude probíhá přes Anthropic API — text přepisu je ode
 ## Lokální sumarizace (Ollama)
 
 Pokud administrátor nakonfiguroval lokální AI model přes Ollama (např. Qwen3:8B), sumarizace probíhá plně na vašem serveru — žádná data neopustí infrastrukturu.
+
+---
+
+## Jak dlouho InkScriptio data uchovává
+
+| Data | Kdy se smažou |
+|---|---|
+| **Nahrávka** (audio/video) | Podle doby uchování souborů — viz [Automatické mazání](settings.md#automaticke-mazani-retence) |
+| **Přepis** | Podle doby uchování přepisů; se smazáním přepisu zmizí i jeho shrnutí a záznam živého nahrávání |
+| **AI shrnutí** | Spolu s přepisem, případně dříve, pokud administrátor nastavil kratší dobu pro shrnutí. Datum smazání je uvedeno u každého shrnutí |
+| **Auditní záznamy** (kdo, kdy, jaká akce) | Po době nastavené administrátorem (výchozí 730 dní) — slouží k dohledání bezpečnostních incidentů |
+| **Statistiky využití** | Počty a délky zůstávají pro přehledy; **názvy souborů se po uplynutí stejné doby odstraní** |
+
+Obsah přepisů a shrnutí se do auditních záznamů **neukládá** — audit obsahuje jen metadata (kdo, kdy, co).
+
+!!! info "Zálohy"
+    Server může být zálohován. Smazaná data mohou v zálohách přetrvat po dobu jejich uchování podle pravidel vaší organizace.
 
 ---
 

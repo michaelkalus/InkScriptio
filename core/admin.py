@@ -15,6 +15,30 @@ from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
 from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag
+from .admin_widgets import ModelListField
+
+# Cloud model keys (everything else in WhisperModel is a local model).
+_CLOUD_MODEL_KEYS = ('openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3')
+
+
+def _local_model_choices():
+    return [(k, v) for k, v in Transcription.WhisperModel.choices if k not in _CLOUD_MODEL_KEYS]
+
+
+def _cloud_model_choices():
+    return [(k, v) for k, v in Transcription.WhisperModel.choices if k in _CLOUD_MODEL_KEYS]
+
+
+def _live_local_model_choices():
+    # Only faster-whisper based local models can stream in real time.
+    return [(k, v) for k, v in Transcription.WhisperModel.choices
+            if k in SiteSettings.LIVE_CAPABLE_LOCAL_MODELS]
+
+
+def _live_cloud_model_choices():
+    # Only Deepgram Nova-3 supports real-time streaming among cloud models.
+    return [(k, v) for k, v in Transcription.WhisperModel.choices
+            if k in SiteSettings.LIVE_CAPABLE_CLOUD_MODELS]
 
 
 @admin.register(MediaFile)
@@ -171,6 +195,13 @@ class SiteSettingsAdminForm(forms.ModelForm):
         help_text='Zkratka — zapne/vypne oba přepínače níže najednou. Uložení se řídí hodnotami dílčích přepínačů.',
     )
 
+    # Model lists edited via checkboxes (built-in models) + a free-text field for
+    # custom keys not in the built-in list. Stored value stays a plain JSON list.
+    enabled_local_models = ModelListField(known_choices=_local_model_choices())
+    enabled_cloud_models = ModelListField(known_choices=_cloud_model_choices())
+    enabled_live_local_models = ModelListField(known_choices=_live_local_model_choices())
+    enabled_live_cloud_models = ModelListField(known_choices=_live_cloud_model_choices())
+
     class Meta:
         model = SiteSettings
         fields = '__all__'
@@ -205,21 +236,27 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'enabled_local_models',
                 'enabled_cloud_models',
             ),
-            'description': 'Models available in the upload form dropdown. '
-                           'Empty list = all models shown. '
-                           'Example: ["whisperx-large-v3", "qwen3-asr-1.7b"] for local, ["google-stt"] for cloud.'
+            'description': 'Check the models available in the upload form dropdown. '
+                           'Nothing checked = all models shown. Listed models are the '
+                           'built-in ones; availability still depends on installed '
+                           'dependencies (e.g. nvidia-parakeet needs NeMo). '
+                           'Use the text field to add custom keys not in the built-in list.'
         }),
         ('Organization-wide Limits', {
             'fields': (
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
                 'default_retention_summaries_days',
+                'audit_retention_days',
             ),
-            'description': 'Maximum retention allowed. Overrides user preferences if exceeded.'
+            'description': 'Maximum retention allowed. Overrides user preferences if exceeded. '
+                           'audit_retention_days limits how long audit logs are kept '
+                           '(GDPR minimisation vs. NIS2 traceability; recommended 365-730).'
         }),
         ('Chunking Configuration', {
-            'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds'),
-            'description': 'Settings for processing large audio files (>15 min) in chunks'
+            'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds', 'note_retention_hours'),
+            'description': 'Settings for processing large audio files (>15 min) in chunks. '
+                           'note_retention_hours controls how long ephemeral device notes are kept before purge.'
         }),
         ('AI Summarization (Ollama)', {
             'fields': (
