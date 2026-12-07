@@ -20,7 +20,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Qwen3-ASR transcribed only about the first minute of every chunk (the library's default output limit of 512 tokens); the limit is now raised, so long recordings are transcribed in full
+- Qwen3-ASR transcribed only about the first minute of every chunk (the library's default output limit of 512 tokens); the limit now follows the length of the audio, so long recordings are transcribed in full
+- Recordings whose length is an exact multiple of the chunk duration (for example exactly 60 minutes) failed with Parakeet and Canary because of an empty last chunk; a chunk that would only repeat the overlap is no longer created
 - The live recording page offered the interface languages instead of the transcription languages
 - Creating a transcription from the Files page and uploading a recording did not validate the language
 

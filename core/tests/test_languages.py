@@ -183,3 +183,41 @@ class LanguageFieldTest(TestCase):
         field = Transcription._meta.get_field('language')
         self.assertEqual(field.clean('ja', None), 'ja')
         self.assertEqual(Transcription(language='ja').get_language_display(), 'Japanese')
+
+
+class QwenTokenBudgetTest(TestCase):
+    def test_budget_follows_audio_length(self):
+        from core.tasks import _qwen_max_new_tokens, QWEN_MAX_NEW_TOKENS, QWEN_MIN_NEW_TOKENS
+
+        self.assertEqual(_qwen_max_new_tokens(5), QWEN_MIN_NEW_TOKENS)
+        self.assertEqual(_qwen_max_new_tokens(120), 1440)
+        # The library default of 512 cut a 10-minute chunk after about a minute
+        self.assertGreater(_qwen_max_new_tokens(600), 5000)
+        self.assertEqual(_qwen_max_new_tokens(1200), QWEN_MAX_NEW_TOKENS)
+
+    def test_unknown_length_uses_the_hard_limit(self):
+        from core.tasks import _qwen_max_new_tokens, QWEN_MAX_NEW_TOKENS
+
+        self.assertEqual(_qwen_max_new_tokens(0), QWEN_MAX_NEW_TOKENS)
+        self.assertEqual(_qwen_max_new_tokens(None), QWEN_MAX_NEW_TOKENS)
+
+
+class SplitAudioTest(TestCase):
+    def _split(self, duration, chunk_minutes=10, overlap=5):
+        from core import utils
+
+        with patch('core.utils.get_audio_duration', return_value=duration), \
+                patch('core.utils.subprocess.run'):
+            return [(s, e) for _, s, e in utils.split_audio('a.wav', chunk_minutes, overlap, '/tmp')]
+
+    def test_exact_multiple_has_no_empty_last_chunk(self):
+        self.assertEqual(self._split(1200), [(0, 605), (600, 1200)])
+
+    def test_tail_inside_the_overlap_is_not_a_chunk_of_its_own(self):
+        self.assertEqual(self._split(1203.5), [(0, 605), (600, 1203.5)])
+
+    def test_tail_longer_than_the_overlap_is_kept(self):
+        self.assertEqual(self._split(1230), [(0, 605), (600, 1205), (1200, 1230)])
+
+    def test_short_audio_is_one_chunk(self):
+        self.assertEqual(self._split(90), [(0, 90)])

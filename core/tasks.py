@@ -202,10 +202,22 @@ def _patch_torch_load_for_pyannote():
 
 
 # qwen-asr stops after 512 new tokens by default, which is about one minute of
-# speech, while it accepts up to 20 minutes of audio per call. Our chunks are
-# 10 minutes by default; generation still ends at the end-of-text token, so a
-# high limit costs nothing.
+# speech, while it accepts up to 20 minutes of audio per call. The limit is
+# therefore derived from the audio length. Speech needs about 5-6 tokens per
+# second (measured on Czech); the budget is twice that, because on unusual
+# audio the model can keep generating after the speech ends and would
+# otherwise run to the hard limit on every chunk.
 QWEN_MAX_NEW_TOKENS = 8192
+QWEN_MIN_NEW_TOKENS = 256
+QWEN_TOKENS_PER_SECOND = 12
+
+
+def _qwen_max_new_tokens(duration_seconds) -> int:
+    """Output token limit for one Qwen3-ASR call on audio of the given length."""
+    if not duration_seconds or duration_seconds <= 0:
+        return QWEN_MAX_NEW_TOKENS
+    budget = int(duration_seconds * QWEN_TOKENS_PER_SECOND)
+    return max(QWEN_MIN_NEW_TOKENS, min(QWEN_MAX_NEW_TOKENS, budget))
 
 
 def _whisperx_align(whisperx, result, audio, language, device):
@@ -408,7 +420,7 @@ def transcribe_qwen3(audio_path: str, language: str):
         model_path,
         dtype=torch.bfloat16,
         device_map=f"cuda:0" if device == "cuda" else "cpu",
-        max_new_tokens=QWEN_MAX_NEW_TOKENS,
+        max_new_tokens=_qwen_max_new_tokens(get_audio_duration(audio_path)),
     )
 
     logger.info("Qwen3-ASR: Transcribing...")
@@ -524,7 +536,7 @@ def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
         model_path,
         dtype=torch.bfloat16,
         device_map=f"cuda:0" if device == "cuda" else "cpu",
-        max_new_tokens=QWEN_MAX_NEW_TOKENS,
+        max_new_tokens=_qwen_max_new_tokens(get_audio_duration(chunk_path)),
     )
 
     results = model.transcribe(audio=chunk_path, language=qwen_language)
