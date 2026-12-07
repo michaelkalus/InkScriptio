@@ -829,6 +829,24 @@ class SiteSettings(models.Model):
         help_text='Notify all superusers by email when a new user registers via SSO'
     )
 
+    # AI disclosure (AI Act art. 50) - notice added to exports and clipboard copies
+    ai_disclosure_summary_enabled = models.BooleanField(
+        default=True,
+        help_text='Mark exported and copied summaries as AI-generated (visible notice + file metadata)'
+    )
+    ai_disclosure_summary_text = models.CharField(
+        max_length=200, blank=True, default='Shrnut\u00ed vytvo\u0159ila AI',
+        help_text='Notice shown in summary exports. Empty = no notice.'
+    )
+    ai_disclosure_transcription_enabled = models.BooleanField(
+        default=False,
+        help_text='Mark exported and copied transcriptions as AI-generated (visible notice + file metadata)'
+    )
+    ai_disclosure_transcription_text = models.CharField(
+        max_length=200, blank=True, default='P\u0159epis vytvo\u0159ila AI',
+        help_text='Notice shown in transcription exports. Empty = no notice.'
+    )
+
     # SSO / Azure AD
     sso_enabled = models.BooleanField(
         default=False,
@@ -916,6 +934,17 @@ class SiteSettings(models.Model):
     def effective_anthropic_api_key(self):
         """Returns Anthropic API key from ANTHROPIC_API_KEY environment variable."""
         return os.environ.get('ANTHROPIC_API_KEY', '')
+
+    def get_ai_disclosure(self, kind):
+        """Return the AI disclosure notice for 'summary' or 'transcription'.
+
+        Empty string when the notice is switched off or blank. Always a single line.
+        """
+        if kind not in ('summary', 'transcription'):
+            raise ValueError(f'Unknown AI disclosure kind: {kind}')
+        if not getattr(self, f'ai_disclosure_{kind}_enabled'):
+            return ''
+        return ' '.join((getattr(self, f'ai_disclosure_{kind}_text') or '').split())
 
     @classmethod
     def get(cls):

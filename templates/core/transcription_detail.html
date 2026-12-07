@@ -825,6 +825,7 @@ function tagInput() {
 </div>
 {% endif %}
 
+{{ ai_disclosure|json_script:"ai-disclosure-data" }}
 <script nonce="{{ request.csp_nonce }}">
     const i18n = {
         titleUpdated: "{% trans "Title updated" %}",
@@ -959,10 +960,17 @@ if (segmentSearch) {
 // =============================================================================
 // Copy to clipboard
 // =============================================================================
+// AI disclosure notices (AI Act art. 50) prepended to copied text; '' = disabled
+const aiDisclosure = JSON.parse(document.getElementById('ai-disclosure-data').textContent);
+function withAiDisclosure(kind, text) {
+    const notice = aiDisclosure[kind];
+    return notice ? notice + '\n\n' + text : text;
+}
+
 function copyToClipboard() {
     const text = document.getElementById('transcription-text');
     if (text) {
-        navigator.clipboard.writeText(text.textContent).then(() => {
+        navigator.clipboard.writeText(withAiDisclosure('transcription', text.textContent)).then(() => {
             window.showToast('success', i18n.copiedToClipboard);
         });
     }
@@ -1359,7 +1367,7 @@ if (segmentsContainer) {
 function copySummary(summaryId) {
     const el = document.getElementById('summary-' + summaryId);
     if (!el) return;
-    const text = el.textContent;
+    const text = withAiDisclosure('summary', el.textContent);
     navigator.clipboard.writeText(text).then(() => {
         window.showToast('success', i18n.summaryCopied);
     });

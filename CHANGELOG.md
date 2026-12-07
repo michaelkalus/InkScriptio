@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- AI disclosure notice for AI Act art. 50: an admin-configured line ("Shrnutí vytvořila AI" by default) under the title of TXT, PDF and DOCX exports and at the top of clipboard copies, plus machine-readable metadata — PDF Title/Subject/Keywords and an XMP packet with the IPTC digital source type `trainedAlgorithmicMedia`, DOCX subject/keywords/comments and custom properties `AIGenerated` / `DigitalSourceType`, a `NOTE` block in WebVTT. Configured separately for summaries (on by default) and transcriptions (off by default) in admin SiteSettings → "AI Disclosure"
+
 ## [0.5.0] - 2026-12-07
 
 First release prepared for publication as open source (MIT).

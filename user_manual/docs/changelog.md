@@ -1,5 +1,11 @@
 # Historie verzí
 
+## Připravuje se
+
+### Přidáno
+
+- **Označení textu vytvořeného AI** — exporty shrnutí (TXT, PDF, DOCX) a text zkopírovaný do schránky nově obsahují větu „Shrnutí vytvořila AI"; stejná informace je zapsána i do vlastností souboru (metadata PDF a DOCX), aby byla čitelná strojově. Text i zapnutí nastavuje administrátor, volitelně lze označovat i přepisy. Podrobnosti na stránce [Export](export.md#oznaceni-textu-vytvoreneho-ai)
+
 ## 0.5.0 — prosinec 2026
 
 První verze připravená ke zveřejnění jako open source (licence MIT).

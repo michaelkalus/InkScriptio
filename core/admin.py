@@ -295,6 +295,17 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'fields': ('email_notifications_enabled', 'sso_admin_notification_enabled'),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
         }),
+        ('AI Disclosure (AI Act art. 50)', {
+            'fields': (
+                'ai_disclosure_summary_enabled',
+                'ai_disclosure_summary_text',
+                'ai_disclosure_transcription_enabled',
+                'ai_disclosure_transcription_text',
+            ),
+            'description': 'Notice that the text was created by AI. Added as a visible line to '
+                           'TXT/PDF/DOCX exports and clipboard copies, and written to file metadata '
+                           '(PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).'
+        }),
         ('SSO / Azure AD', {
             'fields': (
                 'sso_enabled',
