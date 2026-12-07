@@ -1,6 +1,8 @@
 # Historie verzí
 
-## 0.5.0 — září 2026
+## 0.5.0 — prosinec 2026
+
+První verze připravená ke zveřejnění jako open source (licence MIT).
 
 ### Přidáno
 
@@ -16,6 +18,18 @@
 - Dobu uchování dat nelze nastavit delší, než povolil administrátor (dříve se vyšší hodnota uložila a potichu ořízla až při mazání)
 - Automatické mazání přepisů nyní funguje i u přepisů, jejichž nahrávka už byla smazána
 - Živé nahrávání i Beta živý přepis dříve zaznamenávaly pouze mikrofon uživatele — po zapnutí nového přepínače zachytí i zvuk schůzky (webové schůzky na macOS i Windows, systémový zvuk na Windows)
+
+### Zabezpečení
+
+- **Bezpečný režim platí i pro živý přepis** — server sám ověřuje, že uživatel v bezpečném režimu nemůže spustit cloudový živý přepis, a kontroluje seznam povolených modelů
+- **Nahrání z URL odmítá interní adresy** — odkaz, který vede do vnitřní sítě serveru, se nestáhne
+- Po přihlášení už nelze být přesměrován na cizí web
+- Limit pokusů o přihlášení se počítá podle adresy uživatele, ne společně pro všechny
+- Aktualizované knihovny webové části aplikace
+
+### Opraveno (rozhraní)
+
+- Jazyk rozhraní zvolený v Nastavení se nyní skutečně uloží a použije
 
 ---
 

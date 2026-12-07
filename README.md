@@ -1,8 +1,9 @@
-<p align="center">
-  <img src="static/inkscriptio_logo.png" alt="InkScriptio" width="260">
-</p>
-
-<h1 align="center">InkScriptio</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.png">
+    <img src=".github/assets/logo-light.png" alt="InkScriptio" width="300">
+  </picture>
+</h1>
 
 <p align="center"><strong>Your recordings. Your infrastructure. Your AI.</strong></p>
 
