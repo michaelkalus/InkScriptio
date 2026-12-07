@@ -7,7 +7,9 @@
 
 {% trans "File:" %} {{ filename }}
 {% if model %}{% trans "Model:" %} {{ model }}
-{% endif %}{% if duration %}{% trans "Processing time:" %} {{ duration }}
+{% endif %}{% if media_deleted_after_transcription %}{% trans "Media file" %}: {% trans "Deleted after transcription" %}
+{% endif %}{% if media_expires %}{% trans "Media file will be deleted" %}: {{ media_expires.date|date:"d.m.Y" }} ({% blocktrans count days=media_expires.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})
+{% endif %}{% if transcription_expires %}{% trans "Transcription will be deleted" %}: {{ transcription_expires.date|date:"d.m.Y" }} ({% blocktrans count days=transcription_expires.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})
 {% endif %}
 {% trans "View transcription:" %} {{ detail_url }}
 

@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Transcription-completed email: shows when the media file and the transcription will be deleted under the retention policy (or that the file was deleted after transcription) instead of the processing time
+
 ## [0.5.0] - 2026-12-07
 
 First release prepared for publication as open source (MIT).

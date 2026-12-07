@@ -2835,3 +2835,6 @@ msgstr "Shrnutí bude smazáno %(date)s"
 
 msgid "Audit Log Cleanup"
 msgstr "Úklid auditních logů"
+
+msgid "Media file"
+msgstr "Mediální soubor"

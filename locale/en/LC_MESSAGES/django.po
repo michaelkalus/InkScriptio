@@ -2769,3 +2769,6 @@ msgstr ""
 
 msgid "Audit Log Cleanup"
 msgstr ""
+
+msgid "Media file"
+msgstr "Media file"
