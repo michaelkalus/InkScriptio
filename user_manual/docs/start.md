@@ -1,4 +1,4 @@
-# První kroky v Inkscriptio
+# První kroky v InkScriptio
 
 Pokud jste v aplikaci poprvé, tento průvodce vám pomůže vytvořit váš první přepis.
 

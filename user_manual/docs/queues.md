@@ -1,6 +1,6 @@
 # Fronty zpracování
 
-Inkscriptio zpracovává přepisy a shrnutí na pozadí pomocí pracovních front. Server neobslouží všechny požadavky najednou — úlohy se řadí do front a zpracovávají postupně. Tato stránka vysvětluje, jak fronty fungují a kde v aplikaci zjistíte jejich aktuální stav.
+InkScriptio zpracovává přepisy a shrnutí na pozadí pomocí pracovních front. Server neobslouží všechny požadavky najednou — úlohy se řadí do front a zpracovávají postupně. Tato stránka vysvětluje, jak fronty fungují a kde v aplikaci zjistíte jejich aktuální stav.
 
 ---
 

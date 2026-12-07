@@ -13,5 +13,5 @@
 {% trans "You can try again from the transcription detail page or contact your administrator if the issue persists." %}
 
 ---
-{% blocktrans %}You received this email because you have an account on{% endblocktrans %} Inkscriptio.
+{% blocktrans %}You received this email because you have an account on{% endblocktrans %} InkScriptio.
 {% trans "Manage notification settings" %}: {{ settings_url }}

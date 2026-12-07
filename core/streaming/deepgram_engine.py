@@ -63,7 +63,7 @@ class DeepgramStreamingEngine(StreamingEngine):
             self._context_manager = client.listen.v1.connect(**connect_kwargs)
             self._socket = await self._context_manager.__aenter__()
         except Exception as e:
-            logger.error(f'[Inkscriptio] Deepgram connection failed: {type(e).__name__}: {e}', exc_info=True)
+            logger.error(f'[InkScriptio] Deepgram connection failed: {type(e).__name__}: {e}', exc_info=True)
             raise
 
         self._socket.on(EventType.MESSAGE, self._on_message)
@@ -72,14 +72,14 @@ class DeepgramStreamingEngine(StreamingEngine):
         # start_listening() runs the receive loop until the connection closes.
         self._listen_task = asyncio.create_task(self._run_listen_loop())
         self._started = True
-        logger.info('[Inkscriptio] Deepgram streaming connection opened')
+        logger.info('[InkScriptio] Deepgram streaming connection opened')
 
     async def _run_listen_loop(self):
         """Background task that drives the WebSocket receive loop."""
         try:
             await self._socket.start_listening()
         except Exception as e:
-            logger.warning('[Inkscriptio] Deepgram listen loop ended: %s', e)
+            logger.warning('[InkScriptio] Deepgram listen loop ended: %s', e)
 
     async def _on_message(self, message, **kwargs):
         try:
@@ -117,10 +117,10 @@ class DeepgramStreamingEngine(StreamingEngine):
                 'segment_index': self.segment_index - 1 if is_final else None,
             })
         except Exception as e:
-            logger.error('[Inkscriptio] Deepgram message handler error: %s', e)
+            logger.error('[InkScriptio] Deepgram message handler error: %s', e)
 
     async def _on_error(self, error, **kwargs):
-        logger.error('[Inkscriptio] Deepgram streaming error: %s', error)
+        logger.error('[InkScriptio] Deepgram streaming error: %s', error)
 
     async def feed_audio(self, chunk: bytes):
         if self._socket and self._started:
@@ -135,7 +135,7 @@ class DeepgramStreamingEngine(StreamingEngine):
                     ListenV1ControlMessage(type='CloseStream'),
                 )
             except Exception as e:
-                logger.warning('[Inkscriptio] Error sending CloseStream: %s', e)
+                logger.warning('[InkScriptio] Error sending CloseStream: %s', e)
 
             # Wait for listen loop to finish (server sends final results then closes)
             if self._listen_task:
@@ -153,10 +153,10 @@ class DeepgramStreamingEngine(StreamingEngine):
                 try:
                     await self._context_manager.__aexit__(None, None, None)
                 except Exception as e:
-                    logger.warning('[Inkscriptio] Error closing Deepgram context: %s', e)
+                    logger.warning('[InkScriptio] Error closing Deepgram context: %s', e)
 
             logger.info(
-                '[Inkscriptio] Deepgram streaming closed. %d segments.',
+                '[InkScriptio] Deepgram streaming closed. %d segments.',
                 len(self.segments),
             )
         return self.segments

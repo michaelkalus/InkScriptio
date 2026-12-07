@@ -23,7 +23,7 @@ Ujistěte se, že:
 3. Odkaz vede přímo na dokument, nikoliv na složku.
 
 ## Moje nahrávka je moc tichá, pomůže to?
-Inkscriptio se pokouší zvuk před zpracováním normalizovat, ale extrémně tiché nebo zašuměné nahrávky budou mít vždy nižší přesnost přepisu.
+InkScriptio se pokouší zvuk před zpracováním normalizovat, ale extrémně tiché nebo zašuměné nahrávky budou mít vždy nižší přesnost přepisu.
 
 ## Co jsou to "Segmentové praporky" (Flags)?
 Je to nástroj pro rychlé označení důležitého místa. Pokud například při živém nahrávání někdo řekne důležitý úkol, klikněte na praporek. V hotovém přepisu toto místo uvidíte výrazně označené a snadno ho najdete.

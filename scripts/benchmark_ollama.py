@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Ollama benchmark script for Inkscriptio.
+Ollama benchmark script for InkScriptio.
 
 Measures generation speed (tokens/s) across short/medium/long prompts.
 Simulates real summarization workload (Czech transcription text).
@@ -134,7 +134,7 @@ def ns_to_s(ns):
 def run_benchmark(base_url, model):
     print()
     print("=" * 64)
-    print(f"  Inkscriptio — Ollama Benchmark")
+    print(f"  InkScriptio — Ollama Benchmark")
     print(f"  Server : {base_url}")
     print(f"  Model  : {model}")
     print("=" * 64)

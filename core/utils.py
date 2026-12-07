@@ -700,9 +700,9 @@ def log_whisper_status():
     status = check_whisper_configuration()
 
     if status['ok']:
-        logger.info(f"[Inkscriptio] Whisper: {status['message']}")
+        logger.info(f"[InkScriptio] Whisper: {status['message']}")
     else:
-        logger.error(f"[Inkscriptio] Whisper configuration error: {status['message']}")
+        logger.error(f"[InkScriptio] Whisper configuration error: {status['message']}")
 
     return status
 
@@ -721,7 +721,7 @@ def get_audio_duration(file_path: str) -> float:
         result = subprocess.run(cmd, check=True, capture_output=True, text=True)
         return float(result.stdout.strip())
     except (subprocess.CalledProcessError, ValueError) as e:
-        logger.warning(f"[Inkscriptio] ffprobe error getting duration: {e}")
+        logger.warning(f"[InkScriptio] ffprobe error getting duration: {e}")
         return 0.0
 
 

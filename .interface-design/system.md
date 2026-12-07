@@ -1,4 +1,4 @@
-# Inkscriptio Design System
+# InkScriptio Design System
 
 Django templates + Tailwind CSS (CDN) + HTMX + Alpine.js.
 

@@ -301,14 +301,14 @@ def upload(request):
 
             # Determine Strategy (prefer form value, fallback to model-based)
             strategy = form.cleaned_data.get('processing_strategy')
-            logger.info(f"[Inkscriptio] VIEW: Form strategy value: {strategy!r}")
+            logger.info(f"[InkScriptio] VIEW: Form strategy value: {strategy!r}")
             if not strategy:
                 strategy = Transcription.Strategy.LOCAL
                 if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
                     strategy = Transcription.Strategy.CLOUD
-                logger.info(f"[Inkscriptio] VIEW: Strategy auto-detected: {strategy!r}")
+                logger.info(f"[InkScriptio] VIEW: Strategy auto-detected: {strategy!r}")
 
-            logger.info(f"[Inkscriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
+            logger.info(f"[InkScriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
             # Create Transcription
             transcription = Transcription.objects.create(
@@ -321,7 +321,7 @@ def upload(request):
                 delete_file_after_transcription=form.cleaned_data.get('delete_after_transcription', False),
                 notify_on_completion=form.cleaned_data.get('notify_on_completion', False),
             )
-            logger.info(f"[Inkscriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
+            logger.info(f"[InkScriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
             # Add tags if provided
             tag_names = request.POST.get('tags', '').strip()
@@ -378,7 +378,7 @@ def upload(request):
             return redirect('core:transcription_detail', pk=transcription.id)
         else:
             # Form is invalid (e.g., missing file and URL)
-            logger.warning(f"[Inkscriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
+            logger.warning(f"[InkScriptio] VIEW: Upload form invalid. Errors: {form.errors.as_json()}")
             
             if form.non_field_errors():
                 error_msg = form.non_field_errors()[0]

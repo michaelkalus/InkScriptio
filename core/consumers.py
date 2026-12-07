@@ -36,7 +36,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         self.engine = None
         self.session = None
         await self.accept()
-        logger.info(f'[Inkscriptio] WS connected: user={self.user.username}')
+        logger.info(f'[InkScriptio] WS connected: user={self.user.username}')
 
     async def disconnect(self, code):
         if hasattr(self, 'engine') and self.engine:
@@ -45,8 +45,8 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 if self.session:
                     await self._update_session_segments(segments)
             except Exception as e:
-                logger.error(f'[Inkscriptio] Engine cleanup error: {e}')
-        logger.info(f'[Inkscriptio] WS disconnected: code={code}')
+                logger.error(f'[InkScriptio] Engine cleanup error: {e}')
+        logger.info(f'[InkScriptio] WS disconnected: code={code}')
 
     async def receive(self, text_data=None, bytes_data=None):
         if text_data:
@@ -73,7 +73,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                     if self.session:
                         await self._increment_chunk_count()
                 except Exception as e:
-                    logger.error(f'[Inkscriptio] Audio feed error: {e}')
+                    logger.error(f'[InkScriptio] Audio feed error: {e}')
                     await self._send_error(str(e), recoverable=True)
 
     async def _handle_start(self, msg):
@@ -115,7 +115,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 self.engine = await self._create_engine(strategy, model, language)
                 await self.engine.start()
             except Exception as e:
-                logger.error(f'[Inkscriptio] Engine start failed: {e}')
+                logger.error(f'[InkScriptio] Engine start failed: {e}')
                 await self._send_error(str(e), recoverable=False)
                 return
 

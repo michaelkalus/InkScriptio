@@ -1,6 +1,6 @@
 # Nahrávání souborů a spuštění přepisu
 
-Inkscriptio rozlišuje dva oddělené pracovní postupy: **nahrání souboru** (bez okamžitého přepisu) a **spuštění nového přepisu** (soubor + přepis dohromady).
+InkScriptio rozlišuje dva oddělené pracovní postupy: **nahrání souboru** (bez okamžitého přepisu) a **spuštění nového přepisu** (soubor + přepis dohromady).
 
 !!! warning "Souhlas s nahráváním"
     Před nahráváním schůzky vždy informujte všechny účastníky a získejte jejich souhlas. Nahrávání bez vědomí zúčastněných je v ČR v rozporu se zákonem (§ 86 občanského zákoníku).

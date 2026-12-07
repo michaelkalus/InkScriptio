@@ -3,7 +3,7 @@
 Při každém přepisu si volíte **strategii** (kde se zpracování provede) a **model** (jaký AI engine přepis vytvoří). Správná volba zásadně ovlivní přesnost, rychlost a soukromí vašich dat.
 
 !!! info "Dostupné modely závisí na konfiguraci administrátora"
-    Tato stránka popisuje všechny modely, které Inkscriptio podporuje. Na vašem serveru jsou aktivní pouze ty, které povolil administrátor — ostatní se v nabídce nezobrazí.
+    Tato stránka popisuje všechny modely, které InkScriptio podporuje. Na vašem serveru jsou aktivní pouze ty, které povolil administrátor — ostatní se v nabídce nezobrazí.
 
     **Aktuálně aktivní modely:** lokálně **WhisperX** a **Qwen3-ASR**. Pro sumarizaci lokálně **Qwen3:8B**, cloudově **Claude Haiku** (cloud sumarizace momentálně vypnuta).
 

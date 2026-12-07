@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-echo "=== Inkscriptio Entrypoint ==="
+echo "=== InkScriptio Entrypoint ==="
 
 # Run migrations
 echo "Running database migrations..."
