@@ -42,7 +42,7 @@ jobs:
       - name: Migrations are up to date
         run: python manage.py makemigrations --check --dry-run
       - name: Translations compile
-        run: python manage.py compilemessages
+        run: python manage.py compilemessages --ignore=.venv
       - name: Tests
         run: python manage.py test
       - name: Deployment check with production-like settings
