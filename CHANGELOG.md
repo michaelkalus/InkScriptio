@@ -5,35 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-### Security
+## [0.5.0] - 2026-12-07
 
-- Live transcription WebSocket now enforces secure mode and the live model allowlist on the server before any audio is accepted; previously a client could request a cloud engine regardless of secure mode. The default strategy when the client sends none is local
-- Upload validates the selected model against the administrator's enabled models for the chosen strategy (previously only hidden in the interface)
-- Upload by URL refuses destinations that resolve to private or internal addresses, validated on every redirect (SSRF). `URL_DOWNLOAD_ALLOW_PRIVATE=True` restores the old behavior for hosts on your own network. SharePoint / OneDrive links are recognized by host name instead of a substring match
-- Admin Celery monitor escapes file names and task details (stored XSS reachable by any user through a file name)
-- No open redirect through `next` after sign-in or through the Microsoft OAuth return URL
-- The **SSO enabled** switch is now enforced by the OIDC backend, not only by hiding the button
-- Rate limits use the trusted client address behind a reverse proxy instead of the proxy's address (one shared bucket for all users)
-- The bundled nginx profile no longer serves `/media/` from disk; uploaded files are only available through the authenticated application views
-- `DEBUG` now defaults to `False`, and the application refuses to start with a missing or placeholder `SECRET_KEY` unless `DEBUG=True`. **Upgrade note:** development setups that relied on the old default must set `DEBUG=True`
-- The Docker entrypoint does not create the admin account while `DJANGO_SUPERUSER_PASSWORD` is still the `change-me` placeholder
-- `/.well-known/security.txt` is published only when `SECURITY_CONTACT` is set (it previously contained a hard-coded contact)
-- Patched releases of web-facing dependencies: Django 5.2.20, Daphne 4.2.3, Twisted 26.10.0, autobahn 26.7.1, cryptography 46.0.7, urllib3 2.8.0, requests 2.33.1, aiohttp 3.14.5, Pillow 12.3.0, sqlparse 0.6.1 and others
-- Private environment backup files removed from the repository; `.gitignore` and `.dockerignore` now exclude every `.env*` file except `.env.example`
-
-### Changed
-
-- README rewritten for the public release; detailed guides moved to `docs/guide/` (installation, configuration, hardware, privacy and data flow, operations)
-- New project files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `ROADMAP.md`, `THIRD_PARTY_NOTICES.md`, issue and pull request templates, CI workflow
-- `docker-compose.cpu.yml`: override that removes the NVIDIA GPU reservation for hosts without one (experimental)
-- `requirements-ci.txt`: light environment for running the test suite without the machine-learning stack
-
-### Fixed
-
-- The per-user interface language was never applied or saved (wrong related name)
-- Deleting the media of another user's transcription returned a redirect instead of 404 (no data was affected)
-- Unknown summarization providers are rejected with HTTP 400
-- Test suite: removed an empty `core/tests.py` that broke test discovery, ML-only tests are skipped when PyTorch is not installed, two stale tests updated
+First release prepared for publication as open source (MIT).
 
 ### Added
 
@@ -49,8 +23,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Device API: optional `tags` field in upload meta (list or comma-separated string, max 10) + automatic tag derived from the API key name — recordings are filterable per device in the existing tag UI
 - Device API: new ephemeral `/api/device/notes` endpoint — transcribe-and-return without persistence; `meta.save:true` promotes to a permanent recording; notes are hidden from the web UI, get no tags, and are purged after `note_retention_hours` (default 24h); transcript content excluded from auditlog
 
+### Changed
+
+- README rewritten for the public release; detailed guides moved to `docs/guide/` (installation, configuration, hardware, privacy and data flow, operations)
+- New project files: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `ROADMAP.md`, `THIRD_PARTY_NOTICES.md`, issue and pull request templates, CI workflow
+- `docker-compose.cpu.yml`: override that removes the NVIDIA GPU reservation for hosts without one (experimental)
+- `requirements-ci.txt`: light environment for running the test suite without the machine-learning stack
+
 ### Fixed
 
+- The per-user interface language was never applied or saved (wrong related name)
+- Deleting the media of another user's transcription returned a redirect instead of 404 (no data was affected)
+- Unknown summarization providers are rejected with HTTP 400
+- Test suite: removed an empty `core/tests.py` that broke test discovery, ML-only tests are skipped when PyTorch is not installed, two stale tests updated
 - NVIDIA Parakeet TDT 0.6B is now usable in the Docker image (it was listed since 0.3 but every transcription failed with "NeMo not found"): NeMo transitive dependencies added to `requirements.txt` (image installs with `pip --no-deps`), `nemo_toolkit` bumped to 3.0.0 (drops the `protobuf~=5.29`/`fsspec==2024.12` pins that clashed with Google Cloud STT), `lightning`/`pytorch-lightning` pinned to 2.4.0 (NeMo's `nv_one_logger` `@override` check rejects the 2.5+ `Trainer.save_checkpoint` signature; pyannote only needs >=2.0.1). Local model is loaded with `ASRModel.restore_from(<.nemo>)` instead of `from_pretrained` (which only accepts HF repo ids), and input audio is converted to 16 kHz mono WAV before inference because NeMo's loader needs torchaudio FFmpeg bindings the image lacks. Long files are split into chunks (same `chunk_duration_minutes`/`chunk_overlap_seconds` as WhisperX, words de-duplicated in the overlap) and anything over 5 min runs with local attention, with a one-shot local-attention retry on CUDA OOM — a 12 GB GPU could not run even a 10 min pass with full attention (verified: 32 min Czech recording in 12 s + diarization, peak 10 GB VRAM). Model download fetches only the `.nemo` checkpoint (2.5 GB instead of 5.4 GB)
 - Admin: `default_retention_summaries_days` relabelled to "Summary retention days" with clearer help text (it is a global rule, not a per-user default)
 - GDPR: summary text (`AIToolResult.result`) and live transcript (`LiveSession.streaming_segments`) were stored in full in django-auditlog and outlived retention — now excluded from auditing; migration `0054` strips them from existing log entries (irreversible)
@@ -62,6 +47,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - MkDocs user manual search was broken by the site-wide CSP (Material's nonce-less inline scripts) — manual view now allows inline scripts via `@csp_replace`
 - API Keys section on the settings page rendered outside the settings card
 - Client IP attribution now uses the rightmost `X-Forwarded-For` entry (spoof-resistant behind appending proxies like Nginx Proxy Manager)
+
+### Security
+
+- Live transcription WebSocket now enforces secure mode and the live model allowlist on the server before any audio is accepted; previously a client could request a cloud engine regardless of secure mode. The default strategy when the client sends none is local
+- Upload validates the selected model against the administrator's enabled models for the chosen strategy (previously only hidden in the interface)
+- Upload by URL refuses destinations that resolve to private or internal addresses, validated on every redirect (SSRF). `URL_DOWNLOAD_ALLOW_PRIVATE=True` restores the old behavior for hosts on your own network. SharePoint / OneDrive links are recognized by host name instead of a substring match
+- Admin Celery monitor escapes file names and task details (stored XSS reachable by any user through a file name)
+- No open redirect through `next` after sign-in or through the Microsoft OAuth return URL
+- The **SSO enabled** switch is now enforced by the OIDC backend, not only by hiding the button
+- Rate limits use the trusted client address behind a reverse proxy instead of the proxy's address (one shared bucket for all users)
+- The bundled nginx profile no longer serves `/media/` from disk; uploaded files are only available through the authenticated application views
+- `DEBUG` now defaults to `False`, and the application refuses to start with a missing or placeholder `SECRET_KEY` unless `DEBUG=True`. **Upgrade note:** development setups that relied on the old default must set `DEBUG=True`
+- The Docker entrypoint does not create the admin account while `DJANGO_SUPERUSER_PASSWORD` is still the `change-me` placeholder
+- `/.well-known/security.txt` is published only when `SECURITY_CONTACT` is set (it previously contained a hard-coded contact)
+- Patched releases of web-facing dependencies: Django 5.2.20, Daphne 4.2.3, Twisted 26.10.0, autobahn 26.7.1, cryptography 46.0.7, urllib3 2.8.0, requests 2.33.1, aiohttp 3.14.5, Pillow 12.3.0, sqlparse 0.6.1 and others
+- Private environment backup files removed from the repository; `.gitignore` and `.dockerignore` now exclude every `.env*` file except `.env.example`
 
 ## [0.4.0] - 2026-08-05
 
@@ -207,5 +208,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - GPU support (CUDA) for web and Celery containers
 - Automated daily cleanup of expired files and transcriptions
 
-[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.4.0...v0.5.0
 [0.1.0]: https://github.com/michaelkalus/InkScriptio/releases/tag/v0.1.0
