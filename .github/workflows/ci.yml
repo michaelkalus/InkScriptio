@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests (light environment, no GPU)
+    runs-on: ubuntu-latest
+    env:
+      DEBUG: "True"
+      SECRET_KEY: ci-only-not-a-real-key
+      DB_ENGINE: django.db.backends.sqlite3
+      DB_NAME: ci.sqlite3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ci.txt
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmagic1 ffmpeg gettext
+      - name: Python packages
+        run: |
+          grep -v '\[' requirements.txt > /tmp/constraints.txt
+          pip install -r requirements-ci.txt -c /tmp/constraints.txt
+          pip check
+      - name: Django system check
+        run: python manage.py check
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+      - name: Translations compile
+        run: python manage.py compilemessages
+      - name: Tests
+        run: python manage.py test
+      - name: Deployment check with production-like settings
+        env:
+          DEBUG: "False"
+          SECRET_KEY: ${{ github.sha }}-${{ github.run_id }}-ci-deploy-check-key
+          ALLOWED_HOSTS: inkscriptio.example.com
+        run: python manage.py check --deploy --fail-level WARNING
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz gitleaks
+      - name: Scan history (including merge commits)
+        run: ./gitleaks git --no-banner --redact --log-opts="--all -m" .
+
+  dependencies:
+    name: Dependency audit (web tier, informational)
+    runs-on: ubuntu-latest
+    # Informational: a few advisories are accepted for now (see SECURITY.md).
+    # Review the output when it changes; it does not block merging.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Audit the packages of the light environment
+        run: |
+          grep -v '\[' requirements.txt > /tmp/constraints.txt
+          pip install -r requirements-ci.txt -c /tmp/constraints.txt
+          pip freeze --exclude pip --exclude setuptools --exclude wheel > /tmp/installed.txt
+          pip install pip-audit
+          pip-audit -r /tmp/installed.txt --no-deps --disable-pip
+
+  compose:
+    name: Compose files are valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cp .env.example .env
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.cpu.yml config --quiet
+          docker compose -f docker-compose.yml --profile nginx --profile ollama config --quiet

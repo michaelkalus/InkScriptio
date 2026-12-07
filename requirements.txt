@@ -8,7 +8,7 @@ amqp==5.3.1
 annotated-doc==0.0.4
 annotated-types==0.7.0
 antlr4-python3-runtime==4.9.3
-anyio==4.16.0
+anyio==4.14.2
 asgiref==3.11.0
 asteroid-filterbanks==0.4.0
 audioread==3.1.0
@@ -265,7 +265,7 @@ whisperx==3.7.6
 whitenoise==6.11.0
 wrapt==2.5.0
 xxhash==4.0.1
-yarl==1.22.0
+yarl==1.25.1
 zope.interface==8.2
 mkdocs==1.6.1
 mkdocs-material==9.7.5
