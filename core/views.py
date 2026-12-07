@@ -26,10 +26,11 @@ from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIT
 from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
+from . import languages as transcription_languages
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, check_celery_worker_available
 from django.utils import timezone
 from django.utils.html import escape
-from django.utils.translation import gettext as _
+from django.utils.translation import get_language, gettext as _
 from accounts.models import AuditEvent, ApiKey
 
 logger = logging.getLogger(__name__)
@@ -191,6 +192,17 @@ def dashboard_processing(request):
         'processing': processing,
         'active_summaries': active_summaries,
     })
+
+
+def _transcription_language_error(model, language, site_settings):
+    """Return an error message when the language cannot be used, else None."""
+    if not transcription_languages.is_enabled(language, site_settings):
+        return _('Language %(language)s is not available') % {'language': language}
+    if not transcription_languages.model_supports(model, language):
+        return _('The selected model does not support %(language)s. Choose another model or language.') % {
+            'language': transcription_languages.label(language),
+        }
+    return None
 
 
 def render_upload_error(request, error_message, form=None, whisper_status=None, **extra_context):
@@ -1490,6 +1502,10 @@ def file_create_transcription(request, pk):
     if model not in valid_models:
         return HttpResponse(_('Model %(model)s is not available') % {'model': model}, status=400)
 
+    language_error = _transcription_language_error(model, language, site_settings)
+    if language_error:
+        return HttpResponse(language_error, status=400)
+
     # Create transcription
     transcription = Transcription.objects.create(
         media_file=media_file,
@@ -1879,7 +1895,8 @@ def record(request):
         'local_models': json.dumps(local_models, cls=DjangoJSONEncoder),
         'cloud_models': json.dumps(cloud_models, cls=DjangoJSONEncoder),
         'is_secure': is_secure,
-        'languages': Transcription.Language.choices,
+        'transcription_languages': site_settings.get_transcription_language_choices(),
+        'default_language': transcription_languages.default_code(site_settings, get_language()),
     })
 
 
@@ -1895,6 +1912,9 @@ def record_upload(request):
 
     if not audio_file:
         return JsonResponse({'error': _('No audio file provided')}, status=400)
+
+    if not transcription_languages.is_enabled(language):
+        language = transcription_languages.default_code()
 
     # Check file size (max 500 MB)
     max_size = 500 * 1024 * 1024

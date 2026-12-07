@@ -93,8 +93,8 @@
                 <div class="mt-2">
                     <select id="language-select" x-model="language"
                             class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
-                        {% for value, label in languages %}
-                        <option value="{{ value }}"{% if value == 'cs' %} selected{% endif %}>{{ label }}</option>
+                        {% for value, label in transcription_languages %}
+                        <option value="{{ value }}"{% if value == default_language %} selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -392,7 +392,7 @@ function liveRecorder() {
         mode: 'live',
         strategy: 'local_secure',
         model: '',
-        language: 'cs',
+        language: '{{ default_language|escapejs }}',
         isSecure: {{ is_secure|yesno:"true,false" }},
 
         // Model lists from Django context

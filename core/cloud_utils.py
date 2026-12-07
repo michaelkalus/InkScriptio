@@ -4,6 +4,8 @@ import logging
 import time
 import uuid
 
+from core import languages as transcription_languages
+
 logger = logging.getLogger(__name__)
 
 
@@ -54,7 +56,7 @@ def transcribe_google_v2(audio_path: str, language: str, status_callback=None):
         raise Exception(f"Could not read project_id from credentials: {e}")
 
     # Map language code
-    language_code = "cs-CZ" if language == "cs" else f"{language}-{language.upper()}" if language else "en-US"
+    language_code = transcription_languages.google_locale(language) or "auto"
 
     logger.info(f"[InkScriptio] Google STT V2 (Chirp 3): Project={project_id}, Language={language_code}, Bucket={bucket_name}")
 

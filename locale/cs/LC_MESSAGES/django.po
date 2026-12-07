@@ -2835,3 +2835,403 @@ msgstr "Shrnutí bude smazáno %(date)s"
 
 msgid "Audit Log Cleanup"
 msgstr "Úklid auditních logů"
+
+#: core/languages.py
+msgid "Afrikaans"
+msgstr "Afrikánština"
+
+#: core/languages.py
+msgid "Albanian"
+msgstr "Albánština"
+
+#: core/languages.py
+msgid "Amharic"
+msgstr "Amharština"
+
+#: core/languages.py
+msgid "Arabic"
+msgstr "Arabština"
+
+#: core/languages.py
+msgid "Armenian"
+msgstr "Arménština"
+
+#: core/languages.py
+msgid "Assamese"
+msgstr "Ásámština"
+
+#: core/languages.py
+msgid "Azerbaijani"
+msgstr "Ázerbájdžánština"
+
+#: core/languages.py
+msgid "Bashkir"
+msgstr "Baškirština"
+
+#: core/languages.py
+msgid "Basque"
+msgstr "Baskičtina"
+
+#: core/languages.py
+msgid "Belarusian"
+msgstr "Běloruština"
+
+#: core/languages.py
+msgid "Bengali"
+msgstr "Bengálština"
+
+#: core/languages.py
+msgid "Bosnian"
+msgstr "Bosenština"
+
+#: core/languages.py
+msgid "Breton"
+msgstr "Bretonština"
+
+#: core/languages.py
+msgid "Bulgarian"
+msgstr "Bulharština"
+
+#: core/languages.py
+msgid "Burmese"
+msgstr "Barmština"
+
+#: core/languages.py
+msgid "Cantonese"
+msgstr "Kantonština"
+
+#: core/languages.py
+msgid "Catalan"
+msgstr "Katalánština"
+
+#: core/languages.py
+msgid "Chinese"
+msgstr "Čínština"
+
+#: core/languages.py
+msgid "Croatian"
+msgstr "Chorvatština"
+
+#: core/languages.py
+msgid "Danish"
+msgstr "Dánština"
+
+#: core/languages.py
+msgid "Dutch"
+msgstr "Nizozemština"
+
+#: core/languages.py
+msgid "Estonian"
+msgstr "Estonština"
+
+#: core/languages.py
+msgid "Faroese"
+msgstr "Faerština"
+
+#: core/languages.py
+msgid "Filipino (Tagalog)"
+msgstr "Filipínština (tagalog)"
+
+#: core/languages.py
+msgid "Finnish"
+msgstr "Finština"
+
+#: core/languages.py
+msgid "French"
+msgstr "Francouzština"
+
+#: core/languages.py
+msgid "Galician"
+msgstr "Galicijština"
+
+#: core/languages.py
+msgid "Georgian"
+msgstr "Gruzínština"
+
+#: core/languages.py
+msgid "German"
+msgstr "Němčina"
+
+#: core/languages.py
+msgid "Greek"
+msgstr "Řečtina"
+
+#: core/languages.py
+msgid "Gujarati"
+msgstr "Gudžarátština"
+
+#: core/languages.py
+msgid "Haitian Creole"
+msgstr "Haitská kreolština"
+
+#: core/languages.py
+msgid "Hausa"
+msgstr "Hauština"
+
+#: core/languages.py
+msgid "Hawaiian"
+msgstr "Havajština"
+
+#: core/languages.py
+msgid "Hebrew"
+msgstr "Hebrejština"
+
+#: core/languages.py
+msgid "Hindi"
+msgstr "Hindština"
+
+#: core/languages.py
+msgid "Hungarian"
+msgstr "Maďarština"
+
+#: core/languages.py
+msgid "Icelandic"
+msgstr "Islandština"
+
+#: core/languages.py
+msgid "Indonesian"
+msgstr "Indonéština"
+
+#: core/languages.py
+msgid "Italian"
+msgstr "Italština"
+
+#: core/languages.py
+msgid "Japanese"
+msgstr "Japonština"
+
+#: core/languages.py
+msgid "Javanese"
+msgstr "Javánština"
+
+#: core/languages.py
+msgid "Kannada"
+msgstr "Kannadština"
+
+#: core/languages.py
+msgid "Kazakh"
+msgstr "Kazaština"
+
+#: core/languages.py
+msgid "Khmer"
+msgstr "Khmerština"
+
+#: core/languages.py
+msgid "Korean"
+msgstr "Korejština"
+
+#: core/languages.py
+msgid "Lao"
+msgstr "Laoština"
+
+#: core/languages.py
+msgid "Latin"
+msgstr "Latina"
+
+#: core/languages.py
+msgid "Latvian"
+msgstr "Lotyština"
+
+#: core/languages.py
+msgid "Lingala"
+msgstr "Lingalština"
+
+#: core/languages.py
+msgid "Lithuanian"
+msgstr "Litevština"
+
+#: core/languages.py
+msgid "Luxembourgish"
+msgstr "Lucemburština"
+
+#: core/languages.py
+msgid "Macedonian"
+msgstr "Makedonština"
+
+#: core/languages.py
+msgid "Malagasy"
+msgstr "Malgaština"
+
+#: core/languages.py
+msgid "Malay"
+msgstr "Malajština"
+
+#: core/languages.py
+msgid "Malayalam"
+msgstr "Malajálamština"
+
+#: core/languages.py
+msgid "Maltese"
+msgstr "Maltština"
+
+#: core/languages.py
+msgid "Maori"
+msgstr "Maorština"
+
+#: core/languages.py
+msgid "Marathi"
+msgstr "Maráthština"
+
+#: core/languages.py
+msgid "Mongolian"
+msgstr "Mongolština"
+
+#: core/languages.py
+msgid "Nepali"
+msgstr "Nepálština"
+
+#: core/languages.py
+msgid "Norwegian"
+msgstr "Norština"
+
+#: core/languages.py
+msgid "Norwegian Nynorsk"
+msgstr "Norština (nynorsk)"
+
+#: core/languages.py
+msgid "Occitan"
+msgstr "Okcitánština"
+
+#: core/languages.py
+msgid "Pashto"
+msgstr "Paštština"
+
+#: core/languages.py
+msgid "Persian"
+msgstr "Perština"
+
+#: core/languages.py
+msgid "Polish"
+msgstr "Polština"
+
+#: core/languages.py
+msgid "Portuguese"
+msgstr "Portugalština"
+
+#: core/languages.py
+msgid "Punjabi"
+msgstr "Paňdžábština"
+
+#: core/languages.py
+msgid "Romanian"
+msgstr "Rumunština"
+
+#: core/languages.py
+msgid "Russian"
+msgstr "Ruština"
+
+#: core/languages.py
+msgid "Sanskrit"
+msgstr "Sanskrt"
+
+#: core/languages.py
+msgid "Serbian"
+msgstr "Srbština"
+
+#: core/languages.py
+msgid "Shona"
+msgstr "Šonština"
+
+#: core/languages.py
+msgid "Sindhi"
+msgstr "Sindhština"
+
+#: core/languages.py
+msgid "Sinhala"
+msgstr "Sinhálština"
+
+#: core/languages.py
+msgid "Slovak"
+msgstr "Slovenština"
+
+#: core/languages.py
+msgid "Slovenian"
+msgstr "Slovinština"
+
+#: core/languages.py
+msgid "Somali"
+msgstr "Somálština"
+
+#: core/languages.py
+msgid "Spanish"
+msgstr "Španělština"
+
+#: core/languages.py
+msgid "Sundanese"
+msgstr "Sundština"
+
+#: core/languages.py
+msgid "Swahili"
+msgstr "Svahilština"
+
+#: core/languages.py
+msgid "Swedish"
+msgstr "Švédština"
+
+#: core/languages.py
+msgid "Tajik"
+msgstr "Tádžičtina"
+
+#: core/languages.py
+msgid "Tamil"
+msgstr "Tamilština"
+
+#: core/languages.py
+msgid "Tatar"
+msgstr "Tatarština"
+
+#: core/languages.py
+msgid "Telugu"
+msgstr "Telugština"
+
+#: core/languages.py
+msgid "Thai"
+msgstr "Thajština"
+
+#: core/languages.py
+msgid "Tibetan"
+msgstr "Tibetština"
+
+#: core/languages.py
+msgid "Turkish"
+msgstr "Turečtina"
+
+#: core/languages.py
+msgid "Turkmen"
+msgstr "Turkmenština"
+
+#: core/languages.py
+msgid "Ukrainian"
+msgstr "Ukrajinština"
+
+#: core/languages.py
+msgid "Urdu"
+msgstr "Urdština"
+
+#: core/languages.py
+msgid "Uzbek"
+msgstr "Uzbečtina"
+
+#: core/languages.py
+msgid "Vietnamese"
+msgstr "Vietnamština"
+
+#: core/languages.py
+msgid "Welsh"
+msgstr "Velština"
+
+#: core/languages.py
+msgid "Yiddish"
+msgstr "Jidiš"
+
+#: core/languages.py
+msgid "Yoruba"
+msgstr "Jorubština"
+
+#, python-format
+msgid "The selected model does not support %(language)s. Choose another model or language."
+msgstr "Vybraný model nepodporuje jazyk: %(language)s. Zvolte jiný model nebo jazyk."
+
+#, python-format
+msgid "Language %(language)s is not available"
+msgstr "Jazyk %(language)s není dostupný"

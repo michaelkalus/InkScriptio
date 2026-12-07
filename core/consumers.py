@@ -5,6 +5,8 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 from django.db import models
 
+from core import languages as transcription_languages
+
 logger = logging.getLogger(__name__)
 
 
@@ -185,10 +187,11 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
 
         if strategy not in ('local_secure', 'cloud_fast'):
             return 'Unknown processing strategy'
-        if language not in dict(Transcription.Language.choices):
-            return 'Unsupported language'
-
         site_settings = SiteSettings.get()
+        if not transcription_languages.is_enabled(language, site_settings):
+            return 'Unsupported language'
+        if not transcription_languages.model_supports(model, language):
+            return 'The selected model does not support this language'
         if strategy == 'cloud_fast':
             profile = getattr(self.user, 'profile', None)
             if profile is None or profile.is_transcription_secure:

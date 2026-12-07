@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load i18n %}
+{% load i18n transcription_tags %}
 
 {% block title %}{% trans "Upload" %} - InkScriptio{% endblock %}
 
@@ -210,8 +210,10 @@
                 <div class="mt-2">
                     <select name="language" id="id_language"
                             class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
-                        <option value="cs" selected>{% trans "Czech" %}</option>
-                        <option value="en">{% trans "English" %}</option>
+                        {% transcription_languages_enabled as tlangs %}{% transcription_language_default as tlang_default %}
+                        {% for value, label in tlangs %}
+                        <option value="{{ value }}"{% if value == tlang_default %} selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
                     </select>
                 </div>
             </div>

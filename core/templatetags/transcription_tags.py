@@ -2,7 +2,9 @@ import os
 from django import template
 from django.conf import settings
 from django.contrib.staticfiles import finders
-from django.utils.translation import gettext as _
+from django.utils.translation import get_language, gettext as _
+
+from core import languages as transcription_languages
 
 register = template.Library()
 
@@ -170,3 +172,15 @@ def summary_retention_expiry(context, summary, transcription):
     if not candidates:
         return None
     return _expiry(min(candidates))
+
+
+@register.simple_tag
+def transcription_languages_enabled():
+    """(code, name) pairs of the transcription languages enabled in Site Settings."""
+    return transcription_languages.enabled_choices()
+
+
+@register.simple_tag
+def transcription_language_default():
+    """Language preselected in forms: the interface language when it is offered."""
+    return transcription_languages.default_code(preferred=get_language())
