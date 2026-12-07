@@ -99,12 +99,11 @@ class SiteSettingsLiveModelChoicesTest(TestCase):
         model_keys = [k for k, v in choices]
         self.assertEqual(model_keys, ['deepgram-nova3'])
 
-    def test_live_local_defaults_to_all_enabled(self):
-        """With no explicit config, live local should match all enabled local models."""
+    def test_live_local_defaults_to_live_capable_models(self):
+        """With no explicit config, live local offers every live-capable local model."""
         settings = SiteSettings.get()
-        live_choices = settings.get_live_local_model_choices()
-        all_choices = settings.get_local_model_choices()
-        self.assertEqual(live_choices, all_choices)
+        live_keys = {k for k, v in settings.get_live_local_model_choices()}
+        self.assertEqual(live_keys, set(SiteSettings.LIVE_CAPABLE_LOCAL_MODELS))
 
     def test_live_local_custom_subset(self):
         """Admin can restrict live local to a subset."""
