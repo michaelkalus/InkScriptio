@@ -1,0 +1,76 @@
+{% load i18n %}
+{% load transcription_tags %}
+{# Self-polling while any listed transcription is still working, so the status #}
+{# badges move pending -> processing -> completed without a manual reload. The #}
+{# view re-renders only this partial for the poll (HX-Target check). #}
+<div id="transcription-list-items"
+     {% if has_active %}
+     hx-get="{{ request.get_full_path }}"
+     hx-trigger="every 3s"
+     hx-target="this"
+     hx-swap="outerHTML"
+     {% endif %}>
+<div class="bg-white shadow overflow-hidden sm:rounded-md">
+    <ul role="list" class="divide-y divide-stone-200">
+        {% for t in transcriptions %}
+        <li>
+            <a href="{% url 'core:transcription_detail' pk=t.id %}" class="block hover:bg-stone-50">
+                <div class="px-4 py-4 sm:px-6">
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center min-w-0 gap-2">
+                            <p class="truncate text-sm font-medium text-ink-600">
+                                {{ t.title|default:t.display_filename }}
+                            </p>
+                            {% if t.summary_count %}
+                            <span class="flex-shrink-0" title="{% trans "Has summary" %}">
+                                <svg class="h-4 w-4 text-ink-500" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                                </svg>
+                            </span>
+                            {% endif %}
+                        </div>
+                        <div class="ml-2 flex flex-shrink-0">
+                            {% include 'core/partials/status_badge.html' with status=t.status %}
+                        </div>
+                    </div>
+                    {% if t.tags.all %}
+                    <div class="mt-1.5 flex flex-wrap gap-1">
+                        {% for tag in t.tags.all|slice:":3" %}
+                        <span class="inline-flex items-center rounded-md bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600">{{ tag.name }}</span>
+                        {% endfor %}
+                        {% with extra=t.tags.count %}
+                        {% if extra > 3 %}
+                        <span class="inline-flex items-center rounded-md bg-stone-50 px-1.5 py-0.5 text-xs text-stone-400">+{{ extra|add:"-3" }}</span>
+                        {% endif %}
+                        {% endwith %}
+                    </div>
+                    {% endif %}
+                    <div class="mt-2 sm:flex sm:justify-between">
+                        <div class="sm:flex">
+                            <p class="flex items-center text-sm text-stone-500">
+                                {% trans "Model:" %} {{ t.get_whisper_model_display }}
+                            </p>
+                            {% if t.language %}
+                            <p class="mt-2 flex items-center text-sm text-stone-500 sm:ml-6 sm:mt-0">
+                                {% trans "Language:" %} {{ t.get_language_display }}
+                            </p>
+                            {% endif %}
+                        </div>
+                        <div class="mt-2 flex items-center text-sm text-stone-500 sm:mt-0">
+                            {{ t.created_at|date:"d.m.Y H:i" }}
+                            {% retention_expiry t.created_at 'transcriptions' as trans_exp %}
+                            {% if trans_exp.soon %}
+                            <span class="ml-2 text-xs text-amber-700 font-medium"
+                                  title="{% trans 'Automatic deletion under the data retention policy' %}">
+                                {% blocktrans with date=trans_exp.date|date:"d.m.Y" %}Will be deleted on {{ date }}{% endblocktrans %}
+                            </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+</div>
