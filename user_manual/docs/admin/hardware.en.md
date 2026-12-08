@@ -65,7 +65,7 @@ recording, 3,600 s):
 
 | Model | Total, with diarization | Speed (total) | Characters transcribed |
 |---|---|---|---|
-| WhisperX `large-v3` | 7 min 3 s | 8.5x real time | 42,259 |
+| WhisperX `large-v3` | 9 min 1 s | 6.7x real time | 45,114 |
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x real time | 44,657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x real time | 44,520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4.5x real time | 42,894 |
@@ -86,7 +86,7 @@ in the book were left out. Lower is better.
 
 | Model | WER | CER | Words missing from the transcript |
 |---|---|---|---|
-| WhisperX `large-v3`, Silero voice detection (default) | 13.3 % | 3.6 % | 105 |
+| WhisperX `large-v3`, Silero voice detection (default) | 13.6 % | 3.6 % | 108 |
 | NVIDIA Parakeet TDT 0.6B v3 | 17.4 % | 4.2 % | 97 |
 | NVIDIA Canary 1B v2 | 18.7 % | 5.9 % | 129 |
 | WhisperX `large-v3`, pyannote voice detection | 19.3 % | 10.1 % | 523 |
@@ -97,8 +97,8 @@ speech. With WhisperX's own default detector (pyannote) 20 passages of the
 recording, up to 31 seconds long and 438 words in total, were treated as
 silence and never transcribed. With Silero two short passages were missing.
 InkScriptio therefore uses Silero; `WHISPERX_VAD_METHOD=pyannote` switches
-back. The Silero row was measured with the same model and chunking outside
-the task queue, so its time is not in the table above.
+back. The pyannote row was measured before the switch, when the same job
+took 7 min 3 s and returned 42,259 characters.
 
 Read these numbers as a ranking on one recording, not as the accuracy to
 expect in a meeting: it is one reader, read speech, older Czech and German

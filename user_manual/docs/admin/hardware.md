@@ -66,7 +66,7 @@ nahrávka z LibriVox, 3 600 s):
 
 | Model | Celkem, s diarizací | Rychlost (celkem) | Přepsaných znaků |
 |---|---|---|---|
-| WhisperX `large-v3` | 7 min 3 s | 8,5x rychleji než reálný čas | 42 259 |
+| WhisperX `large-v3` | 9 min 1 s | 6,7x rychleji než reálný čas | 45 114 |
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x rychleji než reálný čas | 44 657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x rychleji než reálný čas | 44 520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4,5x rychleji než reálný čas | 42 894 |
@@ -86,7 +86,7 @@ nezapočítávají. Nižší hodnota je lepší.
 
 | Model | WER | CER | Slova chybějící v přepisu |
 |---|---|---|---|
-| WhisperX `large-v3`, detekce řeči Silero (výchozí) | 13,3 % | 3,6 % | 105 |
+| WhisperX `large-v3`, detekce řeči Silero (výchozí) | 13,6 % | 3,6 % | 108 |
 | NVIDIA Parakeet TDT 0.6B v3 | 17,4 % | 4,2 % | 97 |
 | NVIDIA Canary 1B v2 | 18,7 % | 5,9 % | 129 |
 | WhisperX `large-v3`, detekce řeči pyannote | 19,3 % | 10,1 % | 523 |
@@ -96,9 +96,8 @@ WhisperX přepisuje jen ten zvuk, který jeho detektor řeči označí za řeč.
 S výchozím detektorem WhisperX (pyannote) bylo 20 pasáží nahrávky, dlouhých
 až 31 sekund a dohromady 438 slov, vyhodnoceno jako ticho a nepřepsáno. Se
 Silero chyběly dvě krátké pasáže. InkScriptio proto používá Silero;
-`WHISPERX_VAD_METHOD=pyannote` přepne zpět. Řádek se Silero byl změřen se
-stejným modelem a dělením na chunky mimo frontu úloh, jeho čas proto není
-v tabulce výše.
+`WHISPERX_VAD_METHOD=pyannote` přepne zpět. Řádek s pyannote byl změřen před
+přepnutím, kdy stejná úloha trvala 7 min 3 s a vrátila 42 259 znaků.
 
 Čísla berte jako pořadí modelů na jedné nahrávce, ne jako přesnost, kterou
 lze čekat na schůzce: jde o jednu čtenářku, čtenou řeč, starší češtinu

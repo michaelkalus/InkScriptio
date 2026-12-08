@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Added
 
 - Configurable transcription languages: **Site Settings → Transcription Languages** selects which of 100 languages users are offered (Czech and English by default; nothing checked = all). The upload form, the Files page, live recording, the API and the live WebSocket use the list
@@ -20,7 +22,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - WhisperX: languages without a word-alignment model are transcribed with segment-level timestamps instead of failing
-- WhisperX uses the Silero voice activity detector instead of WhisperX's default pyannote one, which treated whole passages of speech as silence (about 6 % of a one-hour Czech audiobook was missing; word error rate fell from 19.3 % to 13.3 %). `WHISPERX_VAD_METHOD=pyannote` restores the old detector, which is also used automatically when Silero cannot be loaded. Silero is downloaded once through torch.hub; `docker-compose.yml` now mounts the `torch_cache` volume into `celery-local` as well, so the download survives container rebuilds
+- WhisperX uses the Silero voice activity detector instead of WhisperX's default pyannote one, which treated whole passages of speech as silence (about 6 % of a one-hour Czech audiobook was missing; word error rate fell from 19.3 % to 13.6 %). `WHISPERX_VAD_METHOD=pyannote` restores the old detector, which is also used automatically when Silero cannot be loaded. Silero is downloaded once through torch.hub; `docker-compose.yml` now mounts the `torch_cache` volume into `celery-local` as well, so the download survives container rebuilds
 - Google Cloud STT: the language is sent as a proper locale (for example `da-DK`, `cmn-Hans-CN`) instead of a constructed one
 - Qwen3-ASR receives the language name for every language it supports
 - Summaries are requested in the transcript's language for every language, not only Czech and English
@@ -239,6 +241,7 @@ First release prepared for publication as open source (MIT).
 - GPU support (CUDA) for web and Celery containers
 - Automated daily cleanup of expired files and transcriptions
 
-[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.4.0...v0.5.0
 [0.1.0]: https://github.com/michaelkalus/InkScriptio/releases/tag/v0.1.0
