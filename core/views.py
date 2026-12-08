@@ -530,6 +530,10 @@ def transcription_detail(request, pk):
 
     return render(request, 'core/transcription_detail.html', {
         'transcription': transcription,
+        'ai_disclosure': {
+            'transcription': site_settings.get_ai_disclosure('transcription'),
+            'summary': site_settings.get_ai_disclosure('summary'),
+        },
         'tags': transcription.tags.all(),
         'global_templates': global_templates,
         'user_templates': user_templates,

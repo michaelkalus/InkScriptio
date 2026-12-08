@@ -7,6 +7,7 @@
 - **Volitelné jazyky přepisu** — administrátor v nastavení webu určí, které jazyky se uživatelům nabízejí (na výběr je 100 jazyků včetně mimoevropských; výchozí je čeština a angličtina). Seznam platí pro nahrání souboru, stránku Soubory, živé nahrávání i API. Viz [Nahrání souboru](upload.md)
 - **Kontrola jazyka podle modelu** — model, který zvolený jazyk neumí (například japonština s modelem Parakeet), přepis odmítne se srozumitelnou hláškou místo nekvalitního výsledku. Přehled jazyků podle modelů je na stránce [Modely](models.md)
 - Formulář předvybere jazyk rozhraní, pokud je mezi povolenými jazyky přepisu
+- **Označení textu vytvořeného AI** — exporty shrnutí (TXT, PDF, DOCX) a text zkopírovaný do schránky nově obsahují větu „Shrnutí vytvořila AI"; stejná informace je zapsána i do vlastností souboru (metadata PDF a DOCX), aby byla čitelná strojově. Text i zapnutí nastavuje administrátor, volitelně lze označovat i přepisy. Podrobnosti na stránce [Export](export.md#oznaceni-textu-vytvoreneho-ai)
 
 ### Změněno
 

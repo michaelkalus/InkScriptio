@@ -7,6 +7,7 @@
 - **Configurable transcription languages** — in the site settings the administrator decides which languages users are offered (100 languages to choose from, including non-European ones; Czech and English by default). The list applies to file upload, the Files page, live recording and the API. See [Uploading a file](upload.md)
 - **Language check per model** — a model that cannot transcribe the chosen language (for example Japanese with Parakeet) refuses the transcription with a clear message instead of producing a poor result. An overview of languages per model is on the [Models](models.md) page
 - The form preselects the interface language when it is one of the enabled transcription languages
+- **Labelling AI-generated text** — summary exports (TXT, PDF, DOCX) and text copied to the clipboard now contain the sentence "Shrnutí vytvořila AI" ("Summary created by AI"); the same information is written to the file properties (PDF and DOCX metadata) so that it is machine-readable. The administrator sets the wording and turns it on, and can optionally label transcripts as well. Details on the [Export](export.md#labelling-ai-generated-text) page
 
 ### Changed
 
