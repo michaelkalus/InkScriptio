@@ -70,7 +70,9 @@ services:
     build: .
     restart: unless-stopped
     env_file: .env
-    command: celery -A inkscriptio worker -Q local_queue --concurrency=1 -l info
+    # --max-tasks-per-child: the worker process is replaced after 10 jobs, so GPU
+    # memory that a model library does not give back cannot build up for weeks.
+    command: celery -A inkscriptio worker -Q local_queue --concurrency=1 --max-tasks-per-child=10 -l info
     volumes:
       - ${DATA_DIR:-./data}/models/whisper:/app/models/whisper
       - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
