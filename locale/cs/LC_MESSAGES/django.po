@@ -3395,3 +3395,165 @@ msgstr "Otevřít menu"
 #: templates/base.html
 msgid "opens in a new tab"
 msgstr "otevře se v nové záložce"
+
+#: templates/core/dashboard.html
+msgid "New transcription"
+msgstr "Nový přepis"
+
+#: templates/core/dashboard.html
+msgid "Drop a recording here or choose a file. Audio and video."
+msgstr "Přetáhněte sem nahrávku nebo vyberte soubor. Audio i video."
+
+#: templates/core/dashboard.html
+msgid "Link to a recording"
+msgstr "Odkaz na nahrávku"
+
+#: templates/core/dashboard.html
+msgid "Transcribe"
+msgstr "Přepsat"
+
+#: templates/core/dashboard.html
+msgid "on this server"
+msgstr "na tomto serveru"
+
+#: templates/core/dashboard.html
+msgid "file deleted after transcription"
+msgstr "soubor se po přepisu smaže"
+
+#: templates/core/dashboard.html
+msgid "Change"
+msgstr "Změnit"
+
+#: templates/core/dashboard.html
+msgid "Choose file"
+msgstr "Vybrat soubor"
+
+#: templates/core/dashboard.html
+msgid "Paste a link"
+msgstr "Vložit odkaz"
+
+#: templates/core/dashboard.html
+msgid "Upload a file"
+msgstr "Nahrát soubor"
+
+#: templates/core/dashboard.html
+msgid "Your default is cloud processing. Choose the provider in the upload form before the recording is sent."
+msgstr "Výchozí je zpracování v cloudu. Poskytovatele zvolte ve formuláři, než se nahrávka odešle."
+
+#: templates/core/dashboard.html
+msgid "Your default model does not support the default language. Choose the model and language in the upload form."
+msgstr "Výchozí model nepodporuje výchozí jazyk. Model a jazyk zvolte ve formuláři."
+
+#: templates/core/dashboard.html
+msgid "Your default model is not available. Choose a model in the upload form."
+msgstr "Výchozí model není k dispozici. Model zvolte ve formuláři."
+
+#: templates/core/dashboard.html
+msgid "Open upload form"
+msgstr "Otevřít formulář"
+
+#: templates/core/dashboard.html
+msgid "Recent transcriptions"
+msgstr "Poslední přepisy"
+
+#: templates/core/dashboard.html
+msgid "All transcriptions"
+msgstr "Všechny přepisy"
+
+#: templates/core/dashboard.html
+msgid "Speakers"
+msgstr "Mluvčí"
+
+#: templates/core/dashboard.html
+msgid "Finished"
+msgstr "Dokončeno"
+
+#: templates/core/dashboard.html
+msgid "summary"
+msgstr "souhrn"
+
+#: templates/core/dashboard.html
+msgid "No transcriptions yet. Your first one will appear here."
+msgstr "Zatím žádné přepisy. První se objeví tady."
+
+#: templates/core/dashboard.html
+msgid "Server queue:"
+msgstr "Fronta serveru:"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "local %(processing)s processing, %(waiting)s waiting"
+msgstr "lokálně %(processing)s zpracovává, %(waiting)s čeká"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(minutes)s min"
+msgstr "asi %(minutes)s min"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "cloud %(count)s"
+msgstr "cloud %(count)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "summaries %(count)s"
+msgstr "souhrny %(count)s"
+
+#: templates/core/dashboard.html
+msgid "Server queue is empty, a new transcription starts right away."
+msgstr "Fronta serveru je prázdná, nový přepis začne hned."
+
+#: templates/core/dashboard.html
+msgid "In progress"
+msgstr "Zpracovává se"
+
+#: templates/core/dashboard.html
+msgid "Transcribing..."
+msgstr "Přepisuji..."
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(time)s in total"
+msgstr "celkem asi %(time)s"
+
+#: templates/core/dashboard.html
+msgid "Progress"
+msgstr "Průběh"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "today %(time)s"
+msgstr "dnes %(time)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "yesterday %(time)s"
+msgstr "včera %(time)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s speaker"
+msgid_plural "%(counter)s speakers"
+msgstr[0] "%(counter)s mluvčí"
+msgstr[1] "%(counter)s mluvčí"
+msgstr[2] "%(counter)s mluvčí"
+msgstr[3] "%(counter)s mluvčí"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "Storage: %(counter)s file, %(size)s"
+msgid_plural "Storage: %(counter)s files, %(size)s"
+msgstr[0] "Úložiště: %(counter)s soubor, %(size)s"
+msgstr[1] "Úložiště: %(counter)s soubory, %(size)s"
+msgstr[2] "Úložiště: %(counter)s souboru, %(size)s"
+msgstr[3] "Úložiště: %(counter)s souborů, %(size)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio in total"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio in total"
+msgstr[0] "%(counter)s přepis, celkem %(hours)s h %(minutes)s min zvuku"
+msgstr[1] "%(counter)s přepisy, celkem %(hours)s h %(minutes)s min zvuku"
+msgstr[2] "%(counter)s přepisu, celkem %(hours)s h %(minutes)s min zvuku"
+msgstr[3] "%(counter)s přepisů, celkem %(hours)s h %(minutes)s min zvuku"
