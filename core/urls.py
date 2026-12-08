@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import automation_views, views
 
 app_name = 'core'
 
@@ -29,6 +29,11 @@ urlpatterns = [
     path('settings/', views.user_settings, name='user_settings'),
     path('settings/api-keys/create/', views.api_key_create, name='api_key_create'),
     path('settings/api-keys/<uuid:pk>/revoke/', views.api_key_revoke, name='api_key_revoke'),
+    path('settings/automations/', automation_views.automation_list, name='automation_list'),
+    path('settings/automations/new/', automation_views.automation_create, name='automation_create'),
+    path('settings/automations/<uuid:pk>/', automation_views.automation_edit, name='automation_edit'),
+    path('settings/automations/<uuid:pk>/toggle/', automation_views.automation_toggle, name='automation_toggle'),
+    path('settings/automations/<uuid:pk>/delete/', automation_views.automation_delete, name='automation_delete'),
     # Template management
     path('templates/', views.template_list, name='template_list'),
     path('templates/create/', views.template_create, name='template_create'),

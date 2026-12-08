@@ -64,14 +64,27 @@ class MatchesTest(AutomationBase):
         self.tag_a.delete()
         self.assertFalse(a.matches(self.t, 'upload'))
 
-    def test_all_mode_does_not_broaden_when_one_tag_would_be_orphaned(self):
-        a = self.make(condition_tag_required=True, condition_tag_mode='all')
+    def test_all_mode_tag_delete_disables_automation_whose_condition_shrinks(self):
+        a = self.make(condition_tag_required=True, condition_tag_mode='all', enabled=True)
         a.condition_tags.set([self.tag_a, self.tag_b])
+        untouched = self.make(name='other', condition_tag_required=True, enabled=True)
+        untouched.condition_tags.set([self.tag_c])
         self.tag_b.delete()
-        self.t.tags.set([self.tag_c])
-        self.assertFalse(a.matches(self.t, 'upload'))
+        a.refresh_from_db()
+        untouched.refresh_from_db()
+        # The condition shrank to [a]; it must not keep running silently on it.
+        self.assertFalse(a.enabled)
+        self.assertTrue(untouched.enabled)
+        # matches() itself evaluates the remaining tags; the disable is what stops it.
         self.t.tags.set([self.tag_a])
         self.assertTrue(a.matches(self.t, 'upload'))
+
+    def test_any_mode_tag_delete_disables_automation(self):
+        a = self.make(condition_tag_required=True, condition_tag_mode='any', enabled=True)
+        a.condition_tags.set([self.tag_a, self.tag_b])
+        self.tag_a.delete()
+        a.refresh_from_db()
+        self.assertFalse(a.enabled)
 
 
 class RunConstraintTest(AutomationBase):

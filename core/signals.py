@@ -4,7 +4,7 @@ from django.db.models.signals import post_save, post_delete, pre_delete
 from django.dispatch import receiver
 from django.contrib.auth.models import User
 
-from .models import MediaFile, SummaryTemplate, Automation
+from .models import MediaFile, SummaryTemplate, Automation, Tag
 
 logger = logging.getLogger('inkscriptio')
 
@@ -74,3 +74,10 @@ def disable_automations_on_template_delete(sender, instance, **kwargs):
 @receiver(post_delete, sender=Automation)
 def disable_automations_on_automation_delete(sender, instance, **kwargs):
     _disable_broken_automations()
+
+
+@receiver(pre_delete, sender=Tag)
+def disable_automations_on_tag_delete(sender, instance, **kwargs):
+    """A tag condition must never shrink silently: disable automations that use the tag."""
+    Automation.objects.filter(enabled=True, condition_tags=instance).update(enabled=False)
+
