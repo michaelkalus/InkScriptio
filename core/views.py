@@ -26,10 +26,12 @@ from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIT
 from .tasks import generate_summary_task
 from .ollama_utils import check_ollama_available
 from .forms import UploadForm, UserSettingsForm
+from . import languages as transcription_languages
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, check_celery_worker_available
 from django.utils import timezone
 from django.utils.html import escape
-from django.utils.translation import gettext as _
+from django.utils import translation
+from django.utils.translation import get_language, gettext as _
 from accounts.models import AuditEvent, ApiKey
 
 logger = logging.getLogger(__name__)
@@ -191,6 +193,17 @@ def dashboard_processing(request):
         'processing': processing,
         'active_summaries': active_summaries,
     })
+
+
+def _transcription_language_error(model, language, site_settings):
+    """Return an error message when the language cannot be used, else None."""
+    if not transcription_languages.is_enabled(language, site_settings):
+        return _('Language %(language)s is not available') % {'language': language}
+    if not transcription_languages.model_supports(model, language):
+        return _('The selected model does not support %(language)s. Choose another model or language.') % {
+            'language': transcription_languages.label(language),
+        }
+    return None
 
 
 def render_upload_error(request, error_message, form=None, whisper_status=None, **extra_context):
@@ -1494,6 +1507,10 @@ def file_create_transcription(request, pk):
     if model not in valid_models:
         return HttpResponse(_('Model %(model)s is not available') % {'model': model}, status=400)
 
+    language_error = _transcription_language_error(model, language, site_settings)
+    if language_error:
+        return HttpResponse(language_error, status=400)
+
     # Create transcription
     transcription = Transcription.objects.create(
         media_file=media_file,
@@ -1883,7 +1900,8 @@ def record(request):
         'local_models': json.dumps(local_models, cls=DjangoJSONEncoder),
         'cloud_models': json.dumps(cloud_models, cls=DjangoJSONEncoder),
         'is_secure': is_secure,
-        'languages': Transcription.Language.choices,
+        'transcription_languages': site_settings.get_transcription_language_choices(),
+        'default_language': transcription_languages.default_code(site_settings, get_language()),
     })
 
 
@@ -1899,6 +1917,9 @@ def record_upload(request):
 
     if not audio_file:
         return JsonResponse({'error': _('No audio file provided')}, status=400)
+
+    if not transcription_languages.is_enabled(language):
+        language = transcription_languages.default_code()
 
     # Check file size (max 500 MB)
     max_size = 500 * 1024 * 1024
@@ -2136,9 +2157,38 @@ from csp.constants import SELF, UNSAFE_INLINE
 from csp.decorators import csp_replace
 
 
+# Languages the manual is built in besides the default (Czech) one. Each lives
+# in its own sub-directory of the MkDocs build (user_manual/mkdocs.yml).
+MANUAL_EXTRA_LANGUAGES = ('en',)
+
+
+def _find_manual_file(relative_path):
+    """Return the built manual file for a path, or None.
+
+    A directory resolves to its index.html.
+    """
+    # STATIC_ROOT = production (after collectstatic), STATICFILES_DIRS = dev
+    roots = [_Path(settings.STATIC_ROOT) / 'user_manual']
+    for static_dir in settings.STATICFILES_DIRS:
+        roots.append(_Path(static_dir) / 'user_manual')
+
+    for root in roots:
+        file_path = root / relative_path
+        if file_path.is_dir():
+            file_path = file_path / 'index.html'
+        if file_path.is_file():
+            return file_path
+    return None
+
+
 @csp_replace({"script-src": [SELF, UNSAFE_INLINE]})
-def user_manual(request, path='index.html'):
+def user_manual(request, path=''):
     """Serve MkDocs-built user manual files. Public access.
+
+    The manual is Czech at the root and English under en/. A request for the
+    bare /manual/ goes to the manual in the visitor's language (saved profile
+    language or browser preference); every explicit path is served as is, so
+    the language switcher inside the manual always wins.
 
     MkDocs Material embeds nonce-less inline scripts (__md_scope etc.) that
     the site-wide CSP would block — breaking search. The manual is static,
@@ -2148,20 +2198,21 @@ def user_manual(request, path='index.html'):
     if '..' in safe_path:
         raise Http404
 
-    # STATIC_ROOT = production (after collectstatic), STATICFILES_DIRS = dev
-    candidates = [_Path(settings.STATIC_ROOT) / 'user_manual' / safe_path]
-    for static_dir in settings.STATICFILES_DIRS:
-        candidates.append(_Path(static_dir) / 'user_manual' / safe_path)
+    if not path:
+        language = (translation.get_language() or '').split('-')[0]
+        localized_index = f'{language}/index.html'
+        if language in MANUAL_EXTRA_LANGUAGES and _find_manual_file(localized_index):
+            return redirect(f'{request.path}{localized_index}')
 
-    for file_path in candidates:
-        if file_path.is_file():
-            content_type, _ = mimetypes.guess_type(str(file_path))
-            return FileResponse(
-                open(file_path, 'rb'),
-                content_type=content_type or 'application/octet-stream',
-            )
+    file_path = _find_manual_file(safe_path)
+    if file_path is None:
+        raise Http404
 
-    raise Http404
+    content_type, _encoding = mimetypes.guess_type(str(file_path))
+    return FileResponse(
+        open(file_path, 'rb'),
+        content_type=content_type or 'application/octet-stream',
+    )
 
 
 # ---------------------------------------------------------------------------

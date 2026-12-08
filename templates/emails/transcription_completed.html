@@ -17,7 +17,7 @@
         <td style="padding: 16px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; width: 120px;">{% trans "File:" %}</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c; width: 210px;">{% trans "File:" %}</td>
                     <td style="padding: 4px 0; font-size: 14px; color: #1c1917; font-weight: 500;">{{ filename }}</td>
                 </tr>
                 {% if model %}
@@ -26,10 +26,22 @@
                     <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{{ model }}</td>
                 </tr>
                 {% endif %}
-                {% if duration %}
+                {% if media_deleted_after_transcription %}
                 <tr>
-                    <td style="padding: 4px 0; font-size: 14px; color: #78716c;">{% trans "Processing time:" %}</td>
-                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{{ duration }}</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c;">{% trans "Media file" %}:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{% trans "Deleted after transcription" %}</td>
+                </tr>
+                {% endif %}
+                {% if media_expires %}
+                <tr>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c;">{% trans "Media file will be deleted" %}:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{{ media_expires.date|date:"d.m.Y" }} <span style="color: #78716c;">({% blocktrans count days=media_expires.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})</span></td>
+                </tr>
+                {% endif %}
+                {% if transcription_expires %}
+                <tr>
+                    <td style="padding: 4px 0; font-size: 14px; color: #78716c;">{% trans "Transcription will be deleted" %}:</td>
+                    <td style="padding: 4px 0; font-size: 14px; color: #1c1917;">{{ transcription_expires.date|date:"d.m.Y" }} <span style="color: #78716c;">({% blocktrans count days=transcription_expires.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})</span></td>
                 </tr>
                 {% endif %}
             </table>

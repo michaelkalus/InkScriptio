@@ -9,6 +9,7 @@ extra_css:
 
 theme:
   name: material
+  custom_dir: overrides
   language: cs
   font:
     text: DM Sans
@@ -36,8 +37,12 @@ theme:
     - search.highlight
     - content.code.copy
 
+# Czech is the default language and keeps its URLs (start.html); English pages
+# are the *.en.md files next to the Czech ones and are built into en/.
+# Nav titles are translated in plugins.i18n.languages[en].nav_translations.
 nav:
-  - Zpět do InkScriptio: /
+  # "/#" instead of "/": mkdocs-static-i18n 1.3 crashes on a bare "/" nav link.
+  - Zpět do InkScriptio: "/#"
   - Úvod: index.md
   - Začínáme:
       - Přihlášení: login.md
@@ -66,3 +71,66 @@ markdown_extensions:
   - pymdownx.superfences
   - attr_list
   - md_in_html
+
+validation:
+  anchors: warn
+
+hooks:
+  - hooks/split_search.py
+
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: cs
+          name: Čeština
+          default: true
+          build: true
+        - locale: en
+          name: English
+          build: true
+          site_name: InkScriptio - User Manual
+          site_description: Guide to the audio and video transcription application
+          theme:
+            palette:
+              - media: "(prefers-color-scheme: light)"
+                scheme: default
+                primary: custom
+                accent: custom
+                toggle:
+                  icon: material/brightness-7
+                  name: Switch to dark mode
+              - media: "(prefers-color-scheme: dark)"
+                scheme: slate
+                primary: custom
+                accent: custom
+                toggle:
+                  icon: material/brightness-4
+                  name: Switch to light mode
+          nav_translations:
+            Zpět do InkScriptio: Back to InkScriptio
+            Úvod: Introduction
+            Začínáme: Getting started
+            Přihlášení: Signing in
+            První kroky: First steps
+            Funkce: Features
+            Nahrávání souborů: Uploading files
+            Správa souborů: Managing files
+            Živé nahrávání: Live recording
+            Správa přepisů: Managing transcriptions
+            Štítky: Tags
+            AI Shrnutí: AI summaries
+            Export: Export
+            Referenční příručka: Reference
+            Modely a strategie: Models and strategies
+            Fronty zpracování: Processing queues
+            Bezpečnost a soukromí: Security and privacy
+            API přístup: API access
+            Nastavení: Settings
+            Uživatelský profil: User profile
+            FAQ: FAQ
+            Historie verzí: Version history

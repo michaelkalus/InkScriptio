@@ -75,3 +75,20 @@ msgstr[1] "plural form"
 ## Questions?
 
 Open an issue on GitHub if you need help with translations.
+
+## User manual
+
+The end-user manual in `user_manual/docs/` is translated separately from the
+interface. Czech is the default language (`page.md`); a translation lives next
+to it as `page.<locale>.md` (English: `page.en.md`) and is built by
+`mkdocs-static-i18n` into its own sub-directory with a language switcher. A page
+without a translation falls back to Czech. To add a language, add it under
+`plugins.i18n.languages` in `user_manual/mkdocs.yml` together with its
+`nav_translations`, and to `MANUAL_EXTRA_LANGUAGES` in `core/views.py`.
+
+Screenshots are shared; a localised one can be added as `name.<locale>.png`.
+
+```bash
+pip install mkdocs==1.6.1 mkdocs-material==9.7.5 mkdocs-static-i18n==1.3.1
+cd user_manual && mkdocs build --strict   # output in static/user_manual
+```

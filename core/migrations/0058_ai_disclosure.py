@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0056_add_canary_model_choice'),
+        ('core', '0057_transcription_languages'),
     ]
 
     operations = [

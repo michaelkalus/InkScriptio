@@ -25,7 +25,7 @@ Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis
 
 ![Formulář — záložka Stáhnout z URL](assets/screenshots/upload-url-tab.png)
 
-**Jazyk** — vyberte jazyk nahrávky (např. Čeština, Angličtina). Správná volba zlepšuje přesnost přepisu.
+**Jazyk** — vyberte jazyk nahrávky. Správná volba zlepšuje přesnost přepisu. Nabídku jazyků určuje administrátor (výchozí je čeština a angličtina); ne každý model umí každý jazyk — pokud vybraný model zvolený jazyk nepodporuje, aplikace vás na to upozorní a přepis nespustí. Přehled je na stránce [Modely](models.md).
 
 **Strategie zpracování**:
 

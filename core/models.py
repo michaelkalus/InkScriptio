@@ -30,6 +30,12 @@ def _media_upload_to(instance, filename):
     stem = stem[:80]         # cap stem — leaves room for prefix + suffix
     return f'uploads/{today}/{stem}{ext}'
 
+from core import languages as transcription_languages
+
+
+def _default_transcription_languages():
+    return list(transcription_languages.DEFAULT_ENABLED)
+
 
 class MediaFile(models.Model):
     """Uploaded audio/video file."""
@@ -170,6 +176,8 @@ class Transcription(models.Model):
         DEEPGRAM = 'deepgram-nova3', _('Deepgram Nova-3 (Cloud)')
 
     class Language(models.TextChoices):
+        # Kept for the two historical constants; the full list of
+        # transcription languages lives in core/languages.py.
         CZECH = 'cs', _('Czech')
         ENGLISH = 'en', _('English')
 
@@ -218,7 +226,7 @@ class Transcription(models.Model):
     )
     language = models.CharField(
         max_length=10,
-        choices=Language.choices,
+        choices=transcription_languages.LANGUAGE_CHOICES,
         default=Language.CZECH
     )
     current_step = models.CharField(max_length=100, blank=True, help_text="Current processing step (e.g. Extracting audio)")
@@ -914,6 +922,12 @@ class SiteSettings(models.Model):
                   'Example: ["turbo", "large-v3"]. Only WhisperX models support real-time streaming.'
     )
     LIVE_CAPABLE_LOCAL_MODELS = {'large-v3', 'turbo', 'whisperx-large-v3'}
+    enabled_transcription_languages = models.JSONField(
+        default=_default_transcription_languages,
+        blank=True,
+        help_text='Languages users can choose for a transcription. Empty list = every known language. '
+                  'Not every model supports every language; see the language table in the documentation.'
+    )
     enabled_live_cloud_models = models.JSONField(
         default=list,
         blank=True,
@@ -1034,6 +1048,10 @@ class SiteSettings(models.Model):
             (k, all_choices[k]) for k in self.enabled_live_cloud_models
             if k in all_choices and k in self.LIVE_CAPABLE_CLOUD_MODELS
         ]
+
+    def get_transcription_language_choices(self):
+        """Return (code, name) pairs of the languages offered to users."""
+        return transcription_languages.enabled_choices(self)
 
     def get_enabled_summary_providers(self):
         """Vrátí povolené providery nebo výchozí."""
@@ -1309,7 +1327,7 @@ class LiveSession(models.Model):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     strategy = models.CharField(max_length=20, choices=Transcription.Strategy.choices)
     model_name = models.CharField(max_length=50)
-    language = models.CharField(max_length=10, choices=Transcription.Language.choices, default='cs')
+    language = models.CharField(max_length=10, choices=transcription_languages.LANGUAGE_CHOICES, default='cs')
     transcription = models.OneToOneField(
         Transcription, null=True, blank=True, on_delete=models.CASCADE,
         related_name='live_session'
