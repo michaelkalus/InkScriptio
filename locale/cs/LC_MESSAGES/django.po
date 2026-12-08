@@ -694,7 +694,7 @@ msgstr "Cloud sumarizace není povolena"
 
 #: core/views.py:1571
 msgid "Anthropic API key is not configured"
-msgstr ""
+msgstr "API klíč Anthropic není nastaven"
 
 #: core/views.py:1579 templates/core/transcription_detail.html:798
 msgid "Ollama server is not running. Start it with: ollama serve"
@@ -702,7 +702,7 @@ msgstr "Server Ollama neběží. Spusťte jej příkazem: ollama serve"
 
 #: core/views.py:1589
 msgid "Background worker is not running. Start Celery to generate summaries."
-msgstr ""
+msgstr "Worker na pozadí neběží. Pro generování souhrnů spusťte Celery."
 
 #: core/views.py:1629
 msgid "Summary generation started"
@@ -851,7 +851,7 @@ msgstr "Soubory"
 
 #: templates/base.html:96 templates/base.html:270
 msgid "Manual"
-msgstr ""
+msgstr "Příručka"
 
 #: templates/base.html:108
 msgid "New"
@@ -1480,7 +1480,7 @@ msgstr "Žádní mluvčí nezjištěni"
 
 #: templates/core/partials/summary_generate_form.html:9
 msgid "Provider"
-msgstr ""
+msgstr "Poskytovatel"
 
 #: templates/core/partials/summary_generate_form.html:15
 #: templates/core/record.html:72 templates/core/transcription_detail.html:209
@@ -2393,27 +2393,27 @@ msgid "Security"
 msgstr "Zabezpečení"
 
 #: templates/core/user_settings.html:223
-msgid "Secure Mode (přepis + sumarizace)"
+msgid "Secure Mode (transcription + summarization)"
 msgstr "Bezpečný režim (přepis + sumarizace)"
 
 #: templates/core/user_settings.html:225
-msgid "Zakáže všechny cloud možnosti."
+msgid "Disables all cloud options."
 msgstr "Zakáže všechny cloud možnosti."
 
 #: templates/core/user_settings.html:239
-msgid "Secure Mode přepis"
+msgid "Secure Mode transcription"
 msgstr "Bezpečný režim přepis"
 
 #: templates/core/user_settings.html:245
-msgid "Cloud přepis bude zakázán."
+msgid "Cloud transcription will be disabled."
 msgstr "Cloud přepis bude zakázán."
 
 #: templates/core/user_settings.html:261
-msgid "Secure Mode sumarizace"
+msgid "Secure Mode summarization"
 msgstr "Bezpečný režim sumarizace"
 
 #: templates/core/user_settings.html:267
-msgid "Cloud sumarizace bude zakázána."
+msgid "Cloud summarization will be disabled."
 msgstr "Cloud sumarizace bude zakázána."
 
 #: templates/core/user_settings.html:277
@@ -2442,7 +2442,7 @@ msgid "Transcription retention"
 msgstr "Uchovávání přepisů"
 
 #: templates/core/user_settings.html:295
-msgid "Secure mode přepis"
+msgid "Secure mode transcription"
 msgstr "Bezpečný režim přepis"
 
 #: templates/core/user_settings.html:296 templates/core/user_settings.html:298
@@ -2454,7 +2454,7 @@ msgid "Disabled"
 msgstr "Vypnuto"
 
 #: templates/core/user_settings.html:297
-msgid "Secure mode sumarizace"
+msgid "Secure mode summarization"
 msgstr "Bezpečný režim sumarizace"
 
 #: templates/core/user_settings.html:309
@@ -3291,3 +3291,87 @@ msgstr[0] "%(n)s změna po vydání %(tag)s"
 msgstr[1] "%(n)s změny po vydání %(tag)s"
 msgstr[2] "%(n)s změny po vydání %(tag)s"
 msgstr[3] "%(n)s změn po vydání %(tag)s"
+
+#: templates/core/transcription_detail.html:245
+#, python-format
+msgid "%(speed)sx speed"
+msgstr "%(speed)sx rychleji"
+
+#: core/steps.py
+msgid "Initializing..."
+msgstr "Inicializace..."
+
+#: core/steps.py
+msgid "Extracting audio from video..."
+msgstr "Extrahuji zvuk z videa..."
+
+#: core/steps.py
+msgid "Transcribing locally..."
+msgstr "Přepisuji lokálně..."
+
+#: core/steps.py
+#, python-format
+msgid "Loading Whisper model (%(model)s)..."
+msgstr "Načítám model Whisper (%(model)s)..."
+
+#: core/steps.py
+msgid "Processing transcription results..."
+msgstr "Zpracovávám výsledky přepisu..."
+
+#: core/steps.py
+#, python-format
+msgid "Processing with %(engine)s..."
+msgstr "Zpracovávám pomocí %(engine)s..."
+
+#: core/steps.py
+msgid "Running speaker diarization..."
+msgstr "Rozpoznávám mluvčí..."
+
+#: core/steps.py
+msgid "Analyzing speakers (this may take a few minutes)..."
+msgstr "Analyzuji mluvčí (může to trvat několik minut)..."
+
+#: core/steps.py
+msgid "Splitting audio into chunks..."
+msgstr "Dělím zvuk na části..."
+
+#: core/steps.py
+msgid "Merging chunk results..."
+msgstr "Spojuji výsledky částí..."
+
+#: core/steps.py
+#, python-format
+msgid "Transcribing chunk %(index)s/%(total)s (Qwen3)..."
+msgstr "Přepisuji část %(index)s/%(total)s (Qwen3)..."
+
+#: core/steps.py
+#, python-format
+msgid "Transcribing chunk %(index)s/%(total)s..."
+msgstr "Přepisuji část %(index)s/%(total)s..."
+
+#: core/steps.py
+#, python-format
+msgid "Chunk %(index)s failed, retry %(attempt)s/%(total)s in %(delay)ss..."
+msgstr "Část %(index)s selhala, pokus %(attempt)s/%(total)s za %(delay)s s..."
+
+#: core/steps.py
+#, python-format
+msgid "Retrying chunk %(index)s..."
+msgstr "Opakuji část %(index)s..."
+
+#: core/steps.py
+msgid "Uploading audio to Google Cloud Storage..."
+msgstr "Nahrávám zvuk do Google Cloud Storage..."
+
+#: core/steps.py
+msgid "Sending to Google Cloud Chirp 3 for transcription..."
+msgstr "Odesílám k přepisu do Google Cloud Chirp 3..."
+
+#: core/steps.py
+#, python-format
+msgid "Google Cloud: Transcribing with Chirp 3... (%(minutes)s min)"
+msgstr "Google Cloud: přepisuji pomocí Chirp 3... (%(minutes)s min)"
+
+#: core/steps.py
+msgid "Google Cloud: Transcribing with Chirp 3..."
+msgstr "Google Cloud: přepisuji pomocí Chirp 3..."

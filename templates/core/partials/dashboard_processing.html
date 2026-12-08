@@ -27,7 +27,7 @@
                             {{ t.media_file.original_filename }}
                         </a>
                         <p class="text-xs text-stone-500 mt-1">
-                            {% if t.status == 'downloading' %}{% trans "Downloading file..." %}{% elif t.current_step %}{{ t.current_step }}{% else %}{% trans "Waiting in queue..." %}{% endif %}
+                            {% if t.status == 'downloading' %}{% trans "Downloading file..." %}{% elif t.current_step %}{{ t.current_step_display }}{% else %}{% trans "Waiting in queue..." %}{% endif %}
                         </p>
                     </div>
                     <div class="ml-4 flex-shrink-0 flex items-center space-x-3">

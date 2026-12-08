@@ -120,7 +120,7 @@ kdo se na port dostane, na všeobecně známý community string `public`.
 | `web` | Webová aplikace, endpoint WebSocket, lokální živý přepis | | ano |
 | `postgres` | Databáze | | |
 | `redis` | Zprostředkovatel zpráv a data o průběhu | | |
-| `celery-local` | Lokální přepis, diarizace, extrakce zvuku z videa | `local_queue`, jedna úloha najednou | ano |
+| `celery-local` | Lokální přepis, diarizace, extrakce zvuku z videa | `local_queue`, jedna úloha najednou; proces workeru se po 10 úlohách nahradí novým, aby se nehromadila paměť GPU, kterou knihovna modelu neuvolní | ano |
 | `celery-summary` | Shrnutí | `summary_queue`, jedna úloha najednou | |
 | `celery-cloud` | Cloudový přepis, e-mail | `celery`, až čtyři úlohy | |
 | `celery-beat` | Spouští plánované úlohy uvedené níže | | |

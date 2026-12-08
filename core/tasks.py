@@ -1101,6 +1101,35 @@ def _load_nemo_model(label: str, models_dir: str, model_subdir: str, nemo_filena
     return nemo_asr.models.ASRModel.from_pretrained(hf_model_id)
 
 
+def _clear_nemo_instance_caches(model) -> int:
+    """
+    Empty functools.lru_cache caches defined on the classes of a model's modules.
+
+    NeMo decorates RelPositionMultiHeadAttentionLongformer._get_invalid_locations_mask
+    (an instance method) with lru_cache, so the cache keeps `self` alive: after
+    Parakeet has run with local attention, its 24 attention layers (about 0.5 GB
+    of GPU memory) stay allocated in the worker although the model was deleted.
+    The cache holds 128 entries, so a few runs add up to more than 2.5 GB and
+    the next large model runs out of memory.
+
+    Returns the number of caches cleared.
+    """
+    import functools
+
+    cleared = 0
+    seen = set()
+    for module in model.modules():
+        for cls in type(module).__mro__:
+            if cls in seen:
+                continue
+            seen.add(cls)
+            for attr in vars(cls).values():
+                if isinstance(attr, functools._lru_cache_wrapper):
+                    attr.cache_clear()
+                    cleared += 1
+    return cleared
+
+
 def _words_to_segments(word_timestamps: list, full_text_raw: str, audio_duration) -> list:
     """Group word-level timestamps into sentence segments (punctuation .!? or pause > 0.5 s)."""
     import re
@@ -1199,76 +1228,83 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
             chunks = [(wav_path, 0.0, audio_duration or 0.0)]
 
         asr_model = _load_nemo_model(label, models_dir, model_subdir, nemo_filename, hf_model_id)
-        if device == "cuda":
-            asr_model = asr_model.cuda()
+        try:
+            if device == "cuda":
+                asr_model = asr_model.cuda()
 
-        # Full attention is quadratic in audio length: 5 min already peaks at ~6 GB
-        # on top of the 5 GB model, 10 min no longer fits a 12 GB GPU. Switch to
-        # local (linear) attention above that; NVIDIA reports negligible WER impact.
-        FULL_ATTENTION_MAX_SECONDS = 5 * 60
-        longest_chunk = max((end - start) for _, start, end in chunks)
-        local_attention = False
+            # Full attention is quadratic in audio length: 5 min already peaks at ~6 GB
+            # on top of the 5 GB model, 10 min no longer fits a 12 GB GPU. Switch to
+            # local (linear) attention above that; NVIDIA reports negligible WER impact.
+            FULL_ATTENTION_MAX_SECONDS = 5 * 60
+            longest_chunk = max((end - start) for _, start, end in chunks)
+            local_attention = False
 
-        def _use_local_attention(reason):
-            nonlocal local_attention
-            logger.info(f"{label}: switching to local attention mode ({reason})")
-            asr_model.change_attention_model(
-                self_attention_model="rel_pos_local_attn",
-                att_context_size=[256, 256],
-            )
-            local_attention = True
+            def _use_local_attention(reason):
+                nonlocal local_attention
+                logger.info(f"{label}: switching to local attention mode ({reason})")
+                asr_model.change_attention_model(
+                    self_attention_model="rel_pos_local_attn",
+                    att_context_size=[256, 256],
+                )
+                local_attention = True
 
-        if attention_switching and longest_chunk > FULL_ATTENTION_MAX_SECONDS:
-            _use_local_attention(f"chunk {longest_chunk:.0f}s > {FULL_ATTENTION_MAX_SECONDS}s")
+            if attention_switching and longest_chunk > FULL_ATTENTION_MAX_SECONDS:
+                _use_local_attention(f"chunk {longest_chunk:.0f}s > {FULL_ATTENTION_MAX_SECONDS}s")
 
-        word_timestamps = []
-        text_parts = []
-        half_overlap = overlap_seconds / 2.0
-        for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
-            logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
+            word_timestamps = []
+            text_parts = []
+            half_overlap = overlap_seconds / 2.0
+            for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
+                logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
+                try:
+                    output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                except torch.OutOfMemoryError:
+                    if not attention_switching or local_attention:
+                        raise
+                    # Last resort for a GPU shared with other models (e.g. Ollama)
+                    logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
+                    gc.collect()
+                    torch.cuda.empty_cache()
+                    _use_local_attention("CUDA OOM fallback")
+                    output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                if not output:
+                    continue
+                result = output[0]
+                chunk_text = getattr(result, 'text', '').strip()
+                chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
+                if not chunk_words:
+                    if chunk_text:
+                        text_parts.append(chunk_text)
+                    continue
+                # Overlap de-duplication: consecutive chunks share `overlap_seconds` of
+                # audio; each chunk keeps the words whose midpoint lies on its side of
+                # the middle of that shared region.
+                lower = chunk_start + half_overlap if i > 0 else None
+                upper = chunk_end - half_overlap if i < len(chunks) - 1 else None
+                kept = []
+                for w in chunk_words:
+                    start = w.get('start', 0.0) + chunk_start
+                    end = w.get('end', 0.0) + chunk_start
+                    mid = (start + end) / 2.0
+                    if lower is not None and mid < lower:
+                        continue
+                    if upper is not None and mid >= upper:
+                        continue
+                    kept.append({**w, 'start': start, 'end': end})
+                word_timestamps.extend(kept)
+                text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
+
+        finally:
+            # Unload model VRAM, also when a chunk failed. The class-level caches
+            # must be emptied first or they keep the attention layers on the GPU.
             try:
-                output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
-            except torch.OutOfMemoryError:
-                if not attention_switching or local_attention:
-                    raise
-                # Last resort for a GPU shared with other models (e.g. Ollama)
-                logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
-                gc.collect()
+                _clear_nemo_instance_caches(asr_model)
+            except Exception as e:
+                logger.warning(f"{label}: could not clear model caches: {e}")
+            del asr_model
+            gc.collect()
+            if device == "cuda":
                 torch.cuda.empty_cache()
-                _use_local_attention("CUDA OOM fallback")
-                output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
-            if not output:
-                continue
-            result = output[0]
-            chunk_text = getattr(result, 'text', '').strip()
-            chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
-            if not chunk_words:
-                if chunk_text:
-                    text_parts.append(chunk_text)
-                continue
-            # Overlap de-duplication: consecutive chunks share `overlap_seconds` of
-            # audio; each chunk keeps the words whose midpoint lies on its side of
-            # the middle of that shared region.
-            lower = chunk_start + half_overlap if i > 0 else None
-            upper = chunk_end - half_overlap if i < len(chunks) - 1 else None
-            kept = []
-            for w in chunk_words:
-                start = w.get('start', 0.0) + chunk_start
-                end = w.get('end', 0.0) + chunk_start
-                mid = (start + end) / 2.0
-                if lower is not None and mid < lower:
-                    continue
-                if upper is not None and mid >= upper:
-                    continue
-                kept.append({**w, 'start': start, 'end': end})
-            word_timestamps.extend(kept)
-            text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
-
-        # Unload model VRAM
-        del asr_model
-        gc.collect()
-        if device == "cuda":
-            torch.cuda.empty_cache()
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 

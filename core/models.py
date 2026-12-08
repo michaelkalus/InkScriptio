@@ -398,6 +398,12 @@ class Transcription(models.Model):
         self.current_step = step_message
         self.save(update_fields=['current_step'])
 
+    @property
+    def current_step_display(self):
+        """Current step in the active language (stored text is English)."""
+        from core.steps import translate_step
+        return translate_step(self.current_step)
+
     def complete(self, text: str, segments: list, processing_notes: list = None):
         self.status = self.Status.COMPLETED
         self.text = text
