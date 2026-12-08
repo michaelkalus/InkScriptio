@@ -138,6 +138,10 @@ class Tag(models.Model):
     def __str__(self):
         return self.name
 
+    def is_orphan(self):
+        """True when no transcription and no automation uses this tag."""
+        return not self.transcriptions.exists() and not self.automations.exists()
+
 
 class TranscriptionQuerySet(models.QuerySet):
     def visible(self):
@@ -667,6 +671,13 @@ class AIToolResult(models.Model):
         blank=True,
         help_text='Time taken to generate result'
     )
+    automation_run = models.ForeignKey(
+        'AutomationRun',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ai_results',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -911,6 +922,25 @@ class SiteSettings(models.Model):
         blank=True,
         help_text='Expiration time of the current active demo link'
     )
+
+    # Automations
+    automations_enabled = models.BooleanField(
+        default=False,
+        help_text='Allow users to create and run automations'
+    )
+    automation_external_channels = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Channels automations may send content to. Empty = automations cannot send content anywhere.'
+    )
+    automation_summaries_per_hour = models.PositiveIntegerField(
+        default=20,
+        help_text='Maximum number of summaries automations may generate per user per hour'
+    )
+    AUTOMATION_CHANNEL_CHOICES = [('email', 'Email')]
+
+    def is_automation_channel_enabled(self, channel):
+        return channel in (self.automation_external_channels or [])
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(
@@ -1354,6 +1384,129 @@ class LiveSession(models.Model):
         return f"LiveSession {self.id} ({self.status})"
 
 
+class Automation(models.Model):
+    """User-defined automation: trigger + conditions + ordered steps."""
+
+    class Trigger(models.TextChoices):
+        TRANSCRIPTION_COMPLETED = 'transcription_completed', _('Transcription completed')
+        AUTOMATION_COMPLETED = 'automation_completed', _('Another automation completed')
+
+    class TagMode(models.TextChoices):
+        ANY = 'any', _('Any of the tags')
+        ALL = 'all', _('All of the tags')
+
+    MAX_PER_USER = 10
+    MAX_STEPS = 5
+    MAX_DEPTH = 3
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='automations')
+    name = models.CharField(max_length=100)
+    enabled = models.BooleanField(default=False)
+    trigger_type = models.CharField(max_length=30, choices=Trigger.choices)
+    trigger_automation = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='chained_automations',
+    )
+    condition_tags = models.ManyToManyField(Tag, blank=True, related_name='automations')
+    condition_tag_mode = models.CharField(
+        max_length=3, choices=TagMode.choices, default=TagMode.ANY)
+    condition_tag_required = models.BooleanField(
+        default=False,
+        help_text='True once the user saved a tag condition; an emptied condition then never matches',
+    )
+    condition_sources = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Automation')
+        verbose_name_plural = _('Automations')
+
+    def __str__(self):
+        return self.name
+
+    def matches(self, transcription, source):
+        """Check conditions. The caller supplies the media source (see engine)."""
+        if self.condition_sources and source not in self.condition_sources:
+            return False
+        if not self.condition_tag_required:
+            return True
+        wanted = set(self.condition_tags.values_list('pk', flat=True))
+        if not wanted:
+            return False
+        have = set(transcription.tags.values_list('pk', flat=True))
+        if self.condition_tag_mode == self.TagMode.ALL:
+            return wanted <= have
+        return bool(wanted & have)
+
+    def get_invalid_reason(self):
+        """Return a translated reason why this automation cannot run, '' when valid."""
+        steps = list(self.steps.all())
+        if not steps:
+            return _('The automation has no steps.')
+        if (self.trigger_type == self.Trigger.AUTOMATION_COMPLETED
+                and self.trigger_automation_id is None):
+            return _('The triggering automation no longer exists.')
+        for step in steps:
+            if step.action_type == 'create_summary' and step.summary_template_id is None:
+                return _('A summary step has no template.')
+            # Task 3 adds the check "action_type not in actions.REGISTRY".
+        return ''
+
+
+class AutomationStep(models.Model):
+    automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='steps')
+    order = models.PositiveSmallIntegerField()
+    action_type = models.CharField(max_length=50)
+    config = models.JSONField(default=dict, blank=True)
+    summary_template = models.ForeignKey(
+        'SummaryTemplate', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+',
+    )
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('automation', 'order')
+
+    def __str__(self):
+        return f'{self.automation_id}#{self.order} {self.action_type}'
+
+
+class AutomationRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = 'running', _('Running')
+        COMPLETED = 'completed', _('Completed')
+        FAILED = 'failed', _('Failed')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='runs')
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='automation_runs')
+    parent_run = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL, related_name='child_runs')
+    depth = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RUNNING)
+    current_step = models.PositiveSmallIntegerField(default=0)
+    source = models.CharField(max_length=20, blank=True)
+    steps_snapshot = models.JSONField(default=list, blank=True)
+    step_results = models.JSONField(default=list, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['automation', 'transcription'],
+                name='unique_automation_run_per_transcription'),
+        ]
+
+    def __str__(self):
+        return f'{self.automation_id} / {self.transcription_id} ({self.status})'
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -1412,3 +1565,8 @@ auditlog.register(
 
 # Tag: track all changes
 auditlog.register(Tag)
+
+# Automations: track configuration and run metadata
+auditlog.register(Automation)
+auditlog.register(AutomationStep)
+auditlog.register(AutomationRun, exclude_fields=['steps_snapshot', 'step_results'])

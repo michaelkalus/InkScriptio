@@ -3375,3 +3375,63 @@ msgstr "Google Cloud: přepisuji pomocí Chirp 3... (%(minutes)s min)"
 #: core/steps.py
 msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr "Google Cloud: přepisuji pomocí Chirp 3..."
+
+#: core/models.py
+msgid "Automation Created"
+msgstr "Automace vytvořena"
+
+#: core/models.py
+msgid "Automation Updated"
+msgstr "Automace upravena"
+
+#: core/models.py
+msgid "Automation Deleted"
+msgstr "Automace smazána"
+
+#: core/models.py
+msgid "Automation Run"
+msgstr "Spuštění automace"
+
+#: core/models.py
+msgid "Automation External Send"
+msgstr "Odeslání automace mimo systém"
+
+#: core/models.py
+msgid "Transcription completed"
+msgstr "Přepis dokončen"
+
+#: core/models.py
+msgid "Another automation completed"
+msgstr "Jiná automace dokončena"
+
+#: core/models.py
+msgid "Any of the tags"
+msgstr "Kterýkoli ze štítků"
+
+#: core/models.py
+msgid "All of the tags"
+msgstr "Všechny štítky"
+
+#: core/models.py
+msgid "Automation"
+msgstr "Automace"
+
+#: core/models.py
+msgid "Automations"
+msgstr "Automace"
+
+#: core/models.py
+msgid "Running"
+msgstr "Běží"
+
+#: core/models.py
+msgid "The automation has no steps."
+msgstr "Automace nemá žádné kroky."
+
+#: core/models.py
+msgid "The triggering automation no longer exists."
+msgstr "Spouštěcí automace už neexistuje."
+
+#: core/models.py
+msgid "A summary step has no template."
+msgstr "Krok sumarizace nemá šablonu."

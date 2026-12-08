@@ -2126,8 +2126,8 @@ def transcription_remove_tag(request, pk):
     AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
                    details={'tag': tag.name, 'transcription_id': str(pk)})
 
-    # Delete orphan tags (no transcriptions left)
-    if not tag.transcriptions.exists():
+    # Delete orphan tags (no transcriptions and no automation conditions left)
+    if tag.is_orphan():
         tag.delete()
 
     return render(request, 'core/partials/tag_list.html', {
