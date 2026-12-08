@@ -201,24 +201,74 @@ class OrphanSummaryCleanupTest(TestCase):
         self.transcription = Transcription.objects.create(
             owner=self.user, status=Transcription.Status.COMPLETED, text='x')
 
-    def _stuck_summary(self, minutes_ago):
+    def _stuck_summary(self, minutes_ago, status='queued', started_minutes_ago=None):
         from datetime import timedelta
         from django.utils import timezone
+        result = {'status': status}
+        if started_minutes_ago is not None:
+            result['processing_started_at'] = (
+                timezone.now() - timedelta(minutes=started_minutes_ago)).isoformat()
         r = AIToolResult.objects.create(
             transcription=self.transcription, tool_type='summary',
-            llm_provider='ollama', result={'status': 'queued'})
+            llm_provider='ollama', result=result)
         # created_at is auto_now_add; backdate it via a raw update.
         AIToolResult.objects.filter(pk=r.pk).update(
             created_at=timezone.now() - timedelta(minutes=minutes_ago))
         return r
 
-    def test_periodic_cleanup_marks_old_stuck_summary_failed(self):
+    def _cleanup(self, on_startup=False):
         from core.tasks import cleanup_orphaned_summaries
-        r = self._stuck_summary(minutes_ago=45)
+        cleanup_orphaned_summaries(on_startup=on_startup)
+
+    def _status(self, r):
+        r.refresh_from_db()
+        return r.result['status']
+
+    def test_periodic_cleanup_marks_old_stuck_summary_failed(self):
+        r = self._stuck_summary(minutes_ago=7 * 60)
         # Must not raise NameError on the periodic branch.
-        cleanup_orphaned_summaries(on_startup=False)
+        self._cleanup()
         r.refresh_from_db()
         self.assertEqual(r.result['status'], 'failed')
+        self.assertEqual(r.result['error'], 'Task was interrupted (worker restart or crash)')
+
+    def test_periodic_cleanup_leaves_summary_waiting_in_queue(self):
+        r = self._stuck_summary(minutes_ago=40)
+        self._cleanup()
+        self.assertEqual(self._status(r), 'queued')
+
+    def test_periodic_cleanup_fails_long_processing_summary(self):
+        r = self._stuck_summary(minutes_ago=40, status='processing', started_minutes_ago=40)
+        self._cleanup()
+        self.assertEqual(self._status(r), 'failed')
+
+    def test_periodic_cleanup_uses_processing_start_not_creation(self):
+        r = self._stuck_summary(minutes_ago=40, status='processing', started_minutes_ago=5)
+        self._cleanup()
+        self.assertEqual(self._status(r), 'processing')
+
+    def test_periodic_cleanup_processing_without_start_falls_back_to_creation(self):
+        old = self._stuck_summary(minutes_ago=40, status='processing')
+        recent = self._stuck_summary(minutes_ago=5, status='processing')
+        self._cleanup()
+        self.assertEqual(self._status(old), 'failed')
+        self.assertEqual(self._status(recent), 'processing')
+
+    def test_startup_cleanup_fails_processing_but_keeps_young_queued(self):
+        processing = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
+        queued = self._stuck_summary(minutes_ago=40)
+        old_queued = self._stuck_summary(minutes_ago=7 * 60)
+        self._cleanup(on_startup=True)
+        self.assertEqual(self._status(processing), 'failed')
+        self.assertEqual(self._status(queued), 'queued')
+        self.assertEqual(self._status(old_queued), 'failed')
+
+    def test_cleanup_writes_summary_log(self):
+        from core.models import SummaryLog
+        before = SummaryLog.objects.count()
+        self._stuck_summary(minutes_ago=7 * 60)
+        self._cleanup()
+        self.assertEqual(SummaryLog.objects.count(), before)
 
     def test_periodic_cleanup_leaves_recent_summary(self):
         from core.tasks import cleanup_orphaned_summaries

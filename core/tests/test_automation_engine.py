@@ -532,6 +532,16 @@ class ReconcileTest(EngineBase):
         self.assertEqual(self.entry(run, 1)['status'], 'done')
         self.assertEqual(self.enqueued_ids(), [str(run.id)])
 
+    def test_summary_failed_by_orphan_cleanup_ends_waiting_run(self):
+        from core.tasks import cleanup_orphaned_summaries
+        run, rid = self.waiting_run()
+        AIToolResult.objects.filter(pk=rid).update(created_at=timezone.now() - timedelta(hours=7))
+        cleanup_orphaned_summaries()
+        self.assertEqual(engine.reconcile_runs(), 1)
+        run = self.refresh(run)
+        self.assertEqual(run.status, AutomationRun.Status.FAILED)
+        self.assertEqual(self.entry(run, 1)['error'], 'Summary generation failed')
+
     def test_reconcile_leaves_pending_summary_alone(self):
         run, _rid = self.waiting_run()
         self.age(run, minutes=30)

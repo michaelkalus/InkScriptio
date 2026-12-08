@@ -294,6 +294,39 @@ class SummaryCallbackTest(SummaryBase):
         callback.assert_not_called()
 
 
+class ProcessingStartedAtTest(SummaryBase):
+    @patch('core.ollama_utils.generate_summary_with_ollama')
+    def test_claim_stores_processing_start_and_keeps_it(self, ollama):
+        from django.utils.dateparse import parse_datetime
+        seen = {}
+
+        def fake(**kwargs):
+            seen.update(AIToolResult.objects.get(pk=result.pk).result)
+            return {'text': 'S', 'model': 'm', 'tokens': 1, 'generation_time': 0.1}
+
+        ollama.side_effect = fake
+        result = self.queued_result()
+        tasks.generate_summary_task(
+            str(self.t.id), str(self.template.id), 'ollama', result_id=str(result.id))
+        self.assertEqual(seen['status'], 'processing')
+        self.assertIn('model', seen)
+        self.assertIsNotNone(parse_datetime(seen['processing_started_at']))
+
+    def test_claim_writes_processing_start(self):
+        from django.utils.dateparse import parse_datetime
+        result = self.queued_result()
+        seen = {}
+
+        def policy(*args, **kwargs):
+            seen.update(AIToolResult.objects.get(pk=result.pk).result)
+            raise SummaryNotAllowed('nope', 'denied', 403)
+
+        with patch('core.summary_service.check_summary_policy', side_effect=policy):
+            self.call(str(result.id))
+        self.assertEqual(seen['status'], 'processing')
+        self.assertIsNotNone(parse_datetime(seen['processing_started_at']))
+
+
 class UnclaimedFailureTest(SummaryBase):
     def status_of(self, result):
         return AIToolResult.objects.get(pk=result.pk).result

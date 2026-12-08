@@ -2111,15 +2111,25 @@ def cleanup_orphaned_transcriptions(on_startup=False):
     cleanup_orphaned_summaries(on_startup=on_startup)
 
 
+# A summary still 'queued' this long is no longer waiting in the broker.
+SUMMARY_QUEUED_TIMEOUT_HOURS = 6
+# A summary 'processing' this long is assumed dead (periodic check).
+SUMMARY_PROCESSING_TIMEOUT_MINUTES = 30
+
+
 def cleanup_orphaned_summaries(on_startup=False):
     """
     Find AIToolResults stuck in 'queued' or 'processing' state and mark them
-    as failed. Summaries don't store celery_task_id, so we use a time threshold.
+    as failed. Summaries don't store celery_task_id, so we use time thresholds.
 
-    On startup (after worker restart): no time threshold — ALL queued/processing
-    summaries are orphaned because no Celery task survives a restart.
-    Periodic (every 10 min): 30 min threshold — conservative, avoids killing
-    legitimately slow summaries.
+    'processing' is measured from result['processing_started_at'] (written when
+    the task claims the row; created_at for rows claimed before that key existed):
+      - periodic (every 10 min): failed after 30 minutes of processing;
+      - on startup (after a worker restart): failed regardless of age, the
+        restarted worker lost the task.
+    'queued' rows may legitimately wait in the broker behind other summaries
+    (summary_queue runs one at a time), so both paths fail them only after
+    6 hours.
 
     Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
 
@@ -2129,22 +2139,26 @@ def cleanup_orphaned_summaries(on_startup=False):
     from datetime import timedelta
 
     from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
 
     from core.models import AIToolResult
 
-    if on_startup:
-        # After worker restart, ALL queued/processing summaries are orphaned —
-        # no Celery task survives a restart. No time threshold needed.
-        candidates = AIToolResult.objects.all()
-    else:
-        # Periodic check: only flag summaries stuck for 30+ minutes
-        cutoff = timezone.now() - timedelta(minutes=30)
-        candidates = AIToolResult.objects.filter(created_at__lt=cutoff)
+    now = timezone.now()
+    queued_cutoff = now - timedelta(hours=SUMMARY_QUEUED_TIMEOUT_HOURS)
+    processing_cutoff = now - timedelta(minutes=SUMMARY_PROCESSING_TIMEOUT_MINUTES)
 
     count = 0
+    candidates = AIToolResult.objects.filter(result__status__in=['queued', 'processing'])
     for r in candidates:
         status = r.result.get('status')
-        if status in ('queued', 'processing'):
+        if status == 'queued':
+            stale = r.created_at < queued_cutoff
+        elif status == 'processing':
+            started = parse_datetime(r.result.get('processing_started_at') or '') or r.created_at
+            stale = on_startup or started < processing_cutoff
+        else:
+            stale = False
+        if stale:
             r.result['status'] = 'failed'
             r.result['error'] = 'Task was interrupted (worker restart or crash)'
             r.save(update_fields=['result'])
@@ -2486,9 +2500,13 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         if result_id:
             # Claim the result once: only a still-queued result is processed, so a
             # duplicate task delivery cannot send the text to a provider twice.
+            # processing_started_at lets the orphan cleanup tell a long-running summary
+            # from one that is still waiting in the broker.
+            processing_started_at = timezone.now().isoformat()
             claimed = AIToolResult.objects.filter(
                 id=result_id, result__status='queued'
-            ).update(result={"status": "processing"})
+            ).update(result={"status": "processing",
+                             "processing_started_at": processing_started_at})
             if not claimed:
                 if not AIToolResult.objects.filter(id=result_id).exists():
                     logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
@@ -2501,12 +2519,13 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result = AIToolResult.objects.get(id=result_id)
             logger.info(f"Loaded AIToolResult {result.id}, status: queued -> processing")
         else:
+            processing_started_at = timezone.now().isoformat()
             result = AIToolResult.objects.create(
                 transcription=transcription,
                 tool_type=AIToolResult.ToolType.SUMMARY,
                 template=template,
                 llm_provider=provider,
-                result={"status": "processing"}
+                result={"status": "processing", "processing_started_at": processing_started_at}
             )
             logger.info(f"Created AIToolResult {result.id} for summary generation")
 
@@ -2546,6 +2565,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.model_name = site_settings.anthropic_model
             result.result = {
                 "status": "processing",
+                "processing_started_at": processing_started_at,
                 "model": site_settings.anthropic_model,
             }
         else:
@@ -2556,6 +2576,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.model_name = ollama_model_name
             result.result = {
                 "status": "processing",
+                "processing_started_at": processing_started_at,
                 "model": ollama_model_name,
                 "is_large_model": is_large,
             }
