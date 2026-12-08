@@ -162,7 +162,7 @@ docker compose exec web python manage.py <command>
 
 | Příkaz | Co dělá |
 |---|---|
-| `cleanup_expired` | Spustí úklid podle retence a úklid poznámek hned, bez čekání na noc. Volbu `--dry-run` příkaz přijme, ale **není implementovaná**: mazání proběhne i tak |
+| `cleanup_expired` | Spustí úklid podle retence a úklid poznámek hned, bez čekání na noc. S volbou `--dry-run` nic nesmaže a jen vypíše, po uživatelích a celkem, co by úklid smazal |
 | `reset_test_data --dry-run` | Vypíše, kolik souborů, přepisů, shrnutí, štítků, záznamů o využití a auditních záznamů by se smazalo |
 | `reset_test_data --confirm` | Po zadání `yes` smaže vše výše uvedené **všem** uživatelům, včetně souborů na disku. Uživatelské účty, Site Settings a šablony shrnutí zůstanou |
 | `createsuperuser` | Vytvoří další administrátorský účet |
