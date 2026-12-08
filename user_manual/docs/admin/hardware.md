@@ -115,25 +115,37 @@ prosím model, typ výpočtu, hardware, délku nahrávky a nastavení.
 <a id="mac-m2-pro"></a>
 ### MacBook Pro M2 Pro, 16 GB
 
-Nativní worker (MLX a MPS), časy celé úlohy v aplikaci včetně načtení modelu
-a diarizace; česká porada, úsek 10 minut (600 s):
+Nativní worker (MLX a MPS), stejné dvě 60minutové nahrávky jako u RTX 3060
+výše. Časy celé úlohy v aplikaci včetně načtení modelu a diarizace:
 
-| Model | Celkem | Rychlost (celkem) |
-|---|---|---|
-| NVIDIA Parakeet TDT 0.6B v3, s diarizací | 44 s | 14x rychleji než reálný čas |
-| Whisper `turbo`, bez diarizace | 29 s | 21x rychleji než reálný čas |
-| WhisperX `large-v3` (MLX `large-v3` + diarizace) | 2 min 27 s | 4x rychleji než reálný čas |
+| Model | Syntetická nahrávka (3 638 s) | Audiokniha (3 600 s) | Rychlost (celkem) | Proti RTX 3060 |
+|---|---|---|---|---|
+| NVIDIA Parakeet TDT 0.6B v3 | 4 min 4 s | 3 min 58 s | 15x rychleji než reálný čas | 1,5x až 1,6x pomaleji |
+| WhisperX `large-v3` (MLX `large-v3` + diarizace) | 12 min 13 s | 11 min 31 s | 5x rychleji než reálný čas | 1,3x až 2,1x pomaleji |
+| NVIDIA Canary 1B v2 | nenabízí se | nenabízí se | | |
 
-Na 3minutovém úseku trvalo samotné rozpoznání řeči 4,7 s s Parakeetem
-(MLX), 18 s s Whisperem `turbo` (MLX) a 39 s s `large-v3` (MLX); faster-whisper
-`turbo` na CPU (`int8`), tedy cesta bez nativního workeru, potřeboval 62 s.
-Diarizace pyannote trvala 15 s na MPS a 129 s na CPU. Špička paměti procesu
-workeru byla 12,5 GB (MLX `large-v3` a pyannote ve sdílené paměti), takže na
-Macu s 16 GB nespouštějte současně velký model v Ollamě. Proti RTX 3060
-výše je celá úloha na M2 Pro zhruba 1,5x až 2,5x pomalejší (Parakeet 14x
-oproti 20x až 24x rychleji než reálný čas, WhisperX 4x oproti 6,7x až 10x),
-porovnáváno na různých nahrávkách. Jednotlivé běhy. MLX Whisper dekóduje bez
-beam search, přesnost se proto může od Linuxu mírně lišit.
+Přesnost na stejné audioknize a stejným postupem jako výše:
+
+| Model | WER | CER | Slova chybějící v přepisu | Přepsaných znaků |
+|---|---|---|---|---|
+| WhisperX `large-v3` (MLX, detekce řeči Silero) | 13,3 % | 3,0 % | 62 | 45 487 |
+| NVIDIA Parakeet TDT 0.6B v3 (MLX) | 20,3 % | 5,3 % | 120 | 44 455 |
+
+MLX Whisper přepisuje stejně jako WhisperX na Linuxu jen úseky, které detektor
+Silero označí za řeč, v oknech nejvýš 30 s, každé okno samostatně. Dřívější
+verze dekódovala celý soubor jedním průchodem: na audioknize vynechala
+502 slov (WER 20,7 %) a trvala 30 min 31 s. Parakeet na Macu dělí nahrávku
+na 2minutové úseky (parakeet-mlx), na Linuxu na 10minutové; to je
+pravděpodobná příčina horší WER než na RTX 3060 (17,4 %).
+
+Na 3minutovém úseku skutečné porady trvalo samotné rozpoznání řeči 4,7 s
+s Parakeetem (MLX), 18 s s Whisperem `turbo` (MLX) a 39 s s `large-v3` (MLX);
+faster-whisper `turbo` na CPU (`int8`), tedy cesta bez nativního workeru,
+potřeboval 62 s. Diarizace pyannote trvala 15 s na MPS a 129 s na CPU.
+Špička paměti procesu workeru byla 9,3 GB s WhisperX a až 12,8 GB, když
+v jednom procesu běžel Parakeet a po něm WhisperX (MLX a pyannote ve sdílené
+paměti), takže na Macu s 16 GB nespouštějte současně velký model v Ollamě.
+Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 
 ## Poznámky k modelům
 

@@ -116,26 +116,40 @@ model, compute type, hardware, recording length and settings.
 <a id="mac-m2-pro"></a>
 ### MacBook Pro M2 Pro, 16 GB
 
-Native worker (MLX and MPS), wall-clock time of the whole job in the
-application, model loading and diarization included; Czech meeting, 10-minute
-excerpt (600 s):
+Native worker (MLX and MPS), the same two 60-minute recordings as for the
+RTX 3060 above. Wall-clock time of the whole job in the application, model
+loading and diarization included:
 
-| Model | Total | Speed (total) |
-|---|---|---|
-| NVIDIA Parakeet TDT 0.6B v3, with diarization | 44 s | 14x faster than real time |
-| Whisper `turbo`, no diarization | 29 s | 21x faster than real time |
-| WhisperX `large-v3` (MLX `large-v3` + diarization) | 2 min 27 s | 4x faster than real time |
+| Model | Synthetic recording (3,638 s) | Audiobook (3,600 s) | Speed (total) | Against the RTX 3060 |
+|---|---|---|---|---|
+| NVIDIA Parakeet TDT 0.6B v3 | 4 min 4 s | 3 min 58 s | 15x faster than real time | 1.5x to 1.6x slower |
+| WhisperX `large-v3` (MLX `large-v3` + diarization) | 12 min 13 s | 11 min 31 s | 5x faster than real time | 1.3x to 2.1x slower |
+| NVIDIA Canary 1B v2 | not offered | not offered | | |
 
-On a 3-minute excerpt, speech recognition alone took 4.7 s with Parakeet (MLX),
-18 s with Whisper `turbo` (MLX) and 39 s with `large-v3` (MLX); faster-whisper
-`turbo` on the CPU (`int8`), the path without the native worker, needed 62 s.
-Pyannote diarization took 15 s on MPS and 129 s on the CPU. Peak memory of the
-worker process was 12.5 GB (MLX `large-v3` and pyannote in unified memory), so
-do not run a large Ollama model at the same time on a 16 GB Mac. Compared with
-the RTX 3060 above, a whole job is roughly 1.5x to 2.5x slower on the M2 Pro
-(Parakeet 14x against 20x to 24x faster than real time, WhisperX 4x against
-6.7x to 10x), measured on different recordings. Single runs. MLX Whisper
-decodes greedily (no beam search), so accuracy can differ slightly from Linux.
+Accuracy on the same audiobook, scored the same way as above:
+
+| Model | WER | CER | Words missing from the transcript | Characters transcribed |
+|---|---|---|---|---|
+| WhisperX `large-v3` (MLX, Silero speech detection) | 13.3% | 3.0% | 62 | 45,487 |
+| NVIDIA Parakeet TDT 0.6B v3 (MLX) | 20.3% | 5.3% | 120 | 44,455 |
+
+Like WhisperX on Linux, MLX Whisper transcribes only the audio the Silero
+detector marks as speech, in windows of at most 30 s, each decoded on its own.
+An earlier version decoded the whole file in one pass: on the audiobook it
+left out 502 words (WER 20.7%) and took 30 min 31 s. Parakeet on the Mac
+splits the recording into 2-minute pieces (parakeet-mlx), on Linux into
+10-minute chunks; that is the likely reason for the higher WER than on the
+RTX 3060 (17.4%).
+
+On a 3-minute excerpt of a real meeting, speech recognition alone took 4.7 s
+with Parakeet (MLX), 18 s with Whisper `turbo` (MLX) and 39 s with `large-v3`
+(MLX); faster-whisper `turbo` on the CPU (`int8`), the path without the native
+worker, needed 62 s. Pyannote diarization took 15 s on MPS and 129 s on the
+CPU. Peak memory of the worker process was 9.3 GB with WhisperX and up to
+12.8 GB when Parakeet and then WhisperX ran in the same process (MLX and
+pyannote in unified memory), so do not run a large Ollama model at the same
+time on a 16 GB Mac. Single runs. MLX Whisper decodes greedily (no beam
+search).
 
 ## Model notes
 

@@ -4,7 +4,8 @@ Apple Silicon (macOS) backend for local transcription.
 Docker on macOS has no access to the Metal GPU, so on a Mac the local worker
 runs natively (see docs/macos.md) with WHISPER_DEVICE=mps:
 
-- Whisper models run through mlx-whisper (MLX on the Metal GPU). faster-whisper /
+- Whisper models run through mlx-whisper (MLX on the Metal GPU), on the speech
+  windows found by the Silero detector, like WhisperX on Linux. faster-whisper /
   CTranslate2 only offers an experimental MPS backend that crashes on longer audio
   (IndexError) and is slower than CPU, so it is not used.
 - Parakeet TDT 0.6B v3 runs through parakeet-mlx (MLX port of the NeMo model).
@@ -58,6 +59,10 @@ _DIARIZED_MODELS = {WHISPERX_MODEL, PARAKEET_MODEL}
 # (measured) - leaves room on a 16 GB Mac shared with the OS and the browser.
 PARAKEET_CHUNK_SECONDS = 120.0
 PARAKEET_OVERLAP_SECONDS = 15.0
+
+# Whisper decodes speech windows of at most 30 s (its context length), like WhisperX
+SAMPLE_RATE = 16000
+VAD_CHUNK_SECONDS = 30.0
 
 
 def is_mps_worker() -> bool:
@@ -121,29 +126,93 @@ def _free_metal_memory():
         pass
 
 
-def transcribe_mlx_whisper(audio_path: str, language: str, model_key: str) -> list:
-    """Whisper on the Metal GPU. Returns segments [{start, end, text}]."""
+def merge_speech_chunks(speech: list, max_seconds: float = VAD_CHUNK_SECONDS) -> list:
+    """
+    Merge detected speech regions [(start, end)] into windows of at most
+    max_seconds, splitting only between regions (same as whisperx merge_chunks).
+    A region longer than max_seconds stays a window of its own.
+    """
+    chunks = []
+    for start, end in speech:
+        if chunks and end - chunks[-1][0] <= max_seconds:
+            chunks[-1][1] = end
+        else:
+            chunks.append([start, end])
+    return [(start, end) for start, end in chunks]
+
+
+def _speech_chunks(audio) -> list:
+    """
+    Speech windows of the 16 kHz audio from the Silero detector, or None when
+    silero-vad is not installed (the caller then decodes the whole file).
+    """
+    try:
+        import torch
+        from silero_vad import get_speech_timestamps, load_silero_vad
+    except ImportError:
+        return None
+    model = load_silero_vad()
+    stamps = get_speech_timestamps(
+        torch.from_numpy(audio), model,
+        sampling_rate=SAMPLE_RATE,
+        max_speech_duration_s=VAD_CHUNK_SECONDS,
+    )
+    speech = [(s["start"] / SAMPLE_RATE, s["end"] / SAMPLE_RATE) for s in stamps]
+    return merge_speech_chunks(speech)
+
+
+def _whisper_segments(result: dict, offset: float = 0.0, limit: float = None) -> list:
+    segments = []
+    for seg in result.get("segments", []):
+        text = seg.get("text", "").strip()
+        if not text:
+            continue
+        start = offset + float(seg["start"])
+        end = offset + float(seg["end"])
+        if limit is not None:
+            end = min(end, limit)
+        segments.append({"start": round(start, 2), "end": round(max(end, start), 2), "text": text})
+    return segments
+
+
+def transcribe_mlx_whisper(audio_path: str, language: str, model_key: str, check_cancel=None) -> list:
+    """
+    Whisper on the Metal GPU. Returns segments [{start, end, text}].
+
+    Decodes like WhisperX on Linux: only the speech the Silero detector finds,
+    in windows of at most 30 s, each decoded on its own (no conditioning on the
+    previous window). Decoding the whole file in one sliding pass, as
+    mlx_whisper.transcribe does by default, dropped about 7 % of a one-hour
+    Czech audiobook and repeated phrases (measured on an M2 Pro).
+    """
     import mlx_whisper
 
+    from core.tasks import load_audio_16k
+
     model_path = _resolve_repo(repo_for(model_key))
-    logger.info(f"MLX Whisper: transcribing with {model_key} ({model_path})")
-    result = mlx_whisper.transcribe(
-        audio_path,
-        path_or_hf_repo=model_path,
-        language=language or None,
-        verbose=None,
-    )
-    segments = [
-        {
-            "start": round(float(seg["start"]), 2),
-            "end": round(float(seg["end"]), 2),
-            "text": seg["text"].strip(),
-        }
-        for seg in result.get("segments", [])
-        if seg.get("text", "").strip()
-    ]
-    del result
-    _free_metal_memory()
+    options = {
+        "path_or_hf_repo": model_path,
+        "language": language or None,
+        "verbose": None,
+        "condition_on_previous_text": False,
+    }
+    audio = load_audio_16k(audio_path)
+    chunks = _speech_chunks(audio)
+    segments = []
+    try:
+        if chunks is None:
+            logger.warning("MLX Whisper: silero-vad is not installed, decoding the whole file in one pass")
+            segments = _whisper_segments(mlx_whisper.transcribe(audio, **options))
+        else:
+            logger.info(f"MLX Whisper: transcribing {len(chunks)} speech windows with {model_key} ({model_path})")
+            for start, end in chunks:
+                if check_cancel:
+                    check_cancel()
+                piece = audio[int(start * SAMPLE_RATE):int(end * SAMPLE_RATE)]
+                segments += _whisper_segments(mlx_whisper.transcribe(piece, **options), start, end)
+    finally:
+        del audio
+        _free_metal_memory()
     return segments
 
 
@@ -205,7 +274,10 @@ def transcribe(transcription, audio_path: str):
         label = "Parakeet MLX"
     else:
         transcription.update_step(f"Transcribing with Whisper {model_key} (Apple Silicon)...")
-        segments = transcribe_mlx_whisper(audio_path, transcription.language, model_key)
+        segments = transcribe_mlx_whisper(
+            audio_path, transcription.language, model_key,
+            check_cancel=lambda: _raise_if_cancelled(transcription),
+        )
         label = "MLX Whisper"
 
     if model_key in _DIARIZED_MODELS:

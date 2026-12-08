@@ -78,6 +78,15 @@ class AppleSiliconTranscribeTests(SimpleTestCase):
         cancel = mock.patch.object(apple_silicon, "_raise_if_cancelled")
         self.cancel_check = cancel.start()
         self.addCleanup(cancel.stop)
+        # 20 s of "audio" as a plain list (slicing works the same, numpy not needed)
+        self.audio = list(range(20 * apple_silicon.SAMPLE_RATE))
+        load = mock.patch.object(tasks, "load_audio_16k", return_value=self.audio)
+        load.start()
+        self.addCleanup(load.stop)
+        # Default: silero-vad not installed -> one pass over the whole file
+        vad = mock.patch.object(apple_silicon, "_speech_chunks", return_value=None)
+        self.speech_chunks = vad.start()
+        self.addCleanup(vad.stop)
 
     def test_whisper_turbo_uses_mlx_without_diarization(self):
         result = {"segments": [
@@ -100,6 +109,40 @@ class AppleSiliconTranscribeTests(SimpleTestCase):
         self.assertEqual(kwargs["path_or_hf_repo"], "/models/snap")
         self.assertEqual(kwargs["language"], "cs")
         self.diarize.assert_not_called()
+
+    def test_whisper_decodes_each_speech_window_with_offsets(self):
+        self.speech_chunks.return_value = [(1.0, 3.0), (10.0, 12.5)]
+        fakes = _fake_mlx_modules()
+        fakes["mlx_whisper"].transcribe.side_effect = [
+            {"segments": [{"start": 0.0, "end": 1.5, "text": " Prvni. "}]},
+            # end past the window is clamped to the window end
+            {"segments": [{"start": 0.5, "end": 4.0, "text": "Druha."}, {"start": 2.0, "end": 2.2, "text": " "}]},
+        ]
+        transcription = _FakeTranscription("whisperx-large-v3")
+        with mock.patch.dict(sys.modules, fakes):
+            text, segments = apple_silicon.transcribe(transcription, "/a.wav")
+
+        self.assertEqual(text, "Prvni. Druha.")
+        self.assertEqual(segments, [
+            {"start": 1.0, "end": 2.5, "text": "Prvni.", "speaker": "SPEAKER_00"},
+            {"start": 10.5, "end": 12.5, "text": "Druha.", "speaker": "SPEAKER_00"},
+        ])
+        calls = fakes["mlx_whisper"].transcribe.call_args_list
+        sr = apple_silicon.SAMPLE_RATE
+        self.assertEqual(calls[0].args[0], self.audio[sr:3 * sr])
+        self.assertEqual(calls[1].args[0], self.audio[10 * sr:int(12.5 * sr)])
+        for call in calls:
+            self.assertIs(call.kwargs["condition_on_previous_text"], False)
+        # cancel is checked before every window and again before diarization
+        self.assertEqual(self.cancel_check.call_count, 3)
+
+    def test_no_speech_returns_no_segments(self):
+        self.speech_chunks.return_value = []
+        fakes = _fake_mlx_modules()
+        with mock.patch.dict(sys.modules, fakes):
+            text, segments = apple_silicon.transcribe(_FakeTranscription("turbo"), "/a.wav")
+        self.assertEqual((text, segments), ("", []))
+        fakes["mlx_whisper"].transcribe.assert_not_called()
 
     def test_whisperx_maps_to_mlx_large_v3_with_diarization(self):
         fakes = _fake_mlx_modules(whisper_result={"segments": [{"start": 0, "end": 1, "text": "Ahoj"}]})
@@ -149,6 +192,19 @@ class AppleSiliconTranscribeTests(SimpleTestCase):
             with self.subTest(model=model), mock.patch.dict(sys.modules, _fake_mlx_modules()):
                 with self.assertRaisesRegex(Exception, "not supported on the macOS worker"):
                     apple_silicon.transcribe(_FakeTranscription(model), "/a.wav")
+
+
+class MergeSpeechChunksTests(SimpleTestCase):
+    def test_merges_regions_up_to_the_window_length(self):
+        speech = [(0.0, 5.0), (6.0, 20.0), (21.0, 29.5), (31.0, 40.0), (41.0, 45.0)]
+        self.assertEqual(apple_silicon.merge_speech_chunks(speech, 30.0), [(0.0, 29.5), (31.0, 45.0)])
+
+    def test_long_region_stays_alone(self):
+        speech = [(0.0, 2.0), (3.0, 40.0), (41.0, 42.0)]
+        self.assertEqual(apple_silicon.merge_speech_chunks(speech, 30.0), [(0.0, 2.0), (3.0, 40.0), (41.0, 42.0)])
+
+    def test_empty(self):
+        self.assertEqual(apple_silicon.merge_speech_chunks([], 30.0), [])
 
 
 class AppleSiliconPlatformTests(SimpleTestCase):
