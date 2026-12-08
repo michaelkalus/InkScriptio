@@ -56,7 +56,7 @@ Docker image (`docker compose up -d --build`) on a machine with an NVIDIA GPU.
 - [ ] `python manage.py test` passes
 - [ ] `python manage.py makemigrations --check --dry-run` reports no changes
 - [ ] New strings are translatable; Czech translation added if you can
-- [ ] Documentation updated (`README.md`, `docs/guide/`, `user_manual/docs/`)
+- [ ] Documentation updated (`README.md`, `user_manual/docs/user/` and `user_manual/docs/admin/`, Czech and English)
 - [ ] No secrets, internal host names or real recordings in the change
 
 By submitting a contribution you agree that it is provided under the project's

@@ -2,7 +2,6 @@ site_name: InkScriptio - Uživatelský manuál
 site_description: Průvodce aplikací pro přepis audia a videa
 site_author: Michael Kalus
 site_dir: ../static/user_manual
-use_directory_urls: false
 
 extra_css:
   - extra.css
@@ -37,33 +36,47 @@ theme:
     - search.highlight
     - content.code.copy
 
-# Czech is the default language and keeps its URLs (start.html); English pages
-# are the *.en.md files next to the Czech ones and are built into en/.
+# Czech is the default language (page.md); English pages are the page.en.md
+# files next to the Czech ones and are built into en/.
+# Two audiences: user/ for people who work in the application, admin/ for
+# people who install and operate it.
 # Nav titles are translated in plugins.i18n.languages[en].nav_translations.
 nav:
   # "/#" instead of "/": mkdocs-static-i18n 1.3 crashes on a bare "/" nav link.
   - Zpět do InkScriptio: "/#"
   - Úvod: index.md
-  - Začínáme:
-      - Přihlášení: login.md
-      - První kroky: start.md
-  - Funkce:
-      - Nahrávání souborů: upload.md
-      - Správa souborů: files.md
-      - Živé nahrávání: record.md
-      - Správa přepisů: transcriptions.md
-      - Štítky: tags.md
-      - AI Shrnutí: summaries.md
-      - Export: export.md
-  - Referenční příručka:
-      - Modely a strategie: models.md
-      - Fronty zpracování: queues.md
-      - Bezpečnost a soukromí: privacy.md
-      - API přístup: api.md
-  - Nastavení:
-      - Uživatelský profil: settings.md
-  - FAQ: faq.md
-  - Historie verzí: changelog.md
+  - Uživatelská příručka:
+      - Přehled: user/index.md
+      - Začínáme:
+          - Přihlášení: user/login.md
+          - První kroky: user/start.md
+      - Funkce:
+          - Nahrávání souborů: user/upload.md
+          - Správa souborů: user/files.md
+          - Živé nahrávání: user/record.md
+          - Správa přepisů: user/transcriptions.md
+          - Štítky: user/tags.md
+          - AI Shrnutí: user/summaries.md
+          - Export: user/export.md
+      - Referenční příručka:
+          - Modely a strategie: user/models.md
+          - Fronty zpracování: user/queues.md
+          - Bezpečnost a soukromí: user/privacy.md
+          - API přístup: user/api.md
+      - Nastavení:
+          - Uživatelský profil: user/settings.md
+      - FAQ: user/faq.md
+      - Historie verzí: user/changelog.md
+  - Pro správce:
+      - Přehled: admin/index.md
+      - Instalace: admin/installation.md
+      - Konfigurace: admin/configuration.md
+      - Jazyky přepisu: admin/languages.md
+      - Site Settings: admin/site-settings.md
+      - Uživatelé: admin/users.md
+      - Hardware a platformy: admin/hardware.md
+      - Provoz: admin/operations.md
+      - Soukromí a tok dat: admin/privacy-and-data-flow.md
 
 markdown_extensions:
   - admonition
@@ -113,7 +126,17 @@ plugins:
                   name: Switch to light mode
           nav_translations:
             Zpět do InkScriptio: Back to InkScriptio
-            Úvod: Introduction
+            Úvod: Home
+            Uživatelská příručka: User guide
+            Přehled: Overview
+            Pro správce: Administration
+            Instalace: Installation
+            Konfigurace: Configuration
+            Jazyky přepisu: Transcription languages
+            Uživatelé: Users
+            Hardware a platformy: Hardware and platforms
+            Provoz: Operations
+            Soukromí a tok dat: Privacy and data flow
             Začínáme: Getting started
             Přihlášení: Signing in
             První kroky: First steps
