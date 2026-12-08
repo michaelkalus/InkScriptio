@@ -26,22 +26,18 @@ The application uses **three separate queues**:
 
 ### Dashboard
 
-The main page (Dashboard) has two areas showing the state of the queues:
+The **Dashboard** shows the state of the queues in two places:
 
-**Queue cards** — three cards are shown at the top of the dashboard. For each queue you can see separately how many jobs are being processed and how many are waiting:
+**Server queue line** — in the **New transcription** area, right next to the upload button, so you see the server load exactly when you decide whether to upload. It says how many local transcriptions are being processed and how many are waiting (with an estimate), how many jobs are in the cloud queue and how many summaries are waiting for the local model. When the queue is empty, the line says so — a new transcription starts right away.
 
-- **Local transcription** — the number of files being processed and waiting for local transcription, with an estimated time.
-- **Cloud transcription** — the number of files in the cloud queue.
-- **Local summarization** — the number of summaries in the queue. Shown only if a local AI model is configured.
+**In progress** — below the new transcription area a list of your running jobs appears, if there are any:
 
-**Processing widget** — below the cards is a list of the jobs currently in progress. Here you will see:
+- Transcriptions with the current step (for example "Waiting in queue", "Transcribing chunk 2/4...") and progress. For long recordings processed in parts the progress is measured; otherwise the bar is only indicative, and the estimate starts with "about".
+- Summaries "Waiting in queue" or "Generating" — with the template name and a link to the transcription detail.
 
-- Transcriptions in the "Waiting in queue" or "Processing" state — with a link to the detail.
-- Summaries in the "Waiting in queue" or "Generating" state — with the template name and a link to the transcription detail.
+The list refreshes automatically every 3 seconds; when the last job finishes, the page reloads once so the transcription shows up under **Recent transcriptions**.
 
-The widget refreshes automatically every 3 seconds, so you see the current state without reloading the page.
-
-![Dashboard — queue cards and processing widget](../assets/screenshots/dashboard-queues.png)
+![Dashboard — server queue and running jobs](../assets/screenshots/dashboard-queues.png)
 
 ### New transcription page
 
@@ -51,7 +47,7 @@ On the **New Transcription** page, an information banner appears above the form 
 
 ### Transcription detail
 
-The **Summary** tab shows the current state of the summarisation queue — how many summaries are being processed and how many are waiting. While a summary is being generated you can follow its progress:
+The **Summary** section in the panel on the right shows, below the form, the current state of the summarisation queue — how many summaries are being processed and how many are waiting. While a summary is being generated you can follow its progress:
 
 - **"Waiting in summary queue..."** — the summary is waiting for capacity to free up.
 - **Progress bar** — once processing starts, you will see the progress with the number of tokens generated.
@@ -65,7 +61,7 @@ The **Summary** tab shows the current state of the summarisation queue — how m
 ## Frequently asked questions about queues
 
 **What happens if I upload 5 files at once?**
-They are all placed in the queue. Local transcription processes them one by one. On the dashboard you will see how many files are waiting and the estimated time.
+They are all placed in the queue. Local transcription processes them one by one. On the Dashboard you will see how many files are waiting and the estimated time.
 
 **Do I have to wait at the screen?**
 No. Processing runs in the background on the server. You can close the browser and come back later — if you have [email notifications](settings.md#email-notifications) turned on, you will be notified.
@@ -74,4 +70,4 @@ No. Processing runs in the background on the server. You can close the browser a
 Local transcription runs on a single GPU server and processes one file at a time so that it does not run out of memory. The advantage is that your data never leaves the server.
 
 **Can I cancel a waiting transcription?**
-Yes — open the detail of a transcription in the "Pending" state and click **Delete**. The file stays in the Files section.
+Yes — open the detail of a transcription in the "Pending" state and click **Cancel transcription**. The file stays in the Files section and you can start a transcription from it again.

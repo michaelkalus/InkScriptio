@@ -15,7 +15,7 @@ InkScriptio can record audio straight from your microphone in the browser. There
 
 ## How to start recording
 
-1. Click **Record** (microphone icon) in the top menu.
+1. Click **Record** (microphone icon) in the top bar (on a phone in the ☰ menu).
 2. Allow the browser to access your microphone.
 3. Choose the **mode**: Record Only or Live Transcription.
 4. If you choose Live Transcription, select the language and model (we recommend **WhisperX** — it runs locally and supports live transcription).

@@ -10,6 +10,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Deployed version in the page footer and an **About** page (`/about/`), both for signed-in users only (nothing is shown on the login page), that shows whether the installation runs a released version or a development build ("3 changes after release v0.6.0"), with links to the manual, releases, source code and license, plus the full version string and the commit
 - The version comes from the `APP_VERSION` Docker build argument (`APP_VERSION=$(git describe --tags --always) docker compose up -d --build`), from the `VERSION` file in a downloaded release archive, from `git describe` in a clone, and otherwise from the latest release in `CHANGELOG.md` (shown as `v0.6.0+dev` when the changelog lists unreleased changes)
 
+### Changed
+
+- One new look for the whole application, matching the website: IBM Plex type, the logo's ink blue as the only accent, quieter surfaces and plainer copy (#18)
+- Navigation: a top bar with Dashboard, Transcriptions, Files and Manual, the **Record** and **New Transcription** buttons on the right, and an account menu (initials) with Settings, Templates, language switch and sign-out; on a phone everything sits in one ☰ menu (#19)
+- Dashboard: a **New transcription** area at the top with drag and drop, **Choose file** and **Paste a link**, a line with the default model, language and where the file is processed, and the server queue next to it; **In progress** shows running transcriptions and summaries; **Recent transcriptions** is a list with tags, speakers, duration and a *summary* badge; storage and totals fit on one line. A quick upload runs only locally with an available default model and language, otherwise the button opens the full form, so a recording never goes to a cloud provider without the user seeing it (#21)
+- Transcription detail: the transcript takes the main area, grouped by speaker with a colour per speaker; a pinned player bar with speed, volume and keyboard shortcuts (space, ±5 s); search with previous/next; the summary, speakers, tags and processing details in a side panel; the summary tab appears only once a summary is finished; delete and copy actions moved into a ⋯ menu; the detail script moved to `static/js/transcription_detail.js` (#22)
+- User manual: texts and screenshots (Czech and English, 2x) follow the new interface; `scripts/manual_walkthrough.py` uses the new tag field and summary panel and captures at 2x
+
 ### Fixed
 
 - Processing step messages ("Transcribing locally...", "Transcribing chunk 2/4...") were shown in English to Czech users on the dashboard and the transcription detail. The task still stores the English text; it is translated when displayed (`core/steps.py`, `Transcription.current_step_display`), and a test fails for a step message without a pattern

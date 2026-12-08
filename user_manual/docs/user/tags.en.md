@@ -11,8 +11,8 @@ There are two ways to add tags:
 **In the transcription detail** — once the transcription is complete:
 
 1. Open the transcription detail.
-2. In the tags section (below the file name), click **+ Add tag**.
-3. Start typing — the application suggests existing tags you have used before.
+2. In the panel on the right find the **Tags** section and click the **Add tag** field.
+3. Start typing — the application suggests existing tags you have used before (you can also pick them with the arrow keys and **Enter**).
 4. If the tag does not exist, simply type the new name and press **Enter** — it is created automatically.
 
 ## Removing a tag

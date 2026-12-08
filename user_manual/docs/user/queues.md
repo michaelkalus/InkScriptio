@@ -24,24 +24,20 @@ Aplikace používá **tři oddělené fronty**:
 
 ## Kde vidíte stav front
 
-### Dashboard
+### Nástěnka
 
-Na hlavní stránce (Dashboard) najdete dvě oblasti zobrazující stav front:
+Na **Nástěnce** vidíte stav front na dvou místech:
 
-**Karty front** — v horní části dashboardu se zobrazují tři karty. U každé fronty vidíte zvlášť, kolik úloh se právě zpracovává a kolik čeká:
+**Řádek fronty serveru** — v oblasti **Nový přepis**, hned u tlačítka pro nahrání, takže zátěž serveru vidíte právě ve chvíli, kdy se rozhodujete nahrát. Uvádí, kolik lokálních přepisů se zpracovává a kolik čeká (s odhadem doby), kolik úloh je v cloudové frontě a kolik shrnutí čeká na lokální model. Je-li fronta prázdná, řádek to řekne — nový přepis začne hned.
 
-- **Lokální přepis** — počet souborů zpracovávaných a čekajících na lokální přepis, s odhadovanou dobou.
-- **Cloud přepis** — počet souborů ve cloudové frontě.
-- **Lokální sumarizace** — počet shrnutí ve frontě. Zobrazuje se pouze pokud je nakonfigurován lokální AI model.
+**Zpracovává se** — pod oblastí nového přepisu se zobrazí seznam vašich rozpracovaných úloh, pokud nějaké jsou:
 
-**Widget zpracování** — pod kartami se zobrazuje seznam právě zpracovávaných úloh. Uvidíte zde:
-
-- Přepisy ve stavu „Čeká ve frontě" nebo „Zpracovává se" — s odkazem na detail.
+- Přepisy s aktuálním krokem (např. „Čeká ve frontě", „Přepisuji část 2/4...") a průběhem. U dlouhých nahrávek zpracovávaných po částech je průběh měřený, jinak je pruh jen orientační; odhad doby začíná slovem „asi".
 - Shrnutí ve stavu „Čeká ve frontě" nebo „Generuje se" — s názvem šablony a odkazem na detail přepisu.
 
-Widget se automaticky obnovuje každé 3 sekundy, takže vidíte aktuální stav bez nutnosti obnovovat stránku.
+Seznam se automaticky obnovuje každé 3 sekundy; po dokončení poslední úlohy se stránka jednou obnoví, aby se přepis objevil v seznamu **Poslední přepisy**.
 
-![Dashboard — karty front a widget zpracování](../assets/screenshots/dashboard-queues.png)
+![Nástěnka — fronta serveru a rozpracované úlohy](../assets/screenshots/dashboard-queues.png)
 
 ### Stránka nového přepisu
 
@@ -51,7 +47,7 @@ Na stránce **Nový přepis** se nad formulářem zobrazí informační banner, 
 
 ### Detail přepisu
 
-V záložce **Souhrn** se zobrazuje aktuální stav fronty sumarizace — kolik shrnutí se zpracovává a kolik čeká. Při generování shrnutí vidíte průběh:
+V sekci **Souhrn** v panelu vpravo se pod formulářem zobrazuje aktuální stav fronty sumarizace — kolik shrnutí se zpracovává a kolik čeká. Při generování shrnutí vidíte průběh:
 
 - **„Čeká ve frontě na zpracování..."** — shrnutí čeká, než se uvolní kapacita.
 - **Progress bar** — jakmile zpracování začne, uvidíte průběh s počtem vygenerovaných tokenů.
@@ -63,7 +59,7 @@ V záložce **Souhrn** se zobrazuje aktuální stav fronty sumarizace — kolik 
 ## Nejčastější dotazy k frontám
 
 **Co se stane, když nahraji 5 souborů najednou?**
-Všechny se zařadí do fronty. Lokální přepis je zpracuje postupně jeden po druhém. Na dashboardu uvidíte, kolik souborů čeká a odhadovanou dobu.
+Všechny se zařadí do fronty. Lokální přepis je zpracuje postupně jeden po druhém. Na Nástěnce uvidíte, kolik souborů čeká a odhadovanou dobu.
 
 **Musím čekat u obrazovky?**
 Ne. Zpracování běží na serveru na pozadí. Můžete zavřít prohlížeč a vrátit se později — pokud máte zapnuté [e-mailové notifikace](settings.md#e-mailove-notifikace), dostanete upozornění.
@@ -72,4 +68,4 @@ Ne. Zpracování běží na serveru na pozadí. Můžete zavřít prohlížeč a
 Lokální přepis běží na jednom GPU serveru a zpracovává jeden soubor najednou, aby nedošlo k vyčerpání paměti. Výhodou je, že vaše data nikdy neopouštějí server.
 
 **Můžu zrušit čekající přepis?**
-Ano — otevřete detail přepisu ve stavu „Čeká" a klikněte na **Smazat**. Soubor zůstane v sekci Soubory.
+Ano — otevřete detail přepisu ve stavu „Čeká" a klikněte na **Zrušit přepis**. Soubor zůstane v sekci Soubory a přepis z něj můžete spustit znovu.

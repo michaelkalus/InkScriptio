@@ -15,7 +15,7 @@ InkScriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeč
 
 ## Jak spustit nahrávání
 
-1. V horním menu klikněte na **Nahrát živě** (ikona mikrofonu).
+1. V horní liště klikněte na **Nahrávat** (ikona mikrofonu; na telefonu v menu ☰).
 2. Povolte prohlížeči přístup k mikrofonu.
 3. Vyberte **režim**: Nahrát pouze nebo Živý přepis.
 4. Pokud zvolíte Živý přepis, vyberte jazyk a model (doporučujeme **WhisperX** — lokálně dostupný a podporuje live přepis).

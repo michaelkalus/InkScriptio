@@ -5,7 +5,7 @@ Dokončené přepisy a shrnutí lze exportovat do různých formátů pro archiv
 ## Jak exportovat přepis
 
 1. Otevřete detail přepisu.
-2. Klikněte na tlačítko **Exportovat** (ikona stažení).
+2. Klikněte na tlačítko **Exportovat** vpravo v záhlaví.
 3. Zvolte formát.
 4. Soubor se okamžitě stáhne do vašeho počítače.
 
@@ -31,13 +31,13 @@ Exportované dokumenty obsahují na konci malou poznámku *Vygenerováno pomocí
 
 ## Export shrnutí
 
-Shrnutí se exportují stejným způsobem ze záložky **Shrnutí** v detailu přepisu — dostupné formáty jsou stejné (TXT, PDF, DOCX).
+Shrnutí se exportují tlačítkem **Exportovat** u souhrnu v záložce **Souhrn** v detailu přepisu — dostupné formáty jsou stejné (TXT, PDF, DOCX).
 
 ## Označení textu vytvořeného AI
 
 Podle nařízení EU o umělé inteligenci (AI Act, čl. 50) má být text vytvořený AI označen viditelně i ve strojově čitelné podobě. InkScriptio proto do exportů doplňuje větu, kterou nastavuje administrátor — ve výchozím stavu „Shrnutí vytvořila AI" u shrnutí. Administrátor může stejné označení zapnout i pro přepisy.
 
-- **Viditelně:** věta je pod nadpisem dokumentu (TXT, PDF, DOCX) a na prvním řádku textu zkopírovaného tlačítkem **Kopírovat do schránky**.
+- **Viditelně:** věta je pod nadpisem dokumentu (TXT, PDF, DOCX) a na prvním řádku textu zkopírovaného tlačítkem **Kopírovat do schránky** (záložka **Celý text**), volbou **Kopírovat text** v nabídce **Další akce** (⋯) nebo tlačítkem **Kopírovat** u souhrnu.
 - **Strojově čitelně:** v PDF ve vlastnostech dokumentu (Předmět, Klíčová slova, XMP metadata), v DOCX ve vlastnostech souboru (Předmět, Klíčová slova, Komentáře a vlastní vlastnost `AIGenerated`). Soubor TXT metadata nemá, nese jen viditelnou větu.
 
 Označení se doplňuje při exportu, platí tedy i pro dříve vytvořená shrnutí. Pokud text dále upravujete nebo přebíráte do jiného dokumentu, označení zachovejte podle pravidel vaší organizace.
