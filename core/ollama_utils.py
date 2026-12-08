@@ -17,6 +17,7 @@ import logging
 
 import requests
 from django.conf import settings
+from core import languages as transcription_languages
 
 try:
     import redis as redis_lib
@@ -157,6 +158,11 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url, la
         'en': 'IMPORTANT: You MUST write your entire response in English. Do not use Czech.',
     }
     lang_instruction = language_instructions.get(language)
+    if lang_instruction is None and transcription_languages.is_known(language):
+        lang_instruction = (
+            f"IMPORTANT: You MUST write your entire response in "
+            f"{transcription_languages.english_name(language)}."
+        )
     if lang_instruction is None:
         logger.warning(
             f"Unknown language code '{language}' for summary generation, "
@@ -169,7 +175,7 @@ def generate_summary_with_ollama(text, template_prompt, model_name, base_url, la
         'cs': 'Transkripce k sumarizaci:\n\n',
         'en': 'Transcript to summarize:\n\n',
     }
-    user_prefix = user_prefixes.get(language, user_prefixes['cs'])
+    user_prefix = user_prefixes.get(language, user_prefixes['cs' if language == 'cs' or not transcription_languages.is_known(language) else 'en'])
 
     payload = {
         "model": model_name,

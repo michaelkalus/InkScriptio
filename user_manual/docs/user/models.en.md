@@ -27,7 +27,7 @@ For every transcription you choose a **strategy** (where the processing happens)
 
 ### Whisper (faster-whisper)
 
-The most versatile choice. Supports more than 90 languages.
+The most versatile choice. Supports 100 languages.
 
 | Model | Speed | Accuracy | Suitable for |
 |-------|----------|----------|------------|
@@ -47,7 +47,7 @@ WhisperX is an enhanced version of Whisper with **precise word-level alignment**
 
 ### Qwen3-ASR
 
-A model from Alibaba, excellent for **Czech and 52 other languages**.
+A model from Alibaba, excellent for **Czech and 29 other languages** (plus Chinese dialects).
 
 - Fast, comparable to WhisperX (roughly 1/10 of the recording length)
 - Segment times are estimated (not derived from audio analysis)
@@ -66,7 +66,7 @@ A specialised model for **25 European languages** including Czech, with precise 
 
 A larger model of the same family for **25 European languages** including Czech, with word-level timestamps.
 
-- Transcribes in the language chosen at upload (Czech / English) — it does not detect the language automatically, so select the correct language for the recording
+- Transcribes in the language chosen at upload — it does not detect the language automatically, so select the correct language for the recording
 - Long recordings are processed in chunks in the same way as with Parakeet
 - Slower than Parakeet but generally more accurate; the model is 6.4 GB
 - Supports live transcription: **No**

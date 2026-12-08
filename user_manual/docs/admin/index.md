@@ -10,6 +10,7 @@ InkScriptio běží jako sada kontejnerů (webová aplikace, PostgreSQL, Redis a
 |---|---|
 | Nainstalovat aplikaci a poprvé se přihlásit | [Instalace](installation.md) |
 | Zapnout rozlišení mluvčích, shrnutí, SSO, HTTPS, cloudové služby nebo e-mail | [Konfigurace](configuration.md) |
+| Zjistit, který model umí který jazyk, a povolit jazyky přepisu | [Jazyky přepisu](languages.md) |
 | Měnit nastavení za běhu: modely, retenci, secure mode, živý přepis, demo odkaz | [Site Settings](site-settings.md) |
 | Zakládat účty, posílat odkazy na heslo, omezit nebo deaktivovat uživatele | [Uživatelé](users.md) |
 | Vybrat hardware nebo zjistit, co poběží bez GPU | [Hardware a platformy](hardware.md) |

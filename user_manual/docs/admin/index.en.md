@@ -10,6 +10,7 @@ InkScriptio runs as a set of containers (the web application, PostgreSQL, Redis 
 |---|---|
 | Install the application and sign in for the first time | [Installation](installation.md) |
 | Turn on speaker diarisation, summaries, SSO, HTTPS, cloud services or email | [Configuration](configuration.md) |
+| See which model supports which language and enable transcription languages | [Transcription languages](languages.md) |
 | Change settings at runtime: models, retention, secure mode, live transcription, demo link | [Site Settings](site-settings.md) |
 | Create accounts, send password links, restrict or deactivate a user | [Users](users.md) |
 | Choose hardware or find out what runs without a GPU | [Hardware and platforms](hardware.md) |

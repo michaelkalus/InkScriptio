@@ -41,6 +41,17 @@ oddělené čárkou.
 - Uživatelům v secure mode se cloudové modely nezobrazí bez ohledu na to, co je
   tu zaškrtnuto.
 
+## Transcription Languages
+
+Pole `enabled_transcription_languages` určuje, které jazyky si uživatel může
+zvolit při spuštění přepisu: ve formuláři pro nahrání, na stránce Soubory,
+u živého nahrávání i přes API. Ve výchozím stavu je zaškrtnutá čeština
+a angličtina.
+
+- **Nic nezaškrtnuto znamená, že se nabízejí všechny jazyky**, ne žádný.
+- Ne každý model umí každý jazyk. Kombinaci, kterou model nepodporuje, aplikace
+  odmítne se zprávou. Tabulka je na stránce [Jazyky přepisu](languages.md).
+
 ## Organization-wide Limits
 
 | Pole | Výchozí | Význam |

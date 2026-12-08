@@ -1,5 +1,25 @@
 # Version history
 
+## 0.6.0 — December 2026
+
+### Added
+
+- **Configurable transcription languages** — in the site settings the administrator decides which languages users are offered (100 languages to choose from, including non-European ones; Czech and English by default). The list applies to file upload, the Files page, live recording and the API. See [Uploading a file](upload.md)
+- **Language check per model** — a model that cannot transcribe the chosen language (for example Japanese with Parakeet) refuses the transcription with a clear message instead of producing a poor result. An overview of languages per model is on the [Models](models.md) page
+- The form preselects the interface language when it is one of the enabled transcription languages
+
+### Changed
+
+- WhisperX also transcribes languages for which it has no word-alignment model — timestamps are then per sentence instead of per word
+- AI summaries are written in the language of the transcript for every language, not only Czech and English
+- **The transcription-completed email** shows when the recording and the transcript will be deleted automatically (according to the retention period in force) instead of the processing time, or that the recording was deleted right after transcription
+
+### Fixed
+
+- The live recording page offered the interface languages instead of the transcription languages
+- The **Qwen3-ASR** model transcribed only about the first minute of every ten-minute chunk of longer recordings; it now transcribes the whole recording
+- Recordings whose length was an exact multiple of the chunk length (for example exactly 60 minutes) failed with the Parakeet and Canary models
+
 ## 0.5.0 — December 2026
 
 The first version prepared for release as open source (MIT licence).

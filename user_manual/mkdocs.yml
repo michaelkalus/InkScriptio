@@ -71,6 +71,7 @@ nav:
       - Přehled: admin/index.md
       - Instalace: admin/installation.md
       - Konfigurace: admin/configuration.md
+      - Jazyky přepisu: admin/languages.md
       - Site Settings: admin/site-settings.md
       - Uživatelé: admin/users.md
       - Hardware a platformy: admin/hardware.md
@@ -131,6 +132,7 @@ plugins:
             Pro správce: Administration
             Instalace: Installation
             Konfigurace: Configuration
+            Jazyky přepisu: Transcription languages
             Uživatelé: Users
             Hardware a platformy: Hardware and platforms
             Provoz: Operations

@@ -92,19 +92,33 @@ Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 and Deepgram Nova-3.
 
 | Model | Type | Languages | Timestamps | Live | Notes |
 |---|---|---|---|---|---|
-| faster-whisper (`tiny` … `large-v3`, `turbo`) | Local | Multilingual | Segment level | `large-v3`, `turbo` | Runs on CPU or NVIDIA GPU |
-| WhisperX (`whisperx-large-v3`) | Local | Multilingual | Word level (aligned) | Yes | Recommended default with diarization |
+| faster-whisper (`tiny` … `large-v3`, `turbo`) | Local | 100 | Segment level | `large-v3`, `turbo` | Runs on CPU or NVIDIA GPU |
+| WhisperX (`whisperx-large-v3`) | Local | 100 (word timestamps for 40) | Word level (aligned) | Yes | Recommended default with diarization |
 | NVIDIA Parakeet TDT 0.6B v3 | Local | 25 European languages | Word level | No | Fastest measured backend; automatic language detection |
 | NVIDIA Canary 1B v2 | Local | 25 European languages | Word level | No | Uses the language selected at upload |
-| Qwen3-ASR 1.7B | Local | 52 languages | Estimated from sentence length | No | The model returns text only |
+| Qwen3-ASR 1.7B | Local | 30 languages and Chinese dialects | Estimated from sentence length | No | The model returns text only |
 | OpenAI Whisper API | Cloud | Multilingual | Segment level | No | Optional |
 | Google Cloud STT (Chirp 3) | Cloud | Multilingual | Word level | No | Optional; needs a GCS bucket |
 | ElevenLabs Scribe v2 | Cloud | Multilingual | Word level | No | Optional; built-in diarization |
 | Deepgram Nova-3 | Cloud | Multilingual | Word level | Yes | Optional; built-in diarization |
 
-The upload form currently offers **Czech and English** as the transcription
-language. The models themselves support more languages; exposing them in the
-interface is on the [roadmap](ROADMAP.md).
+### Languages
+
+An administrator chooses which transcription languages users are offered
+(**Site Settings → Transcription Languages**; Czech and English by default,
+100 languages available). Models differ in what they support, and a
+combination that does not work is refused with a message:
+
+| Model | Languages | Reference |
+|---|---|---|
+| faster-whisper, WhisperX | 100, including Czech, Slovak, English, German, Japanese, Arabic | [language list](https://github.com/openai/whisper/blob/main/whisper/tokenizer.py) |
+| NVIDIA Parakeet TDT 0.6B v3, Canary 1B v2 | 25 European: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk | [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), [Canary](https://huggingface.co/nvidia/canary-1b-v2) |
+| Qwen3-ASR 1.7B | 30: ar, cs, da, de, el, en, es, fa, fi, fr, hi, hu, id, it, ja, ko, mk, ms, nl, pl, pt, ro, ru, sv, th, tl, tr, vi, yue, zh | [model card](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) |
+| Cloud providers | Defined by the provider | [Google](https://docs.cloud.google.com/speech-to-text/v2/docs/speech-to-text-supported-languages), [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text), [ElevenLabs](https://elevenlabs.io/docs/overview/capabilities/speech-to-text), [Deepgram](https://developers.deepgram.com/docs/models-languages-overview) |
+
+The full table, one row per language, is in
+[Transcription languages](user_manual/docs/admin/languages.en.md). The interface itself is
+available in Czech and English.
 
 ## Quick start
 
@@ -202,6 +216,7 @@ More detail: [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flo
 |---|---|
 | [Installation](user_manual/docs/admin/installation.en.md) | Step-by-step setup, required settings, first login, model downloads |
 | [Configuration](user_manual/docs/admin/configuration.en.md) | Diarization, Ollama, SSO, reverse proxy and HTTPS, cloud providers, data directories |
+| [Transcription languages](user_manual/docs/admin/languages.en.md) | Which model supports which language, how to enable languages |
 | [Hardware and platforms](user_manual/docs/admin/hardware.en.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
 | [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md) | What leaves the server and when, secure mode, retention, network requirements |
 | [Operations](user_manual/docs/admin/operations.en.md) | Backup and restore, upgrades, monitoring, troubleshooting |

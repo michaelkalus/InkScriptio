@@ -1,5 +1,25 @@
 # Historie verzí
 
+## 0.6.0 — prosinec 2026
+
+### Přidáno
+
+- **Volitelné jazyky přepisu** — administrátor v nastavení webu určí, které jazyky se uživatelům nabízejí (na výběr je 100 jazyků včetně mimoevropských; výchozí je čeština a angličtina). Seznam platí pro nahrání souboru, stránku Soubory, živé nahrávání i API. Viz [Nahrání souboru](upload.md)
+- **Kontrola jazyka podle modelu** — model, který zvolený jazyk neumí (například japonština s modelem Parakeet), přepis odmítne se srozumitelnou hláškou místo nekvalitního výsledku. Přehled jazyků podle modelů je na stránce [Modely](models.md)
+- Formulář předvybere jazyk rozhraní, pokud je mezi povolenými jazyky přepisu
+
+### Změněno
+
+- WhisperX přepíše i jazyky, pro které nemá model pro zarovnání slov — časové značky jsou pak po větách místo po slovech
+- AI shrnutí se píše v jazyce přepisu u všech jazyků, nejen u češtiny a angličtiny
+- **E-mail o dokončení přepisu** místo doby zpracování uvádí, kdy bude nahrávka a přepis automaticky smazán (podle nastavené doby uchování), případně že byla nahrávka smazána hned po přepisu
+
+### Opraveno
+
+- Stránka živého nahrávání nabízela jazyky rozhraní místo jazyků přepisu
+- Model **Qwen3-ASR** u delších nahrávek přepsal jen zhruba první minutu z každého desetiminutového úseku; nyní přepisuje celou nahrávku
+- Nahrávky, jejichž délka byla přesným násobkem délky úseku (například přesně 60 minut), selhaly u modelů Parakeet a Canary
+
 ## 0.5.0 — prosinec 2026
 
 První verze připravená ke zveřejnění jako open source (licence MIT).

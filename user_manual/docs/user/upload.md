@@ -29,7 +29,7 @@ Stahovaný soubor může mít nejvýše **500 MB**; větší soubor aplikace odm
 
 **Odkazy sdílené jen v organizaci.** Pokud odkaz ze SharePointu nebo OneDrivu není nastaven jako „Kdokoli s odkazem", aplikace zobrazí upozornění **Vyžadováno ověření SharePoint**. Má-li administrátor nastavené propojení s Microsoftem, je v upozornění tlačítko **Přihlásit se přes Microsoft** — po přihlášení se u pole pro URL zobrazí **Připojeno k Microsoftu** (s odkazem **odpojit**) a soubor lze stáhnout pod vaším účtem. Pokud propojení nastavené není, stáhněte soubor ručně a nahrajte ho ze svého počítače.
 
-**Jazyk** — vyberte jazyk nahrávky (např. Čeština, Angličtina). Správná volba zlepšuje přesnost přepisu.
+**Jazyk** — vyberte jazyk nahrávky. Správná volba zlepšuje přesnost přepisu. Nabídku jazyků určuje administrátor (výchozí je čeština a angličtina); ne každý model umí každý jazyk — pokud vybraný model zvolený jazyk nepodporuje, aplikace vás na to upozorní a přepis nespustí. Přehled je na stránce [Modely](models.md).
 
 **Strategie zpracování**:
 

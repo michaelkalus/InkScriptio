@@ -7,6 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Configurable transcription languages: **Site Settings → Transcription Languages** selects which of 100 languages users are offered (Czech and English by default; nothing checked = all). The upload form, the Files page, live recording, the API and the live WebSocket use the list
+- Per-model language support: a model that cannot transcribe the selected language (for example Japanese with Parakeet) is refused with a message. Parakeet and Canary accept their 25 European languages, Qwen3-ASR its 30 languages; the table is in `user_manual/docs/admin/languages.en.md`
+- The form preselects the user's interface language when it is one of the enabled transcription languages
 - English user manual: every page of `user_manual/docs/` has an English version next to it (`<page>.en.md`), built by `mkdocs-static-i18n` into `en/` with a language switcher that keeps the current page. Czech stays the default and keeps its URLs. `/manual/` opens the manual in the user's language (profile language, then browser preference); explicit paths are served as they are. Each language has its own search index (`user_manual/hooks/split_search.py`), the 404 page is bilingual. Localized screenshots are `<name>.en.png` next to the Czech `<name>.png`
 - The manual is split into a user guide (`user_manual/docs/user/`) and an administration part (`user_manual/docs/admin/`), both in Czech and English, with a landing page for each audience. The operator guides moved there from `docs/guide/` and got a Czech translation; pages have directory addresses (`/manual/user/record/`) and the old flat addresses redirect
 - New administration pages: Site Settings reference (every fieldset, retention levels, demo link, diagnostics, usage report, Celery panel) and Users (local and SSO accounts, per-user secure mode and retention caps). Operations gained services and queues, scheduled jobs, audit logs, management commands and SNMP monitoring; Configuration gained SSO group restrictions and troubleshooting, an nginx TLS example and cloud cost notes
@@ -15,8 +18,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- WhisperX: languages without a word-alignment model are transcribed with segment-level timestamps instead of failing
+- Google Cloud STT: the language is sent as a proper locale (for example `da-DK`, `cmn-Hans-CN`) instead of a constructed one
+- Qwen3-ASR receives the language name for every language it supports
+- Summaries are requested in the transcript's language for every language, not only Czech and English
+- Transcription-completed email: shows when the media file and the transcription will be deleted under the retention policy (or that the file was deleted after transcription) instead of the processing time
 - The manual build needs `mkdocs-static-i18n==1.3.1` (added to the Dockerfile and `requirements.txt`)
 - The "Why do I need this?" link on the recording page opens the manual section in the interface language
+
+### Fixed
+
+- Qwen3-ASR transcribed only about the first minute of every chunk (the library's default output limit of 512 tokens); the limit now follows the length of the audio, so long recordings are transcribed in full
+- Recordings whose length is an exact multiple of the chunk duration (for example exactly 60 minutes) failed with Parakeet and Canary because of an empty last chunk; a chunk that would only repeat the overlap is no longer created
+- The live recording page offered the interface languages instead of the transcription languages
+- Creating a transcription from the Files page and uploading a recording did not validate the language
 
 ## [0.5.0] - 2026-12-07
 

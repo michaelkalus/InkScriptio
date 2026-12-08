@@ -35,6 +35,10 @@ DOWNLOAD_QWEN3_MODEL=true      # Qwen3-ASR 1.7B, asi 3 GB
 Potom je povolte v **Site Settings → Enabled Models**. Když není zaškrtnuto
 nic, znamená to „nabízejí se všechny modely“.
 
+Které jazyky přepisu si uživatelé mohou vybrat, se nastavuje v **Site Settings
+→ Transcription Languages** (ve výchozím stavu čeština a angličtina). Co který
+model podporuje, popisuje stránka [Jazyky přepisu](languages.md).
+
 Dlouhé nahrávky se dělí na chunky (výchozí délka 10 minut s 5sekundovým
 překryvem, **Site Settings → Chunking**). Na GPU s menší pamětí délku chunku
 snižte.

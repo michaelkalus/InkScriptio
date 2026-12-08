@@ -208,11 +208,33 @@ def _send_password_reset_email(user, ctx):
     )
 
 
+def _expiry_from_iso(value):
+    """ISO datetime from the task context -> {'date', 'days_left'} or None."""
+    from datetime import datetime
+    from django.utils import timezone
+
+    if not value:
+        return None
+    try:
+        expires = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+    if timezone.is_naive(expires):
+        expires = timezone.make_aware(expires)
+    return {
+        'date': timezone.localtime(expires),
+        'days_left': max((expires - timezone.now()).days, 0),
+    }
+
+
 def _send_transcription_completed_email(user, ctx):
     """Send transcription completed notification."""
     transcription_id = ctx.get('transcription_id')
     if transcription_id:
         ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
+
+    for key in ('media_expires', 'transcription_expires'):
+        ctx[key] = _expiry_from_iso(ctx.get(key))
 
     filename = ctx.get('filename', _('Your file'))
     _send_email(

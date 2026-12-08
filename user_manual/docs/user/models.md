@@ -27,7 +27,7 @@ Při každém přepisu si volíte **strategii** (kde se zpracování provede) a 
 
 ### Whisper (faster-whisper)
 
-Nejuniverzálnější volba. Podporuje přes 90 jazyků.
+Nejuniverzálnější volba. Podporuje 100 jazyků.
 
 | Model | Rychlost | Přesnost | Vhodné pro |
 |-------|----------|----------|------------|
@@ -47,7 +47,7 @@ WhisperX je vylepšená verze Whisper s **přesným zarovnáním na úrovni slov
 
 ### Qwen3-ASR
 
-Model od Alibaba, výborný pro **češtinu a 52 dalších jazyků**.
+Model od Alibaba, výborný pro **češtinu a dalších 29 jazyků** (plus čínské dialekty).
 
 - Rychlý, srovnatelný s WhisperX (přibližně 1/10 délky nahrávky)
 - Časy segmentů jsou odhadované (ne z analýzy zvuku)
@@ -66,7 +66,7 @@ Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesn
 
 Větší model stejné rodiny pro **25 evropských jazyků** včetně češtiny s časovými značkami na úrovni slov.
 
-- Přepisuje v jazyce zvoleném při nahrání (čeština / angličtina) — jazyk nedetekuje automaticky, proto u nahrávky vyberte správný jazyk
+- Přepisuje v jazyce zvoleném při nahrání — jazyk nedetekuje automaticky, proto u nahrávky vyberte správný jazyk
 - Dlouhé nahrávky se zpracovávají po částech stejně jako u Parakeetu
 - Pomalejší než Parakeet, ale zpravidla přesnější; model má 6,4 GB
 - Podporuje live přepis: **Ne**

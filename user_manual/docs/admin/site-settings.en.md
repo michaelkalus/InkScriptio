@@ -40,6 +40,17 @@ below them takes extra model keys, separated by commas.
   [System Diagnostics](#system-diagnostics).
 - Cloud models are hidden from users in secure mode whatever is checked here.
 
+## Transcription Languages
+
+`enabled_transcription_languages` decides which languages a user can choose
+when starting a transcription: in the upload form, on the Files page, for live
+recording and through the API. Czech and English are checked by default.
+
+- **Nothing checked means every language is offered**, not none.
+- Not every model supports every language. A combination the model does not
+  support is refused with a message. The table is in
+  [Transcription languages](languages.md).
+
 ## Organization-wide Limits
 
 | Field | Default | Meaning |

@@ -20,6 +20,7 @@ from django_ratelimit.decorators import ratelimit
 
 from accounts.api_auth import api_key_required
 from accounts.models import AuditEvent
+from core import languages as transcription_languages
 from core.models import AIToolResult, MediaFile, Transcription
 from core.tasks import transcribe_audio
 from core.utils import validate_content_is_media
@@ -307,8 +308,8 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
     recording_id = _sanitize_meta_value(meta.get('recording_id'), 64)
     title = _sanitize_meta_value(meta.get('title'), 200)
     language = meta.get('language')
-    if not isinstance(language, str) or language not in dict(Transcription.Language.choices):
-        language = Transcription.Language.CZECH
+    if not isinstance(language, str) or not transcription_languages.is_enabled(language):
+        language = transcription_languages.default_code()
 
     is_note = endpoint_kind == 'note'
     save = (meta.get('save') is True)
@@ -352,6 +353,10 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
         delete_after = _parse_meta_bool(
             meta.get('delete_after_transcription'),
             profile.delete_file_after_transcription)
+    if not transcription_languages.model_supports(profile.effective_default_model, language):
+        return JsonResponse({
+            'error': f'The default model does not support the language "{language}"',
+        }, status=400)
     try:
         with transaction.atomic():
             transcription = Transcription.objects.create(
