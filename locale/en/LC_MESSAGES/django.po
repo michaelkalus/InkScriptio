@@ -679,6 +679,14 @@ msgstr ""
 msgid "You don't have access to this template"
 msgstr ""
 
+#: core/summary_service.py
+msgid "User account is not active"
+msgstr ""
+
+#: core/summary_service.py
+msgid "You don't have access to this transcription"
+msgstr ""
+
 #: core/views.py:1556
 msgid "Cloud providers are disabled in secure mode"
 msgstr ""

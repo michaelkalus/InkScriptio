@@ -23,11 +23,10 @@ from django_ratelimit.exceptions import Ratelimited
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
-from .tasks import generate_summary_task
-from .ollama_utils import check_ollama_available
+from .summary_service import SummaryNotAllowed, start_summary
 from .forms import UploadForm, UserSettingsForm
 from . import languages as transcription_languages
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, check_celery_worker_available
+from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -1590,14 +1589,16 @@ def generate_summary(request, pk):
 
     transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
+    template_id = request.POST.get('template_id')
+    provider = request.POST.get('provider', 'ollama')
+
+    # Same order of responses as before: transcription state is checked first
     if transcription.status != Transcription.Status.COMPLETED:
         return JsonResponse(
             {"error": _("Transcription must be completed first")},
             status=400
         )
 
-    template_id = request.POST.get('template_id')
-    provider = request.POST.get('provider', 'ollama')
     if provider not in ('ollama', 'anthropic'):
         return JsonResponse({"error": _("Unknown summarization provider")}, status=400)
 
@@ -1607,7 +1608,6 @@ def generate_summary(request, pk):
             status=400
         )
 
-    # Validate template exists and user has access
     try:
         template = SummaryTemplate.objects.get(pk=template_id)
     except SummaryTemplate.DoesNotExist:
@@ -1616,70 +1616,15 @@ def generate_summary(request, pk):
             status=404
         )
 
-    # Check template access (global or owned by user)
-    if not template.is_global and template.owner != request.user:
-        return HttpResponseForbidden(_("You don't have access to this template"))
-
-    # Secure mode check
-    if request.user.profile.is_summarization_secure and provider != 'ollama':
-        return HttpResponseForbidden(
-            _("Cloud providers are disabled in secure mode")
-        )
-
-    # Load site settings once for all provider checks
-    site_settings = SiteSettings.get()
-
-    # Cloud summarization availability check
-    if provider == 'anthropic':
-        if not site_settings.cloud_summarization_enabled:
-            return JsonResponse(
-                {"error": _("Cloud summarization is not enabled")},
-                status=403
-            )
-        if not site_settings.effective_anthropic_api_key:
-            return JsonResponse(
-                {"error": _("Anthropic API key is not configured")},
-                status=503
-            )
-
-    # Check provider availability before queuing task
-    if provider == 'ollama':
-        if not check_ollama_available(site_settings.ollama_base_url):
-            return JsonResponse({
-                "error": _("Ollama server is not running. Start it with: ollama serve"),
-                "error_code": "ollama_unavailable"
-            }, status=503)
-
-    # Route cloud summarization to celery queue (fast HTTP call, don't block summary_queue)
-    queue = 'celery' if provider == 'anthropic' else 'summary_queue'
-
-    # Check that a Celery worker is listening on the target queue
-    if not check_celery_worker_available(queue):
-        return JsonResponse(
-            {"error": _("Background worker is not running. Start Celery to generate summaries.")},
-            status=503
-        )
-
-    # Create AIToolResult immediately so frontend can see "queued" status
-    result = AIToolResult.objects.create(
-        transcription=transcription,
-        tool_type=AIToolResult.ToolType.SUMMARY,
-        template=template,
-        llm_provider=provider,
-        result={"status": "queued"}
-    )
-
-    # Dispatch task after DB commit to avoid race condition
-    from django.db import transaction
-    transaction.on_commit(lambda: generate_summary_task.apply_async(
-        kwargs={
-            'transcription_id': str(transcription.id),
-            'template_id': str(template.id),
-            'provider': provider,
-            'result_id': str(result.id),
-        },
-        queue=queue
-    ))
+    try:
+        result = start_summary(request.user, transcription, template, provider)
+    except SummaryNotAllowed as exc:
+        if exc.code in ('no_template_access', 'secure_mode'):
+            return HttpResponseForbidden(exc.message)
+        body = {"error": exc.message}
+        if exc.code == 'ollama_unavailable':
+            body["error_code"] = exc.code
+        return JsonResponse(body, status=exc.http_status)
 
     # Audit log
     AuditEvent.log(

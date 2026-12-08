@@ -37,9 +37,9 @@ class SummaryViewsTest(TestCase):
             is_global=True
         )
 
-    @patch('core.views.check_celery_worker_available', return_value=True)
-    @patch('core.views.check_ollama_available', return_value=True)
-    @patch('core.views.generate_summary_task')
+    @patch('core.summary_service.check_celery_worker_available', return_value=True)
+    @patch('core.summary_service.check_ollama_available', return_value=True)
+    @patch('core.summary_service.generate_summary_task')
     def test_generate_summary_success(self, mock_task, mock_ollama_check, mock_worker_check):
         """Test successful summary generation request."""
         url = reverse('core:generate_summary', kwargs={'pk': self.transcription.id})
@@ -62,6 +62,7 @@ class SummaryViewsTest(TestCase):
                 'template_id': str(self.template.id),
                 'provider': 'ollama',
                 'result_id': str(result.id),
+                'automation_run_id': None,
             },
             queue='summary_queue',
         )
@@ -177,7 +178,7 @@ class GenerateSummaryAnthropicViewTest(TestCase):
             is_global=True
         )
 
-    @patch('core.views.SiteSettings')
+    @patch('core.summary_service.SiteSettings')
     def test_cloud_blocked_when_disabled(self, mock_site_settings_cls):
         """Test that 403 is returned when cloud_summarization_enabled is False."""
         mock_settings = MagicMock(
@@ -194,7 +195,7 @@ class GenerateSummaryAnthropicViewTest(TestCase):
 
         self.assertEqual(response.status_code, 403)
 
-    @patch('core.views.SiteSettings')
+    @patch('core.summary_service.SiteSettings')
     def test_cloud_blocked_when_no_api_key(self, mock_site_settings_cls):
         """Test that 503 is returned when effective_anthropic_api_key is empty."""
         mock_settings = MagicMock(

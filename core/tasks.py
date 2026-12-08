@@ -2352,7 +2352,8 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
 
 
 @shared_task(bind=True, max_retries=0)
-def generate_summary_task(self, transcription_id, template_id, provider="ollama", result_id=None):
+def generate_summary_task(self, transcription_id, template_id, provider="ollama", result_id=None,
+                          automation_run_id=None):
     """
     Vygeneruje sumarizaci přepisu pomocí AI modelu.
 
@@ -2361,6 +2362,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         template_id: UUID summary template (string)
         provider: "ollama" | "openai" | "anthropic"
         result_id: UUID of pre-created AIToolResult (None = create new, for backward compat)
+        automation_run_id: UUID of the AutomationRun that started this summary (not used yet)
 
     Returns:
         dict: {"success": True, "result_id": uuid}
@@ -2371,6 +2373,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
     from django.utils import timezone
     from core.models import Transcription, SiteSettings, SummaryTemplate, AIToolResult
     from core.ollama_utils import generate_summary_with_ollama
+    from core.summary_service import SummaryNotAllowed, check_summary_policy
 
     logger.info(
         f"Starting summary generation: transcription={transcription_id}, "
@@ -2396,14 +2399,19 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         # 2. Load existing AIToolResult (created by view with status="queued")
         #    or create one for backward compatibility (direct task calls)
         if result_id:
-            try:
-                result = AIToolResult.objects.get(id=result_id)
-            except AIToolResult.DoesNotExist:
-                logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
-                return {"success": False, "error": "AIToolResult not found"}
-            result.result = {"status": "processing"}
-            result.save(update_fields=['result'])
-            logger.info(f"Loaded AIToolResult {result.id}, status: queued → processing")
+            # Claim the result once: only a still-queued result is processed, so a
+            # duplicate task delivery cannot send the text to a provider twice.
+            claimed = AIToolResult.objects.filter(
+                id=result_id, result__status='queued'
+            ).update(result={"status": "processing"})
+            if not claimed:
+                if not AIToolResult.objects.filter(id=result_id).exists():
+                    logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
+                    return {"success": False, "error": "AIToolResult not found"}
+                logger.warning(f"AIToolResult {result_id} is not queued, skipping duplicate delivery")
+                return {"success": False, "error": "AIToolResult already claimed"}
+            result = AIToolResult.objects.get(id=result_id)
+            logger.info(f"Loaded AIToolResult {result.id}, status: queued -> processing")
         else:
             result = AIToolResult.objects.create(
                 transcription=transcription,
@@ -2413,6 +2421,17 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 result={"status": "processing"}
             )
             logger.info(f"Created AIToolResult {result.id} for summary generation")
+
+        # 2b. Re-check authorization right before any text goes to a provider
+        #     (settings, secure mode or template access may have changed since queueing)
+        try:
+            check_summary_policy(transcription.owner, transcription, template, provider, site_settings)
+        except SummaryNotAllowed as denied:
+            logger.warning(f"Summary {result.id} denied at execution time: {denied.code}")
+            result.result = {"status": "failed", "error": denied.message}
+            result.save(update_fields=['result'])
+            _create_summary_log(result, transcription, 'failed')
+            return {"success": False, "error": denied.message, "error_code": denied.code}
 
         # Construct progress key for Redis tracking
         progress_key = f"summary_progress:{result.id}"

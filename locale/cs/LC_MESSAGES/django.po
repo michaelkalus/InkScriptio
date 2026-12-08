@@ -684,6 +684,14 @@ msgstr "Šablona nenalezena"
 msgid "You don't have access to this template"
 msgstr "K této šabloně nemáte přístup"
 
+#: core/summary_service.py
+msgid "User account is not active"
+msgstr "Uživatelský účet není aktivní"
+
+#: core/summary_service.py
+msgid "You don't have access to this transcription"
+msgstr "K tomuto přepisu nemáte přístup"
+
 #: core/views.py:1556
 msgid "Cloud providers are disabled in secure mode"
 msgstr "Cloudoví poskytovatelé jsou v bezpečném režimu zakázáni"

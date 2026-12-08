@@ -171,6 +171,7 @@ class SummaryTaskAnthropicTest(TestCase):
         mock_settings.return_value = MagicMock(
             anthropic_model='claude-haiku-4-5-20251001',
             effective_anthropic_api_key='test-key',
+            cloud_summarization_enabled=True, secure_mode_summarization=False,
             ollama_model='llama3.2', ollama_model_large=None,
         )
         mock_anthropic.return_value = {
