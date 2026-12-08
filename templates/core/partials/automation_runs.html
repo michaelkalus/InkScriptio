@@ -24,6 +24,9 @@
                     <span class="text-stone-500">{{ run.started_at|date:"SHORT_DATETIME_FORMAT" }}</span>
                     <a href="{% url 'core:transcription_detail' run.transcription.pk %}" class="truncate text-ink-600 hover:text-ink-800">{{ run.transcription.display_filename }}</a>
                 </div>
+                {% if run.incomplete_note %}
+                <p class="mt-0.5 text-xs text-amber-700">{{ run.incomplete_note }}</p>
+                {% endif %}
                 {% if run.error %}
                 <p class="mt-0.5 text-xs text-red-700">{% if run.action_label %}{{ run.action_label }}: {% endif %}{{ run.error }}</p>
                 {% endif %}

@@ -209,8 +209,11 @@ class SendEmailAction(Action):
 
         success = False
         try:
+            producing_run = result.automation_run
             notifications.send_automation_summary_email(
-                owner, transcription, result, run.automation.name)
+                owner, transcription, result, run.automation.name,
+                transcript_incomplete=(run.transcript_incomplete or bool(
+                    producing_run is not None and producing_run.transcript_incomplete)))
             success = True
         except Exception:
             logger.exception('Automation %s: email delivery failed', run.id)

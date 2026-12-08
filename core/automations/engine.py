@@ -148,6 +148,16 @@ def _precheck_reason(run):
 
 # -- public API --------------------------------------------------------------
 
+def _transcript_state(transcription):
+    """Incomplete-transcript fields for a new run (chunked with failed chunks)."""
+    failed = transcription.failed_chunks or []
+    if not (transcription.is_chunked and failed):
+        return {'transcript_incomplete': False, 'transcript_failed_chunks': None,
+                'transcript_total_chunks': None}
+    return {'transcript_incomplete': True, 'transcript_failed_chunks': len(failed),
+            'transcript_total_chunks': transcription.total_chunks}
+
+
 def evaluate_triggers(transcription):
     """Start runs for the owner's matching automations. Never raises."""
     runs = []
@@ -183,12 +193,21 @@ def start_run(automation, transcription, parent_run=None):
     if automation.get_invalid_reason():
         return None
     source = parent_run.source if parent_run is not None else _source_of(transcription)
+    if parent_run is not None:
+        # A chained run works on the same text the parent run used.
+        incomplete = {
+            'transcript_incomplete': parent_run.transcript_incomplete,
+            'transcript_failed_chunks': parent_run.transcript_failed_chunks,
+            'transcript_total_chunks': parent_run.transcript_total_chunks,
+        }
+    else:
+        incomplete = _transcript_state(transcription)
     try:
         with transaction.atomic():
             return AutomationRun.objects.create(
                 automation=automation, transcription=transcription, parent_run=parent_run,
                 depth=depth, source=source, steps_snapshot=_snapshot(automation),
-                step_results=[])
+                step_results=[], **incomplete)
     except IntegrityError:
         # Only the unique (automation, transcription) constraint means "already ran".
         if AutomationRun.objects.filter(
@@ -394,6 +413,7 @@ def finish_run(run, status, reason='', failed_step=None):
                 'status': status,
                 'failed_step': failed_step if status == AutomationRun.Status.FAILED else None,
                 'depth': fresh.depth,
+                'transcript_incomplete': fresh.transcript_incomplete,
             })
         if status == AutomationRun.Status.COMPLETED:
             _start_chained(fresh)

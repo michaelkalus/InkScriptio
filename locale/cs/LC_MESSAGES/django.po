@@ -3542,6 +3542,15 @@ msgid "An automation has created a summary for your transcription."
 msgstr "Automatizace vytvořila souhrn vašeho přepisu."
 
 #: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid ""
+"Note: this summary was created from an incomplete transcript - some parts of "
+"the recording could not be transcribed."
+msgstr ""
+"Upozornění: tento souhrn vznikl z neúplného přepisu - některé části nahrávky "
+"se nepodařilo přepsat."
+
+#: templates/emails/automation_summary.html
 msgid "Template:"
 msgstr "Šablona:"
 
@@ -3633,6 +3642,15 @@ msgstr "Neznámá akce"
 #: core/automation_views.py
 msgid "The run failed."
 msgstr "Běh selhal."
+
+#: core/automation_views.py
+#, python-format
+msgid "Ran on an incomplete transcript (%(failed)s of %(total)s parts failed)"
+msgstr "Proběhlo nad neúplným přepisem (selhalo %(failed)s z %(total)s částí)"
+
+#: core/automation_views.py
+msgid "Ran on an incomplete transcript"
+msgstr "Proběhlo nad neúplným přepisem"
 
 #: core/automation_views.py templates/core/automation_edit.html
 msgid "Choose an action"

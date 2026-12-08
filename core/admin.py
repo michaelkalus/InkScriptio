@@ -792,8 +792,8 @@ class AutomationAdmin(UnfoldModelAdmin):
 @admin.register(AutomationRun)
 class AutomationRunAdmin(UnfoldModelAdmin):
     """Read-only view of automation runs."""
-    list_display = ('automation', 'transcription', 'status', 'started_at')
-    list_filter = ('status',)
+    list_display = ('automation', 'transcription', 'status', 'transcript_incomplete', 'started_at')
+    list_filter = ('status', 'transcript_incomplete')
 
     def has_add_permission(self, request):
         return False

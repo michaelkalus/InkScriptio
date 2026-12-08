@@ -328,3 +328,44 @@ class SummaryEmailDisclosureAndFooterTest(EmailBase):
         self.run_step()
         self.assertIn('Tento e-mail odeslala va\u0161e automatizace', mail.outbox[0].body)
         self.assertIn('/cs/', mail.outbox[0].body)
+
+
+class IncompleteTranscriptEmailTest(EmailBase):
+    WARNING = ('Note: this summary was created from an incomplete transcript - '
+               'some parts of the recording could not be transcribed.')
+
+    def bodies(self):
+        msg = mail.outbox[0]
+        return msg.body, msg.alternatives[0][0]
+
+    def test_no_warning_for_complete_run(self):
+        self.assertEqual(self.run_step().status, 'done')
+        text, html = self.bodies()
+        self.assertNotIn('incomplete transcript', text)
+        self.assertNotIn('incomplete transcript', html)
+
+    def test_warning_when_sending_run_is_incomplete(self):
+        AutomationRun.objects.filter(pk=self.run.pk).update(transcript_incomplete=True)
+        self.assertEqual(self.run_step().status, 'done')
+        text, html = self.bodies()
+        self.assertIn(self.WARNING, text)
+        self.assertIn(self.WARNING, html)
+        self.assertLess(text.index(self.WARNING), text.index(SUMMARY_TEXT))
+        self.assertLess(html.index(self.WARNING), html.index(SUMMARY_TEXT))
+
+    def test_warning_when_producing_run_is_incomplete(self):
+        parent = self.run
+        AutomationRun.objects.filter(pk=parent.pk).update(
+            transcript_incomplete=True, status=AutomationRun.Status.COMPLETED)
+        child_automation = Automation.objects.create(
+            owner=self.user, name='Child',
+            trigger_type=Automation.Trigger.AUTOMATION_COMPLETED,
+            trigger_automation=self.automation)
+        # The flag lives on the producing run only (e.g. a run created before
+        # the flag existed); the email still warns.
+        self.run = AutomationRun.objects.create(
+            automation=child_automation, transcription=self.t, parent_run=parent, depth=1)
+        self.assertEqual(self.run_step().status, 'done')
+        text, html = self.bodies()
+        self.assertIn(self.WARNING, text)
+        self.assertIn(self.WARNING, html)

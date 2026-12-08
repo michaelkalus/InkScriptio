@@ -626,9 +626,59 @@ class PublishAndAuditTest(EngineBase):
             'status': 'completed',
             'failed_step': None,
             'depth': 0,
+            'transcript_incomplete': False,
         })
         self.assertNotIn('Secret', json.dumps(event.details))
         self.assertNotIn('Secret', json.dumps(self.refresh(run).step_results))
+
+
+class IncompleteTranscriptTest(EngineBase):
+    def make_partial(self):
+        Transcription.objects.filter(pk=self.t.pk).update(
+            is_chunked=True, total_chunks=4,
+            failed_chunks=[{'index': 1, 'error': 'x'}, {'index': 3, 'error': 'y'}])
+        self.t.refresh_from_db()
+
+    def test_start_run_marks_chunked_transcription_with_failed_chunks(self):
+        self.make_partial()
+        run = self.refresh(self.start(self.make_automation(['done'])))
+        self.assertTrue(run.transcript_incomplete)
+        self.assertEqual(run.transcript_failed_chunks, 2)
+        self.assertEqual(run.transcript_total_chunks, 4)
+
+    def test_start_run_leaves_complete_transcription_unmarked(self):
+        run = self.refresh(self.start(self.make_automation(['done'])))
+        self.assertFalse(run.transcript_incomplete)
+        self.assertIsNone(run.transcript_failed_chunks)
+        self.assertIsNone(run.transcript_total_chunks)
+
+    def test_start_run_chunked_without_failures_is_complete(self):
+        Transcription.objects.filter(pk=self.t.pk).update(
+            is_chunked=True, total_chunks=3, failed_chunks=[])
+        self.t.refresh_from_db()
+        run = self.refresh(self.start(self.make_automation(['done'])))
+        self.assertFalse(run.transcript_incomplete)
+        self.assertIsNone(run.transcript_failed_chunks)
+        self.assertIsNone(run.transcript_total_chunks)
+
+    def test_chained_run_inherits_from_parent(self):
+        self.make_partial()
+        parent = self.make_automation(['done'], name='parent')
+        child = self.chained(parent)
+        run = self.start(parent)
+        # A later successful retry clears the failed chunks; the chain still
+        # ran on the text the parent used.
+        Transcription.objects.filter(pk=self.t.pk).update(failed_chunks=[])
+        engine.advance(run.id)
+        child_run = AutomationRun.objects.get(automation=child)
+        self.assertTrue(child_run.transcript_incomplete)
+        self.assertEqual(child_run.transcript_failed_chunks, 2)
+        self.assertEqual(child_run.transcript_total_chunks, 4)
+
+    def test_audit_event_records_flag(self):
+        self.make_partial()
+        engine.advance(self.start(self.make_automation(['done'])).id)
+        self.assertIs(self.run_events().get().details['transcript_incomplete'], True)
 
 
 class RecordStepDataTest(EngineBase):

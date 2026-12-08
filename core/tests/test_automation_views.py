@@ -492,6 +492,40 @@ class EditorRenderTest(AutomationViewBase):
         self.assertNotContains(response, 'RAWDATA')
 
 
+class IncompleteTranscriptNoteTest(AutomationViewBase):
+    def make_run(self, a, name, **fields):
+        media = MediaFile.objects.create(
+            owner=self.user, original_filename=name, file_size=1, mime_type='audio/mp4')
+        t = Transcription.objects.create(
+            owner=self.user, media_file=media, status=Transcription.Status.COMPLETED)
+        return AutomationRun.objects.create(
+            automation=a, transcription=t, status=AutomationRun.Status.COMPLETED, **fields)
+
+    def test_history_shows_note_with_numbers(self):
+        a = self.make(name='Mine')
+        self.add_summary_step(a)
+        self.make_run(a, 'partial.m4a', transcript_incomplete=True,
+                      transcript_failed_chunks=2, transcript_total_chunks=5)
+        response = self.client.get(self.edit_url(a))
+        self.assertContains(response, 'Ran on an incomplete transcript (2 of 5 parts failed)')
+
+    def test_history_note_without_total(self):
+        a = self.make(name='Mine')
+        self.add_summary_step(a)
+        self.make_run(a, 'partial.m4a', transcript_incomplete=True)
+        response = self.client.get(self.edit_url(a))
+        self.assertContains(response, 'Ran on an incomplete transcript')
+        self.assertNotContains(response, 'parts failed')
+
+    def test_history_no_note_for_complete_run(self):
+        a = self.make(name='Mine')
+        self.add_summary_step(a)
+        self.make_run(a, 'full.m4a')
+        response = self.client.get(self.edit_url(a))
+        self.assertContains(response, 'full.m4a')
+        self.assertNotContains(response, 'incomplete transcript')
+
+
 class InputHardeningTest(AutomationViewBase):
     def test_nul_stripped_from_tags_and_name(self):
         response = self.client.post(self.create_url(), self.post_data(

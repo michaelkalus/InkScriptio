@@ -93,8 +93,18 @@ def run_rows(runs):
             'transcription': run.transcription,
             'error': error,
             'action_label': action_label,
+            'incomplete_note': _incomplete_note(run),
         })
     return rows
+
+
+def _incomplete_note(run):
+    if not run.transcript_incomplete:
+        return ''
+    if run.transcript_total_chunks and run.transcript_failed_chunks is not None:
+        return _('Ran on an incomplete transcript (%(failed)s of %(total)s parts failed)') % {
+            'failed': run.transcript_failed_chunks, 'total': run.transcript_total_chunks}
+    return _('Ran on an incomplete transcript')
 
 
 def _lock_owner_automations(owner):

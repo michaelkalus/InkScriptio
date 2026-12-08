@@ -1495,6 +1495,11 @@ class AutomationRun(models.Model):
     source = models.CharField(max_length=20, blank=True)
     steps_snapshot = models.JSONField(default=list, blank=True)
     step_results = models.JSONField(default=list, blank=True)
+    # Transcript state when the run started: a chunked transcription can complete
+    # with failed chunks, the run then works on partial text.
+    transcript_incomplete = models.BooleanField(default=False)
+    transcript_failed_chunks = models.PositiveIntegerField(null=True, blank=True)
+    transcript_total_chunks = models.PositiveIntegerField(null=True, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 

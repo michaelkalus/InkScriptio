@@ -8,7 +8,9 @@
 {% trans "File:" %} {{ filename }}
 {% trans "Template:" %} {{ template_name }}
 {% trans "Automation:" %} {{ automation_name }}
-
+{% if transcript_incomplete %}
+{% trans "Note: this summary was created from an incomplete transcript - some parts of the recording could not be transcribed." %}
+{% endif %}
 {{ summary_text }}
 {% if ai_disclosure %}
 {{ ai_disclosure }}

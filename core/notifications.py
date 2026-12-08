@@ -78,8 +78,12 @@ def _send_email_counted(subject, template_name, context, recipient_email):
     return msg.send()
 
 
-def send_automation_summary_email(user, transcription, ai_result, automation_name):
+def send_automation_summary_email(user, transcription, ai_result, automation_name,
+                                  transcript_incomplete=False):
     """Email a finished AI summary to the user's own address (synchronous).
+
+    transcript_incomplete adds a warning that the summary was made from a
+    transcript with failed parts.
 
     Raises on SMTP failure and when the backend reports 0 sent messages.
     """
@@ -91,6 +95,7 @@ def send_automation_summary_email(user, transcription, ai_result, automation_nam
         'filename': transcription.display_filename,
         'template_name': ai_result.template.name if ai_result.template_id else '',
         'automation_name': automation_name,
+        'transcript_incomplete': bool(transcript_incomplete),
         'summary_text': (ai_result.result or {}).get('text', ''),
         'ai_disclosure': SiteSettings.get().get_ai_disclosure('summary'),
         'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
