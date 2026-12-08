@@ -5,6 +5,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Configurable transcription languages: **Site Settings → Transcription Languages** selects which of 100 languages users are offered (Czech and English by default; nothing checked = all). The upload form, the Files page, live recording, the API and the live WebSocket use the list
+- Per-model language support: a model that cannot transcribe the selected language (for example Japanese with Parakeet) is refused with a message. Parakeet and Canary accept their 25 European languages, Qwen3-ASR its 30 languages; the table is in `docs/guide/languages.md`
+- The form preselects the user's interface language when it is one of the enabled transcription languages
+
+### Changed
+
+- WhisperX: languages without a word-alignment model are transcribed with segment-level timestamps instead of failing
+- Google Cloud STT: the language is sent as a proper locale (for example `da-DK`, `cmn-Hans-CN`) instead of a constructed one
+- Qwen3-ASR receives the language name for every language it supports
+- Summaries are requested in the transcript's language for every language, not only Czech and English
+
+### Fixed
+
+- Qwen3-ASR transcribed only about the first minute of every chunk (the library's default output limit of 512 tokens); the limit now follows the length of the audio, so long recordings are transcribed in full
+- Recordings whose length is an exact multiple of the chunk duration (for example exactly 60 minutes) failed with Parakeet and Canary because of an empty last chunk; a chunk that would only repeat the overlap is no longer created
+- The live recording page offered the interface languages instead of the transcription languages
+- Creating a transcription from the Files page and uploading a recording did not validate the language
+
 ## [0.5.0] - 2026-12-07
 
 First release prepared for publication as open source (MIT).
