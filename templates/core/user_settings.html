@@ -234,13 +234,13 @@
                         </div>
                         <div class="ml-3">
                             <label for="id_secure_mode_both" class="text-sm font-medium text-stone-700">
-                                {% trans "Secure Mode (přepis + sumarizace)" %}
+                                {% trans "Secure Mode (transcription + summarization)" %}
                             </label>
-                            <p class="text-xs text-stone-500">{% trans "Zakáže všechny cloud možnosti." %}</p>
+                            <p class="text-xs text-stone-500">{% trans "Disables all cloud options." %}</p>
                         </div>
                     </div>
 
-                    <!-- Secure Mode přepis -->
+                    <!-- Secure Mode transcription -->
                     <div class="flex items-start ml-6">
                         <div class="flex h-6 items-center">
                             <input type="checkbox" name="secure_mode_transcription_user" id="id_secure_mode_transcription_user"
@@ -250,19 +250,19 @@
                         </div>
                         <div class="ml-3">
                             <label for="id_secure_mode_transcription_user" class="text-sm font-medium text-stone-700">
-                                {% trans "Secure Mode přepis" %}
+                                {% trans "Secure Mode transcription" %}
                             </label>
                             <p class="text-xs text-stone-500">
                                 {% if form.secure_mode_transcription_user.field.disabled %}
                                     {{ form.secure_mode_transcription_user.help_text }}
                                 {% else %}
-                                    {% trans "Cloud přepis bude zakázán." %}
+                                    {% trans "Cloud transcription will be disabled." %}
                                 {% endif %}
                             </p>
                         </div>
                     </div>
 
-                    <!-- Secure Mode sumarizace -->
+                    <!-- Secure Mode summarization -->
                     <div class="flex items-start ml-6">
                         <div class="flex h-6 items-center">
                             <input type="checkbox" name="secure_mode_summarization_user" id="id_secure_mode_summarization_user"
@@ -272,13 +272,13 @@
                         </div>
                         <div class="ml-3">
                             <label for="id_secure_mode_summarization_user" class="text-sm font-medium text-stone-700">
-                                {% trans "Secure Mode sumarizace" %}
+                                {% trans "Secure Mode summarization" %}
                             </label>
                             <p class="text-xs text-stone-500">
                                 {% if form.secure_mode_summarization_user.field.disabled %}
                                     {{ form.secure_mode_summarization_user.help_text }}
                                 {% else %}
-                                    {% trans "Cloud sumarizace bude zakázána." %}
+                                    {% trans "Cloud summarization will be disabled." %}
                                 {% endif %}
                             </p>
                         </div>
@@ -306,9 +306,9 @@
                     <dd class="text-stone-900">{% if profile.effective_retention_files_days %}{% blocktrans with days=profile.effective_retention_files_days %}{{ days }} days{% endblocktrans %}{% else %}{% trans "Never" %}{% endif %}</dd>
                     <dt class="text-stone-500">{% trans "Transcription retention" %}:</dt>
                     <dd class="text-stone-900">{% if profile.effective_retention_transcriptions_days %}{% blocktrans with days=profile.effective_retention_transcriptions_days %}{{ days }} days{% endblocktrans %}{% else %}{% trans "Never" %}{% endif %}</dd>
-                    <dt class="text-stone-500">{% trans "Secure mode přepis" %}:</dt>
+                    <dt class="text-stone-500">{% trans "Secure mode transcription" %}:</dt>
                     <dd class="text-stone-900">{% if profile.is_transcription_secure %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
-                    <dt class="text-stone-500">{% trans "Secure mode sumarizace" %}:</dt>
+                    <dt class="text-stone-500">{% trans "Secure mode summarization" %}:</dt>
                     <dd class="text-stone-900">{% if profile.is_summarization_secure %}{% trans "Enabled" %}{% else %}{% trans "Disabled" %}{% endif %}</dd>
                 </dl>
             </div>

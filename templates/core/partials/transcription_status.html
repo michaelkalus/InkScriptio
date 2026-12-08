@@ -10,7 +10,7 @@
         <div class="flex items-center">
             {% include 'core/partials/status_badge.html' with status=transcription.status %}
             {% if transcription.status == 'processing' %}
-            <span class="ml-3 text-sm text-stone-500">{% if transcription.current_step %}{{ transcription.current_step }}{% else %}{% trans "Processing..." %}{% endif %}</span>
+            <span class="ml-3 text-sm text-stone-500">{% if transcription.current_step %}{{ transcription.current_step_display }}{% else %}{% trans "Processing..." %}{% endif %}</span>
             {% elif transcription.status == 'downloading' %}
             <span class="ml-3 inline-flex items-center gap-1.5 text-sm text-amber-600">
                 <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
