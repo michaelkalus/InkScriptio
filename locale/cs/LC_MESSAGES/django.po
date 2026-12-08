@@ -1960,6 +1960,11 @@ msgstr "dlouhé texty trvají několik minut"
 msgid "%(count)s tokens"
 msgstr "%(count)s tokenů"
 
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Created by automation: %(name)s"
+msgstr "Vytvořeno automatizací: %(name)s"
+
 #: templates/core/transcription_detail.html:675
 #: templates/core/user_settings.html:332
 msgid "Copy"

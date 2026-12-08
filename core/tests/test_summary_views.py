@@ -145,6 +145,51 @@ class SummaryViewsTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(AIToolResult.objects.filter(id=summary.id).exists())
 
+    def test_detail_shows_automation_origin(self):
+        """A summary created by an automation names it; manual and orphaned ones do not."""
+        from core.models import Automation, AutomationRun
+        automation = Automation.objects.create(
+            owner=self.user, name='Weekly digest flow',
+            trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        run = AutomationRun.objects.create(
+            automation=automation, transcription=self.transcription)
+        auto_summary = AIToolResult.objects.create(
+            transcription=self.transcription,
+            tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template, llm_provider='ollama',
+            result={'status': 'completed', 'text': 'Automated text'},
+            automation_run=run)
+        manual = AIToolResult.objects.create(
+            transcription=self.transcription,
+            tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template, llm_provider='ollama',
+            result={'status': 'completed', 'text': 'Manual text'})
+        url = reverse('core:transcription_detail', kwargs={'pk': self.transcription.id})
+
+        content = self.client.get(url).content.decode()
+        self.assertEqual(content.count('Created by automation'), 1)
+        self.assertIn('Weekly digest flow', content)
+
+        # Manual only: no origin note
+        auto_summary.delete()
+        content = self.client.get(url).content.decode()
+        self.assertNotIn('Created by automation', content)
+        self.assertIn('Manual text', content)
+
+        # Automation deleted: FK nulled, page still renders without the note
+        other = Automation.objects.create(
+            owner=self.user, name='Doomed flow',
+            trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        run2 = AutomationRun.objects.create(
+            automation=other, transcription=self.transcription)
+        AIToolResult.objects.filter(pk=manual.pk).update(automation_run=run2)
+        other.delete()
+        manual.refresh_from_db()
+        self.assertIsNone(manual.automation_run_id)
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('Created by automation', response.content.decode())
+
 
 class GenerateSummaryAnthropicViewTest(TestCase):
     def setUp(self):

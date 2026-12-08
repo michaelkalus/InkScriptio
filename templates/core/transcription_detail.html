@@ -706,6 +706,9 @@ function tagInput() {
                             {% if summary.result.input_tokens %} &bull; {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}
                             {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
                         </p>
+                        {% if summary.automation_run.automation %}
+                        <p class="text-xs text-stone-500">{% blocktrans with name=summary.automation_run.automation.name %}Created by automation: {{ name }}{% endblocktrans %}</p>
+                        {% endif %}
                         {% summary_retention_expiry summary transcription as sum_exp %}
                         {% if sum_exp %}
                         <p class="text-xs {% if sum_exp.soon %}text-amber-700 font-medium{% else %}text-stone-400{% endif %}"

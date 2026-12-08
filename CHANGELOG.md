@@ -9,6 +9,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Deployed version in the page footer and an **About** page (`/about/`), both for signed-in users only (nothing is shown on the login page), that shows whether the installation runs a released version or a development build ("3 changes after release v0.6.0"), with links to the manual, releases, source code and license, plus the full version string and the commit
 - The version comes from the `APP_VERSION` Docker build argument (`APP_VERSION=$(git describe --tags --always) docker compose up -d --build`), from the `VERSION` file in a downloaded release archive, from `git describe` in a clone, and otherwise from the latest release in `CHANGELOG.md` (shown as `v0.6.0+dev` when the changelog lists unreleased changes)
+- User automations (**Settings → Automations**): a trigger (a transcription is completed, or another automation completed), conditions on tags (any or all of the chosen tags) and on the source (upload, URL, recording), and up to five ordered steps. The actions are "create a summary" with a chosen template and "email the summary" to the user's own address; a step can use the result of the previous one, and an automation can be chained after another one (up to three levels deep). A failed step stops the automation, never the transcription, and every automation keeps a run history with a result per step
+- Administrator switches in Site Settings: automations on or off, outgoing channels (email) on or off, and an hourly cap of automated deliveries. Automated summaries and emails are audited (`AUTOMATION_*` events, including each external send before it happens); the audit and run data hold ids and names only, never transcript or summary text
+- Summaries created by an automation say so on the transcription detail ("Created by automation: name")
+- Tags can be entered on the recording page and in the create-transcription dialog
+
+### Changed
+
+- A summary now re-checks the user's permissions (provider, secure mode, administrator settings) right before the text is sent to a provider, and fails right away with a clear message when it cannot start, instead of being queued and failing later
 
 ### Fixed
 

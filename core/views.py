@@ -473,7 +473,7 @@ def transcription_detail(request, pk):
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
     summaries = list(transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
-    ).select_related('template').order_by('-created_at'))
+    ).select_related('template', 'automation_run__automation').order_by('-created_at'))
 
     # Detect if any summary is currently being generated
     processing_summary = next(

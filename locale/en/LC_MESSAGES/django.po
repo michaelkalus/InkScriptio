@@ -1942,6 +1942,11 @@ msgstr ""
 msgid "%(count)s tokens"
 msgstr ""
 
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Created by automation: %(name)s"
+msgstr ""
+
 #: templates/core/transcription_detail.html:675
 #: templates/core/user_settings.html:332
 msgid "Copy"
