@@ -34,6 +34,10 @@ DOWNLOAD_QWEN3_MODEL=true      # Qwen3-ASR 1.7B, about 3 GB
 Then enable them in **Site Settings → Enabled Models**. Nothing checked means
 "all models are offered".
 
+Which transcription languages users can choose is set in **Site Settings →
+Transcription Languages** (Czech and English by default). See
+[Transcription languages](languages.md) for what each model supports.
+
 Long recordings are split into chunks (default 10 minutes with 5 seconds of
 overlap, **Site Settings → Chunking**). Lower the chunk length on GPUs with
 less memory.

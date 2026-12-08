@@ -764,6 +764,11 @@ def split_audio(audio_path: str, chunk_minutes: int, overlap_seconds: int, outpu
         subprocess.run(cmd, check=True, capture_output=True)
 
         chunks.append((chunk_path, start, end))
+        if end >= duration:
+            # This chunk already reaches the end. A further chunk would only
+            # repeat audio from the overlap, or be empty when the length is an
+            # exact multiple of the chunk duration (NeMo fails on empty audio).
+            break
         start += chunk_duration  # Next chunk starts where this one ends (minus overlap already included)
         chunk_index += 1
 
