@@ -491,8 +491,8 @@ class Transcription(models.Model):
         if not seconds:
             return _("unknown")
         if seconds < 60:
-            return f"{seconds} seconds"
-        return f"{seconds // 60} min {seconds % 60} sec"
+            return _("%(seconds)d s") % {"seconds": seconds}
+        return _("%(minutes)d min %(seconds)02d s") % {"minutes": seconds // 60, "seconds": seconds % 60}
 
     def get_estimated_completion_time(self):
         """Calculate the wall-clock time when transcription should finish."""

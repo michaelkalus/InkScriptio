@@ -10,31 +10,39 @@
     <link rel="icon" type="image/png" href="{% static 'favicon.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com" nonce="{{ request.csp_nonce }}"></script>
     <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
         theme: {
             extend: {
                 fontFamily: {
-                    display: ['Lora', 'Georgia', 'serif'],
-                    body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+                    // Same type system as the website: one sans for text and headings,
+                    // the mono cut for timestamps, durations and sizes.
+                    display: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                    body: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                    mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
                 },
                 colors: {
+                    // Brand ramp built around the logo ink (#093c5b = 600).
                     ink: {
-                        50:  '#f0f3f7',
-                        100: '#d9e2ec',
-                        200: '#b3c5d7',
-                        300: '#8da8c2',
-                        400: '#678bac',
-                        500: '#4a6e91',
-                        600: '#385573',
-                        700: '#2b4059',
-                        800: '#1e2d40',
-                        900: '#141d2b',
-                        950: '#0b1018',
+                        50:  '#f0f5f9',
+                        100: '#dce7ef',
+                        200: '#b7cddd',
+                        300: '#88abc4',
+                        400: '#5585a7',
+                        500: '#2a6489',
+                        600: '#093c5b',
+                        700: '#08324c',
+                        800: '#0a2a3e',
+                        900: '#071f2f',
+                        950: '#04131d',
                     },
                 },
+                // Radius scale: 4px controls, 6px containers (was 6/8px everywhere).
+                borderRadius: { md: '4px', lg: '6px' },
+                // Cards read as a hairline edge instead of a floating shadow.
+                boxShadow: { sm: '0 0 0 1px rgb(9 60 91 / 0.07), 0 1px 2px rgb(9 60 91 / 0.04)' },
             },
         },
     }
@@ -43,6 +51,8 @@
     <script src="https://unpkg.com/alpinejs@3.15.11/dist/cdn.min.js" defer nonce="{{ request.csp_nonce }}" integrity="sha384-WPtu0YHhJ3arcykfnv1JgUffWDSKRnqnDeTpJUbOc2os2moEmLkIdaeR0trPN4be" crossorigin="anonymous"></script>
     <style nonce="{{ request.csp_nonce }}">
         [x-cloak] { display: none !important; }
+        .font-display { letter-spacing: -0.015em; }
+        .font-mono { font-variant-numeric: tabular-nums; }
         html { scroll-behavior: smooth; }
         .progress-indeterminate {
             background: linear-gradient(90deg,

@@ -9,6 +9,20 @@ from core import languages as transcription_languages
 register = template.Library()
 
 
+@register.filter
+def model_label(key):
+    """Human label for a model key such as 'nvidia-parakeet'."""
+    from core.models import Transcription
+    return dict(Transcription.WhisperModel.choices).get(key, key)
+
+
+@register.filter
+def strategy_label(key):
+    """Human label for a strategy key such as 'local_secure'."""
+    from core.models import Transcription
+    return dict(Transcription.Strategy.choices).get(key, key)
+
+
 @register.simple_tag
 def static_exists(path):
     """Check if a file exists in the static directory."""
@@ -53,6 +67,8 @@ def format_duration(seconds):
         if minutes > 0:
             return f"{hours}h {minutes}m"
         return f"{hours}h"
+    if minutes == 0:
+        return f"{total_seconds % 60} s"
     return f"{minutes}min"
 
 

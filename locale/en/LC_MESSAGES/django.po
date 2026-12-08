@@ -189,7 +189,7 @@ msgstr ""
 
 #: core/forms.py:73 core/models.py:165
 msgid "Local Secure (100% Private)"
-msgstr ""
+msgstr "Local (on this server)"
 
 #: core/forms.py:84
 msgid "Please provide either a file upload or a URL to download from."
@@ -348,7 +348,7 @@ msgstr ""
 
 #: core/models.py:166
 msgid "Cloud Fast (API Based)"
-msgstr ""
+msgstr "Cloud (provider API)"
 
 #: core/models.py:333
 msgid "Transcription"
@@ -1973,7 +1973,7 @@ msgstr ""
 
 #: templates/core/transcription_detail.html:762
 #, python-format
-msgid "Estimated time: +- %(time)s"
+msgid "Estimated time: ~%(time)s"
 msgstr ""
 
 #: templates/core/transcription_detail.html:764
@@ -2182,10 +2182,8 @@ msgid "Secure Local"
 msgstr ""
 
 #: templates/core/upload.html:222
-#, python-format
 msgid ""
-"Processing happens on this server. Data never leaves your infrastructure. "
-"100%% Private."
+"Processing happens on this server. Data never leaves your infrastructure."
 msgstr ""
 
 #: templates/core/upload.html:240
@@ -3306,4 +3304,14 @@ msgstr ""
 
 #: core/steps.py
 msgid "Google Cloud: Transcribing with Chirp 3..."
+msgstr ""
+
+#: core/models.py
+#, python-format
+msgid "%(seconds)d s"
+msgstr ""
+
+#: core/models.py
+#, python-format
+msgid "%(minutes)d min %(seconds)02d s"
 msgstr ""
