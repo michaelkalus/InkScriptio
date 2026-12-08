@@ -74,7 +74,7 @@
 <body class="h-full bg-stone-50 font-body" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <div class="min-h-full">
         {% if user.is_authenticated %}
-        <nav class="bg-white border-b border-stone-200" aria-label="{% trans 'Main navigation' %}"
+        <nav class="relative z-30 bg-white border-b border-stone-200" aria-label="{% trans 'Main navigation' %}"
              x-data="{ mobileMenuOpen: false }" @keydown.escape.window="mobileMenuOpen = false">
             {% with url_name=request.resolver_match.url_name %}
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
