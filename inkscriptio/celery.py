@@ -30,6 +30,10 @@ app.conf.beat_schedule = {
         'task': 'core.tasks.cleanup_expired_notes',
         'schedule': crontab(minute=0),  # hourly
     },
+    'reconcile-automation-runs': {
+        'task': 'core.tasks.reconcile_automation_runs',
+        'schedule': crontab(minute='*/15'),
+    },
 }
 
 # Task routing is defined in settings.py (CELERY_TASK_ROUTES)

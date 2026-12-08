@@ -79,6 +79,12 @@ class EngineBase(TestCase):
             owner=self.user, media_file=self.media, status=Transcription.Status.COMPLETED,
             text='Secret transcript text.')
 
+    def mark_started(self, run, started_at, order=1):
+        """Put step order into the 'started' state (record_step_data cannot set status)."""
+        entry = engine._new_entry(engine._step_by_order(run, order))
+        entry.update(status='started', started_at=started_at)
+        AutomationRun.objects.filter(pk=run.pk).update(step_results=[entry])
+
     def make_automation(self, steps, owner=None, enabled=True, name='auto', **kwargs):
         kwargs.setdefault('trigger_type', Automation.Trigger.TRANSCRIPTION_COMPLETED)
         automation = Automation.objects.create(
@@ -300,8 +306,7 @@ class AdvanceTest(EngineBase):
 
     def test_started_step_is_not_reexecuted(self):
         run = self.start(self.make_automation(['done']))
-        engine.record_step_data(str(run.id), 1, status='started',
-                                started_at=timezone.now().isoformat())
+        self.mark_started(run, timezone.now().isoformat())
         engine.advance(run.id)
         run = self.refresh(run)
         self.assertEqual(CALLS, [])
@@ -547,7 +552,7 @@ class ReconcileTest(EngineBase):
     def test_reconcile_interrupted_step_fails_without_reexecution(self):
         run = self.start(self.make_automation(['done']))
         old = (timezone.now() - timedelta(minutes=20)).isoformat()
-        engine.record_step_data(str(run.id), 1, status='started', started_at=old)
+        self.mark_started(run, old)
         self.age(run, minutes=20)
         with self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(engine.reconcile_runs(), 1)
@@ -559,8 +564,7 @@ class ReconcileTest(EngineBase):
 
     def test_reconcile_recently_started_step_left_alone(self):
         run = self.start(self.make_automation(['done']))
-        engine.record_step_data(str(run.id), 1, status='started',
-                                started_at=timezone.now().isoformat())
+        self.mark_started(run, timezone.now().isoformat())
         self.age(run, minutes=20)
         self.assertEqual(engine.reconcile_runs(), 0)
         self.assertEqual(self.refresh(run).status, AutomationRun.Status.RUNNING)

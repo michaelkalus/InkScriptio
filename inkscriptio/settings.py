@@ -327,6 +327,8 @@ CELERY_TASK_ROUTES = {
     'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
     'core.tasks.extract_audio_task': {'queue': 'local_queue'},
     'core.tasks.post_process_live_recording': {'queue': 'local_queue'},
+    'core.tasks.advance_run': {'queue': 'celery'},
+    'core.tasks.reconcile_automation_runs': {'queue': 'celery'},
 }
 # Note: Docker runs 3 workers (see docker-compose.yml):
 # celery-local:   -Q local_queue --concurrency=1    (GPU transcription)

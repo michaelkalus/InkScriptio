@@ -1501,6 +1501,43 @@ def _send_transcription_notification(transcription, notification_type, error_mes
         logger.warning(f"Could not queue {notification_type} email for transcription {transcription.id}: {e}")
 
 
+def _fire_automation_triggers(transcription):
+    """Start matching automations for a completed transcription. Never raises."""
+    try:
+        from core.automations import engine
+        engine.evaluate_triggers(transcription)
+    except Exception:
+        logger.exception('Automation triggers failed for transcription %s', transcription.pk)
+
+
+def _notify_automation(automation_run_id, result_id, success):
+    """Tell the automation engine a summary reached a terminal state. Never raises.
+
+    Call only after the AIToolResult row holds its final status.
+    """
+    if not automation_run_id:
+        return
+    try:
+        from core.automations import engine
+        engine.on_summary_finished(automation_run_id, str(result_id), success)
+    except Exception:
+        logger.exception('Automation callback failed for run %s', automation_run_id)
+
+
+@shared_task
+def advance_run(run_id):
+    """Execute the next step of an automation run (the engine commits between phases)."""
+    from core.automations import engine
+    engine.advance(run_id)
+
+
+@shared_task
+def reconcile_automation_runs():
+    """Repair automation runs whose callback or task was lost (beat, every 15 min)."""
+    from core.automations import engine
+    return engine.reconcile_runs()
+
+
 def transcribe_audio_logic(self, transcription_id: str, force_local=False, force_cloud=False):
     """Core transcription logic for both local and cloud processing."""
     from core.models import Transcription
@@ -1651,6 +1688,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
             # Send completion notification
             _send_transcription_notification(transcription, 'transcription_completed')
+
+            # Start automations while the media file still exists (its source is a condition)
+            _fire_automation_triggers(transcription)
 
             # Delete file if requested
             if transcription.delete_file_after_transcription and transcription.media_file:
@@ -1889,6 +1929,7 @@ def post_process_live_recording(self, transcription_id: str):
     if not transcription.media_file:
         transcription.diarization_pending = False
         transcription.save(update_fields=['diarization_pending'])
+        _fire_automation_triggers(transcription)
         return
 
     audio_path = transcription.media_file.file.path
@@ -1957,6 +1998,9 @@ def post_process_live_recording(self, transcription_id: str):
                 os.unlink(temp_audio.name)
             except OSError:
                 pass
+        # Streaming recordings were saved as completed before diarization; automations
+        # wait for the speaker labels but run even when diarization failed.
+        _fire_automation_triggers(transcription)
 
 
 @shared_task
@@ -2047,6 +2091,9 @@ def cleanup_orphaned_summaries(on_startup=False):
     legitimately slow summaries.
 
     Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
+
+    Automation runs waiting on a summary failed here are not notified directly:
+    automations.engine.reconcile_runs (beat, every 15 min) fails those runs.
     """
     from datetime import timedelta
 
@@ -2252,6 +2299,11 @@ def cleanup_audit_logs():
         'transcription_logs_anonymized': anonymized_transcription_logs,
         'summary_logs_anonymized': anonymized_summary_logs,
     }
+    try:
+        from core.automations import engine
+        counts['automation_runs_deleted'] = engine.purge_old_runs(days)
+    except Exception:
+        logger.exception('Automation run purge failed')
     if any(v for k, v in counts.items() if k != 'audit_retention_days'):
         AuditEvent.log(AuditEvent.EventType.AUDIT_LOG_CLEANUP, details=counts)
     logger.info(f"[InkScriptio] Audit log cleanup: {counts}")
@@ -2346,6 +2398,8 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
                 transcription.completed_at = timezone.now()
 
             transcription.save()
+            if transcription.status == Transcription.Status.COMPLETED and not transcription.failed_chunks:
+                _fire_automation_triggers(transcription)
 
     finally:
         shutil.rmtree(chunk_dir, ignore_errors=True)
@@ -2362,7 +2416,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         template_id: UUID summary template (string)
         provider: "ollama" | "openai" | "anthropic"
         result_id: UUID of pre-created AIToolResult (None = create new, for backward compat)
-        automation_run_id: UUID of the AutomationRun that started this summary (not used yet)
+        automation_run_id: UUID of the AutomationRun that started this summary (called back when final)
 
     Returns:
         dict: {"success": True, "result_id": uuid}
@@ -2407,8 +2461,14 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             if not claimed:
                 if not AIToolResult.objects.filter(id=result_id).exists():
                     logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
+                    _notify_automation(automation_run_id, result_id, False)
                     return {"success": False, "error": "AIToolResult not found"}
                 logger.warning(f"AIToolResult {result_id} is not queued, skipping duplicate delivery")
+                # The first delivery owns the outcome; only repeat it when already final.
+                existing = AIToolResult.objects.filter(id=result_id).first()
+                state = (existing.result or {}).get('status') if existing else None
+                if state in ('completed', 'failed'):
+                    _notify_automation(automation_run_id, result_id, state == 'completed')
                 return {"success": False, "error": "AIToolResult already claimed"}
             result = AIToolResult.objects.get(id=result_id)
             logger.info(f"Loaded AIToolResult {result.id}, status: queued -> processing")
@@ -2431,6 +2491,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.result = {"status": "failed", "error": denied.message}
             result.save(update_fields=['result'])
             _create_summary_log(result, transcription, 'failed')
+            _notify_automation(automation_run_id, result.id, False)
             return {"success": False, "error": denied.message, "error_code": denied.code}
 
         # Construct progress key for Redis tracking
@@ -2529,6 +2590,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             f"Summary generated successfully: {result.id} "
             f"({result.tokens_used} tokens, {result.generation_time_seconds:.1f}s)"
         )
+        _notify_automation(automation_run_id, result.id, True)
 
         return {
             "success": True,
@@ -2550,6 +2612,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             if 'transcription' in locals():
                 _create_summary_log(result, transcription, 'failed')
             logger.info(f"Marked AIToolResult {result.id} as failed")
+            _notify_automation(automation_run_id, result.id, False)
 
         # Re-raise to mark Celery task as failed
         raise

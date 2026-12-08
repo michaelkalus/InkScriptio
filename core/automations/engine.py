@@ -60,7 +60,7 @@ def _snapshot(automation):
             'order': step.order,
             'action_type': step.action_type,
             'config': step.config or {},
-            'summary_template_id': step.summary_template_id,
+            'summary_template_id': str(step.summary_template_id) if step.summary_template_id else None,
         }
         for step in automation.steps.order_by('order')
     ]
@@ -102,7 +102,7 @@ def _current(run):
 
 
 def _lock(run_id):
-    return (AutomationRun.objects.select_for_update()
+    return (AutomationRun.objects.select_for_update(of=('self',))
             .select_related('automation', 'automation__owner', 'transcription')
             .filter(pk=run_id).first())
 
@@ -189,7 +189,7 @@ def enqueue_advance(run_id):
     def _publish():
         try:
             from core.tasks import advance_run
-            advance_run.apply_async(args=[run_id])
+            advance_run.apply_async(args=[run_id], queue='celery')
         except Exception:
             logger.exception('Could not publish advance_run for automation run %s; '
                              'reconcile will retry', run_id)
@@ -401,7 +401,12 @@ def _start_chained(run):
 
 
 def record_step_data(run_id, order, **data):
-    """Merge data into the step result entry for order (created when missing)."""
+    """Merge data into the step result entry for order (created when missing).
+
+    The step status is owned by the engine and cannot be set through here.
+    """
+    if 'status' in data:
+        raise ValueError('record_step_data cannot set the step status')
     with transaction.atomic():
         run = _lock(run_id)
         if run is None:
