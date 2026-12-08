@@ -110,7 +110,7 @@ with the well-known community string `public`.
 | `web` | Web application, WebSocket endpoint, local live transcription | | yes |
 | `postgres` | Database | | |
 | `redis` | Message broker and progress data | | |
-| `celery-local` | Local transcription, diarization, audio extraction from video | `local_queue`, one job at a time | yes |
+| `celery-local` | Local transcription, diarization, audio extraction from video | `local_queue`, one job at a time; the worker process is replaced after 10 jobs so that GPU memory a model library does not release cannot build up | yes |
 | `celery-summary` | Summaries | `summary_queue`, one job at a time | |
 | `celery-cloud` | Cloud transcription, email | `celery`, up to four jobs | |
 | `celery-beat` | Starts the scheduled jobs below | | |

@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- GPU memory stayed allocated in the `celery-local` worker after every Parakeet job (about 0.5 GB per job, up to about 2.6 GB), so a following Canary job could fail with CUDA out of memory on a 12 GB card. NeMo caches a method of its local-attention layers with `lru_cache`, which keeps the layers alive after the model is deleted; the cache is now emptied when a Parakeet or Canary job ends, also after a failure (#9)
+- The `celery-local` worker process is replaced after 10 jobs (`--max-tasks-per-child=10` in `docker-compose.yml`) as a safeguard against GPU memory that model libraries do not release; about 60 MiB per Parakeet job still remains outside Python's control
+
 ## [0.6.0] - 2026-12-08
 
 ### Added
