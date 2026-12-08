@@ -3235,3 +3235,6 @@ msgstr "Vybraný model nepodporuje jazyk: %(language)s. Zvolte jiný model nebo 
 #, python-format
 msgid "Language %(language)s is not available"
 msgstr "Jazyk %(language)s není dostupný"
+
+msgid "Media file"
+msgstr "Mediální soubor"

@@ -1400,6 +1400,28 @@ def transcribe_audio(self, transcription_id: str):
         print(f"[InkScriptio] ROUTER: Transcription {transcription_id} not found")
 
 
+def _retention_notice(transcription):
+    """When the media file and the transcription will be deleted, for the email.
+
+    Dates are ISO strings (the context travels through Celery as JSON). Keys are
+    present only when something is going to be deleted.
+    """
+    from datetime import timedelta
+
+    notice = {}
+    profile = getattr(transcription.owner, 'profile', None)
+    media_file = transcription.media_file
+    if transcription.delete_file_after_transcription:
+        notice['media_deleted_after_transcription'] = True
+    elif media_file and profile and profile.effective_retention_files_days is not None:
+        expires = media_file.created_at + timedelta(days=profile.effective_retention_files_days)
+        notice['media_expires'] = expires.isoformat()
+    if profile and profile.effective_retention_transcriptions_days is not None:
+        expires = transcription.created_at + timedelta(days=profile.effective_retention_transcriptions_days)
+        notice['transcription_expires'] = expires.isoformat()
+    return notice
+
+
 def _send_transcription_notification(transcription, notification_type, error_message=None):
     """Send email notification for transcription events if enabled."""
     try:
@@ -1411,10 +1433,8 @@ def _send_transcription_notification(transcription, notification_type, error_mes
             'filename': transcription.display_filename,
             'model': transcription.get_whisper_model_display(),
         }
-        if transcription.processing_duration_seconds:
-            minutes = int(transcription.processing_duration_seconds // 60)
-            seconds = int(transcription.processing_duration_seconds % 60)
-            ctx['duration'] = f"{minutes}m {seconds}s" if minutes else f"{seconds}s"
+        if notification_type == 'transcription_completed':
+            ctx.update(_retention_notice(transcription))
         if error_message:
             ctx['error_message'] = error_message
         send_notification_email.delay(notification_type, transcription.owner_id, ctx)

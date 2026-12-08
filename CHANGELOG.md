@@ -17,6 +17,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Google Cloud STT: the language is sent as a proper locale (for example `da-DK`, `cmn-Hans-CN`) instead of a constructed one
 - Qwen3-ASR receives the language name for every language it supports
 - Summaries are requested in the transcript's language for every language, not only Czech and English
+- Transcription-completed email: shows when the media file and the transcription will be deleted under the retention policy (or that the file was deleted after transcription) instead of the processing time
 
 ### Fixed
 

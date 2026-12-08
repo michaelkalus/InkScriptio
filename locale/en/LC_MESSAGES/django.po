@@ -3169,3 +3169,6 @@ msgstr ""
 #, python-format
 msgid "Language %(language)s is not available"
 msgstr ""
+
+msgid "Media file"
+msgstr "Media file"

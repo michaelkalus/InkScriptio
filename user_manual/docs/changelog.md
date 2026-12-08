@@ -12,6 +12,7 @@
 
 - WhisperX přepíše i jazyky, pro které nemá model pro zarovnání slov — časové značky jsou pak po větách místo po slovech
 - AI shrnutí se píše v jazyce přepisu u všech jazyků, nejen u češtiny a angličtiny
+- **E-mail o dokončení přepisu** místo doby zpracování uvádí, kdy bude nahrávka a přepis automaticky smazán (podle nastavené doby uchování), případně že byla nahrávka smazána hned po přepisu
 
 ### Opraveno
 
