@@ -189,6 +189,16 @@ class FindSummaryResultTest(ActionBase):
             automation=child_auto, transcription=self.t, parent_run=self.run, depth=1)
         self.assertEqual(find_summary_result(child), r)
 
+    def test_parent_run_cycle_terminates(self):
+        auto_b = Automation.objects.create(
+            owner=self.user, name='b', trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        run_b = AutomationRun.objects.create(
+            automation=auto_b, transcription=self.t, parent_run=self.run, depth=1)
+        AutomationRun.objects.filter(pk=self.run.pk).update(parent_run=run_b)
+        self.run.refresh_from_db()
+        self.assertEqual(self.run.parent_run_id, run_b.pk)
+        self.assertIsNone(find_summary_result(self.run))
+
 
 class RegistryTest(ActionBase):
     def test_registry(self):

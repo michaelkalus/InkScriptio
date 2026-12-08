@@ -99,7 +99,7 @@ class CreateSummaryAction(Action):
         except summary_service.SummaryNotAllowed as denied:
             return StepOutcome('failed', error=denied.message)
 
-        # Written before dispatch: the hourly cap counts these events.
+        # Written before start_summary on purpose: the hourly cap counts these events.
         AuditEvent.log(
             AuditEvent.EventType.GENERATE_SUMMARY, user=owner,
             details={
@@ -126,19 +126,19 @@ def get_action(key):
 
 def find_summary_result(run, before_order=None):
     """Nearest preceding create_summary output of this run, else of its ancestors."""
+    ancestors = []
     seen = set()
     current = run
-    allowed_runs = []
     while current is not None and current.pk not in seen:
         seen.add(current.pk)
-        allowed_runs.append(current.pk)
+        ancestors.append(current)
         current = current.parent_run
-    node = run
-    first = True
-    while node is not None:
+    allowed_runs = [node.pk for node in ancestors]
+
+    for index, node in enumerate(ancestors):
         entries = sorted(node.step_results or [], key=lambda e: e.get('order', 0))
         for entry in reversed(entries):
-            if first and before_order is not None and entry.get('order', 0) >= before_order:
+            if index == 0 and before_order is not None and entry.get('order', 0) >= before_order:
                 continue
             if entry.get('action_type') != 'create_summary':
                 continue
@@ -152,6 +152,4 @@ def find_summary_result(run, before_order=None):
             if result is not None and (result.result or {}).get('status') == 'completed':
                 return result
             return None
-        node = node.parent_run
-        first = False
     return None
