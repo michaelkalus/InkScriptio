@@ -16,6 +16,8 @@ Usage:
 Screenshots go to user_manual/docs/assets/screenshots/ as <name>.png for
 Czech and <name>.en.png for English (the manual picks the localized file).
 Run it once per language, each time with a user that has no data yet.
+transcription-detail(.en).png is the hand-made screenshot the product website
+uses too; it is not overwritten while the file exists (see KEPT_SHOTS).
 The exit code is 1 when a check fails; the report is printed and saved as
 walkthrough-<lang>.json next to the screenshots (not committed).
 """
@@ -31,6 +33,9 @@ from playwright.sync_api import sync_playwright
 REPO = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = REPO / "user_manual" / "docs" / "assets" / "screenshots"
 VIEWPORT = {"width": 1280, "height": 800}
+# Screenshots shared with the product website and taken by hand from a real
+# transcription. An existing file is kept; delete it to have it retaken here.
+KEPT_SHOTS = {"transcription-detail"}
 
 
 class Walkthrough:
@@ -51,6 +56,9 @@ class Walkthrough:
     def shot(self, page, name, full_page=False):
         suffix = "" if self.lang == "cs" else f".{self.lang}"
         target = self.out / f"{name}{suffix}.png"
+        if name in KEPT_SHOTS and target.exists():
+            print(f"       kept {target.name} (hand-made, delete the file to retake it)")
+            return
         page.screenshot(path=str(target), full_page=full_page)
         print(f"       screenshot {target.name}")
 
