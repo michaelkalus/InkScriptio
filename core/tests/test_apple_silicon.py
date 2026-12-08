@@ -1,0 +1,211 @@
+"""
+Tests for the Apple Silicon (macOS) backend without mlx installed.
+
+mlx, mlx_whisper and parakeet_mlx are injected as fake modules via sys.modules;
+model download (snapshot_download) and diarization are mocked.
+"""
+import sys
+import types
+from unittest import mock, skipUnless
+
+from django.test import SimpleTestCase, TestCase, override_settings
+
+from core import apple_silicon, tasks
+from core.models import SiteSettings
+from core.utils import is_whisper_model_available
+
+
+def _fake_mlx_modules(whisper_result=None, parakeet_model=None):
+    mlx = types.ModuleType("mlx")
+    mlx_core = types.ModuleType("mlx.core")
+    mlx_core.clear_cache = mock.MagicMock()
+    mlx.core = mlx_core
+
+    mlx_whisper = types.ModuleType("mlx_whisper")
+    mlx_whisper.transcribe = mock.MagicMock(return_value=whisper_result or {"segments": []})
+
+    parakeet_mlx = types.ModuleType("parakeet_mlx")
+    parakeet_mlx.from_pretrained = mock.MagicMock(return_value=parakeet_model)
+    return {
+        "mlx": mlx,
+        "mlx.core": mlx_core,
+        "mlx_whisper": mlx_whisper,
+        "parakeet_mlx": parakeet_mlx,
+    }
+
+
+def _fake_hf(snapshot):
+    hub = types.ModuleType("huggingface_hub")
+    hub.snapshot_download = snapshot
+    return {"huggingface_hub": hub}
+
+
+try:
+    import numpy  # noqa: F401
+    HAS_NUMPY = True
+except ImportError:  # light test venv
+    HAS_NUMPY = False
+
+
+class _FakeSentence:
+    def __init__(self, text, start, end):
+        self.text, self.start, self.end = text, start, end
+
+
+class _FakeTranscription:
+    def __init__(self, model, language="cs"):
+        self.whisper_model = model
+        self.language = language
+        self.steps = []
+
+    def update_step(self, msg):
+        self.steps.append(msg)
+
+
+@override_settings(WHISPER_DEVICE="mps", LOCAL_WORKER_PLATFORM="macos", WHISPER_LOCAL_FILES_ONLY=False)
+class AppleSiliconTranscribeTests(SimpleTestCase):
+    def setUp(self):
+        self.snapshot = mock.MagicMock(return_value="/models/snap")
+        patcher = mock.patch.dict(sys.modules, _fake_hf(self.snapshot))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        diar = mock.patch.object(
+            tasks, "diarize_and_merge",
+            side_effect=lambda segs, path, label: [dict(s, speaker="SPEAKER_00") for s in segs],
+        )
+        self.diarize = diar.start()
+        self.addCleanup(diar.stop)
+
+    def test_whisper_turbo_uses_mlx_without_diarization(self):
+        result = {"segments": [
+            {"start": 0.0, "end": 1.234, "text": " Dobry den. "},
+            {"start": 1.3, "end": 2.0, "text": "  "},
+            {"start": 2.0, "end": 3.5, "text": "Jak se mate?"},
+        ]}
+        fakes = _fake_mlx_modules(whisper_result=result)
+        with mock.patch.dict(sys.modules, fakes):
+            text, segments = apple_silicon.transcribe(_FakeTranscription("turbo"), "/a.wav")
+
+        self.assertEqual(text, "Dobry den. Jak se mate?")
+        self.assertEqual(segments, [
+            {"start": 0.0, "end": 1.23, "text": "Dobry den."},
+            {"start": 2.0, "end": 3.5, "text": "Jak se mate?"},
+        ])
+        self.snapshot.assert_called_once_with(
+            "mlx-community/whisper-large-v3-turbo", cache_dir=mock.ANY, local_files_only=False)
+        kwargs = fakes["mlx_whisper"].transcribe.call_args.kwargs
+        self.assertEqual(kwargs["path_or_hf_repo"], "/models/snap")
+        self.assertEqual(kwargs["language"], "cs")
+        self.diarize.assert_not_called()
+
+    def test_whisperx_maps_to_mlx_large_v3_with_diarization(self):
+        fakes = _fake_mlx_modules(whisper_result={"segments": [{"start": 0, "end": 1, "text": "Ahoj"}]})
+        with mock.patch.dict(sys.modules, fakes):
+            text, segments = apple_silicon.transcribe(_FakeTranscription("whisperx-large-v3"), "/a.wav")
+
+        self.snapshot.assert_called_once_with(
+            "mlx-community/whisper-large-v3-mlx", cache_dir=mock.ANY, local_files_only=False)
+        self.diarize.assert_called_once()
+        self.assertEqual(segments[0]["speaker"], "SPEAKER_00")
+        self.assertEqual(text, "Ahoj")
+
+    def test_parakeet_uses_sentences_and_diarization(self):
+        model = mock.MagicMock()
+        model.transcribe.return_value = types.SimpleNamespace(sentences=[
+            _FakeSentence(" Dobry den. ", 0.08, 0.9),
+            _FakeSentence("Jak se mate?", 1.0, 2.456),
+        ])
+        fakes = _fake_mlx_modules(parakeet_model=model)
+        with mock.patch.dict(sys.modules, fakes):
+            text, segments = apple_silicon.transcribe(_FakeTranscription("nvidia-parakeet"), "/a.wav")
+
+        fakes["parakeet_mlx"].from_pretrained.assert_called_once_with("/models/snap")
+        self.snapshot.assert_called_once_with(
+            "mlx-community/parakeet-tdt-0.6b-v3", cache_dir=mock.ANY, local_files_only=False)
+        model.transcribe.assert_called_once_with(
+            "/a.wav",
+            chunk_duration=apple_silicon.PARAKEET_CHUNK_SECONDS,
+            overlap_duration=apple_silicon.PARAKEET_OVERLAP_SECONDS,
+        )
+        self.assertEqual(segments, [
+            {"start": 0.08, "end": 0.9, "text": "Dobry den.", "speaker": "SPEAKER_00"},
+            {"start": 1.0, "end": 2.46, "text": "Jak se mate?", "speaker": "SPEAKER_00"},
+        ])
+        self.assertEqual(text, "Dobry den. Jak se mate?")
+
+    def test_unsupported_models_fail_with_clear_message(self):
+        for model in ("nvidia-canary-1b-v2", "qwen3-asr-1.7b"):
+            with self.subTest(model=model), mock.patch.dict(sys.modules, _fake_mlx_modules()):
+                with self.assertRaisesRegex(Exception, "not supported on the macOS worker"):
+                    apple_silicon.transcribe(_FakeTranscription(model), "/a.wav")
+
+
+class AppleSiliconPlatformTests(SimpleTestCase):
+    @override_settings(WHISPER_DEVICE="cpu", LOCAL_WORKER_PLATFORM="")
+    def test_linux_defaults(self):
+        self.assertFalse(apple_silicon.is_mps_worker())
+        self.assertFalse(apple_silicon.is_macos_platform())
+
+    @override_settings(WHISPER_DEVICE="cpu", LOCAL_WORKER_PLATFORM="macos")
+    def test_web_container_with_macos_worker(self):
+        self.assertFalse(apple_silicon.is_mps_worker())
+        self.assertTrue(apple_silicon.is_macos_platform())
+
+    @override_settings(WHISPER_DEVICE="mps", LOCAL_WORKER_PLATFORM="")
+    def test_mps_device_implies_macos(self):
+        self.assertTrue(apple_silicon.is_mps_worker())
+        self.assertTrue(apple_silicon.is_macos_platform())
+
+    @override_settings(WHISPER_DEVICE="cpu", LOCAL_WORKER_PLATFORM="macos")
+    def test_availability_in_web_container(self):
+        self.assertTrue(is_whisper_model_available("nvidia-parakeet"))
+        self.assertTrue(is_whisper_model_available("turbo"))
+        self.assertFalse(is_whisper_model_available("nvidia-canary-1b-v2"))
+        self.assertFalse(is_whisper_model_available("qwen3-asr-1.7b"))
+        self.assertTrue(is_whisper_model_available("deepgram-nova3"))
+
+    @override_settings(WHISPER_DEVICE="mps", WHISPER_LOCAL_FILES_ONLY=True)
+    def test_availability_offline_worker_checks_cache(self):
+        snap = mock.MagicMock(return_value="/snap")
+        with mock.patch.dict(sys.modules, _fake_hf(snap)):
+            self.assertTrue(is_whisper_model_available("large-v3"))
+        snap.assert_called_once_with(
+            "mlx-community/whisper-large-v3-mlx", cache_dir=mock.ANY, local_files_only=True)
+        with mock.patch.dict(sys.modules, _fake_hf(mock.MagicMock(side_effect=FileNotFoundError))):
+            self.assertFalse(is_whisper_model_available("large-v3"))
+
+
+class MacosModelChoicesTests(TestCase):
+    @override_settings(LOCAL_WORKER_PLATFORM="macos", WHISPER_DEVICE="cpu")
+    def test_only_apple_silicon_models_offered(self):
+        keys = [k for k, _ in SiteSettings.get().get_local_model_choices()]
+        self.assertIn("nvidia-parakeet", keys)
+        self.assertIn("turbo", keys)
+        self.assertIn("whisperx-large-v3", keys)
+        self.assertNotIn("nvidia-canary-1b-v2", keys)
+        self.assertNotIn("qwen3-asr-1.7b", keys)
+
+    @override_settings(LOCAL_WORKER_PLATFORM="macos", WHISPER_DEVICE="cpu")
+    def test_enabled_list_is_intersected(self):
+        site = SiteSettings.get()
+        site.enabled_local_models = ["nvidia-canary-1b-v2", "nvidia-parakeet"]
+        self.assertEqual([k for k, _ in site.get_local_model_choices()], ["nvidia-parakeet"])
+
+    @override_settings(LOCAL_WORKER_PLATFORM="", WHISPER_DEVICE="cpu")
+    def test_linux_unchanged(self):
+        keys = [k for k, _ in SiteSettings.get().get_local_model_choices()]
+        self.assertIn("nvidia-canary-1b-v2", keys)
+        self.assertIn("qwen3-asr-1.7b", keys)
+
+
+@skipUnless(HAS_NUMPY, "numpy not installed")
+class LoadAudioTests(SimpleTestCase):
+    def test_load_audio_16k_converts_pcm(self):
+        import numpy as np
+        pcm = np.array([0, 16384, -32768], dtype=np.int16).tobytes()
+        with mock.patch("core.tasks.subprocess.run",
+                        return_value=types.SimpleNamespace(stdout=pcm)) as run:
+            audio = tasks.load_audio_16k("/a.m4a")
+        self.assertEqual(audio.dtype, np.float32)
+        self.assertEqual(audio.tolist(), [0.0, 0.5, -1.0])
+        self.assertIn("16000", run.call_args.args[0])
