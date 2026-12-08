@@ -3511,3 +3511,64 @@ msgstr "Sumarizaci se nepodařilo spustit"
 #: core/automations/actions.py
 msgid "The transcription has no text to summarize"
 msgstr "Přepis neobsahuje žádný text k sumarizaci"
+
+#: core/notifications.py
+#, python-format
+msgid "Summary ready: %(filename)s"
+msgstr "Souhrn je hotový: %(filename)s"
+
+#: templates/emails/automation_summary.html
+msgid "Summary ready"
+msgstr "Souhrn je hotový"
+
+#: templates/emails/automation_summary.html
+msgid "An automation has created a summary for your transcription."
+msgstr "Automatizace vytvořila souhrn vašeho přepisu."
+
+#: templates/emails/automation_summary.html
+msgid "Template:"
+msgstr "Šablona:"
+
+#: templates/emails/automation_summary.html
+msgid "Automation:"
+msgstr "Automatizace:"
+
+#: core/automations/actions.py
+msgid "Send summary by email"
+msgstr "Odeslat souhrn e-mailem"
+
+#: core/automations/actions.py
+msgid "Email delivery of automation results is not enabled"
+msgstr "Odesílání výsledků automatizací e-mailem není povoleno"
+
+#: core/automations/actions.py
+msgid "Email notifications are disabled"
+msgstr "E-mailová upozornění jsou vypnutá"
+
+#: core/automations/actions.py
+msgid "Email delivery is not configured"
+msgstr "Odesílání e-mailů není nastaveno"
+
+#: core/automations/actions.py
+msgid "Your account has no email address"
+msgstr "Váš účet nemá e-mailovou adresu"
+
+#: core/automations/actions.py
+msgid "The automation owner no longer exists."
+msgstr "Vlastník automatizace již neexistuje."
+
+#: core/automations/actions.py
+msgid "There is no summary to send."
+msgstr "Není žádný souhrn k odeslání."
+
+#: core/automations/actions.py
+msgid "Delivery state unknown, the email was not sent again."
+msgstr "Stav doručení není známý, e-mail nebyl odeslán znovu."
+
+#: core/automations/actions.py
+msgid "The delivery could not be recorded, the email was not sent."
+msgstr "Odeslání se nepodařilo zaznamenat, e-mail nebyl odeslán."
+
+#: core/automations/actions.py
+msgid "The email could not be delivered."
+msgstr "E-mail se nepodařilo doručit."

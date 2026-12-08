@@ -24,6 +24,16 @@ def _check_email_configured():
     return bool(settings.EMAIL_HOST)
 
 
+def is_real_email_backend():
+    """False for backends that never deliver (console, dummy, file)."""
+    backend = getattr(settings, 'EMAIL_BACKEND', '') or ''
+    return backend not in (
+        'django.core.mail.backends.console.EmailBackend',
+        'django.core.mail.backends.dummy.EmailBackend',
+        'django.core.mail.backends.filebased.EmailBackend',
+    )
+
+
 def _build_absolute_url(path):
     """Build absolute URL from relative path using SITE_URL."""
     site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000').rstrip('/')
@@ -46,6 +56,12 @@ def _send_email(subject, template_name, context, recipient_email):
     Render and send HTML + plain text email.
     Raises exception on failure (handled by Celery retry).
     """
+    _send_email_counted(subject, template_name, context, recipient_email)
+    return True
+
+
+def _send_email_counted(subject, template_name, context, recipient_email):
+    """Same as _send_email but returns the number of messages the backend sent."""
     context['site_url'] = _build_absolute_url('')
     context['settings_url'] = _build_absolute_url('/settings/')
 
@@ -59,8 +75,32 @@ def _send_email(subject, template_name, context, recipient_email):
         to=[recipient_email],
     )
     msg.attach_alternative(html_content, 'text/html')
-    msg.send()
-    return True
+    return msg.send()
+
+
+def send_automation_summary_email(user, transcription, ai_result, automation_name):
+    """Email a finished AI summary to the user's own address (synchronous).
+
+    Raises on SMTP failure and when the backend reports 0 sent messages.
+    """
+    ctx = {
+        'username': user.username,
+        'filename': transcription.display_filename,
+        'template_name': ai_result.template.name if ai_result.template_id else '',
+        'automation_name': automation_name,
+        'summary_text': (ai_result.result or {}).get('text', ''),
+        'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
+    }
+    with translation.override(_get_user_language(user)):
+        filename = ' '.join(str(ctx['filename']).split())  # no CR/LF in the subject
+        sent = _send_email_counted(
+            subject=_('Summary ready: %(filename)s') % {'filename': filename},
+            template_name='automation_summary',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
 
 
 @shared_task(

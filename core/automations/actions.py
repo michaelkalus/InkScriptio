@@ -1,5 +1,7 @@
 """Pluggable actions executed by automation steps."""
 from dataclasses import dataclass, field
+import logging
+import uuid
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
@@ -9,6 +11,8 @@ from django.utils.translation import gettext as _, gettext_lazy
 from accounts.models import AuditEvent
 from core import summary_service
 from core.models import AIToolResult, SiteSettings, SummaryTemplate
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -120,7 +124,109 @@ class CreateSummaryAction(Action):
         return StepOutcome('waiting', {'ai_tool_result_id': str(result.id)})
 
 
-REGISTRY = {action.key: action for action in (CreateSummaryAction(),)}
+class SendEmailAction(Action):
+    """Email the nearest preceding summary to the owner's own address.
+
+    Order in execute (the engine runs it in autocommit, no lock held):
+    authorize -> find summary -> refuse a repeat -> store attempt_id (committed)
+    -> audit 'attempt' (committed) -> send -> audit 'outcome'.
+    """
+    key = 'send_email'
+    label = gettext_lazy('Send summary by email')
+    external_channel = 'email'
+
+    def validate_config(self, step_data):
+        return {}  # the recipient is never configurable
+
+    def availability(self, user, site_settings):
+        from django.conf import settings as django_settings
+        from core import notifications
+        if not site_settings.is_automation_channel_enabled('email'):
+            return _('Email delivery of automation results is not enabled')
+        if not site_settings.email_notifications_enabled:
+            return _('Email notifications are disabled')
+        if not django_settings.EMAIL_HOST or not notifications.is_real_email_backend():
+            return _('Email delivery is not configured')
+        if not user.email:
+            return _('Your account has no email address')
+        return ''
+
+    def _stored_attempt(self, run_id, order):
+        from core.models import AutomationRun
+        fresh = AutomationRun.objects.filter(pk=run_id).values_list(
+            'step_results', flat=True).first()
+        for entry in fresh or []:
+            if entry.get('order') == order:
+                return entry.get('attempt_id') or ''
+        return ''
+
+    def execute(self, run, step):
+        from django.contrib.auth.models import User
+        from core import notifications
+        from core.automations import engine
+
+        order = step['order']
+        owner = User.objects.select_related('profile').filter(
+            pk=run.automation.owner_id).first()
+        if owner is None:
+            return StepOutcome('failed', error=_('The automation owner no longer exists.'))
+        reason = self.availability(owner, SiteSettings.get())
+        if reason:
+            return StepOutcome('failed', error=reason)
+
+        result = find_summary_result(run, before_order=order)
+        if result is None:
+            return StepOutcome('failed', error=_('There is no summary to send.'))
+
+        if self._stored_attempt(run.id, order):
+            return StepOutcome('failed', error=_(
+                'Delivery state unknown, the email was not sent again.'))
+
+        attempt_id = str(uuid.uuid4())
+        transcription = run.transcription
+        destination = owner.email
+        base = {
+            'attempt_id': attempt_id,
+            'channel': 'email',
+            'destination': destination,
+            'content_type': 'summary',
+            'transcription_id': str(transcription.id),
+            'ai_tool_result_id': str(result.id),
+            'automation_id': str(run.automation_id),
+            'run_id': str(run.id),
+        }
+        try:
+            engine.record_step_data(str(run.id), order, attempt_id=attempt_id)
+            AuditEvent.log(
+                AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
+                details={'phase': 'attempt', **base})
+        except Exception:
+            logger.exception('Automation %s: attempt record failed, email not sent', run.id)
+            return StepOutcome('failed', error=_(
+                'The delivery could not be recorded, the email was not sent.'))
+
+        success = False
+        try:
+            notifications.send_automation_summary_email(
+                owner, transcription, result, run.automation.name)
+            success = True
+        except Exception:
+            logger.exception('Automation %s: email delivery failed', run.id)
+        try:
+            AuditEvent.log(
+                AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
+                details={'phase': 'outcome', 'attempt_id': attempt_id,
+                         'channel': 'email', 'success': success,
+                         'run_id': str(run.id)})
+        except Exception:
+            logger.exception('Automation %s: outcome audit failed', run.id)
+        if not success:
+            return StepOutcome('failed', error=_('The email could not be delivered.'))
+        return StepOutcome('done', {
+            'ai_tool_result_id': str(result.id), 'attempt_id': attempt_id})
+
+
+REGISTRY = {action.key: action for action in (CreateSummaryAction(), SendEmailAction())}
 
 
 def get_action(key):
