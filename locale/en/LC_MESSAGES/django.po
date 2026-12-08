@@ -590,6 +590,10 @@ msgid "This chunk is not marked as failed."
 msgstr ""
 
 #: core/views.py
+msgid "The retry could not be started. Please try again later."
+msgstr ""
+
+#: core/views.py
 msgid ""
 "This part cannot be retried for this model. Start a new transcription of the "
 "file instead."

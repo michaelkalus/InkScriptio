@@ -2513,21 +2513,44 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
             return
 
         chunk_info = chunks[chunk_index]
+
+        # The view keeps the failed entry until the chunk is recovered. A task
+        # for a chunk that is no longer listed (a second click, an already
+        # finished retry) must not transcribe and store the chunk again.
+        if not any(c.get('index') == chunk_index for c in (transcription.failed_chunks or [])):
+            logger.info(f"retry_single_chunk: chunk {chunk_index} is not marked as failed, skipping")
+            return
+
         diarization_df = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
 
+        previous_status = transcription.status
         transcription.status = Transcription.Status.PROCESSING
         transcription.update_step(f"Retrying chunk {chunk_index + 1}...")
         transcription.save(update_fields=['status'])
 
-        success = process_chunk_with_retry(
-            transcription, chunk_info, chunk_index,
-            diarization_df, transcription.language,
-            max_retries=3
-        )
+        success = False
+        try:
+            success = process_chunk_with_retry(
+                transcription, chunk_info, chunk_index,
+                diarization_df, transcription.language,
+                max_retries=3
+            )
+        finally:
+            transcription.refresh_from_db()
+            entries = [c for c in (transcription.failed_chunks or []) if c.get('index') == chunk_index]
+            others = [c for c in (transcription.failed_chunks or []) if c.get('index') != chunk_index]
+            if success:
+                # Recovered: only now the failed entry goes away.
+                transcription.failed_chunks = others
+            else:
+                # A failed attempt appended a fresh entry; keep one per chunk.
+                transcription.failed_chunks = others + entries[-1:]
+            # Never leave the transcription in "processing" after a retry.
+            transcription.status = previous_status
+            transcription.save(update_fields=['failed_chunks', 'status'])
 
         if success:
             # Re-merge all results
-            transcription.refresh_from_db()
             full_text, merged_segments = merge_chunk_results(
                 transcription.chunk_results,
                 site_settings.chunk_overlap_seconds

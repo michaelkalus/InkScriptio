@@ -847,7 +847,12 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     tolerance = 0.5  # seconds
     all_segments = []
 
-    for chunk_segments in chunk_results:
+    # Chunks must be merged in time order: a chunk recovered by a later retry
+    # is stored at the end of the list and would otherwise be dropped as
+    # "already covered" by the chunk that follows it in the audio.
+    ordered = sorted((c for c in chunk_results if c), key=lambda c: c[0]['start'])
+
+    for chunk_segments in ordered:
         if not all_segments:
             all_segments.extend(chunk_segments)
             continue

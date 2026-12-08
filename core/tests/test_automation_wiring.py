@@ -124,7 +124,7 @@ class ChunkRetryHookTest(WiringBase):
     def test_retry_single_chunk_completion_fires_trigger(self, evaluate):
         t = self.make_transcription(
             status=Transcription.Status.COMPLETED, is_chunked=True, total_chunks=2,
-            failed_chunks=[], chunk_results=[{'index': 0}])
+            failed_chunks=[{'index': 0, 'error': 'x'}], chunk_results=[])
         with patch.dict('sys.modules', {'pandas': MagicMock()}), \
                 patch('core.utils.split_audio', return_value=[{'index': 0}, {'index': 1}]), \
                 patch('core.tasks.process_chunk_with_retry', return_value=True), \
@@ -138,7 +138,7 @@ class ChunkRetryHookTest(WiringBase):
     def test_retry_with_remaining_failed_chunks_does_not_fire(self, evaluate):
         t = self.make_transcription(
             status=Transcription.Status.COMPLETED, is_chunked=True, total_chunks=2,
-            failed_chunks=[{'index': 1, 'error': 'x'}])
+            failed_chunks=[{'index': 0, 'error': 'x'}, {'index': 1, 'error': 'x'}])
         with patch.dict('sys.modules', {'pandas': MagicMock()}), \
                 patch('core.utils.split_audio', return_value=[{'index': 0}, {'index': 1}]), \
                 patch('core.tasks.process_chunk_with_retry', return_value=True), \

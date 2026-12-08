@@ -595,6 +595,10 @@ msgid "This chunk is not marked as failed."
 msgstr "Tento chunk není označen jako selhavší."
 
 #: core/views.py
+msgid "The retry could not be started. Please try again later."
+msgstr "Opakování se nepodařilo spustit. Zkuste to prosím později."
+
+#: core/views.py
 msgid ""
 "This part cannot be retried for this model. Start a new transcription of "
 "the file instead."

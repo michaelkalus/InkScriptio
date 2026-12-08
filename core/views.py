@@ -1075,12 +1075,14 @@ def retry_failed_chunk(request, pk, chunk_index):
                                   "Start a new transcription of the file instead."))
         return redirect('core:transcription_detail', pk=pk)
 
-    # Remove from failed list
-    transcription.failed_chunks = [c for c in transcription.failed_chunks if c['index'] != chunk_index]
-    transcription.save(update_fields=['failed_chunks'])
-
-    # Trigger retry task
-    retry_single_chunk.delay(str(transcription.id), chunk_index)
+    # The failed entry stays until the worker has stored the recovered chunk
+    # (retry_single_chunk removes it), so a lost task never hides the gap.
+    try:
+        retry_single_chunk.delay(str(transcription.id), chunk_index)
+    except Exception:
+        logger.exception("retry_failed_chunk: could not queue the retry")
+        messages.error(request, _("The retry could not be started. Please try again later."))
+        return redirect('core:transcription_detail', pk=pk)
 
     messages.info(request, _("Retrying chunk %(number)s...") % {'number': chunk_index + 1})
     return redirect('core:transcription_detail', pk=pk)
