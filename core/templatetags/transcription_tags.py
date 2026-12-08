@@ -68,7 +68,7 @@ def format_duration(seconds):
             return f"{hours}h {minutes}m"
         return f"{hours}h"
     if minutes == 0:
-        return f"{total_seconds % 60} s"
+        return _("%(seconds)d s") % {"seconds": total_seconds % 60}
     return f"{minutes}min"
 
 
