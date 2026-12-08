@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Deployed version in the page footer and an **About** page (`/about/`), both for signed-in users only (nothing is shown on the login page), that shows whether the installation runs a released version or a development build ("3 changes after release v0.6.0"), with links to the manual, releases, source code and license, plus the full version string and the commit
+- The version comes from the `APP_VERSION` Docker build argument (`APP_VERSION=$(git describe --tags --always) docker compose up -d --build`), from the `VERSION` file in a downloaded release archive, from `git describe` in a clone, and otherwise from the latest release in `CHANGELOG.md` (shown as `v0.6.0+dev` when the changelog lists unreleased changes)
+
 ### Fixed
 
 - Processing step messages ("Transcribing locally...", "Transcribing chunk 2/4...") were shown in English to Czech users on the dashboard and the transcription detail. The task still stores the English text; it is translated when displayed (`core/steps.py`, `Transcription.current_step_display`), and a test fails for a step message without a pattern

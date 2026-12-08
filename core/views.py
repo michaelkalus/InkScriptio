@@ -870,6 +870,12 @@ def transcription_cancel(request, pk):
 
 
 @login_required
+def about(request):
+    """Deployed version and project links, for signed-in users only."""
+    return render(request, 'core/about.html')
+
+
+@login_required
 def user_settings(request):
     """User settings page."""
     profile = request.user.profile

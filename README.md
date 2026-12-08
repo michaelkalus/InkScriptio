@@ -150,8 +150,8 @@ WHISPER_COMPUTE=float16
 # Generate a secret key
 docker run --rm python:3.11-slim python -c "import secrets; print(secrets.token_urlsafe(50))"
 
-# Build and start
-docker compose up -d --build
+# Build and start (APP_VERSION is shown in the page footer)
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
 
