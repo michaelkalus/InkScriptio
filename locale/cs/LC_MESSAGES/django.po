@@ -3463,3 +3463,43 @@ msgstr "Byl dosažen hodinový limit automatických sumarizací."
 #: core/models.py
 msgid "The automation has an unknown step type."
 msgstr "Automatizace obsahuje krok neznámého typu."
+
+#: core/automations/engine.py
+msgid "Automations are disabled"
+msgstr "Automatizace jsou vypnuté"
+
+#: core/automations/engine.py
+msgid "The automation is disabled"
+msgstr "Automatizace je vypnutá"
+
+#: core/automations/engine.py
+msgid "The owner account is inactive"
+msgstr "Účet vlastníka je neaktivní"
+
+#: core/automations/engine.py
+msgid "The transcription is no longer available"
+msgstr "Přepis už není k dispozici"
+
+#: core/automations/engine.py
+msgid "The step failed unexpectedly"
+msgstr "Krok neočekávaně selhal"
+
+#: core/automations/engine.py
+msgid "The step failed"
+msgstr "Krok selhal"
+
+#: core/automations/engine.py
+msgid "Summary generation failed"
+msgstr "Generování sumarizace selhalo"
+
+#: core/automations/engine.py
+msgid "Timed out"
+msgstr "Vypršel časový limit"
+
+#: core/automations/engine.py
+msgid "Step interrupted"
+msgstr "Krok byl přerušen"
+
+#: core/automations/engine.py
+msgid "The summary was deleted"
+msgstr "Sumarizace byla smazána"
