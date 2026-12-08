@@ -2035,7 +2035,7 @@ def post_process_live_recording(self, transcription_id: str):
 
 
 @shared_task
-def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None):
+def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None, worker_ready_at=None):
     """
     Reconcile transcriptions and summaries whose Celery task no longer exists.
     Called on worker startup (with delay) and periodically.
@@ -2047,7 +2047,8 @@ def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None):
         _reconcile_orphaned_transcriptions(on_startup)
     finally:
         # Summaries (queued/processing with no active Celery task)
-        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues)
+        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues,
+                                   worker_ready_at=worker_ready_at)
 
 
 def _reconcile_orphaned_transcriptions(on_startup):
@@ -2126,7 +2127,24 @@ SUMMARY_QUEUED_TIMEOUT_HOURS = 6
 SUMMARY_PROCESSING_TIMEOUT_MINUTES = 30
 
 
-def cleanup_orphaned_summaries(on_startup=False, worker_queues=None):
+def _parse_aware_datetime(value):
+    """Timezone-aware datetime from an ISO string, or None when missing,
+    malformed or naive. Never raises."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = parse_datetime(value)
+    except (ValueError, TypeError):
+        return None
+    if parsed is None or timezone.is_naive(parsed):
+        return None
+    return parsed
+
+
+def cleanup_orphaned_summaries(on_startup=False, worker_queues=None, worker_ready_at=None):
     """
     Find AIToolResults stuck in 'queued' or 'processing' state and mark them
     as failed. Summaries don't store celery_task_id, so we use time thresholds.
@@ -2137,8 +2155,12 @@ def cleanup_orphaned_summaries(on_startup=False, worker_queues=None):
       - on startup (after a worker restart): failed regardless of age only
         when the restarted worker consumes the summary's queue
         (summary_queue_for(llm_provider) in worker_queues), because only then
-        was the task lost. Unknown worker_queues fail nothing here; the
-        periodic timeout handles those.
+        was the task lost, and only when processing started BEFORE
+        worker_ready_at (ISO time the worker became ready). The cleanup runs
+        with a countdown, so a summary the restarted worker claimed in the
+        meantime is alive and spared. Unknown worker_queues, a missing or
+        unparseable worker_ready_at, or an unparseable processing_started_at
+        fail nothing here; the periodic timeout handles those.
     'queued' rows may legitimately wait in the broker behind other summaries
     (summary_queue runs one at a time), so both paths fail them only after
     6 hours.
@@ -2151,12 +2173,12 @@ def cleanup_orphaned_summaries(on_startup=False, worker_queues=None):
     from datetime import timedelta
 
     from django.utils import timezone
-    from django.utils.dateparse import parse_datetime
 
     from core.models import AIToolResult
     from core.summary_service import summary_queue_for
 
-    worker_queues = set(worker_queues or []) if on_startup else set()
+    ready_at = _parse_aware_datetime(worker_ready_at) if on_startup else None
+    worker_queues = set(worker_queues or []) if ready_at else set()
     now = timezone.now()
     queued_cutoff = now - timedelta(hours=SUMMARY_QUEUED_TIMEOUT_HOURS)
     processing_cutoff = now - timedelta(minutes=SUMMARY_PROCESSING_TIMEOUT_MINUTES)
@@ -2168,8 +2190,17 @@ def cleanup_orphaned_summaries(on_startup=False, worker_queues=None):
         if status == 'queued':
             stale = r.created_at < queued_cutoff
         elif status == 'processing':
-            started = parse_datetime(r.result.get('processing_started_at') or '') or r.created_at
-            lost_with_worker = summary_queue_for(r.llm_provider) in worker_queues
+            raw_started = r.result.get('processing_started_at')
+            parsed_started = _parse_aware_datetime(raw_started)
+            started = parsed_started or r.created_at
+            # Startup rule: a row without the key falls back to created_at; a
+            # present but unparseable value is never failed on startup.
+            startup_started = parsed_started if raw_started else r.created_at
+            lost_with_worker = (
+                summary_queue_for(r.llm_provider) in worker_queues
+                and startup_started is not None
+                and startup_started < ready_at
+            )
             stale = lost_with_worker or started < processing_cutoff
         else:
             stale = False

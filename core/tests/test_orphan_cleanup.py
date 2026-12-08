@@ -108,7 +108,8 @@ class OrphanCleanupAlwaysRunsSummariesTest(TestCase):
         from core.tasks import cleanup_orphaned_transcriptions
         cleanup_orphaned_transcriptions(on_startup=False)
         mock_inspect.assert_not_called()
-        mock_summaries.assert_called_once_with(on_startup=False, worker_queues=None)
+        mock_summaries.assert_called_once_with(
+            on_startup=False, worker_queues=None, worker_ready_at=None)
 
     @patch('core.tasks.cleanup_orphaned_summaries')
     @patch('inkscriptio.celery.app.control.inspect', side_effect=RuntimeError('broker down'))
@@ -117,8 +118,11 @@ class OrphanCleanupAlwaysRunsSummariesTest(TestCase):
         user = User.objects.create_user('inspectfail', 'i@example.com', 'pw')
         Transcription.objects.create(
             owner=user, status=Transcription.Status.PROCESSING, celery_task_id='t1')
-        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['summary_queue'])
-        mock_summaries.assert_called_once_with(on_startup=True, worker_queues=['summary_queue'])
+        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['summary_queue'],
+                                        worker_ready_at='2026-12-08T10:00:00+00:00')
+        mock_summaries.assert_called_once_with(
+            on_startup=True, worker_queues=['summary_queue'],
+            worker_ready_at='2026-12-08T10:00:00+00:00')
 
     @patch('core.tasks.cleanup_orphaned_summaries')
     def test_runs_summary_cleanup_when_transcription_part_raises(self, mock_summaries):
@@ -127,7 +131,8 @@ class OrphanCleanupAlwaysRunsSummariesTest(TestCase):
             objects.filter.side_effect = RuntimeError('db error')
             with self.assertRaises(RuntimeError):
                 cleanup_orphaned_transcriptions(on_startup=False)
-        mock_summaries.assert_called_once_with(on_startup=False, worker_queues=None)
+        mock_summaries.assert_called_once_with(
+            on_startup=False, worker_queues=None, worker_ready_at=None)
 
     @patch('core.tasks.cleanup_orphaned_summaries', side_effect=RuntimeError('summary error'))
     @patch('inkscriptio.celery.app.control.inspect')

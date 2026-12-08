@@ -217,9 +217,18 @@ class OrphanSummaryCleanupTest(TestCase):
             created_at=timezone.now() - timedelta(minutes=minutes_ago))
         return r
 
-    def _cleanup(self, on_startup=False, worker_queues=None):
+    def _cleanup(self, on_startup=False, worker_queues=None, worker_ready_at='now'):
+        from django.utils import timezone
         from core.tasks import cleanup_orphaned_summaries
-        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues)
+        if worker_ready_at == 'now':
+            worker_ready_at = timezone.now().isoformat() if on_startup else None
+        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues,
+                                   worker_ready_at=worker_ready_at)
+
+    def _ready_minutes_ago(self, minutes):
+        from datetime import timedelta
+        from django.utils import timezone
+        return (timezone.now() - timedelta(minutes=minutes)).isoformat()
 
     def _status(self, r):
         r.refresh_from_db()
@@ -308,9 +317,65 @@ class OrphanSummaryCleanupTest(TestCase):
         Transcription.objects.create(
             owner=self.user, status=Transcription.Status.PROCESSING, celery_task_id='alive')
         r = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
-        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['local_queue'])
+        ready_at = self._ready_minutes_ago(0)
+        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['local_queue'],
+                                        worker_ready_at=ready_at)
         self.assertEqual(self._status(r), 'processing')
-        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['summary_queue'])
+        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['summary_queue'],
+                                        worker_ready_at=ready_at)
+        self.assertEqual(self._status(r), 'failed')
+
+    def test_startup_fails_summary_started_before_worker_ready(self):
+        r = self._stuck_summary(minutes_ago=10, status='processing', started_minutes_ago=5)
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'],
+                      worker_ready_at=self._ready_minutes_ago(1))
+        self.assertEqual(self._status(r), 'failed')
+
+    def test_startup_spares_summary_started_after_worker_ready(self):
+        # The restarted worker claimed the next queued summary during the
+        # countdown before the cleanup ran.
+        r = self._stuck_summary(minutes_ago=10, status='processing', started_minutes_ago=0)
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'],
+                      worker_ready_at=self._ready_minutes_ago(1))
+        self.assertEqual(self._status(r), 'processing')
+
+    def test_startup_without_start_key_falls_back_to_creation(self):
+        old = self._stuck_summary(minutes_ago=10, status='processing')
+        new = self._stuck_summary(minutes_ago=0, status='processing')
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'],
+                      worker_ready_at=self._ready_minutes_ago(1))
+        self.assertEqual(self._status(old), 'failed')
+        self.assertEqual(self._status(new), 'processing')
+
+    def test_startup_without_ready_time_fails_nothing(self):
+        r = self._stuck_summary(minutes_ago=10, status='processing', started_minutes_ago=5)
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'], worker_ready_at=None)
+        self.assertEqual(self._status(r), 'processing')
+
+    def test_startup_with_malformed_ready_time_fails_nothing(self):
+        r = self._stuck_summary(minutes_ago=10, status='processing', started_minutes_ago=5)
+        for bad in ('garbage', '2026-13-45T99:00:00+00:00', '2026-12-08T10:00:00'):
+            self._cleanup(on_startup=True, worker_queues=['summary_queue'], worker_ready_at=bad)
+            self.assertEqual(self._status(r), 'processing')
+
+    def test_startup_with_malformed_stored_start_leaves_summary(self):
+        rows = []
+        for bad in ('garbage', '2026-13-45T99:00:00+00:00', '2026-12-08T10:00:00', 12345):
+            r = self._stuck_summary(minutes_ago=10, status='processing')
+            r.result['processing_started_at'] = bad
+            r.save(update_fields=['result'])
+            rows.append(r)
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'],
+                      worker_ready_at=self._ready_minutes_ago(1))
+        for r in rows:
+            self.assertEqual(self._status(r), 'processing')
+
+    def test_periodic_with_malformed_stored_start_does_not_raise(self):
+        r = self._stuck_summary(minutes_ago=40, status='processing')
+        r.result['processing_started_at'] = '2026-13-45T99:00:00+00:00'
+        r.save(update_fields=['result'])
+        self._cleanup()
+        # Unparseable start: periodic rule falls back to created_at (40 min).
         self.assertEqual(self._status(r), 'failed')
 
     def test_cleanup_writes_summary_log(self):

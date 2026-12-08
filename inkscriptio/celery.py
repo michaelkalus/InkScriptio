@@ -63,8 +63,16 @@ def on_worker_ready(sender, **kwargs):
     The delay gives other workers time to register their active tasks
     before we inspect - avoids false positives during simultaneous restarts.
     The worker's queue names let the summary cleanup fail only summaries that
-    ran on this worker.
+    ran on this worker; the ready time lets it spare summaries this worker
+    claimed during the countdown.
     """
+    from django.utils import timezone
+
     from core.tasks import cleanup_orphaned_transcriptions
     cleanup_orphaned_transcriptions.apply_async(
-        kwargs={'on_startup': True, 'worker_queues': worker_queue_names(sender)}, countdown=15)
+        kwargs={
+            'on_startup': True,
+            'worker_queues': worker_queue_names(sender),
+            'worker_ready_at': timezone.now().isoformat(),
+        },
+        countdown=15)
