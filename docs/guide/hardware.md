@@ -60,10 +60,26 @@ by other software on that server.
 | NVIDIA Parakeet TDT 0.6B v3 | about 12 s | about 95 s | about 10 GB |
 | NVIDIA Canary 1B v2 | about 60 s | about 160 s | 10.7 GB |
 
-These are timings, not accuracy results: the 60-minute recording is
+**60-minute audiobook** (real Czech speech, one reader, public-domain LibriVox
+recording, 3,600 s):
+
+| Model | Total, with diarization | Speed (total) | Characters transcribed |
+|---|---|---|---|
+| NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x real time | 44,657 |
+| NVIDIA Canary 1B v2 | 4 min 42 s | 13x real time | 44,520 |
+| Qwen3-ASR 1.7B | 13 min 12 s | 4.5x real time | 42,894 |
+
+Qwen3-ASR generates its text token by token, which makes it several times
+slower than the other models on long recordings; about 10.7 GB of GPU memory
+was in use while it processed 10-minute chunks.
+On the synthetic recording, which repeats the same
+short dialogue, it kept generating repeated sentences and returned about
+twice the expected text; this did not happen on real speech.
+
+These are timings, not accuracy results: the first 60-minute recording is
 synthesized speech, which is easier than a real meeting. Not measured yet:
-Qwen3-ASR, the smaller Whisper models, word error rate on reference
-transcripts, diarization error rate, concurrent load, and any other GPU.
+the smaller Whisper models, word error rate on reference transcripts,
+diarization error rate, concurrent load, and any other GPU.
 Contributions of reproducible measurements are welcome; please include the
 model, compute type, hardware, recording length and settings.
 
@@ -78,8 +94,10 @@ model, compute type, hardware, recording length and settings.
   about 10 GB; lower the chunk length on smaller GPUs.
 - **Canary 1B v2**: needs the language chosen at upload. Peak about 10.7 GB
   with 10-minute chunks.
-- **Qwen3-ASR 1.7B**: about 6 GB. The model returns text without timestamps;
-  segment times are estimated from sentence length and are approximate.
+- **Qwen3-ASR 1.7B**: about 6 GB for the model itself, more while a long chunk
+  is processed (see above). The model returns text without timestamps; segment
+  times are estimated from sentence length and are approximate. Slow on long
+  recordings.
 - **Diarization (pyannote)**: runs on the whole recording in addition to
   transcription and adds noticeably to the processing time.
 - **Live transcription** is available with `large-v3`, `turbo` and
