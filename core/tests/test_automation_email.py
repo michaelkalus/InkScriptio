@@ -272,3 +272,59 @@ class SendEmailTest(EmailBase):
         User.objects.filter(pk=self.user.pk).update(email='new@example.com')
         self.action.execute(stale, self.step())
         self.assertEqual(mail.outbox[0].to, ['new@example.com'])
+
+
+class SummaryEmailDisclosureAndFooterTest(EmailBase):
+    def test_disclosure_in_both_parts_when_enabled(self):
+        self.site.ai_disclosure_summary_enabled = True
+        self.site.ai_disclosure_summary_text = 'Made by AI & <co>'
+        self.site.save()
+        self.run_step()
+        body = mail.outbox[0].body
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn('Made by AI & <co>', body)
+        self.assertIn('Made by AI &amp; &lt;co&gt;', html)
+        self.assertNotIn('Made by AI & <co>', html)
+
+    def test_no_disclosure_when_disabled(self):
+        self.site.ai_disclosure_summary_enabled = False
+        self.site.ai_disclosure_summary_text = 'Made by AI'
+        self.site.save()
+        self.run_step()
+        self.assertNotIn('Made by AI', mail.outbox[0].body)
+        self.assertNotIn('Made by AI', mail.outbox[0].alternatives[0][0])
+
+    def test_no_disclosure_when_blank(self):
+        self.site.ai_disclosure_summary_enabled = True
+        self.site.ai_disclosure_summary_text = '   '
+        self.site.save()
+        self.run_step()
+        self.assertNotIn('ai-disclosure', mail.outbox[0].alternatives[0][0])
+
+    @override_settings(SITE_URL='http://testserver')
+    def test_footer_points_to_automation_settings(self):
+        from django.urls import reverse
+        from django.utils import translation
+        self.run_step()
+        body = mail.outbox[0].body
+        html = mail.outbox[0].alternatives[0][0]
+        with translation.override('en'):
+            path = reverse('core:automation_list')
+        url = 'http://testserver' + path
+        for part in (body, html):
+            self.assertIn(url, part)
+            self.assertIn('Auto one', part)
+            self.assertNotIn('Manage notification settings', part)
+
+    def test_other_emails_keep_notification_footer(self):
+        from django.template.loader import render_to_string
+        html = render_to_string('emails/transcription_failed.html', {
+            'settings_url': 'http://x/settings/', 'username': 'u'})
+        self.assertIn('Manage notification settings', html)
+
+    def test_footer_in_user_language(self):
+        self.user.profile.language = 'cs'
+        self.user.profile.save()
+        self.run_step()
+        self.assertIn('Tento e-mail odeslala vaše automatizace', mail.outbox[0].body)
+        self.assertIn('/cs/', mail.outbox[0].body)

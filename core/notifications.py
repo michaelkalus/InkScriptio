@@ -83,15 +83,20 @@ def send_automation_summary_email(user, transcription, ai_result, automation_nam
 
     Raises on SMTP failure and when the backend reports 0 sent messages.
     """
+    from django.urls import reverse
+    from core.models import SiteSettings
+
     ctx = {
         'username': user.username,
         'filename': transcription.display_filename,
         'template_name': ai_result.template.name if ai_result.template_id else '',
         'automation_name': automation_name,
         'summary_text': (ai_result.result or {}).get('text', ''),
+        'ai_disclosure': SiteSettings.get().get_ai_disclosure('summary'),
         'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
     }
     with translation.override(_get_user_language(user)):
+        ctx['automations_url'] = _build_absolute_url(reverse('core:automation_list'))
         filename = ' '.join(str(ctx['filename']).split())  # no CR/LF in the subject
         sent = _send_email_counted(
             subject=_('Summary ready: %(filename)s') % {'filename': filename},

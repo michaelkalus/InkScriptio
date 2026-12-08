@@ -10,9 +10,11 @@
 {% trans "Automation:" %} {{ automation_name }}
 
 {{ summary_text }}
-
+{% if ai_disclosure %}
+{{ ai_disclosure }}
+{% endif %}
 {% trans "View transcription:" %} {{ detail_url }}
 
 ---
-{% blocktrans %}You received this email because you have an account on{% endblocktrans %} InkScriptio.
-{% trans "Manage notification settings" %}: {{ settings_url }}{% endautoescape %}
+{% blocktrans %}This email was sent by your automation "{{ automation_name }}".{% endblocktrans %}
+{% trans "Manage automations" %}: {{ automations_url }}{% endautoescape %}

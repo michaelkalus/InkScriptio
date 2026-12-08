@@ -26,10 +26,12 @@
                     <tr>
                         <td style="padding: 16px 32px; background-color: #fafaf9; border-top: 1px solid #e7e5e4;">
                             <p style="margin: 0; font-size: 12px; color: #78716c; text-align: center;">
+                                {% block footer %}
                                 {% blocktrans %}You received this email because you have an account on{% endblocktrans %}
                                 <a href="{{ site_url }}" style="color: #385573; text-decoration: none;">InkScriptio</a>.
                                 <br>
                                 <a href="{{ settings_url }}" style="color: #385573; text-decoration: none;">{% trans "Manage notification settings" %}</a>
+                                {% endblock %}
                             </p>
                         </td>
                     </tr>

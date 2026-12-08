@@ -37,6 +37,10 @@
     {{ summary_text|linebreaks }}
 </div>
 
+{% if ai_disclosure %}
+<p class="ai-disclosure" style="margin: 0 0 24px; font-size: 13px; color: #78716c; font-style: italic;">{{ ai_disclosure }}</p>
+{% endif %}
+
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin: 0 0 16px;">
     <tr>
         <td style="background-color: #385573; border-radius: 6px;">
@@ -46,4 +50,10 @@
         </td>
     </tr>
 </table>
+{% endblock %}
+
+{% block footer %}
+{% blocktrans %}This email was sent by your automation "{{ automation_name }}".{% endblocktrans %}
+<br>
+<a href="{{ automations_url }}" style="color: #385573; text-decoration: none;">{% trans "Manage automations" %}</a>
 {% endblock %}

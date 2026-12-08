@@ -3908,6 +3908,13 @@ msgstr "Poslední běhy"
 msgid "This automation has not run yet."
 msgstr "Tato automatizace zatím neproběhla."
 
-#: templates/core/user_settings.html
+#: templates/core/user_settings.html templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
 msgid "Manage automations"
 msgstr "Spravovat automatizace"
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+#, python-format
+msgid "This email was sent by your automation \"%(automation_name)s\"."
+msgstr "Tento e-mail odeslala vaše automatizace „%(automation_name)s“."
