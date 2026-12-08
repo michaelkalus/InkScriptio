@@ -3383,3 +3383,15 @@ msgstr "%(seconds)d s"
 #, python-format
 msgid "%(minutes)d min %(seconds)02d s"
 msgstr "%(minutes)d min %(seconds)02d s"
+
+#: templates/base.html
+msgid "Main navigation"
+msgstr "Hlavní navigace"
+
+#: templates/base.html
+msgid "Open menu"
+msgstr "Otevřít menu"
+
+#: templates/base.html
+msgid "opens in a new tab"
+msgstr "otevře se v nové záložce"
