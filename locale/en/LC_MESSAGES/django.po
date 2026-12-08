@@ -3605,3 +3605,40 @@ msgstr ""
 #: templates/core/transcription_detail.html
 msgid "Processing details"
 msgstr ""
+
+# Dashboard: processing panel and usage band
+msgctxt "dashboard panel"
+msgid "Processing"
+msgstr "Processing"
+
+msgid "%(counter)s processing"
+msgid_plural "%(counter)s processing"
+msgstr[0] "%(counter)s processing"
+msgstr[1] "%(counter)s processing"
+
+msgid "%(counter)s waiting"
+msgid_plural "%(counter)s waiting"
+msgstr[0] "%(counter)s waiting"
+msgstr[1] "%(counter)s waiting"
+
+msgid "No jobs in progress"
+msgstr "No jobs in progress"
+
+msgid "This month:"
+msgstr "This month:"
+
+msgid "Storage:"
+msgstr "Storage:"
+
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+msgstr[0] "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgstr[1] "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+
+msgid "%(counter)s file, %(size)s"
+msgid_plural "%(counter)s files, %(size)s"
+msgstr[0] "%(counter)s file, %(size)s"
+msgstr[1] "%(counter)s files, %(size)s"
+
+msgid "no transcriptions yet"
+msgstr "no transcriptions yet"

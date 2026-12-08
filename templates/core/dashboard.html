@@ -40,7 +40,6 @@
                 {{ quick_upload.model_label }} · {{ quick_upload.language_label }} · {% trans "on this server" %}{% if quick_upload.delete_after %} · {% trans "file deleted after transcription" %}{% endif %}
                 <a href="{% url 'core:upload' %}" class="ml-1 font-medium text-ink-600 underline underline-offset-2 hover:text-ink-800">{% trans "Change" %}</a>
             </p>
-            {% include 'core/partials/queue_line.html' %}
         </div>
 
         <div class="flex flex-wrap items-center gap-3" x-show="mode === 'file'">
@@ -84,7 +83,6 @@
                     {% trans "Your default model is not available. Choose a model in the upload form." %}
                 {% endif %}
             </p>
-            {% include 'core/partials/queue_line.html' %}
         </div>
         <div class="flex flex-wrap items-center gap-3">
             <a href="{% url 'core:upload' %}" class="inline-flex items-center gap-2 rounded-md bg-ink-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-500">
@@ -95,11 +93,11 @@
     {% endif %}
 </section>
 
-<!-- Work in progress (rendered only when there is some, polled by HTMX) -->
+<!-- Own jobs and the server queue in a framed panel (polled by HTMX while there is work) -->
 {% include 'core/partials/dashboard_processing.html' %}
 
 <!-- Recent transcriptions: a list, not tiles -->
-<section class="mt-10" aria-labelledby="recent-heading">
+<section class="mt-8" aria-labelledby="recent-heading">
     <div class="flex items-baseline justify-between">
         <h2 id="recent-heading" class="text-base font-display font-semibold text-stone-900">{% trans "Recent transcriptions" %}</h2>
         {% if recent %}
@@ -108,8 +106,8 @@
     </div>
 
     {% if recent %}
-    <div class="mt-3 border-t border-stone-200">
-        <div class="hidden md:grid grid-cols-[1fr_8rem_5rem_7rem] gap-6 py-2 text-xs text-stone-500 border-b border-stone-200">
+    <div class="mt-3">
+        <div class="hidden md:grid grid-cols-[1fr_8rem_5rem_7rem] gap-6 rounded-md bg-stone-100 px-3 py-2 text-xs font-medium text-stone-600">
             <span>{% trans "Name" %}</span>
             <span>{% trans "Speakers" %}</span>
             <span class="text-right">{% trans "Duration" %}</span>
@@ -117,7 +115,7 @@
         </div>
         {% for t in recent %}
         <a href="{% url 'core:transcription_detail' pk=t.id %}"
-           class="group grid grid-cols-[auto_auto_1fr] md:grid-cols-[1fr_8rem_5rem_7rem] gap-x-4 md:gap-x-6 gap-y-1 py-3.5 border-b border-stone-200 items-center hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-600">
+           class="group grid grid-cols-[auto_auto_1fr] md:grid-cols-[1fr_8rem_5rem_7rem] gap-x-4 md:gap-x-6 gap-y-1 px-3 py-3.5 border-b border-stone-200 items-center hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-600">
             <div class="min-w-0 col-span-3 md:col-span-1">
                 <p class="font-medium text-stone-900 truncate group-hover:underline underline-offset-2">{{ t.title|default:t.display_filename }}</p>
                 <p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
@@ -127,25 +125,28 @@
                     {% if t.status == 'failed' %}<span class="font-medium text-red-700">{% trans "Failed" %}</span>{% elif t.status == 'cancelled' %}<span class="text-stone-600">{% trans "Cancelled" %}</span>{% endif %}
                 </p>
             </div>
-            <span class="text-sm text-stone-600">
+            <span class="text-xs md:text-sm text-stone-600">
                 {% if t.speaker_count %}{% blocktrans count counter=t.speaker_count %}{{ counter }} speaker{% plural %}{{ counter }} speakers{% endblocktrans %}{% else %}<span aria-hidden="true">—</span>{% endif %}
             </span>
-            <span class="font-mono text-sm text-stone-800 md:text-right">{% if t.display_duration %}{{ t.display_duration|format_time }}{% else %}--:--{% endif %}</span>
-            <span class="text-sm text-stone-600 text-right">{{ t.completed_at|default:t.created_at|relative_day }}</span>
+            <span class="font-mono text-xs md:text-sm text-stone-800 md:text-right">{% if t.display_duration %}{{ t.display_duration|format_time }}{% else %}--:--{% endif %}</span>
+            <span class="text-xs md:text-sm text-stone-600 text-right">{{ t.completed_at|default:t.created_at|relative_day }}</span>
         </a>
         {% endfor %}
     </div>
     {% else %}
-    <p class="mt-3 border-t border-stone-200 pt-4 text-sm text-stone-600">{% trans "No transcriptions yet. Your first one will appear here." %}</p>
+    <p class="mt-3 rounded-md bg-stone-100 px-3 py-3 text-sm text-stone-600">{% trans "No transcriptions yet. Your first one will appear here." %}</p>
     {% endif %}
 </section>
 
-<!-- Storage and totals as one quiet line -->
-<p class="mt-8 text-sm text-stone-600">
-    {% blocktrans with size=storage_stats.total_size|default:0|filesizeformat count counter=storage_stats.file_count|default:0 %}Storage: {{ counter }} file, {{ size }}{% plural %}Storage: {{ counter }} files, {{ size }}{% endblocktrans %}
-    {% if stats.total_count %}·
-    {% blocktrans with hours=stats.total_duration_minutes|div:60 minutes=stats.total_duration_minutes|mod:60 count counter=stats.total_count %}{{ counter }} transcription, {{ hours }} h {{ minutes }} min of audio in total{% plural %}{{ counter }} transcriptions, {{ hours }} h {{ minutes }} min of audio in total{% endblocktrans %}
-    {% endif %}
-    · <a href="{% url 'core:files_list' %}" class="font-medium text-ink-600 hover:text-ink-800">{% trans "Manage files" %}</a>
-</p>
+<!-- Usage and storage: one quiet band at the bottom -->
+<div class="mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-stone-200 pt-4 text-sm text-stone-600">
+    <p>
+        <span class="text-stone-500">{% trans "This month:" %}</span>
+        {% if stats.month_count %}{% blocktrans with hours=stats.month_duration_minutes|div:60 minutes=stats.month_duration_minutes|mod:60 count counter=stats.month_count %}{{ counter }} transcription, {{ hours }} h {{ minutes }} min of audio{% plural %}{{ counter }} transcriptions, {{ hours }} h {{ minutes }} min of audio{% endblocktrans %}{% else %}{% trans "no transcriptions yet" %}{% endif %}
+        <span class="mx-1.5" aria-hidden="true">·</span>
+        <span class="text-stone-500">{% trans "Storage:" %}</span>
+        {% blocktrans with size=storage_stats.total_size|default:0|filesizeformat count counter=storage_stats.file_count|default:0 %}{{ counter }} file, {{ size }}{% plural %}{{ counter }} files, {{ size }}{% endblocktrans %}
+    </p>
+    <a href="{% url 'core:files_list' %}" class="font-medium text-ink-600 hover:text-ink-800">{% trans "Manage files" %}</a>
+</div>
 {% endblock %}
