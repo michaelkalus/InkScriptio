@@ -93,8 +93,8 @@
                 <div class="mt-2">
                     <select id="language-select" x-model="language"
                             class="block w-full h-9 rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
-                        {% for value, label in languages %}
-                        <option value="{{ value }}"{% if value == 'cs' %} selected{% endif %}>{{ label }}</option>
+                        {% for value, label in transcription_languages %}
+                        <option value="{{ value }}"{% if value == default_language %} selected{% endif %}>{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -112,7 +112,7 @@
                                 <span class="block text-xs text-stone-500 mt-0.5" x-text="systemAudioHint"></span>
                             </span>
                         </label>
-                        <a href="{% url 'user_manual' %}record.html#zachyceni-zvuku-schuzky" target="_blank" rel="noopener"
+                        <a href="{% url 'user_manual' %}{% if LANGUAGE_CODE == 'en' %}en/record.html#capturing-meeting-audio{% else %}record.html#zachyceni-zvuku-schuzky{% endif %}" target="_blank" rel="noopener"
                            class="inline-block text-xs text-ink-600 hover:text-ink-700 underline underline-offset-2 mt-1 ml-7">
                             {% trans "Why do I need this? Read more in the manual" %}
                         </a>
@@ -121,7 +121,7 @@
                 <template x-if="!systemAudioSupported">
                     <div class="rounded-md bg-amber-50 p-3">
                         <span class="block text-xs text-amber-700" x-text="i18n.sysUnsupported"></span>
-                        <a href="{% url 'user_manual' %}record.html#zachyceni-zvuku-schuzky" target="_blank" rel="noopener"
+                        <a href="{% url 'user_manual' %}{% if LANGUAGE_CODE == 'en' %}en/record.html#capturing-meeting-audio{% else %}record.html#zachyceni-zvuku-schuzky{% endif %}" target="_blank" rel="noopener"
                            class="inline-block text-xs text-amber-800 hover:text-amber-900 underline underline-offset-2 mt-1">
                             {% trans "Why do I need this? Read more in the manual" %}
                         </a>
@@ -392,7 +392,7 @@ function liveRecorder() {
         mode: 'live',
         strategy: 'local_secure',
         model: '',
-        language: 'cs',
+        language: '{{ default_language|escapejs }}',
         isSecure: {{ is_secure|yesno:"true,false" }},
 
         // Model lists from Django context

@@ -16,6 +16,7 @@ from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
 from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag
 from .admin_widgets import ModelListField
+from . import languages as transcription_languages
 
 # Cloud model keys (everything else in WhisperModel is a local model).
 _CLOUD_MODEL_KEYS = ('openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3')
@@ -201,6 +202,7 @@ class SiteSettingsAdminForm(forms.ModelForm):
     enabled_cloud_models = ModelListField(known_choices=_cloud_model_choices())
     enabled_live_local_models = ModelListField(known_choices=_live_local_model_choices())
     enabled_live_cloud_models = ModelListField(known_choices=_live_cloud_model_choices())
+    enabled_transcription_languages = ModelListField(known_choices=transcription_languages.LANGUAGE_CHOICES)
 
     class Meta:
         model = SiteSettings
@@ -241,6 +243,14 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'built-in ones; availability still depends on installed '
                            'dependencies (e.g. nvidia-parakeet needs NeMo). '
                            'Use the text field to add custom keys not in the built-in list.'
+        }),
+        ('Transcription Languages', {
+            'fields': ('enabled_transcription_languages',),
+            'description': 'Languages users can choose when they start a transcription. '
+                           'Nothing checked = every language is offered. Not every model '
+                           'supports every language: a model that cannot transcribe the '
+                           'chosen language is refused with a message. See the language '
+                           'table in the documentation.'
         }),
         ('Organization-wide Limits', {
             'fields': (

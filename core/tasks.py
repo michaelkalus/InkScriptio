@@ -7,6 +7,7 @@ from celery import shared_task
 from django.conf import settings
 
 from core import gpu_lock
+from core import languages as transcription_languages
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +201,48 @@ def _patch_torch_load_for_pyannote():
     return patched_load()
 
 
+# qwen-asr stops after 512 new tokens by default, which is about one minute of
+# speech, while it accepts up to 20 minutes of audio per call. The limit is
+# therefore derived from the audio length. Speech needs about 5-6 tokens per
+# second (measured on Czech); the budget is twice that, because on unusual
+# audio the model can keep generating after the speech ends and would
+# otherwise run to the hard limit on every chunk.
+QWEN_MAX_NEW_TOKENS = 8192
+QWEN_MIN_NEW_TOKENS = 256
+QWEN_TOKENS_PER_SECOND = 12
+
+
+def _qwen_max_new_tokens(duration_seconds) -> int:
+    """Output token limit for one Qwen3-ASR call on audio of the given length."""
+    if not duration_seconds or duration_seconds <= 0:
+        return QWEN_MAX_NEW_TOKENS
+    budget = int(duration_seconds * QWEN_TOKENS_PER_SECOND)
+    return max(QWEN_MIN_NEW_TOKENS, min(QWEN_MAX_NEW_TOKENS, budget))
+
+
+def _whisperx_align(whisperx, result, audio, language, device):
+    """Word-level alignment of a WhisperX result.
+
+    WhisperX has an alignment model only for some languages. For the others
+    (or when the model cannot be loaded) the result is returned unchanged, with
+    segment-level timestamps from Whisper.
+    """
+    import gc
+    try:
+        model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
+    except Exception as e:
+        logger.warning(
+            f"WhisperX: no alignment model for language '{language}' ({type(e).__name__}: {e}); "
+            f"keeping segment-level timestamps"
+        )
+        return result
+    try:
+        return whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
+    finally:
+        del model_a
+        gc.collect()
+
+
 def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large-v3"):
     """
     Transcribe using WhisperX for better alignment and potential diarization.
@@ -257,11 +300,7 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
 
         # 2. Align whisper output
         logger.info("WhisperX: Aligning...")
-        model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
-        result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
-
-        del model_a
-        gc.collect()
+        result = _whisperx_align(whisperx, result, audio, language, device)
 
         # 3. Diarization (Optional, only if HF token is present)
         logger.info(f"WhisperX: HF Token present: {bool(WHISPERX_HF_TOKEN)}, length: {len(WHISPERX_HF_TOKEN) if WHISPERX_HF_TOKEN else 0}")
@@ -359,8 +398,8 @@ def transcribe_qwen3(audio_path: str, language: str):
     device = WHISPER_DEVICE
 
     # Language mapping for Qwen3-ASR
-    lang_map = {"cs": "Czech", "en": "English"}
-    qwen_language = lang_map.get(language, language)
+    # None lets the model detect the language itself
+    qwen_language = transcription_languages.qwen_language(language)
 
     # Configure pyannote cache
     if PYANNOTE_MODELS_DIR:
@@ -381,6 +420,7 @@ def transcribe_qwen3(audio_path: str, language: str):
         model_path,
         dtype=torch.bfloat16,
         device_map=f"cuda:0" if device == "cuda" else "cpu",
+        max_new_tokens=_qwen_max_new_tokens(get_audio_duration(audio_path)),
     )
 
     logger.info("Qwen3-ASR: Transcribing...")
@@ -483,8 +523,8 @@ def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
         raise Exception("qwen-asr not found. Run: pip install qwen-asr")
 
     device = WHISPER_DEVICE
-    lang_map = {"cs": "Czech", "en": "English"}
-    qwen_language = lang_map.get(language, language)
+    # None lets the model detect the language itself
+    qwen_language = transcription_languages.qwen_language(language)
 
     model_path = "Qwen/Qwen3-ASR-1.7B"
     if QWEN3_MODELS_DIR:
@@ -496,6 +536,7 @@ def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
         model_path,
         dtype=torch.bfloat16,
         device_map=f"cuda:0" if device == "cuda" else "cpu",
+        max_new_tokens=_qwen_max_new_tokens(get_audio_duration(chunk_path)),
     )
 
     results = model.transcribe(audio=chunk_path, language=qwen_language)
@@ -646,11 +687,7 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
         gc.collect()
 
         # Align
-        model_a, metadata = whisperx.load_align_model(language_code=language, device=device)
-        result = whisperx.align(result["segments"], model_a, metadata, audio, device, return_char_alignments=False)
-
-        del model_a
-        gc.collect()
+        result = _whisperx_align(whisperx, result, audio, language, device)
 
     # Extract segments (chunk-local timestamps)
     segments = []
@@ -1363,6 +1400,28 @@ def transcribe_audio(self, transcription_id: str):
         print(f"[InkScriptio] ROUTER: Transcription {transcription_id} not found")
 
 
+def _retention_notice(transcription):
+    """When the media file and the transcription will be deleted, for the email.
+
+    Dates are ISO strings (the context travels through Celery as JSON). Keys are
+    present only when something is going to be deleted.
+    """
+    from datetime import timedelta
+
+    notice = {}
+    profile = getattr(transcription.owner, 'profile', None)
+    media_file = transcription.media_file
+    if transcription.delete_file_after_transcription:
+        notice['media_deleted_after_transcription'] = True
+    elif media_file and profile and profile.effective_retention_files_days is not None:
+        expires = media_file.created_at + timedelta(days=profile.effective_retention_files_days)
+        notice['media_expires'] = expires.isoformat()
+    if profile and profile.effective_retention_transcriptions_days is not None:
+        expires = transcription.created_at + timedelta(days=profile.effective_retention_transcriptions_days)
+        notice['transcription_expires'] = expires.isoformat()
+    return notice
+
+
 def _send_transcription_notification(transcription, notification_type, error_message=None):
     """Send email notification for transcription events if enabled."""
     try:
@@ -1374,10 +1433,8 @@ def _send_transcription_notification(transcription, notification_type, error_mes
             'filename': transcription.display_filename,
             'model': transcription.get_whisper_model_display(),
         }
-        if transcription.processing_duration_seconds:
-            minutes = int(transcription.processing_duration_seconds // 60)
-            seconds = int(transcription.processing_duration_seconds % 60)
-            ctx['duration'] = f"{minutes}m {seconds}s" if minutes else f"{seconds}s"
+        if notification_type == 'transcription_completed':
+            ctx.update(_retention_notice(transcription))
         if error_message:
             ctx['error_message'] = error_message
         send_notification_email.delay(notification_type, transcription.owner_id, ctx)

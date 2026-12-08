@@ -43,7 +43,7 @@ urlpatterns = [
     path('i18n/setlang/', core_views.set_language, name='set_language'),  # custom - before generic
     path('i18n/', include('django.conf.urls.i18n')),
     
-    # User Manual - login required, served via Django view
+    # User Manual - public, served via Django view (Czech at the root, English in en/)
     path('manual/', core_views.user_manual, name='user_manual'),
     path('manual/<path:path>', core_views.user_manual),
 

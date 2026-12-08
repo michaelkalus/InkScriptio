@@ -1,0 +1,187 @@
+# Version history
+
+## 0.6.0 — December 2026
+
+### Added
+
+- **Configurable transcription languages** — in the site settings the administrator decides which languages users are offered (100 languages to choose from, including non-European ones; Czech and English by default). The list applies to file upload, the Files page, live recording and the API. See [Uploading a file](upload.md)
+- **Language check per model** — a model that cannot transcribe the chosen language (for example Japanese with Parakeet) refuses the transcription with a clear message instead of producing a poor result. An overview of languages per model is on the [Models](models.md) page
+- The form preselects the interface language when it is one of the enabled transcription languages
+
+### Changed
+
+- WhisperX also transcribes languages for which it has no word-alignment model — timestamps are then per sentence instead of per word
+- AI summaries are written in the language of the transcript for every language, not only Czech and English
+- **The transcription-completed email** shows when the recording and the transcript will be deleted automatically (according to the retention period in force) instead of the processing time, or that the recording was deleted right after transcription
+
+### Fixed
+
+- The live recording page offered the interface languages instead of the transcription languages
+- The **Qwen3-ASR** model transcribed only about the first minute of every ten-minute chunk of longer recordings; it now transcribes the whole recording
+- Recordings whose length was an exact multiple of the chunk length (for example exactly 60 minutes) failed with the Parakeet and Canary models
+
+## 0.5.0 — December 2026
+
+The first version prepared for release as open source (MIT licence).
+
+### Added
+
+- **New local model NVIDIA Canary 1B v2** — 25 European languages including Czech, accurate word-level timestamps. Unlike Parakeet, it follows the language chosen at upload (it does not detect it itself). The administrator makes it available once the model has been downloaded, see [Models](models.md#nvidia-canary-1b-v2)
+- **Transcripts with timestamps and speakers through the API** — the status endpoints `GET /api/device/recordings/{job_id}` and `/api/device/notes/{job_id}` accept an optional `format` parameter: `segments` (an array of segments with timestamps and speakers), `txt` (identical to the TXT export from the web interface), `srt` and `vtt` (subtitles). Without the parameter the response is unchanged. Details are on the [API access](api.md#output-format-format) page
+- **Clearer automatic deletion (retention)** — Settings show the retention period that currently applies and the maximum; the transcription detail and the Files page show the planned deletion date (in yellow when fewer than 7 days remain); a deleted recording says whether it was deleted by retention, by the user, or by the "delete after transcription" option. Details in [Settings](settings.md#automatic-deletion-retention)
+- **Data protection in the audit log** — AI summaries show their deletion date; the content of summaries and live transcripts is no longer stored in the audit log (and has been removed from it); audit log entries are deleted after the period set by the administrator, and file names are removed from the statistics. See the overview on the [Data security and privacy](privacy.md#how-long-inkscriptio-keeps-data) page
+- **Capturing meeting audio during live recording** — a new "Capture meeting / system audio" switch on the [Live recording](record.md) page. As well as the microphone, you can now record the voices of the other participants in an online meeting or the sound of a video being played; the audio of the shared screen/tab is mixed with the microphone automatically (in both the recording and the live transcript). Availability and the steps differ by operating system and browser — see [Capturing meeting audio](record.md#capturing-meeting-audio)
+
+### Fixed
+
+- The **NVIDIA Parakeet TDT 0.6B** model is now actually usable — until now it was offered, but every transcription failed because of libraries missing from the installation. The administrator makes it available once the model has been downloaded (see [Models](models.md#nvidia-parakeet-tdt-06b))
+- The data retention period can no longer be set longer than the administrator allows (previously a higher value was saved and silently capped only at deletion time)
+- Automatic deletion of transcripts now also works for transcripts whose recording has already been deleted
+- Live recording and the Beta live transcription previously recorded only the user's microphone — with the new switch turned on they also capture meeting audio (web meetings on macOS and Windows, system audio on Windows)
+
+### Security
+
+- **Secure mode also applies to live transcription** — the server itself checks that a user in secure mode cannot start a cloud live transcription, and checks the list of enabled models
+- **Upload from URL rejects internal addresses** — a link that leads into the server's internal network is not downloaded
+- After signing in you can no longer be redirected to a third-party website
+- The limit on sign-in attempts is counted per user address, not jointly for everyone
+- Updated libraries in the web part of the application
+
+### Fixed (interface)
+
+- The interface language chosen in Settings is now actually saved and used
+
+---
+
+## 0.4.0 — August 2026
+
+### Added
+
+- **API for devices and applications** — upload audio and download transcripts over an HTTP API with Bearer authentication (the `ping`, recording upload and transcription status endpoints). Details are on the [API access](api.md) page
+- **API keys in Settings** — create and revoke your own API keys (a key is shown only once, and only its hash is stored in the database); management is also available in the administration
+- Protection against duplicate recordings from devices — sending the same recording again returns the original transcript instead of creating a copy
+- Tags through the API: a `tags` field in the recording metadata + an automatic tag named after the API key (for filtering by device)
+- **Quick notes through the API** (`/api/device/notes`) — by default a note is not shown anywhere in the application: the audio is deleted immediately after transcription and the transcript text is available for download only temporarily (24 hours by default, configurable by the administrator), after which it is removed permanently. The `meta.save: true` field turns the note into an ordinary permanent recording with tags. Details are on the [API access](api.md) page
+
+### Security
+
+- The bundled nginx configuration (`--profile nginx`) now overwrites the `X-Forwarded-For` header — this prevents IP address spoofing for API limits and the audit log. If you use your own reverse proxy (e.g. Nginx Proxy Manager), you need to make the equivalent setting in its configuration
+
+---
+
+## 0.3.0 — April 2026
+
+### Added
+
+- **Demo access** — time-limited magic links for signing in automatically as a demo user; they are generated in the administration, only one link is active at a time and it can be revoked at any moment
+- **URL downloads in the background** — submitting a URL no longer blocks the page; download progress is shown next to the file and on the dashboard, and a download in progress can be cancelled
+- **Progress indicators** for file uploads (a progress bar with percentages) and for URL downloads
+
+### Fixed
+
+- Upload forms send files correctly — fixes the "provide a file or URL" error
+- More reliable downloads from SharePoint (automatic retry on transient network errors)
+- Audio extraction from video: fixed the 405 error
+- Very long file names no longer cause an error on upload
+- Exports behind a reverse proxy use the correct domain
+
+### Security
+
+- Content Security Policy header and other security headers (Permissions-Policy) turned on
+- In production, cookies are always sent over HTTPS only (Secure flag)
+- Added a `security.txt` file and `autocomplete` attributes on sign-in forms
+
+---
+
+## 0.2.1 — March 2026
+
+### Fixed
+
+- WhisperX: automatic `batch_size` fallback on a CUDA out-of-memory error — the batch size is reduced step by step (up to 3 attempts)
+- Summarisation through Anthropic: the output language is explicitly enforced with a system instruction — previously it depended on the model's implicit behaviour
+
+---
+
+## 0.2.0 — March 2026
+
+### Added
+
+- Queue status on the dashboard — cards for local transcription, cloud transcription and local summarisation
+- The processing widget on the dashboard shows waiting and running transcriptions and summaries
+- Queue display split into "X processing, Y waiting" for both transcription and summarisation
+- An information banner about queue status on the new transcription page
+- A "Waiting in queue" indicator while a summary is being generated in the transcription detail
+- Summary queue status shown in the Summary tab for all transcriptions
+- A [Processing queues](queues.md) page with screenshots in the user manual
+
+### Fixed
+
+- The tag field on the new transcription page and in the transcription detail now visually matches the other form fields
+- Stuck summarisations are automatically marked as failed after a server restart
+- The waveform player now also works for WebM/Opus recordings from the microphone
+- Microphone recordings (WebM) are shown correctly with a waveform instead of the video player
+- Visibility of the text in the user manual's search field
+
+---
+
+## 0.1.0 — March 2026
+
+This is the first public beta version of InkScriptio, ready for testing.
+
+### Added
+
+**Transcription**
+
+- Upload an audio/video file or download it from a URL (including SharePoint/OneDrive)
+- Local transcription with Whisper (faster-whisper, WhisperX, Qwen3-ASR)
+- NVIDIA Parakeet TDT 0.6B — implemented, unavailable in this version because of dependencies
+- Cloud transcription through OpenAI, Google Cloud, ElevenLabs or Deepgram
+- Automatic speaker identification (diarisation) and speaker renaming
+- Long recordings are split into chunks automatically for reliable processing
+
+**Live recording**
+
+- Recording through the microphone directly in the browser
+- "Record only" mode (voice recorder) or "live transcription" with the text shown in real time
+- Speakers are assigned automatically in the background once recording has ended
+
+**Transcription management**
+
+- A transcription list with filtering by status, language, model and tags
+- Transcription detail with a synchronised player (click a segment → jump to that point in the recording)
+- Inline editing of the text in individual segments
+- Renaming a speaker for one segment or for all of their segments
+- Flagging segments so that key points are easy to find
+- Export to TXT, PDF and DOCX
+
+**File management**
+
+- An overview of all recordings with an inline player
+- Audio extraction from a video file (download as MP3 or save to the library)
+- The option to delete only the recording (the transcript text is kept)
+
+**Tags**
+
+- Your own tags for organising transcriptions
+- Autocomplete as you type
+- Filtering the transcription list by tag
+
+**AI summaries**
+
+- Generate a structured summary from a completed transcript
+- Three predefined templates: Key Points & Actions, Comprehensive Summary, Quick Brief
+- Custom summary templates
+- A history of all generated summaries
+- Export summaries to TXT, PDF and DOCX
+
+**User settings**
+
+- Choice of interface language (Czech / English)
+- Default model and processing strategy
+- Email notifications when a transcription is finished
+- Configurable automatic management of stored data
+
+**Sign-in**
+
+- Sign-in with a username and password
+- Single Sign-On through Azure AD (Microsoft accounts)

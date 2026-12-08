@@ -20,11 +20,13 @@ Often-requested features that exist today:
   fetch the transcript as text, segments, TXT, SRT or VTT. It is used by
   scripts and by recording devices (for example ESP32-based recorders)
 - Tags, search and filters
+- 100 transcription languages, enabled per installation by the administrator
 
 ## Known limitations
 
-- The transcription language can be set to Czech or English only, although the
-  models support more languages.
+- Models other than Whisper cover only part of the 100 transcription
+  languages (see [Transcription languages](docs/guide/languages.md)); the
+  form reports an unsupported combination only after it is submitted.
 - SSO supports Microsoft Entra ID only.
 - No sharing of transcripts between users.
 - The API covers uploading recordings and fetching transcripts. Listing and
@@ -38,7 +40,8 @@ Often-requested features that exist today:
 - No GPU acceleration on macOS; CPU-only operation is experimental.
 - No published accuracy (WER) or load benchmarks.
 - Data is not encrypted at rest by the application.
-- The user manual is in Czech only.
+- Screenshots in the user manual show the Czech interface, also in the
+  English version.
 
 ## Planned
 
@@ -46,8 +49,7 @@ Near term:
 
 - Bundle front-end assets with the application (no CDN, stricter Content
   Security Policy)
-- More transcription languages in the interface
-- English user manual
+- Filter the language list by the selected model in the upload form
 - SRT, VTT and Markdown export in the web interface
 - Generic OpenID Connect SSO (Keycloak, Authentik and others), with accounts
   bound to the provider's subject identifier instead of the email address

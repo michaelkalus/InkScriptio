@@ -18,14 +18,14 @@ WORKDIR /app
 # Install Python dependencies
 COPY requirements.txt .
 # Install MkDocs with dependencies first (needed for manual build)
-RUN pip install --no-cache-dir mkdocs==1.6.1 mkdocs-material==9.7.5
+RUN pip install --no-cache-dir mkdocs==1.6.1 mkdocs-material==9.7.5 mkdocs-static-i18n==1.3.1
 # Install main app dependencies with --no-deps to preserve specific ML versions
 RUN pip install --no-cache-dir --no-deps --timeout=300 -r requirements.txt
 
 # Copy application code
 COPY . .
 
-# Build user manual (MkDocs)
+# Build user manual (MkDocs): Czech at the root, English in en/
 RUN cd user_manual && mkdocs build
 
 # Create directories for volumes
