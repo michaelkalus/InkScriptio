@@ -23,6 +23,7 @@ WHISPER_COMPUTE = getattr(settings, 'WHISPER_COMPUTE', 'int8')
 WHISPER_MODELS_DIR = getattr(settings, 'WHISPER_MODELS_DIR', None)
 WHISPER_LOCAL_FILES_ONLY = getattr(settings, 'WHISPER_LOCAL_FILES_ONLY', False)
 WHISPERX_HF_TOKEN = getattr(settings, 'WHISPERX_HF_TOKEN', None)
+WHISPERX_VAD_METHOD = getattr(settings, 'WHISPERX_VAD_METHOD', 'silero')
 PYANNOTE_MODELS_DIR = getattr(settings, 'PYANNOTE_MODELS_DIR', None)
 QWEN3_MODELS_DIR = getattr(settings, 'QWEN3_MODELS_DIR', None)
 PARAKEET_MODELS_DIR = getattr(settings, 'PARAKEET_MODELS_DIR', None)
@@ -109,6 +110,28 @@ def get_whisper_model(model_size: str):
             local_files_only=WHISPER_LOCAL_FILES_ONLY
         )
     return _model_cache[model_size]
+
+
+def _load_whisperx_model(whisperx, model_size: str, device: str, compute_type: str):
+    """
+    Load the WhisperX model with the configured voice activity detector.
+
+    WhisperX only transcribes the audio its detector marks as speech. Its
+    default pyannote detector skipped about 6 % of a one-hour Czech audiobook
+    (whole passages of up to 30 s); Silero skipped none. Silero is loaded
+    through torch.hub, so when it cannot be loaded (offline server without a
+    cached copy) the pyannote detector is used instead of failing the job.
+    """
+    kwargs = {'compute_type': compute_type, 'download_root': WHISPER_MODELS_DIR}
+    if WHISPERX_VAD_METHOD == 'silero':
+        try:
+            return whisperx.load_model(model_size, device, vad_method='silero', **kwargs)
+        except Exception as e:
+            logger.warning(
+                "WhisperX: Silero voice activity detector could not be loaded (%s); "
+                "using the pyannote detector, which may skip quiet passages", e
+            )
+    return whisperx.load_model(model_size, device, **kwargs)
 
 
 def _merge_speaker_segments(segments: list) -> list:
@@ -278,7 +301,7 @@ def transcribe_whisperx(audio_path: str, language: str, model_size: str = "large
     with _patch_torch_load_for_pyannote():
         # 1. Transcribe
         logger.info(f"WhisperX: Loading model {model_size}...")
-        model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+        model = _load_whisperx_model(whisperx, model_size, device, compute_type)
 
         logger.info("WhisperX: Transcribing...")
         audio = whisperx.load_audio(audio_path)
@@ -669,7 +692,7 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
     # Patch torch.load for pyannote/whisperx model compatibility (PyTorch 2.6+)
     with _patch_torch_load_for_pyannote():
         # Load and transcribe
-        model = whisperx.load_model(model_size, device, compute_type=compute_type, download_root=WHISPER_MODELS_DIR)
+        model = _load_whisperx_model(whisperx, model_size, device, compute_type)
         audio = whisperx.load_audio(chunk_path)
         try:
             result = model.transcribe(audio, batch_size=batch_size, language=language)

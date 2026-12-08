@@ -16,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Changed
 
 - WhisperX: languages without a word-alignment model are transcribed with segment-level timestamps instead of failing
+- WhisperX uses the Silero voice activity detector instead of WhisperX's default pyannote one, which treated whole passages of speech as silence (about 6 % of a one-hour Czech audiobook was missing; word error rate fell from 19.3 % to 13.3 %). `WHISPERX_VAD_METHOD=pyannote` restores the old detector, which is also used automatically when Silero cannot be loaded. Silero is downloaded once through torch.hub; `docker-compose.yml` now mounts the `torch_cache` volume into `celery-local` as well, so the download survives container rebuilds
 - Google Cloud STT: the language is sent as a proper locale (for example `da-DK`, `cmn-Hans-CN`) instead of a constructed one
 - Qwen3-ASR receives the language name for every language it supports
 - Summaries are requested in the transcript's language for every language, not only Czech and English
@@ -27,6 +28,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Qwen3-ASR transcribed only about the first minute of every chunk (the library's default output limit of 512 tokens); the limit now follows the length of the audio, so long recordings are transcribed in full
 - Recordings whose length is an exact multiple of the chunk duration (for example exactly 60 minutes) failed with Parakeet and Canary because of an empty last chunk; a chunk that would only repeat the overlap is no longer created
+- WhisperX and Qwen3-ASR on long recordings: a sentence that started in the overlap between two chunks and continued past it was dropped when the chunks were merged (up to 27 words at a chunk boundary in a test recording); the complete copy is now kept
 - The live recording page offered the interface languages instead of the transcription languages
 - Creating a transcription from the Files page and uploading a recording did not validate the language
 

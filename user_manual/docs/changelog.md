@@ -12,12 +12,14 @@
 ### Změněno
 
 - WhisperX přepíše i jazyky, pro které nemá model pro zarovnání slov — časové značky jsou pak po větách místo po slovech
+- **WhisperX už nevynechává části nahrávky** — model používá spolehlivější rozpoznání řeči a ticha. Dříve mohl některé pasáže vyhodnotit jako ticho a nepřepsat je (v hodinové zkušební nahrávce chybělo asi 6 % textu)
 - AI shrnutí se píše v jazyce přepisu u všech jazyků, nejen u češtiny a angličtiny
 - **E-mail o dokončení přepisu** místo doby zpracování uvádí, kdy bude nahrávka a přepis automaticky smazán (podle nastavené doby uchování), případně že byla nahrávka smazána hned po přepisu
 
 ### Opraveno
 
 - Stránka živého nahrávání nabízela jazyky rozhraní místo jazyků přepisu
+- U dlouhých nahrávek přepsaných modely WhisperX a Qwen3-ASR mohla na hranici desetiminutových úseků vypadnout věta
 - Model **Qwen3-ASR** u delších nahrávek přepsal jen zhruba první minutu z každého desetiminutového úseku; nyní přepisuje celou nahrávku
 - Nahrávky, jejichž délka byla přesným násobkem délky úseku (například přesně 60 minut), selhaly u modelů Parakeet a Canary
 
