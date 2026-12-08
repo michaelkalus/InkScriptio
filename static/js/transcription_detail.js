@@ -329,21 +329,31 @@
   // ---------------------------------------------------------------------------
   // Segments: highlight while playing, click to play
   // ---------------------------------------------------------------------------
-  var ACTIVE = ["bg-ink-50", "shadow-[inset_3px_0_0_#093c5b]"];
+  // The playing sentence must stand out clearly from the hover tint (ink-50).
+  var ACTIVE = ["!bg-ink-100", "!shadow-[inset_4px_0_0_#093c5b]"];
+  var ACTIVE_TIME = ["text-ink-700", "font-semibold"];
   var currentSegment = null;
+  function setActive(seg, on) {
+    ACTIVE.forEach(function (c) { seg.classList.toggle(c, on); });
+    var t = seg.querySelector(".segment-time");
+    if (t) {
+      ACTIVE_TIME.forEach(function (c) { t.classList.toggle(c, on); });
+      t.classList.toggle("text-stone-500", !on);
+    }
+  }
   function highlightSegment(time) {
     if (currentSegment && document.body.contains(currentSegment)) {
       var s = parseFloat(currentSegment.dataset.start);
       var en = parseFloat(currentSegment.dataset.end);
       if (time >= s && time < en) return;
-      ACTIVE.forEach(function (c) { currentSegment.classList.remove(c); });
+      setActive(currentSegment, false);
     }
     currentSegment = null;
     var segments = document.querySelectorAll(".segment");
     for (var i = 0; i < segments.length; i++) {
       var seg = segments[i];
       if (time >= parseFloat(seg.dataset.start) && time < parseFloat(seg.dataset.end)) {
-        ACTIVE.forEach(function (c) { seg.classList.add(c); });
+        setActive(seg, true);
         currentSegment = seg;
         seg.scrollIntoView({ behavior: "smooth", block: "nearest" });
         break;
