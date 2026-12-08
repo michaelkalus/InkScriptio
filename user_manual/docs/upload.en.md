@@ -25,7 +25,7 @@ This is the most common workflow — you upload a file and start the transcripti
 
 ![Form — Download from URL tab](assets/screenshots/upload-url-tab.png)
 
-**Language** — choose the language of the recording (e.g. Czech, English). The right choice improves transcription accuracy.
+**Language** — choose the language of the recording. The right choice improves transcription accuracy. The administrator decides which languages are offered (Czech and English by default); not every model can transcribe every language — if the selected model does not support the chosen language, the application tells you and does not start the transcription. An overview is on the [Models](models.md) page.
 
 **Processing Strategy**:
 

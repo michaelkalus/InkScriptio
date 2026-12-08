@@ -4,6 +4,7 @@ Anthropic Claude integration for AI summarization.
 
 import time
 import logging
+from core import languages as transcription_languages
 
 logger = logging.getLogger(__name__)
 
@@ -105,8 +106,7 @@ def generate_summary_with_anthropic(prompt, text, model_name, api_key, language=
 
     client = anthropic.Anthropic(api_key=api_key)
 
-    language_names = {'cs': 'Czech', 'en': 'English'}
-    language_name = language_names.get(language)
+    language_name = transcription_languages.english_name(language) if transcription_languages.is_known(language) else None
     if language_name is None:
         logger.warning(
             f"Unknown language code '{language}' for Anthropic summary generation, "

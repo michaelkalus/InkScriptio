@@ -1,6 +1,7 @@
 from django import forms
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import get_language, gettext_lazy as _
 
+from . import languages as transcription_languages
 from .models import SiteSettings, Transcription, UserProfile
 
 
@@ -21,7 +22,8 @@ class UploadForm(forms.Form):
         })
     )
     language = forms.ChoiceField(
-        choices=Transcription.Language.choices,
+        # Replaced in __init__ by the languages enabled in Site Settings
+        choices=transcription_languages.LANGUAGE_CHOICES,
         initial=Transcription.Language.CZECH,
         widget=forms.Select(attrs={
             'class': 'block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6'
@@ -58,6 +60,10 @@ class UploadForm(forms.Form):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
 
+        site_settings = SiteSettings.get()
+        self.fields['language'].choices = site_settings.get_transcription_language_choices()
+        self.fields['language'].initial = transcription_languages.default_code(site_settings, get_language())
+
         if user and hasattr(user, 'profile'):
             profile = user.profile
 
@@ -78,6 +84,13 @@ class UploadForm(forms.Form):
         cleaned_data = super().clean()
         file = cleaned_data.get('file')
         url = cleaned_data.get('url')
+
+        model = cleaned_data.get('whisper_model')
+        language = cleaned_data.get('language')
+        if model and language and not transcription_languages.model_supports(model, language):
+            self.add_error('language', _('The selected model does not support %(language)s. Choose another model or language.') % {
+                'language': transcription_languages.label(language),
+            })
 
         if not file and not url:
             raise forms.ValidationError(
