@@ -13,11 +13,11 @@ Local speech recognition, speaker diarization, live recording, Ollama summaries 
 </p>
 
 <p align="center">
-  <a href="docs/guide/installation.md">Installation</a> ·
-  <a href="docs/guide/configuration.md">Configuration</a> ·
-  <a href="docs/guide/hardware.md">Hardware</a> ·
-  <a href="docs/guide/privacy-and-data-flow.md">Privacy</a> ·
-  <a href="docs/guide/operations.md">Operations</a> ·
+  <a href="user_manual/docs/admin/installation.en.md">Installation</a> ·
+  <a href="user_manual/docs/admin/configuration.en.md">Configuration</a> ·
+  <a href="user_manual/docs/admin/hardware.en.md">Hardware</a> ·
+  <a href="user_manual/docs/admin/privacy-and-data-flow.en.md">Privacy</a> ·
+  <a href="user_manual/docs/admin/operations.en.md">Operations</a> ·
   <a href="ROADMAP.md">Roadmap</a> ·
   <a href="SECURITY.md">Security</a>
 </p>
@@ -67,7 +67,7 @@ interface is included.
 
 Running software on your own server does not make a deployment compliant with
 GDPR or any other regulation by itself, and no software is perfectly secure.
-See [Privacy and data flow](docs/guide/privacy-and-data-flow.md) for what
+See [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md) for what
 InkScriptio does and does not do.
 
 ## Features
@@ -111,7 +111,7 @@ interface is on the [roadmap](ROADMAP.md).
 Requirements: a Linux host with Docker and Docker Compose v2, an NVIDIA GPU with
 the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
 and internet access for the first model download. See
-[Hardware and platforms](docs/guide/hardware.md) for details and for running
+[Hardware and platforms](user_manual/docs/admin/hardware.en.md) for details and for running
 without a GPU.
 
 ```bash
@@ -150,7 +150,7 @@ Open **http://localhost:8000**, sign in as the admin user and review
 **Admin → Site Settings** (default model, enabled models, retention, secure
 mode).
 
-Continue with the [installation guide](docs/guide/installation.md) for speaker
+Continue with the [installation guide](user_manual/docs/admin/installation.en.md) for speaker
 diarization, summaries with Ollama, HTTPS behind a reverse proxy and the
 additional models.
 
@@ -168,7 +168,7 @@ Parakeet TDT 0.6B transcribed it in about 12 s (about 95 s including
 diarization of 4 speakers); Canary 1B v2 in about 60 s (about 160 s including
 diarization, peak 10.7 GB VRAM). These are single runs on one machine, not a
 benchmark suite. Accuracy (WER) has not been measured yet. Details and VRAM
-guidance are in [Hardware and platforms](docs/guide/hardware.md).
+guidance are in [Hardware and platforms](user_manual/docs/admin/hardware.en.md).
 
 ## Architecture
 
@@ -194,19 +194,19 @@ Browser ──HTTPS / WebSocket──▶ web (Django + Daphne, ASGI)
   for Claude summaries, the transcript text) to that provider. Secure mode
   disables this path on the server.
 
-More detail: [Privacy and data flow](docs/guide/privacy-and-data-flow.md).
+More detail: [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md).
 
 ## Documentation
 
 | Guide | Contents |
 |---|---|
-| [Installation](docs/guide/installation.md) | Step-by-step setup, required settings, first login, model downloads |
-| [Configuration](docs/guide/configuration.md) | Diarization, Ollama, SSO, reverse proxy and HTTPS, cloud providers, data directories |
-| [Hardware and platforms](docs/guide/hardware.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
-| [Privacy and data flow](docs/guide/privacy-and-data-flow.md) | What leaves the server and when, secure mode, retention, network requirements |
-| [Operations](docs/guide/operations.md) | Backup and restore, upgrades, monitoring, troubleshooting |
-| [User manual](user_manual/docs/index.md) | End-user manual in Czech and English (`*.en.md`), also served inside the application at `/manual/` |
-| [API](user_manual/docs/api.md) | Upload recordings and fetch transcripts from scripts and recording devices |
+| [Installation](user_manual/docs/admin/installation.en.md) | Step-by-step setup, required settings, first login, model downloads |
+| [Configuration](user_manual/docs/admin/configuration.en.md) | Diarization, Ollama, SSO, reverse proxy and HTTPS, cloud providers, data directories |
+| [Hardware and platforms](user_manual/docs/admin/hardware.en.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
+| [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md) | What leaves the server and when, secure mode, retention, network requirements |
+| [Operations](user_manual/docs/admin/operations.en.md) | Backup and restore, upgrades, monitoring, troubleshooting |
+| [User guide](user_manual/docs/user/index.en.md) | End-user guide in Czech and English (`*.en.md`), also served inside the application at `/manual/` |
+| [API](user_manual/docs/user/api.en.md) | Upload recordings and fetch transcripts from scripts and recording devices |
 | [Translating](TRANSLATING.md) | How to add or improve a translation |
 
 ## Project status

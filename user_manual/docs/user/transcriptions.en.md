@@ -4,7 +4,7 @@ You will find all your transcriptions in the **Transcriptions** section, where y
 
 ## Transcription list
 
-![Transcription list](assets/screenshots/transcription-list.png)
+![Transcription list](../assets/screenshots/transcription-list.png)
 
 This is an overview of all your recordings.
 
@@ -16,7 +16,7 @@ This is an overview of all your recordings.
 
 Click a name in the list to open the detailed view.
 
-![Transcription detail](assets/screenshots/transcription-detail.png)
+![Transcription detail](../assets/screenshots/transcription-detail.png)
 
 ### Player and synchronisation
 
@@ -32,7 +32,7 @@ You can correct the AI-generated transcription at any time:
 
 ### Working with speakers
 
-![Segments with speakers](assets/screenshots/transcription-segments.png)
+![Segments with speakers](../assets/screenshots/transcription-segments.png)
 
 If the AI has identified speakers, you can rename them:
 

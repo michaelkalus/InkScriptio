@@ -2,7 +2,7 @@
 
 In the **Settings** section (the cog icon in the top menu) you can adapt the application's behaviour to your needs.
 
-![Profile settings](assets/screenshots/settings.png)
+![Profile settings](../assets/screenshots/settings.png)
 
 ## Personal preferences
 

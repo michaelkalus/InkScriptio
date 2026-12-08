@@ -41,13 +41,13 @@ The main page (Dashboard) has two areas showing the state of the queues:
 
 The widget refreshes automatically every 3 seconds, so you see the current state without reloading the page.
 
-![Dashboard — queue cards and processing widget](assets/screenshots/dashboard-queues.png)
+![Dashboard — queue cards and processing widget](../assets/screenshots/dashboard-queues.png)
 
 ### New transcription page
 
 On the **New Transcription** page, an information banner appears above the form whenever at least one job is waiting in the queue. That way you can see whether you will have to wait before you submit a file.
 
-![Queue status banner on the new transcription page](assets/screenshots/upload-queue-banner.png)
+![Queue status banner on the new transcription page](../assets/screenshots/upload-queue-banner.png)
 
 ### Transcription detail
 
@@ -56,7 +56,7 @@ The **Summary** tab shows the current state of the summarisation queue — how m
 - **"Waiting in summary queue..."** — the summary is waiting for capacity to free up.
 - **Progress bar** — once processing starts, you will see the progress with the number of tokens generated.
 
-![Summarisation queue status in the transcription detail](assets/screenshots/summary-queue-banner.png)
+![Summarisation queue status in the transcription detail](../assets/screenshots/summary-queue-banner.png)
 
 ---
 

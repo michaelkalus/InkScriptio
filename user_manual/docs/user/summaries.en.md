@@ -4,7 +4,7 @@ InkScriptio can automatically generate a structured summary from a completed tra
 
 ## How to generate a summary
 
-![Summary tab in the transcription detail](assets/screenshots/transcription-summary.png)
+![Summary tab in the transcription detail](../assets/screenshots/transcription-summary.png)
 
 1. Open the detail of a completed transcription.
 2. Go to the **Summary** tab.
@@ -22,7 +22,7 @@ InkScriptio can automatically generate a structured summary from a completed tra
 
 ## Summary templates
 
-![Managing summary templates](assets/screenshots/summary-templates.png)
+![Managing summary templates](../assets/screenshots/summary-templates.png)
 
 A template tells the AI how to process the transcription. InkScriptio offers predefined templates and lets you create your own.
 

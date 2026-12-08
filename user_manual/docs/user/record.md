@@ -11,7 +11,7 @@ InkScriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeč
 - **Nahrát pouze** — aplikace nahrávku zaznamená a uloží, přepis spustíte ručně po skončení.
 - **Živý přepis** — text se zobrazuje průběžně v reálném čase během nahrávání.
 
-![Živé nahrávání](assets/screenshots/record.png)
+![Živé nahrávání](../assets/screenshots/record.png)
 
 ## Jak spustit nahrávání
 

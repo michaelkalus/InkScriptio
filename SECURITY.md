@@ -47,7 +47,7 @@ Operators should know the following before exposing an instance:
 - **Run it behind a TLS-terminating reverse proxy** and do not expose the web
   port directly. The application trusts the last `X-Forwarded-For` entry for
   rate limiting and audit logging (see
-  [Configuration](docs/guide/configuration.md#reverse-proxy-and-https)).
+  [Configuration](user_manual/docs/admin/configuration.en.md#reverse-proxy-and-https)).
 - **Data is not encrypted at rest by the application.** Use encrypted volumes
   and backups.
 - **Staff users can read all content** through the admin interface.
@@ -58,7 +58,7 @@ Operators should know the following before exposing an instance:
   is planned.
 - **SSO accounts are linked by email address** on first sign-in, and an empty
   allowed-group list admits the whole tenant. See the SSO notes in
-  [Configuration](docs/guide/configuration.md#single-sign-on-microsoft-entra-id).
+  [Configuration](user_manual/docs/admin/configuration.en.md#single-sign-on-microsoft-entra-id).
 - **Model files are trusted code.** Speech and diarization models are
   downloaded from Hugging Face (and the Silero VAD model from GitHub) and
   loaded with PyTorch, which can execute code contained in a checkpoint. Only
@@ -75,4 +75,4 @@ Operators should know the following before exposing an instance:
   the models. They process only files that authenticated users upload. The
   web-facing dependencies are kept patched.
 
-See also [Privacy and data flow](docs/guide/privacy-and-data-flow.md).
+See also [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md).

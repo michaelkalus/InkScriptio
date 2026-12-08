@@ -120,5 +120,5 @@ python manage.py runserver
 celery -A inkscriptio worker -Q local_queue --concurrency=1 -l info
 ```
 
-See [CONTRIBUTING.md](../../CONTRIBUTING.md) for a lighter setup that is enough
+See [CONTRIBUTING.md](https://github.com/michaelkalus/InkScriptio/blob/main/CONTRIBUTING.md) for a lighter setup that is enough
 to run the test suite.

@@ -4,7 +4,7 @@ InkScriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
 
 ## Jak vygenerovat shrnutí
 
-![Záložka Shrnutí v detailu přepisu](assets/screenshots/transcription-summary.png)
+![Záložka Shrnutí v detailu přepisu](../assets/screenshots/transcription-summary.png)
 
 1. Otevřete detail dokončeného přepisu.
 2. Přejděte na záložku **Shrnutí**.
@@ -22,7 +22,7 @@ InkScriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
 
 ## Šablony shrnutí
 
-![Správa šablon shrnutí](assets/screenshots/summary-templates.png)
+![Správa šablon shrnutí](../assets/screenshots/summary-templates.png)
 
 Šablona říká AI, jakým způsobem má přepis zpracovat. InkScriptio nabízí předdefinované šablony a možnost vytvořit vlastní.
 

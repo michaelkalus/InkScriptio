@@ -1,0 +1,127 @@
+# Soukromí a tok dat
+
+Tato stránka popisuje, co InkScriptio ukládá, co opouští server a jaké
+možnosti řízení má administrátor. Popisuje software. Zda konkrétní nasazení
+splňuje GDPR nebo jiný předpis, závisí na tom, jak ho provozujete (právní
+základ, řízení přístupu, zálohy, smlouvy s cloudovými poskytovateli, které
+povolíte); samotný provoz na vlastním serveru to neřeší.
+
+## Co se ukládá
+
+| Data | Kde |
+|---|---|
+| Nahraný a zaznamenaný zvuk a video | `DATA_DIR/media/` na disku serveru |
+| Přepisy, segmenty, shrnutí, štítky, uživatelské účty, auditní log | PostgreSQL v `DATA_DIR/postgres/` |
+| Aplikační a bezpečnostní logy | `DATA_DIR/logs/` |
+
+Soubory ani obsah databáze **aplikace nešifruje**. Používejte šifrované disky
+nebo svazky a šifrované zálohy. Kdokoli s administrátorským přístupem
+k serveru si data může přečíst.
+
+Každý soubor a přepis patří jednomu uživateli. Ostatní uživatelé ho nevidí ani
+nemohou změnit; server to vynucuje u každé stránky, stažení, exportu, volání
+API i WebSocketu a pokrývají to automatické testy. Sdílení mezi uživateli
+zatím neexistuje.
+
+**Administrátoři jsou výjimka:** účty s přístupem do administračního rozhraní
+(staff) mohou vypsat a otevřít přepisy a shrnutí všech uživatelů.
+Administrátorský přístup dávejte jen lidem, kteří tento obsah smějí vidět.
+
+## Lokální cesta
+
+S lokálním modelem se nahrávka zpracuje celá na vašem serveru:
+
+1. Soubor se uloží do adresáře médií.
+2. Worker `celery-local` ho přepíše zvoleným lokálním modelem.
+3. Diarizace mluvčích (pyannote) běží lokálně.
+4. Shrnutí generuje server Ollama, který jste nastavili. Pokud
+   `OLLAMA_BASE_URL` nasměrujete na stroj, který nemáte pod kontrolou, text
+   přepisu odejde tam.
+
+Na této cestě se třetí straně neposílá žádný zvuk ani text.
+
+## Cloudová cesta (volitelná)
+
+Ke cloudovému zpracování dojde jen tehdy, když platí **všechny** tyto
+podmínky:
+
+- administrátor vložil API klíč poskytovatele do `.env`,
+- model se uživatelům nabízí (není skrytý v **Enabled Models**),
+- uživatel není v secure mode,
+- uživatel pro nahrávku zvolil cloudovou strategii a tento model (nebo,
+  v případě shrnutí, administrátor zapnul **Cloud summarization** a uživatel
+  zvolil Claude).
+
+Potom se zvuk (při přepisu) nebo text přepisu (při shrnutí přes Claude) odešle
+tomuto poskytovateli a nakládá se s ním podle jeho podmínek. Žádný automatický
+přechod z lokálního modelu na cloudového poskytovatele neexistuje: pokud
+lokální zpracování selže, úloha selže.
+
+**Secure mode** cloudovou cestu vypíná na serveru. Lze ho zapnout pro všechny
+v **Site Settings** (zvlášť pro přepis a zvlášť pro sumarizaci), administrátor
+ho může vynutit jednotlivým uživatelům a uživatelé si ho mohou zvolit sami.
+Na účty superuživatelů se celoplošný přepínač nevztahuje. Secure mode
+kontroluje server u nahrání souborů, nahrávek, živého WebSocketu i shrnutí;
+není to jen skrytá položka nabídky.
+
+Chcete-li instalaci udržet striktně lokální: nenastavujte žádný API klíč
+poskytovatele a zapněte secure mode v Site Settings.
+
+Uživatelský manuál obsahuje přehled nakládání s daty u jednotlivých
+poskytovatelů ([Bezpečnost a soukromí](../user/privacy.md)). Podmínky poskytovatelů se mění; před odesláním citlivých
+nahrávek si je ověřte.
+
+## Retence a mazání
+
+- Administrátoři nastavují výchozí a maximální dobu uchování souborů a přepisů
+  a dobu uchování shrnutí. Uživatelé si vlastní retenci mohou zkrátit.
+- Denní úloha maže soubory, přepisy a shrnutí, kterým doba uchování vypršela,
+  a do auditního logu zapisuje, co smazala.
+- Uživatel může smazat nahrávku a ponechat přepis, nechat zvuk smazat
+  automaticky po přepisu, nebo smazat vše.
+- Smazání odstraní soubor z disku a řádky z databáze. Nezasahuje do vašich
+  záloh a neprovádí bezpečné přepsání bloků na disku.
+- Záznamy auditního logu se mažou po nastavitelné době (výchozí 730 dní). Text
+  přepisů a shrnutí se do auditního logu nikdy nekopíruje.
+
+## Síťové požadavky
+
+Odchozí spojení, která navazuje **server**:
+
+| Cíl | Kdy | Jak se mu vyhnout |
+|---|---|---|
+| Hugging Face (`huggingface.co`) | Stahování modelů Whisper, pyannote, Parakeet, Canary a Qwen3; zavaděč Whisperu může navíc při použití modelu kontrolovat aktualizace | Stáhněte modely jednou a potom nastavte `WHISPER_LOCAL_FILES_ONLY=True`. Až budou všechny modely na místě, můžete v `.env` nastavit také `HF_HUB_OFFLINE=1` |
+| GitHub (`github.com`) | První použití lokálního živého přepisu stáhne přes `torch.hub` kód modelu Silero VAD | Stažený kód se uloží do `DATA_DIR/torch_cache`; potom už spojení není potřeba |
+| Váš server Ollama | Shrnutí | Pro shrnutí nezbytné |
+| Váš SMTP server | E-maily | Nenastavujte SMTP |
+| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | Přihlášení přes SSO, odkazy SharePointu omezené na organizaci | Nenastavujte SSO / SharePoint |
+| URL zadané uživateli | „Nahrávání z URL“ | Soukromé a interní adresy se ve výchozím nastavení odmítají |
+| Cloudoví poskytovatelé | Pouze na cloudové cestě popsané výše | Nenastavujte klíče poskytovatelů |
+
+**Prohlížeč** každého uživatele načítá čtyři front-endové knihovny a písma
+z veřejných CDN: Tailwind CSS (`cdn.tailwindcss.com`), HTMX, Alpine.js
+a wavesurfer.js (`unpkg.com`) a Google Fonts. Žádný obsah nahrávek ani přepisů
+se tam neposílá, tyto služby ale vidí IP adresu uživatele a rozhraní bez
+přístupu k nim nefunguje. Přibalení těchto souborů k aplikaci je v plánu (viz
+[roadmapa](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
+
+Samotné InkScriptio nemá žádnou telemetrii a nehlásí projektu údaje
+o používání. Některé knihovny třetích stran mají vlastní volitelnou telemetrii
+(například klient Hugging Face); tu vypnete nastavením
+`HF_HUB_DISABLE_TELEMETRY=1` v `.env`.
+
+## Bezpečnostní opatření v aplikaci
+
+- Kontrola vlastnictví každého objektu pro každého uživatele, pokrytá
+  negativními testy
+- Omezení počtu požadavků u přihlášení, nahrávání souborů a ověřování API
+- Content Security Policy s nonce, zabezpečené cookies, HSTS a ochrana proti
+  clickjackingu při `DEBUG=False`
+- Nahrané soubory se kontrolují podle obsahu, nikoli podle přípony, a webový
+  server je nikdy neservíruje přímo
+- API klíče se ukládají pouze jako hashe
+- Auditní log přihlášení, nahrání, mazání, shrnutí a administrátorských akcí
+- Aplikace se odmítne spustit se zástupným tajným klíčem
+
+Známá omezení a způsob hlášení zranitelností popisuje
+[SECURITY.md](https://github.com/michaelkalus/InkScriptio/blob/main/SECURITY.md).

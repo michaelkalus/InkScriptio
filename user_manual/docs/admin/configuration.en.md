@@ -60,7 +60,7 @@ runs locally and no audio leaves the server, but the token must stay valid:
 the library checks the model files with Hugging Face each time it loads the
 pipeline. If the token is revoked, transcription still finishes, only without
 speaker labels. Without a token
-transcription still works, just without speaker labels.
+transcription works the same way, without speaker labels.
 
 ## Summaries with Ollama
 
@@ -122,7 +122,7 @@ treat summaries as drafts and check them against the transcript.
 
 InkScriptio supports sign-in with Microsoft Entra ID (Azure AD) through OpenID
 Connect, alongside local accounts. Other identity providers are not supported
-yet (see the [roadmap](../../ROADMAP.md)).
+yet (see the [roadmap](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
 
 1. In the Azure portal create an **App registration** (single tenant).
 2. Add the redirect URI `https://<your-domain>/oidc/callback/` (type Web).

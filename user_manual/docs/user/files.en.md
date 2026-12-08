@@ -4,7 +4,7 @@ The **Files** section is the central place for all your recordings — whether t
 
 ## File overview
 
-![Managing files](assets/screenshots/files.png)
+![Managing files](../assets/screenshots/files.png)
 
 The list shows every file that you uploaded or that the system saved for you (e.g. from a live recording). Each file is shown with its name, type, size, upload date and any transcriptions linked to it.
 

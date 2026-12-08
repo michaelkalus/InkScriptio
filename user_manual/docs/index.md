@@ -1,32 +1,29 @@
-# Vítejte v InkScriptio
+# Dokumentace InkScriptio
 
-InkScriptio je moderní webová aplikace určená k automatickému přepisu audio a video nahrávek do textové podoby pomocí umělé inteligence (AI).
+InkScriptio je aplikace pro přepis zvukových a video nahrávek na text, kterou si organizace provozuje na vlastním serveru. Dokumentace má dvě části podle toho, co s aplikací děláte.
 
-![Dashboard](assets/screenshots/dashboard.png)
+<div class="grid cards" markdown>
 
-## Ochrana dat a bezpečnost
+-   **Uživatelská příručka**
 
-Bezpečnost vašich informací je pro nás prioritou. Aplikace umožňuje dva režimy zpracování:
+    ---
 
-*   **Lokální zpracování (Doporučeno)**: V tomto režimu probíhá přepis i AI sumarizace přímo na serveru vaší organizace. **Žádná audio data ani texty neopouštějí vaši infrastrukturu**, což zaručuje maximální úroveň zabezpečení a důvěrnosti vašich sdělení.
-*   **Cloudové funkce**: V případě, že zvolíte cloudové modely (např. OpenAI, Google Cloud nebo Deepgram), jsou data šifrovaně odeslána k externímu poskytovateli ke zpracování. Bezpečnost a uchovávání dat se v tomto případě řídí podmínkami konkrétního poskytovatele služby.
+    Pro ty, kdo v aplikaci pracují: nahrání souboru, živé nahrávání, úpravy přepisu, mluvčí, shrnutí, export a osobní nastavení.
 
-!!! warning "Souhlas s nahráváním"
-    V České republice je nahrávání rozhovoru bez vědomí a souhlasu všech zúčastněných stran v rozporu se zákonem (§ 86 občanského zákoníku, ochrana osobnosti). Před zahájením nahrávání **vždy informujte všechny účastníky a získejte jejich souhlas**. InkScriptio je pouze nástroj — odpovědnost za legální použití je na uživateli.
+    [Začít s aplikací](user/start.md) · [Přehled funkcí](user/index.md)
 
-## Nahrávejte čímkoliv
+-   **Pro správce**
 
-InkScriptio není vázáno na konkrétní zařízení. Nahrávku můžete pořídit **telefonem, počítačem, diktafonem, kamerou** — nebo využít **nahrávání přímo v aplikaci** přes mikrofon v prohlížeči. Stačí soubor nahrát do aplikace a nechat AI vytvořit přepis. Podporované formáty: MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI.
+    ---
 
-## Co InkScriptio umí?
+    Pro ty, kdo aplikaci instalují a provozují: instalace přes Docker Compose, konfigurace modelů, SSO a e-mailu, hardware, zálohy a aktualizace.
 
-- **Přepis nahrávek**: Nahrajte soubor z libovolného zařízení a nechte AI vytvořit textový záznam.
-- **Identifikace mluvčích**: Aplikace dokáže rozpoznat různé hlasy a přisoudit text konkrétním osobám.
-- **Živé nahrávání**: Přepisujte schůzky nebo poznámky v reálném čase přímo v prohlížeči.
-- **Extrakce audia z videa**: Nahrajte video soubor a nechte aplikaci automaticky extrahovat zvukovou stopu — tu pak přepište nebo stáhněte jako MP3.
-- **Editace a export**: Upravujte výsledný text, opravujte jména mluvčích a exportujte výsledky.
-- **Chytré shrnutí**: Nechte si zdlouhavé nahrávky shrnout do stručných bodů pomocí lokální nebo cloudové AI.
+    [Instalace](admin/installation.md) · [Přehled pro správce](admin/index.md)
 
-## Jak začít?
+</div>
 
-Pokud už máte vytvořený účet, pokračujte na sekci [Přihlášení](login.md). Pokud s aplikací teprve začínáte, doporučujeme prostudovat [První kroky](start.md).
+## Kam dál
+
+- Chcete vědět, kam putují vaše data? Uživatelům je určena stránka [Bezpečnost a soukromí](user/privacy.md), správcům [Soukromí a tok dat](admin/privacy-and-data-flow.md).
+- Napojujete diktafon nebo vlastní skript? Viz [API přístup](user/api.md).
+- Co je nového, najdete v [historii verzí](user/changelog.md).

@@ -2,7 +2,7 @@
 
 V sekci **Nastavení** (ikona ozubeného kola v horním menu) si můžete přizpůsobit chování aplikace svým potřebám.
 
-![Nastavení profilu](assets/screenshots/settings.png)
+![Nastavení profilu](../assets/screenshots/settings.png)
 
 ## Osobní preference
 

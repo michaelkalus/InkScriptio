@@ -11,7 +11,7 @@ InkScriptio can record audio straight from your microphone in the browser. There
 - **Record Only** — the application captures and saves the recording; you start the transcription manually afterwards.
 - **Live Transcription** — the text appears continuously in real time while you record.
 
-![Live recording](assets/screenshots/record.png)
+![Live recording](../assets/screenshots/record.png)
 
 ## How to start recording
 

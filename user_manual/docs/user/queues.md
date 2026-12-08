@@ -41,13 +41,13 @@ Na hlavní stránce (Dashboard) najdete dvě oblasti zobrazující stav front:
 
 Widget se automaticky obnovuje každé 3 sekundy, takže vidíte aktuální stav bez nutnosti obnovovat stránku.
 
-![Dashboard — karty front a widget zpracování](assets/screenshots/dashboard-queues.png)
+![Dashboard — karty front a widget zpracování](../assets/screenshots/dashboard-queues.png)
 
 ### Stránka nového přepisu
 
 Na stránce **Nový přepis** se nad formulářem zobrazí informační banner, pokud ve frontě čeká alespoň jedna úloha. Díky tomu před odesláním souboru vidíte, zda budete čekat.
 
-![Banner stavu fronty na stránce nového přepisu](assets/screenshots/upload-queue-banner.png)
+![Banner stavu fronty na stránce nového přepisu](../assets/screenshots/upload-queue-banner.png)
 
 ### Detail přepisu
 
@@ -56,7 +56,7 @@ V záložce **Souhrn** se zobrazuje aktuální stav fronty sumarizace — kolik 
 - **„Čeká ve frontě na zpracování..."** — shrnutí čeká, než se uvolní kapacita.
 - **Progress bar** — jakmile zpracování začne, uvidíte průběh s počtem vygenerovaných tokenů.
 
-![Stav fronty sumarizace v detailu přepisu](assets/screenshots/summary-queue-banner.png)
+![Stav fronty sumarizace v detailu přepisu](../assets/screenshots/summary-queue-banner.png)
 
 ---
 

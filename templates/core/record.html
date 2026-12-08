@@ -112,7 +112,7 @@
                                 <span class="block text-xs text-stone-500 mt-0.5" x-text="systemAudioHint"></span>
                             </span>
                         </label>
-                        <a href="{% url 'user_manual' %}{% if LANGUAGE_CODE == 'en' %}en/record.html#capturing-meeting-audio{% else %}record.html#zachyceni-zvuku-schuzky{% endif %}" target="_blank" rel="noopener"
+                        <a href="{% url 'user_manual' %}{% if LANGUAGE_CODE == 'en' %}en/user/record/#capturing-meeting-audio{% else %}user/record/#zachyceni-zvuku-schuzky{% endif %}" target="_blank" rel="noopener"
                            class="inline-block text-xs text-ink-600 hover:text-ink-700 underline underline-offset-2 mt-1 ml-7">
                             {% trans "Why do I need this? Read more in the manual" %}
                         </a>
@@ -121,7 +121,7 @@
                 <template x-if="!systemAudioSupported">
                     <div class="rounded-md bg-amber-50 p-3">
                         <span class="block text-xs text-amber-700" x-text="i18n.sysUnsupported"></span>
-                        <a href="{% url 'user_manual' %}{% if LANGUAGE_CODE == 'en' %}en/record.html#capturing-meeting-audio{% else %}record.html#zachyceni-zvuku-schuzky{% endif %}" target="_blank" rel="noopener"
+                        <a href="{% url 'user_manual' %}{% if LANGUAGE_CODE == 'en' %}en/user/record/#capturing-meeting-audio{% else %}user/record/#zachyceni-zvuku-schuzky{% endif %}" target="_blank" rel="noopener"
                            class="inline-block text-xs text-amber-800 hover:text-amber-900 underline underline-offset-2 mt-1">
                             {% trans "Why do I need this? Read more in the manual" %}
                         </a>

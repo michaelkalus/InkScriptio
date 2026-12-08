@@ -9,7 +9,7 @@ InkScriptio distinguishes two separate workflows: **uploading a file** (without 
 
 ## Option 1: New transcription (file and transcription in one go)
 
-![New transcription form](assets/screenshots/upload.png)
+![New transcription form](../assets/screenshots/upload.png)
 
 This is the most common workflow — you upload a file and start the transcription right away.
 
@@ -23,7 +23,7 @@ This is the most common workflow — you upload a file and start the transcripti
 - **Upload File** — drag the file into the box or click to pick it from your disk.
 - **Download from URL** — paste a direct link to an audio/video file. Direct URLs and SharePoint/OneDrive links shared as "Anyone with the link" are supported. See [Managing files](files.md) for details on SharePoint.
 
-![Form — Download from URL tab](assets/screenshots/upload-url-tab.png)
+![Form — Download from URL tab](../assets/screenshots/upload-url-tab.png)
 
 **Language** — choose the language of the recording (e.g. Czech, English). The right choice improves transcription accuracy.
 

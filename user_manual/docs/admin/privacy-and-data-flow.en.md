@@ -67,7 +67,7 @@ To keep an installation strictly local: do not configure any provider API key,
 and enable secure mode in Site Settings.
 
 The end-user manual has a per-provider summary of data handling
-(`user_manual/docs/privacy.en.md`, Czech original in `privacy.md`). Provider terms change; check them
+([Security and privacy](../user/privacy.md)). Provider terms change; check them
 before sending sensitive recordings.
 
 ## Retention and deletion
@@ -97,12 +97,12 @@ Outbound connections the **server** makes:
 | URLs entered by users | "Upload by URL" | Private and internal addresses are refused by default |
 | Cloud providers | Only on the cloud path described above | Do not configure provider keys |
 
-The **browser** of each user loads three front-end libraries and fonts from
+The **browser** of each user loads four front-end libraries and fonts from
 public CDNs: Tailwind CSS (`cdn.tailwindcss.com`), HTMX, Alpine.js and
 wavesurfer.js (`unpkg.com`), and Google Fonts. No recording or transcript
 content is sent there, but those services see the user's IP address, and the
 interface does not work without access to them. Bundling these assets with the
-application is planned (see the [roadmap](../../ROADMAP.md)).
+application is planned (see the [roadmap](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
 
 InkScriptio itself has no telemetry and does not report usage to the project.
 Some third-party libraries have their own optional telemetry (for example the
@@ -122,5 +122,5 @@ off.
   actions
 - The application refuses to start with a placeholder secret key
 
-See [SECURITY.md](../../SECURITY.md) for known limitations and how to report a
+See [SECURITY.md](https://github.com/michaelkalus/InkScriptio/blob/main/SECURITY.md) for known limitations and how to report a
 vulnerability.

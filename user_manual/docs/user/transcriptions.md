@@ -4,7 +4,7 @@ Všechny vaše transkripce najdete v sekci **Přepisy**, kde je můžete spravov
 
 ## Seznam přepisů
 
-![Seznam přepisů](assets/screenshots/transcription-list.png)
+![Seznam přepisů](../assets/screenshots/transcription-list.png)
 
 Zde vidíte přehled všech vašich nahrávek.
 
@@ -16,7 +16,7 @@ Zde vidíte přehled všech vašich nahrávek.
 
 Kliknutím na název v seznamu se dostanete do detailního zobrazení.
 
-![Detail přepisu](assets/screenshots/transcription-detail.png)
+![Detail přepisu](../assets/screenshots/transcription-detail.png)
 
 ### Přehrávač a synchronizace
 
@@ -32,7 +32,7 @@ Přepis vytvořený AI můžete kdykoliv opravit:
 
 ### Práce s mluvčími
 
-![Segmenty s mluvčími](assets/screenshots/transcription-segments.png)
+![Segmenty s mluvčími](../assets/screenshots/transcription-segments.png)
 
 Pokud AI identifikovala mluvčí, můžete je přejmenovat:
 
