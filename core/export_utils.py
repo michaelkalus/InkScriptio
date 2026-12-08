@@ -280,12 +280,44 @@ def _apply_pdf_metadata(c, title: str, notice: str) -> None:
     # Metadata streams stay uncompressed so indexers can read them without parsing the PDF.
     xmp.filters = []
     c._doc.Catalog.Metadata = xmp
+    # A catalog metadata stream is a PDF 1.4 feature; reportlab declares 1.3 by default.
+    c._doc._pdfVersion = max(c._doc._pdfVersion, (1, 4))
 
 
-def _draw_pdf_notice(c, notice: str, font: str, size: float, page_width: float, y: float) -> None:
-    """Draw the notice centered at height y."""
+def _wrap_to_width(text: str, font: str, size: float, max_width: float) -> list:
+    """Split text into lines no wider than max_width; overlong words are broken."""
+    def fits(value):
+        return pdfmetrics.stringWidth(value, font, size) <= max_width
+
+    lines = []
+    current = ''
+    for word in text.split():
+        candidate = f'{current} {word}' if current else word
+        if fits(candidate):
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+        current = word
+        while not fits(current) and len(current) > 1:
+            cut = len(current) - 1
+            while cut > 1 and not fits(current[:cut]):
+                cut -= 1
+            lines.append(current[:cut])
+            current = current[cut:]
+    if current:
+        lines.append(current)
+    return lines
+
+
+def _draw_pdf_notice(c, notice: str, font: str, size: float, page_width: float,
+                     max_width: float, y: float, line_height: float) -> float:
+    """Draw the notice centered from height y, wrapped to max_width. Returns the next y."""
     c.setFont(font, size)
-    c.drawString((page_width - c.stringWidth(notice, font, size)) / 2, y, notice)
+    for line in _wrap_to_width(notice, font, size, max_width):
+        c.drawString((page_width - c.stringWidth(line, font, size)) / 2, y, line)
+        y -= line_height
+    return y - line_height
 
 
 def _apply_docx_metadata(doc, title: str, notice: str) -> None:
@@ -442,8 +474,8 @@ def generate_transcription_vtt(transcription: 'Transcription') -> str:
     blocks = ["WEBVTT\n"]
     notice = get_ai_disclosure('transcription')
     if notice:
-        # "-->" is not allowed inside a NOTE block.
-        blocks.append(f"NOTE {notice.replace('-->', '->')}\n")
+        # "-->" is not allowed inside a NOTE block (also not as part of "--->").
+        blocks.append(f"NOTE {re.sub('-{2,}>', '->', notice)}\n")
     for start, end, speaker, text in _subtitle_cues(transcription):
         line = _vtt_escape(text)
         if speaker:
@@ -599,8 +631,9 @@ def generate_transcription_pdf(transcription: 'Transcription', highlight_flags: 
     notice = get_ai_disclosure('transcription')
     _apply_pdf_metadata(c, title, notice)
     if notice:
-        _draw_pdf_notice(c, notice, font_normal, font_size_normal, width, y_position)
-        y_position -= line_height * 2
+        y_position = _draw_pdf_notice(
+            c, notice, font_normal, font_size_normal, width,
+            width - margin_left - margin_right, y_position, line_height)
 
     # Duration
     duration = transcription.display_duration
@@ -783,8 +816,9 @@ def generate_summary_pdf(summary: 'AIToolResult', transcription: 'Transcription'
     notice = get_ai_disclosure('summary')
     _apply_pdf_metadata(c, f"{title} - Shrnuti", notice)
     if notice:
-        _draw_pdf_notice(c, notice, font_normal, font_size_normal, width, y_position)
-        y_position -= line_height * 2
+        y_position = _draw_pdf_notice(
+            c, notice, font_normal, font_size_normal, width,
+            width - margin_left - margin_right, y_position, line_height)
 
     # Template name
     if summary.template:

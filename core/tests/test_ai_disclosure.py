@@ -12,9 +12,9 @@ from docx import Document
 from core import export_utils
 from core.models import AIToolResult, MediaFile, SiteSettings, Transcription
 
-SUMMARY_DEFAULT = 'Shrnutí vytvořila AI'
-TRANSCRIPTION_DEFAULT = 'Přepis vytvořila AI'
-TRICKY = 'Made by AI & co <ř>'
+SUMMARY_DEFAULT = 'Shrnut\u00ed vytvo\u0159ila AI'
+TRANSCRIPTION_DEFAULT = 'P\u0159epis vytvo\u0159ila AI'
+TRICKY = 'Made by AI & co <\u0159>'
 IPTC = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia'
 SEGMENTS = [
     {'start': 0.0, 'end': 3.0, 'speaker': 'SPEAKER_00', 'text': 'Dobry den.'},
@@ -59,6 +59,10 @@ class SettingsTest(TestCase):
         _set(ai_disclosure_summary_text=' Made\r\nby   AI ')
         self.assertEqual(SiteSettings.get().get_ai_disclosure('summary'), 'Made by AI')
 
+    def test_xml_invalid_characters_removed(self):
+        _set(ai_disclosure_summary_text='Made\x01 by\x0b AI\ufffe')
+        self.assertEqual(SiteSettings.get().get_ai_disclosure('summary'), 'Made by AI')
+
     def test_unknown_kind(self):
         with self.assertRaises(ValueError):
             SiteSettings.get().get_ai_disclosure('other')
@@ -93,6 +97,13 @@ class TextExportTest(AiDisclosureBase):
         # Only real cues carry the arrow.
         self.assertEqual(out.count('-->'), 2)
 
+    def test_vtt_note_long_arrow(self):
+        _set(ai_disclosure_transcription_enabled=True,
+             ai_disclosure_transcription_text='AI ---> text ----> end')
+        out = export_utils.generate_transcription_vtt(self.t)
+        self.assertTrue(out.startswith('WEBVTT\n\nNOTE AI -> text -> end\n\n'))
+        self.assertEqual(out.count('-->'), 2)
+
     def test_srt_untouched(self):
         before = export_utils.generate_transcription_srt(self.t)
         _set(ai_disclosure_transcription_enabled=True)
@@ -116,6 +127,26 @@ class PdfExportTest(AiDisclosureBase):
         texts = [el.text for el in root.iter() if el.text]
         self.assertIn(IPTC, texts)
         self.assertIn(TRICKY, texts)
+
+    def test_pdf_with_metadata_stream_declares_pdf_1_4(self):
+        data = export_utils.generate_summary_pdf(self.s, self.t).getvalue()
+        self.assertTrue(data.startswith(b'%PDF-1.4'))
+
+    def test_long_notice_is_wrapped_inside_the_text_width(self):
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        for notice in ('word ' * 40, 'W' * 200):
+            lines = export_utils._wrap_to_width(notice.strip(), 'Helvetica', 10, 400)
+            self.assertGreater(len(lines), 1)
+            self.assertEqual(''.join(lines).replace(' ', ''), notice.replace(' ', ''))
+            for line in lines:
+                self.assertLessEqual(stringWidth(line, 'Helvetica', 10), 400)
+        self.assertEqual(export_utils._wrap_to_width('short', 'Helvetica', 10, 400), ['short'])
+
+    def test_long_notice_pdf_exports_still_build(self):
+        _set(ai_disclosure_summary_text='W' * 200, ai_disclosure_transcription_enabled=True,
+             ai_disclosure_transcription_text='word ' * 40)
+        self.assertTrue(export_utils.generate_summary_pdf(self.s, self.t).getvalue().startswith(b'%PDF'))
+        self.assertTrue(export_utils.generate_transcription_pdf(self.t).getvalue().startswith(b'%PDF'))
 
     def test_summary_pdf_disabled(self):
         _set(ai_disclosure_summary_enabled=False)

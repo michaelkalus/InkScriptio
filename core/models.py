@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 from django.conf import settings as django_settings
 from django.db import models
@@ -7,6 +8,10 @@ from django.utils import timezone
 from django.utils.text import get_valid_filename
 from django.utils.translation import gettext_lazy as _
 from auditlog.registry import auditlog
+
+
+# Characters that XML 1.0 does not allow (control characters, surrogates, U+FFFE/U+FFFF).
+_XML_INVALID_CHARS = re.compile(r'[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]')
 
 
 def _media_upload_to(instance, filename):
@@ -938,13 +943,15 @@ class SiteSettings(models.Model):
     def get_ai_disclosure(self, kind):
         """Return the AI disclosure notice for 'summary' or 'transcription'.
 
-        Empty string when the notice is switched off or blank. Always a single line.
+        Empty string when the notice is switched off or blank. Always a single line
+        without characters that XML forbids (the notice goes into PDF XMP and DOCX parts).
         """
         if kind not in ('summary', 'transcription'):
             raise ValueError(f'Unknown AI disclosure kind: {kind}')
         if not getattr(self, f'ai_disclosure_{kind}_enabled'):
             return ''
-        return ' '.join((getattr(self, f'ai_disclosure_{kind}_text') or '').split())
+        text = _XML_INVALID_CHARS.sub(' ', getattr(self, f'ai_disclosure_{kind}_text') or '')
+        return ' '.join(text.split())
 
     @classmethod
     def get(cls):
