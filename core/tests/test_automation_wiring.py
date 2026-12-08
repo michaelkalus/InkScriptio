@@ -339,6 +339,27 @@ class UnclaimedFailureTest(SummaryBase):
         with self.assertRaises(ValueError):
             self.call(str(result.id))
         self.assertEqual(self.status_of(result)['status'], 'processing')
+        callback.assert_not_called()
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_completed_row_gets_success_callback_not_overwritten(self, callback):
+        result = self.queued_result('completed')
+        self.t.text = ''
+        self.t.save()
+        with self.assertRaises(ValueError):
+            self.call(str(result.id))
+        self.assertEqual(self.status_of(result)['status'], 'completed')
+        callback.assert_called_once_with(self.run_id, str(result.id), True)
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_db_error_does_not_replace_original_exception(self, callback):
+        result = self.queued_result()
+        self.t.text = ''
+        self.t.save()
+        with patch('core.models.AIToolResult.objects') as manager:
+            manager.filter.side_effect = [MagicMock(update=MagicMock(side_effect=RuntimeError('db')))]
+            with self.assertRaises(ValueError):
+                self.call(str(result.id))
 
 
 class EmptyTextEndToEndTest(WiringBase):

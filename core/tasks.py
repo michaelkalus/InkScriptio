@@ -1524,6 +1524,19 @@ def _notify_automation(automation_run_id, result_id, success):
         logger.exception('Automation callback failed for run %s', automation_run_id)
 
 
+def _notify_if_terminal(automation_run_id, result_id, missing_is_failure=False):
+    """Callback for a result owned by another delivery: only when it is already final."""
+    from core.models import AIToolResult
+    existing = AIToolResult.objects.filter(id=result_id).first()
+    if existing is None:
+        if missing_is_failure:
+            _notify_automation(automation_run_id, result_id, False)
+        return
+    state = (existing.result or {}).get('status')
+    if state in ('completed', 'failed'):
+        _notify_automation(automation_run_id, result_id, state == 'completed')
+
+
 @shared_task
 def advance_run(run_id):
     """Execute the next step of an automation run (the engine commits between phases)."""
@@ -2465,10 +2478,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                     return {"success": False, "error": "AIToolResult not found"}
                 logger.warning(f"AIToolResult {result_id} is not queued, skipping duplicate delivery")
                 # The first delivery owns the outcome; only repeat it when already final.
-                existing = AIToolResult.objects.filter(id=result_id).first()
-                state = (existing.result or {}).get('status') if existing else None
-                if state in ('completed', 'failed'):
-                    _notify_automation(automation_run_id, result_id, state == 'completed')
+                _notify_if_terminal(automation_run_id, result_id)
                 return {"success": False, "error": "AIToolResult already claimed"}
             result = AIToolResult.objects.get(id=result_id)
             logger.info(f"Loaded AIToolResult {result.id}, status: queued -> processing")
@@ -2616,12 +2626,18 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         elif result_id:
             # Failed before the result was claimed (no text, template deleted, transcription
             # not completed): the row would stay queued, so fail it here (compare-and-set).
-            from django.utils.translation import gettext as _
-            moved = AIToolResult.objects.filter(id=result_id, result__status='queued').update(
-                result={"status": "failed", "error": _("The summary could not be started")})
-            if moved:
-                logger.info(f"Marked unclaimed AIToolResult {result_id} as failed")
-            _notify_automation(automation_run_id, result_id, False)
+            try:
+                from django.utils.translation import gettext as _
+                moved = AIToolResult.objects.filter(id=result_id, result__status='queued').update(
+                    result={"status": "failed", "error": _("The summary could not be started")})
+                if moved:
+                    logger.info(f"Marked unclaimed AIToolResult {result_id} as failed")
+                    _notify_automation(automation_run_id, result_id, False)
+                else:
+                    # Owned by another delivery: report only a final state
+                    _notify_if_terminal(automation_run_id, result_id, missing_is_failure=True)
+            except Exception:
+                logger.exception('Could not fail unclaimed summary %s', result_id)
 
         # Re-raise to mark Celery task as failed
         raise
