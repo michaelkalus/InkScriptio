@@ -89,7 +89,8 @@ class StartSummaryTest(SummaryServiceBase):
         kwargs = mock_task.apply_async.call_args.kwargs
         self.assertEqual(kwargs['queue'], 'summary_queue')
         self.assertEqual(kwargs['kwargs']['result_id'], str(result.id))
-        self.assertIsNone(kwargs['kwargs']['automation_run_id'])
+        # Old workers reject unknown kwargs during a rolling restart: omit it when unset.
+        self.assertNotIn('automation_run_id', kwargs['kwargs'])
 
     @patch('core.summary_service.generate_summary_task')
     def test_start_summary_links_run(self, mock_task, *_):

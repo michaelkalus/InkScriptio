@@ -114,6 +114,33 @@ class InvalidReasonTest(AutomationBase):
         tpl.delete()
         self.assertTrue(a.get_invalid_reason())
 
+    def test_reason_names_the_broken_step(self):
+        a = self.make()
+        tpl = self.make_template()
+        AutomationStep.objects.create(
+            automation=a, order=0, action_type='create_summary', summary_template=tpl)
+        AutomationStep.objects.create(
+            automation=a, order=1, action_type='create_summary', summary_template=None)
+        self.assertEqual(str(a.get_invalid_reason()),
+                         'Step 2: the summary template was deleted.')
+
+    def test_unknown_step_reason_names_the_step(self):
+        a = self.make()
+        AutomationStep.objects.create(automation=a, order=0, action_type='noop')
+        self.assertEqual(str(a.get_invalid_reason()), 'Step 1: unknown step type.')
+
+    def test_step_reason_in_czech(self):
+        from django.utils import translation
+        a = self.make()
+        AutomationStep.objects.create(
+            automation=a, order=0, action_type='create_summary', summary_template=None)
+        with translation.override('cs'):
+            self.assertEqual(str(a.get_invalid_reason()),
+                             'Krok 1: \u0161ablona sumarizace byla smaz\u00e1na.')
+
+    def test_non_step_reason_unchanged(self):
+        self.assertEqual(str(self.make().get_invalid_reason()), 'The automation has no steps.')
+
     def test_chained_without_source_is_invalid(self):
         a = self.make(trigger_type=Automation.Trigger.AUTOMATION_COMPLETED)
         AutomationStep.objects.create(automation=a, order=0, action_type='noop')

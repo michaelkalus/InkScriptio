@@ -896,12 +896,17 @@ def check_celery_worker_available(queue: str, timeout: float = 1.0) -> bool:
         return False
 
 
+def normalize_tag_name(name):
+    """Normalize one tag name: no NUL characters, stripped, lowercased, max 50 chars."""
+    return (name or '').replace('\x00', '').strip().lower()[:50]
+
+
 def attach_tags_from_string(transcription, owner, raw):
     """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner."""
     from .models import Tag
     names = []
     for name in (raw or '')[:500].split(','):
-        name = name.replace('\x00', '').strip().lower()[:50]
+        name = normalize_tag_name(name)
         if name and name not in names:
             names.append(name)
     for name in names[:20]:

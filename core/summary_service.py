@@ -103,7 +103,9 @@ def start_summary(user, transcription, template, provider, *, automation_run=Non
         'template_id': str(template.id),
         'provider': provider,
         'result_id': str(result.id),
-        'automation_run_id': str(automation_run.id) if automation_run else None,
     }
+    if automation_run is not None:
+        # Only when set: a worker from before automations rejects the unknown kwarg.
+        task_kwargs['automation_run_id'] = str(automation_run.id)
     transaction.on_commit(lambda: generate_summary_task.apply_async(kwargs=task_kwargs, queue=queue))
     return result

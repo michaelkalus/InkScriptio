@@ -62,7 +62,6 @@ class SummaryViewsTest(TestCase):
                 'template_id': str(self.template.id),
                 'provider': 'ollama',
                 'result_id': str(result.id),
-                'automation_run_id': None,
             },
             queue='summary_queue',
         )

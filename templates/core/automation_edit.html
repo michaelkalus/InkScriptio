@@ -129,6 +129,7 @@
                            placeholder="{% trans 'e.g. business meeting, q4' %}"
                            class="mt-1 block w-full h-9 rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm">
                     <p class="mt-1 text-xs text-stone-500">{% trans "Comma separated. Leave empty to ignore tags." %}</p>
+                    {% if errors.tags %}<p class="mt-1 text-xs text-red-600">{{ errors.tags }}</p>{% endif %}
                     <div class="mt-2 flex items-center gap-4">
                         <span class="text-xs text-stone-500">{% trans "Match:" %}</span>
                         {% for value, label in tag_modes %}

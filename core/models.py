@@ -1450,11 +1450,12 @@ class Automation(models.Model):
                 and self.trigger_automation_id is None):
             return _('The triggering automation no longer exists.')
         from core.automations.actions import REGISTRY
-        for step in steps:
+        for position, step in enumerate(steps, start=1):
             if step.action_type not in REGISTRY:
-                return _('The automation has an unknown step type.')
+                return _('Step %(position)d: unknown step type.') % {'position': position}
             if step.action_type == 'create_summary' and step.summary_template_id is None:
-                return _('A summary step has no template.')
+                return _('Step %(position)d: the summary template was deleted.') % {
+                    'position': position}
         return ''
 
 
@@ -1568,7 +1569,8 @@ auditlog.register(
 # Tag: track all changes
 auditlog.register(Tag)
 
-# Automations: track configuration and run metadata
+# Automations: track configuration. AutomationRun is deliberately not registered:
+# its state transitions use QuerySet.update() (invisible to auditlog), and the
+# AUTOMATION_RUN audit events are the trail for runs.
 auditlog.register(Automation)
 auditlog.register(AutomationStep)
-auditlog.register(AutomationRun, exclude_fields=['steps_snapshot', 'step_results'])

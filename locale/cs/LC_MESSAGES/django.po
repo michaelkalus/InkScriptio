@@ -3451,8 +3451,14 @@ msgid "The triggering automation no longer exists."
 msgstr "Spouštěcí automace už neexistuje."
 
 #: core/models.py
-msgid "A summary step has no template."
-msgstr "Krok sumarizace nemá šablonu."
+#, python-format
+msgid "Step %(position)d: the summary template was deleted."
+msgstr "Krok %(position)d: šablona sumarizace byla smazána."
+
+#: core/models.py
+#, python-format
+msgid "Step %(position)d: unknown step type."
+msgstr "Krok %(position)d: neznámý typ kroku."
 
 #: core/automations/actions.py
 msgid "Create summary"
@@ -3470,7 +3476,7 @@ msgstr "Šablona sumarizace byla smazána."
 msgid "Hourly limit of automated summaries reached."
 msgstr "Byl dosažen hodinový limit automatických sumarizací."
 
-#: core/models.py
+#: core/automations/engine.py
 msgid "The automation has an unknown step type."
 msgstr "Automatizace obsahuje krok neznámého typu."
 
@@ -3699,6 +3705,11 @@ msgid "An automation can have at most %(count)d actions."
 msgstr "Automatizace může mít nejvýše %(count)d akcí."
 
 #: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d tags."
+msgstr "Automatizace může mít nejvýše %(count)d štítků."
+
+#: core/automations/validation.py
 msgid "Choose a valid action."
 msgstr "Vyberte platnou akci."
 
@@ -3856,8 +3867,8 @@ msgid "Run actions automatically when a transcription is completed, for example 
 msgstr "Spouštějte akce automaticky po dokončení přepisu, například vytvoření souhrnu a jeho odeslání e-mailem."
 
 #: templates/core/automation_list.html
-msgid "Automations are disabled by your administrator. Nothing runs and automations cannot be changed until they are enabled again."
-msgstr "Automatizace vypnul váš administrátor. Nic se nespouští a automatizace nelze měnit, dokud je znovu nezapne."
+msgid "Automations are disabled by your administrator. They do not run and cannot be created, edited or enabled until they are enabled again, but you can still delete them."
+msgstr "Automatizace vypnul váš administrátor. Nespouštějí se a dokud je znovu nezapne, nelze je vytvářet, upravovat ani zapínat. Smazat je ale můžete."
 
 #: templates/core/automation_list.html
 msgid "On"

@@ -5,13 +5,16 @@ from django.utils.translation import gettext as _
 
 from core.automations.actions import REGISTRY
 from core.models import Automation, MediaFile, SummaryTemplate
+from core.utils import normalize_tag_name
+
+MAX_CONDITION_TAGS = 20
 
 
 def normalize_tag_names(names):
-    """Same normalization as the upload form: strip, lower, max 50, no empties, no duplicates."""
+    """Same normalization as the upload form (core.utils.normalize_tag_name), no empties or duplicates."""
     result = []
     for name in names or []:
-        name = (name or '').strip().lower()[:50]
+        name = normalize_tag_name(name)
         if name and name not in result:
             result.append(name)
     return result
@@ -77,7 +80,7 @@ def validate_automation(owner, data, instance=None):
     errors = {}
     cleaned = {}
 
-    name = (data.get('name') or '').strip()
+    name = (data.get('name') or '').replace('\x00', '').strip()
     if not name:
         errors['name'] = _('Please enter a name.')
     elif len(name) > 100:
@@ -118,6 +121,9 @@ def validate_automation(owner, data, instance=None):
     cleaned['trigger_automation'] = trigger_automation
 
     cleaned['tag_names'] = normalize_tag_names(data.get('tag_names'))
+    if len(cleaned['tag_names']) > MAX_CONDITION_TAGS:
+        errors['tags'] = _('An automation can have at most %(count)d tags.') % {
+            'count': MAX_CONDITION_TAGS}
     tag_mode = data.get('tag_mode') or Automation.TagMode.ANY
     if tag_mode not in Automation.TagMode.values:
         errors['tag_mode'] = _('Invalid tag match mode.')

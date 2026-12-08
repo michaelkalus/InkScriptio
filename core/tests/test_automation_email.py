@@ -326,5 +326,5 @@ class SummaryEmailDisclosureAndFooterTest(EmailBase):
         self.user.profile.language = 'cs'
         self.user.profile.save()
         self.run_step()
-        self.assertIn('Tento e-mail odeslala vaše automatizace', mail.outbox[0].body)
+        self.assertIn('Tento e-mail odeslala va\u0161e automatizace', mail.outbox[0].body)
         self.assertIn('/cs/', mail.outbox[0].body)

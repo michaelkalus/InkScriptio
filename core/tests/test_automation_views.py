@@ -490,3 +490,93 @@ class EditorRenderTest(AutomationViewBase):
         self.assertContains(response, reverse('core:transcription_detail', args=[t.pk]))
         self.assertNotContains(response, 'Foreign_secret.m4a')
         self.assertNotContains(response, 'RAWDATA')
+
+
+class InputHardeningTest(AutomationViewBase):
+    def test_nul_stripped_from_tags_and_name(self):
+        response = self.client.post(self.create_url(), self.post_data(
+            name='Meet\x00ings', tags='bus\x00iness, \x00'))
+        self.assertEqual(response.status_code, 302)
+        automation = Automation.objects.get(owner=self.user)
+        self.assertEqual(automation.name, 'Meetings')
+        self.assertEqual(list(automation.condition_tags.values_list('name', flat=True)),
+                         ['business'])
+
+    def test_name_of_only_nul_characters_rejected(self):
+        response = self.client.post(self.create_url(), self.post_data(name='\x00 \x00'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Please enter a name.')
+        self.assertFalse(Automation.objects.filter(owner=self.user).exists())
+
+    def test_more_than_20_condition_tags_rejected(self):
+        tags = ', '.join(f'tag{i}' for i in range(21))
+        response = self.client.post(self.create_url(), self.post_data(tags=tags))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'at most 20 tags')
+        self.assertFalse(Automation.objects.filter(owner=self.user).exists())
+        self.assertFalse(Tag.objects.filter(owner=self.user).exists())
+
+    def test_20_condition_tags_allowed(self):
+        tags = ', '.join(f'tag{i}' for i in range(20))
+        response = self.client.post(self.create_url(), self.post_data(tags=tags))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Automation.objects.get(owner=self.user).condition_tags.count(), 20)
+
+    def test_shared_tag_normalization(self):
+        from core.utils import normalize_tag_name
+        self.assertEqual(normalize_tag_name('  Bu\x00SINESS  '), 'business')
+        self.assertEqual(normalize_tag_name('x' * 60), 'x' * 50)
+        self.assertEqual(normalize_tag_name(None), '')
+
+
+class AuditlogTrailTest(AutomationViewBase):
+    def test_edit_records_create_entries_for_new_steps(self):
+        from auditlog.models import LogEntry
+        from django.contrib.contenttypes.models import ContentType
+        a = self.make(name='Old')
+        self.add_summary_step(a)
+        response = self.client.post(self.edit_url(a), self.post_data(name='Old'))
+        self.assertEqual(response.status_code, 302)
+        step_ct = ContentType.objects.get_for_model(AutomationStep)
+        new_ids = {str(pk) for pk in a.steps.values_list('pk', flat=True)}
+        self.assertEqual(len(new_ids), 2)
+        created = set(LogEntry.objects.filter(
+            content_type=step_ct, action=LogEntry.Action.CREATE,
+            object_pk__in=new_ids).values_list('object_pk', flat=True))
+        self.assertEqual(created, new_ids)
+
+    def test_run_lifecycle_writes_no_auditlog_entry(self):
+        from auditlog.models import LogEntry
+        from django.contrib.contenttypes.models import ContentType
+        from core.automations import engine
+        a = self.make(name='A')
+        self.add_summary_step(a)
+        t = Transcription.objects.create(
+            owner=self.user, status=Transcription.Status.COMPLETED, text='x')
+        run = engine.start_run(a, t)
+        engine.finish_run(run, AutomationRun.Status.COMPLETED)
+        run_ct = ContentType.objects.get_for_model(AutomationRun)
+        self.assertFalse(LogEntry.objects.filter(content_type=run_ct).exists())
+
+
+class DisabledNoticeTest(AutomationViewBase):
+    def test_notice_says_delete_still_works(self):
+        self.site.automations_enabled = False
+        self.site.save()
+        from django.utils import translation
+        with translation.override('en'):
+            url = reverse('core:automation_list')
+        response = self.client.get(url)
+        self.assertContains(response, 'but you can still delete them')
+        self.assertNotContains(response, 'cannot be changed')
+
+    def test_notice_in_czech(self):
+        self.site.automations_enabled = False
+        self.site.save()
+        self.user.profile.language = 'cs'
+        self.user.profile.save()
+        from django.utils import translation
+        with translation.override('cs'):
+            url = reverse('core:automation_list')
+        response = self.client.get(url)
+        self.assertContains(response, 'Smazat je ale m\u016f\u017eete.')

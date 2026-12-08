@@ -698,7 +698,7 @@ class OwnerLanguageTest(EngineBase):
         run = self.start(automation)
         Automation.objects.filter(pk=automation.pk).update(enabled=False)
         engine.advance(run.id)
-        self.assertEqual(self.entry(self.refresh(run), 1)['error'], 'Automatizace je vypnutá')
+        self.assertEqual(self.entry(self.refresh(run), 1)['error'], 'Automatizace je vypnut\u00e1')
 
     def test_precheck_reason_default_language_without_preference(self):
         self.set_language('')
@@ -714,7 +714,7 @@ class OwnerLanguageTest(EngineBase):
         engine.advance(run.id)
         engine.on_summary_finished(str(run.id), self.result_id(run, 1), False)
         self.assertEqual(self.entry(self.refresh(run), 1)['error'],
-                         'Generování sumarizace selhalo')
+                         'Generov\u00e1n\u00ed sumarizace selhalo')
 
     def test_reconcile_reason_in_owner_language(self):
         self.set_language('cs')
@@ -723,4 +723,4 @@ class OwnerLanguageTest(EngineBase):
             started_at=timezone.now() - timedelta(hours=7))
         engine.reconcile_runs()
         self.assertEqual(self.entry(self.refresh(run), 1)['error'],
-                         'Vypršel časový limit')
+                         'Vypr\u0161el \u010dasov\u00fd limit')

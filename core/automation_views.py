@@ -183,11 +183,11 @@ def _save(owner, instance, cleaned, wants_enabled):
     automation.condition_tags.set(tags)
 
     automation.steps.all().delete()
-    AutomationStep.objects.bulk_create([
-        AutomationStep(automation=automation, order=order, action_type=step['action_type'],
-                       summary_template=step['summary_template'], config=step['config'])
-        for order, step in enumerate(cleaned['steps'])
-    ])
+    # Individual saves (at most MAX_STEPS) so django-auditlog records a CREATE per step.
+    for order, step in enumerate(cleaned['steps']):
+        AutomationStep.objects.create(
+            automation=automation, order=order, action_type=step['action_type'],
+            summary_template=step['summary_template'], config=step['config'])
 
     enabled = bool(wants_enabled) and not automation.get_invalid_reason()
     if automation.enabled != enabled:

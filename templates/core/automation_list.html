@@ -29,7 +29,7 @@
 
 {% if not site.automations_enabled %}
 <div class="mb-6 rounded-md bg-amber-50 border border-amber-300 p-4 text-sm text-amber-800">
-    {% trans "Automations are disabled by your administrator. Nothing runs and automations cannot be changed until they are enabled again." %}
+    {% trans "Automations are disabled by your administrator. They do not run and cannot be created, edited or enabled until they are enabled again, but you can still delete them." %}
 </div>
 {% elif not can_create %}
 <p class="mb-4 text-sm text-stone-500">{% blocktrans with count=max_automations %}You have reached the limit of {{ count }} automations.{% endblocktrans %}</p>
