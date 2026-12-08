@@ -1073,6 +1073,13 @@ def retry_failed_chunk(request, pk, chunk_index):
         messages.error(request, _("This chunk is not marked as failed."))
         return redirect('core:transcription_detail', pk=pk)
 
+    # A macOS worker has no chunked WhisperX / Qwen3 pipeline (core/apple_silicon.py):
+    # refuse before the failed entry is cleared, a full re-transcription still works.
+    from core import apple_silicon
+    if apple_silicon.is_macos_platform():
+        messages.error(request, _("Retrying a single part is not available on the macOS worker. Transcribe the file again instead."))
+        return redirect('core:transcription_detail', pk=pk)
+
     # Remove from failed list
     transcription.failed_chunks = [c for c in transcription.failed_chunks if c['index'] != chunk_index]
     transcription.save(update_fields=['failed_chunks'])

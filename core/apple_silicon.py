@@ -48,6 +48,9 @@ PARAKEET_MLX_REPO = 'mlx-community/parakeet-tdt-0.6b-v3'
 # Local models that work on a macOS worker; everything else is hidden there.
 MACOS_LOCAL_MODELS = frozenset(MLX_WHISPER_REPOS) | {PARAKEET_MODEL}
 
+# Local models with no Apple Silicon backend (cloud models are not affected)
+UNSUPPORTED_LOCAL_MODELS = frozenset({'nvidia-canary-1b-v2', 'qwen3-asr-1.7b'})
+
 # Models that get pyannote diarization (same as on Linux: plain Whisper does not)
 _DIARIZED_MODELS = {WHISPERX_MODEL, PARAKEET_MODEL}
 
@@ -172,6 +175,16 @@ def transcribe_parakeet_mlx(audio_path: str) -> list:
     return segments
 
 
+def _raise_if_cancelled(transcription):
+    """
+    The macOS worker runs jobs in a thread that cannot be killed, so a cancel only
+    takes effect between steps. Same message the dispatcher treats as a cancel.
+    """
+    status = type(transcription).objects.filter(pk=transcription.pk).values_list('status', flat=True).first()
+    if status == 'cancelled':
+        raise RuntimeError("Transcription cancelled by user")
+
+
 def transcribe(transcription, audio_path: str):
     """
     Entry point used by the Celery dispatcher on a macOS worker.
@@ -196,6 +209,7 @@ def transcribe(transcription, audio_path: str):
         label = "MLX Whisper"
 
     if model_key in _DIARIZED_MODELS:
+        _raise_if_cancelled(transcription)
         transcription.update_step("Running speaker diarization...")
         for seg in segments:
             seg.setdefault("speaker", None)

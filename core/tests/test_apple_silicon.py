@@ -75,6 +75,9 @@ class AppleSiliconTranscribeTests(SimpleTestCase):
         )
         self.diarize = diar.start()
         self.addCleanup(diar.stop)
+        cancel = mock.patch.object(apple_silicon, "_raise_if_cancelled")
+        self.cancel_check = cancel.start()
+        self.addCleanup(cancel.stop)
 
     def test_whisper_turbo_uses_mlx_without_diarization(self):
         result = {"segments": [
@@ -132,6 +135,14 @@ class AppleSiliconTranscribeTests(SimpleTestCase):
             {"start": 1.0, "end": 2.46, "text": "Jak se mate?", "speaker": "SPEAKER_00"},
         ])
         self.assertEqual(text, "Dobry den. Jak se mate?")
+
+    def test_cancel_before_diarization_stops_the_job(self):
+        self.cancel_check.side_effect = RuntimeError("Transcription cancelled by user")
+        fakes = _fake_mlx_modules(whisper_result={"segments": [{"start": 0, "end": 1, "text": "Ahoj"}]})
+        with mock.patch.dict(sys.modules, fakes):
+            with self.assertRaisesRegex(RuntimeError, "cancelled by user"):
+                apple_silicon.transcribe(_FakeTranscription("whisperx-large-v3"), "/a.wav")
+        self.diarize.assert_not_called()
 
     def test_unsupported_models_fail_with_clear_message(self):
         for model in ("nvidia-canary-1b-v2", "qwen3-asr-1.7b"):
@@ -209,3 +220,56 @@ class LoadAudioTests(SimpleTestCase):
         self.assertEqual(audio.dtype, np.float32)
         self.assertEqual(audio.tolist(), [0.0, 0.5, -1.0])
         self.assertIn("16000", run.call_args.args[0])
+
+
+class MacosDefaultModelTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.user = User.objects.create_user("mac-default", password="x")
+        self.profile = self.user.profile
+
+    @override_settings(LOCAL_WORKER_PLATFORM="macos", WHISPER_DEVICE="cpu")
+    def test_unsupported_stored_default_falls_back(self):
+        self.profile.default_model = "nvidia-canary-1b-v2"
+        model = self.profile.effective_default_model
+        self.assertIn(model, apple_silicon.MACOS_LOCAL_MODELS)
+
+    @override_settings(LOCAL_WORKER_PLATFORM="macos", WHISPER_DEVICE="cpu")
+    def test_supported_and_cloud_defaults_kept(self):
+        for model in ("nvidia-parakeet", "deepgram-nova3"):
+            self.profile.default_model = model
+            self.assertEqual(self.profile.effective_default_model, model)
+
+    @override_settings(LOCAL_WORKER_PLATFORM="", WHISPER_DEVICE="cpu")
+    def test_linux_keeps_stored_default(self):
+        self.profile.default_model = "nvidia-canary-1b-v2"
+        self.assertEqual(self.profile.effective_default_model, "nvidia-canary-1b-v2")
+
+
+class MacosRetryChunkTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from core.models import Transcription
+        self.user = User.objects.create_user("mac-retry", password="x")
+        self.client.force_login(self.user)
+        self.t = Transcription.objects.create(
+            owner=self.user, whisper_model="whisperx-large-v3", language="cs",
+            failed_chunks=[{"index": 1, "error": "x"}])
+
+    def _post(self):
+        from django.urls import reverse
+        return self.client.post(reverse("core:retry_failed_chunk", args=[self.t.pk, 1]))
+
+    @override_settings(LOCAL_WORKER_PLATFORM="macos", SECURE_SSL_REDIRECT=False)
+    def test_refused_on_macos_and_failed_entry_kept(self):
+        with mock.patch("core.tasks.retry_single_chunk.delay") as delay:
+            self._post()
+        delay.assert_not_called()
+        self.t.refresh_from_db()
+        self.assertEqual(self.t.failed_chunks, [{"index": 1, "error": "x"}])
+
+    @override_settings(LOCAL_WORKER_PLATFORM="", SECURE_SSL_REDIRECT=False)
+    def test_linux_still_retries(self):
+        with mock.patch("core.tasks.retry_single_chunk.delay") as delay:
+            self._post()
+        delay.assert_called_once_with(str(self.t.pk), 1)

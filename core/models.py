@@ -1202,10 +1202,18 @@ class UserProfile(models.Model):
 
     @property
     def effective_default_model(self):
-        """User preference or site default."""
-        if self.default_model:
-            return self.default_model
-        return SiteSettings.get().default_model
+        """User preference or site default.
+
+        With a macOS worker, a stored local model it cannot run (Canary, Qwen3-ASR)
+        falls back to the first offered local model, so API uploads and record-only
+        uploads do not queue jobs the worker would reject.
+        """
+        model = self.default_model or SiteSettings.get().default_model
+        from core import apple_silicon
+        if apple_silicon.is_macos_platform() and model in apple_silicon.UNSUPPORTED_LOCAL_MODELS:
+            choices = SiteSettings.get().get_local_model_choices()
+            model = choices[0][0] if choices else apple_silicon.PARAKEET_MODEL
+        return model
 
     @property
     def effective_default_strategy(self):
