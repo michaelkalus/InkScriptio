@@ -25,6 +25,7 @@ urlpatterns = [
     # Export endpoints
     path('transcriptions/<uuid:pk>/export/<str:format>/', views.export_transcription, name='export_transcription'),
     path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/export/<str:format>/', views.export_summary, name='export_summary'),
+    path('about/', views.about, name='about'),
     path('settings/', views.user_settings, name='user_settings'),
     path('settings/api-keys/create/', views.api_key_create, name='api_key_create'),
     path('settings/api-keys/<uuid:pk>/revoke/', views.api_key_revoke, name='api_key_revoke'),

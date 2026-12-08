@@ -34,6 +34,13 @@ RUN mkdir -p /app/models/whisper /app/models/pyannote /app/models/qwen3 /app/med
 # Collect static files at build time
 RUN SECRET_KEY=build-placeholder python manage.py collectstatic --noinput
 
+# Deployed version shown in the footer and on the About page. The image has no
+# .git, so the build passes it in:
+#   APP_VERSION=$(git describe --tags --always) docker compose up -d --build
+# Without it the application falls back to the latest release in CHANGELOG.md.
+ARG APP_VERSION=""
+ENV APP_VERSION=${APP_VERSION}
+
 # Entrypoint handles migrations, model download, and startup
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 

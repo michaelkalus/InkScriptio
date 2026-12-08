@@ -3172,3 +3172,57 @@ msgstr ""
 
 msgid "Media file"
 msgstr "Media file"
+
+msgid "About InkScriptio"
+msgstr ""
+
+msgid "InkScriptio turns audio and video recordings into text: transcription with speaker labels, editing, summaries and export."
+msgstr ""
+
+msgid "Deployed version"
+msgstr ""
+
+msgid "Compared with the release"
+msgstr ""
+
+#, python-format
+msgid "Released version %(tag)s"
+msgstr ""
+
+#, python-format
+msgid "released %(date)s"
+msgstr ""
+
+msgid "Development build"
+msgstr ""
+
+#, python-format
+msgid "newer than release %(tag)s"
+msgstr ""
+
+msgid "Unknown: this installation does not record its version."
+msgstr ""
+
+msgid "Commit"
+msgstr ""
+
+msgid "Released versions and changes"
+msgstr ""
+
+msgid "Source code"
+msgstr ""
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "License"
+msgstr ""
+
+msgid "Go to login"
+msgstr ""
+
+#, python-format
+msgid "%(n)s change after release %(tag)s"
+msgid_plural "%(n)s changes after release %(tag)s"
+msgstr[0] ""
+msgstr[1] ""

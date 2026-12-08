@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% load i18n static %}
+
+{% block title %}{% trans "About InkScriptio" %} - InkScriptio{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl">
+    <h1 class="text-2xl font-semibold text-stone-900 font-display">{% trans "About InkScriptio" %}</h1>
+    <p class="mt-2 text-sm text-stone-600">
+        {% trans "InkScriptio turns audio and video recordings into text: transcription with speaker labels, editing, summaries and export." %}
+    </p>
+
+    <div class="mt-6 rounded-lg bg-white shadow-sm ring-1 ring-stone-200">
+        <dl class="divide-y divide-stone-100">
+            <div class="px-5 py-4 sm:grid sm:grid-cols-3 sm:gap-4">
+                <dt class="text-sm font-medium text-stone-500">{% trans "Deployed version" %}</dt>
+                <dd class="mt-1 text-sm text-stone-900 sm:col-span-2 sm:mt-0">
+                    <span class="font-mono font-semibold">{{ app_meta.version }}</span>
+                    {% if app_meta.version_full and app_meta.version_full != app_meta.version %}
+                    <span class="ml-2 font-mono text-xs text-stone-500">{{ app_meta.version_full }}</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div class="px-5 py-4 sm:grid sm:grid-cols-3 sm:gap-4">
+                <dt class="text-sm font-medium text-stone-500">{% trans "Compared with the release" %}</dt>
+                <dd class="mt-1 text-sm sm:col-span-2 sm:mt-0">
+                    {% if app_meta.is_release %}
+                    <span data-version-state="release" class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-800 ring-1 ring-inset ring-green-200">
+                        {% blocktrans with tag=app_meta.tag %}Released version {{ tag }}{% endblocktrans %}
+                    </span>
+                    {% if app_meta.release_date %}
+                    <span class="ml-2 text-stone-500">{% blocktrans with date=app_meta.release_date|date:"DATE_FORMAT" %}released {{ date }}{% endblocktrans %}</span>
+                    {% endif %}
+                    {% elif app_meta.tag %}
+                    <span data-version-state="ahead" class="inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200">
+                        {% trans "Development build" %}
+                    </span>
+                    <span class="ml-2 text-stone-600">
+                        {% if app_meta.ahead %}
+                        {% blocktrans count n=app_meta.ahead with tag=app_meta.tag %}{{ n }} change after release {{ tag }}{% plural %}{{ n }} changes after release {{ tag }}{% endblocktrans %}
+                        {% else %}
+                        {% blocktrans with tag=app_meta.tag %}newer than release {{ tag }}{% endblocktrans %}
+                        {% endif %}
+                    </span>
+                    {% else %}
+                    <span data-version-state="unknown" class="text-stone-600">{% trans "Unknown: this installation does not record its version." %}</span>
+                    {% endif %}
+                </dd>
+            </div>
+            {% if app_meta.commit %}
+            <div class="px-5 py-4 sm:grid sm:grid-cols-3 sm:gap-4">
+                <dt class="text-sm font-medium text-stone-500">{% trans "Commit" %}</dt>
+                <dd class="mt-1 font-mono text-sm text-stone-900 sm:col-span-2 sm:mt-0">{{ app_meta.commit }}</dd>
+            </div>
+            {% endif %}
+        </dl>
+    </div>
+
+    <ul class="mt-6 divide-y divide-stone-100 rounded-lg bg-white shadow-sm ring-1 ring-stone-200 text-sm">
+        <li>
+            <a href="{% url 'user_manual' %}" target="_blank" rel="noopener noreferrer"
+               class="block px-5 py-3 text-ink-700 hover:bg-stone-50">{% trans "Manual" %}</a>
+        </li>
+        <li>
+            <a href="{{ app_meta.links.releases }}" target="_blank" rel="noopener noreferrer"
+               class="block px-5 py-3 text-ink-700 hover:bg-stone-50">{% trans "Released versions and changes" %}</a>
+        </li>
+        <li>
+            <a href="{{ app_meta.links.repo }}" target="_blank" rel="noopener noreferrer"
+               class="block px-5 py-3 text-ink-700 hover:bg-stone-50">{% trans "Source code" %}</a>
+        </li>
+        <li>
+            <a href="{{ app_meta.links.issues }}" target="_blank" rel="noopener noreferrer"
+               class="block px-5 py-3 text-ink-700 hover:bg-stone-50">{% trans "Report a problem" %}</a>
+        </li>
+        <li>
+            <a href="{{ app_meta.links.license }}" target="_blank" rel="noopener noreferrer"
+               class="block px-5 py-3 text-ink-700 hover:bg-stone-50">{% trans "License" %}</a>
+        </li>
+    </ul>
+
+    {% if not user.is_authenticated %}
+    <p class="mt-6 text-center">
+        <a href="{% url 'accounts:login' %}"
+           class="inline-flex items-center rounded-md bg-ink-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+            {% trans "Go to login" %}
+        </a>
+    </p>
+    {% endif %}
+</div>
+{% endblock %}

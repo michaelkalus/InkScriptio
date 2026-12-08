@@ -3238,3 +3238,59 @@ msgstr "Jazyk %(language)s není dostupný"
 
 msgid "Media file"
 msgstr "Mediální soubor"
+
+msgid "About InkScriptio"
+msgstr "O aplikaci InkScriptio"
+
+msgid "InkScriptio turns audio and video recordings into text: transcription with speaker labels, editing, summaries and export."
+msgstr "InkScriptio převádí zvukové a video nahrávky na text: přepis s označením mluvčích, úpravy, shrnutí a export."
+
+msgid "Deployed version"
+msgstr "Nasazená verze"
+
+msgid "Compared with the release"
+msgstr "Oproti vydané verzi"
+
+#, python-format
+msgid "Released version %(tag)s"
+msgstr "Vydaná verze %(tag)s"
+
+#, python-format
+msgid "released %(date)s"
+msgstr "vydáno %(date)s"
+
+msgid "Development build"
+msgstr "Vývojové sestavení"
+
+#, python-format
+msgid "newer than release %(tag)s"
+msgstr "novější než vydání %(tag)s"
+
+msgid "Unknown: this installation does not record its version."
+msgstr "Neznámé: tato instalace svou verzi neeviduje."
+
+msgid "Commit"
+msgstr "Commit"
+
+msgid "Released versions and changes"
+msgstr "Vydané verze a změny"
+
+msgid "Source code"
+msgstr "Zdrojový kód"
+
+msgid "Report a problem"
+msgstr "Nahlásit problém"
+
+msgid "License"
+msgstr "Licence"
+
+msgid "Go to login"
+msgstr "Přejít na přihlášení"
+
+#, python-format
+msgid "%(n)s change after release %(tag)s"
+msgid_plural "%(n)s changes after release %(tag)s"
+msgstr[0] "%(n)s změna po vydání %(tag)s"
+msgstr[1] "%(n)s změny po vydání %(tag)s"
+msgstr[2] "%(n)s změny po vydání %(tag)s"
+msgstr[3] "%(n)s změn po vydání %(tag)s"

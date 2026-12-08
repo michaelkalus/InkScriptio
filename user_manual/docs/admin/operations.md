@@ -38,9 +38,16 @@ Než se na zálohy začnete spoléhat, vyzkoušejte obnovu na jiném stroji.
 ```bash
 # 1. Zalohujte (viz vyse) a prectete si v CHANGELOG.md verze, ktere preskakujete
 git pull
-docker compose up -d --build
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
+
+`APP_VERSION` zaznamená, která verze byla sestavena. Aplikace ji ukazuje
+v patičce stránek a na stránce **O aplikaci** (`/about/`) spolu s tím, jak se
+má k vydané verzi: buď „Vydaná verze v0.6.0", nebo vývojové sestavení s počtem
+změn po tomto vydání. Image neobsahuje historii gitu, takže bez `APP_VERSION`
+zná aplikace jen poslední vydání uvedené v `CHANGELOG.md` a u novějšího kódu
+ukáže například `v0.6.0+dev`.
 
 Migrace databáze proběhnou automaticky při startu kontejneru `web`. Nová
 nastavení se objevují v `.env.example`; po každé aktualizaci ho porovnejte se

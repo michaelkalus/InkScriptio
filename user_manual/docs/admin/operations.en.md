@@ -38,9 +38,16 @@ Test a restore on another machine before you rely on your backups.
 ```bash
 # 1. Back up (see above) and read CHANGELOG.md for the versions you skip
 git pull
-docker compose up -d --build
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
+
+`APP_VERSION` records which version was built. The application shows it in the
+page footer and on the **About** page (`/about/`), together with how it relates
+to the release: either "Released version v0.6.0" or a development build with
+the number of changes after that release. The image contains no git history,
+so without `APP_VERSION` the application only knows the latest release listed
+in `CHANGELOG.md` and shows for example `v0.6.0+dev` when the code is newer.
 
 Database migrations run automatically when the `web` container starts. New
 settings appear in `.env.example`; compare it with your `.env` after each
