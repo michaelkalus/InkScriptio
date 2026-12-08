@@ -277,6 +277,9 @@ WHISPER_DEFAULT_MODEL = os.getenv('WHISPER_DEFAULT_MODEL', 'base')
 WHISPER_MODELS_DIR = os.getenv('WHISPER_MODELS_DIR', str(BASE_DIR / 'models' / 'whisper'))
 WHISPER_LOCAL_FILES_ONLY = os.getenv('WHISPER_LOCAL_FILES_ONLY', 'False').lower() == 'true'
 WHISPERX_HF_TOKEN = os.getenv('WHISPERX_HF_TOKEN', '')  # Required for pyannote model download
+# Voice activity detector that decides which audio WhisperX transcribes:
+# 'silero' (default) or 'pyannote' (WhisperX's own default, skips more speech)
+WHISPERX_VAD_METHOD = os.getenv('WHISPERX_VAD_METHOD', 'silero').strip().lower()
 PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' / 'pyannote'))
 QWEN3_MODELS_DIR = os.getenv('QWEN3_MODELS_DIR', str(BASE_DIR / 'models' / 'qwen3'))
 PARAKEET_MODELS_DIR = os.getenv('PARAKEET_MODELS_DIR', str(BASE_DIR / 'models' / 'parakeet'))

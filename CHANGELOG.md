@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-08
+
 ### Added
 
 - Configurable transcription languages: **Site Settings → Transcription Languages** selects which of 100 languages users are offered (Czech and English by default; nothing checked = all). The upload form, the Files page, live recording, the API and the live WebSocket use the list
@@ -15,10 +17,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - New administration pages: Site Settings reference (every fieldset, retention levels, demo link, diagnostics, usage report, Celery panel) and Users (local and SSO accounts, per-user secure mode and retention caps). Operations gained services and queues, scheduled jobs, audit logs, management commands and SNMP monitoring; Configuration gained SSO group restrictions and troubleshooting, an nginx TLS example and cloud cost notes
 - User guide additions: cancelling a transcription, renaming, flagged-only view and highlighted export, retrying a failed part, organisation SharePoint links, the 500 MB URL download limit, the dashboard, first password, summary template management and the local/cloud summary switch
 - `scripts/manual_walkthrough.py` walks through a running instance from the first sign-in, checks every step and takes the manual screenshots in both languages; `scripts/walkthrough_instance.sh` starts a throwaway local instance for it. All screenshots were retaken this way, English ones included
+- AI disclosure notice for AI Act art. 50: an admin-configured line ("Shrnutí vytvořila AI" by default) under the title of TXT, PDF and DOCX exports and at the top of clipboard copies, plus machine-readable metadata — PDF Title/Subject/Keywords and an XMP packet with the IPTC digital source type `trainedAlgorithmicMedia`, DOCX subject/keywords/comments and custom properties `AIGenerated` / `DigitalSourceType`, a `NOTE` block in WebVTT. Configured separately for summaries (on by default) and transcriptions (off by default) in admin SiteSettings → "AI Disclosure"
 
 ### Changed
 
 - WhisperX: languages without a word-alignment model are transcribed with segment-level timestamps instead of failing
+- WhisperX uses the Silero voice activity detector instead of WhisperX's default pyannote one, which treated whole passages of speech as silence (about 6 % of a one-hour Czech audiobook was missing; word error rate fell from 19.3 % to 13.6 %). `WHISPERX_VAD_METHOD=pyannote` restores the old detector, which is also used automatically when Silero cannot be loaded. Silero is downloaded once through torch.hub; `docker-compose.yml` now mounts the `torch_cache` volume into `celery-local` as well, so the download survives container rebuilds
 - Google Cloud STT: the language is sent as a proper locale (for example `da-DK`, `cmn-Hans-CN`) instead of a constructed one
 - Qwen3-ASR receives the language name for every language it supports
 - Summaries are requested in the transcript's language for every language, not only Czech and English
@@ -30,6 +34,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Qwen3-ASR transcribed only about the first minute of every chunk (the library's default output limit of 512 tokens); the limit now follows the length of the audio, so long recordings are transcribed in full
 - Recordings whose length is an exact multiple of the chunk duration (for example exactly 60 minutes) failed with Parakeet and Canary because of an empty last chunk; a chunk that would only repeat the overlap is no longer created
+- WhisperX and Qwen3-ASR on long recordings: a sentence that started in the overlap between two chunks and continued past it was dropped when the chunks were merged (up to 27 words at a chunk boundary in a test recording); the complete copy is now kept
 - The live recording page offered the interface languages instead of the transcription languages
 - Creating a transcription from the Files page and uploading a recording did not validate the language
 
@@ -236,6 +241,7 @@ First release prepared for publication as open source (MIT).
 - GPU support (CUDA) for web and Celery containers
 - Automated daily cleanup of expired files and transcriptions
 
-[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.4.0...v0.5.0
 [0.1.0]: https://github.com/michaelkalus/InkScriptio/releases/tag/v0.1.0

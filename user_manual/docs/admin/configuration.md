@@ -67,6 +67,13 @@ při každém načtení pipeline ověřuje soubory modelů u Hugging Face. Pokud
 token zneplatněn, přepis se přesto dokončí, jen bez označení mluvčích. Bez
 tokenu přepis také funguje, jen bez označení mluvčích.
 
+Které části nahrávky obsahují řeč, určuje WhisperX detektorem Silero. Ten se
+jednou stáhne z GitHubu přes `torch.hub` do svazku `torch_cache`; na serveru
+bez přístupu k internetu zkopírujte tuto cache z jiné instalace. Pokud se
+Silero nepodaří načíst, použije se detektor pyannote z WhisperX a zapíše se
+varování; lze ho zvolit i ručně přes `WHISPERX_VAD_METHOD=pyannote`, v našem
+testu ale vynechával celé pasáže (viz [hardware](hardware.md)).
+
 ## Shrnutí přes Ollamu
 
 Shrnutí generuje server [Ollama](https://ollama.com), který provozujete vy.

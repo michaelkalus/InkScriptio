@@ -827,6 +827,13 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     """
     Merge chunk results, de-duplicating overlapping segments.
 
+    Consecutive chunks share `overlap_seconds` of audio, so the same sentence
+    can appear at the end of one chunk and at the start of the next. A
+    sentence that starts inside the overlap and continues past it is complete
+    only in the later chunk; that copy is kept and the cut-off copy from the
+    earlier chunk is removed. Text is never dropped just because it starts
+    inside the overlap.
+
     Args:
         chunk_results: List of segment lists from each chunk
         overlap_seconds: Overlap duration used when splitting
@@ -837,21 +844,27 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     if not chunk_results:
         return "", []
 
+    tolerance = 0.5  # seconds
     all_segments = []
 
-    for i, chunk_segments in enumerate(chunk_results):
-        if i == 0:
-            # First chunk - take all segments
+    for chunk_segments in chunk_results:
+        if not all_segments:
             all_segments.extend(chunk_segments)
-        else:
-            # Subsequent chunks - skip segments in overlap region
-            prev_end = all_segments[-1]['end'] if all_segments else 0
+            continue
 
-            for seg in chunk_segments:
-                # Skip if segment starts before previous end (in overlap)
-                if seg['start'] < prev_end - 0.5:  # 0.5s tolerance
-                    continue
-                all_segments.append(seg)
+        prev_end = all_segments[-1]['end']
+
+        # Segments that end inside the previous chunk are already covered.
+        fresh = [seg for seg in chunk_segments if seg['end'] > prev_end + tolerance]
+        if not fresh:
+            continue
+
+        # Remove the cut-off copies of the first new segment.
+        first_start = fresh[0]['start']
+        while all_segments and all_segments[-1]['start'] >= first_start - tolerance:
+            all_segments.pop()
+
+        all_segments.extend(fresh)
 
     # Sort by start time
     all_segments.sort(key=lambda x: x['start'])

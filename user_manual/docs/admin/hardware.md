@@ -66,6 +66,7 @@ nahrávka z LibriVox, 3 600 s):
 
 | Model | Celkem, s diarizací | Rychlost (celkem) | Přepsaných znaků |
 |---|---|---|---|
+| WhisperX `large-v3` | 9 min 1 s | 6,7x rychleji než reálný čas | 45 114 |
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x rychleji než reálný čas | 44 657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x rychleji než reálný čas | 44 520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4,5x rychleji než reálný čas | 42 894 |
@@ -76,9 +77,37 @@ bylo obsazeno asi 10,7 GB paměti GPU. Na syntetické nahrávce, která opakuje
 stejný krátký dialog, generoval opakované věty a vrátil asi dvojnásobek
 očekávaného textu; na skutečné řeči se to nestalo.
 
-Jde o časy, ne o výsledky přesnosti: první 60minutová nahrávka je syntetická
+### Přesnost na audioknize
+
+Stejná 60minutová audiokniha porovnaná s původním textem knihy (6 974 slov).
+Chybovost slov (WER) a chybovost znaků (CER) po převodu na malá písmena
+a odstranění interpunkce; hlášení čtenářky, která v knize nejsou, se
+nezapočítávají. Nižší hodnota je lepší.
+
+| Model | WER | CER | Slova chybějící v přepisu |
+|---|---|---|---|
+| WhisperX `large-v3`, detekce řeči Silero (výchozí) | 13,6 % | 3,6 % | 108 |
+| NVIDIA Parakeet TDT 0.6B v3 | 17,4 % | 4,2 % | 97 |
+| NVIDIA Canary 1B v2 | 18,7 % | 5,9 % | 129 |
+| WhisperX `large-v3`, detekce řeči pyannote | 19,3 % | 10,1 % | 523 |
+| Qwen3-ASR 1.7B | 61,0 % | 25,4 % | 502 |
+
+WhisperX přepisuje jen ten zvuk, který jeho detektor řeči označí za řeč.
+S výchozím detektorem WhisperX (pyannote) bylo 20 pasáží nahrávky, dlouhých
+až 31 sekund a dohromady 438 slov, vyhodnoceno jako ticho a nepřepsáno. Se
+Silero chyběly dvě krátké pasáže. InkScriptio proto používá Silero;
+`WHISPERX_VAD_METHOD=pyannote` přepne zpět. Řádek s pyannote byl změřen před
+přepnutím, kdy stejná úloha trvala 7 min 3 s a vrátila 42 259 znaků.
+
+Čísla berte jako pořadí modelů na jedné nahrávce, ne jako přesnost, kterou
+lze čekat na schůzce: jde o jednu čtenářku, čtenou řeč, starší češtinu
+a německá vlastní jména, která každý model zapisuje foneticky a která zvyšují
+chybovost slov všem modelům. Qwen3-ASR byl na češtině výrazně slabší než
+ostatní modely.
+
+Časy výše nejsou výsledky přesnosti: první 60minutová nahrávka je syntetická
 řeč, která je snazší než skutečná schůzka. Zatím neměřeno: menší modely
-Whisper, chybovost slov (WER) proti referenčním přepisům, chybovost diarizace,
+Whisper, přesnost na schůzkách s více mluvčími, chybovost diarizace,
 souběžná zátěž a jakákoli jiná GPU. Reprodukovatelná měření uvítáme; uveďte
 prosím model, typ výpočtu, hardware, délku nahrávky a nastavení.
 

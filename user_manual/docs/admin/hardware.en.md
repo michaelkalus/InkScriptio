@@ -65,6 +65,7 @@ recording, 3,600 s):
 
 | Model | Total, with diarization | Speed (total) | Characters transcribed |
 |---|---|---|---|
+| WhisperX `large-v3` | 9 min 1 s | 6.7x real time | 45,114 |
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x real time | 44,657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x real time | 44,520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4.5x real time | 42,894 |
@@ -76,9 +77,37 @@ On the synthetic recording, which repeats the same
 short dialogue, it kept generating repeated sentences and returned about
 twice the expected text; this did not happen on real speech.
 
-These are timings, not accuracy results: the first 60-minute recording is
+### Accuracy on the audiobook
+
+The same 60-minute audiobook, compared with the original text of the book
+(6,974 words). Word error rate (WER) and character error rate (CER) after
+lowercasing and removing punctuation; the reader's announcements that are not
+in the book were left out. Lower is better.
+
+| Model | WER | CER | Words missing from the transcript |
+|---|---|---|---|
+| WhisperX `large-v3`, Silero voice detection (default) | 13.6 % | 3.6 % | 108 |
+| NVIDIA Parakeet TDT 0.6B v3 | 17.4 % | 4.2 % | 97 |
+| NVIDIA Canary 1B v2 | 18.7 % | 5.9 % | 129 |
+| WhisperX `large-v3`, pyannote voice detection | 19.3 % | 10.1 % | 523 |
+| Qwen3-ASR 1.7B | 61.0 % | 25.4 % | 502 |
+
+WhisperX transcribes only the audio that its voice activity detector marks as
+speech. With WhisperX's own default detector (pyannote) 20 passages of the
+recording, up to 31 seconds long and 438 words in total, were treated as
+silence and never transcribed. With Silero two short passages were missing.
+InkScriptio therefore uses Silero; `WHISPERX_VAD_METHOD=pyannote` switches
+back. The pyannote row was measured before the switch, when the same job
+took 7 min 3 s and returned 42,259 characters.
+
+Read these numbers as a ranking on one recording, not as the accuracy to
+expect in a meeting: it is one reader, read speech, older Czech and German
+proper names, which every model spells phonetically and which raise all the
+word error rates. Qwen3-ASR was much weaker on Czech than the other models.
+
+The timings above are not accuracy results: the first 60-minute recording is
 synthesized speech, which is easier than a real meeting. Not measured yet:
-the smaller Whisper models, word error rate on reference transcripts,
+the smaller Whisper models, accuracy on meetings with several speakers,
 diarization error rate, concurrent load, and any other GPU.
 Contributions of reproducible measurements are welcome; please include the
 model, compute type, hardware, recording length and settings.
