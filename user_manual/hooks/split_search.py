@@ -11,19 +11,21 @@ This hook
     "base" value of the Material page config from the site root to the
     language root. Material uses "base" to fetch the index and to resolve
     search result links; assets keep their own explicit paths,
-  * copies sitemap.xml into <locale>/. Material requests the sitemap next to
-    every alternate-language link on each page load; without the copy that is
-    a 404 in the browser console and in the server log.
+  * removes the <link rel="alternate" hreflang> tags from the page head.
+    Material requests a sitemap.xml next to each of them on every page load,
+    which is a 404 per page in the browser console and in the server log.
+    The language switcher does not use them, and sitemap.xml already lists
+    the hreflang alternates for search engines.
 """
 import json
 import os
 import posixpath
 import re
-import shutil
 
 from mkdocs import plugins
 
 BASE_RE = re.compile(r'("base":\s*)"[^"]*"')
+ALTERNATE_RE = re.compile(r'\s*<link rel="alternate"[^>]*hreflang="[^"]*"[^>]*>')
 
 
 def _locales(config):
@@ -40,6 +42,7 @@ def _locales(config):
 
 @plugins.event_priority(-200)
 def on_post_page(output, page, config):
+    output = ALTERNATE_RE.sub("", output)
     dest = page.file.dest_uri
     for locale in _locales(config):
         if dest.startswith(locale + "/"):
@@ -72,10 +75,6 @@ def on_post_build(config):
         os.makedirs(target, exist_ok=True)
         with open(os.path.join(target, "search_index.json"), "w", encoding="utf-8") as handle:
             json.dump(dict(index, docs=own), handle, ensure_ascii=False, separators=(",", ":"))
-
-        sitemap = os.path.join(config.site_dir, "sitemap.xml")
-        if os.path.isfile(sitemap):
-            shutil.copyfile(sitemap, os.path.join(config.site_dir, locale, "sitemap.xml"))
 
     index["docs"] = remaining
     with open(index_path, "w", encoding="utf-8") as handle:

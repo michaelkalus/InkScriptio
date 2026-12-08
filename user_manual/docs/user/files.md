@@ -6,7 +6,7 @@ Sekce **Soubory** je centrální místo pro všechny vaše nahrávky — ať už
 
 ![Správa souborů](../assets/screenshots/files.png)
 
-V seznamu vidíte všechny soubory, které jste nahráli nebo nahrál systém (např. ze živého záznamu). U každého souboru je zobrazen název, typ, velikost, datum nahrání a případné přepisy k němu navázané.
+V seznamu vidíte všechny soubory, které jste nahráli nebo nahrál systém (např. ze živého záznamu). U každého souboru je zobrazen název, typ, velikost, datum nahrání a případné přepisy k němu navázané. Počet přepisů je u souboru uveden jako číslo — kliknutím na něj se rozbalí seznam přepisů se stavem, modelem, jazykem a datem vytvoření.
 
 ### Filtrování a vyhledávání
 

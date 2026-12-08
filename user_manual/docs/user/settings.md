@@ -10,7 +10,7 @@ Zde můžete nastavit výchozí hodnoty, které se vám budou automaticky předv
 
 - **Výchozí jazyk**: Nastavte si češtinu nebo angličtinu jako preferovaný jazyk nahrávek.
 - **Výchozí model**: Pokud nejčastěji používáte například model **WhisperX**, uložte si jej zde jako výchozí.
-- **Jazyk rozhraní**: Přepínejte mezi češtinou a angličtinou pomocí přepínače jazyka v horní navigaci.
+- **Jazyk rozhraní**: Přepínejte mezi češtinou a angličtinou pomocí přepínače jazyka v horní navigaci. Volba se uloží do vašeho profilu, takže platí i po příštím přihlášení a na jiném zařízení, a ve stejném jazyce vám chodí i e-maily z aplikace.
 
 ## E-mailové notifikace
 

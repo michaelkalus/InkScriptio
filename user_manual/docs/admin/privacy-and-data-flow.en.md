@@ -73,7 +73,10 @@ before sending sensitive recordings.
 ## Retention and deletion
 
 - Administrators set default and maximum retention for files and transcripts,
-  and a retention period for summaries. Users can shorten their own retention.
+  and a retention period for summaries. The default is not a limit: a user can
+  set a longer period than the default unless a maximum is set, for the whole
+  site or for that user. See
+  [How retention is decided](site-settings.md#how-retention-is-decided).
 - A daily job deletes expired files, transcripts and summaries, and records
   what it deleted in the audit log.
 - A user can delete a recording while keeping the transcript, have the audio

@@ -12,15 +12,32 @@ Zde vidíte přehled všech vašich nahrávek.
 - **Filtrování**: Filtrujte podle stavu, jazyka, modelu nebo přiřazených štítků.
 - **Vyhledávání**: Hledejte podle názvu souboru.
 
+V řádku přepisu dále uvidíte:
+
+- **ikonu hvězdičky** (popisek *Má souhrn*), pokud k přepisu existuje AI shrnutí,
+- nejvýše **tři štítky**; má-li přepis více štítků, zbytek je shrnut číslem (např. **+2**),
+- upozornění, pokud bude přepis do 7 dnů automaticky smazán.
+
 ## Detail přepisu
 
 Kliknutím na název v seznamu se dostanete do detailního zobrazení.
 
 ![Detail přepisu](../assets/screenshots/transcription-detail.png)
 
+### Přejmenování přepisu
+
+Přepis se v seznamu i v detailu jmenuje podle nahraného souboru. U dokončeného přepisu mu můžete dát vlastní název:
+
+1. Klikněte na ikonu tužky (**Přejmenovat**) vedle názvu v záhlaví detailu.
+2. Zadejte název a potvrďte klávesou **Enter** nebo zaškrtnutím.
+
+Název přepisu je nezávislý na názvu souboru — soubor v sekci **Soubory** se nepřejmenuje. Pokud název smažete, zobrazí se znovu název souboru.
+
 ### Přehrávač a synchronizace
 
 V horní části najdete audio přehrávač. Při přehrávání aplikace automaticky zvýrazňuje aktuálně mluvený segment v textu. Kliknutím na libovolný segment v textu se přehrávání přesune na příslušné místo v nahrávce.
+
+Funguje to i opačně: kliknutím do zvukové vlny přeskočíte na dané místo nahrávky a při přehrávání se text sám posouvá na právě čtený segment. Segmenty označené vlaječkou jsou ve vlně vyznačeny červenou čárkou — kliknutím na ni skočíte přímo na označené místo.
 
 ### Editace textu
 
@@ -49,6 +66,16 @@ Podrobněji viz [Štítky](tags.md).
 ## Segmentové značky (Flags)
 
 Během nahrávání nebo při prohlížení detailu můžete důležitá místa označit "praporkem" (Flag). To vám usnadní pozdější hledání klíčových informací v dlouhých záznamech. Označené segmenty jsou vizuálně zvýrazněny.
+
+Jakmile přepis obsahuje alespoň jeden označený segment, objeví se nad seznamem segmentů přepínač **Pouze označené**, který ostatní segmenty skryje; tlačítkem **Zobrazit vše** se vrátíte k celému přepisu. Označené segmenty lze také zvýraznit v exportu do PDF a DOCX (viz [Export](export.md)).
+
+## Zrušení běžícího přepisu
+
+Dokud přepis čeká ve frontě nebo se zpracovává, je v záhlaví detailu tlačítko **Zrušit**. Po kliknutí se zpracování zastaví a přepis přejde do stavu **Zrušeno**. Zrušit lze pouze čekající nebo zpracovávané přepisy; nahraný soubor zůstává v sekci **Soubory** a přepis z něj můžete spustit znovu.
+
+## Částečný přepis dlouhé nahrávky
+
+Dlouhé nahrávky se zpracovávají po částech. Pokud se některou část nepodaří přepsat, přepis se přesto dokončí a v detailu se zobrazí upozornění **Částečný přepis** se seznamem chybějících úseků (např. *Chybí: 600s - 1200s*). U každého úseku je tlačítko **Opakovat**, které danou část zpracuje znovu a doplní ji do přepisu.
 
 ## Smazání přepisu nebo nahrávky
 

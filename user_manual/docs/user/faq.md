@@ -5,8 +5,9 @@ Doba zpracování závisí na délce nahrávky, zvoleném modelu a výkonu serve
 
 - **WhisperX** – přibližně 1/10 délky nahrávky (např. 10 minut audia ≈ 1 minuta čekání).
 - **Qwen3-ASR** – srovnatelná rychlost s WhisperX.
+- **NVIDIA Parakeet** a **NVIDIA Canary** – Parakeet patří k nejrychlejším lokálním modelům, Canary je pomalejší, ale zpravidla přesnější.
 
-Dostupné modely závisí na konfiguraci administrátora. Aktuálně jsou lokálně k dispozici **WhisperX** a **Qwen3-ASR**. Pro sumarizaci je dostupný lokální model **Qwen3:8B** a cloudový **Claude Haiku** (cloud sumarizace musí být administrátorem povolena).
+Které modely máte v nabídce, závisí na konfiguraci administrátora. Lokálně mohou být k dispozici modely Whisper (včetně **WhisperX**), **Qwen3-ASR**, **NVIDIA Parakeet** a **NVIDIA Canary** — jejich popis najdete na stránce [Modely a strategie](models.md). Pro sumarizaci je dostupný lokální model **Qwen3:8B** a cloudový **Claude Haiku** (cloud sumarizace musí být administrátorem povolena).
 
 ## Proč AI špatně rozpoznala jména?
 AI modely Whisper jsou trénovány na velkém množství textu, ale konkrétní jména (zejména česká příjmení) nemusí vždy znát. Doporučujeme jména mluvčích opravit ručně v detailu přepisu.
@@ -14,7 +15,7 @@ AI modely Whisper jsou trénovány na velkém množství textu, ale konkrétní 
 ## Mohu nahrát video/audio z URL nebo jiných služeb?
 Aplikace podporuje stahování z **přímých odkazů na soubory** (URL končící např. na .mp3, .mp4, .wav). 
 
-Specificky je podporován **SharePoint a OneDrive**. Aby stahování fungovalo, musí být odkaz nastaven jako "Kdokoli s odkazem může zobrazit" (Anyone with the link can view). Standardní odkazy na YouTube nebo jiné streamovací platformy nejsou přímo podporovány.
+Specificky je podporován **SharePoint a OneDrive**. Aby stahování fungovalo, musí být odkaz nastaven jako "Kdokoli s odkazem může zobrazit" (Anyone with the link can view). Odkazy sdílené jen v rámci organizace fungují pouze tehdy, když administrátor nastavil propojení s Microsoftem — aplikace vás pak vyzve k přihlášení účtem Microsoft (viz [Nahrávání souborů](upload.md)). Stahovaný soubor může mít nejvýše **500 MB**. Standardní odkazy na YouTube nebo jiné streamovací platformy nejsou přímo podporovány.
 
 ## Proč mi nefunguje odkaz ze SharePointu?
 Ujistěte se, že:

@@ -50,11 +50,14 @@ místo toho zálohu pořízenou před aktualizací.
 ## Monitoring
 
 - **Site Settings → System Diagnostics** otestuje SMTP, Ollamu, klíče
-  cloudových poskytovatelů, Redis a Celery a přítomnost souborů modelů.
-- **Site Settings → Celery monitoring** ukazuje workery, fronty a běžící
-  úlohy.
-- **Usage report** v administračním rozhraní (superuživatelé) ukazuje
-  statistiky využití.
+  cloudových poskytovatelů, Redis a Celery, přítomnost souborů modelů a SSO.
+  Viz [System Diagnostics](site-settings.md#system-diagnostics).
+- **Site Settings → Celery Workers & Queues** ukazuje workery, fronty a běžící
+  úlohy a obnovuje se každých 10 sekund. Viz
+  [Celery Workers & Queues](site-settings.md#celery-workers-queues).
+- **Usage Report** v administračním rozhraní (superuživatelé) ukazuje
+  statistiky využití podle období, strategie, modelu a uživatele. Viz
+  [Usage Report](site-settings.md#usage-report).
 - Logy jsou v `DATA_DIR/logs/`: `inkscriptio.log` (aplikace),
   `security.log` (přihlášení, zablokovaná nahrání, omezení počtu požadavků)
   a `errors.log`.
@@ -64,6 +67,32 @@ místo toho zálohu pořízenou před aktualizací.
 HTTP endpoint pro kontrolu stavu (health check) zatím neexistuje. Pro externí
 monitoring dotazujte přihlašovací stránku (`/en/accounts/login/`) a očekávejte
 HTTP 200.
+
+### Monitoring přes SNMP
+
+`scripts/setup_snmp_monitoring.sh` připraví hostitele s Debianem nebo Ubuntu
+pro monitorovací systém přes SNMP, například LibreNMS. Spouštějte ho na
+hostiteli, ne v kontejneru:
+
+```bash
+sudo bash scripts/setup_snmp_monitoring.sh -c <community> -n 192.168.1.0/24
+```
+
+| Volba | Význam | Výchozí hodnota |
+|---|---|---|
+| `-c` | SNMP community string | `public` |
+| `-n` | Síť, která se smí dotazovat, v zápisu CIDR | `0.0.0.0/0` |
+| `-l` | `sysLocation` | `Server Room` |
+| `-C` | `sysContact` | `admin@example.com` |
+
+Skript nainstaluje `snmpd` (SNMPv2c), přidá servisní účet SNMP do skupiny
+`docker`, otevře v `ufw` port UDP 161, pokud je firewall aktivní, a zaregistruje
+extend skripty, které hlásí seznam kontejnerů a jejich spotřebu prostředků,
+stav kontejnerů InkScriptio a GPU NVIDIA včetně procesů. Na konci vypíše
+hodnoty, které zadáte do LibreNMS, a názvy extend položek.
+
+Volby `-c` a `-n` zadávejte vždy. S výchozími hodnotami odpoví skript komukoli,
+kdo se na port dostane, na všeobecně známý community string `public`.
 
 ## Chování úloh
 
@@ -75,6 +104,71 @@ HTTP 200.
   třikrát znovu a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
 - Úlohy nemají žádný globální časový limit. Zaseknutou úlohu lze zrušit
   z rozhraní nebo restartem workeru (`docker compose restart celery-local`).
+
+## Služby a fronty
+
+| Kontejner | Role | Fronta | GPU |
+|---|---|---|---|
+| `web` | Webová aplikace, endpoint WebSocket, lokální živý přepis | | ano |
+| `postgres` | Databáze | | |
+| `redis` | Zprostředkovatel zpráv a data o průběhu | | |
+| `celery-local` | Lokální přepis, diarizace, extrakce zvuku z videa | `local_queue`, jedna úloha najednou | ano |
+| `celery-summary` | Shrnutí | `summary_queue`, jedna úloha najednou | |
+| `celery-cloud` | Cloudový přepis, e-mail | `celery`, až čtyři úlohy | |
+| `celery-beat` | Spouští plánované úlohy uvedené níže | | |
+| `ollama`, `nginx` | Volitelné, spouštějí se s `--profile ollama` / `--profile nginx` | | `ollama`: ano |
+
+Když kontejner s workerem neběží, úlohy pro jeho frontu čekají, než se vrátí;
+neztratí se. Bez `celery-cloud` se neodesílá žádný e-mail, ani uvítací zprávy.
+
+## Plánované úlohy
+
+Tyto úlohy spouští `celery-beat`. Když tento kontejner neběží, nic se
+automaticky nemaže.
+
+| Kdy | Úloha | Co dělá |
+|---|---|---|
+| Denně ve 3:00 | `cleanup_expired_files` | Smaže soubory, přepisy a shrnutí, kterým vypršela doba uchování, a živé relace, které zůstaly bez přepisu. Za každého dotčeného uživatele zapíše jednu auditní událost `Retention Cleanup` |
+| Denně ve 3:30 | `cleanup_audit_logs` | Smaže auditní záznamy starší než `audit_retention_days` a vymaže názvy souborů ve stejně starých statistikách využití |
+| Každou hodinu | `cleanup_expired_notes` | Odstraní poznámky z Device API starší než `note_retention_hours` |
+| Každých 10 minut a při startu workeru | `cleanup_orphaned_transcriptions` | Označí přepis jako neúspěšný, když je ve stavu „zpracovává se“, ale žádný worker na něm nepracuje. Při startu workeru navíc znovu zařadí úlohy, které čekaly a ztratily se |
+
+Časy se řídí časovým pásmem aplikace (`TIME_ZONE`).
+
+## Auditní záznamy
+
+Na otázku „kdo co udělal“ odpovídají v administračním rozhraní dva záznamy:
+
+- **Audit Events** (`/admin/accounts/auditevent/`): akce uživatelů a systému
+  s uživatelem, časem a IP adresou. Mezi typy patří přihlášení a neúspěšná
+  přihlášení (heslo, SSO, demo odkaz, API klíč), nahrání, exporty, mazání,
+  shrnutí, vytvoření a zrušení API klíče, odeslaný e-mail, `Retention Cleanup`
+  a `Audit Log Cleanup`. Záznamy jsou jen pro čtení; smazat je může pouze
+  superuživatel.
+- **Log entries** (`/admin/auditlog/logentry/`): každá změna záznamu, včetně
+  změn v Site Settings a v profilech uživatelů, s původní a novou hodnotou.
+
+Ani jeden záznam neobsahuje text přepisů nebo shrnutí. Oba se po uplynutí
+`audit_retention_days` promazávají (viz
+[Organization-wide Limits](site-settings.md#organization-wide-limits)).
+
+## Příkazy pro správu
+
+Spouštějte je v kontejneru `web`:
+
+```bash
+docker compose exec web python manage.py <command>
+```
+
+| Příkaz | Co dělá |
+|---|---|
+| `cleanup_expired` | Spustí úklid podle retence a úklid poznámek hned, bez čekání na noc. Volbu `--dry-run` příkaz přijme, ale **není implementovaná**: mazání proběhne i tak |
+| `reset_test_data --dry-run` | Vypíše, kolik souborů, přepisů, shrnutí, štítků, záznamů o využití a auditních záznamů by se smazalo |
+| `reset_test_data --confirm` | Po zadání `yes` smaže vše výše uvedené **všem** uživatelům, včetně souborů na disku. Uživatelské účty, Site Settings a šablony shrnutí zůstanou |
+| `createsuperuser` | Vytvoří další administrátorský účet |
+
+Příkaz `reset_test_data` slouží k vyčištění zkušební instalace před ostrým
+provozem. Nelze ho vrátit zpět; nejdřív si udělejte zálohu.
 
 ## Řešení potíží
 

@@ -10,7 +10,7 @@ Here you can set the default values that are pre-filled automatically when you u
 
 - **Default language**: Set Czech or English as the preferred language of your recordings.
 - **Default Model**: If you mostly use the **WhisperX** model, for example, save it here as your default.
-- **Interface Language**: Switch between Czech and English with the language switcher in the top navigation.
+- **Interface Language**: Switch between Czech and English with the language switcher in the top navigation. The choice is saved to your profile, so it also applies after your next sign-in and on another device, and emails from the application are sent in the same language.
 
 ## Email notifications
 

@@ -4,8 +4,6 @@ InkScriptio is a modern web application that uses artificial intelligence (AI) t
 
 ![Dashboard](../assets/screenshots/dashboard.png)
 
-The screenshots in this manual were taken in the Czech interface; the English interface has the same layout.
-
 ## Data protection and security
 
 Keeping your information secure is our priority. The application offers two processing modes:

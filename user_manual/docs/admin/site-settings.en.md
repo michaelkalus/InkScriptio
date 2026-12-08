@@ -1,0 +1,248 @@
+# Site Settings
+
+**Site Settings** is the one page in Django admin (`/admin/` → **Site Settings**)
+
+![The Site Settings page in Django admin](../assets/screenshots/admin-site-settings.png)
+that holds the settings you can change while the application is running. There
+is exactly one record; it cannot be added or deleted. Changes apply as soon as
+you save, without a restart.
+
+Settings that are read only when the containers start (secrets, database,
+model paths, provider API keys, SMTP, SSO credentials) are in `.env`; see
+[Configuration](configuration.md).
+
+The sections below follow the groups on the page and use the labels as the
+admin interface shows them. The admin interface is in English.
+
+## Default Values for New Users
+
+Used whenever a user has not chosen their own value in **Settings**.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `default_model` | `base` | Model pre-selected in the upload form. Pick one that is installed and enabled. |
+| `default_strategy` | Local Secure | Processing strategy pre-selected in the upload form. A user in secure mode always gets the local strategy. |
+| `default_retention_files_days` | empty | Days a recording is kept when the user set nothing. Empty means never delete. |
+| `default_retention_transcriptions_days` | empty | The same for transcripts. |
+
+The retention defaults are **not** limits. See
+[Organization-wide Limits](#organization-wide-limits).
+
+## Enabled Models
+
+`enabled_local_models` and `enabled_cloud_models` decide which models appear in
+the upload form. The built-in models are shown as checkboxes; a text field
+below them takes extra model keys, separated by commas.
+
+- **Nothing checked means every model is offered**, not none.
+- A checked model still needs its files or its API key. A local model whose
+  files are missing is offered and then fails; check **Whisper Models** in
+  [System Diagnostics](#system-diagnostics).
+- Cloud models are hidden from users in secure mode whatever is checked here.
+
+## Organization-wide Limits
+
+| Field | Default | Meaning |
+|---|---|---|
+| `max_retention_files_days` | empty | The longest file retention any user may have. Empty means no limit. |
+| `max_retention_transcriptions_days` | empty | The same for transcripts. |
+| Summary retention days (`default_retention_summaries_days`) | empty | AI summaries older than this are deleted, for all users. Empty means summaries live as long as their transcript. A summary is always deleted with its transcript. |
+| `audit_retention_days` | 730 | Audit log entries older than this are deleted, and file names are removed from usage statistics of the same age. Empty means keep forever. |
+
+### How retention is decided
+
+There are three levels, and the default is not a cap:
+
+1. **Site default** (`default_retention_*_days`): used when the user left the
+   field empty.
+2. **Site maximum** (`max_retention_*_days`): the longest period anyone may
+   have.
+3. **Per-user maximum** (`max_retention_*_days` under **Admin Controls** on the
+   user's page): a stricter limit for one account. See
+   [Users](users.md#admin-controls).
+
+The value that applies to a user is their own setting, or the site default if
+they set none, cut down to the lower of the two maximums.
+
+!!! warning "A default without a maximum does not limit anyone"
+    With a default of 60 days and no maximum, a user can enter 3650 days in
+    their settings and it applies. To make a period binding, set the
+    **maximum**. Setting the maximum alone is enough: when the default is empty
+    or higher than the maximum, the maximum is used.
+
+Deletion runs once a day; see
+[Scheduled jobs](operations.md#scheduled-jobs).
+
+## Chunking Configuration
+
+| Field | Default | Meaning |
+|---|---|---|
+| `chunk_duration_minutes` | 10 | Long recordings are split into parts of this length for local transcription. Shorter parts need less GPU memory. |
+| `chunk_overlap_seconds` | 5 | Overlap between neighbouring parts so that words at the boundary are not cut. |
+| `note_retention_hours` | 24 | How long an ephemeral note uploaded through the device API (`/api/device/notes`) is kept before it is purged. The check runs every hour. |
+
+## AI Summarization (Ollama)
+
+| Field | Default | Meaning |
+|---|---|---|
+| `ollama_base_url` | `http://localhost:11434` | Address of the Ollama server. |
+| `ollama_model` | `qwen3-8b-120k` | Model used for summaries. |
+| `ollama_model_large` | empty | Model with a larger context window, used automatically for long transcripts. Empty means always use `ollama_model`. |
+| `enabled_summary_providers` | empty | Not read by the current version. Cloud summaries are controlled by **Cloud Summarization Enabled** below. |
+
+!!! note "`.env` only seeds these values"
+    `OLLAMA_BASE_URL`, `OLLAMA_MODEL` and `OLLAMA_MODEL_LARGE` from `.env` are
+    copied here once, when the Site Settings record is first created. After
+    that the application reads the values on this page. To move Ollama to
+    another address later, change it here.
+
+The large model is chosen when the transcript is longer than about 45,000
+estimated tokens (the text length divided by 2.5). See
+[Summaries with Ollama](configuration.md#summaries-with-ollama).
+
+## Cloud Summarization (Anthropic)
+
+| Field | Default | Meaning |
+|---|---|---|
+| Cloud Summarization Enabled | off | Lets users choose Claude for a summary. Also needs `ANTHROPIC_API_KEY` in `.env`. |
+| Anthropic Model | `claude-haiku-4-5-20251001` | Model name sent to the Anthropic API. |
+
+The API key itself is not stored here; it is read from `.env` only. Users in
+secure mode for summarisation never see the cloud option.
+
+## Security
+
+Secure mode turns cloud processing off. It has two independent switches:
+
+| Field | Effect when on |
+|---|---|
+| `secure_mode_transcription` | Cloud transcription models are hidden and refused for everyone. |
+| `secure_mode_summarization` | Cloud summaries are hidden and refused for everyone. |
+| Secure Mode (přepis + sumarizace) | A shortcut that sets both switches above at once. Only the two switches are stored. |
+
+- **Superusers are exempt** from secure mode, site-wide and per-user. Do not
+  use a superuser account for everyday work if you rely on secure mode.
+- Secure mode for one account is set on the user's page; see
+  [Users](users.md#admin-controls). A user can also turn it on for themselves,
+  and can never turn off what an administrator enforced.
+
+## Live Transcription
+
+| Field | Default | Meaning |
+|---|---|---|
+| `live_streaming_enabled` | on | Turns live transcription on or off for everyone. |
+| `max_concurrent_live_sessions` | 3 | The most live sessions that can run at the same time across all users. A further session is refused. |
+| `enabled_live_local_models` | empty | Local models offered for live transcription. Only `large-v3`, `turbo` and `whisperx-large-v3` can stream. Empty means all enabled local models that can. |
+| `enabled_live_cloud_models` | empty | Cloud models offered for live transcription. Only `deepgram-nova3` can stream. |
+
+Each user can have one live session at a time, independent of the site limit.
+Local live transcription runs in the `web` container, which is why that
+container also needs the GPU.
+
+## Email Notifications
+
+| Field | Default | Meaning |
+|---|---|---|
+| `email_notifications_enabled` | off | Global switch for all email: welcome messages, password links and "transcription finished" messages. Off means nothing is sent. |
+| `sso_admin_notification_enabled` | on | Sends every superuser an email when a new account is created through SSO. |
+
+Email also needs `EMAIL_HOST` and the other SMTP values in `.env`; see
+[Email](configuration.md#email). Test delivery with **SMTP Email** in
+[System Diagnostics](#system-diagnostics).
+
+## SSO / Azure AD
+
+| Field | Default | Meaning |
+|---|---|---|
+| `sso_enabled` | off | Shows the SSO button on the sign-in page and lets the server accept SSO sign-ins. |
+| `sso_provider_name` | Microsoft | Text on the button: "Sign in with …". |
+| `sso_auto_create_users` | on | Creates an account on the first SSO sign-in. When off, only people who already have an account with the same email address can sign in through SSO. |
+| `sso_allowed_group_ids` | empty | Object IDs of the directory groups allowed to sign in, as a JSON list. **Empty allows every account in the tenant.** |
+
+The group check runs on every SSO sign-in, not only when the account is
+created. If you turn `sso_enabled` on while the `AZURE_SSO_*` variables are
+missing, the page shows a warning after saving and the button does not appear.
+Setup steps are in
+[Single sign-on](configuration.md#single-sign-on-microsoft-entra-id).
+
+## Demo Access
+
+A demo link signs a visitor in as one chosen account without a password, for a
+limited time. Use it to show the application to someone without creating an
+account for them.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `demo_user` | empty | The account visitors are signed in as. Empty turns demo links off. |
+| `demo_link_default_days` | 7 | Validity offered when generating a link. |
+
+To create a link:
+
+1. Create an ordinary (non-staff) account for the demo and, on its page, turn
+   on both **enforced** secure mode switches so that visitors cannot send data
+   to cloud providers. See [Users](users.md#admin-controls).
+2. Choose it as `demo_user` and save.
+3. In the **Demo Link Generator** panel at the top of the page set
+   **Expiration (days)** (1 to 365) and click **Generate New Link**. Copy the
+   link; it has the form `https://<your-domain>/demo/<token>/`.
+
+Things to know:
+
+- **Only one link is valid at a time.** Generating a new link invalidates the
+  previous one. **Revoke** invalidates the current link without creating a new
+  one.
+- Everyone who has the link works in the same account and sees the same files
+  and transcripts. Do not put real data there.
+- The link stops working when it expires, when it is revoked, when
+  `demo_user` is changed or deactivated, and when `SECRET_KEY` changes.
+- Opening demo links is limited to 5 attempts per minute per IP address.
+  Successful and failed attempts are recorded in the audit log as
+  `Demo Login` and `Demo Login Failed`.
+
+## Panels on the page
+
+Three tools sit on the Site Settings page next to the form. They are available
+to superusers.
+
+### Celery Workers & Queues
+
+A live view of background processing, refreshed every 10 seconds:
+
+- **Workers**: which workers are connected.
+- **Queues**: how many jobs wait in each queue.
+- **Active Transcriptions**: jobs running right now.
+
+If a worker is missing here, jobs for its queue stay waiting. See
+[Services and queues](operations.md#services-and-queues).
+
+### System Diagnostics
+
+Each test checks one dependency and reports the result on the page. All except
+the email test run automatically when the page opens.
+
+| Test | What it checks |
+|---|---|
+| SMTP Email | Sends a test message to your own account's address. Run it by hand. |
+| Ollama (AI Summarization) | The Ollama server answers and the configured model exists. |
+| OpenAI API, Anthropic Claude, Google Cloud STT, ElevenLabs STT, Deepgram STT | The provider's key or credentials are configured; some of the tests also contact the provider. A provider you do not use reports that it is not configured. |
+| Redis / Celery | The broker is reachable and workers respond. |
+| Whisper Models | Which local model files are present. |
+| SSO / Azure AD | The `AZURE_SSO_*` variables are set, whether SSO is turned on here, and whether the server can reach Microsoft's signing keys. |
+
+### Usage Report
+
+![Usage Report](../assets/screenshots/admin-usage-report.png)
+
+**Usage Report** (button on the page, also in the admin sidebar; address
+`/admin/core/sitesettings/usage-report/`) summarises transcriptions and
+summaries for **All Time**, **This Year**, **This Quarter** or **This Month**:
+
+- totals: number of transcriptions, completed and failed, audio time and
+  processing time;
+- the same broken down **By Strategy**, **By Model** and **By User**, with the
+  local and cloud count for each user;
+- summaries **By Provider** (count, tokens, generation time) and by user.
+
+The report counts audio time and tokens, not money. It keeps counting
+recordings that were deleted since, because it reads a separate usage log.
+File names in that log are blanked after `audit_retention_days`.

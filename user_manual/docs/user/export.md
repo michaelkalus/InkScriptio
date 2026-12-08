@@ -9,6 +9,8 @@ Dokončené přepisy a shrnutí lze exportovat do různých formátů pro archiv
 3. Zvolte formát.
 4. Soubor se okamžitě stáhne do vašeho počítače.
 
+Pokud přepis obsahuje segmenty označené vlaječkou, je v nabídce exportu zaškrtávací políčko **Zvýraznit označené** (ve výchozím stavu zapnuté). Označené segmenty se pak v exportu do **PDF** a **DOCX** zvýrazní; na export do TXT nemá volba vliv.
+
 ## Dostupné formáty
 
 ### TXT — prostý text

@@ -74,12 +74,17 @@ Open `http://<host>:8000` (the port is configurable with `WEB_PORT`).
 3. Review:
    - **Default model** and **default strategy**
    - **Enabled models** (which local and cloud models users can pick)
-   - **Secure mode** (disables cloud processing for everyone except superusers)
+   - **Secure mode**: two switches, one for transcription and one for
+     summaries (each disables that kind of cloud processing for everyone
+     except superusers)
    - **Retention** (how long files, transcripts and summaries are kept)
 4. Use the **System Diagnostics** panel on the same page to test the model
    files, Redis/Celery, Ollama and email.
-5. Create accounts for your users under **Users**, or configure
+5. Create accounts for your users under **Users** (see [Users](users.md)), or
+   configure
    [single sign-on](configuration.md#single-sign-on-microsoft-entra-id).
+
+Every field on the page is described in [Site Settings](site-settings.md).
 
 ## 6. Recommended next steps
 

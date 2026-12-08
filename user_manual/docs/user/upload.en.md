@@ -25,6 +25,10 @@ This is the most common workflow — you upload a file and start the transcripti
 
 ![Form — Download from URL tab](../assets/screenshots/upload-url-tab.png)
 
+A downloaded file can be at most **500 MB**; the application refuses a larger one.
+
+**Links shared only within the organisation.** If a SharePoint or OneDrive link is not set to "Anyone with the link", the application shows a **SharePoint authentication required** notice. If the administrator has set up the Microsoft integration, the notice has a **Sign in with Microsoft** button — after you sign in, **Connected to Microsoft** (with a **disconnect** link) appears next to the URL field and the file can be downloaded under your account. If the integration is not set up, download the file manually and upload it from your computer.
+
 **Language** — choose the language of the recording (e.g. Czech, English). The right choice improves transcription accuracy.
 
 **Processing Strategy**:

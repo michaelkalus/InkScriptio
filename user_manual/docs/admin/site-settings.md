@@ -1,0 +1,247 @@
+# Site Settings
+
+**Site Settings** je jediná stránka v administraci Django (`/admin/` → **Site
+
+![Stránka Site Settings v administraci](../assets/screenshots/admin-site-settings.png)
+Settings**), kde se mění nastavení za běhu aplikace. Záznam existuje právě
+jeden; nelze ho přidat ani smazat. Změny platí hned po uložení, bez restartu.
+
+Nastavení, které se čte jen při startu kontejnerů (tajné klíče, databáze, cesty
+k modelům, API klíče poskytovatelů, SMTP, přístupové údaje SSO), je v souboru
+`.env`; viz [Konfigurace](configuration.md).
+
+Oddíly níže odpovídají skupinám na stránce a používají popisky tak, jak je
+administrace zobrazuje. Administrace je anglicky.
+
+## Default Values for New Users
+
+Použije se vždy, když si uživatel nezvolil vlastní hodnotu v **Nastavení**.
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `default_model` | `base` | Model předvybraný ve formuláři pro nahrání. Zvolte model, který je nainstalovaný a povolený. |
+| `default_strategy` | Local Secure | Strategie zpracování předvybraná ve formuláři. Uživatel v secure mode dostane vždy lokální strategii. |
+| `default_retention_files_days` | prázdné | Počet dní, po které se uchovává nahrávka, když si uživatel nic nenastavil. Prázdné znamená nikdy nemazat. |
+| `default_retention_transcriptions_days` | prázdné | Totéž pro přepisy. |
+
+Výchozí retence **není** limit. Viz
+[Organization-wide Limits](#organization-wide-limits).
+
+## Enabled Models
+
+Pole `enabled_local_models` a `enabled_cloud_models` určují, které modely se
+nabízejí ve formuláři pro nahrání. Vestavěné modely jsou zobrazené jako
+zaškrtávací políčka; do textového pole pod nimi lze zapsat další klíče modelů
+oddělené čárkou.
+
+- **Nic nezaškrtnuto znamená, že se nabízejí všechny modely**, ne žádný.
+- Zaškrtnutý model stále potřebuje své soubory nebo API klíč. Lokální model,
+  jehož soubory chybí, se nabídne a přepis pak selže; zkontrolujte test
+  **Whisper Models** v panelu [System Diagnostics](#system-diagnostics).
+- Uživatelům v secure mode se cloudové modely nezobrazí bez ohledu na to, co je
+  tu zaškrtnuto.
+
+## Organization-wide Limits
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `max_retention_files_days` | prázdné | Nejdelší retence souborů, jakou může kterýkoli uživatel mít. Prázdné znamená bez limitu. |
+| `max_retention_transcriptions_days` | prázdné | Totéž pro přepisy. |
+| Summary retention days (`default_retention_summaries_days`) | prázdné | AI shrnutí starší než tento počet dní se mažou, a to všem uživatelům. Prázdné znamená, že shrnutí žije stejně dlouho jako přepis. Shrnutí se vždy smaže spolu se svým přepisem. |
+| `audit_retention_days` | 730 | Starší auditní záznamy se mažou a ze stejně starých statistik využití se odstraní názvy souborů. Prázdné znamená uchovávat navždy. |
+
+### Jak se retence určuje
+
+Existují tři úrovně a výchozí hodnota není strop:
+
+1. **Výchozí hodnota organizace** (`default_retention_*_days`): použije se,
+   když uživatel nechal pole prázdné.
+2. **Maximum organizace** (`max_retention_*_days`): nejdelší doba, jakou může
+   kdokoli mít.
+3. **Maximum pro uživatele** (`max_retention_*_days` ve skupině **Admin
+   Controls** na stránce uživatele): přísnější limit pro jeden účet. Viz
+   [Uživatelé](users.md#admin-controls).
+
+Pro uživatele platí jeho vlastní hodnota, nebo výchozí hodnota organizace,
+pokud si žádnou nenastavil, zkrácená na nižší z obou maxim.
+
+!!! warning "Výchozí hodnota bez maxima nikoho neomezuje"
+    S výchozí hodnotou 60 dní a bez maxima si uživatel může v nastavení zadat
+    3650 dní a platí to. Má-li být doba závazná, nastavte **maximum**. Stačí
+    nastavit jen maximum: je-li výchozí hodnota prázdná nebo vyšší než maximum,
+    použije se maximum.
+
+Mazání běží jednou denně; viz
+[Plánované úlohy](operations.md#planovane-ulohy).
+
+## Chunking Configuration
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `chunk_duration_minutes` | 10 | Dlouhé nahrávky se pro lokální přepis dělí na části této délky. Kratší části potřebují méně paměti GPU. |
+| `chunk_overlap_seconds` | 5 | Překryv sousedních částí, aby se slova na hranici neuřízla. |
+| `note_retention_hours` | 24 | Jak dlouho se uchovává dočasná poznámka nahraná přes API pro zařízení (`/api/device/notes`), než se odstraní. Kontrola běží každou hodinu. |
+
+## AI Summarization (Ollama)
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `ollama_base_url` | `http://localhost:11434` | Adresa serveru Ollama. |
+| `ollama_model` | `qwen3-8b-120k` | Model používaný pro shrnutí. |
+| `ollama_model_large` | prázdné | Model s větším kontextovým oknem, který se použije automaticky pro dlouhé přepisy. Prázdné znamená vždy použít `ollama_model`. |
+| `enabled_summary_providers` | prázdné | Současná verze toto pole nečte. Cloudová shrnutí řídí přepínač **Cloud Summarization Enabled** níže. |
+
+!!! note "`.env` tyto hodnoty jen předvyplní"
+    Hodnoty `OLLAMA_BASE_URL`, `OLLAMA_MODEL` a `OLLAMA_MODEL_LARGE` z `.env`
+    se sem zkopírují jednou, při prvním vytvoření záznamu Site Settings. Potom
+    aplikace čte hodnoty z této stránky. Když později přesunete Ollamu na jinou
+    adresu, změňte ji zde.
+
+Velký model se zvolí, když je přepis delší než zhruba 45 000 odhadovaných
+tokenů (délka textu dělená 2,5). Viz
+[Shrnutí přes Ollamu](configuration.md#shrnuti-pres-ollamu).
+
+## Cloud Summarization (Anthropic)
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| Cloud Summarization Enabled | vypnuto | Umožní uživatelům zvolit pro shrnutí Claude. Potřebuje také `ANTHROPIC_API_KEY` v `.env`. |
+| Anthropic Model | `claude-haiku-4-5-20251001` | Název modelu posílaný do API Anthropic. |
+
+Samotný API klíč se zde neukládá; čte se jen z `.env`. Uživatelé v secure mode
+pro sumarizaci cloudovou volbu nikdy neuvidí.
+
+## Security
+
+Secure mode vypíná cloudové zpracování. Má dva nezávislé přepínače:
+
+| Pole | Účinek po zapnutí |
+|---|---|
+| `secure_mode_transcription` | Cloudové modely pro přepis jsou skryté a odmítnuté pro všechny. |
+| `secure_mode_summarization` | Cloudová shrnutí jsou skrytá a odmítnutá pro všechny. |
+| Secure Mode (přepis + sumarizace) | Zkratka, která nastaví oba přepínače výše najednou. Ukládají se jen ty dva přepínače. |
+
+- **Na superuživatele se secure mode nevztahuje**, ani celoplošný, ani
+  nastavený pro účet. Pokud na secure mode spoléháte, nepoužívejte
+  superuživatelský účet pro běžnou práci.
+- Secure mode pro jeden účet se nastavuje na stránce uživatele; viz
+  [Uživatelé](users.md#admin-controls). Uživatel si ho může zapnout i sám
+  a nikdy nemůže vypnout to, co vynutil administrátor.
+
+## Live Transcription
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `live_streaming_enabled` | zapnuto | Zapíná nebo vypíná živý přepis pro všechny. |
+| `max_concurrent_live_sessions` | 3 | Nejvyšší počet živých relací, které mohou běžet současně napříč všemi uživateli. Další relace je odmítnuta. |
+| `enabled_live_local_models` | prázdné | Lokální modely nabízené pro živý přepis. Streamovat umí jen `large-v3`, `turbo` a `whisperx-large-v3`. Prázdné znamená všechny povolené lokální modely, které to umí. |
+| `enabled_live_cloud_models` | prázdné | Cloudové modely nabízené pro živý přepis. Streamovat umí jen `deepgram-nova3`. |
+
+Každý uživatel může mít v jednu chvíli jednu živou relaci, nezávisle na limitu
+organizace. Lokální živý přepis běží v kontejneru `web`, proto GPU potřebuje
+i tento kontejner.
+
+## Email Notifications
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `email_notifications_enabled` | vypnuto | Globální vypínač veškeré pošty: uvítací zprávy, odkazy na nastavení hesla i zprávy o dokončeném přepisu. Vypnuto znamená, že se neposílá nic. |
+| `sso_admin_notification_enabled` | zapnuto | Pošle všem superuživatelům e-mail, když přes SSO vznikne nový účet. |
+
+Pošta potřebuje také `EMAIL_HOST` a další hodnoty SMTP v `.env`; viz
+[E-mail](configuration.md#e-mail). Doručování vyzkoušejte testem **SMTP Email**
+v panelu [System Diagnostics](#system-diagnostics).
+
+## SSO / Azure AD
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `sso_enabled` | vypnuto | Zobrazí na přihlašovací stránce tlačítko SSO a povolí serveru přihlášení přes SSO přijímat. |
+| `sso_provider_name` | Microsoft | Text na tlačítku: „Sign in with …“. |
+| `sso_auto_create_users` | zapnuto | Při prvním přihlášení přes SSO vytvoří účet. Je-li vypnuto, přes SSO se přihlásí jen ti, kdo už mají účet se stejnou e-mailovou adresou. |
+| `sso_allowed_group_ids` | prázdné | Object ID skupin z adresáře, které se smějí přihlásit, jako seznam JSON. **Prázdný seznam povoluje každý účet v tenantu.** |
+
+Kontrola skupin probíhá při každém přihlášení přes SSO, nejen při vytvoření
+účtu. Pokud zapnete `sso_enabled` a proměnné `AZURE_SSO_*` chybějí, stránka po
+uložení zobrazí varování a tlačítko se neobjeví. Postup nastavení je v oddíle
+[Jednotné přihlášení](configuration.md#jednotne-prihlaseni-microsoft-entra-id).
+
+## Demo Access
+
+Demo odkaz přihlásí návštěvníka na omezenou dobu jako jeden zvolený účet, bez
+hesla. Hodí se, když chcete aplikaci někomu ukázat a nezakládat mu účet.
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `demo_user` | prázdné | Účet, pod kterým se návštěvníci přihlašují. Prázdné demo odkazy vypíná. |
+| `demo_link_default_days` | 7 | Platnost nabízená při generování odkazu. |
+
+Vytvoření odkazu:
+
+1. Založte pro demo běžný účet (bez oprávnění staff) a na jeho stránce zapněte
+   oba **vynucené** přepínače secure mode, aby návštěvníci nemohli posílat data
+   cloudovým poskytovatelům. Viz [Uživatelé](users.md#admin-controls).
+2. Zvolte ho jako `demo_user` a uložte.
+3. V panelu **Demo Link Generator** nahoře na stránce nastavte **Expiration
+   (days)** (1 až 365) a klikněte na **Generate New Link**. Odkaz si
+   zkopírujte; má tvar `https://<vase-domena>/demo/<token>/`.
+
+Co je dobré vědět:
+
+- **V jednu chvíli platí jen jeden odkaz.** Vygenerováním nového odkazu
+  přestane platit předchozí. Tlačítko **Revoke** zneplatní aktuální odkaz, aniž
+  by vznikl nový.
+- Všichni, kdo odkaz mají, pracují ve stejném účtu a vidí stejné soubory
+  a přepisy. Nedávejte tam skutečná data.
+- Odkaz přestane fungovat, když vyprší, když je odvolán, když se `demo_user`
+  změní nebo deaktivuje a když se změní `SECRET_KEY`.
+- Otevírání demo odkazů je omezeno na 5 pokusů za minutu z jedné IP adresy.
+  Úspěšné i neúspěšné pokusy se zapisují do auditu jako `Demo Login`
+  a `Demo Login Failed`.
+
+## Panely na stránce
+
+Vedle formuláře jsou na stránce Site Settings tři nástroje. Jsou dostupné
+superuživatelům.
+
+### Celery Workers & Queues
+
+Živý pohled na zpracování na pozadí, obnovuje se každých 10 sekund:
+
+- **Workers**: které workery jsou připojené.
+- **Queues**: kolik úloh čeká v jednotlivých frontách.
+- **Active Transcriptions**: úlohy, které právě běží.
+
+Když tu některý worker chybí, úlohy pro jeho frontu zůstávají čekat. Viz
+[Služby a fronty](operations.md#sluzby-a-fronty).
+
+### System Diagnostics
+
+Každý test ověří jednu závislost a výsledek vypíše na stránce. Všechny kromě
+testu pošty se spustí automaticky při otevření stránky.
+
+| Test | Co ověřuje |
+|---|---|
+| SMTP Email | Pošle zkušební zprávu na adresu vašeho vlastního účtu. Spouští se ručně. |
+| Ollama (AI Summarization) | Server Ollama odpovídá a nastavený model existuje. |
+| OpenAI API, Anthropic Claude, Google Cloud STT, ElevenLabs STT, Deepgram STT | Klíč nebo přístupové údaje poskytovatele jsou nastavené; některé testy se navíc k poskytovateli připojí. Poskytovatel, kterého nepoužíváte, ohlásí, že není nastavený. |
+| Redis / Celery | Broker je dostupný a workery odpovídají. |
+| Whisper Models | Které soubory lokálních modelů jsou přítomné. |
+| SSO / Azure AD | Proměnné `AZURE_SSO_*` jsou nastavené, zda je SSO zde zapnuté a zda server dosáhne na podpisové klíče Microsoftu. |
+
+### Usage Report
+
+![Usage Report](../assets/screenshots/admin-usage-report.png)
+
+**Usage Report** (tlačítko na stránce, také v postranním menu administrace;
+adresa `/admin/core/sitesettings/usage-report/`) shrnuje přepisy a shrnutí za
+období **All Time**, **This Year**, **This Quarter** nebo **This Month**:
+
+- součty: počet přepisů, dokončené a neúspěšné, délka zvuku a doba zpracování;
+- totéž rozdělené **By Strategy**, **By Model** a **By User**, u každého
+  uživatele s počtem lokálních a cloudových přepisů;
+- shrnutí **By Provider** (počet, tokeny, doba generování) a podle uživatelů.
+
+Přehled počítá délku zvuku a tokeny, ne peníze. Započítává i nahrávky, které
+byly mezitím smazány, protože čte samostatný záznam o využití. Názvy souborů
+se v něm po uplynutí `audit_retention_days` vymažou.

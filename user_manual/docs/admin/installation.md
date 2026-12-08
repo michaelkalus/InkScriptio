@@ -74,12 +74,17 @@ Otevřete `http://<host>:8000` (port lze změnit proměnnou `WEB_PORT`).
 3. Zkontrolujte:
    - **Default model** a **default strategy** (výchozí model a strategie)
    - **Enabled models** (které lokální a cloudové modely si uživatelé mohou vybrat)
-   - **Secure mode** (vypne cloudové zpracování pro všechny kromě superuživatelů)
+   - **Secure mode**: dva přepínače, jeden pro přepis a jeden pro shrnutí
+     (každý vypne daný druh cloudového zpracování pro všechny kromě
+     superuživatelů)
    - **Retention** (jak dlouho se uchovávají soubory, přepisy a shrnutí)
 4. Panelem **System Diagnostics** na téže stránce otestujte soubory modelů,
    Redis/Celery, Ollamu a e-mail.
-5. Vytvořte uživatelům účty v sekci **Users**, nebo nastavte
+5. Vytvořte uživatelům účty v sekci **Users** (viz [Uživatelé](users.md)),
+   nebo nastavte
    [jednotné přihlášení](configuration.md#jednotne-prihlaseni-microsoft-entra-id).
+
+Každé pole na stránce popisuje [Site Settings](site-settings.md).
 
 ## 6. Doporučené další kroky
 

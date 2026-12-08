@@ -106,7 +106,26 @@ OLLAMA_MODEL_LARGE=qwen3-8b-120k   # volitelne, pouzije se automaticky pro dlouh
 Použít lze jakýkoli model Ollamy. Když necháte `OLLAMA_MODEL_LARGE` prázdné,
 použije se vždy výchozí model; velmi dlouhé přepisy pak mohou překročit jeho
 kontextové okno. Na GPU s 12 GB a méně nastavte na serveru Ollama
-`OLLAMA_NUM_PARALLEL=1`, aby se model vešel celý na GPU.
+`OLLAMA_NUM_PARALLEL=1`, aby se model vešel celý na GPU. Ollama si paměť pro
+kontext vyhradí pro každý souběžný požadavek zvlášť, takže vyšší hodnota ji
+násobí a část modelu skončí na CPU. InkScriptio posílá vždy jen jedno shrnutí
+najednou, takže o nic nepřijdete. Je-li Ollama na hostiteli nainstalovaná jako
+služba systemd:
+
+```bash
+sudo systemctl edit ollama
+# pod [Service] pridejte:
+#   Environment="OLLAMA_NUM_PARALLEL=1"
+sudo systemctl daemon-reload && sudo systemctl restart ollama
+```
+
+Velký model se zvolí automaticky, když je přepis delší než přibližně
+45 000 odhadovaných tokenů.
+
+Tři proměnné `OLLAMA_*` pouze předvyplní **Site Settings** při prvním startu
+aplikace. Potom se adresa i názvy modelů čtou ze
+[Site Settings](site-settings.md#ai-summarization-ollama), takže pozdější změny
+patří tam.
 
 `scripts/benchmark_ollama.py` měří počet tokenů za sekundu proti libovolnému
 serveru Ollama a nemá žádné závislosti:
@@ -129,7 +148,9 @@ podporováni nejsou (viz [roadmapa](https://github.com/michaelkalus/InkScriptio/
 2. Přidejte redirect URI `https://<vase-domena>/oidc/callback/` (typ Web).
 3. Vytvořte client secret.
 4. Volitelně, chcete-li omezit přístup podle skupin: **Token configuration →
-   Add groups claim → Security groups**.
+   Add groups claim → Groups assigned to the application** a skupinu aplikaci
+   přiřaďte. Viz [Omezení přístupu podle skupin](#omezeni-pristupu-podle-skupin);
+   nevolte „Security groups“.
 5. Přidejte do `.env` a restartujte:
 
 ```ini
@@ -153,6 +174,47 @@ Na co pamatovat:
 - Uživatelé vytvoření přes SSO nemají lokální heslo.
 - Odebrání uživatele z tenantu nezruší API klíče, které si vytvořil. Při
   odchodu uživatele deaktivujte jeho účet v administračním rozhraní.
+
+### Omezení přístupu podle skupin
+
+Aplikace při každém přihlášení přes SSO porovná claim `groups` v přihlašovacím
+tokenu se seznamem v **Site Settings → `sso_allowed_group_ids`**. Když žádná ze
+skupin uživatele na seznamu není, přihlášení se odmítne. Aby claim v tokenu
+byl, je v Entra ID potřeba nastavit tři věci. Názvy nabídek níže jsou od
+Microsoftu a mohou se změnit.
+
+1. **App registration → Token configuration → Add groups claim** a zvolte
+   **Groups assigned to the application**.
+2. **Enterprise applications → vaše aplikace → Users and groups → Add
+   user/group**, vyberte skupinu a zvolte **Assign**. Bez tohoto přiřazení se
+   claim neposílá, ani když je krok 1 hotový.
+3. **Groups → vaše skupina** a zkopírujte její **Object ID**. Zadejte ho do
+   Site Settings jako seznam JSON, například
+   `["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]`. Více skupin patří do téhož
+   seznamu.
+
+Proč ne „Security groups“: tato volba vkládá do tokenu všechna členství
+uživatele ve skupinách a Entra ID claim úplně vynechá, když je uživatel ve více
+než zhruba 200 skupinách. Aplikace pak nevidí žádné skupiny a uživatele
+odmítne, přestože je ve správné skupině. „Groups assigned to the application“
+posílá jen skupiny přiřazené v kroku 2, bez ohledu na jejich celkový počet.
+
+Nastavení si můžete ověřit v **Manifestu** aplikace:
+`"groupMembershipClaims": "ApplicationGroup"`.
+
+### Řešení potíží s SSO
+
+Odmítnutý uživatel vidí vždy stejnou obecnou hlášku, důvod proto hledejte
+v auditu (**Audit Events**, typ `SSO Login Failed`) a v `inkscriptio.log`.
+
+| Projev | Příčina a řešení |
+|---|---|
+| Microsoft zobrazí `AADSTS50011` nebo nesoulad redirect URI | Redirect URI v App registration musí být přesně `https://<vase-domena>/oidc/callback/`, včetně lomítka na konci |
+| Na přihlašovací stránce chybí tlačítko SSO | Chybí některá proměnná `AZURE_SSO_*`, aplikace nebyla po jejich doplnění restartována, nebo je vypnuté **SSO enabled**. Při uložení Site Settings se zobrazí upozornění na chybějící proměnné |
+| „SSO sign-in failed due to a configuration error“ | Požadavek na Microsoft selhal: chybný nebo prošlý client secret, chybné ID tenantu |
+| Uživatel z povolené skupiny je odmítnut; v logu je `not in allowed groups` | Skupina není aplikaci přiřazená, nebo je claim nastavený jako „Security groups“ a uživatel je v příliš mnoha skupinách. Viz výše |
+| Nový uživatel je odmítnut, přestože skupiny sedí | `sso_auto_create_users` je vypnuté a daná osoba nemá účet s touto e-mailovou adresou |
+| **SSO / Azure AD** v System Diagnostics hlásí nedostupný endpoint JWKS | Server potřebuje odchozí HTTPS na `login.microsoftonline.com` |
 
 ## Reverzní proxy a HTTPS
 
@@ -186,6 +248,71 @@ do 500 MB a počítá s tím, že před ním stojí prvek ukončující TLS. Nah
 média nginx nikdy neservíruje; veškeré přehrávání a stahování jde přes
 aplikaci, která ověřuje, že soubor patří přihlášenému uživateli.
 
+### nginx s vlastním certifikátem
+
+Nemáte-li jiný prvek, který ukončuje TLS, zvládne to přibalený nginx. Vyjděte
+z `docker/nginx.conf` a jeho blok `server` nahraďte dvěma bloky níže; potom
+v override souboru Compose zveřejněte port 443 a do služby `nginx` připojte
+adresář s certifikátem.
+
+```nginx
+# HTTP -> HTTPS
+server {
+    listen 80;
+    server_name transcribe.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name transcribe.example.com;
+    client_max_body_size 500M;
+
+    ssl_certificate     /etc/letsencrypt/live/transcribe.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/transcribe.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location /static/ {
+        alias /app/staticfiles/;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Zivy prepis: WebSocket, dlouhy timeout
+    location /ws/ {
+        proxy_pass http://django;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 7200s;
+    }
+
+    location / {
+        proxy_pass http://django;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 300s;
+        proxy_connect_timeout 300s;
+    }
+}
+```
+
+- Blok `upstream django` z původního souboru ponechte.
+- Hlavička `X-Forwarded-For` se adresou klienta **přepisuje**, nepřipojuje se
+  k ní, takže klient nemůže svou adresu podvrhnout pro omezení počtu požadavků
+  a pro audit.
+- Nepřidávejte `location /media/`. Nahrávky se nikdy nesmějí servírovat přímo
+  z disku.
+- `client_max_body_size` je limit velikosti nahrávaného souboru; zvyšujte ho
+  spolu s limitem na případné proxy před ním.
+
 ## Cloudoví poskytovatelé (volitelné)
 
 Cloudoví poskytovatelé se nepoužijí nikdy, dokud administrátor nenastaví API
@@ -209,6 +336,16 @@ Pro Google Cloud STT vytvořte bucket s pravidlem životního cyklu na jeden den
 přidělte na něm servisnímu účtu roli `roles/storage.objectAdmin` a použijte
 konkrétní region (`eu`, `us`, …), protože Chirp 3 není v regionu `global`
 dostupný. Příkazy najdete v `.env.example`.
+
+**Náklady.** Cloudoví poskytovatelé účtují to, co jim pošlete, a InkScriptio
+útratu nesleduje ani se nezastaví na rozpočtu.
+[Usage Report](site-settings.md#usage-report) ukazuje délku zvuku a tokeny podle
+uživatelů a modelů, ne peníze. Než poskytovatele zapnete:
+
+- nastavte v konzoli poskytovatele rozpočet nebo limit využití a upozornění;
+- v **Enabled Models** nabídněte jen modely, za které chcete platit;
+- účtům, které mají zůstat lokální, vynuťte secure mode (viz
+  [Uživatelé](users.md#admin-controls)).
 
 ## Nahrávání z URL a SharePoint
 

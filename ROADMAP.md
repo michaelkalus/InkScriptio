@@ -38,8 +38,6 @@ Often-requested features that exist today:
 - No GPU acceleration on macOS; CPU-only operation is experimental.
 - No published accuracy (WER) or load benchmarks.
 - Data is not encrypted at rest by the application.
-- Screenshots in the user manual show the Czech interface, also in the
-  English version.
 
 ## Planned
 

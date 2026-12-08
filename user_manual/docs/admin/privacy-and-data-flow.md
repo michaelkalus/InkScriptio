@@ -74,7 +74,10 @@ nahrávek si je ověřte.
 ## Retence a mazání
 
 - Administrátoři nastavují výchozí a maximální dobu uchování souborů a přepisů
-  a dobu uchování shrnutí. Uživatelé si vlastní retenci mohou zkrátit.
+  a dobu uchování shrnutí. Výchozí hodnota není strop: uživatel si může
+  nastavit delší dobu, než je výchozí, pokud není nastaveno maximum pro celý
+  web nebo pro daného uživatele. Viz
+  [Jak se retence určuje](site-settings.md#jak-se-retence-urcuje).
 - Denní úloha maže soubory, přepisy a shrnutí, kterým doba uchování vypršela,
   a do auditního logu zapisuje, co smazala.
 - Uživatel může smazat nahrávku a ponechat přepis, nechat zvuk smazat

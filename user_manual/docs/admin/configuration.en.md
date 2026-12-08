@@ -105,7 +105,26 @@ OLLAMA_MODEL_LARGE=qwen3-8b-120k   # optional, used automatically for long trans
 Any Ollama model can be used. Leave `OLLAMA_MODEL_LARGE` empty to always use
 the default model; very long transcripts may then exceed its context window.
 On GPUs with 12 GB or less set `OLLAMA_NUM_PARALLEL=1` on the Ollama server so
-the model fits entirely on the GPU.
+the model fits entirely on the GPU. Ollama reserves the context memory once per
+parallel request, so a higher value multiplies it and part of the model ends up
+on the CPU. InkScriptio sends one summary at a time, so nothing is lost. With
+Ollama installed as a systemd service on the host:
+
+```bash
+sudo systemctl edit ollama
+# add under [Service]:
+#   Environment="OLLAMA_NUM_PARALLEL=1"
+sudo systemctl daemon-reload && sudo systemctl restart ollama
+```
+
+The large model is picked automatically when a transcript is longer than about
+45,000 estimated tokens.
+
+The three `OLLAMA_*` variables only pre-fill **Site Settings** when the
+application starts for the first time. After that the address and the model
+names are read from
+[Site Settings](site-settings.md#ai-summarization-ollama), so later changes
+belong there.
 
 `scripts/benchmark_ollama.py` measures tokens per second against any Ollama
 server and has no dependencies:
@@ -128,7 +147,9 @@ yet (see the [roadmap](https://github.com/michaelkalus/InkScriptio/blob/main/ROA
 2. Add the redirect URI `https://<your-domain>/oidc/callback/` (type Web).
 3. Create a client secret.
 4. Optional, to restrict access by group: **Token configuration → Add groups
-   claim → Security groups**.
+   claim → Groups assigned to the application**, and assign the group to the
+   application. See [Restricting access by group](#restricting-access-by-group);
+   do not choose "Security groups".
 5. Add to `.env` and restart:
 
 ```ini
@@ -151,6 +172,48 @@ Things to know:
 - Users created through SSO have no local password.
 - Removing a user from the tenant does not revoke API keys they created.
   Deactivate the account in the admin interface as part of offboarding.
+
+### Restricting access by group
+
+The application compares the `groups` claim in the sign-in token with the list
+in **Site Settings → `sso_allowed_group_ids`** on every SSO sign-in. If none of
+the user's groups is on the list, the sign-in is refused. For the claim to be
+there, three things have to be set in Entra ID. The menu names below are
+Microsoft's and may change.
+
+1. **App registration → Token configuration → Add groups claim** and choose
+   **Groups assigned to the application**.
+2. **Enterprise applications → your application → Users and groups → Add
+   user/group**, select the group and **Assign**. Without this assignment the
+   claim is not sent, even if step 1 is done.
+3. **Groups → your group** and copy its **Object ID**. Enter it in Site
+   Settings as a JSON list, for example
+   `["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]`. Several groups go in the same
+   list.
+
+Why not "Security groups": that option puts all of a user's group memberships
+in the token, and Entra ID leaves the claim out altogether when a user is in
+more than about 200 groups. The application then sees no groups and refuses
+the user, even though they are in the right one. "Groups assigned to the
+application" sends only the groups assigned in step 2, whatever the total.
+
+You can check the setting in the application's **Manifest**:
+`"groupMembershipClaims": "ApplicationGroup"`.
+
+### SSO troubleshooting
+
+A refused user always sees the same general message, so look for the reason in
+the audit log (**Audit Events**, type `SSO Login Failed`) and in
+`inkscriptio.log`.
+
+| Symptom | Cause and fix |
+|---|---|
+| Microsoft shows `AADSTS50011` or a redirect URI mismatch | The redirect URI in the App registration must be exactly `https://<your-domain>/oidc/callback/`, with the trailing slash |
+| The SSO button is not on the sign-in page | An `AZURE_SSO_*` variable is missing, the application was not restarted after adding them, or **SSO enabled** is off. Saving Site Settings warns about missing variables |
+| "SSO sign-in failed due to a configuration error" | The request to Microsoft failed: wrong or expired client secret, wrong tenant ID |
+| A user in an allowed group is refused; the log says `not in allowed groups` | The group is not assigned to the application, or the claim is configured as "Security groups" and the user is in too many groups. See above |
+| A new user is refused although the groups are right | `sso_auto_create_users` is off and the person has no account with that email address |
+| **SSO / Azure AD** in System Diagnostics reports the JWKS endpoint as unreachable | The server needs outbound HTTPS to `login.microsoftonline.com` |
 
 ## Reverse proxy and HTTPS
 
@@ -183,6 +246,70 @@ port 80 without TLS. It is pre-configured for static files, WebSockets and
 never served by nginx; all playback and downloads go through the application,
 which checks that the file belongs to the signed-in user.
 
+### nginx with its own certificate
+
+If you have no other TLS terminator, the bundled nginx can do it. Start from
+`docker/nginx.conf` and replace its `server` block with the two below; then
+publish port 443 and mount the certificate directory into the `nginx` service
+in a Compose override file.
+
+```nginx
+# HTTP -> HTTPS
+server {
+    listen 80;
+    server_name transcribe.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name transcribe.example.com;
+    client_max_body_size 500M;
+
+    ssl_certificate     /etc/letsencrypt/live/transcribe.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/transcribe.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    location /static/ {
+        alias /app/staticfiles/;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Live transcription: WebSocket, long timeout
+    location /ws/ {
+        proxy_pass http://django;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 7200s;
+    }
+
+    location / {
+        proxy_pass http://django;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 300s;
+        proxy_connect_timeout 300s;
+    }
+}
+```
+
+- Keep the `upstream django` block from the original file.
+- `X-Forwarded-For` is **overwritten** with the client address, not appended
+  to, so a client cannot forge its address for rate limiting and the audit log.
+- Do not add a `location /media/`. Recordings must never be served straight
+  from disk.
+- `client_max_body_size` is the upload limit; raise it together with any
+  limit on a proxy in front.
+
 ## Cloud providers (optional)
 
 Cloud providers are never used unless an administrator configures an API key.
@@ -205,6 +332,16 @@ For Google Cloud STT, create a bucket with a one-day lifecycle rule, grant the
 service account `roles/storage.objectAdmin` on it, and use a specific region
 (`eu`, `us`, …) because Chirp 3 is not available in `global`. `.env.example`
 contains the commands.
+
+**Costs.** Cloud providers charge for what is sent to them, and InkScriptio
+does not track spending or stop at a budget. The
+[Usage Report](site-settings.md#usage-report) shows audio time and tokens per
+user and per model, not money. Before you turn a provider on:
+
+- set a budget or usage limit and an alert in the provider's own console;
+- offer only the models you intend to pay for in **Enabled Models**;
+- enforce secure mode for accounts that should stay local (see
+  [Users](users.md#admin-controls)).
 
 ## Upload by URL and SharePoint
 

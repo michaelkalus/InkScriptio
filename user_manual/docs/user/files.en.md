@@ -6,7 +6,7 @@ The **Files** section is the central place for all your recordings — whether t
 
 ![Managing files](../assets/screenshots/files.png)
 
-The list shows every file that you uploaded or that the system saved for you (e.g. from a live recording). Each file is shown with its name, type, size, upload date and any transcriptions linked to it.
+The list shows every file that you uploaded or that the system saved for you (e.g. from a live recording). Each file is shown with its name, type, size, upload date and any transcriptions linked to it. The number of transcriptions is shown as a badge next to the file — click it to expand a list of the transcriptions with their status, model, language and creation date.
 
 ### Filtering and searching
 

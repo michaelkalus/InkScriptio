@@ -35,6 +35,14 @@ Model NeMo od NVIDIA, provozovaný lokálně.
 - Trénování na datech: ne
 - Přenos dat třetím stranám: žádný
 
+### NVIDIA Canary 1B v2
+
+Větší model NeMo od NVIDIA, provozovaný lokálně.
+
+- Kde se zpracovává: váš server
+- Trénování na datech: ne
+- Přenos dat třetím stranám: žádný
+
 ---
 
 ## Cloudové modely pro přepis

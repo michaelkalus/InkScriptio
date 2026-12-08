@@ -35,6 +35,14 @@ A NeMo model from NVIDIA, run locally.
 - Training on your data: no
 - Data transfer to third parties: none
 
+### NVIDIA Canary 1B v2
+
+A larger NeMo model from NVIDIA, run locally.
+
+- Where it is processed: your server
+- Training on your data: no
+- Data transfer to third parties: none
+
 ---
 
 ## Cloud models for transcription

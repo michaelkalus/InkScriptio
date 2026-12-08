@@ -9,6 +9,8 @@ Completed transcripts and summaries can be exported to several formats for archi
 3. Choose a format.
 4. The file is downloaded to your computer straight away.
 
+If the transcript has flagged segments, the export menu contains a **Highlight flagged** checkbox (ticked by default). The flagged segments are then highlighted in the **PDF** and **DOCX** export; the option has no effect on the TXT export.
+
 ## Available formats
 
 ### TXT — plain text

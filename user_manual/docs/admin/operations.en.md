@@ -50,10 +50,14 @@ taken before the upgrade instead.
 ## Monitoring
 
 - **Site Settings → System Diagnostics** tests SMTP, Ollama, cloud provider
-  keys, Redis and Celery, and the presence of model files.
-- **Site Settings → Celery monitoring** shows workers, queues and running
-  jobs.
-- **Usage report** in the admin interface (superusers) shows usage statistics.
+  keys, Redis and Celery, the presence of model files and SSO. See
+  [System Diagnostics](site-settings.md#system-diagnostics).
+- **Site Settings → Celery Workers & Queues** shows workers, queues and running
+  jobs, refreshed every 10 seconds. See
+  [Celery Workers & Queues](site-settings.md#celery-workers-queues).
+- **Usage Report** in the admin interface (superusers) shows usage statistics
+  by period, strategy, model and user. See
+  [Usage Report](site-settings.md#usage-report).
 - Logs are in `DATA_DIR/logs/`: `inkscriptio.log` (application),
   `security.log` (sign-ins, blocked uploads, rate limits) and `errors.log`.
 - `docker compose ps` shows container state. All services restart
@@ -61,6 +65,31 @@ taken before the upgrade instead.
 
 There is no HTTP health-check endpoint yet. For an external monitor, request
 the sign-in page (`/en/accounts/login/`) and expect HTTP 200.
+
+### SNMP monitoring
+
+`scripts/setup_snmp_monitoring.sh` prepares a Debian or Ubuntu host for an SNMP
+monitoring system such as LibreNMS. Run it on the host, not in a container:
+
+```bash
+sudo bash scripts/setup_snmp_monitoring.sh -c <community> -n 192.168.1.0/24
+```
+
+| Option | Meaning | Default |
+|---|---|---|
+| `-c` | SNMP community string | `public` |
+| `-n` | Network allowed to query, in CIDR notation | `0.0.0.0/0` |
+| `-l` | `sysLocation` | `Server Room` |
+| `-C` | `sysContact` | `admin@example.com` |
+
+The script installs `snmpd` (SNMPv2c), adds the SNMP service account to the
+`docker` group, opens UDP port 161 in `ufw` if it is active, and registers
+extend scripts that report the container list and resource use, the state of
+the InkScriptio containers, and the NVIDIA GPU with its processes. At the end
+it prints the values to enter in LibreNMS and the names of the extend entries.
+
+Always pass `-c` and `-n`. The defaults answer anyone who can reach the port
+with the well-known community string `public`.
 
 ## Job behavior
 
@@ -73,6 +102,73 @@ the sign-in page (`/en/accounts/login/`) and expect HTTP 200.
 - There is no global time limit on a job. A stuck job can be cancelled from
   the interface or by restarting the worker
   (`docker compose restart celery-local`).
+
+## Services and queues
+
+| Container | Role | Queue | GPU |
+|---|---|---|---|
+| `web` | Web application, WebSocket endpoint, local live transcription | | yes |
+| `postgres` | Database | | |
+| `redis` | Message broker and progress data | | |
+| `celery-local` | Local transcription, diarization, audio extraction from video | `local_queue`, one job at a time | yes |
+| `celery-summary` | Summaries | `summary_queue`, one job at a time | |
+| `celery-cloud` | Cloud transcription, email | `celery`, up to four jobs | |
+| `celery-beat` | Starts the scheduled jobs below | | |
+| `ollama`, `nginx` | Optional, started with `--profile ollama` / `--profile nginx` | | `ollama`: yes |
+
+If a worker container is down, jobs for its queue wait until it is back; they
+are not lost. Without `celery-cloud` no email is sent, including welcome
+messages.
+
+## Scheduled jobs
+
+`celery-beat` starts these jobs. If that container is not running, nothing is
+deleted automatically.
+
+| When | Job | What it does |
+|---|---|---|
+| Daily 03:00 | `cleanup_expired_files` | Deletes files, transcripts and summaries past their retention, and live sessions left without a transcript. Writes one `Retention Cleanup` audit event per affected user |
+| Daily 03:30 | `cleanup_audit_logs` | Deletes audit entries older than `audit_retention_days` and blanks file names in usage statistics of the same age |
+| Every hour | `cleanup_expired_notes` | Purges device-API notes older than `note_retention_hours` |
+| Every 10 minutes and on worker start | `cleanup_orphaned_transcriptions` | Marks a transcription as failed when it is "processing" but no worker is working on it. On worker start it also re-queues jobs that were waiting and lost |
+
+Times follow the application's time zone (`TIME_ZONE`).
+
+## Audit logs
+
+Two logs in the admin interface answer "who did what":
+
+- **Audit Events** (`/admin/accounts/auditevent/`): actions of users and of the
+  system, with user, time and IP address. Types include sign-ins and failed
+  sign-ins (password, SSO, demo link, API key), uploads, exports, deletions,
+  summaries, API key creation and revocation, sent email, `Retention Cleanup`
+  and `Audit Log Cleanup`. Entries are read-only; only a superuser can delete
+  them.
+- **Log entries** (`/admin/auditlog/logentry/`): every change to a record,
+  including changes to Site Settings and to user profiles, with the old and
+  new value.
+
+Neither log contains transcript or summary text. Both are trimmed after
+`audit_retention_days` (see
+[Organization-wide Limits](site-settings.md#organization-wide-limits)).
+
+## Management commands
+
+Run them in the `web` container:
+
+```bash
+docker compose exec web python manage.py <command>
+```
+
+| Command | What it does |
+|---|---|
+| `cleanup_expired` | Runs the retention cleanup and the note cleanup immediately instead of waiting for the night. `--dry-run` is accepted but **not implemented**: the command deletes anyway |
+| `reset_test_data --dry-run` | Lists how many files, transcripts, summaries, tags, usage-log and audit entries would be deleted |
+| `reset_test_data --confirm` | Deletes all of the above for **every** user, including the files on disk, after you type `yes`. User accounts, Site Settings and summary templates are kept |
+| `createsuperuser` | Creates another administrator account |
+
+`reset_test_data` is meant for clearing a trial installation before real use.
+It cannot be undone; take a backup first.
 
 ## Troubleshooting
 

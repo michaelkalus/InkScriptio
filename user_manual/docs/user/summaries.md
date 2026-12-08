@@ -12,6 +12,8 @@ InkScriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
 4. Klikněte na **Generovat shrnutí**.
 5. Vyčkejte — zpracování trvá obvykle 20–180 sekund podle délky nahrávky.
 
+**Lokální, nebo cloudové shrnutí.** Pokud administrátor povolil cloudovou sumarizaci, je nad výběrem šablony přepínač **Lokální** / **Cloud**. Lokální shrnutí vytvoří model na vašem serveru (Ollama), cloudové pošle text přepisu poskytovateli (Claude). Pod formulářem je vždy uvedeno, která varianta se použije. Je-li zapnutý secure mode pro sumarizaci nebo cloudová sumarizace povolena není, přepínač se nezobrazí a shrnutí vzniká vždy lokálně.
+
 !!! info "Dostupnost funkce"
     Shrnutí je dostupné pouze pokud administrátor nakonfiguroval AI model. Pokud záložka Shrnutí chybí, obraťte se na správce systému.
 
@@ -42,6 +44,11 @@ Pokud vám předdefinované šablony nevyhovují, vytvořte si vlastní:
 4. Uložte.
 
 Vlastní šablona se zobrazí při každém dalším generování shrnutí.
+
+Na stránce šablon (odkaz **Spravovat šablony** pod formulářem shrnutí) jsou dva seznamy:
+
+- **Moje šablony** — vaše vlastní šablony. Tlačítkem **Upravit** změníte název i instrukci přímo v seznamu, tlačítkem **Smazat** šablonu odstraníte.
+- **Globální šablony** — šablony dostupné všem uživatelům. Upravit ani smazat je nelze; tlačítkem **Duplikovat** si ale vytvoříte vlastní kopii (s příponou *(copy)* v názvu), kterou si pak upravíte podle sebe.
 
 **Tip pro psaní instrukcí:** Strukturujte instrukci do tří částí:
 

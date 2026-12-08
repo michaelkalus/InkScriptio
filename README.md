@@ -30,20 +30,20 @@ speech-recognition models, separates speakers, and can summarize the result with
 a local LLM. One GPU server can serve a whole team, and nobody needs to install
 anything on their computer.
 
-![Transcription detail with waveform player](user_manual/docs/assets/screenshots/transcription-detail.png)
+![Transcription detail with waveform player](user_manual/docs/assets/screenshots/transcription-detail.en.png)
 
 <details>
 <summary>More screenshots</summary>
 
 | Dashboard | Upload |
 |---|---|
-| ![Dashboard](user_manual/docs/assets/screenshots/dashboard.png) | ![Upload](user_manual/docs/assets/screenshots/upload.png) |
+| ![Dashboard](user_manual/docs/assets/screenshots/dashboard.en.png) | ![Upload](user_manual/docs/assets/screenshots/upload.en.png) |
 
 | Transcript with speakers | AI summary |
 |---|---|
-| ![Segments](user_manual/docs/assets/screenshots/transcription-segments.png) | ![Summary](user_manual/docs/assets/screenshots/transcription-summary.png) |
+| ![Segments](user_manual/docs/assets/screenshots/transcription-segments.en.png) | ![Summary](user_manual/docs/assets/screenshots/transcription-summary.en.png) |
 
-Screenshots show the Czech interface with synthetic test data. An English
+Screenshots show the English interface with a synthetic test recording; a Czech
 interface is included.
 
 </details>

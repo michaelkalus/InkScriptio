@@ -58,6 +58,8 @@ The **Summary** tab shows the current state of the summarisation queue — how m
 
 ![Summarisation queue status in the transcription detail](../assets/screenshots/summary-queue-banner.png)
 
+*This one screenshot shows the Czech interface.*
+
 ---
 
 ## Frequently asked questions about queues

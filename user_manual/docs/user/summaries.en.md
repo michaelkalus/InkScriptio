@@ -12,6 +12,8 @@ InkScriptio can automatically generate a structured summary from a completed tra
 4. Click **Generate**.
 5. Wait — processing usually takes 20–180 seconds depending on the length of the recording.
 
+**Local or cloud summary.** If the administrator has enabled cloud summarisation, a **Local** / **Cloud** switch appears above the template selection. A local summary is produced by a model on your server (Ollama); a cloud summary sends the transcript text to the provider (Claude). The line below the form always says which one will be used. If secure mode for summarisation is on, or cloud summarisation is not enabled, the switch is not shown and summaries are always generated locally.
+
 !!! info "Availability"
     Summaries are available only if the administrator has configured an AI model. If the Summary tab is missing, contact your system administrator.
 
@@ -42,6 +44,11 @@ If the predefined templates do not suit you, create your own:
 4. Save.
 
 The custom template is offered every time you generate a summary from then on.
+
+The templates page (the **Manage templates** link below the summary form) has two lists:
+
+- **My Templates** — your own templates. **Edit** changes the name and the instructions right in the list, **Delete** removes the template.
+- **Global Templates** — templates available to all users. They cannot be edited or deleted, but **Duplicate** creates your own copy (with *(copy)* added to the name) that you can then adapt.
 
 **Tip for writing instructions:** Structure the instructions in three parts:
 

@@ -25,6 +25,10 @@ Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis
 
 ![Formulář — záložka Stáhnout z URL](../assets/screenshots/upload-url-tab.png)
 
+Stahovaný soubor může mít nejvýše **500 MB**; větší soubor aplikace odmítne.
+
+**Odkazy sdílené jen v organizaci.** Pokud odkaz ze SharePointu nebo OneDrivu není nastaven jako „Kdokoli s odkazem", aplikace zobrazí upozornění **Vyžadováno ověření SharePoint**. Má-li administrátor nastavené propojení s Microsoftem, je v upozornění tlačítko **Přihlásit se přes Microsoft** — po přihlášení se u pole pro URL zobrazí **Připojeno k Microsoftu** (s odkazem **odpojit**) a soubor lze stáhnout pod vaším účtem. Pokud propojení nastavené není, stáhněte soubor ručně a nahrajte ho ze svého počítače.
+
 **Jazyk** — vyberte jazyk nahrávky (např. Čeština, Angličtina). Správná volba zlepšuje přesnost přepisu.
 
 **Strategie zpracování**:
