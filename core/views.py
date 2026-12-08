@@ -869,8 +869,9 @@ def transcription_cancel(request, pk):
     return redirect('core:transcription_detail', pk=pk)
 
 
+@login_required
 def about(request):
-    """Deployed version and project links. Public: the footer links here from the login page."""
+    """Deployed version and project links, for signed-in users only."""
     return render(request, 'core/about.html')
 
 

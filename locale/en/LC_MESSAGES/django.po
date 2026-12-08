@@ -3218,9 +3218,6 @@ msgstr ""
 msgid "License"
 msgstr ""
 
-msgid "Go to login"
-msgstr ""
-
 #, python-format
 msgid "%(n)s change after release %(tag)s"
 msgid_plural "%(n)s changes after release %(tag)s"

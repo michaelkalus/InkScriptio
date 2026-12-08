@@ -3284,9 +3284,6 @@ msgstr "Nahlásit problém"
 msgid "License"
 msgstr "Licence"
 
-msgid "Go to login"
-msgstr "Přejít na přihlášení"
-
 #, python-format
 msgid "%(n)s change after release %(tag)s"
 msgid_plural "%(n)s changes after release %(tag)s"

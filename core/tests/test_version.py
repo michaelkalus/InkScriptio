@@ -157,26 +157,37 @@ class PagesTest(TestCase):
         self.addCleanup(patcher.stop)
         self.user = User.objects.create_user('ver', 'ver@example.com', 'pw')
 
-    def test_footer_on_login_page_links_to_about(self):
-        response = self.client.get(reverse('accounts:login'))
-        self.assertContains(response, 'InkScriptio v0.6.0+3')
-        self.assertContains(response, reverse('core:about'))
-        self.assertNotContains(response, 'abc1234')
-
-    def test_about_is_public_but_hides_the_commit(self):
-        response = self.client.get(reverse('core:about'))
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'v0.6.0+3')
-        self.assertNotContains(response, 'abc1234')
-
-    def test_about_for_a_signed_in_user_shows_the_full_version(self):
+    def login(self):
         self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+
+    def test_login_page_shows_no_version(self):
+        response = self.client.get(reverse('accounts:login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'v0.6.0')
+        self.assertNotContains(response, 'abc1234')
+        self.assertNotContains(response, reverse('core:about'))
+
+    def test_about_requires_login(self):
+        response = self.client.get(reverse('core:about'))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse('accounts:login'), response['Location'])
+
+    def test_footer_for_a_signed_in_user_links_to_about(self):
+        self.login()
+        response = self.client.get(reverse('core:about'))
+        self.assertContains(response, 'InkScriptio v0.6.0+3')
+        self.assertContains(response, 'href="%s"' % reverse('core:about'))
+
+    def test_about_shows_the_full_version(self):
+        self.login()
         response = self.client.get(reverse('core:about'))
         self.assertContains(response, 'v0.6.0-3-gabc1234')
         self.assertContains(response, 'abc1234')
+        self.assertContains(response, 'data-version-state="ahead"')
 
     def test_about_says_when_the_release_itself_is_deployed(self):
         import datetime
+        self.login()
         released = dict(FAKE, full='v0.6.0', ahead=0, commit='', label='v0.6.0',
                         is_release=True, release_date=datetime.date(2026, 12, 8))
         with mock.patch('core.context_processors.get_version', return_value=released):

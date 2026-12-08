@@ -78,14 +78,5 @@
                class="block px-5 py-3 text-ink-700 hover:bg-stone-50">{% trans "License" %}</a>
         </li>
     </ul>
-
-    {% if not user.is_authenticated %}
-    <p class="mt-6 text-center">
-        <a href="{% url 'accounts:login' %}"
-           class="inline-flex items-center rounded-md bg-ink-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            {% trans "Go to login" %}
-        </a>
-    </p>
-    {% endif %}
 </div>
 {% endblock %}

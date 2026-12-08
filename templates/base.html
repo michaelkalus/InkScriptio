@@ -341,7 +341,7 @@
             </div>
         </main>
 
-        {% if app_meta %}
+        {% if app_meta.version %}
         <footer class="pb-8 text-center text-xs text-stone-500">
             <a href="{% url 'core:about' %}" class="hover:text-ink-700 hover:underline"
                title="{% trans "Deployed version" %}">InkScriptio {{ app_meta.version }}</a>

@@ -43,7 +43,8 @@ docker compose logs -f web
 ```
 
 `APP_VERSION` zaznamená, která verze byla sestavena. Aplikace ji ukazuje
-v patičce stránek a na stránce **O aplikaci** (`/about/`) spolu s tím, jak se
+přihlášeným uživatelům (na přihlašovací stránce nikdy) v patičce stránek a na
+stránce **O aplikaci** (`/about/`) spolu s tím, jak se
 má k vydané verzi: buď „Vydaná verze v0.6.0", nebo vývojové sestavení s počtem
 změn po tomto vydání. Image neobsahuje historii gitu, takže bez `APP_VERSION`
 zná aplikace jen poslední vydání uvedené v `CHANGELOG.md` a u novějšího kódu

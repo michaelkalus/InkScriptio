@@ -13,19 +13,20 @@ PROJECT_LINKS = {
 def app_meta(request):
     """Deployed version and project links for the footer and the About page.
 
-    Everyone sees the short label (the footer is on the login page too); the
-    raw version string and the commit are for signed-in users only.
+    Signed-in users only: an anonymous visitor (login page, error pages) gets
+    no version at all, so the installation cannot be fingerprinted from outside.
     """
-    info = get_version()
     user = getattr(request, 'user', None)
-    authed = bool(user is not None and user.is_authenticated)
+    if user is None or not user.is_authenticated:
+        return {'app_meta': {'version': '', 'links': PROJECT_LINKS}}
+    info = get_version()
     return {'app_meta': {
         'version': info['label'],
         'tag': info['tag'],
         'ahead': info['ahead'],
         'is_release': info['is_release'],
         'release_date': info['release_date'],
-        'version_full': info['full'] if authed else '',
-        'commit': info['commit'] if authed else '',
+        'version_full': info['full'],
+        'commit': info['commit'],
         'links': PROJECT_LINKS,
     }}

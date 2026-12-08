@@ -42,8 +42,9 @@ APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
 
-`APP_VERSION` records which version was built. The application shows it in the
-page footer and on the **About** page (`/about/`), together with how it relates
+`APP_VERSION` records which version was built. The application shows it to
+signed-in users (never on the login page) in the page footer and on the
+**About** page (`/about/`), together with how it relates
 to the release: either "Released version v0.6.0" or a development build with
 the number of changes after that release. The image contains no git history,
 so without `APP_VERSION` the application only knows the latest release listed
