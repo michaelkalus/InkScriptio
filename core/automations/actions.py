@@ -196,7 +196,9 @@ class SendEmailAction(Action):
             'run_id': str(run.id),
         }
         try:
-            engine.record_step_data(str(run.id), order, attempt_id=attempt_id)
+            if not engine.record_step_data(str(run.id), order, attempt_id=attempt_id):
+                return StepOutcome('failed', error=_(
+                    'The automation run no longer exists, the email was not sent.'))
             AuditEvent.log(
                 AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
                 details={'phase': 'attempt', **base})
@@ -217,6 +219,8 @@ class SendEmailAction(Action):
                 AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
                 details={'phase': 'outcome', 'attempt_id': attempt_id,
                          'channel': 'email', 'success': success,
+                         'destination': destination,
+                         'ai_tool_result_id': str(result.id),
                          'run_id': str(run.id)})
         except Exception:
             logger.exception('Automation %s: outcome audit failed', run.id)

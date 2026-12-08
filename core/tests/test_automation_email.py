@@ -132,6 +132,41 @@ class SendEmailTest(EmailBase):
         self.assertIn('&lt;script&gt;', html)
         self.assertNotIn('<script>alert(1)</script>', html)
 
+    def test_plain_text_part_is_not_html_escaped(self):
+        self.t.original_filename_snapshot = 'Q&A <draft>.mp3'
+        self.t.save()
+        self.template.name = 'Notes & "tasks"'
+        self.template.save()
+        self.automation.name = 'R&D <flow>'
+        self.automation.save()
+        self.run_step()
+        body = mail.outbox[0].body
+        self.assertNotIn('&amp;', body)
+        self.assertNotIn('&lt;', body)
+        self.assertNotIn('&quot;', body)
+        self.assertIn('Q&A <draft>.mp3', body)
+        self.assertIn('R&D <flow>', body)
+        self.assertIn('Notes & "tasks"', body)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn('Q&amp;A &lt;draft&gt;.mp3', html)
+
+    def test_outcome_event_carries_destination_and_result_id(self):
+        self.run_step()
+        attempt, outcome = self.events('attempt')[0], self.events('outcome')[0]
+        self.assertEqual(outcome.details['destination'], 'mailer@example.com')
+        self.assertEqual(outcome.details['ai_tool_result_id'], str(self.result.id))
+        self.assertEqual(outcome.details['destination'], attempt.details['destination'])
+        self.assertEqual(outcome.details['ai_tool_result_id'],
+                         attempt.details['ai_tool_result_id'])
+
+    def test_run_vanished_before_attempt_is_stored_fails_without_send(self):
+        with patch('core.automations.engine.record_step_data', return_value=False):
+            out = self.run_step()
+        self.assertEqual(out.status, 'failed')
+        self.assertTrue(out.error)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(self.events(), [])
+
     def test_subject_has_no_header_injection(self):
         self.t.original_filename_snapshot = 'a\r\nBcc: evil@example.com.mp3'
         self.t.save()

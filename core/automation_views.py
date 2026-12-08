@@ -108,10 +108,10 @@ def _parse_post(post):
     steps_state = []
     for index in range(Automation.MAX_STEPS):
         action_type = (post.get(f'steps-{index}-action_type') or '').strip()
-        if not action_type:
-            continue  # gaps and removed cards
         template_id = (post.get(f'steps-{index}-summary_template') or '').strip()
         mode = (post.get(f'steps-{index}-mode') or '').strip() or 'auto'
+        if not action_type and not template_id and mode == 'auto':
+            continue  # gaps, removed cards and completely empty cards
         steps_state.append({'action_type': action_type, 'summary_template': template_id,
                             'mode': mode})
         config = {'mode': mode} if action_type == 'create_summary' else {}

@@ -1,4 +1,4 @@
-{% load i18n %}{% trans "Summary ready" %}
+{% load i18n %}{% autoescape off %}{% trans "Summary ready" %}
 =====================
 
 {% blocktrans %}Hello {{ username }},{% endblocktrans %}
@@ -9,10 +9,10 @@
 {% trans "Template:" %} {{ template_name }}
 {% trans "Automation:" %} {{ automation_name }}
 
-{% autoescape off %}{{ summary_text }}{% endautoescape %}
+{{ summary_text }}
 
 {% trans "View transcription:" %} {{ detail_url }}
 
 ---
 {% blocktrans %}You received this email because you have an account on{% endblocktrans %} InkScriptio.
-{% trans "Manage notification settings" %}: {{ settings_url }}
+{% trans "Manage notification settings" %}: {{ settings_url }}{% endautoescape %}

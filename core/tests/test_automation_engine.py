@@ -638,6 +638,16 @@ class RecordStepDataTest(EngineBase):
         self.assertEqual(entry['action_type'], 'stub_done')
 
 
+class RecordStepDataReturnTest(EngineBase):
+    def test_returns_true_when_stored_and_false_for_missing_run(self):
+        import uuid
+        run = self.start(self.make_automation(['done']))
+        self.assertTrue(engine.record_step_data(str(run.id), 1, attempt_id='a'))
+        self.assertFalse(engine.record_step_data(str(uuid.uuid4()), 1, attempt_id='a'))
+        with self.assertRaises(ValueError):
+            engine.record_step_data(str(run.id), 1, status='done')
+
+
 class PurgeTest(EngineBase):
     def test_purge_old_runs(self):
         old = self.start(self.make_automation(['done'], name='old'))

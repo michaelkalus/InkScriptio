@@ -404,13 +404,14 @@ def record_step_data(run_id, order, **data):
     """Merge data into the step result entry for order (created when missing).
 
     The step status is owned by the engine and cannot be set through here.
+    Returns True when the data was stored, False when the run no longer exists.
     """
     if 'status' in data:
         raise ValueError('record_step_data cannot set the step status')
     with transaction.atomic():
         run = _lock(run_id)
         if run is None:
-            return
+            return False
         results = list(run.step_results or [])
         entry = _find_entry(results, order)
         if entry is None:
@@ -419,6 +420,7 @@ def record_step_data(run_id, order, **data):
         entry.update(data)
         run.step_results = results
         run.save(update_fields=['step_results'])
+    return True
 
 
 def reconcile_runs():

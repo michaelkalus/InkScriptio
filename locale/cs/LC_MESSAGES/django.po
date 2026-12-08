@@ -3703,6 +3703,18 @@ msgid "Choose a valid action."
 msgstr "Vyberte platnou akci."
 
 #: core/automations/validation.py
+#, python-format
+msgid ""
+"This chain would be too deep: automations can be chained at most "
+"%(count)d levels."
+msgstr ""
+"Řetěz by byl příliš hluboký: automatizace lze řetězit nejvýše do %(count)d úrovní."
+
+#: core/automations/actions.py
+msgid "The automation run no longer exists, the email was not sent."
+msgstr "Běh automatizace už neexistuje, e-mail nebyl odeslán."
+
+#: core/automations/validation.py
 msgid "Choose a summary template."
 msgstr "Vyberte šablonu souhrnu."
 

@@ -311,6 +311,97 @@ class CreateTest(AutomationViewBase):
         self.assertTrue(other.enabled)
 
 
+class ChainDepthTest(AutomationViewBase):
+    def chain(self, length):
+        nodes = []
+        for i in range(length):
+            kw = {}
+            if nodes:
+                kw = dict(trigger_type=Automation.Trigger.AUTOMATION_COMPLETED,
+                          trigger_automation=nodes[-1])
+            node = self.make(name=f'n{i}', **kw)
+            self.add_summary_step(node)
+            nodes.append(node)
+        return nodes
+
+    def data(self, source, name='new'):
+        return {
+            'name': name, 'trigger_type': 'automation_completed',
+            'trigger_automation_id': str(source.pk), 'tag_mode': 'any',
+            'steps': [{'action_type': 'create_summary',
+                       'summary_template_id': str(self.template.pk), 'config': {}}],
+        }
+
+    def test_depth_three_allowed_four_rejected(self):
+        nodes = self.chain(3)  # depths 0, 1, 2
+        validate_automation(self.user, self.data(nodes[2]))  # new one is depth 3
+        nodes = self.chain(4)  # depths 0..3
+        with self.assertRaises(ValidationError) as ctx:
+            validate_automation(self.user, self.data(nodes[3]))
+        self.assertIn('trigger_automation', ctx.exception.error_dict)
+
+    def test_editing_checks_existing_dependents(self):
+        nodes = self.chain(4)  # n0 <- n1 <- n2 <- n3, depths 0..3
+        other = self.make(name='other-root')
+        self.add_summary_step(other)
+        # Chaining the root n0 behind another root would push n3 to depth 4
+        with self.assertRaises(ValidationError) as ctx:
+            validate_automation(self.user, self.data(other, name='n0'), instance=nodes[0])
+        self.assertIn('trigger_automation', ctx.exception.error_dict)
+
+    def test_editing_chained_automation_within_limit_passes(self):
+        nodes = self.chain(3)
+        other = self.make(name='other-root')
+        self.add_summary_step(other)
+        validate_automation(self.user, self.data(other, name='n0'), instance=nodes[0])
+
+    def test_view_shows_depth_error(self):
+        nodes = self.chain(4)
+        response = self.client.post(self.create_url(), self.post_data(**{
+            'name': 'too deep', 'trigger_type': 'automation_completed',
+            'trigger_automation': str(nodes[3].pk)}))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Automation.objects.filter(name='too deep').exists())
+        self.assertContains(response, 'levels')
+
+
+class EmptyStepCardTest(AutomationViewBase):
+    def test_actionless_card_with_template_reports_error(self):
+        response = self.client.post(self.create_url(), self.post_data(**{
+            'steps-1-action_type': '',
+            'steps-1-summary_template': str(self.template.pk),
+        }))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Automation.objects.filter(name='Meetings').exists())
+        self.assertContains(response, 'Choose a valid action.')
+
+    def test_actionless_card_with_non_default_mode_reports_error(self):
+        response = self.client.post(self.create_url(), self.post_data(**{
+            'steps-1-action_type': '', 'steps-1-mode': 'manual',
+        }))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Automation.objects.filter(name='Meetings').exists())
+
+    def test_completely_empty_card_is_ignored_when_a_real_step_exists(self):
+        response = self.client.post(self.create_url(), self.post_data(**{
+            'steps-1-action_type': '', 'steps-1-summary_template': '',
+            'steps-1-mode': 'auto', 'steps-2-action_type': 'send_email',
+        }))
+        self.assertEqual(response.status_code, 302)
+        steps = list(Automation.objects.get(name='Meetings').steps.values_list(
+            'action_type', flat=True))
+        self.assertEqual(steps, ['create_summary', 'send_email'])
+
+    def test_all_cards_empty_shows_add_action_error(self):
+        response = self.client.post(self.create_url(), {
+            'name': 'Empty', 'trigger_type': 'transcription_completed', 'tag_mode': 'any',
+            'steps-0-action_type': '', 'steps-0-mode': 'auto',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Add at least one action')
+        self.assertFalse(Automation.objects.filter(name='Empty').exists())
+
+
 class ToggleDeleteTest(AutomationViewBase):
     def test_toggle_refuses_invalid_automation(self):
         a = self.make()  # no steps -> invalid

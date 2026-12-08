@@ -154,3 +154,33 @@ class RecordingTagAutomationTest(TagViewsBase):
             tasks.transcribe_audio_logic(task_self, str(t.id))
         self.assertTrue(AutomationRun.objects.filter(
             automation=self.automation, transcription=t).exists())
+
+
+class AttachTagsLimitsTest(TestCase):
+    def setUp(self):
+        from core.utils import attach_tags_from_string
+        self.attach = attach_tags_from_string
+        self.user = User.objects.create_user('lim', 'lim@example.com', 'pw-lim-1')
+        self.t = Transcription.objects.create(
+            owner=self.user, status=Transcription.Status.COMPLETED, text='x')
+
+    def names(self):
+        return sorted(self.t.tags.values_list('name', flat=True))
+
+    def test_normal_input_unchanged(self):
+        self.attach(self.t, self.user, ' Alpha, beta ,,ALPHA')
+        self.assertEqual(self.names(), ['alpha', 'beta'])
+
+    def test_at_most_20_tags(self):
+        self.attach(self.t, self.user, ','.join(f't{i:02d}' for i in range(30)))
+        self.assertEqual(len(self.names()), 20)
+
+    def test_only_first_500_characters_are_read(self):
+        raw = 'a,' * 249 + 'zz,' + 'late'
+        self.attach(self.t, self.user, raw)
+        self.assertNotIn('late', self.names())
+        self.assertIn('a', self.names())
+
+    def test_nul_characters_dropped(self):
+        self.attach(self.t, self.user, 'ab\x00cd, \x00')
+        self.assertEqual(self.names(), ['abcd'])

@@ -36,6 +36,30 @@ def would_create_loop(instance, trigger_automation):
     return any(node.pk == instance.pk for node in _ancestors(trigger_automation))
 
 
+def _chain_depth(trigger_automation):
+    """Depth a new dependent of ``trigger_automation`` would have (root = 0)."""
+    return sum(1 for _node in _ancestors(trigger_automation))
+
+
+def _dependents_height(instance):
+    """Longest chain of automations hanging below ``instance`` (0 = none)."""
+    if instance is None or instance.pk is None:
+        return 0
+    seen = {instance.pk}
+    level = [instance.pk]
+    height = 0
+    while level:
+        children = list(Automation.objects.filter(
+            trigger_type=Automation.Trigger.AUTOMATION_COMPLETED,
+            trigger_automation_id__in=level).exclude(pk__in=seen).values_list('pk', flat=True))
+        if not children:
+            break
+        seen.update(children)
+        level = children
+        height += 1
+    return height
+
+
 def has_reachable_summary(steps, trigger_automation):
     """A create_summary among ``steps`` (the earlier steps) or in the source chain."""
     if any(step.get('action_type') == 'create_summary' for step in steps):
@@ -83,6 +107,12 @@ def validate_automation(owner, data, instance=None):
         elif would_create_loop(instance, trigger_automation):
             errors['trigger_automation'] = _(
                 'This choice would create a loop of automations starting each other.')
+            trigger_automation = None
+        elif (_chain_depth(trigger_automation) + _dependents_height(instance)
+                > Automation.MAX_DEPTH):
+            errors['trigger_automation'] = _(
+                'This chain would be too deep: automations can be chained at most '
+                '%(count)d levels.') % {'count': Automation.MAX_DEPTH}
             trigger_automation = None
     cleaned['trigger_type'] = trigger_type
     cleaned['trigger_automation'] = trigger_automation
