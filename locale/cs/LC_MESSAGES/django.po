@@ -3443,3 +3443,23 @@ msgstr "Spouštěcí automace už neexistuje."
 #: core/models.py
 msgid "A summary step has no template."
 msgstr "Krok sumarizace nemá šablonu."
+
+#: core/automations/actions.py
+msgid "Create summary"
+msgstr "Vytvořit sumarizaci"
+
+#: core/automations/actions.py
+msgid "Invalid summary mode."
+msgstr "Neplatný režim sumarizace."
+
+#: core/automations/actions.py
+msgid "The summary template was deleted."
+msgstr "Šablona sumarizace byla smazána."
+
+#: core/automations/actions.py
+msgid "Hourly limit of automated summaries reached."
+msgstr "Byl dosažen hodinový limit automatických sumarizací."
+
+#: core/models.py
+msgid "The automation has an unknown step type."
+msgstr "Automatizace obsahuje krok neznámého typu."

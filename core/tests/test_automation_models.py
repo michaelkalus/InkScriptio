@@ -88,7 +88,8 @@ class InvalidReasonTest(AutomationBase):
 
     def test_valid(self):
         a = self.make()
-        AutomationStep.objects.create(automation=a, order=0, action_type='noop')
+        AutomationStep.objects.create(
+            automation=a, order=0, action_type='create_summary', summary_template=self.make_template())
         self.assertEqual(a.get_invalid_reason(), '')
 
     def test_template_delete_makes_automation_invalid(self):

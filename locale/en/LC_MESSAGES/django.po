@@ -3315,3 +3315,23 @@ msgstr ""
 #: core/steps.py
 msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr ""
+
+#: core/automations/actions.py
+msgid "Create summary"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Invalid summary mode."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The summary template was deleted."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Hourly limit of automated summaries reached."
+msgstr ""
+
+#: core/models.py
+msgid "The automation has an unknown step type."
+msgstr ""

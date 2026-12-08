@@ -134,6 +134,8 @@ class TaskRecheckTest(SummaryServiceBase):
         self.assertFalse(out['success'])
         result.refresh_from_db()
         self.assertEqual(result.result['status'], 'failed')
+        self.assertEqual(out['error_code'], 'secure_mode')
+        self.assertEqual(result.result['error'], "Cloud providers are disabled in secure mode")
 
     @patch('core.anthropic_utils.generate_summary_with_anthropic')
     @patch.dict('os.environ', {'ANTHROPIC_API_KEY': 'k'})
@@ -148,6 +150,8 @@ class TaskRecheckTest(SummaryServiceBase):
         self.assertFalse(out['success'])
         result.refresh_from_db()
         self.assertEqual(result.result['status'], 'failed')
+        self.assertEqual(out['error_code'], 'no_template_access')
+        self.assertEqual(result.result['error'], "You don't have access to this template")
 
     @patch('core.anthropic_utils.generate_summary_with_anthropic')
     @patch.dict('os.environ', {'ANTHROPIC_API_KEY': 'k'})

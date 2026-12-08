@@ -1449,10 +1449,12 @@ class Automation(models.Model):
         if (self.trigger_type == self.Trigger.AUTOMATION_COMPLETED
                 and self.trigger_automation_id is None):
             return _('The triggering automation no longer exists.')
+        from core.automations.actions import REGISTRY
         for step in steps:
+            if step.action_type not in REGISTRY:
+                return _('The automation has an unknown step type.')
             if step.action_type == 'create_summary' and step.summary_template_id is None:
                 return _('A summary step has no template.')
-            # Task 3 adds the check "action_type not in actions.REGISTRY".
         return ''
 
 
