@@ -184,3 +184,20 @@ def transcription_languages_enabled():
 def transcription_language_default():
     """Language preselected in forms: the interface language when it is offered."""
     return transcription_languages.default_code(preferred=get_language())
+
+
+@register.filter
+def chunk_error_text(value):
+    """Display text for the error of a failed chunk entry.
+
+    Only the fixed, known reason is translated. Anything else (exception text
+    stored by the chunked paths, or a non-string value in old data) is shown
+    as plain text and never passed through gettext.
+    """
+    from core.tasks import NEMO_EMPTY_CHUNK_ERROR
+
+    if value is None:
+        return ''
+    if isinstance(value, str) and value == NEMO_EMPTY_CHUNK_ERROR:
+        return _(value)
+    return str(value)

@@ -379,8 +379,7 @@ function tagInput() {
                         <span class="text-stone-700">
                             {% blocktrans with start=chunk.start|floatformat:0 end=chunk.end|floatformat:0 %}Missing: {{ start }}s - {{ end }}s{% endblocktrans %}
                         </span>
-                        {% trans chunk.error as chunk_error %}
-                        <span class="text-stone-500 text-xs ml-2">({{ chunk_error|truncatechars:50 }})</span>
+                        <span class="text-stone-500 text-xs ml-2">({{ chunk.error|chunk_error_text|truncatechars:50 }})</span>
                     </div>
                     {% if chunk.retryable is False or not transcription.supports_chunk_retry %}
                     <span class="text-stone-500 text-xs">{% trans "Retry not available for this model" %}</span>

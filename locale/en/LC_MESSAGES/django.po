@@ -450,7 +450,7 @@ msgid "Welcome to InkScriptio"
 msgstr ""
 
 #: core/notifications.py:204
-msgid "InkScriptio  Password Reset"
+msgid "InkScriptio — Password Reset"
 msgstr ""
 
 #: core/notifications.py:217 core/notifications.py:232
@@ -743,7 +743,7 @@ msgid "Session not found"
 msgstr ""
 
 #: inkscriptio/settings.py:113
-msgid "etina"
+msgid "Čeština"
 msgstr ""
 
 #: templates/400.html:6
@@ -1293,7 +1293,7 @@ msgid "Download MP3"
 msgstr ""
 
 #: templates/core/partials/extract_audio_modal.html:47
-msgid "Extract and download  file available for 1 hour"
+msgid "Extract and download — file available for 1 hour"
 msgstr ""
 
 #: templates/core/partials/extract_audio_modal.html:61
@@ -1748,7 +1748,7 @@ msgid "Prompt"
 msgstr ""
 
 #: templates/core/template_list.html:47
-msgid "Instructions for the AI  what should the summary contain?"
+msgid "Instructions for the AI — what should the summary contain?"
 msgstr ""
 
 #: templates/core/template_list.html:80
@@ -2091,7 +2091,7 @@ msgid "Delete this summary? This cannot be undone."
 msgstr ""
 
 #: templates/core/transcription_detail.html:799
-msgid "Failed to generate summary. Network error  please try again."
+msgid "Failed to generate summary. Network error — please try again."
 msgstr ""
 
 #: templates/core/transcription_detail.html:800
@@ -2465,7 +2465,7 @@ msgid ""
 msgstr ""
 
 #: templates/core/user_settings.html:326
-msgid "Your new API key  copy it now, it will not be shown again:"
+msgid "Your new API key — copy it now, it will not be shown again:"
 msgstr ""
 
 #: templates/core/user_settings.html:349
@@ -2715,7 +2715,7 @@ msgstr ""
 #: templates/core/transcription_detail.html
 #, python-format
 msgid ""
-"This summary was likely cut off  it reached the %(limit)s-token output "
+"This summary was likely cut off — it reached the %(limit)s-token output "
 "limit. Try a shorter summary template, or ask your administrator to raise "
 "the limit."
 msgstr ""

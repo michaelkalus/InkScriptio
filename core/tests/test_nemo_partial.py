@@ -228,6 +228,39 @@ class NonRetryableChunkViewTest(TestCase):
         self.client.post(self.retry_url(1))
         mock_delay.assert_called_once_with(str(self.t.id), 1)
 
+    def whisperx_with(self, entry):
+        self.t.failed_chunks = [entry]
+        self.t.whisper_model = Transcription.WhisperModel.WHISPERX
+        self.t.save(update_fields=["failed_chunks", "whisper_model"])
+
+    def detail(self):
+        return self.client.get(reverse("core:transcription_detail", kwargs={"pk": self.t.pk}))
+
+    @mock.patch("core.tasks.retry_single_chunk.delay")
+    def test_retryable_flag_alone_blocks_retry(self, mock_delay):
+        self.whisperx_with({"index": 1, "start": 600, "end": 1210, "error": "boom", "retryable": False})
+        self.assertNotContains(self.detail(), self.retry_url(1))
+        self.client.post(self.retry_url(1))
+        mock_delay.assert_not_called()
+
+    def test_known_reason_is_translated(self):
+        from django.utils import translation
+        with translation.override("cs"):
+            response = self.detail()
+        self.assertNotContains(response, tasks.NEMO_EMPTY_CHUNK_ERROR)
+
+    def test_non_string_error_values_render(self):
+        for value in (None, 42, {"code": 1}):
+            self.whisperx_with({"index": 1, "start": 600, "end": 1210, "error": value})
+            self.assertEqual(self.detail().status_code, 200, value)
+        self.whisperx_with({"index": 1, "start": 600, "end": 1210})
+        self.assertEqual(self.detail().status_code, 200)
+
+    def test_exception_text_is_escaped_and_not_translated(self):
+        self.whisperx_with({"index": 1, "start": 600, "end": 1210, "error": "<b>Retry</b> 100% %(x)s"})
+        response = self.detail()
+        self.assertContains(response, "(&lt;b&gt;Retry&lt;/b&gt; 100% %(x)s)")
+
     def test_old_qwen3_entry_has_no_retry_button(self):
         self.t.failed_chunks = [{"index": 1, "start": 600, "end": 1210, "error": "boom"}]
         self.t.whisper_model = Transcription.WhisperModel.QWEN3_ASR
@@ -254,9 +287,11 @@ class Qwen3FailedChunkTest(TestCase):
         t = Transcription.objects.create(
             owner=user, whisper_model=Transcription.WhisperModel.QWEN3_ASR,
             status=Transcription.Status.PROCESSING)
-        with mock.patch("core.tasks.transcribe_qwen3_chunk", side_effect=RuntimeError("boom")), \
+        with mock.patch("core.tasks.transcribe_qwen3_chunk", side_effect=RuntimeError("boom")) as mock_transcribe, \
                 mock.patch("time.sleep"):
             ok = tasks.process_qwen3_chunk_with_retry(t, ("/nonexistent.wav", 0.0, 600.0), 0, None, "cs", max_retries=1)
+            mock_transcribe.assert_called_once()
         self.assertFalse(ok)
         t.refresh_from_db()
+        self.assertEqual(t.failed_chunks[0]["error"], "boom")
         self.assertIs(t.failed_chunks[0]["retryable"], False)
