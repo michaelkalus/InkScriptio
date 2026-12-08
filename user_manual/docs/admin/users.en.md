@@ -1,0 +1,124 @@
+# Users
+
+Accounts are managed in Django admin under **Users** (`/admin/auth/user/`).
+
+![User list in Django admin](../assets/screenshots/admin-users.png)
+The list shows how each account signs in (**Auth**: `Local` or `SSO`) and can
+be filtered by it.
+
+There is no self-registration and no "forgot password" link on the sign-in
+page. Every local account is created by an administrator, and a lost password
+is replaced by a link the administrator sends.
+
+## Creating a local account
+
+1. **Users → Add user**. Enter a username, the email address and a password.
+2. Save. The profile with the user's settings is created automatically.
+
+If email is working, the user gets a welcome message with a link to set their
+own password. The link is valid for 3 days. The page tells you after saving
+whether the message was queued, and if not, why:
+
+- the account has no email address;
+- **Email Notifications** are turned off in
+  [Site Settings](site-settings.md#email-notifications);
+- `EMAIL_HOST` is not configured;
+- no worker is running, in which case the message is sent when one starts.
+
+Without email, give the user the password you entered some other way.
+
+The username is what the user types on the sign-in page. Accounts created
+through SSO use the email address as the username.
+
+## Sending a new password link
+
+Open the user's page. The **Password Reset** panel sends a link for setting a
+new password to the user's email address. The panel is shown only for accounts
+that have an email address and a local password; it is not offered for SSO
+accounts.
+
+## Accounts created through single sign-on
+
+With SSO turned on and **`sso_auto_create_users`** enabled, an account is
+created the first time a person signs in through SSO:
+
+- the username and email address are the address from the identity provider;
+- the account has no local password and is marked `is_sso_user`;
+- the name is updated from the identity provider on every sign-in;
+- the user gets a welcome message without a password link, and every
+  superuser gets a notice about the new account (unless
+  `sso_admin_notification_enabled` is off).
+
+A person who already has a local account with the same email address is signed
+in to that account. See
+[Single sign-on](configuration.md#single-sign-on-microsoft-entra-id) for the
+consequences.
+
+## Profile & Settings
+
+Below the standard account fields the user's page has **Profile & Settings**.
+
+### User Preferences
+
+Values the user can also change themselves under **Settings**: default model
+and strategy, retention for files and transcripts, deleting the file after
+transcription, email notifications, and their own secure mode switches. Empty
+means "use the site default".
+
+### Admin Controls
+
+Values only an administrator can set. The group is collapsed by default.
+
+| Field | Meaning |
+|---|---|
+| `secure_mode_transcription_enforced` | Cloud transcription is off for this account and the user cannot turn it back on. |
+| `secure_mode_summarization_enforced` | The same for cloud summaries. |
+| `max_retention_files_days` | The longest file retention this user may have. Empty means the site maximum applies. |
+| `max_retention_transcriptions_days` | The same for transcripts. |
+| `is_sso_user` | Read-only: the account was created through SSO. |
+
+- The stricter of the per-user maximum and the site maximum applies. See
+  [How retention is decided](site-settings.md#how-retention-is-decided).
+- A value the user already saved above a new maximum is not rewritten, but the
+  maximum is what applies from then on.
+- Secure mode does not apply to superusers, even when enforced here.
+
+## Permissions
+
+| Flag | Effect |
+|---|---|
+| **Active** | The account can sign in. |
+| **Staff status** | The account can open `/admin/`. What it can do there depends on its permissions and groups. |
+| **Superuser status** | Full access to the admin interface, including Site Settings panels, the usage report and demo links. Exempt from secure mode. |
+
+Ordinary users need neither staff nor superuser status. In the application
+itself every user sees only their own files, transcripts, summaries and
+templates, whatever their admin permissions.
+
+## Deactivating and deleting an account
+
+For offboarding, **untick Active** rather than deleting the account:
+
+- the user can no longer sign in, with a password or through SSO;
+- API keys of the account stop working;
+- files and transcripts stay in place and are still removed by retention.
+
+**Deleting** a user also deletes their files (from disk as well), transcripts,
+summaries, tags, own templates and API keys. This cannot be undone. The audit
+log records the deletion with the number of files removed.
+
+Removing a person from the directory does not deactivate their InkScriptio
+account or their API keys. Deactivate the account here as part of offboarding.
+
+## API keys
+
+Users create and revoke their own keys under **Settings → API Keys**.
+Administrators see all keys under **API Keys** in the admin interface (name,
+owner, prefix, whether it is active, last use):
+
+- to block a key, untick **Is active**;
+- a key created in the admin interface is displayed once, on the list page
+  right after saving. Only its hash is stored, so it cannot be shown again.
+
+Keys that users create or revoke in their settings are recorded in the audit
+log (`API Key Created`, `API Key Revoked`).

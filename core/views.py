@@ -2162,17 +2162,20 @@ from csp.decorators import csp_replace
 MANUAL_EXTRA_LANGUAGES = ('en',)
 
 
+def _manual_roots():
+    # STATIC_ROOT = production (after collectstatic), STATICFILES_DIRS = dev
+    roots = [_Path(settings.STATIC_ROOT) / 'user_manual']
+    for static_dir in settings.STATICFILES_DIRS:
+        roots.append(_Path(static_dir) / 'user_manual')
+    return roots
+
+
 def _find_manual_file(relative_path):
     """Return the built manual file for a path, or None.
 
     A directory resolves to its index.html.
     """
-    # STATIC_ROOT = production (after collectstatic), STATICFILES_DIRS = dev
-    roots = [_Path(settings.STATIC_ROOT) / 'user_manual']
-    for static_dir in settings.STATICFILES_DIRS:
-        roots.append(_Path(static_dir) / 'user_manual')
-
-    for root in roots:
+    for root in _manual_roots():
         file_path = root / relative_path
         if file_path.is_dir():
             file_path = file_path / 'index.html'
@@ -2181,32 +2184,65 @@ def _find_manual_file(relative_path):
     return None
 
 
+def _is_manual_directory(relative_path):
+    return any((root / relative_path).is_dir() for root in _manual_roots())
+
+
+def _legacy_manual_path(relative_path):
+    """Map a page address from before the user/admin split to the new one.
+
+    The manual used to be flat (record.html, en/record.html); the same pages
+    now live in user/ with directory addresses (user/record/).
+    """
+    if not relative_path.endswith('.html'):
+        return None
+    parts = relative_path[:-len('.html')].split('/')
+    prefix = ''
+    if parts[0] in MANUAL_EXTRA_LANGUAGES:
+        prefix = f'{parts[0]}/'
+        parts = parts[1:]
+    if len(parts) != 1:
+        return None
+    target = f'{prefix}user/{parts[0]}/'
+    return target if _find_manual_file(target) else None
+
+
 @csp_replace({"script-src": [SELF, UNSAFE_INLINE]})
 def user_manual(request, path=''):
-    """Serve MkDocs-built user manual files. Public access.
+    """Serve MkDocs-built manual files. Public access.
 
     The manual is Czech at the root and English under en/. A request for the
     bare /manual/ goes to the manual in the visitor's language (saved profile
     language or browser preference); every explicit path is served as is, so
     the language switcher inside the manual always wins.
 
+    Pages have directory addresses (user/record/); a directory requested
+    without the trailing slash is redirected to it so relative links resolve.
+
     MkDocs Material embeds nonce-less inline scripts (__md_scope etc.) that
     the site-wide CSP would block — breaking search. The manual is static,
     self-authored content, so inline scripts are allowed for this view only.
     """
-    safe_path = _Path(path).as_posix().lstrip('/')
+    safe_path = _Path(path).as_posix().lstrip('/') if path else ''
     if '..' in safe_path:
         raise Http404
 
+    manual_root = reverse('user_manual')
+
     if not path:
         language = (translation.get_language() or '').split('-')[0]
-        localized_index = f'{language}/index.html'
-        if language in MANUAL_EXTRA_LANGUAGES and _find_manual_file(localized_index):
-            return redirect(f'{request.path}{localized_index}')
+        if language in MANUAL_EXTRA_LANGUAGES and _find_manual_file(f'{language}/index.html'):
+            return redirect(f'{manual_root}{language}/')
+
+    if path and not path.endswith('/') and _is_manual_directory(safe_path):
+        return redirect(f'{manual_root}{safe_path}/', permanent=True)
 
     file_path = _find_manual_file(safe_path)
     if file_path is None:
-        raise Http404
+        legacy_target = _legacy_manual_path(safe_path)
+        if legacy_target is None:
+            raise Http404
+        return redirect(f'{manual_root}{legacy_target}', permanent=True)
 
     content_type, _encoding = mimetypes.guess_type(str(file_path))
     return FileResponse(

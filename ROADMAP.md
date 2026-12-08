@@ -25,7 +25,7 @@ Often-requested features that exist today:
 ## Known limitations
 
 - Models other than Whisper cover only part of the 100 transcription
-  languages (see [Transcription languages](docs/guide/languages.md)); the
+  languages (see [Transcription languages](user_manual/docs/admin/languages.en.md)); the
   form reports an unsupported combination only after it is submitted.
 - SSO supports Microsoft Entra ID only.
 - No sharing of transcripts between users.
@@ -40,8 +40,6 @@ Often-requested features that exist today:
 - No GPU acceleration on macOS; CPU-only operation is experimental.
 - No published accuracy (WER) or load benchmarks.
 - Data is not encrypted at rest by the application.
-- Screenshots in the user manual show the Czech interface, also in the
-  English version.
 
 ## Planned
 
