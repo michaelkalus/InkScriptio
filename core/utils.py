@@ -894,3 +894,13 @@ def check_celery_worker_available(queue: str, timeout: float = 1.0) -> bool:
         return False
     except Exception:
         return False
+
+
+def attach_tags_from_string(transcription, owner, raw):
+    """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner."""
+    from .models import Tag
+    for name in (raw or '').split(','):
+        name = name.strip().lower()[:50]
+        if name:
+            tag, _created = Tag.objects.get_or_create(name=name, owner=owner)
+            transcription.tags.add(tag)

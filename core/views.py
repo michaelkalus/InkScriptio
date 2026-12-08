@@ -26,7 +26,7 @@ from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIT
 from .summary_service import SummaryNotAllowed, start_summary
 from .forms import UploadForm, UserSettingsForm
 from . import languages as transcription_languages
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event
+from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -336,13 +336,7 @@ def upload(request):
             logger.info(f"[InkScriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
             # Add tags if provided
-            tag_names = request.POST.get('tags', '').strip()
-            if tag_names:
-                for name in tag_names.split(','):
-                    name = name.strip().lower()[:50]
-                    if name:
-                        tag, _created = Tag.objects.get_or_create(name=name, owner=request.user)
-                        transcription.tags.add(tag)
+            attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
 
             # Trigger Celery task
             if url:
@@ -1528,6 +1522,9 @@ def file_create_transcription(request, pk):
         notify_on_completion=notify,
     )
 
+    # Tags first so automation triggers see them when the task completes
+    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+
     # Start Celery task
     from core.tasks import transcribe_audio
     task = transcribe_audio.delay(str(transcription.id))
@@ -1988,6 +1985,9 @@ def record_upload(request):
         completed_at=timezone.now() if has_live_segments else None,
         diarization_pending=has_live_segments,
     )
+
+    # Tags first so automation triggers see them when the task completes
+    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
 
     # Update session
     session.transcription = transcription
