@@ -2037,9 +2037,21 @@ def post_process_live_recording(self, transcription_id: str):
 @shared_task
 def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None):
     """
-    Reconcile transcriptions whose Celery task no longer exists. Called on worker
-    startup (with delay) and periodically.
+    Reconcile transcriptions and summaries whose Celery task no longer exists.
+    Called on worker startup (with delay) and periodically.
 
+    The summary cleanup runs on every invocation, also when the transcription
+    part returns early (nothing in flight, worker inspection failed) or raises.
+    """
+    try:
+        _reconcile_orphaned_transcriptions(on_startup)
+    finally:
+        # Summaries (queued/processing with no active Celery task)
+        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues)
+
+
+def _reconcile_orphaned_transcriptions(on_startup):
+    """
     - PROCESSING with no active/reserved task -> marked failed. The task started
       then died mid-run; re-running from scratch is not assumed safe here.
     - PENDING with no active/reserved task -> re-dispatched. A pending task never
@@ -2106,9 +2118,6 @@ def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None):
 
     if not count and not pending_orphaned:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
-
-    # Also clean up orphaned summaries (queued/processing with no active Celery task)
-    cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues)
 
 
 # A summary still 'queued' this long is no longer waiting in the broker.

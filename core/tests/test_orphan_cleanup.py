@@ -96,3 +96,51 @@ class OrphanPendingCleanupTest(TestCase):
         t.refresh_from_db()
         self.assertEqual(t.status, Transcription.Status.FAILED)
         mock_delay.assert_not_called()
+
+
+class OrphanCleanupAlwaysRunsSummariesTest(TestCase):
+    """The summary cleanup must run on every invocation, also when the
+    transcription part returns early or raises."""
+
+    @patch('core.tasks.cleanup_orphaned_summaries')
+    @patch('inkscriptio.celery.app.control.inspect')
+    def test_runs_summary_cleanup_with_nothing_in_flight(self, mock_inspect, mock_summaries):
+        from core.tasks import cleanup_orphaned_transcriptions
+        cleanup_orphaned_transcriptions(on_startup=False)
+        mock_inspect.assert_not_called()
+        mock_summaries.assert_called_once_with(on_startup=False, worker_queues=None)
+
+    @patch('core.tasks.cleanup_orphaned_summaries')
+    @patch('inkscriptio.celery.app.control.inspect', side_effect=RuntimeError('broker down'))
+    def test_runs_summary_cleanup_when_inspection_fails(self, mock_inspect, mock_summaries):
+        from core.tasks import cleanup_orphaned_transcriptions
+        user = User.objects.create_user('inspectfail', 'i@example.com', 'pw')
+        Transcription.objects.create(
+            owner=user, status=Transcription.Status.PROCESSING, celery_task_id='t1')
+        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['summary_queue'])
+        mock_summaries.assert_called_once_with(on_startup=True, worker_queues=['summary_queue'])
+
+    @patch('core.tasks.cleanup_orphaned_summaries')
+    def test_runs_summary_cleanup_when_transcription_part_raises(self, mock_summaries):
+        from core.tasks import cleanup_orphaned_transcriptions
+        with patch('core.models.Transcription.objects') as objects:
+            objects.filter.side_effect = RuntimeError('db error')
+            with self.assertRaises(RuntimeError):
+                cleanup_orphaned_transcriptions(on_startup=False)
+        mock_summaries.assert_called_once_with(on_startup=False, worker_queues=None)
+
+    @patch('core.tasks.cleanup_orphaned_summaries', side_effect=RuntimeError('summary error'))
+    @patch('inkscriptio.celery.app.control.inspect')
+    def test_summary_error_does_not_undo_transcription_part(self, mock_inspect, _summaries):
+        from core.tasks import cleanup_orphaned_transcriptions
+        inspector = MagicMock()
+        inspector.active.return_value = {}
+        inspector.reserved.return_value = {}
+        mock_inspect.return_value = inspector
+        user = User.objects.create_user('sumfail', 's@example.com', 'pw')
+        t = Transcription.objects.create(
+            owner=user, status=Transcription.Status.PROCESSING, celery_task_id='lost')
+        with self.assertRaises(RuntimeError):
+            cleanup_orphaned_transcriptions(on_startup=False)
+        t.refresh_from_db()
+        self.assertEqual(t.status, Transcription.Status.FAILED)
