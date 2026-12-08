@@ -40,7 +40,7 @@ def _build_absolute_url(path):
     return f"{site_url}{path}"
 
 
-def _get_user_language(user):
+def get_user_language(user):
     """Get user's preferred language, falling back to default."""
     try:
         lang = user.profile.language
@@ -95,7 +95,7 @@ def send_automation_summary_email(user, transcription, ai_result, automation_nam
         'ai_disclosure': SiteSettings.get().get_ai_disclosure('summary'),
         'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
     }
-    with translation.override(_get_user_language(user)):
+    with translation.override(get_user_language(user)):
         ctx['automations_url'] = _build_absolute_url(reverse('core:automation_list'))
         filename = ' '.join(str(ctx['filename']).split())  # no CR/LF in the subject
         sent = _send_email_counted(
@@ -170,7 +170,7 @@ def send_notification_email(self, notification_type, user_id, context=None):
     ctx['username'] = user.username
 
     # Render and send email in the user's preferred language
-    lang = _get_user_language(user)
+    lang = get_user_language(user)
 
     try:
         with translation.override(lang):

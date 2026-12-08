@@ -362,6 +362,48 @@ class UnclaimedFailureTest(SummaryBase):
                 self.call(str(result.id))
 
 
+class SummaryTaskOwnerLanguageTest(SummaryBase):
+    """Reasons written by the summary task are in the transcription owner's language."""
+
+    def set_language(self, lang):
+        self.user.profile.language = lang
+        self.user.profile.save()
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_unclaimed_failure_reason_in_owner_language(self, callback):
+        self.set_language('cs')
+        self.t.text = ''
+        self.t.save()
+        result = self.queued_result()
+        with self.assertRaises(ValueError):
+            self.call(str(result.id))
+        self.assertEqual(AIToolResult.objects.get(pk=result.pk).result['error'],
+                         'Sumarizaci se nepoda\u0159ilo spustit')
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_unclaimed_failure_reason_default_language(self, callback):
+        self.set_language('')
+        self.t.text = ''
+        self.t.save()
+        result = self.queued_result()
+        with self.assertRaises(ValueError):
+            self.call(str(result.id))
+        self.assertEqual(AIToolResult.objects.get(pk=result.pk).result['error'],
+                         'The summary could not be started')
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_policy_denial_message_in_owner_language(self, callback):
+        self.set_language('cs')
+        other = User.objects.create_user('other-owner', 'o@example.com', 'pw')
+        self.template.is_global = False
+        self.template.owner = other
+        self.template.save()
+        result = self.queued_result()
+        self.call(str(result.id))
+        self.assertEqual(AIToolResult.objects.get(pk=result.pk).result['error'],
+                         'K t\u00e9to \u0161ablon\u011b nem\u00e1te p\u0159\u00edstup')
+
+
 class EmptyTextEndToEndTest(WiringBase):
     def test_empty_text_run_fails_promptly(self):
         template = SummaryTemplate.objects.create(name='tpl', prompt='p', is_global=True)

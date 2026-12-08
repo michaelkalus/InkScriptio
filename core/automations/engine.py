@@ -15,12 +15,14 @@ guarded so the terminal transition happens exactly once.
 import logging
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext as _
 
 from accounts.models import AuditEvent
+from core.notifications import get_user_language
 from core.models import (
     AIToolResult, Automation, AutomationRun, MediaFile, SiteSettings, Transcription,
 )
@@ -99,6 +101,19 @@ def _current(run):
         return None, None
     step = snapshot[run.current_step]
     return step, _find_entry(run.step_results or [], step['order'])
+
+
+def _owner_language(run_id):
+    """Language of the run owner (profile preference, else the site default).
+
+    Reasons stored in step_results are translated with gettext inside Celery,
+    where no language is active: render them in the owner's language.
+    """
+    run = (AutomationRun.objects.select_related('automation__owner__profile')
+           .filter(pk=run_id).first())
+    if run is None:
+        return settings.LANGUAGE_CODE
+    return get_user_language(run.automation.owner)
 
 
 def _lock(run_id):
@@ -199,6 +214,11 @@ def enqueue_advance(run_id):
 
 def advance(run_id):
     """Execute steps from current_step until one waits, fails or the list ends."""
+    with translation.override(_owner_language(run_id)):
+        _advance(run_id)
+
+
+def _advance(run_id):
     while True:
         claimed = _claim_step(run_id)
         if claimed is None:
@@ -305,7 +325,8 @@ def _settle_if_result_finished(run, index, entry):
 
 def on_summary_finished(run_id, result_id, success):
     """Callback from the summary task. Duplicate, late or mismatched calls are no-ops."""
-    _settle_wait(run_id, result_id, success, _('Summary generation failed'))
+    with translation.override(_owner_language(run_id)):
+        _settle_wait(run_id, result_id, success, _('Summary generation failed'))
 
 
 def _settle_wait(run_id, result_id, success, failure_reason):
@@ -430,8 +451,9 @@ def reconcile_runs():
         status=AutomationRun.Status.RUNNING).values_list('pk', flat=True))
     for run_id in run_ids:
         try:
-            if _reconcile_one(run_id):
-                touched += 1
+            with translation.override(_owner_language(run_id)):
+                if _reconcile_one(run_id):
+                    touched += 1
         except Exception:
             logger.exception('Reconcile failed for automation run %s', run_id)
     return touched

@@ -5,6 +5,7 @@ import tempfile
 import logging
 from celery import shared_task
 from django.conf import settings
+from django.utils import translation
 
 from core import gpu_lock
 from core import languages as transcription_languages
@@ -1537,6 +1538,23 @@ def _notify_if_terminal(automation_run_id, result_id, missing_is_failure=False):
         _notify_automation(automation_run_id, result_id, state == 'completed')
 
 
+def _owner_language_of(transcription_id):
+    """Language of the transcription owner for fixed reasons stored by the summary task.
+
+    Falls back to the site default; never raises.
+    """
+    from core.models import Transcription
+    from core.notifications import get_user_language
+    try:
+        transcription = (Transcription.objects.select_related('owner__profile')
+                         .filter(id=transcription_id).first())
+        if transcription is not None and transcription.owner_id:
+            return get_user_language(transcription.owner)
+    except Exception:
+        logger.exception('Could not read the owner language of transcription %s', transcription_id)
+    return settings.LANGUAGE_CODE
+
+
 @shared_task
 def advance_run(run_id):
     """Execute the next step of an automation run (the engine commits between phases)."""
@@ -2495,7 +2513,10 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         # 2b. Re-check authorization right before any text goes to a provider
         #     (settings, secure mode or template access may have changed since queueing)
         try:
-            check_summary_policy(transcription.owner, transcription, template, provider, site_settings)
+            # The denial message is stored on the result: render it in the owner's language.
+            with translation.override(_owner_language_of(transcription.id)):
+                check_summary_policy(transcription.owner, transcription, template, provider,
+                                     site_settings)
         except SummaryNotAllowed as denied:
             logger.warning(f"Summary {result.id} denied at execution time: {denied.code}")
             result.result = {"status": "failed", "error": denied.message}
@@ -2628,8 +2649,10 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             # not completed): the row would stay queued, so fail it here (compare-and-set).
             try:
                 from django.utils.translation import gettext as _
+                with translation.override(_owner_language_of(transcription_id)):
+                    reason = _("The summary could not be started")
                 moved = AIToolResult.objects.filter(id=result_id, result__status='queued').update(
-                    result={"status": "failed", "error": _("The summary could not be started")})
+                    result={"status": "failed", "error": reason})
                 if moved:
                     logger.info(f"Marked unclaimed AIToolResult {result_id} as failed")
                     _notify_automation(automation_run_id, result_id, False)

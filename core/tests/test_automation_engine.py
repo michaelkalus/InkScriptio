@@ -673,3 +673,44 @@ class SourceTest(EngineBase):
         stale = Transcription(pk=self.t.pk, owner=self.user, media_file_id=self.media.pk,
                               status=Transcription.Status.COMPLETED)
         self.assertEqual(engine._source_of(stale), '')
+
+
+class OwnerLanguageTest(EngineBase):
+    """Run-history reasons are stored in the owner's language, not the server default."""
+
+    def set_language(self, lang):
+        self.user.profile.language = lang
+        self.user.profile.save()
+
+    def test_precheck_reason_in_owner_language(self):
+        self.set_language('cs')
+        automation = self.make_automation(['done'])
+        run = self.start(automation)
+        Automation.objects.filter(pk=automation.pk).update(enabled=False)
+        engine.advance(run.id)
+        self.assertEqual(self.entry(self.refresh(run), 1)['error'], 'Automatizace je vypnutá')
+
+    def test_precheck_reason_default_language_without_preference(self):
+        self.set_language('')
+        automation = self.make_automation(['done'])
+        run = self.start(automation)
+        Automation.objects.filter(pk=automation.pk).update(enabled=False)
+        engine.advance(run.id)
+        self.assertEqual(self.entry(self.refresh(run), 1)['error'], 'The automation is disabled')
+
+    def test_callback_reason_in_owner_language(self):
+        self.set_language('cs')
+        run = self.start(self.make_automation(['wait', 'done']))
+        engine.advance(run.id)
+        engine.on_summary_finished(str(run.id), self.result_id(run, 1), False)
+        self.assertEqual(self.entry(self.refresh(run), 1)['error'],
+                         'Generování sumarizace selhalo')
+
+    def test_reconcile_reason_in_owner_language(self):
+        self.set_language('cs')
+        run = self.start(self.make_automation(['done']))
+        AutomationRun.objects.filter(pk=run.pk).update(
+            started_at=timezone.now() - timedelta(hours=7))
+        engine.reconcile_runs()
+        self.assertEqual(self.entry(self.refresh(run), 1)['error'],
+                         'Vypršel časový limit')
