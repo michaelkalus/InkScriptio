@@ -116,7 +116,27 @@ class DashboardListTest(TestCase):
     def test_empty_dashboard(self):
         response = self.client.get(reverse('core:dashboard'))
         self.assertContains(response, 'No transcriptions yet')
-        self.assertNotContains(response, 'id="processing-heading"')
+        # The processing panel collapses to one line and does not poll.
+        self.assertContains(response, 'No jobs in progress')
+        self.assertNotContains(response, 'hx-trigger="every 3s"')
+
+    def test_nav_new_transcription_button_hidden_on_dashboard_only(self):
+        upload_url = reverse('core:upload')
+        dashboard = self.client.get(reverse('core:dashboard')).content.decode()
+        listing = self.client.get(reverse('core:transcription_list')).content.decode()
+        self.assertNotIn(f'<a href="{upload_url}" aria-label="New Transcription"', dashboard)
+        self.assertIn(f'<a href="{upload_url}" aria-label="New Transcription"', listing)
+
+    def test_usage_band_counts_this_month_only(self):
+        from core.models import TranscriptionLog
+        now = timezone.now()
+        common = dict(user=self.user, username=self.user.username, status='completed',
+                      processing_strategy='local_secure', whisper_model=PARAKEET)
+        TranscriptionLog.objects.create(created_at=now, audio_duration_seconds=3900, **common)
+        TranscriptionLog.objects.create(created_at=now - timedelta(days=62), audio_duration_seconds=600, **common)
+        response = self.client.get(reverse('core:dashboard'))
+        self.assertEqual(response.context['stats'], {'month_count': 1, 'month_duration_minutes': 65})
+        self.assertContains(response, '1 transcription, 1 h 5 min of audio')
 
 
 class DashboardProcessingPollTest(TestCase):
@@ -131,6 +151,18 @@ class DashboardProcessingPollTest(TestCase):
         response = self.client.get(reverse('core:dashboard'))
         self.assertEqual(len(response.context['active_summaries']), 1)
         self.assertContains(response, 'id="processing-heading"')
+
+    def test_header_counts_running_and_waiting_jobs(self):
+        Transcription.objects.create(owner=self.user, status='processing', whisper_model=PARAKEET)
+        Transcription.objects.create(owner=self.user, status='pending', whisper_model=PARAKEET)
+        t = Transcription.objects.create(owner=self.user, status='completed', whisper_model=PARAKEET)
+        AIToolResult.objects.create(transcription=t, tool_type='summary', llm_provider='ollama',
+                                    result={'status': 'queued'})
+        response = self.client.get(reverse('core:dashboard_processing'))
+        self.assertEqual(response.context['job_counts'], {'running': 1, 'waiting': 2})
+        self.assertContains(response, '1 processing')
+        self.assertContains(response, '2 waiting')
+        self.assertContains(response, 'Server queue:')
 
     def test_poll_keeps_polling_while_work_remains(self):
         Transcription.objects.create(owner=self.user, status='processing', whisper_model=PARAKEET)

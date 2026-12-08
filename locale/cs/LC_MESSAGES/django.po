@@ -3679,3 +3679,48 @@ msgstr "v cloudu"
 #: templates/core/transcription_detail.html
 msgid "Processing details"
 msgstr "Zpracování"
+
+# Dashboard: processing panel and usage band
+msgctxt "dashboard panel"
+msgid "Processing"
+msgstr "Zpracování"
+
+msgid "%(counter)s processing"
+msgid_plural "%(counter)s processing"
+msgstr[0] "%(counter)s se zpracovává"
+msgstr[1] "%(counter)s se zpracovávají"
+msgstr[2] "%(counter)s se zpracovává"
+msgstr[3] "%(counter)s se zpracovává"
+
+msgid "%(counter)s waiting"
+msgid_plural "%(counter)s waiting"
+msgstr[0] "%(counter)s čeká"
+msgstr[1] "%(counter)s čekají"
+msgstr[2] "%(counter)s čeká"
+msgstr[3] "%(counter)s čeká"
+
+msgid "No jobs in progress"
+msgstr "Žádné úlohy ve zpracování"
+
+msgid "This month:"
+msgstr "Tento měsíc:"
+
+msgid "Storage:"
+msgstr "Úložiště:"
+
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+msgstr[0] "%(counter)s přepis, %(hours)s h %(minutes)s min audia"
+msgstr[1] "%(counter)s přepisy, %(hours)s h %(minutes)s min audia"
+msgstr[2] "%(counter)s přepisu, %(hours)s h %(minutes)s min audia"
+msgstr[3] "%(counter)s přepisů, %(hours)s h %(minutes)s min audia"
+
+msgid "%(counter)s file, %(size)s"
+msgid_plural "%(counter)s files, %(size)s"
+msgstr[0] "%(counter)s soubor, %(size)s"
+msgstr[1] "%(counter)s soubory, %(size)s"
+msgstr[2] "%(counter)s souboru, %(size)s"
+msgstr[3] "%(counter)s souborů, %(size)s"
+
+msgid "no transcriptions yet"
+msgstr "zatím žádný přepis"

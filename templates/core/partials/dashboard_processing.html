@@ -1,52 +1,68 @@
 {% load i18n %}
 {% load transcription_tags %}
+{# Own jobs in a framed panel; the server-wide queue is a separate line because its scope differs. #}
 {# Polled while there is work; ?had=1 lets the view refresh the page once when it drains. #}
-<div id="dashboard-processing"
-     {% if processing or active_summaries %}
-     hx-get="{% url 'core:dashboard_processing' %}?had=1"
-     hx-trigger="every 3s"
-     hx-swap="outerHTML"
-     {% endif %}>
+<section id="dashboard-processing" aria-labelledby="processing-heading"
+         class="mt-6 rounded-lg border border-stone-200 bg-white"
+         {% if processing or active_summaries %}
+         hx-get="{% url 'core:dashboard_processing' %}?had=1"
+         hx-trigger="every 3s"
+         hx-swap="outerHTML"
+         {% endif %}>
     {% if processing or active_summaries %}
-    <section class="mt-10" aria-labelledby="processing-heading">
-        <h2 id="processing-heading" class="text-base font-display font-semibold text-stone-900">{% trans "In progress" %}</h2>
-        <ul class="mt-3 divide-y divide-stone-200 border-y border-stone-200">
-            {% for t in processing %}
-            <li class="py-3.5">
-                <div class="flex items-baseline justify-between gap-4">
-                    <div class="min-w-0">
-                        <a href="{% url 'core:transcription_detail' pk=t.id %}" class="block truncate font-medium text-stone-900 hover:underline underline-offset-2">{{ t.title|default:t.display_filename }}</a>
-                        <p class="mt-0.5 text-sm text-stone-600">
-                            {% if t.status == 'downloading' %}{% trans "Downloading file..." %}{% elif t.current_step %}{{ t.current_step_display }}{% elif t.status == 'pending' %}{% trans "Waiting in queue..." %}{% else %}{% trans "Transcribing..." %}{% endif %}
-                            {% if t.status == 'processing' and t.get_estimated_seconds %}· {% blocktrans with time=t.get_estimated_time_display %}about {{ time }} in total{% endblocktrans %}{% endif %}
-                        </p>
-                    </div>
-                    {% if t.media_file.duration_seconds %}
-                    <span class="shrink-0 font-mono text-sm text-stone-600">{{ t.media_file.duration_seconds|format_time }}</span>
-                    {% endif %}
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-stone-200 px-5 py-3">
+        <h2 id="processing-heading" class="text-base font-display font-semibold text-stone-900">
+            {% trans "Processing" context "dashboard panel" %}
+            <span class="ml-2 text-sm font-normal text-stone-600">
+                {% if job_counts.running %}{% blocktrans count counter=job_counts.running %}{{ counter }} processing{% plural %}{{ counter }} processing{% endblocktrans %}{% endif %}{% if job_counts.running and job_counts.waiting %} · {% endif %}{% if job_counts.waiting %}{% blocktrans count counter=job_counts.waiting %}{{ counter }} waiting{% plural %}{{ counter }} waiting{% endblocktrans %}{% endif %}
+            </span>
+        </h2>
+        {% include 'core/partials/queue_line.html' %}
+    </div>
+    <ul class="divide-y divide-stone-100">
+        {% for t in processing %}
+        <li class="px-5 py-3">
+            <div class="flex items-baseline justify-between gap-4">
+                <div class="min-w-0">
+                    <a href="{% url 'core:transcription_detail' pk=t.id %}" class="block truncate font-medium text-stone-900 hover:underline underline-offset-2">{{ t.title|default:t.display_filename }}</a>
+                    <p class="mt-0.5 text-sm text-stone-600">
+                        {% if t.status == 'downloading' %}{% trans "Downloading file..." %}{% elif t.current_step %}{{ t.current_step_display }}{% elif t.status == 'pending' %}{% trans "Waiting in queue..." %}{% else %}{% trans "Transcribing..." %}{% endif %}
+                        {% if t.status == 'processing' and t.get_estimated_seconds %}· {% blocktrans with time=t.get_estimated_time_display %}about {{ time }} in total{% endblocktrans %}{% endif %}
+                    </p>
                 </div>
-                {% if t.status == 'processing' or t.status == 'downloading' %}
-                <div class="mt-2 h-1 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-label="{% trans 'Progress' %}"
-                     {% if t.is_chunked and t.total_chunks %}aria-valuemin="0" aria-valuemax="{{ t.total_chunks }}" aria-valuenow="{{ t.completed_chunks }}"{% endif %}>
-                    {% if t.is_chunked and t.total_chunks %}
-                    <div class="h-full rounded-full bg-ink-600" style="width: {% widthratio t.completed_chunks t.total_chunks 100 %}%"></div>
-                    {% else %}
-                    <div class="h-full w-full progress-indeterminate"></div>
-                    {% endif %}
-                </div>
+                {% if t.media_file.duration_seconds %}
+                <span class="shrink-0 font-mono text-sm text-stone-600">{{ t.media_file.duration_seconds|format_time }}</span>
                 {% endif %}
-            </li>
-            {% endfor %}
-            {% for s in active_summaries %}
-            <li class="py-3.5">
-                <a href="{% url 'core:transcription_detail' pk=s.transcription.id %}#summary" class="block truncate font-medium text-stone-900 hover:underline underline-offset-2">{{ s.transcription.title|default:s.transcription.display_filename }}</a>
-                <p class="mt-0.5 text-sm text-stone-600">
-                    {% trans "Summary" %}{% if s.template %} ({{ s.template.name }}){% endif %} ·
-                    {% if s.result.status == 'queued' %}{% trans "Waiting in queue..." %}{% else %}{% trans "Generating..." %}{% endif %}
-                </p>
-            </li>
-            {% endfor %}
-        </ul>
-    </section>
+            </div>
+            {% if t.status == 'processing' or t.status == 'downloading' %}
+            <div class="mt-2 h-1 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-label="{% trans 'Progress' %}"
+                 {% if t.is_chunked and t.total_chunks %}aria-valuemin="0" aria-valuemax="{{ t.total_chunks }}" aria-valuenow="{{ t.completed_chunks }}"{% endif %}>
+                {% if t.is_chunked and t.total_chunks %}
+                <div class="h-full rounded-full bg-ink-600" style="width: {% widthratio t.completed_chunks t.total_chunks 100 %}%"></div>
+                {% else %}
+                <div class="h-full w-full progress-indeterminate"></div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+        {% for s in active_summaries %}
+        <li class="px-5 py-3">
+            <a href="{% url 'core:transcription_detail' pk=s.transcription.id %}#summary" class="block truncate font-medium text-stone-900 hover:underline underline-offset-2">{{ s.transcription.title|default:s.transcription.display_filename }}</a>
+            <p class="mt-0.5 text-sm text-stone-600">
+                {% trans "Summary" %}{% if s.template %} ({{ s.template.name }}){% endif %} ·
+                {% if s.result.status == 'queued' %}{% trans "Waiting in queue..." %}{% else %}{% trans "Generating..." %}{% endif %}
+            </p>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 py-3">
+        <h2 id="processing-heading" class="text-sm text-stone-600">
+            <span class="font-display font-semibold text-stone-900">{% trans "Processing" context "dashboard panel" %}</span>
+            <span class="mx-1.5" aria-hidden="true">·</span>{% trans "No jobs in progress" %}
+        </h2>
+        {% include 'core/partials/queue_line.html' %}
+    </div>
     {% endif %}
-</div>
+</section>

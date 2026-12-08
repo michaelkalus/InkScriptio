@@ -459,7 +459,7 @@ class Transcription(models.Model):
 
     def get_estimated_seconds(self):
         """Estimate how many seconds the transcription will take."""
-        if not self.media_file.duration_seconds:
+        if not self.media_file or not self.media_file.duration_seconds:
             return None
         
         # Real-time factors (RTF) measured on RTX 3060 12GB.

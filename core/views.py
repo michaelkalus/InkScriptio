@@ -132,7 +132,15 @@ def _dashboard_processing_context(user):
         ).select_related('transcription', 'transcription__media_file', 'template')
         if r.result.get('status') in ('queued', 'processing')
     ]
-    return {'processing': processing, 'active_summaries': active_summaries}
+    running = (sum(1 for t in processing if t.status != 'pending')
+               + sum(1 for r in active_summaries if r.result.get('status') == 'processing'))
+    waiting = len(processing) + len(active_summaries) - running
+    return {
+        'processing': processing,
+        'active_summaries': active_summaries,
+        'job_counts': {'running': running, 'waiting': waiting},
+        'queue_stats': get_queue_stats(),
+    }
 
 
 def _speaker_count(segments):
@@ -160,12 +168,14 @@ def dashboard(request):
         t.speaker_count = _speaker_count(t.segments)
         t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
 
-    # Statistics (from TranscriptionLog - survives transcription deletion)
-    user_logs = TranscriptionLog.objects.filter(user=request.user, status='completed')
-    total_duration = user_logs.aggregate(total=Sum('audio_duration_seconds'))['total'] or 0
+    # This month's usage (from TranscriptionLog - survives transcription deletion)
+    month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_logs = TranscriptionLog.objects.filter(
+        user=request.user, status='completed', created_at__gte=month_start)
+    month_duration = month_logs.aggregate(total=Sum('audio_duration_seconds'))['total'] or 0
     stats = {
-        'total_count': user_logs.count(),
-        'total_duration_minutes': int(total_duration) // 60,
+        'month_count': month_logs.count(),
+        'month_duration_minutes': int(month_duration) // 60,
     }
 
     storage_stats = (MediaFile.objects.filter(owner=request.user)
@@ -178,7 +188,6 @@ def dashboard(request):
     context = {
         'recent': recent,
         'stats': stats,
-        'queue_stats': get_queue_stats(),
         'storage_stats': storage_stats,
         'quick_upload': resolve_quick_upload_defaults(request.user),
         'quick_upload_i18n': {
