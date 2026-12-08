@@ -521,6 +521,18 @@ class Transcription(models.Model):
             return None
         return len(failed), self.total_chunks
 
+    # retry_single_chunk re-transcribes one chunk with WhisperX and rebuilds the
+    # text from chunk_results; for these models that would silently mix in
+    # another model (Qwen3) or replace the transcript (Parakeet/Canary).
+    CHUNK_RETRY_UNSUPPORTED_MODELS = frozenset({
+        WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
+    })
+
+    @property
+    def supports_chunk_retry(self):
+        """False when a single failed chunk cannot be retried for this model."""
+        return self.whisper_model not in self.CHUNK_RETRY_UNSUPPORTED_MODELS
+
     def get_processing_warnings(self):
         """Return user-friendly warnings about processing issues."""
         if not self.processing_notes:

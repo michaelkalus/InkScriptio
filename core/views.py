@@ -1067,9 +1067,10 @@ def retry_failed_chunk(request, pk, chunk_index):
         return redirect('core:transcription_detail', pk=pk)
 
     # retry_single_chunk re-transcribes with WhisperX and merges chunk_results;
-    # chunks marked retryable=False (Parakeet/Canary) cannot be retried that way.
+    # that is wrong for Qwen3/Parakeet/Canary (also for entries stored before
+    # the retryable key existed) and for chunks marked retryable=False.
     chunk = next(c for c in transcription.failed_chunks if c['index'] == chunk_index)
-    if chunk.get('retryable', True) is False:
+    if chunk.get('retryable', True) is False or not transcription.supports_chunk_retry:
         messages.error(request, _("This part cannot be retried for this model. "
                                   "Start a new transcription of the file instead."))
         return redirect('core:transcription_detail', pk=pk)

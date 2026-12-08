@@ -946,7 +946,9 @@ def process_qwen3_chunk_with_retry(transcription, chunk_info: tuple, chunk_index
                     "start": chunk_start,
                     "end": chunk_end,
                     "error": str(e),
-                    "retries": max_retries
+                    "retries": max_retries,
+                    # retry_single_chunk would re-transcribe with WhisperX
+                    "retryable": False,
                 }
                 current_failed = list(transcription.failed_chunks)
                 current_failed.append(failed_info)
