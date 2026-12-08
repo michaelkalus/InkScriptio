@@ -1,0 +1,72 @@
+# AI summaries
+
+InkScriptio can automatically generate a structured summary from a completed transcription. This is especially useful for long meetings, lectures or interviews where you need to capture the key points quickly without reading the whole text.
+
+## How to generate a summary
+
+![Summary tab in the transcription detail](assets/screenshots/transcription-summary.png)
+
+1. Open the detail of a completed transcription.
+2. Go to the **Summary** tab.
+3. Choose a **template** — each template defines what the AI should write out and how (see below).
+4. Click **Generate**.
+5. Wait — processing usually takes 20–180 seconds depending on the length of the recording.
+
+!!! info "Availability"
+    Summaries are available only if the administrator has configured an AI model. If the Summary tab is missing, contact your system administrator.
+
+    **Models currently available for summaries:**
+
+    - **Local — Qwen3:8B** (Ollama): data does not leave the server; processing runs directly on your organisation's server.
+    - **Cloud — Claude Haiku** (Anthropic): higher speed and capacity for very long transcriptions; data is sent to the Anthropic cloud. *(Currently switched off by the administrator.)* Check Anthropic's terms before use — see [Security and privacy](privacy.md).
+
+## Summary templates
+
+![Managing summary templates](assets/screenshots/summary-templates.png)
+
+A template tells the AI how to process the transcription. InkScriptio offers predefined templates and lets you create your own.
+
+### Predefined templates
+
+- **Key Points & Actions** — main decisions, tasks and follow-up steps
+- **Comprehensive Summary** — a detailed overview that keeps the structure and context
+- **Quick Brief** — 3–5 sentences for a quick overview
+
+### Custom templates
+
+If the predefined templates do not suit you, create your own:
+
+1. Go to **Settings → Summary Templates**.
+2. Click **New Template**.
+3. Enter a name and the instructions for the AI.
+4. Save.
+
+The custom template is offered every time you generate a summary from then on.
+
+**Tip for writing instructions:** Structure the instructions in three parts:
+
+```
+ROLE: You are an assistant for [area, e.g. business meetings].
+
+TASK: Process this transcript and list:
+- The main topics of the discussion
+- Decisions taken
+- Tasks and the people responsible for them
+
+FORMAT: Use bullet points. Be brief but specific. Include names, numbers and deadlines.
+```
+
+## Managing summaries
+
+- **History**: All summaries for a transcription are kept — each generation creates a new record.
+- **Copy**: Click **Copy** to copy the text to the clipboard.
+- **Delete**: Individual summaries can be deleted with the **Delete** button.
+- **New summary**: You can generate another summary with a different template at any time.
+
+## Exporting summaries
+
+Summaries can be exported as **TXT**, **PDF** and **DOCX** — just like transcriptions. See [Export](export.md).
+
+## Recording length and limits
+
+The local AI can process recordings up to roughly **5–6 hours** long. Longer transcriptions may be truncated. Summarisation does not block other transcriptions — summaries run in a queue of their own. For details on how queues work see [Processing queues](queues.md).

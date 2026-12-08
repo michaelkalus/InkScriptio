@@ -205,7 +205,7 @@ More detail: [Privacy and data flow](docs/guide/privacy-and-data-flow.md).
 | [Hardware and platforms](docs/guide/hardware.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
 | [Privacy and data flow](docs/guide/privacy-and-data-flow.md) | What leaves the server and when, secure mode, retention, network requirements |
 | [Operations](docs/guide/operations.md) | Backup and restore, upgrades, monitoring, troubleshooting |
-| [User manual](user_manual/docs/index.md) | End-user manual (Czech), also served inside the application at `/manual/` |
+| [User manual](user_manual/docs/index.md) | End-user manual in Czech and English (`*.en.md`), also served inside the application at `/manual/` |
 | [API](user_manual/docs/api.md) | Upload recordings and fetch transcripts from scripts and recording devices |
 | [Translating](TRANSLATING.md) | How to add or improve a translation |
 

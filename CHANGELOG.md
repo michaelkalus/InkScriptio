@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- English user manual: every page of `user_manual/docs/` has an English version next to it (`<page>.en.md`), built by `mkdocs-static-i18n` into `en/` with a language switcher that keeps the current page. Czech stays the default and keeps its URLs. `/manual/` opens the manual in the user's language (profile language, then browser preference); explicit paths are served as they are. Each language has its own search index (`user_manual/hooks/split_search.py`), the 404 page is bilingual. Screenshots still show the Czech interface; an English one can be added later as `<name>.en.png` without touching the text
+
+### Changed
+
+- The manual build needs `mkdocs-static-i18n==1.3.1` (added to the Dockerfile and `requirements.txt`)
+- The "Why do I need this?" link on the recording page opens the manual section in the interface language
+
 ## [0.5.0] - 2026-12-07
 
 First release prepared for publication as open source (MIT).

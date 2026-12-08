@@ -67,7 +67,7 @@ To keep an installation strictly local: do not configure any provider API key,
 and enable secure mode in Site Settings.
 
 The end-user manual has a per-provider summary of data handling
-(`user_manual/docs/privacy.md`, Czech). Provider terms change; check them
+(`user_manual/docs/privacy.en.md`, Czech original in `privacy.md`). Provider terms change; check them
 before sending sensitive recordings.
 
 ## Retention and deletion

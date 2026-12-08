@@ -1,0 +1,7 @@
+{#- One 404 page serves both languages, so it is bilingual. -#}
+{% extends "main.html" %}
+{% block content %}
+  <h1>404</h1>
+  <p><strong>Stránka nenalezena.</strong> Pokračujte na <a href="{{ 'index.html' | url }}">úvod manuálu</a>.</p>
+  <p><strong>Page not found.</strong> Continue to the <a href="{{ 'en/index.html' | url }}">manual home page</a>.</p>
+{% endblock %}

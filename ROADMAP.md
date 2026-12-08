@@ -38,7 +38,8 @@ Often-requested features that exist today:
 - No GPU acceleration on macOS; CPU-only operation is experimental.
 - No published accuracy (WER) or load benchmarks.
 - Data is not encrypted at rest by the application.
-- The user manual is in Czech only.
+- Screenshots in the user manual show the Czech interface, also in the
+  English version.
 
 ## Planned
 
@@ -47,7 +48,6 @@ Near term:
 - Bundle front-end assets with the application (no CDN, stricter Content
   Security Policy)
 - More transcription languages in the interface
-- English user manual
 - SRT, VTT and Markdown export in the web interface
 - Generic OpenID Connect SSO (Keycloak, Authentik and others), with accounts
   bound to the provider's subject identifier instead of the email address
