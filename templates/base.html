@@ -53,7 +53,7 @@
     <script src="https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js" nonce="{{ request.csp_nonce }}" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
     <script src="https://unpkg.com/alpinejs@3.15.11/dist/cdn.min.js" defer nonce="{{ request.csp_nonce }}" integrity="sha384-WPtu0YHhJ3arcykfnv1JgUffWDSKRnqnDeTpJUbOc2os2moEmLkIdaeR0trPN4be" crossorigin="anonymous"></script>
     <style nonce="{{ request.csp_nonce }}">
-        [x-cloak] { display: none !important; }
+        [x-cloak], [hidden] { display: none !important; }
         .font-display { letter-spacing: -0.015em; }
         .font-mono { font-variant-numeric: tabular-nums; }
         html { scroll-behavior: smooth; }

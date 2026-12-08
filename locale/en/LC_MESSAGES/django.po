@@ -3483,3 +3483,125 @@ msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio in total"
 msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio in total"
 msgstr[0] ""
 msgstr[1] ""
+
+#: templates/core/transcription_detail.html
+msgid "Cancel transcription"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Click a name to rename it everywhere."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Copy text"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Could not save. Please try again."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Create another summary"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Edit text"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "File"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Full summary"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "More actions"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Next match"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "No matches"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Not created yet. A language model prepares it from the transcript text."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Play"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Play from %(time)s"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Change speaker (%(speaker)s)"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Playback speed"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Position"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Previous match"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Rename speaker in all segments"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Search in transcript"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Summaries"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Title"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcript"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcript views"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcription failed"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Unknown error"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Volume"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "cloud"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Processing details"
+msgstr ""
