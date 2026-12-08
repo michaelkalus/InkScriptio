@@ -232,5 +232,17 @@ a `OLLAMA_BASE_URL` nasměrujte na `http://host.docker.internal:11434/v1`. Na
 Macu s 16 GB sdílí model pro přepis, LLM i systém jednu paměť; pro Ollamu
 volte malý model (do 8B) a malé kontextové okno.
 
+**Řešení potíží:**
+
+- Pokud na Macu běží Redis nebo Postgres (např. z Homebrew) na portu 6379
+  nebo 5432, Docker port nepublikuje a worker by se připojil k cizímu serveru;
+  úlohy by zůstaly ve stavu „čeká“. Skript to pozná a nespustí se. Nastavte
+  v `.env` volný port, např. `REDIS_HOST_PORT=6380` nebo
+  `POSTGRES_HOST_PORT=55432`, a Docker znovu spusťte.
+- S colimou místo Docker Desktopu může stahování image viset na
+  `load metadata`, pokud `~/.docker/config.json` obsahuje
+  `"credsStore": "desktop"` a Docker Desktop neběží. Klíč odstraňte, nebo
+  spusťte Docker Desktop.
+
 Na Macu s procesorem Intel MLX nefunguje; použijte překryvný soubor pro CPU
 popsaný výše.

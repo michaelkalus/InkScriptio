@@ -237,4 +237,16 @@ GPU, and point `OLLAMA_BASE_URL` to `http://host.docker.internal:11434/v1`.
 On a 16 GB Mac, the transcription model, the LLM and the system share one pool
 of memory; choose a small model (8B or less) with a small context window.
 
+**Troubleshooting:**
+
+- If Redis or Postgres runs on the Mac itself (for example from Homebrew) on
+  port 6379 or 5432, Docker does not publish the port and the worker would
+  connect to the wrong server; jobs would stay pending. The script detects
+  this and refuses to start. Set a free port in `.env`, for example
+  `REDIS_HOST_PORT=6380` or `POSTGRES_HOST_PORT=55432`, and restart Docker.
+- With colima instead of Docker Desktop, image pulls can hang at
+  `load metadata` when `~/.docker/config.json` contains
+  `"credsStore": "desktop"` and Docker Desktop is not running. Remove the key
+  or start Docker Desktop.
+
 MLX does not run on Intel Macs; use the CPU override described above.

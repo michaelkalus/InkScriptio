@@ -77,6 +77,23 @@ export DB_PORT="${POSTGRES_HOST_PORT:-$(env_value POSTGRES_HOST_PORT)}"
 export DB_PORT="${DB_PORT:-5432}"
 REDIS_PORT="${REDIS_HOST_PORT:-$(env_value REDIS_HOST_PORT)}"
 REDIS_PORT="${REDIS_PORT:-6379}"
+# A Redis or Postgres installed on the Mac (Homebrew) that already listens on the
+# port makes Docker skip publishing it, and the worker would silently use the
+# wrong server: jobs then stay "pending" forever. Refuse to start in that case.
+check_port_owner() {
+    local port="$1" var="$2" owner
+    command -v lsof >/dev/null 2>&1 || return 0
+    owner="$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -Fc 2>/dev/null | sed -n 's/^c//p' | head -n 1)"
+    case "$owner" in
+        redis-ser*|redis*|postgres*|postmaste*)
+            echo "Port $port is used by a local '$owner' on this Mac, not by the Docker container." >&2
+            echo "Set $var to a free port in .env and restart the Docker stack." >&2
+            exit 1 ;;
+    esac
+}
+check_port_owner "$DB_PORT" POSTGRES_HOST_PORT
+check_port_owner "$REDIS_PORT" REDIS_HOST_PORT
+
 export CELERY_BROKER_URL="$(host_redis_url "$(env_value CELERY_BROKER_URL)")"
 export CELERY_RESULT_BACKEND="$(host_redis_url "$(env_value CELERY_RESULT_BACKEND)")"
 
