@@ -110,6 +110,8 @@ kdo se na port dostane, na všeobecně známý community string `public`.
   úloha jako neúspěšnou a z rozhraní ji lze spustit znovu.
 - Dlouhé nahrávky se zpracovávají po chuncích; neúspěšný chunk se zkusí
   třikrát znovu a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
+  Parakeet a Canary uvedou chunk bez výstupu modelu jako chybějící; takový
+  chunk nelze zopakovat samostatně.
 - Úlohy nemají žádný globální časový limit. Zaseknutou úlohu lze zrušit
   z rozhraní nebo restartem workeru (`docker compose restart celery-local`).
 

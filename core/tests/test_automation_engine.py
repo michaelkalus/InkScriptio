@@ -661,6 +661,18 @@ class IncompleteTranscriptTest(EngineBase):
         self.assertIsNone(run.transcript_failed_chunks)
         self.assertIsNone(run.transcript_total_chunks)
 
+    def test_start_run_marks_nemo_transcription_with_empty_chunks(self):
+        # Parakeet/Canary record chunks without output without is_chunked.
+        Transcription.objects.filter(pk=self.t.pk).update(
+            is_chunked=False, total_chunks=3,
+            failed_chunks=[{'index': 1, 'start': 600, 'end': 1210,
+                            'error': 'x', 'retryable': False}])
+        self.t.refresh_from_db()
+        run = self.refresh(self.start(self.make_automation(['done'])))
+        self.assertTrue(run.transcript_incomplete)
+        self.assertEqual(run.transcript_failed_chunks, 1)
+        self.assertEqual(run.transcript_total_chunks, 3)
+
     def test_chained_run_inherits_from_parent(self):
         self.make_partial()
         parent = self.make_automation(['done'], name='parent')

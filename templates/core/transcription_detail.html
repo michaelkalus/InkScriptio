@@ -379,14 +379,22 @@ function tagInput() {
                         <span class="text-stone-700">
                             {% blocktrans with start=chunk.start|floatformat:0 end=chunk.end|floatformat:0 %}Missing: {{ start }}s - {{ end }}s{% endblocktrans %}
                         </span>
+                        {% if chunk.retryable is False %}
+                        <span class="text-stone-500 text-xs ml-2">({% trans chunk.error %})</span>
+                        {% else %}
                         <span class="text-stone-500 text-xs ml-2">({{ chunk.error|truncatechars:50 }})</span>
+                        {% endif %}
                     </div>
+                    {% if chunk.retryable is False %}
+                    <span class="text-stone-500 text-xs">{% trans "Retry not available for this model" %}</span>
+                    {% else %}
                     <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
                         {% csrf_token %}
                         <button type="submit" class="text-ink-600 hover:text-ink-800 text-sm font-medium">
                             {% trans "Retry" %}
                         </button>
                     </form>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>

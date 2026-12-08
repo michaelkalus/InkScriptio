@@ -149,13 +149,14 @@ def _precheck_reason(run):
 # -- public API --------------------------------------------------------------
 
 def _transcript_state(transcription):
-    """Incomplete-transcript fields for a new run (chunked with failed chunks)."""
-    failed = transcription.failed_chunks or []
-    if not (transcription.is_chunked and failed):
+    """Incomplete-transcript fields for a new run (Transcription.incomplete_chunk_counts)."""
+    counts = transcription.incomplete_chunk_counts()
+    if counts is None:
         return {'transcript_incomplete': False, 'transcript_failed_chunks': None,
                 'transcript_total_chunks': None}
-    return {'transcript_incomplete': True, 'transcript_failed_chunks': len(failed),
-            'transcript_total_chunks': transcription.total_chunks}
+    failed, total = counts
+    return {'transcript_incomplete': True, 'transcript_failed_chunks': failed,
+            'transcript_total_chunks': total}
 
 
 def evaluate_triggers(transcription):

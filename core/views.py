@@ -1066,6 +1066,14 @@ def retry_failed_chunk(request, pk, chunk_index):
         messages.error(request, _("This chunk is not marked as failed."))
         return redirect('core:transcription_detail', pk=pk)
 
+    # retry_single_chunk re-transcribes with WhisperX and merges chunk_results;
+    # chunks marked retryable=False (Parakeet/Canary) cannot be retried that way.
+    chunk = next(c for c in transcription.failed_chunks if c['index'] == chunk_index)
+    if chunk.get('retryable', True) is False:
+        messages.error(request, _("This part cannot be retried for this model. "
+                                  "Start a new transcription of the file instead."))
+        return redirect('core:transcription_detail', pk=pk)
+
     # Remove from failed list
     transcription.failed_chunks = [c for c in transcription.failed_chunks if c['index'] != chunk_index]
     transcription.save(update_fields=['failed_chunks'])

@@ -508,6 +508,19 @@ class Transcription(models.Model):
         from datetime import timedelta
         return self.processing_started_at + timedelta(seconds=seconds)
 
+    def incomplete_chunk_counts(self):
+        """(failed, total) when parts of the audio are missing from the text, else None.
+
+        A transcript is incomplete when failed_chunks is non-empty: chunks that
+        failed after retries (WhisperX/Qwen3 chunked paths) or for which a NeMo
+        model returned no output (Parakeet/Canary, recorded without is_chunked).
+        total is total_chunks and may be None.
+        """
+        failed = self.failed_chunks or []
+        if not failed:
+            return None
+        return len(failed), self.total_chunks
+
     def get_processing_warnings(self):
         """Return user-friendly warnings about processing issues."""
         if not self.processing_notes:

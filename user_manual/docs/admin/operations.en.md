@@ -107,6 +107,8 @@ with the well-known community string `public`.
   periodic cleanup task and can be started again from the interface.
 - Long recordings are processed in chunks; a failed chunk is retried three
   times, and individual failed chunks can be retried from the transcript page.
+  Parakeet and Canary list a chunk without model output as missing; such a
+  chunk cannot be retried individually.
 - There is no global time limit on a job. A stuck job can be cancelled from
   the interface or by restarting the worker
   (`docker compose restart celery-local`).

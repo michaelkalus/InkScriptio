@@ -6,6 +6,7 @@ import logging
 from celery import shared_task
 from django.conf import settings
 from django.utils import translation
+from django.utils.translation import gettext_noop
 
 from core import gpu_lock
 from core import languages as transcription_languages
@@ -1178,8 +1179,32 @@ def _words_to_segments(word_timestamps: list, full_text_raw: str, audio_duration
     return segments_list
 
 
+# Fixed error text of a NeMo chunk for which the model returned no output
+# (stored in Transcription.failed_chunks, translated when displayed).
+NEMO_EMPTY_CHUNK_ERROR = gettext_noop("The model returned no output for this part")
+
+
+def _record_nemo_chunk_report(transcription, chunk_report):
+    """Store the chunk state of a split Parakeet/Canary run on the transcription.
+
+    Only for runs split into more than one chunk: total_chunks plus the chunks
+    that returned no output in failed_chunks (marked retryable=False, because
+    retry_single_chunk re-transcribes with WhisperX and merges chunk_results,
+    which NeMo runs never store). is_chunked is left False on purpose: it means
+    "WhisperX/Qwen3 chunked pipeline" to the progress display, the ETA and the
+    "all chunks failed" check.
+    """
+    total = chunk_report.get('total') or 0
+    if total <= 1:
+        return
+    transcription.total_chunks = total
+    transcription.failed_chunks = list(chunk_report.get('failed') or [])
+    transcription.save(update_fields=['total_chunks', 'failed_chunks'])
+
+
 def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: str, nemo_filename: str,
-                     hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool):
+                     hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool,
+                     chunk_report: dict = None):
     """
     Shared NeMo pipeline for Parakeet and Canary.
 
@@ -1194,6 +1219,10 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
       5 min and a one-shot local-attention retry on CUDA OOM.
     - Word-level timestamps -> sentence segments, pyannote diarization on the
       original file, smart speaker merging.
+    - chunk_report (optional dict, filled in place): 'total' = number of chunks,
+      'failed' = chunks for which the model returned no output at all, in the
+      Transcription.failed_chunks shape. A chunk with empty text (silence) is
+      not a failure. An exception in a chunk still fails the whole run.
     """
     try:
         import torch
@@ -1254,6 +1283,10 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
 
             word_timestamps = []
             text_parts = []
+            failed_chunks = []
+            if chunk_report is not None:
+                chunk_report['total'] = len(chunks)
+                chunk_report['failed'] = failed_chunks
             half_overlap = overlap_seconds / 2.0
             for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
                 logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
@@ -1269,6 +1302,15 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
                     _use_local_attention("CUDA OOM fallback")
                     output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
                 if not output:
+                    logger.warning(f"{label}: no output for chunk {i + 1}/{len(chunks)} "
+                                   f"({chunk_start:.0f}-{chunk_end:.0f}s)")
+                    failed_chunks.append({
+                        "index": i,
+                        "start": chunk_start,
+                        "end": chunk_end,
+                        "error": NEMO_EMPTY_CHUNK_ERROR,
+                        "retryable": False,
+                    })
                     continue
                 result = output[0]
                 chunk_text = getattr(result, 'text', '').strip()
@@ -1340,7 +1382,7 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
     return full_text, segments_list
 
 
-def transcribe_parakeet(audio_path: str, language: str):
+def transcribe_parakeet(audio_path: str, language: str, chunk_report: dict = None):
     """
     NVIDIA Parakeet TDT 0.6B v3 (NeMo). Language is detected automatically by the
     model; `language` is accepted only for interface parity. See _transcribe_nemo().
@@ -1354,10 +1396,11 @@ def transcribe_parakeet(audio_path: str, language: str):
         hf_model_id="nvidia/parakeet-tdt-0.6b-v3",
         transcribe_kwargs={"timestamps": True},
         attention_switching=True,
+        chunk_report=chunk_report,
     )
 
 
-def transcribe_canary(audio_path: str, language: str):
+def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None):
     """
     NVIDIA Canary 1B v2 (NeMo, EncDecMultiTask). Needs an explicit language:
     source_lang == target_lang gives plain transcription (no translation).
@@ -1373,6 +1416,7 @@ def transcribe_canary(audio_path: str, language: str):
         hf_model_id="nvidia/canary-1b-v2",
         transcribe_kwargs={"source_lang": language, "target_lang": language, "timestamps": True, "batch_size": 1},
         attention_switching=False,
+        chunk_report=chunk_report,
     )
 
 
@@ -1680,10 +1724,16 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 full_text, segments_list = transcribe_qwen3_chunked(transcription, audio_path)
             elif model_choice == Transcription.WhisperModel.PARAKEET or model_choice == 'nvidia-parakeet':
                 transcription.update_step("Processing with Parakeet...")
-                full_text, segments_list = transcribe_parakeet(audio_path, transcription.language)
+                chunk_report = {}
+                full_text, segments_list = transcribe_parakeet(
+                    audio_path, transcription.language, chunk_report=chunk_report)
+                _record_nemo_chunk_report(transcription, chunk_report)
             elif model_choice == Transcription.WhisperModel.CANARY or model_choice == 'nvidia-canary-1b-v2':
                 transcription.update_step("Processing with Canary...")
-                full_text, segments_list = transcribe_canary(audio_path, transcription.language)
+                chunk_report = {}
+                full_text, segments_list = transcribe_canary(
+                    audio_path, transcription.language, chunk_report=chunk_report)
+                _record_nemo_chunk_report(transcription, chunk_report)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)
