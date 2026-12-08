@@ -40,7 +40,7 @@
             {% if transcription.title %}<span class="break-all">{{ transcription.display_filename }}</span> · {% endif %}
             {% if transcription.display_duration %}<span class="font-mono">{{ transcription.display_duration|format_time }}</span> · {% endif %}
             {{ transcription.get_whisper_model_display }} · {{ transcription.get_language_display }} ·
-            {% if transcription.processing_strategy == 'cloud_fast' or transcription.processing_strategy == 'cloud' %}{% trans "cloud" %}{% else %}<span class="inline-flex items-center gap-1"><svg class="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/></svg>{% trans "on this server" %}</span>{% endif %}
+            {% if transcription.processing_strategy == 'cloud_fast' or transcription.processing_strategy == 'cloud' %}{% trans "cloud" %}{% else %}<span class="whitespace-nowrap"><svg class="mr-1 inline-block h-3.5 w-3.5 -translate-y-px align-middle" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/></svg>{% trans "on this server" %}</span>{% endif %}
             · {{ transcription.completed_at|default:transcription.created_at|relative_day }}
         </p>
     </div>
