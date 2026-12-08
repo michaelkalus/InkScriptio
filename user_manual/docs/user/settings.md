@@ -23,9 +23,9 @@ InkScriptio vás může informovat o dokončení přepisu e-mailem. To je užite
 
 Secure mode zakazuje odesílání dat cloudovým poskytovatelům. Lze nastavit **nezávisle pro přepis a sumarizaci**.
 
-- **Secure Mode (přepis + sumarizace)** — zkratka, která zapne oba níže uvedené přepínače najednou.
-- **Secure Mode přepis** — při zapnutí je dostupná pouze lokální strategie přepisu; cloudové modely (OpenAI, Google, ElevenLabs, Deepgram) jsou skryty.
-- **Secure Mode sumarizace** — při zapnutí je dostupná pouze lokální sumarizace (Ollama); cloudové poskytovatele shrnutí (Claude, OpenAI) jsou skryty.
+- **Bezpečný režim (přepis + sumarizace)** — zkratka, která zapne oba níže uvedené přepínače najednou.
+- **Bezpečný režim přepis** — při zapnutí je dostupná pouze lokální strategie přepisu; cloudové modely (OpenAI, Google, ElevenLabs, Deepgram) jsou skryty.
+- **Bezpečný režim sumarizace** — při zapnutí je dostupná pouze lokální sumarizace (Ollama); cloudové poskytovatele shrnutí (Claude, OpenAI) jsou skryty.
 
 !!! warning "Administrátorská omezení"
     Administrátor může Secure mode vynutit globálně nebo pro váš účet. V takovém případě je příslušný přepínač zobrazený jako zakázaný (šedý) a nelze ho změnit. Svůj Secure mode lze pouze zpřísnit, ne zmírnit nad rámec toho, co povolil administrátor.

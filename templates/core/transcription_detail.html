@@ -242,7 +242,7 @@
                 <dd class="mt-1 text-sm text-stone-900">
                     {{ transcription.processing_duration_seconds|format_processing_time }}
                     <span class="text-xs text-stone-400 ml-1">
-                        ({% with rtf=transcription.processing_duration_seconds|default:1 %}{% with audio=transcription.media_file.duration_seconds|default:1 %}{{ audio|div:rtf }}x speed{% endwith %}{% endwith %})
+                        ({% with rtf=transcription.processing_duration_seconds|default:1 %}{% with audio=transcription.media_file.duration_seconds|default:1 %}{% blocktrans with speed=audio|div:rtf %}{{ speed }}x speed{% endblocktrans %}{% endwith %}{% endwith %})
                     </span>
                 </dd>
             </div>

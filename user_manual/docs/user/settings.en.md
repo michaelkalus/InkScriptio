@@ -23,9 +23,9 @@ InkScriptio can let you know by email when a transcription is finished. This is 
 
 Secure mode prevents data from being sent to cloud providers. It can be set **independently for transcription and summarisation**.
 
-- **Secure Mode (transcription + summarisation)** — a shortcut that turns on both of the switches below at once.
+- **Secure Mode (transcription + summarization)** — a shortcut that turns on both of the switches below at once.
 - **Secure Mode transcription** — when on, only the local transcription strategy is available; cloud models (OpenAI, Google, ElevenLabs, Deepgram) are hidden.
-- **Secure Mode summarisation** — when on, only local summarisation (Ollama) is available; cloud summary providers (Claude, OpenAI) are hidden.
+- **Secure Mode summarization** — when on, only local summarisation (Ollama) is available; cloud summary providers (Claude, OpenAI) are hidden.
 
 !!! warning "Administrator restrictions"
     The administrator can enforce Secure mode globally or for your account. In that case the relevant switch is shown as disabled (greyed out) and cannot be changed. You can only make your Secure mode stricter, not relax it beyond what the administrator allows.

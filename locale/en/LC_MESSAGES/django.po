@@ -2359,28 +2359,28 @@ msgid "Security"
 msgstr ""
 
 #: templates/core/user_settings.html:223
-msgid "Secure Mode (přepis + sumarizace)"
-msgstr "Secure Mode (přepis + sumarizace)"
+msgid "Secure Mode (transcription + summarization)"
+msgstr ""
 
 #: templates/core/user_settings.html:225
-msgid "Zakáže všechny cloud možnosti."
-msgstr "Zakáže všechny cloud možnosti."
+msgid "Disables all cloud options."
+msgstr ""
 
 #: templates/core/user_settings.html:239
-msgid "Secure Mode přepis"
-msgstr "Secure Mode přepis"
+msgid "Secure Mode transcription"
+msgstr ""
 
 #: templates/core/user_settings.html:245
-msgid "Cloud přepis bude zakázán."
-msgstr "Cloud přepis bude zakázán."
+msgid "Cloud transcription will be disabled."
+msgstr ""
 
 #: templates/core/user_settings.html:261
-msgid "Secure Mode sumarizace"
-msgstr "Secure Mode sumarizace"
+msgid "Secure Mode summarization"
+msgstr ""
 
 #: templates/core/user_settings.html:267
-msgid "Cloud sumarizace bude zakázána."
-msgstr "Cloud sumarizace bude zakázána."
+msgid "Cloud summarization will be disabled."
+msgstr ""
 
 #: templates/core/user_settings.html:277
 msgid "Your Current Effective Settings"
@@ -2408,8 +2408,8 @@ msgid "Transcription retention"
 msgstr ""
 
 #: templates/core/user_settings.html:295
-msgid "Secure mode přepis"
-msgstr "Secure mode přepis"
+msgid "Secure mode transcription"
+msgstr ""
 
 #: templates/core/user_settings.html:296 templates/core/user_settings.html:298
 msgid "Enabled"
@@ -2420,8 +2420,8 @@ msgid "Disabled"
 msgstr ""
 
 #: templates/core/user_settings.html:297
-msgid "Secure mode sumarizace"
-msgstr "Secure mode sumarizace"
+msgid "Secure mode summarization"
+msgstr ""
 
 #: templates/core/user_settings.html:309
 msgid "Save Settings"
@@ -3172,3 +3172,87 @@ msgstr ""
 
 msgid "Media file"
 msgstr "Media file"
+
+#: templates/core/transcription_detail.html:245
+#, python-format
+msgid "%(speed)sx speed"
+msgstr ""
+
+#: core/steps.py
+msgid "Initializing..."
+msgstr ""
+
+#: core/steps.py
+msgid "Extracting audio from video..."
+msgstr ""
+
+#: core/steps.py
+msgid "Transcribing locally..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Loading Whisper model (%(model)s)..."
+msgstr ""
+
+#: core/steps.py
+msgid "Processing transcription results..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Processing with %(engine)s..."
+msgstr ""
+
+#: core/steps.py
+msgid "Running speaker diarization..."
+msgstr ""
+
+#: core/steps.py
+msgid "Analyzing speakers (this may take a few minutes)..."
+msgstr ""
+
+#: core/steps.py
+msgid "Splitting audio into chunks..."
+msgstr ""
+
+#: core/steps.py
+msgid "Merging chunk results..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Transcribing chunk %(index)s/%(total)s (Qwen3)..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Transcribing chunk %(index)s/%(total)s..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Chunk %(index)s failed, retry %(attempt)s/%(total)s in %(delay)ss..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Retrying chunk %(index)s..."
+msgstr ""
+
+#: core/steps.py
+msgid "Uploading audio to Google Cloud Storage..."
+msgstr ""
+
+#: core/steps.py
+msgid "Sending to Google Cloud Chirp 3 for transcription..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Google Cloud: Transcribing with Chirp 3... (%(minutes)s min)"
+msgstr ""
+
+#: core/steps.py
+msgid "Google Cloud: Transcribing with Chirp 3..."
+msgstr ""
