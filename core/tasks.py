@@ -1932,12 +1932,12 @@ def post_process_live_recording(self, transcription_id: str):
         _fire_automation_triggers(transcription)
         return
 
-    audio_path = transcription.media_file.file.path
-    transcription.current_step = 'Running speaker diarization...'
-    transcription.save(update_fields=['current_step'])
-
     temp_audio = None
     try:
+        audio_path = transcription.media_file.file.path
+        transcription.current_step = 'Running speaker diarization...'
+        transcription.save(update_fields=['current_step'])
+
         # Extract audio if video
         if transcription.media_file.mime_type and transcription.media_file.mime_type.startswith('video/'):
             temp_audio = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
@@ -2613,6 +2613,15 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                 _create_summary_log(result, transcription, 'failed')
             logger.info(f"Marked AIToolResult {result.id} as failed")
             _notify_automation(automation_run_id, result.id, False)
+        elif result_id:
+            # Failed before the result was claimed (no text, template deleted, transcription
+            # not completed): the row would stay queued, so fail it here (compare-and-set).
+            from django.utils.translation import gettext as _
+            moved = AIToolResult.objects.filter(id=result_id, result__status='queued').update(
+                result={"status": "failed", "error": _("The summary could not be started")})
+            if moved:
+                logger.info(f"Marked unclaimed AIToolResult {result_id} as failed")
+            _notify_automation(automation_run_id, result_id, False)
 
         # Re-raise to mark Celery task as failed
         raise

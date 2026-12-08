@@ -190,7 +190,7 @@ class LiveHookTest(WiringBase):
         evaluate.assert_not_called()
 
 
-class SummaryCallbackTest(WiringBase):
+class SummaryBase(WiringBase):
     def setUp(self):
         super().setUp()
         self.t = Transcription.objects.create(
@@ -208,6 +208,8 @@ class SummaryCallbackTest(WiringBase):
             str(self.t.id), str(self.template.id), 'ollama', result_id=result_id,
             automation_run_id=self.run_id)
 
+
+class SummaryCallbackTest(SummaryBase):
     @patch('core.automations.engine.on_summary_finished')
     @patch('core.ollama_utils.generate_summary_with_ollama')
     def test_success(self, ollama, callback):
@@ -290,6 +292,74 @@ class SummaryCallbackTest(WiringBase):
         tasks.generate_summary_task(
             str(self.t.id), str(self.template.id), 'ollama', result_id=str(result.id))
         callback.assert_not_called()
+
+
+class UnclaimedFailureTest(SummaryBase):
+    def status_of(self, result):
+        return AIToolResult.objects.get(pk=result.pk).result
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_empty_text_fails_row_and_calls_back(self, callback):
+        self.t.text = ''
+        self.t.save()
+        result = self.queued_result()
+        with self.assertRaises(ValueError):
+            self.call(str(result.id))
+        self.assertEqual(self.status_of(result)['status'], 'failed')
+        callback.assert_called_once_with(self.run_id, str(result.id), False)
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_template_deleted_fails_row_and_calls_back(self, callback):
+        result = self.queued_result()
+        tid = str(self.template.id)
+        self.template.delete()
+        with self.assertRaises(SummaryTemplate.DoesNotExist):
+            tasks.generate_summary_task(
+                str(self.t.id), tid, 'ollama', result_id=str(result.id),
+                automation_run_id=self.run_id)
+        self.assertEqual(self.status_of(result)['status'], 'failed')
+        callback.assert_called_once_with(self.run_id, str(result.id), False)
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_manual_summary_row_failed_without_callback(self, callback):
+        self.t.text = ''
+        self.t.save()
+        result = self.queued_result()
+        with self.assertRaises(ValueError):
+            tasks.generate_summary_task(
+                str(self.t.id), str(self.template.id), 'ollama', result_id=str(result.id))
+        self.assertEqual(self.status_of(result)['status'], 'failed')
+        callback.assert_not_called()
+
+    @patch('core.automations.engine.on_summary_finished')
+    def test_does_not_overwrite_processing_row(self, callback):
+        result = self.queued_result('processing')
+        self.t.text = ''
+        self.t.save()
+        with self.assertRaises(ValueError):
+            self.call(str(result.id))
+        self.assertEqual(self.status_of(result)['status'], 'processing')
+
+
+class EmptyTextEndToEndTest(WiringBase):
+    def test_empty_text_run_fails_promptly(self):
+        template = SummaryTemplate.objects.create(name='tpl', prompt='p', is_global=True)
+        automation = Automation.objects.create(
+            owner=self.user, name='e', trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED,
+            enabled=True, condition_tag_required=False)
+        AutomationStep.objects.create(
+            automation=automation, order=1, action_type='create_summary',
+            summary_template=template, config={'mode': 'local'})
+        t = self.make_transcription(status=Transcription.Status.COMPLETED, text='   ')
+        with patch('core.tasks.advance_run', create=True) as adv, \
+                self.captureOnCommitCallbacks(execute=False):
+            engine.evaluate_triggers(t)
+        run = AutomationRun.objects.get(automation=automation, transcription=t)
+        engine.advance(run.id)
+        run.refresh_from_db()
+        self.assertEqual(run.status, AutomationRun.Status.FAILED)
+        self.assertIn('no text', run.step_results[0]['error'])
+        self.assertFalse(AIToolResult.objects.filter(transcription=t).exists())
 
 
 class EndToEndTest(WiringBase):

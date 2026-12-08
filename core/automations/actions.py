@@ -87,6 +87,9 @@ class CreateSummaryAction(Action):
         if template is None:
             return StepOutcome('failed', error=_('The summary template was deleted.'))
 
+        if not (transcription.text or '').strip():
+            return StepOutcome('failed', error=_('The transcription has no text to summarize'))
+
         if self._cap_reached(owner, site_settings):
             return StepOutcome('failed', error=_(
                 'Hourly limit of automated summaries reached.'))

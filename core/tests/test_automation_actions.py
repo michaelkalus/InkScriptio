@@ -89,6 +89,16 @@ class ExecuteTest(ActionBase):
             AuditEvent.log(AuditEvent.EventType.GENERATE_SUMMARY, user=self.user,
                            details={'automation_id': str(self.automation.id)})
 
+    def test_empty_text_fails_before_queue_and_audit(self, *_):
+        self.t.text = '  \n'
+        self.t.save()
+        outcome = self.action.execute(self.run, self.step())
+        self.assertEqual(outcome.status, 'failed')
+        self.assertIn('no text', outcome.error)
+        self.assertFalse(AIToolResult.objects.filter(transcription=self.t).exists())
+        self.assertFalse(AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.GENERATE_SUMMARY).exists())
+
     def test_hourly_cap(self, *_):
         self.site.automation_summaries_per_hour = 2
         self.site.save()

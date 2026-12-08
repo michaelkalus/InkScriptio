@@ -3503,3 +3503,11 @@ msgstr "Krok byl přerušen"
 #: core/automations/engine.py
 msgid "The summary was deleted"
 msgstr "Sumarizace byla smazána"
+
+#: core/tasks.py
+msgid "The summary could not be started"
+msgstr "Sumarizaci se nepodařilo spustit"
+
+#: core/automations/actions.py
+msgid "The transcription has no text to summarize"
+msgstr "Přepis neobsahuje žádný text k sumarizaci"
