@@ -2035,7 +2035,7 @@ def post_process_live_recording(self, transcription_id: str):
 
 
 @shared_task
-def cleanup_orphaned_transcriptions(on_startup=False):
+def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None):
     """
     Reconcile transcriptions whose Celery task no longer exists. Called on worker
     startup (with delay) and periodically.
@@ -2108,7 +2108,7 @@ def cleanup_orphaned_transcriptions(on_startup=False):
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
 
     # Also clean up orphaned summaries (queued/processing with no active Celery task)
-    cleanup_orphaned_summaries(on_startup=on_startup)
+    cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues)
 
 
 # A summary still 'queued' this long is no longer waiting in the broker.
@@ -2117,7 +2117,7 @@ SUMMARY_QUEUED_TIMEOUT_HOURS = 6
 SUMMARY_PROCESSING_TIMEOUT_MINUTES = 30
 
 
-def cleanup_orphaned_summaries(on_startup=False):
+def cleanup_orphaned_summaries(on_startup=False, worker_queues=None):
     """
     Find AIToolResults stuck in 'queued' or 'processing' state and mark them
     as failed. Summaries don't store celery_task_id, so we use time thresholds.
@@ -2125,8 +2125,11 @@ def cleanup_orphaned_summaries(on_startup=False):
     'processing' is measured from result['processing_started_at'] (written when
     the task claims the row; created_at for rows claimed before that key existed):
       - periodic (every 10 min): failed after 30 minutes of processing;
-      - on startup (after a worker restart): failed regardless of age, the
-        restarted worker lost the task.
+      - on startup (after a worker restart): failed regardless of age only
+        when the restarted worker consumes the summary's queue
+        (summary_queue_for(llm_provider) in worker_queues), because only then
+        was the task lost. Unknown worker_queues fail nothing here; the
+        periodic timeout handles those.
     'queued' rows may legitimately wait in the broker behind other summaries
     (summary_queue runs one at a time), so both paths fail them only after
     6 hours.
@@ -2142,7 +2145,9 @@ def cleanup_orphaned_summaries(on_startup=False):
     from django.utils.dateparse import parse_datetime
 
     from core.models import AIToolResult
+    from core.summary_service import summary_queue_for
 
+    worker_queues = set(worker_queues or []) if on_startup else set()
     now = timezone.now()
     queued_cutoff = now - timedelta(hours=SUMMARY_QUEUED_TIMEOUT_HOURS)
     processing_cutoff = now - timedelta(minutes=SUMMARY_PROCESSING_TIMEOUT_MINUTES)
@@ -2155,7 +2160,8 @@ def cleanup_orphaned_summaries(on_startup=False):
             stale = r.created_at < queued_cutoff
         elif status == 'processing':
             started = parse_datetime(r.result.get('processing_started_at') or '') or r.created_at
-            stale = on_startup or started < processing_cutoff
+            lost_with_worker = summary_queue_for(r.llm_provider) in worker_queues
+            stale = lost_with_worker or started < processing_cutoff
         else:
             stale = False
         if stale:

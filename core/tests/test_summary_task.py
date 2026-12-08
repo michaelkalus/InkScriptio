@@ -201,7 +201,8 @@ class OrphanSummaryCleanupTest(TestCase):
         self.transcription = Transcription.objects.create(
             owner=self.user, status=Transcription.Status.COMPLETED, text='x')
 
-    def _stuck_summary(self, minutes_ago, status='queued', started_minutes_ago=None):
+    def _stuck_summary(self, minutes_ago, status='queued', started_minutes_ago=None,
+                       provider='ollama'):
         from datetime import timedelta
         from django.utils import timezone
         result = {'status': status}
@@ -210,15 +211,15 @@ class OrphanSummaryCleanupTest(TestCase):
                 timezone.now() - timedelta(minutes=started_minutes_ago)).isoformat()
         r = AIToolResult.objects.create(
             transcription=self.transcription, tool_type='summary',
-            llm_provider='ollama', result=result)
+            llm_provider=provider, result=result)
         # created_at is auto_now_add; backdate it via a raw update.
         AIToolResult.objects.filter(pk=r.pk).update(
             created_at=timezone.now() - timedelta(minutes=minutes_ago))
         return r
 
-    def _cleanup(self, on_startup=False):
+    def _cleanup(self, on_startup=False, worker_queues=None):
         from core.tasks import cleanup_orphaned_summaries
-        cleanup_orphaned_summaries(on_startup=on_startup)
+        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues)
 
     def _status(self, r):
         r.refresh_from_db()
@@ -258,10 +259,59 @@ class OrphanSummaryCleanupTest(TestCase):
         processing = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
         queued = self._stuck_summary(minutes_ago=40)
         old_queued = self._stuck_summary(minutes_ago=7 * 60)
-        self._cleanup(on_startup=True)
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'])
         self.assertEqual(self._status(processing), 'failed')
         self.assertEqual(self._status(queued), 'queued')
         self.assertEqual(self._status(old_queued), 'failed')
+
+    def test_startup_of_transcription_worker_leaves_ollama_summary(self):
+        r = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
+        self._cleanup(on_startup=True, worker_queues=['local_queue'])
+        self.assertEqual(self._status(r), 'processing')
+
+    def test_startup_of_summary_worker_fails_ollama_summary(self):
+        r = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
+        self._cleanup(on_startup=True, worker_queues=['summary_queue'])
+        self.assertEqual(self._status(r), 'failed')
+
+    def test_startup_of_default_worker_fails_only_anthropic_summary(self):
+        anthropic = self._stuck_summary(minutes_ago=2, status='processing',
+                                        started_minutes_ago=1, provider='anthropic')
+        ollama = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
+        self._cleanup(on_startup=True, worker_queues=['celery'])
+        self.assertEqual(self._status(anthropic), 'failed')
+        self.assertEqual(self._status(ollama), 'processing')
+
+    def test_startup_with_unknown_queues_fails_nothing(self):
+        anthropic = self._stuck_summary(minutes_ago=2, status='processing',
+                                        started_minutes_ago=1, provider='anthropic')
+        ollama = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
+        for queues in (None, []):
+            self._cleanup(on_startup=True, worker_queues=queues)
+            self.assertEqual(self._status(anthropic), 'processing')
+            self.assertEqual(self._status(ollama), 'processing')
+
+    def test_startup_never_fails_young_queued_summary(self):
+        queued = self._stuck_summary(minutes_ago=5 * 60)
+        anthropic_queued = self._stuck_summary(minutes_ago=5 * 60, provider='anthropic')
+        self._cleanup(on_startup=True, worker_queues=['summary_queue', 'celery', 'local_queue'])
+        self.assertEqual(self._status(queued), 'queued')
+        self.assertEqual(self._status(anthropic_queued), 'queued')
+
+    @patch('inkscriptio.celery.app.control.inspect')
+    def test_startup_transcription_cleanup_passes_worker_queues(self, mock_inspect):
+        from core.tasks import cleanup_orphaned_transcriptions
+        inspector = MagicMock()
+        inspector.active.return_value = {'w1': [{'id': 'alive'}]}
+        inspector.reserved.return_value = {}
+        mock_inspect.return_value = inspector
+        Transcription.objects.create(
+            owner=self.user, status=Transcription.Status.PROCESSING, celery_task_id='alive')
+        r = self._stuck_summary(minutes_ago=2, status='processing', started_minutes_ago=1)
+        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['local_queue'])
+        self.assertEqual(self._status(r), 'processing')
+        cleanup_orphaned_transcriptions(on_startup=True, worker_queues=['summary_queue'])
+        self.assertEqual(self._status(r), 'failed')
 
     def test_cleanup_writes_summary_log(self):
         from core.models import SummaryLog
