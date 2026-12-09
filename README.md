@@ -5,6 +5,18 @@
   </picture>
 </h1>
 
+<p align="center"><strong>English</strong> · <a href="README.cs.md">Čeština</a></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="#project-status"><img src="https://img.shields.io/badge/status-public%20beta-orange" alt="Status: public beta"></a>
+  <a href="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml"><img src="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="#hardware-and-platforms"><img src="https://img.shields.io/badge/platform-Linux%20%2B%20NVIDIA%20GPU-76b900" alt="Platform: Linux + NVIDIA GPU"></a>
+  <img src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ed" alt="Deploy: Docker Compose">
+  <img src="https://img.shields.io/badge/python-3.11-3776ab" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/django-5.2-0c4b33" alt="Django 5.2">
+</p>
+
 <p align="center"><strong>Your recordings. Your infrastructure. Your AI.</strong></p>
 
 <p align="center">
@@ -74,12 +86,13 @@ InkScriptio does and does not do.
 
 | Area | What is included |
 |---|---|
-| Input | File upload (audio and video), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, HTTP API with per-user API keys for scripts and recording devices |
+| Input | File upload (audio and video, up to 10 files at once), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, HTTP API with per-user API keys for scripts and recording devices |
 | Local speech recognition | faster-whisper, WhisperX, NVIDIA Parakeet TDT 0.6B v3, NVIDIA Canary 1B v2, Qwen3-ASR 1.7B |
 | Speaker diarization | pyannote.audio, with speaker renaming in the transcript |
 | Live transcription | Microphone (and shared tab or screen audio where the browser supports it) streamed over WebSocket with a live preview; speakers are assigned after the recording ends |
 | Transcript editor | Segment editing synchronized with a waveform player, speaker labels, flags, tags, search and filters |
 | AI summaries | Local LLM through Ollama, or Anthropic Claude if the administrator enables it; reusable summary templates |
+| Automations | [Per-user rules](user_manual/docs/user/automations.en.md): when a transcription completes (optionally only with given tags or from a given source), create a summary with a chosen template and optionally email it to the owner; switched off until the administrator enables it |
 | Export | TXT, PDF and DOCX from the interface; SRT and VTT through the device API |
 | Users and access | Local accounts, Microsoft Entra ID (Azure AD) SSO with group restriction, per-user API keys, per-user data isolation |
 | Administration | Enabled-model management, secure mode (cloud processing disabled), retention policies, audit log, usage report, system diagnostics, queue monitoring |

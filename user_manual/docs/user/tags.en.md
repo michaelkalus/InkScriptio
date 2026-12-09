@@ -31,3 +31,5 @@ In the **Transcriptions** section, click a tag name on any transcription — the
 ## Automatic deletion of tags
 
 A tag exists as long as it is assigned to at least one transcription. When you remove a tag from its last transcription, the tag is removed from the system automatically. You do not need to manage tags by hand.
+
+The exception is a tag used by the condition of one of your [automations](automations.md): it is kept so that the automation keeps working.

@@ -3429,6 +3429,11 @@ msgstr ""
 msgid "Create summary"
 msgstr ""
 
+# Automation editor: where the summary of a step is created
+msgctxt "automation step"
+msgid "Processing"
+msgstr "Processing"
+
 #: core/automations/actions.py
 msgid "Invalid summary mode."
 msgstr ""

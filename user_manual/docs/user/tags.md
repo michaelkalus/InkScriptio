@@ -31,3 +31,5 @@ V sekci **Přepisy** klikněte na název štítku v libovolném přepisu — sez
 ## Automatické mazání štítků
 
 Štítek existuje, dokud je přiřazen alespoň k jednomu přepisu. Pokud odeberete štítek z posledního přepisu, štítek se automaticky odstraní ze systému. Nemusíte štítky spravovat ručně.
+
+Výjimkou je štítek, který používá podmínka některé vaší [automatizace](automations.md): ten zůstane zachován, aby automatizace dál fungovala.

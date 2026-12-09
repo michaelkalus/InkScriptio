@@ -5,9 +5,10 @@ that each step works and take the screenshots used in the manual.
 The walkthrough is meant for a fresh instance and a user without any data, so
 the "-empty" screenshots really show the first run. It then uploads a recording,
 waits for the transcription, edits it, tags it, generates a summary, exports
-it, and visits every page the manual describes. With --admin-user it also
-captures the Django admin pages for the administration part, in the language
-given by --lang; --only-admin skips the user walkthrough and takes just those.
+it, creates an automation and visits every page the manual describes. With
+--admin-user it also captures the Django admin pages for the administration
+part, in the language given by --lang; --only-admin skips the user walkthrough
+and takes just those, --only-automations takes just the automation screenshots.
 
 Usage:
     pip install playwright && playwright install chromium
@@ -19,6 +20,12 @@ Czech and <name>.en.png for English (the manual picks the localized file).
 Run it once per language, each time with a user that has no data yet.
 The exit code is 1 when a check fails; the report is printed and saved as
 walkthrough-<lang>.json next to the screenshots (not committed).
+
+Automations must be switched on in Site Settings (Automations enabled) for the
+automation screenshots; pass --skip-automations where they are off. To retake
+only those screenshots, without uploading a recording:
+    python scripts/manual_walkthrough.py --url ... --user jana --password ... \
+        --lang cs --only-automations
 """
 import argparse
 import json
@@ -304,6 +311,55 @@ class Walkthrough:
         self.visit(page, "templates/", "summary-templates")
         return "7 pages"
 
+    def automations(self, page):
+        """Settings -> Automations: the empty list, the editor of a saved
+        automation, and the list with it."""
+        self.visit(page, "settings/automations/")
+        if page.locator("a[href$='/settings/automations/new/']").count() == 0:
+            raise AssertionError(
+                "a new automation cannot be created (Automations enabled is off in Site Settings, "
+                "or the user reached the limit); use --skip-automations")
+        if page.locator(".automation-delete-form").count() == 0:
+            self.shot(page, "automations-empty")
+        self.visit(page, "settings/automations/new/", expect="#id_name")
+        czech = self.lang == "cs"
+        name = self.args.automation_name or ("Porady: souhrn e-mailem" if czech else "Meetings: summary by email")
+        page.fill("#id_name", name)
+        page.fill("#id_tags", self.args.automation_tags or ("porada" if czech else "meeting"))
+        if page.locator("#id_steps_0_action_type").count() == 0:
+            page.click("form button[type='button']:has(svg)")
+            page.wait_for_timeout(300)
+        page.select_option("#id_steps_0_action_type", "create_summary")
+        templates = page.locator("#id_steps_0_summary_template option").evaluate_all(
+            "els => els.filter(e => e.value).map(e => e.value)")
+        if not templates:
+            raise AssertionError("no summary template to choose from")
+        page.select_option("#id_steps_0_summary_template", templates[0])
+        # The email step is offered only when the administrator allowed the
+        # email channel and the user has an address.
+        steps = "summary"
+        email_allowed = page.locator("#id_steps_0_action_type option[value='send_email']:not([disabled])").count()
+        if email_allowed:
+            page.click("form button[type='button']:has(svg)")
+            page.wait_for_timeout(300)
+            page.select_option("#id_steps_1_action_type", "send_email")
+            steps = "summary and email"
+        page.click("form.max-w-3xl button[type='submit']")
+        page.wait_for_url("**/settings/automations/", timeout=15000)
+        self.settle(page)
+        link = page.locator("li a.font-display", has_text=name).first
+        if link.count() == 0:
+            raise AssertionError("the saved automation is not in the list")
+        # The editor is captured after saving: only then do the headings of
+        # the cards and the run history reflect what was entered.
+        link.click()
+        page.wait_for_selector("#id_name")
+        self.settle(page)
+        self.shot(page, "automation-edit", full_page=True)
+        # A fresh visit, so the "saved" toast is not in the picture.
+        self.visit(page, "settings/automations/", "automations")
+        return f"automation '{name}' saved ({steps})"
+
     def manual(self, page):
         response = page.goto(f"{self.base}/manual/")
         self.settle(page)
@@ -362,6 +418,10 @@ class Walkthrough:
             if not self.step("sign in", self.login, page, args.user, args.password):
                 browser.close()
                 return self.finish()
+            if args.only_automations:
+                self.step("create an automation", self.automations, page)
+                browser.close()
+                return self.finish()
             if not args.skip_first_run:
                 self.step("first run: empty pages", self.first_run_pages, page)
             if self.step("upload a recording", self.upload, page):
@@ -374,6 +434,8 @@ class Walkthrough:
                     self.step("export TXT, PDF, DOCX", self.exports, page)
                     if not args.skip_summary:
                         self.step("generate a summary", self.summary, page)
+            if not args.skip_automations:
+                self.step("create an automation", self.automations, page)
             self.step("pages with data", self.populated_pages, page)
             self.step("manual opens in the interface language", self.manual, page)
             if args.admin_user:
@@ -395,7 +457,7 @@ def main():
     parser.add_argument("--user", default="")
     parser.add_argument("--password", default="")
     parser.add_argument("--lang", choices=["cs", "en"], default="cs", help="interface language")
-    parser.add_argument("--audio", default="", help="recording to upload")
+    parser.add_argument("--audio", default="", help="recording to upload (not needed with --only-automations / --only-admin)")
     parser.add_argument("--audio-lang", default=None, help="language of the recording (default: --lang)")
     parser.add_argument("--model", default="", help="model value to select (default: the preselected one)")
     parser.add_argument("--tags", default="", help="comma-separated tags for the upload form")
@@ -410,11 +472,19 @@ def main():
     parser.add_argument("--summary-timeout", type=int, default=600)
     parser.add_argument("--skip-first-run", action="store_true", help="user already has data")
     parser.add_argument("--skip-summary", action="store_true")
+    parser.add_argument("--skip-automations", action="store_true", help="automations are off on this instance")
+    parser.add_argument("--only-automations", action="store_true",
+                        help="sign in and take only the automation screenshots")
+    parser.add_argument("--automation-name", default="", help="name of the automation (default by language)")
+    parser.add_argument("--automation-tags", default="", help="tag condition of the automation (default by language)")
     parser.add_argument("--headed", action="store_true")
     args = parser.parse_args()
     if args.only_admin:
         if not args.admin_user:
             parser.error("--only-admin needs --admin-user and --admin-password")
+    elif args.only_automations:
+        if not (args.user and args.password):
+            parser.error("--only-automations needs --user and --password")
     elif not (args.user and args.password and args.audio):
         parser.error("--user, --password and --audio are required")
     args.audio_lang = args.audio_lang or args.lang
