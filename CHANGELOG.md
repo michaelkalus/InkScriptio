@@ -8,11 +8,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - `CACHE_URL`: the rate-limit counters (login, upload and others) can be kept in Redis (`CACHE_URL=redis://redis:6379/1`, set in `.env.example`), where they survive a restart and are shared by all processes. Without it the cache stays in the memory of the web process, as before. Existing installations: add the line to `.env` and restart the stack
+- Transcription detail: segment search also matches speaker names and IDs (typing `SPEAKER_03` or a renamed speaker's name narrows the list to that speaker; an exact speaker name matches only that speaker), shows "N of M segments", and can be cleared with × or Esc. A filter button next to each speaker badge shows only that speaker's segments
 - Deployed version in the page footer and an **About** page (`/about/`), both for signed-in users only (nothing is shown on the login page), that shows whether the installation runs a released version or a development build ("3 changes after release v0.6.0"), with links to the manual, releases, source code and license, plus the full version string and the commit
 - The version comes from the `APP_VERSION` Docker build argument (`APP_VERSION=$(git describe --tags --always) docker compose up -d --build`), from the `VERSION` file in a downloaded release archive, from `git describe` in a clone, and otherwise from the latest release in `CHANGELOG.md` (shown as `v0.6.0+dev` when the changelog lists unreleased changes)
 
 ### Fixed
 
+- Transcription list never refreshed status badges: it now re-renders its rows every 3 s while any listed transcription is pending, downloading or processing, and stops once all are finished
+- Detail status polling was rate limited per user (60/min), so several open tabs shared one budget and the status stopped moving once it ran out; the limit is now per user and transcription (120/min)
+- `python manage.py cleanup_expired --dry-run` ran the real cleanup and deleted expired files, transcriptions and notes. It now deletes nothing: it reports per user and in total what the retention cleanup and the note cleanup would delete, writes no audit event and revokes no task (`cleanup_expired_files(dry_run=True)`, `cleanup_expired_notes(dry_run=True)`)
 - Processing step messages ("Transcribing locally...", "Transcribing chunk 2/4...") were shown in English to Czech users on the dashboard and the transcription detail. The task still stores the English text; it is translated when displayed (`core/steps.py`, `Transcription.current_step_display`), and a test fails for a step message without a pattern
 - Czech interface: missing translations of "Manual", "Provider" and two summary error messages, and the hardcoded "x speed" on the transcription detail
 - English interface: the Secure Mode labels and hints on the settings page contained Czech words; the source strings are English now

@@ -3375,3 +3375,24 @@ msgstr "Google Cloud: přepisuji pomocí Chirp 3... (%(minutes)s min)"
 #: core/steps.py
 msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr "Google Cloud: přepisuji pomocí Chirp 3..."
+
+#: templates/core/transcription_detail.html
+msgid "Search text or speaker..."
+msgstr "Hledat v textu nebo řečníkovi..."
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr "Hledá v textu segmentů i ve jménech řečníků"
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr "Zrušit hledání"
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr "{shown} z {total} segmentů"
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr "Zobrazit jen segmenty řečníka %(name)s"
