@@ -203,7 +203,8 @@ class RetryTaskTest(WiringBase):
         data.update(extra)
         return data
 
-    def run_retry(self, t, index, asr, expect=None, token='tok', **patches):
+    def run_retry(self, t, index, asr, expect=None, token='tok', trigger='core.automations.engine.evaluate_triggers',
+                  **patches):
         """asr: segments (chunk-local) to return, or an exception to raise from the model."""
         behaviour = {'side_effect': asr} if isinstance(asr, Exception) or callable(asr) else {'return_value': asr}
         with patch.dict('sys.modules', {'pandas': MagicMock()}), \
@@ -215,7 +216,7 @@ class RetryTaskTest(WiringBase):
                       side_effect=lambda segments, df, offset: [
                           seg(offset + s['start'], offset + s['end'], s['text']) for s in segments]), \
                 patch('time.sleep'), \
-                patch('core.automations.engine.evaluate_triggers') as evaluate:
+                patch(trigger) as evaluate:
             if expect:
                 with self.assertRaises(expect):
                     tasks.retry_single_chunk(str(t.id), index, token)
@@ -420,6 +421,58 @@ class RetryTaskTest(WiringBase):
         self.assertEqual(t.failed_chunks, [])
         self.assertEqual(t.text, 'b c')
 
+    def test_promotion_and_final_gap_start_one_incomplete_run_in_the_real_engine(self):
+        from core.models import Automation, AutomationRun, AutomationStep, SiteSettings
+        site = SiteSettings.get()
+        site.automations_enabled = True
+        site.save()
+        automation = Automation.objects.create(
+            owner=self.user, name='auto', enabled=True,
+            trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        AutomationStep.objects.create(automation=automation, order=0, action_type='send_email')
+        t = self.make([self.marked(), self.marked(index=2, start=1200, end=1805, token='t2')],
+                      status=Transcription.Status.FAILED, text='', chunk_results=[],
+                      error_message='2 of 3 chunks failed')
+        advance = 'core.automations.engine.enqueue_advance'
+        self.assertEqual(self.run_retry(t, 1, [seg(10, 590, 'b')], trigger=advance).call_count, 1)
+        run = AutomationRun.objects.get(automation=automation, transcription=t)
+        self.assertTrue(run.transcript_incomplete)
+        self.assertEqual((run.transcript_failed_chunks, run.transcript_total_chunks), (1, 3))
+        again = self.run_retry(t, 2, [seg(10, 590, 'c')], token='t2', trigger=advance)
+        again.assert_not_called()
+        self.assertEqual(t.failed_chunks, [])
+        self.assertEqual(AutomationRun.objects.filter(transcription=t).count(), 1)
+
+    def test_retry_that_lost_the_chunk_stores_nothing(self):
+        # The mark was taken over by a newer request while the model ran.
+        t = self.make([self.marked()])
+
+        def taken_over(*args, **kwargs):
+            Transcription.objects.filter(pk=t.pk).update(failed_chunks=[self.marked(token='newer')])
+            return [seg(10, 590, 'stale')]
+
+        evaluate = self.run_retry(t, 1, taken_over)
+        self.assertEqual([c['index'] for c in t.chunk_results], [0, 2])
+        self.assertEqual(t.text, 'a c')
+        self.assertEqual(t.failed_chunks[0]['retry_token'], 'newer')
+        evaluate.assert_not_called()
+
+    def test_failed_retry_that_lost_the_chunk_keeps_the_newer_entry(self):
+        t = self.make([self.marked()])
+        newer = self.marked(token='newer', error='kept')
+
+        def taken_over(*args, **kwargs):
+            Transcription.objects.filter(pk=t.pk).update(failed_chunks=[newer])
+            raise RuntimeError('boom')
+
+        self.run_retry(t, 1, taken_over)
+        self.assertEqual(t.failed_chunks, [newer])
+
+    def test_failed_retry_records_the_latest_error_and_keeps_the_range(self):
+        t = self.make([self.marked()])
+        self.run_retry(t, 1, RuntimeError('boom'))
+        self.assertEqual(t.failed_chunks, [{'index': 1, 'start': 600, 'end': 1205, 'error': 'boom', 'retries': 3}])
+
     def test_failed_transcription_recovering_only_silence_stays_failed_without_triggers(self):
         t = self.make([self.marked(), {'index': 2, 'error': 'y'}],
                       status=Transcription.Status.FAILED, text='', chunk_results=[],
@@ -607,7 +660,9 @@ class RetryViewTest(WiringBase):
         page = self.client.get(self.detail)
         self.assertContains(page, 'Retry not available')
         self.assertNotContains(page, self.url)
-        self.client.post(self.url)
+        response = self.client.post(self.url, follow=True)
+        self.assertContains(response, 'The source file was deleted')
+        self.assertNotContains(response, 'Start a new transcription')
         delay.assert_not_called()
         self.t.refresh_from_db()
         self.assertNotIn('retry_token', self.t.failed_chunks[0])

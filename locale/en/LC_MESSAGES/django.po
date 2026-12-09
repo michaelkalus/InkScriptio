@@ -602,6 +602,10 @@ msgid "Retrying this part... Reload the page to see the result."
 msgstr ""
 
 #: core/views.py
+msgid "The source file was deleted, so this part cannot be retried."
+msgstr ""
+
+#: core/views.py
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr ""
 

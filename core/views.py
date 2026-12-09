@@ -1092,6 +1092,8 @@ def retry_failed_chunk(request, pk, chunk_index):
                 # chunk_results; that is wrong for Qwen3/Parakeet/Canary (also
                 # for entries stored before the retryable key existed) and for
                 # chunks marked retryable=False.
+                if not row.media_file_id:
+                    return 'no_source'
                 if chunk.get('retryable', True) is False or not row.supports_chunk_retry:
                     return 'unsupported'
                 if Transcription.chunk_retry_in_flight(chunk):
@@ -1110,6 +1112,9 @@ def retry_failed_chunk(request, pk, chunk_index):
     outcome = set_mark(timezone.now().isoformat())
     if outcome == 'missing':
         messages.error(request, _("This chunk is not marked as failed."))
+        return detail
+    if outcome == 'no_source':
+        messages.error(request, _("The source file was deleted, so this part cannot be retried."))
         return detail
     if outcome == 'unsupported':
         messages.error(request, _("This part cannot be retried. "

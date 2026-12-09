@@ -607,6 +607,10 @@ msgid "Retrying this part... Reload the page to see the result."
 msgstr "Tato část se opakuje... Výsledek uvidíte po obnovení stránky."
 
 #: core/views.py
+msgid "The source file was deleted, so this part cannot be retried."
+msgstr "Zdrojový soubor byl smazán, tuto část proto nelze opakovat."
+
+#: core/views.py
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr "Tuto část nelze opakovat. Spusťte místo toho nový přepis souboru."
 

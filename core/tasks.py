@@ -791,7 +791,8 @@ def _record_failed_chunk(transcription, failed_info):
 
 
 def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
-                             diarization_df, language: str, max_retries: int = 3) -> bool:
+                             diarization_df, language: str, max_retries: int = 3,
+                             outcome: dict = None) -> bool:
     """
     Process a single chunk with retry logic.
 
@@ -802,12 +803,16 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
         diarization_df: DataFrame with global speaker info
         language: Language code
         max_retries: Maximum retry attempts
+        outcome: when given, nothing is written to the transcription; the
+            result entry ('result') or the failure details ('failed_info')
+            are put here and the caller stores them (single-chunk retry,
+            which may only write while it still owns the chunk)
 
     Returns:
         True if successful, False if all retries failed
     """
     from django.conf import settings
-    from core.utils import map_speakers_to_diarization
+    from core.utils import chunk_result_entry, map_speakers_to_diarization
     import time
 
     chunk_path, chunk_start, chunk_end = chunk_info
@@ -823,7 +828,10 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
             # Map speakers from global diarization and adjust timestamps to global
             segments = map_speakers_to_diarization(segments, diarization_df, chunk_start)
 
-            _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk_end)
+            if outcome is not None:
+                outcome['result'] = chunk_result_entry(chunk_index, chunk_start, segments, chunk_end)
+            else:
+                _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk_end)
 
             return True
 
@@ -845,7 +853,10 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
                     "error": str(e),
                     "retries": max_retries
                 }
-                _record_failed_chunk(transcription, failed_info)
+                if outcome is not None:
+                    outcome['failed_info'] = failed_info
+                else:
+                    _record_failed_chunk(transcription, failed_info)
                 return False
 
 
@@ -2570,8 +2581,13 @@ def _chunk_retry_range(entry):
     return start, end
 
 
-def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_seconds=0, retry_token=None):
-    """Publish the outcome of a single-chunk retry in one transaction.
+def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_seconds=0, retry_token=None,
+                        result=None, failed_info=None):
+    """Store and publish the outcome of a single-chunk retry in one transaction.
+
+    The chunk result (or the new failure details) is written only here, after
+    the ownership check on the locked row, so a retry that lost the chunk to a
+    newer request leaves no trace a later retry could publish.
 
     Recovered: the merged text and segments are written together with the
     removal of the failed entry, so the gap never disappears before the text
@@ -2583,7 +2599,7 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
     from django.db import transaction
     from django.utils import timezone
     from core.models import Transcription
-    from core.utils import merge_chunk_results
+    from core.utils import is_indexed_chunk_result, merge_chunk_results
 
     with transaction.atomic():
         row = Transcription.objects.select_for_update().filter(id=transcription_id).first()
@@ -2610,17 +2626,26 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
                         continue  # older duplicate of the same chunk
                     entry = {k: v for k, v in entry.items()
                              if k not in ('retry_requested_at', 'retry_token')}
+                    if failed_info:
+                        # Latest error of this retry; the stored range stays.
+                        entry.update({k: failed_info[k] for k in ('error', 'retries') if k in failed_info})
                 entries.append(entry)
             row.failed_chunks = entries
             row.save(update_fields=['failed_chunks'])
             return False
 
         others = [c for c in failed if c.get('index') != chunk_index]
+        fields = ['failed_chunks', 'text', 'segments']
+        if result is not None:
+            row.chunk_results = [
+                item for item in (row.chunk_results or [])
+                if not (is_indexed_chunk_result(item) and item['index'] == chunk_index)
+            ] + [result]
+            fields.append('chunk_results')
         full_text, merged_segments = merge_chunk_results(row.chunk_results, overlap_seconds)
         row.failed_chunks = others
         row.text = full_text
         row.segments = merged_segments
-        fields = ['failed_chunks', 'text', 'segments']
 
         # Same rule as the first run: a chunked transcription with usable
         # text is completed. A cancelled one is left alone.
@@ -2728,14 +2753,16 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_toke
 
         diarization_df = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
 
+        outcome = {}
         recovered = process_chunk_with_retry(
             transcription, chunk_info, chunk_index,
             diarization_df, transcription.language,
-            max_retries=3
+            max_retries=3, outcome=outcome
         )
         fire = _finish_chunk_retry(
             transcription_id, chunk_index, recovered=recovered,
-            overlap_seconds=site_settings.chunk_overlap_seconds, retry_token=retry_token)
+            overlap_seconds=site_settings.chunk_overlap_seconds, retry_token=retry_token,
+            result=outcome.get('result'), failed_info=outcome.get('failed_info'))
 
     except Exception:
         # Splitting, transcription or publishing failed: the gap stays listed
