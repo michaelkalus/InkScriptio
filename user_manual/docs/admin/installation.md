@@ -50,7 +50,7 @@ také `CSRF_TRUSTED_ORIGINS` (viz [Konfigurace](configuration.md#reverzni-proxy-
 ## 4. Spuštění
 
 ```bash
-docker compose up -d --build
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
 
