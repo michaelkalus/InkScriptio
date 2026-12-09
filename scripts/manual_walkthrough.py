@@ -215,33 +215,32 @@ class Walkthrough:
             raise AssertionError(f"flagged-only view shows {shown} segments, expected 1")
         return "flag saved, flagged-only view shows 1 segment"
 
-    def edit_segment(self, page):
+    def _open_editor(self, page):
         page.goto(self.detail_url + "edit/")
         self.settle(page)
-        row = page.locator(".segment-edit").first
+        row = page.locator(".segment").first
         row.locator(".segment-text").click()
-        form = row.locator("form")
-        area = form.locator("textarea[name='text']")
-        original = area.input_value()
-        marker = original.rstrip() + " [OK]"
-        area.fill(marker)
+        return row.locator(".segment-editor")
+
+    def _save_editor(self, page, editor, text):
+        editor.locator("textarea").fill(text)
         with page.expect_response(lambda r: "/save/" in r.url) as info:
-            form.locator("button[type='submit']").click()
+            editor.locator("button").first.click()
         if info.value.status != 200:
             raise AssertionError(f"save returned {info.value.status}")
+
+    def edit_segment(self, page):
+        editor = self._open_editor(page)
+        original = editor.locator("textarea").input_value()
+        self._save_editor(page, editor, original.rstrip() + " [OK]")
         page.goto(self.detail_url)
         self.settle(page)
         if "[OK]" not in page.inner_text("body"):
             raise AssertionError("edited text not shown on the detail page")
         # put the original text back so the screenshots stay clean
-        page.goto(self.detail_url + "edit/")
-        self.settle(page)
-        row = page.locator(".segment-edit").first
-        row.locator(".segment-text").click()
-        form = row.locator("form")
-        form.locator("textarea[name='text']").fill(original)
-        with page.expect_response(lambda r: "/save/" in r.url):
-            form.locator("button[type='submit']").click()
+        editor = self._open_editor(page)
+        self.shot(page, "transcription-edit")
+        self._save_editor(page, editor, original)
         return "segment text saved and restored"
 
     def add_tag(self, page):

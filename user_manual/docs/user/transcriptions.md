@@ -55,7 +55,12 @@ Přepis vytvořený AI můžete kdykoliv opravit:
 
 1. Klikněte na tlačítko **Upravit text** v záhlaví detailu.
 2. Klikněte na větu, kterou chcete opravit, a upravte text v poli.
-3. Změny potvrďte kliknutím na **Uložit**.
+3. Změny potvrďte kliknutím na **Uložit** (nebo Ctrl+Enter); **Zrušit** nebo Esc úpravu zahodí.
+4. Po dokončení klikněte na **Hotovo**.
+
+Stránka úprav vypadá stejně jako detail: věty jsou seskupené podle mluvčích, čas vlevo přehraje nahrávku od daného místa a u každé věty lze změnit mluvčího nebo ji označit vlaječkou. Každá věta se ukládá samostatně. Záložka **Celý text** umožní přepsat text vcelku; tím se ale všechny věty nahradí jedinou a ztratí se časy i mluvčí.
+
+![Úprava věty na stránce úprav](../assets/screenshots/transcription-edit.png)
 
 ### Práce s mluvčími
 

@@ -7,16 +7,16 @@
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
             {% trans "Settings" %}
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-stone-500">
             {% trans "Configure your default preferences for transcriptions." %}
         </p>
     </div>
 </div>
 
-<div class="bg-white shadow sm:rounded-lg">
+<div class="rounded-lg border border-stone-200 bg-white">
     <div class="px-4 py-5 sm:p-6">
         <form method="POST" class="space-y-6">
             {% csrf_token %}
@@ -329,7 +329,7 @@
 </div>
 
 <!-- Automations -->
-<div class="mt-8 bg-white shadow sm:rounded-lg">
+<div class="mt-8 rounded-lg border border-stone-200 bg-white">
     <div class="px-4 py-5 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Automations" %}</h3>
@@ -345,7 +345,7 @@
 </div>
 
 <!-- API Keys -->
-<div class="mt-8 bg-white shadow sm:rounded-lg">
+<div class="mt-8 rounded-lg border border-stone-200 bg-white">
     <div class="px-4 py-5 sm:p-6">
     <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "API Keys" %}</h3>
     <p class="mt-1 text-sm text-stone-500">

@@ -57,6 +57,24 @@
         .font-display { letter-spacing: -0.015em; }
         .font-mono { font-variant-numeric: tabular-nums; }
         html { scroll-behavior: smooth; }
+        /* One look for native controls on every page. "html body :where(x)" outranks
+           the Tailwind reset, yet any utility class on the element still wins. */
+        html body :where(select:not([multiple])) {
+            appearance: none; -webkit-appearance: none;
+            background-color: #fff;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2378716c'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 1rem 1rem;
+            padding-left: 0.75rem;
+            padding-right: 2rem;
+            border-radius: 4px;
+        }
+        html body :where(input[type="checkbox"], input[type="radio"]) { accent-color: #093c5b; }
+        html body :where(input[type="text"], input[type="url"], input[type="number"],
+                         input[type="password"], input[type="email"], input[type="search"]) {
+            padding-left: 0.75rem; padding-right: 0.75rem;
+        }
         .progress-indeterminate {
             background: linear-gradient(90deg,
                 rgb(9 60 91) 0%,
