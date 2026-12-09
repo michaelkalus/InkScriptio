@@ -4,7 +4,7 @@
 {% block title %}{% trans "Record" %} - InkScriptio{% endblock %}
 
 {% block content %}
-<div x-data="liveRecorder()" x-on:beforeunload.window="handleBeforeUnload($event)" class="max-w-4xl mx-auto">
+<div x-data="liveRecorder()" x-on:beforeunload.window="handleBeforeUnload($event)">
     <!-- Page header -->
     <div class="md:flex md:items-center md:justify-between mb-8">
         <div class="min-w-0 flex-1">
