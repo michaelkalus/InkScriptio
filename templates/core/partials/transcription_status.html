@@ -1,70 +1,53 @@
 {% load i18n %}
-<div id="transcription-status"
-     class="bg-white shadow sm:rounded-lg mb-6"
-     {% if transcription.status == 'pending' or transcription.status == 'processing' or transcription.status == 'downloading' or transcription.diarization_pending %}
+{# The single poller of the detail page. It IS #transcription-status: never wrap it #}
+{# in a second polling element (a duplicate id and two pollers break the refresh). #}
+{# The view answers HX-Refresh once the work is done. #}
+{% with working=transcription.status %}
+<div id="transcription-status" aria-live="polite"
+     {% if working == 'pending' or working == 'processing' or working == 'downloading' or transcription.diarization_pending %}
      hx-get="{% url 'core:transcription_status' pk=transcription.id %}"
      hx-trigger="every 2s"
      hx-swap="outerHTML"
      {% endif %}>
-    <div class="px-4 py-5 sm:p-6">
-        <div class="flex items-center">
-            {% include 'core/partials/status_badge.html' with status=transcription.status %}
-            {% if transcription.status == 'processing' %}
-            <span class="ml-3 text-sm text-stone-500">{% if transcription.current_step %}{{ transcription.current_step }}{% else %}{% trans "Processing..." %}{% endif %}</span>
-            {% elif transcription.status == 'downloading' %}
-            <span class="ml-3 inline-flex items-center gap-1.5 text-sm text-amber-600">
-                <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                {% trans "Downloading file..." %}
-            </span>
-            {% if transcription.media_file and transcription.media_file.is_downloading %}
-            <div class="ml-3">
-                {% include 'core/partials/download_progress.html' with file=transcription.media_file %}
-            </div>
-            {% endif %}
-            {% elif transcription.status == 'pending' %}
-            <span class="ml-3 text-sm text-stone-500">{% trans "Waiting in queue..." %}</span>
-            {% elif transcription.status == 'completed' %}
-            <span class="ml-3 text-sm text-stone-500">{% blocktrans with date=transcription.completed_at|date:"d.m.Y H:i" %}Completed at {{ date }}{% endblocktrans %}</span>
-            {% if transcription.diarization_pending %}
-            <span class="ml-3 inline-flex items-center gap-1.5 text-sm text-amber-600">
-                <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                {% trans "Assigning speakers..." %}
-            </span>
-            {% endif %}
-            {% endif %}
-        </div>
-
-        {% if transcription.is_chunked and transcription.status == 'processing' %}
-        <div class="mt-4 space-y-3">
-            <!-- Progress bar -->
-            {% with progress=transcription.completed_chunks|default:0 total=transcription.total_chunks|default:1 %}
-            {% widthratio progress total 100 as percent %}
-            <div class="w-full bg-stone-200 rounded-full h-2.5">
-                <div class="bg-ink-600 h-2.5 rounded-full transition-all duration-300" style="width: {{ percent }}%"></div>
-            </div>
-
-            <!-- Chunk count display -->
-            <div class="text-sm text-stone-600">
-                {% blocktrans with current=progress total_chunks=total %}Processing chunk {{ current }}/{{ total_chunks }}{% endblocktrans %}
-            </div>
-
-            <!-- Time info -->
-            {% if transcription.processing_started_at %}
-            <div class="text-xs text-stone-500 flex justify-between">
-                <span>{% blocktrans with elapsed=transcription.processing_started_at|timesince %}Elapsed: {{ elapsed }}{% endblocktrans %}</span>
-                {% if remaining_minutes %}
-                <span>{% blocktrans with minutes=remaining_minutes %}~{{ minutes }} min remaining{% endblocktrans %}</span>
+    {% if working == 'pending' or working == 'processing' or working == 'downloading' %}
+    <div class="mt-6 rounded-lg border border-ink-200 bg-ink-50/60 px-5 py-4">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p class="font-medium text-stone-900">
+                {% if working == 'downloading' %}{% trans "Downloading file..." %}
+                {% elif working == 'pending' %}{% trans "Waiting in queue..." %}
+                {% elif transcription.current_step %}{{ transcription.current_step_display }}
+                {% else %}{% trans "Processing..." %}{% endif %}
+            </p>
+            <p class="text-sm text-stone-600">
+                {% if transcription.is_chunked and working == 'processing' %}
+                    {% blocktrans with current=transcription.completed_chunks|default:0 total_chunks=transcription.total_chunks|default:1 %}Processing chunk {{ current }}/{{ total_chunks }}{% endblocktrans %}
+                    {% if remaining_minutes %} · {% blocktrans with minutes=remaining_minutes %}~{{ minutes }} min remaining{% endblocktrans %}{% endif %}
+                {% elif transcription.get_estimated_seconds %}
+                    {% blocktrans with time=transcription.get_estimated_time_display %}Estimated time: ~{{ time }}{% endblocktrans %}
+                    {% if transcription.get_estimated_completion_time %}{% blocktrans with ready_time=transcription.get_estimated_completion_time|date:"H:i" %}(Ready around {{ ready_time }}){% endblocktrans %}{% endif %}
                 {% endif %}
-            </div>
-            {% endif %}
-            {% endwith %}
+            </p>
         </div>
+        <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100" role="progressbar" aria-label="{% trans 'Progress' %}"
+             {% if transcription.is_chunked and transcription.total_chunks %}aria-valuemin="0" aria-valuemax="{{ transcription.total_chunks }}" aria-valuenow="{{ transcription.completed_chunks|default:0 }}"{% endif %}>
+            {% if transcription.is_chunked and transcription.total_chunks and working == 'processing' %}
+            <div class="h-full rounded-full bg-ink-600 transition-all duration-300" style="width: {% widthratio transcription.completed_chunks|default:0 transcription.total_chunks 100 %}%"></div>
+            {% else %}
+            <div class="h-full w-full progress-indeterminate"></div>
+            {% endif %}
+        </div>
+        {% if working == 'downloading' and transcription.media_file and transcription.media_file.is_downloading %}
+        <div class="mt-3">{% include 'core/partials/download_progress.html' with file=transcription.media_file %}</div>
         {% endif %}
+        <p class="mt-3 text-xs text-stone-500">
+            {% if transcription.processing_started_at %}{% blocktrans with elapsed=transcription.processing_started_at|timesince %}Elapsed: {{ elapsed }}{% endblocktrans %} · {% endif %}{% trans "The page will automatically refresh to show the results once it's finished." %}
+        </p>
     </div>
+    {% elif transcription.diarization_pending %}
+    <p class="mt-4 inline-flex items-center gap-2 text-sm text-amber-800">
+        <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+        {% trans "Assigning speakers..." %}
+    </p>
+    {% endif %}
 </div>
+{% endwith %}

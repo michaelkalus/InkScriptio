@@ -5,6 +5,19 @@
   </picture>
 </h1>
 
+<p align="center"><strong>English</strong> · <a href="README.cs.md">Čeština</a></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="#project-status"><img src="https://img.shields.io/badge/status-public%20beta-orange" alt="Status: public beta"></a>
+  <a href="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml"><img src="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="#hardware-and-platforms"><img src="https://img.shields.io/badge/platform-Linux%20%2B%20NVIDIA%20GPU-76b900" alt="Platform: Linux + NVIDIA GPU"></a>
+  <a href="user_manual/docs/admin/hardware.en.md#macos"><img src="https://img.shields.io/badge/macOS%20%28Apple%20Silicon%29-experimental-dfb317?logo=apple" alt="macOS (Apple Silicon): experimental"></a>
+  <img src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ed" alt="Deploy: Docker Compose">
+  <img src="https://img.shields.io/badge/python-3.11-3776ab" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/django-5.2-0c4b33" alt="Django 5.2">
+</p>
+
 <p align="center"><strong>Your recordings. Your infrastructure. Your AI.</strong></p>
 
 <p align="center">
@@ -74,12 +87,13 @@ InkScriptio does and does not do.
 
 | Area | What is included |
 |---|---|
-| Input | File upload (audio and video), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, HTTP API with per-user API keys for scripts and recording devices |
+| Input | File upload (audio and video, up to 10 files at once), download from a URL (including SharePoint / OneDrive sharing links), recording in the browser, HTTP API with per-user API keys for scripts and recording devices |
 | Local speech recognition | faster-whisper, WhisperX, NVIDIA Parakeet TDT 0.6B v3, NVIDIA Canary 1B v2, Qwen3-ASR 1.7B |
 | Speaker diarization | pyannote.audio, with speaker renaming in the transcript |
 | Live transcription | Microphone (and shared tab or screen audio where the browser supports it) streamed over WebSocket with a live preview; speakers are assigned after the recording ends |
 | Transcript editor | Segment editing synchronized with a waveform player, speaker labels, flags, tags, search and filters |
 | AI summaries | Local LLM through Ollama, or Anthropic Claude if the administrator enables it; reusable summary templates |
+| Automations | [Per-user rules](user_manual/docs/user/automations.en.md): when a transcription completes (optionally only with given tags or from a given source), create a summary with a chosen template and optionally email it to the owner; switched off until the administrator enables it |
 | Export | TXT, PDF and DOCX from the interface; SRT and VTT through the device API |
 | Users and access | Local accounts, Microsoft Entra ID (Azure AD) SSO with group restriction, per-user API keys, per-user data isolation |
 | Administration | Enabled-model management, secure mode (cloud processing disabled), retention policies, audit log, usage report, system diagnostics, queue monitoring |
@@ -125,8 +139,8 @@ available in Czech and English.
 Requirements: a Linux host with Docker and Docker Compose v2, an NVIDIA GPU with
 the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
 and internet access for the first model download. See
-[Hardware and platforms](user_manual/docs/admin/hardware.en.md) for details and for running
-without a GPU.
+[Hardware and platforms](user_manual/docs/admin/hardware.en.md) for details, for running
+without a GPU and for macOS on Apple Silicon.
 
 ```bash
 git clone https://github.com/michaelkalus/InkScriptio.git inkscriptio
@@ -150,8 +164,8 @@ WHISPER_COMPUTE=float16
 # Generate a secret key
 docker run --rm python:3.11-slim python -c "import secrets; print(secrets.token_urlsafe(50))"
 
-# Build and start
-docker compose up -d --build
+# Build and start (APP_VERSION is shown in the page footer)
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
 
@@ -174,7 +188,7 @@ additional models.
 |---|---|
 | Linux + NVIDIA GPU (Docker) | Supported. Developed and operated on an RTX 3060 12 GB |
 | Linux, CPU only (Docker) | Works with the Whisper models using the CPU override file; slow, not smoke-tested for this release |
-| macOS / Apple Silicon | No GPU acceleration (no Metal/MLX backend). CPU only through Docker Desktop with the CPU override; not smoke-tested for this release |
+| macOS / Apple Silicon | Experimental. Docker for the web app plus a native worker that runs Whisper and Parakeet on the Apple GPU (MLX) and diarization on MPS; Canary and Qwen3-ASR are not available. Measured on an M2 Pro 16 GB, see [macOS](user_manual/docs/admin/hardware.en.md#macos) |
 | Windows | Not tested |
 
 Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:

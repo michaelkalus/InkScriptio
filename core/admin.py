@@ -9,12 +9,13 @@ from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import path, reverse
+from django.utils.translation import gettext, gettext_lazy as _
 
 logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import ModelListField
 from . import languages as transcription_languages
 
@@ -123,7 +124,7 @@ class TagAdmin(UnfoldModelAdmin):
 
     def transcription_count(self, obj):
         return obj.transcription_count_val
-    transcription_count.short_description = 'Transcriptions'
+    transcription_count.short_description = _('Transcriptions')
     transcription_count.admin_order_field = 'transcription_count_val'
 
 
@@ -140,13 +141,13 @@ class AIToolResultAdmin(UnfoldModelAdmin):
         (None, {
             'fields': ['transcription', 'tool_type', 'template']
         }),
-        ('Model Info', {
+        (_('Model Info'), {
             'fields': ['llm_provider', 'model_name', 'tokens_used', 'generation_time_seconds']
         }),
-        ('Result', {
+        (_('Result'), {
             'fields': ['result']
         }),
-        ('Metadata', {
+        (_('Metadata'), {
             'fields': ['created_at'],
             'classes': ['collapse']
         }),
@@ -164,10 +165,10 @@ class SummaryTemplateAdmin(UnfoldModelAdmin):
         (None, {
             'fields': ['name', 'prompt']
         }),
-        ('Permissions', {
+        (_('Permissions'), {
             'fields': ['is_global', 'owner']
         }),
-        ('Metadata', {
+        (_('Metadata'), {
             'fields': ['created_at'],
             'classes': ['collapse']
         }),
@@ -192,17 +193,26 @@ class SummaryTemplateAdmin(UnfoldModelAdmin):
 class SiteSettingsAdminForm(forms.ModelForm):
     secure_mode_both = forms.BooleanField(
         required=False,
-        label='Secure Mode (přepis + sumarizace)',
-        help_text='Zkratka — zapne/vypne oba přepínače níže najednou. Uložení se řídí hodnotami dílčích přepínačů.',
+        label=_('Secure Mode (transcription + summarization)'),
+        help_text=_('Shortcut: turns both switches below on or off at once. What is saved are the values of the two switches.'),
     )
 
     # Model lists edited via checkboxes (built-in models) + a free-text field for
     # custom keys not in the built-in list. Stored value stays a plain JSON list.
-    enabled_local_models = ModelListField(known_choices=_local_model_choices())
-    enabled_cloud_models = ModelListField(known_choices=_cloud_model_choices())
-    enabled_live_local_models = ModelListField(known_choices=_live_local_model_choices())
-    enabled_live_cloud_models = ModelListField(known_choices=_live_cloud_model_choices())
-    enabled_transcription_languages = ModelListField(known_choices=transcription_languages.LANGUAGE_CHOICES)
+    enabled_local_models = ModelListField(known_choices=_local_model_choices(), label=_('Enabled local models'))
+    enabled_cloud_models = ModelListField(known_choices=_cloud_model_choices(), label=_('Enabled cloud models'))
+    enabled_live_local_models = ModelListField(known_choices=_live_local_model_choices(), label=_('Enabled live local models'))
+    enabled_live_cloud_models = ModelListField(known_choices=_live_cloud_model_choices(), label=_('Enabled live cloud models'))
+    enabled_transcription_languages = ModelListField(
+        known_choices=transcription_languages.LANGUAGE_CHOICES, label=_('Enabled transcription languages'))
+    # Closed list: nothing checked = automations cannot send content anywhere.
+    automation_external_channels = forms.MultipleChoiceField(
+        choices=SiteSettings.AUTOMATION_CHANNEL_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label=_('Automation external channels'),
+        help_text=_('Nothing checked = automations cannot send content anywhere'),
+    )
 
     class Meta:
         model = SiteSettings
@@ -224,116 +234,120 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
     change_form_template = 'admin/core/sitesettings/change_form.html'
 
     fieldsets = (
-        ('Default Values for New Users', {
+        (_('Default Values for New Users'), {
             'fields': (
                 'default_model',
                 'default_strategy',
                 'default_retention_files_days',
                 'default_retention_transcriptions_days',
             ),
-            'description': 'These values are used when a user has not set their own preference.'
+            'description': _('These values are used when a user has not set their own preference.')
         }),
-        ('Enabled Models', {
+        (_('Enabled Models'), {
             'fields': (
                 'enabled_local_models',
                 'enabled_cloud_models',
             ),
-            'description': 'Check the models available in the upload form dropdown. '
+            'description': _('Check the models available in the upload form dropdown. '
                            'Nothing checked = all models shown. Listed models are the '
                            'built-in ones; availability still depends on installed '
                            'dependencies (e.g. nvidia-parakeet needs NeMo). '
-                           'Use the text field to add custom keys not in the built-in list.'
+                           'Use the text field to add custom keys not in the built-in list.')
         }),
-        ('Transcription Languages', {
+        (_('Transcription Languages'), {
             'fields': ('enabled_transcription_languages',),
-            'description': 'Languages users can choose when they start a transcription. '
+            'description': _('Languages users can choose when they start a transcription. '
                            'Nothing checked = every language is offered. Not every model '
                            'supports every language: a model that cannot transcribe the '
                            'chosen language is refused with a message. See the language '
-                           'table in the documentation.'
+                           'table in the documentation.')
         }),
-        ('Organization-wide Limits', {
+        (_('Organization-wide Limits'), {
             'fields': (
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
                 'default_retention_summaries_days',
                 'audit_retention_days',
             ),
-            'description': 'Maximum retention allowed. Overrides user preferences if exceeded. '
+            'description': _('Maximum retention allowed. Overrides user preferences if exceeded. '
                            'audit_retention_days limits how long audit logs are kept '
-                           '(GDPR minimisation vs. NIS2 traceability; recommended 365-730).'
+                           '(GDPR minimisation vs. NIS2 traceability; recommended 365-730).')
         }),
-        ('Chunking Configuration', {
+        (_('Chunking Configuration'), {
             'fields': ('chunk_duration_minutes', 'chunk_overlap_seconds', 'note_retention_hours'),
-            'description': 'Settings for processing large audio files (>15 min) in chunks. '
-                           'note_retention_hours controls how long ephemeral device notes are kept before purge.'
+            'description': _('Settings for processing large audio files (>15 min) in chunks. '
+                           'note_retention_hours controls how long ephemeral device notes are kept before purge.')
         }),
-        ('AI Summarization (Ollama)', {
+        (_('AI Summarization (Ollama)'), {
             'fields': (
                 'ollama_base_url',
                 'ollama_model',
                 'ollama_model_large',
                 'enabled_summary_providers',
             ),
-            'description': 'Configuration for AI-powered summarization using Ollama. '
+            'description': _('Configuration for AI-powered summarization using Ollama. '
                            'Default model runs on GPU (fast, limited context). '
-                           'Large model is CPU fallback for long transcriptions.'
+                           'Large model is CPU fallback for long transcriptions.')
         }),
-        ('Cloud Summarization (Anthropic)', {
+        (_('Cloud Summarization (Anthropic)'), {
             'fields': (
                 'cloud_summarization_enabled',
                 'anthropic_model',
             ),
         }),
-        ('Security', {
+        (_('Security'), {
             'fields': ('secure_mode_both', 'secure_mode_transcription', 'secure_mode_summarization'),
-            'description': 'Force secure mode for all users — disables cloud processing site-wide (superusers exempt).'
+            'description': _('Force secure mode for all users — disables cloud processing site-wide (superusers exempt).')
         }),
-        ('Live Transcription', {
+        (_('Live Transcription'), {
             'fields': (
                 'live_streaming_enabled',
                 'max_concurrent_live_sessions',
                 'enabled_live_local_models',
                 'enabled_live_cloud_models',
             ),
-            'description': 'Live recording and real-time transcription settings. '
+            'description': _('Live recording and real-time transcription settings. '
                            'For cloud, only Deepgram Nova-3 supports real-time streaming — '
                            'other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only. '
-                           'For local, Turbo is recommended for best real-time performance.'
+                           'For local, Turbo is recommended for best real-time performance.')
         }),
-        ('Email Notifications', {
+        (_('Email Notifications'), {
             'fields': ('email_notifications_enabled', 'sso_admin_notification_enabled'),
-            'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
+            'description': _('Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env')
         }),
-        ('AI Disclosure (AI Act art. 50)', {
+        (_('Automations'), {
+            'fields': ['automations_enabled', 'automation_external_channels',
+                       'automation_summaries_per_hour'],
+        }),
+        (_('AI Disclosure (AI Act art. 50)'), {
             'fields': (
                 'ai_disclosure_summary_enabled',
                 'ai_disclosure_summary_text',
                 'ai_disclosure_transcription_enabled',
                 'ai_disclosure_transcription_text',
             ),
-            'description': 'Notice that the text was created by AI. Added as a visible line to '
+            'description': _('Notice that the text was created by AI. Added as a visible line to '
                            'TXT/PDF/DOCX exports and clipboard copies, and written to file metadata '
-                           '(PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).'
+                           '(PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).')
         }),
-        ('SSO / Azure AD', {
+        (_('SSO / Azure AD'), {
             'fields': (
                 'sso_enabled',
                 'sso_provider_name',
                 'sso_auto_create_users',
                 'sso_allowed_group_ids',
             ),
-            'description': 'Single Sign-On via Azure AD (OpenID Connect). '
+            'description': _('Single Sign-On via Azure AD (OpenID Connect). '
                            'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
-                           'and AZURE_SSO_TENANT_ID to be set in .env'
+                           'and AZURE_SSO_TENANT_ID to be set in .env')
         }),
-        ('Demo Access', {
+        (_('Demo Access'), {
             'fields': (
                 'demo_user',
                 'demo_link_default_days',
             ),
-            'description': 'Configure a demo user account and generate time-limited login links. '
-                           'The selected user should have secure mode enforced to restrict cloud access.'
+            'description': _('Configure a demo user account and generate time-limited login links. '
+                           'The selected user should have secure mode enforced to restrict cloud access.')
         }),
     )
 
@@ -354,9 +368,11 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             if missing:
                 messages.warning(
                     request,
-                    f'SSO is enabled but the following environment variables are not set: '
-                    f'{", ".join(missing)}. The SSO button will NOT appear on the login page '
-                    f'until these are configured in .env and the app is restarted.'
+                    gettext(
+                        'SSO is enabled but the following environment variables are not set: '
+                        '%(variables)s. The SSO button will NOT appear on the login page '
+                        'until these are configured in .env and the app is restarted.'
+                    ) % {'variables': ', '.join(missing)}
                 )
 
     def has_add_permission(self, request):
@@ -373,6 +389,48 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         return redirect(
             reverse('admin:core_sitesettings_change', args=[obj.pk])
         )
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        """Texts for the panel scripts (demo link, Celery monitor, diagnostics)."""
+        extra_context = extra_context or {}
+        extra_context['sitesettings_i18n'] = {
+            'refreshing': gettext('Refreshing...'),
+            'updated': gettext('Updated'),
+            'failedToLoad': gettext('Failed to load:'),
+            'error': gettext('Error'),
+            'workers': gettext('Workers'),
+            'noWorkers': gettext('No workers detected'),
+            'worker': gettext('Worker'),
+            'status': gettext('Status'),
+            'queues': gettext('Queues'),
+            'currentTask': gettext('Current Task'),
+            'online': gettext('online'),
+            'offline': gettext('offline'),
+            'idle': gettext('idle'),
+            'queue': gettext('Queue'),
+            'pending': gettext('Pending'),
+            'processing': gettext('Processing'),
+            'activeTranscriptions': gettext('Active Transcriptions'),
+            'file': gettext('File'),
+            'model': gettext('Model'),
+            'strategy': gettext('Strategy'),
+            'running': gettext('Running'),
+            'badgeProcessing': gettext('processing'),
+            'badgePending': gettext('pending'),
+            'testing': gettext('Testing...'),
+            'runningTest': gettext('Running test...'),
+            'requestFailed': gettext('Request failed:'),
+            'retest': gettext('Retest'),
+            'activeLink': gettext('Active link'),
+            'expires': gettext('Expires:'),
+            'revoke': gettext('Revoke'),
+            'noActiveLink': gettext('No active demo link.'),
+            'copy': gettext('Copy'),
+            'copied': gettext('Copied!'),
+            'revokeConfirm': gettext(
+                'Revoke the active demo link? Anyone with the link will no longer be able to log in.'),
+        }
+        return super().change_view(request, object_id, form_url, extra_context)
 
     def get_urls(self):
         custom_urls = [
@@ -394,7 +452,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
     def run_diagnostic(self, request, test_name):
         """AJAX endpoint for running diagnostic tests. Superuser only."""
         if not request.user.is_superuser:
-            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+            return JsonResponse({'ok': False, 'message': gettext('Permission denied')}, status=403)
 
         from core import diagnostics
 
@@ -414,7 +472,10 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         test_fn = tests.get(test_name)
         if not test_fn:
-            return JsonResponse({'ok': False, 'message': f'Unknown test: {test_name}'}, status=400)
+            return JsonResponse({
+                'ok': False,
+                'message': gettext('Unknown test: %(name)s') % {'name': test_name},
+            }, status=400)
 
         result = test_fn()
         return JsonResponse(result)
@@ -422,9 +483,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
     def generate_demo_link(self, request):
         """AJAX endpoint for generating signed demo login links. Superuser only."""
         if not request.user.is_superuser:
-            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+            return JsonResponse({'ok': False, 'message': gettext('Permission denied')}, status=403)
         if request.method != 'POST':
-            return JsonResponse({'ok': False, 'message': 'POST required'}, status=405)
+            return JsonResponse({'ok': False, 'message': gettext('POST required')}, status=405)
 
         import json
         from django.core.signing import TimestampSigner
@@ -433,11 +494,11 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         if not site_settings.demo_user:
             return JsonResponse({
                 'ok': False,
-                'message': 'No demo user configured. Select a user in Demo Access settings and save first.'
+                'message': gettext('No demo user configured. Select a user in Demo Access settings and save first.')
             })
 
         if not site_settings.demo_user.is_active:
-            return JsonResponse({'ok': False, 'message': 'Demo user account is inactive.'})
+            return JsonResponse({'ok': False, 'message': gettext('Demo user account is inactive.')})
 
         try:
             body = json.loads(request.body) if request.body else {}
@@ -449,7 +510,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             if days < 1 or days > 365:
                 raise ValueError
         except (ValueError, TypeError):
-            return JsonResponse({'ok': False, 'message': 'Days must be between 1 and 365.'})
+            return JsonResponse({'ok': False, 'message': gettext('Days must be between 1 and 365.')})
 
         import secrets
         max_age = days * 86400
@@ -479,9 +540,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
     def revoke_demo_link(self, request):
         """AJAX endpoint for revoking the active demo link. Superuser only."""
         if not request.user.is_superuser:
-            return JsonResponse({'ok': False, 'message': 'Permission denied'}, status=403)
+            return JsonResponse({'ok': False, 'message': gettext('Permission denied')}, status=403)
         if request.method != 'POST':
-            return JsonResponse({'ok': False, 'message': 'POST required'}, status=405)
+            return JsonResponse({'ok': False, 'message': gettext('POST required')}, status=405)
 
         site_settings = SiteSettings.get()
         site_settings.demo_link_nonce = ''
@@ -494,7 +555,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         """Usage report view. Superuser only."""
         if not request.user.is_superuser:
             from django.http import HttpResponseForbidden
-            return HttpResponseForbidden('Permission denied')
+            return HttpResponseForbidden(gettext('Permission denied'))
 
         from django.db.models import Sum, Count, Avg, Q
         from django.utils import timezone
@@ -581,7 +642,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         context = {
             **self.admin_site.each_context(request),
-            'title': 'Usage Report',
+            'title': gettext('Usage Report'),
             'period': period,
             'summary': summary,
             'by_strategy': by_strategy,
@@ -598,11 +659,11 @@ class UserProfileInline(UnfoldStackedInline):
     """Inline UserProfile on User admin page."""
     model = UserProfile
     can_delete = False
-    verbose_name = 'Profile & Settings'
-    verbose_name_plural = 'Profile & Settings'
+    verbose_name = _('Profile & Settings')
+    verbose_name_plural = _('Profile & Settings')
 
     fieldsets = (
-        ('User Preferences', {
+        (_('User Preferences'), {
             'fields': (
                 'default_model',
                 'default_strategy',
@@ -613,9 +674,9 @@ class UserProfileInline(UnfoldStackedInline):
                 'secure_mode_transcription_user',
                 'secure_mode_summarization_user',
             ),
-            'description': 'Values the user can change at /settings/'
+            'description': _('Values the user can change at /settings/')
         }),
-        ('Admin Controls', {
+        (_('Admin Controls'), {
             'fields': (
                 'secure_mode_transcription_enforced',
                 'secure_mode_summarization_enforced',
@@ -624,7 +685,7 @@ class UserProfileInline(UnfoldStackedInline):
                 'is_sso_user',
             ),
             'classes': ('collapse',),
-            'description': 'Admin-only overrides (user cannot change these)'
+            'description': _('Admin-only overrides (user cannot change these)')
         }),
     )
     readonly_fields = ('is_sso_user',)
@@ -639,14 +700,14 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     list_filter = ['is_staff', 'is_superuser', 'is_active', 'profile__is_sso_user']
     inlines = [UserProfileInline]
 
-    @admin.display(description='Auth', ordering='profile__is_sso_user')
+    @admin.display(description=_('Auth'), ordering='profile__is_sso_user')
     def auth_method(self, obj):
         try:
             if obj.profile.is_sso_user:
                 return 'SSO'
         except Exception:
             pass
-        return 'Local'
+        return gettext('Local')
 
     def get_inlines(self, request, obj):
         # Don't show UserProfileInline on add view — the signal creates the profile,
@@ -674,24 +735,24 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
         user = User.objects.get(pk=id)
 
         if not user.email:
-            messages.error(request, f'User "{user.username}" has no email address.')
+            messages.error(request, gettext('User "%(username)s" has no email address.') % {'username': user.username})
             return redirect(reverse('admin:auth_user_change', args=[id]))
 
         if not user.has_usable_password():
-            messages.error(request, f'User "{user.username}" does not use password authentication (SSO).')
+            messages.error(request, gettext('User "%(username)s" does not use password authentication (SSO).') % {'username': user.username})
             return redirect(reverse('admin:auth_user_change', args=[id]))
 
         from django.conf import settings as django_settings
         if not django_settings.EMAIL_HOST:
-            messages.error(request, 'SMTP is not configured (EMAIL_HOST).')
+            messages.error(request, gettext('SMTP is not configured (EMAIL_HOST).'))
             return redirect(reverse('admin:auth_user_change', args=[id]))
 
         try:
             from core.notifications import send_notification_email
             send_notification_email.delay('password_reset', user.id)
-            messages.success(request, f'Password reset email queued for {user.email}.')
+            messages.success(request, gettext('Password reset email queued for %(email)s.') % {'email': user.email})
         except Exception as e:
-            messages.error(request, f'Failed to queue password reset email: {e}')
+            messages.error(request, gettext('Failed to queue password reset email: %(error)s') % {'error': e})
 
         return redirect(reverse('admin:auth_user_change', args=[id]))
 
@@ -710,18 +771,18 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
             return
 
         if not obj.email:
-            messages.warning(request, f'User "{obj.username}" created without email — no welcome email sent.')
+            messages.warning(request, gettext('User "%(username)s" created without email — no welcome email sent.') % {'username': obj.username})
             return
 
         from core.models import SiteSettings
         site_settings = SiteSettings.get()
         if not site_settings.email_notifications_enabled:
-            messages.info(request, f'User "{obj.username}" created. Email notifications are disabled globally — no welcome email sent.')
+            messages.info(request, gettext('User "%(username)s" created. Email notifications are disabled globally — no welcome email sent.') % {'username': obj.username})
             return
 
         from django.conf import settings as django_settings
         if not django_settings.EMAIL_HOST:
-            messages.warning(request, f'User "{obj.username}" created. SMTP is not configured (EMAIL_HOST) — no welcome email sent.')
+            messages.warning(request, gettext('User "%(username)s" created. SMTP is not configured (EMAIL_HOST) — no welcome email sent.') % {'username': obj.username})
             return
 
         # Queue welcome email after transaction commits (avoid race condition
@@ -732,7 +793,7 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
             transaction.on_commit(lambda: send_notification_email.delay('welcome', obj.id))
         except Exception as e:
             logger.error(f"Failed to queue welcome email for {obj.username}: {e}")
-            messages.error(request, f'User "{obj.username}" created, but failed to queue welcome email: {e}')
+            messages.error(request, gettext('User "%(username)s" created, but failed to queue welcome email: %(error)s') % {'username': obj.username, 'error': e})
             return
 
         # Check if any Celery worker is alive
@@ -741,13 +802,51 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
             from inkscriptio.celery import app
             ping = app.control.inspect(timeout=2).ping()
             if not ping:
-                worker_warning = ' No Celery workers detected — email will be delivered when a worker starts.'
+                worker_warning = ' ' + gettext('No Celery workers detected — email will be delivered when a worker starts.')
         except Exception:
             pass
 
-        messages.success(request, f'User "{obj.username}" created. Welcome email queued for {obj.email}.{worker_warning}')
+        messages.success(request, gettext('User "%(username)s" created. Welcome email queued for %(email)s.') % {'username': obj.username, 'email': obj.email} + worker_warning)
 
 
 # Re-register User with new admin
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
+
+
+class AutomationStepInline(UnfoldStackedInline):
+    model = AutomationStep
+    extra = 0
+    can_delete = False
+    readonly_fields = ('order', 'action_type', 'config', 'summary_template')
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Automation)
+class AutomationAdmin(UnfoldModelAdmin):
+    """Read-only view of user automations."""
+    list_display = ('name', 'owner', 'enabled', 'trigger_type', 'updated_at')
+    list_filter = ('enabled', 'trigger_type')
+    search_fields = ('name', 'owner__username')
+    inlines = [AutomationStepInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AutomationRun)
+class AutomationRunAdmin(UnfoldModelAdmin):
+    """Read-only view of automation runs."""
+    list_display = ('automation', 'transcription', 'status', 'transcript_incomplete', 'started_at')
+    list_filter = ('status', 'transcript_incomplete')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

@@ -1,0 +1,39 @@
+# macOS / Apple Silicon override (see docs/macos.md).
+#
+# Docker on macOS has no access to the Metal GPU, so the local transcription worker
+# runs natively (scripts/macos-worker.sh) and this override:
+# - drops the NVIDIA GPU reservations (Docker Desktop / colima would refuse to start)
+# - disables the containerized celery-local worker
+# - publishes Postgres and Redis on 127.0.0.1 for the native worker
+# - tells the web container that local jobs run on a macOS worker, so only
+#   Apple Silicon models are offered
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.macos.yml up -d
+# or put COMPOSE_FILE=docker-compose.yml:docker-compose.macos.yml into .env.
+# Requires Docker Compose 2.24+ (!reset).
+
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+
+  web:
+    environment:
+      LOCAL_WORKER_PLATFORM: macos
+      # Live transcription runs inside this Linux container on CPU (faster-whisper)
+      WHISPER_DEVICE: cpu
+      WHISPER_COMPUTE: int8
+    deploy: !reset null
+
+  celery-local:
+    # Replaced by the native worker: scripts/macos-worker.sh
+    profiles: ["linux-gpu"]
+    deploy: !reset null
+
+  ollama:
+    deploy: !reset null

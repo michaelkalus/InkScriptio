@@ -1,8 +1,8 @@
 {% extends "admin/base_site.html" %}
 {% load i18n %}
 
-{% block title %}Usage Report{% endblock %}
-{% block content_title %}<h1>Usage Report</h1>{% endblock %}
+{% block title %}{% trans "Usage Report" %}{% endblock %}
+{% block content_title %}<h1>{% trans "Usage Report" %}</h1>{% endblock %}
 
 {% block content %}
 <div style="max-width: 1200px;">
@@ -11,38 +11,38 @@
     <div style="margin-bottom: 24px; display: flex; gap: 8px;">
         <a href="?period=all"
            style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'all' %}background: #2563eb; color: white;{% endif %}">
-            All Time
+            {% trans "All Time" %}
         </a>
         <a href="?period=year"
            style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'year' %}background: #2563eb; color: white;{% endif %}">
-            This Year
+            {% trans "This Year" %}
         </a>
         <a href="?period=quarter"
            style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'quarter' %}background: #2563eb; color: white;{% endif %}">
-            This Quarter
+            {% trans "This Quarter" %}
         </a>
         <a href="?period=month"
            style="padding: 6px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit; {% if period == 'month' %}background: #2563eb; color: white;{% endif %}">
-            This Month
+            {% trans "This Month" %}
         </a>
     </div>
 
     <!-- Summary Cards -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px;">
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Total Transcriptions</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Total Transcriptions" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600;">{{ summary.total_count|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Completed</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Completed" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600; color: #059669;">{{ summary.completed_count|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Failed</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Failed" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600; color: #dc2626;">{{ summary.failed_count|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Total Audio</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Total Audio" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600;">
                 {% with hours=summary.total_audio_seconds|default:0 %}
                 {{ hours|floatformat:0 }}s
@@ -50,7 +50,7 @@
             </div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Avg Processing Time</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Avg Processing Time" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600;">
                 {% if summary.avg_processing_seconds %}{{ summary.avg_processing_seconds|floatformat:0 }}s{% else %}-{% endif %}
             </div>
@@ -58,15 +58,15 @@
     </div>
 
     <!-- By Strategy -->
-    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By Strategy</h2>
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">{% trans "By Strategy" %}</h2>
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
         <thead>
             <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">Strategy</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Count</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Audio (s)</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Processing (s)</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Avg Processing (s)</th>
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">{% trans "Strategy" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Count" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Total Audio (s)" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Total Processing (s)" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Avg Processing (s)" %}</th>
             </tr>
         </thead>
         <tbody>
@@ -79,20 +79,20 @@
                 <td style="padding: 10px 16px; text-align: right;">{% if row.avg_processing %}{{ row.avg_processing|floatformat:0 }}{% else %}-{% endif %}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            <tr><td colspan="5" style="padding: 16px; text-align: center; color: #6b7280;">{% trans "No data" %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
 
     <!-- By Model -->
-    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By Model</h2>
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">{% trans "By Model" %}</h2>
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
         <thead>
             <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">Model</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Count</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Audio (s)</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Avg Processing (s)</th>
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">{% trans "Model" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Count" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Total Audio (s)" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Avg Processing (s)" %}</th>
             </tr>
         </thead>
         <tbody>
@@ -104,21 +104,21 @@
                 <td style="padding: 10px 16px; text-align: right;">{% if row.avg_processing %}{{ row.avg_processing|floatformat:0 }}{% else %}-{% endif %}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            <tr><td colspan="4" style="padding: 16px; text-align: center; color: #6b7280;">{% trans "No data" %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
 
     <!-- By User -->
-    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By User</h2>
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">{% trans "By User" %}</h2>
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
         <thead>
             <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">User</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Transcriptions</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Audio (s)</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Local</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Cloud</th>
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">{% trans "User" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Transcriptions" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Total Audio (s)" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Local" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Cloud" %}</th>
             </tr>
         </thead>
         <tbody>
@@ -131,34 +131,34 @@
                 <td style="padding: 10px 16px; text-align: right;">{{ row.cloud_count }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            <tr><td colspan="5" style="padding: 16px; text-align: center; color: #6b7280;">{% trans "No data" %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
 
     <!-- ====== AI Summarization ====== -->
-    <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 16px; margin-top: 8px; padding-top: 24px; border-top: 2px solid #e5e7eb;">AI Summarization</h2>
+    <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 16px; margin-top: 8px; padding-top: 24px; border-top: 2px solid #e5e7eb;">{% trans "AI Summarization" %}</h2>
 
     <!-- Summary Cards -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px;">
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Total Summaries</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Total Summaries" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600;">{{ summary_stats.total_count|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Completed</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Completed" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600; color: #059669;">{{ summary_stats.completed_count|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Failed</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Failed" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600; color: #dc2626;">{{ summary_stats.failed_count|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Total Tokens</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Total Tokens" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600;">{{ summary_stats.total_tokens|default:0 }}</div>
         </div>
         <div style="background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px;">
-            <div style="font-size: 0.875rem; color: #6b7280;">Total Generation Time</div>
+            <div style="font-size: 0.875rem; color: #6b7280;">{% trans "Total Generation Time" %}</div>
             <div style="font-size: 1.5rem; font-weight: 600;">
                 {% if summary_stats.total_generation_seconds %}{{ summary_stats.total_generation_seconds|floatformat:0 }}s{% else %}0s{% endif %}
             </div>
@@ -166,14 +166,14 @@
     </div>
 
     <!-- By Provider -->
-    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">By Provider</h2>
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">{% trans "By Provider" %}</h2>
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
         <thead>
             <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">Provider</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Count</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Tokens</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Total Generation (s)</th>
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">{% trans "Provider" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Count" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Total Tokens" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Total Generation (s)" %}</th>
             </tr>
         </thead>
         <tbody>
@@ -185,19 +185,19 @@
                 <td style="padding: 10px 16px; text-align: right;">{% if row.total_generation %}{{ row.total_generation|floatformat:0 }}{% else %}0{% endif %}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="4" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            <tr><td colspan="4" style="padding: 16px; text-align: center; color: #6b7280;">{% trans "No data" %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
 
     <!-- Summaries By User -->
-    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">Summaries By User</h2>
+    <h2 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 12px;">{% trans "Summaries By User" %}</h2>
     <table style="width: 100%; border-collapse: collapse; margin-bottom: 32px; background: white; border: 1px solid #e5e7eb; border-radius: 8px;">
         <thead>
             <tr style="background: #f9fafb; border-bottom: 1px solid #e5e7eb;">
-                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">User</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Summaries</th>
-                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">Tokens</th>
+                <th style="padding: 10px 16px; text-align: left; font-size: 0.875rem; font-weight: 600;">{% trans "User" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Summaries" %}</th>
+                <th style="padding: 10px 16px; text-align: right; font-size: 0.875rem; font-weight: 600;">{% trans "Tokens" %}</th>
             </tr>
         </thead>
         <tbody>
@@ -208,7 +208,7 @@
                 <td style="padding: 10px 16px; text-align: right;">{{ data.summary_tokens|default:0 }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="3" style="padding: 16px; text-align: center; color: #6b7280;">No data</td></tr>
+            <tr><td colspan="3" style="padding: 16px; text-align: center; color: #6b7280;">{% trans "No data" %}</td></tr>
             {% endfor %}
         </tbody>
     </table>

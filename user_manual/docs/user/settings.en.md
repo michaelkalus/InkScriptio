@@ -1,6 +1,6 @@
 # User profile and settings
 
-In the **Settings** section (the cog icon in the top menu) you can adapt the application's behaviour to your needs.
+In the **Settings** section (the circle with your initials on the right of the top bar → **Settings**) you can adapt the application's behaviour to your needs.
 
 ![Profile settings](../assets/screenshots/settings.png)
 
@@ -10,7 +10,7 @@ Here you can set the default values that are pre-filled automatically when you u
 
 - **Default language**: Set Czech or English as the preferred language of your recordings.
 - **Default Model**: If you mostly use the **WhisperX** model, for example, save it here as your default.
-- **Interface Language**: Switch between Czech and English with the language switcher in the top navigation. The choice is saved to your profile, so it also applies after your next sign-in and on another device, and emails from the application are sent in the same language.
+- **Interface Language**: Switch between Czech and English with the language switcher in the account menu (the circle with your initials in the top bar; on a phone in the ☰ menu). The choice is saved to your profile, so it also applies after your next sign-in and on another device, and emails from the application are sent in the same language.
 
 ## Email notifications
 
@@ -23,9 +23,9 @@ InkScriptio can let you know by email when a transcription is finished. This is 
 
 Secure mode prevents data from being sent to cloud providers. It can be set **independently for transcription and summarisation**.
 
-- **Secure Mode (transcription + summarisation)** — a shortcut that turns on both of the switches below at once.
+- **Secure Mode (transcription + summarization)** — a shortcut that turns on both of the switches below at once.
 - **Secure Mode transcription** — when on, only the local transcription strategy is available; cloud models (OpenAI, Google, ElevenLabs, Deepgram) are hidden.
-- **Secure Mode summarisation** — when on, only local summarisation (Ollama) is available; cloud summary providers (Claude, OpenAI) are hidden.
+- **Secure Mode summarization** — when on, only local summarisation (Ollama) is available; cloud summary providers (Claude, OpenAI) are hidden.
 
 !!! warning "Administrator restrictions"
     The administrator can enforce Secure mode globally or for your account. In that case the relevant switch is shown as disabled (greyed out) and cannot be changed. You can only make your Secure mode stricter, not relax it beyond what the administrator allows.

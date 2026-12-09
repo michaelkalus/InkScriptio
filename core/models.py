@@ -6,7 +6,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.text import get_valid_filename
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 from auditlog.registry import auditlog
 
 
@@ -45,17 +45,17 @@ class MediaFile(models.Model):
     file = models.FileField(upload_to=_media_upload_to, max_length=500, blank=True)
     original_filename = models.CharField(max_length=255)
     mime_type = models.CharField(max_length=100)
-    file_size = models.PositiveIntegerField(help_text='Size in bytes')
+    file_size = models.PositiveIntegerField(help_text=_('Size in bytes'))
     duration_seconds = models.PositiveIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     extraction_task_id = models.CharField(
         max_length=255, null=True, blank=True,
-        help_text='Celery task ID for audio extraction in progress'
+        help_text=_('Celery task ID for audio extraction in progress')
     )
     extracted_from = models.ForeignKey(
         'self', null=True, blank=True, on_delete=models.SET_NULL,
         related_name='extracted_files',
-        help_text='Source video file this audio was extracted from'
+        help_text=_('Source video file this audio was extracted from')
     )
 
     class Source(models.TextChoices):
@@ -68,25 +68,25 @@ class MediaFile(models.Model):
         max_length=20,
         choices=Source.choices,
         default=Source.UPLOAD,
-        help_text='How the file was created'
+        help_text=_('How the file was created')
     )
     download_url = models.CharField(
         max_length=2000,
         blank=True,
         default='',
-        help_text='Original URL when file is being downloaded asynchronously'
+        help_text=_('Original URL when file is being downloaded asynchronously')
     )
     is_downloading = models.BooleanField(
         default=False,
-        help_text='True while async download task is running; file field is empty'
+        help_text=_('True while async download task is running; file field is empty')
     )
     download_bytes = models.BigIntegerField(
         default=0,
-        help_text='Bytes downloaded so far (updated during async URL download)'
+        help_text=_('Bytes downloaded so far (updated during async URL download)')
     )
     download_total_bytes = models.BigIntegerField(
         default=0,
-        help_text='Expected total bytes from Content-Length header; 0 = unknown'
+        help_text=_('Expected total bytes from Content-Length header; 0 = unknown')
     )
 
     class Meta:
@@ -137,6 +137,10 @@ class Tag(models.Model):
 
     def __str__(self):
         return self.name
+
+    def is_orphan(self):
+        """True when no transcription and no automation uses this tag."""
+        return not self.transcriptions.exists() and not self.automations.exists()
 
 
 class TranscriptionQuerySet(models.QuerySet):
@@ -206,9 +210,9 @@ class Transcription(models.Model):
         related_name='owned_transcriptions',
         null=True,
         blank=True,
-        help_text='Direct owner reference (for when media_file is deleted)'
+        help_text=_('Direct owner reference (for when media_file is deleted)')
     )
-    title = models.CharField(max_length=255, blank=True, help_text="Custom title for this transcription")
+    title = models.CharField(max_length=255, blank=True, help_text=_("Custom title for this transcription"))
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
@@ -229,54 +233,54 @@ class Transcription(models.Model):
         choices=transcription_languages.LANGUAGE_CHOICES,
         default=Language.CZECH
     )
-    current_step = models.CharField(max_length=100, blank=True, help_text="Current processing step (e.g. Extracting audio)")
+    current_step = models.CharField(max_length=100, blank=True, help_text=_("Current processing step (e.g. Extracting audio)"))
     text = models.TextField(blank=True)
     segments = models.JSONField(
         default=list,
-        help_text='List of segments with timestamps: [{"start": 0.0, "end": 2.5, "text": "..."}]'
+        help_text=_('List of segments with timestamps: [{"start": 0.0, "end": 2.5, "text": "..."}]')
     )
     error_message = models.TextField(blank=True)
     processing_notes = models.JSONField(
         default=list,
         blank=True,
-        help_text='Notes about processing issues (e.g., chunks that needed fallback)'
+        help_text=_('Notes about processing issues (e.g., chunks that needed fallback)')
     )
-    celery_task_id = models.CharField(max_length=255, blank=True, help_text='Celery task ID for cancellation')
-    processing_duration_seconds = models.FloatField(null=True, blank=True, help_text="Real time spent processing in seconds")
+    celery_task_id = models.CharField(max_length=255, blank=True, help_text=_('Celery task ID for cancellation'))
+    processing_duration_seconds = models.FloatField(null=True, blank=True, help_text=_("Real time spent processing in seconds"))
     delete_file_after_transcription = models.BooleanField(
         default=False,
-        help_text='Delete media file after transcription completes'
+        help_text=_('Delete media file after transcription completes')
     )
     notify_on_completion = models.BooleanField(
         default=False,
-        help_text='Send email notification when transcription completes or fails'
+        help_text=_('Send email notification when transcription completes or fails')
     )
 
     # Live transcription fields
     is_live = models.BooleanField(
         default=False,
-        help_text='Whether this transcription was created from live recording'
+        help_text=_('Whether this transcription was created from live recording')
     )
     live_segments = models.JSONField(
         default=list,
         blank=True,
-        help_text='Streaming preview segments from live transcription session'
+        help_text=_('Streaming preview segments from live transcription session')
     )
     live_session_id = models.UUIDField(
         null=True,
         blank=True,
-        help_text='ID of the LiveSession that created this transcription'
+        help_text=_('ID of the LiveSession that created this transcription')
     )
     diarization_pending = models.BooleanField(
         default=False,
-        help_text='Whether speaker diarization is running in the background'
+        help_text=_('Whether speaker diarization is running in the background')
     )
 
     # Ephemeral device notes
     is_ephemeral = models.BooleanField(
         default=False,
         db_index=True,
-        help_text='Ephemeral device note: hidden from the web UI and purged after note_retention_hours.',
+        help_text=_('Ephemeral device note: hidden from the web UI and purged after note_retention_hours.'),
     )
 
     # API upload idempotency
@@ -285,87 +289,87 @@ class Transcription(models.Model):
         blank=True,
         default='',
         db_index=True,
-        help_text='Idempotency key for API uploads: quote(device_id) + ":" + quote(recording_id)'
+        help_text=_('Idempotency key for API uploads: quote(device_id) + ":" + quote(recording_id)')
     )
 
     # Snapshot of media file metadata (preserved when file is deleted)
     original_filename_snapshot = models.CharField(
         max_length=255,
         blank=True,
-        help_text='Original filename (preserved when media file is deleted)'
+        help_text=_('Original filename (preserved when media file is deleted)')
     )
     original_mime_type_snapshot = models.CharField(
         max_length=100,
         blank=True,
-        help_text='Original MIME type (preserved when media file is deleted)'
+        help_text=_('Original MIME type (preserved when media file is deleted)')
     )
     original_file_size_snapshot = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Original file size in bytes (preserved when media file is deleted)'
+        help_text=_('Original file size in bytes (preserved when media file is deleted)')
     )
     original_duration_snapshot = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Original duration in seconds (preserved when media file is deleted)'
+        help_text=_('Original duration in seconds (preserved when media file is deleted)')
     )
     original_uploaded_at_snapshot = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='Original upload timestamp (preserved when media file is deleted)'
+        help_text=_('Original upload timestamp (preserved when media file is deleted)')
     )
     media_deleted_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='When the media file was deleted'
+        help_text=_('When the media file was deleted')
     )
     media_deleted_reason = models.CharField(
         max_length=20,
         blank=True,
         choices=MediaDeletedReason.choices,
-        help_text='Why the media file was deleted (empty = unknown, deleted before this was tracked)'
+        help_text=_('Why the media file was deleted (empty = unknown, deleted before this was tracked)')
     )
 
     # Chunking state
     is_chunked = models.BooleanField(
         default=False,
-        help_text='Whether this transcription uses chunked processing'
+        help_text=_('Whether this transcription uses chunked processing')
     )
     total_chunks = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Total number of chunks for this transcription'
+        help_text=_('Total number of chunks for this transcription')
     )
     completed_chunks = models.PositiveIntegerField(
         default=0,
-        help_text='Number of chunks completed'
+        help_text=_('Number of chunks completed')
     )
     failed_chunks = models.JSONField(
         default=list,
         blank=True,
-        help_text='List of failed chunks with error info'
+        help_text=_('List of failed chunks with error info')
     )
     diarization_result = models.JSONField(
         null=True,
         blank=True,
-        help_text='Pyannote diarization result for speaker mapping'
+        help_text=_('Pyannote diarization result for speaker mapping')
     )
     chunk_results = models.JSONField(
         default=list,
         blank=True,
-        help_text='Partial results from each chunk'
+        help_text=_('Partial results from each chunk')
     )
 
     # Queue visibility
     queue_position = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Position in processing queue'
+        help_text=_('Position in processing queue')
     )
     estimated_wait_seconds = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Estimated wait time before processing starts'
+        help_text=_('Estimated wait time before processing starts')
     )
     tags = models.ManyToManyField('Tag', blank=True, related_name='transcriptions')
 
@@ -397,6 +401,12 @@ class Transcription(models.Model):
     def update_step(self, step_message: str):
         self.current_step = step_message
         self.save(update_fields=['current_step'])
+
+    @property
+    def current_step_display(self):
+        """Current step in the active language (stored text is English)."""
+        from core.steps import translate_step
+        return translate_step(self.current_step)
 
     def complete(self, text: str, segments: list, processing_notes: list = None):
         self.status = self.Status.COMPLETED
@@ -453,7 +463,7 @@ class Transcription(models.Model):
 
     def get_estimated_seconds(self):
         """Estimate how many seconds the transcription will take."""
-        if not self.media_file.duration_seconds:
+        if not self.media_file or not self.media_file.duration_seconds:
             return None
         
         # Real-time factors (RTF) measured on RTX 3060 12GB.
@@ -485,8 +495,8 @@ class Transcription(models.Model):
         if not seconds:
             return _("unknown")
         if seconds < 60:
-            return f"{seconds} seconds"
-        return f"{seconds // 60} min {seconds % 60} sec"
+            return _("%(seconds)d s") % {"seconds": seconds}
+        return _("%(minutes)d min %(seconds)02d s") % {"minutes": seconds // 60, "seconds": seconds % 60}
 
     def get_estimated_completion_time(self):
         """Calculate the wall-clock time when transcription should finish."""
@@ -497,6 +507,66 @@ class Transcription(models.Model):
 
         from datetime import timedelta
         return self.processing_started_at + timedelta(seconds=seconds)
+
+    def incomplete_chunk_counts(self):
+        """(failed, total) when parts of the audio are missing from the text, else None.
+
+        A transcript is incomplete when failed_chunks is non-empty: chunks that
+        failed after retries (WhisperX/Qwen3 chunked paths) or for which a NeMo
+        model returned no output (Parakeet/Canary, recorded without is_chunked).
+        total is total_chunks and may be None.
+        """
+        failed = self.failed_chunks or []
+        if not failed:
+            return None
+        return len(failed), self.total_chunks
+
+    # retry_single_chunk re-transcribes one chunk with WhisperX and rebuilds the
+    # text from chunk_results; for these models that would silently mix in
+    # another model (Qwen3) or replace the transcript (Parakeet/Canary).
+    CHUNK_RETRY_UNSUPPORTED_MODELS = frozenset({
+        WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
+    })
+
+    # A requested single-chunk retry is shown as running for this long; after
+    # that the Retry button is offered again (the task may have been lost).
+    CHUNK_RETRY_IN_FLIGHT_SECONDS = 3600
+
+    @staticmethod
+    def chunk_retry_in_flight(chunk):
+        """True when a retry of this failed-chunk entry was requested recently."""
+        from django.utils import timezone
+        from django.utils.dateparse import parse_datetime
+
+        if not isinstance(chunk, dict):
+            return False
+        try:
+            requested = parse_datetime(chunk.get('retry_requested_at') or '')
+        except (TypeError, ValueError):
+            return False
+        if requested is None or timezone.is_naive(requested):
+            return False
+        age = (timezone.now() - requested).total_seconds()
+        return 0 <= age < Transcription.CHUNK_RETRY_IN_FLIGHT_SECONDS
+
+    @property
+    def supports_chunk_retry(self):
+        """False when a single failed chunk cannot be retried.
+
+        Not for models whose retry would use another model, not when the
+        source file no longer exists, and not for
+        transcriptions whose chunk results were stored without a chunk index
+        (before the retry merged by index): the recovered chunk could not be
+        placed reliably. Such a file has to be transcribed again.
+        """
+        if self.whisper_model in self.CHUNK_RETRY_UNSUPPORTED_MODELS:
+            return False
+        if not self.media_file_id:
+            # The source file is gone (deleted after transcription, by the
+            # user or by retention): there is nothing to transcribe again.
+            return False
+        from core.utils import is_indexed_chunk_result
+        return all(is_indexed_chunk_result(item) for item in (self.chunk_results or []))
 
     def get_processing_warnings(self):
         """Return user-friendly warnings about processing issues."""
@@ -644,22 +714,29 @@ class AIToolResult(models.Model):
         null=True,
         blank=True,
         related_name='results',
-        help_text='Template used for this summary (null for flashcards)'
+        help_text=_('Template used for this summary (null for flashcards)')
     )
     model_name = models.CharField(
         max_length=100,
         blank=True,
-        help_text='Specific model used (e.g., llama3.2, gpt-4o-mini)'
+        help_text=_('Specific model used (e.g., llama3.2, gpt-4o-mini)')
     )
     tokens_used = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Total tokens consumed (if available)'
+        help_text=_('Total tokens consumed (if available)')
     )
     generation_time_seconds = models.FloatField(
         null=True,
         blank=True,
-        help_text='Time taken to generate result'
+        help_text=_('Time taken to generate result')
+    )
+    automation_run = models.ForeignKey(
+        'AutomationRun',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ai_results',
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -669,23 +746,24 @@ class AIToolResult(models.Model):
         verbose_name_plural = _('Generated Content')
 
     def __str__(self):
-        return f"{self.get_tool_type_display()} for {self.transcription}"
+        return gettext('%(tool)s for %(transcription)s') % {
+            'tool': self.get_tool_type_display(), 'transcription': self.transcription}
 
 
 class SummaryTemplate(models.Model):
-    """Šablona pro generování sumarizace."""
+    """Template for generating a summary."""
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(
         max_length=100,
-        help_text='Název šablony (např. "Obchodní schůzka")'
+        help_text=_('Template name (e.g. "Business meeting")')
     )
     prompt = models.TextField(
-        help_text='Instrukce pro LLM - co má shrnutí obsahovat'
+        help_text=_('Instructions for the LLM: what the summary should contain')
     )
     is_global = models.BooleanField(
         default=False,
-        help_text='True = viditelné všem uživatelům (pouze admin může vytvořit)'
+        help_text=_('Visible to all users (only an admin can create a global template)')
     )
     owner = models.ForeignKey(
         User,
@@ -693,7 +771,7 @@ class SummaryTemplate(models.Model):
         null=True,
         blank=True,
         related_name='summary_templates',
-        help_text='Null = globální šablona vytvořená adminem'
+        help_text=_('Empty = global template created by an admin')
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -704,8 +782,8 @@ class SummaryTemplate(models.Model):
 
     def __str__(self):
         if self.is_global:
-            return f"{self.name} (Global)"
-        return f"{self.name} ({self.owner.username if self.owner else 'No Owner'})"
+            return gettext('%(name)s (Global)') % {'name': self.name}
+        return f"{self.name} ({self.owner.username if self.owner else gettext('No Owner')})"
 
 
 class SiteSettings(models.Model):
@@ -718,167 +796,167 @@ class SiteSettings(models.Model):
         max_length=30,
         default='base',
         choices=Transcription.WhisperModel.choices,
-        help_text='Default Whisper model for new users'
+        help_text=_('Default Whisper model for new users')
     )
     default_strategy = models.CharField(
         max_length=20,
         default='local_secure',
         choices=Transcription.Strategy.choices,
-        help_text='Default processing strategy for new users'
+        help_text=_('Default processing strategy for new users')
     )
     default_retention_files_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Default file retention in days (null = never delete)'
+        help_text=_('Default file retention in days (null = never delete)')
     )
     default_retention_transcriptions_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Default transcription retention in days (null = never delete)'
+        help_text=_('Default transcription retention in days (null = never delete)')
     )
 
     # Org-wide maximums (enforced limits)
     max_retention_files_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Maximum file retention allowed (null = no limit)'
+        help_text=_('Maximum file retention allowed (null = no limit)')
     )
     max_retention_transcriptions_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Maximum transcription retention allowed (null = no limit)'
+        help_text=_('Maximum transcription retention allowed (null = no limit)')
     )
     default_retention_summaries_days = models.PositiveIntegerField(
-        'Summary retention days',
+        _('Summary retention days'),
         null=True,
         blank=True,
-        help_text='Delete AI summaries older than N days, for all users (null = no separate limit). '
-                  'A summary is always deleted together with its transcription as well.'
+        help_text=_('Delete AI summaries older than N days, for all users (null = no separate limit). '
+                  'A summary is always deleted together with its transcription as well.')
     )
     audit_retention_days = models.PositiveIntegerField(
         null=True,
         blank=True,
         default=730,
-        help_text='Delete audit logs (auditlog entries, audit events) older than N days and strip '
-                  'filenames from usage statistics older than N days (null = keep forever).'
+        help_text=_('Delete audit logs (auditlog entries, audit events) older than N days and strip '
+                  'filenames from usage statistics older than N days (null = keep forever).')
     )
 
     # Chunking configuration
     chunk_duration_minutes = models.PositiveIntegerField(
         default=10,
-        help_text='Duration of each chunk in minutes for large file processing'
+        help_text=_('Duration of each chunk in minutes for large file processing')
     )
     chunk_overlap_seconds = models.PositiveIntegerField(
         default=5,
-        help_text='Overlap between chunks in seconds to avoid word cutoff'
+        help_text=_('Overlap between chunks in seconds to avoid word cutoff')
     )
     note_retention_hours = models.PositiveIntegerField(
         default=24,
-        help_text='Hours to keep an ephemeral device note before it is purged.',
+        help_text=_('Hours to keep an ephemeral device note before it is purged.'),
     )
 
     # Enabled models configuration
     enabled_local_models = models.JSONField(
         default=list,
         blank=True,
-        help_text='Local models available to users, e.g. ["whisperx-large-v3", "large-v3", "turbo"]'
+        help_text=_('Local models available to users, e.g. ["whisperx-large-v3", "large-v3", "turbo"]')
     )
     enabled_cloud_models = models.JSONField(
         default=list,
         blank=True,
-        help_text='Cloud models available to users, e.g. ["google-stt", "elevenlabs-stt"]'
+        help_text=_('Cloud models available to users, e.g. ["google-stt", "elevenlabs-stt"]')
     )
 
     # Ollama configuration
     ollama_base_url = models.URLField(
         default='http://localhost:11434',
-        help_text='Ollama API base URL'
+        help_text=_('Ollama API base URL')
     )
     ollama_model = models.CharField(
         max_length=100,
         default='qwen3-8b-120k',
-        help_text='Default Ollama model for summarization (GPU — fast, smaller context)'
+        help_text=_('Default Ollama model for summarization (GPU — fast, smaller context)')
     )
     ollama_model_large = models.CharField(
         max_length=100,
         blank=True,
         default='',
-        help_text='Fallback model for long texts (CPU — slower, large context). Leave empty to always use default model.'
+        help_text=_('Fallback model for long texts (CPU — slower, large context). Leave empty to always use default model.')
     )
     anthropic_model = models.CharField(
         max_length=100,
         default='claude-haiku-4-5-20251001',
-        verbose_name='Anthropic Model',
-        help_text='Claude model for summarization, e.g. claude-haiku-4-5-20251001, claude-sonnet-4-6'
+        verbose_name=_('Anthropic Model'),
+        help_text=_('Claude model for summarization, e.g. claude-haiku-4-5-20251001, claude-sonnet-4-6')
     )
     cloud_summarization_enabled = models.BooleanField(
         default=False,
-        verbose_name='Cloud Summarization Enabled',
-        help_text='Allow users to generate summaries via Claude API. Blocked by Secure Mode.'
+        verbose_name=_('Cloud Summarization Enabled'),
+        help_text=_('Allow users to generate summaries via Claude API. Blocked by Secure Mode.')
     )
     enabled_summary_providers = models.JSONField(
         default=list,
         blank=True,
-        help_text='Enabled AI providers for summarization, e.g. ["ollama", "openai"]'
+        help_text=_('Enabled AI providers for summarization, e.g. ["ollama", "openai"]')
     )
 
     # Security
     secure_mode_transcription = models.BooleanField(
         default=False,
-        help_text='Force secure mode for transcription — disables cloud transcription site-wide (superusers exempt)'
+        help_text=_('Force secure mode for transcription — disables cloud transcription site-wide (superusers exempt)')
     )
     secure_mode_summarization = models.BooleanField(
         default=False,
-        help_text='Force secure mode for summarization — disables cloud summarization site-wide (superusers exempt)'
+        help_text=_('Force secure mode for summarization — disables cloud summarization site-wide (superusers exempt)')
     )
 
     # Email notifications
     email_notifications_enabled = models.BooleanField(
         default=False,
-        help_text='Global kill-switch for email notifications'
+        help_text=_('Global kill-switch for email notifications')
     )
     sso_admin_notification_enabled = models.BooleanField(
         default=True,
-        help_text='Notify all superusers by email when a new user registers via SSO'
+        help_text=_('Notify all superusers by email when a new user registers via SSO')
     )
 
     # AI disclosure (AI Act art. 50) - notice added to exports and clipboard copies
     ai_disclosure_summary_enabled = models.BooleanField(
         default=True,
-        help_text='Mark exported and copied summaries as AI-generated (visible notice + file metadata)'
+        help_text=_('Mark exported and copied summaries as AI-generated (visible notice + file metadata)')
     )
     ai_disclosure_summary_text = models.CharField(
         max_length=200, blank=True, default='Shrnut\u00ed vytvo\u0159ila AI',
-        help_text='Notice shown in summary exports. Empty = no notice.'
+        help_text=_('Notice shown in summary exports. Empty = no notice.')
     )
     ai_disclosure_transcription_enabled = models.BooleanField(
         default=False,
-        help_text='Mark exported and copied transcriptions as AI-generated (visible notice + file metadata)'
+        help_text=_('Mark exported and copied transcriptions as AI-generated (visible notice + file metadata)')
     )
     ai_disclosure_transcription_text = models.CharField(
         max_length=200, blank=True, default='P\u0159epis vytvo\u0159ila AI',
-        help_text='Notice shown in transcription exports. Empty = no notice.'
+        help_text=_('Notice shown in transcription exports. Empty = no notice.')
     )
 
     # SSO / Azure AD
     sso_enabled = models.BooleanField(
         default=False,
-        help_text='Show "Sign in with Microsoft" button on the login page'
+        help_text=_('Show "Sign in with Microsoft" button on the login page')
     )
     sso_provider_name = models.CharField(
         max_length=50,
         default='Microsoft',
-        help_text='Label on the SSO button: "Sign in with {name}"'
+        help_text=_('Label on the SSO button: "Sign in with {name}"')
     )
     sso_allowed_group_ids = models.JSONField(
         default=list,
         blank=True,
-        help_text='Azure AD group Object IDs allowed to log in. Empty list = allow all users from the tenant (dev/testing mode). '
-                  'Example: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]'
+        help_text=_('Azure AD group Object IDs allowed to log in. Empty list = allow all users from the tenant (dev/testing mode). '
+                  'Example: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]')
     )
     sso_auto_create_users = models.BooleanField(
         default=True,
-        help_text='Automatically create Django user on first SSO login (if user passes group check)'
+        help_text=_('Automatically create Django user on first SSO login (if user passes group check)')
     )
 
     # Demo access
@@ -888,51 +966,70 @@ class SiteSettings(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name='+',
-        help_text='User account for demo magic link login. Leave empty to disable demo links.'
+        help_text=_('User account for demo magic link login. Leave empty to disable demo links.')
     )
     demo_link_default_days = models.PositiveIntegerField(
         default=7,
-        help_text='Default expiration in days for generated demo links'
+        help_text=_('Default expiration in days for generated demo links')
     )
     demo_link_nonce = models.CharField(
         max_length=32,
         blank=True,
         default='',
-        help_text='Active demo link nonce. Empty = no active link. Auto-set on generate.'
+        help_text=_('Active demo link nonce. Empty = no active link. Auto-set on generate.')
     )
     demo_link_expires_at = models.DateTimeField(
         null=True,
         blank=True,
-        help_text='Expiration time of the current active demo link'
+        help_text=_('Expiration time of the current active demo link')
     )
+
+    # Automations
+    automations_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Allow users to create and run automations')
+    )
+    automation_external_channels = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_('Channels automations may send content to. Empty = automations cannot send content anywhere.')
+    )
+    automation_summaries_per_hour = models.PositiveIntegerField(
+        default=20,
+        help_text=_('Maximum number of summaries automations may generate per user per hour')
+    )
+    AUTOMATION_CHANNEL_CHOICES = [('email', _('Email'))]
+
+    def is_automation_channel_enabled(self, channel):
+        return channel in (self.automation_external_channels or [])
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(
         default=True,
-        help_text='Enable live transcription feature'
+        help_text=_('Enable live transcription feature')
     )
     max_concurrent_live_sessions = models.PositiveIntegerField(
         default=3,
-        help_text='Maximum number of simultaneous live sessions across all users'
+        help_text=_('Maximum number of simultaneous live sessions across all users')
     )
     enabled_live_local_models = models.JSONField(
         default=list,
         blank=True,
-        help_text='Local models available for live streaming. Empty list = all enabled local models. '
-                  'Example: ["turbo", "large-v3"]. Only WhisperX models support real-time streaming.'
+        help_text=_('Local models available for live streaming. Empty list = all enabled local models. '
+                  'Example: ["turbo", "large-v3"]. Only WhisperX models support real-time streaming.')
     )
     LIVE_CAPABLE_LOCAL_MODELS = {'large-v3', 'turbo', 'whisperx-large-v3'}
     enabled_transcription_languages = models.JSONField(
         default=_default_transcription_languages,
         blank=True,
-        help_text='Languages users can choose for a transcription. Empty list = every known language. '
-                  'Not every model supports every language; see the language table in the documentation.'
+        help_text=_('Languages users can choose for a transcription. Empty list = every known language. '
+                  'Not every model supports every language; see the language table in the documentation.')
     )
     enabled_live_cloud_models = models.JSONField(
         default=list,
         blank=True,
-        help_text='Cloud models available for live streaming. Only deepgram-nova3 supports real-time streaming. '
-                  'Other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only and cannot stream.'
+        help_text=_('Cloud models available for live streaming. Only deepgram-nova3 supports real-time streaming. '
+                  'Other cloud models (OpenAI, Google STT, ElevenLabs) are batch-only and cannot stream.')
     )
 
     class Meta:
@@ -940,7 +1037,7 @@ class SiteSettings(models.Model):
         verbose_name_plural = _('Site Settings')
 
     def __str__(self):
-        return 'Site Settings'
+        return gettext('Site Settings')
 
     def save(self, *args, **kwargs):
         self.pk = 1  # Singleton pattern
@@ -989,15 +1086,24 @@ class SiteSettings(models.Model):
         return obj
 
     def get_local_model_choices(self):
-        """Return enabled local models as form choices."""
+        """Return enabled local models as form choices.
+
+        With a macOS worker (LOCAL_WORKER_PLATFORM=macos) only models that run on
+        Apple Silicon are offered (core/apple_silicon.py: MACOS_LOCAL_MODELS).
+        """
         if not self.enabled_local_models:
             # Return all local models if none configured
-            return [
+            choices = [
                 (k, v) for k, v in Transcription.WhisperModel.choices
                 if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
             ]
-        all_choices = dict(Transcription.WhisperModel.choices)
-        return [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
+        else:
+            all_choices = dict(Transcription.WhisperModel.choices)
+            choices = [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
+        from core import apple_silicon
+        if apple_silicon.is_macos_platform():
+            choices = [(k, v) for k, v in choices if apple_silicon.is_supported(k)]
+        return choices
 
     def get_cloud_model_choices(self):
         """Return enabled cloud models as form choices."""
@@ -1077,56 +1183,56 @@ class UserProfile(models.Model):
         null=True,
         blank=True,
         choices=Transcription.WhisperModel.choices,
-        help_text='Preferred Whisper model (null = use site default)'
+        help_text=_('Preferred Whisper model (null = use site default)')
     )
     default_strategy = models.CharField(
         max_length=20,
         null=True,
         blank=True,
         choices=Transcription.Strategy.choices,
-        help_text='Preferred processing strategy (null = use site default)'
+        help_text=_('Preferred processing strategy (null = use site default)')
     )
     retention_files_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='File retention preference in days (null = use site default)'
+        help_text=_('File retention preference in days (null = use site default)')
     )
     retention_transcriptions_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Transcription retention preference in days (null = use site default)'
+        help_text=_('Transcription retention preference in days (null = use site default)')
     )
     delete_file_after_transcription = models.BooleanField(
         default=False,
-        help_text='Delete media file immediately after transcription completes'
+        help_text=_('Delete media file immediately after transcription completes')
     )
 
     # Secure mode (dual control)
     secure_mode_transcription_enforced = models.BooleanField(
         default=False,
-        help_text='Admin-enforced secure mode for transcription (user cannot disable)'
+        help_text=_('Admin-enforced secure mode for transcription (user cannot disable)')
     )
     secure_mode_summarization_enforced = models.BooleanField(
         default=False,
-        help_text='Admin-enforced secure mode for summarization (user cannot disable)'
+        help_text=_('Admin-enforced secure mode for summarization (user cannot disable)')
     )
     secure_mode_transcription_user = models.BooleanField(
         default=False,
-        help_text='User-enabled secure mode for transcription'
+        help_text=_('User-enabled secure mode for transcription')
     )
     secure_mode_summarization_user = models.BooleanField(
         default=False,
-        help_text='User-enabled secure mode for summarization'
+        help_text=_('User-enabled secure mode for summarization')
     )
 
     # Email notifications
     email_notifications = models.BooleanField(
         default=False,
-        help_text='Receive email notifications (transcription completed/failed)'
+        help_text=_('Receive email notifications (transcription completed/failed)')
     )
     is_sso_user = models.BooleanField(
         default=False,
-        help_text='SSO user (Azure AD, Google) — welcome email without password-reset link'
+        help_text=_('SSO user (Azure AD, Google) — welcome email without password-reset link')
     )
 
     # Language preference
@@ -1141,12 +1247,12 @@ class UserProfile(models.Model):
     max_retention_files_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Admin override: max file retention for this user (null = use org-wide)'
+        help_text=_('Admin override: max file retention for this user (null = use org-wide)')
     )
     max_retention_transcriptions_days = models.PositiveIntegerField(
         null=True,
         blank=True,
-        help_text='Admin override: max transcription retention for this user (null = use org-wide)'
+        help_text=_('Admin override: max transcription retention for this user (null = use org-wide)')
     )
 
     class Meta:
@@ -1154,7 +1260,7 @@ class UserProfile(models.Model):
         verbose_name_plural = _('User Profiles')
 
     def __str__(self):
-        return f'Profile for {self.user.username}'
+        return gettext('Profile for %(username)s') % {'username': self.user.username}
 
     @property
     def is_transcription_secure(self):
@@ -1187,10 +1293,18 @@ class UserProfile(models.Model):
 
     @property
     def effective_default_model(self):
-        """User preference or site default."""
-        if self.default_model:
-            return self.default_model
-        return SiteSettings.get().default_model
+        """User preference or site default.
+
+        With a macOS worker, a stored local model it cannot run (Canary, Qwen3-ASR)
+        falls back to the first offered local model, so API uploads and record-only
+        uploads do not queue jobs the worker would reject.
+        """
+        model = self.default_model or SiteSettings.get().default_model
+        from core import apple_silicon
+        if apple_silicon.is_macos_platform() and model in apple_silicon.UNSUPPORTED_LOCAL_MODELS:
+            choices = SiteSettings.get().get_local_model_choices()
+            model = choices[0][0] if choices else apple_silicon.PARAKEET_MODEL
+        return model
 
     @property
     def effective_default_strategy(self):
@@ -1348,6 +1462,141 @@ class LiveSession(models.Model):
         return f"LiveSession {self.id} ({self.status})"
 
 
+class Automation(models.Model):
+    """User-defined automation: trigger + conditions + ordered steps."""
+
+    class Trigger(models.TextChoices):
+        TRANSCRIPTION_COMPLETED = 'transcription_completed', _('Transcription completed')
+        AUTOMATION_COMPLETED = 'automation_completed', _('Another automation completed')
+
+    class TagMode(models.TextChoices):
+        ANY = 'any', _('Any of the tags')
+        ALL = 'all', _('All of the tags')
+
+    MAX_PER_USER = 10
+    MAX_STEPS = 5
+    MAX_DEPTH = 3
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='automations')
+    name = models.CharField(max_length=100)
+    enabled = models.BooleanField(default=False)
+    trigger_type = models.CharField(max_length=30, choices=Trigger.choices)
+    trigger_automation = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='chained_automations',
+    )
+    condition_tags = models.ManyToManyField(Tag, blank=True, related_name='automations')
+    condition_tag_mode = models.CharField(
+        max_length=3, choices=TagMode.choices, default=TagMode.ANY)
+    condition_tag_required = models.BooleanField(
+        default=False,
+        help_text=_('True once the user saved a tag condition; an emptied condition then never matches'),
+    )
+    condition_sources = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Automation')
+        verbose_name_plural = _('Automations')
+
+    def __str__(self):
+        return self.name
+
+    def matches(self, transcription, source):
+        """Check conditions. The caller supplies the media source (see engine)."""
+        if self.condition_sources and source not in self.condition_sources:
+            return False
+        if not self.condition_tag_required:
+            return True
+        wanted = set(self.condition_tags.values_list('pk', flat=True))
+        if not wanted:
+            return False
+        have = set(transcription.tags.values_list('pk', flat=True))
+        if self.condition_tag_mode == self.TagMode.ALL:
+            return wanted <= have
+        return bool(wanted & have)
+
+    def get_invalid_reason(self):
+        """Return a translated reason why this automation cannot run, '' when valid."""
+        steps = list(self.steps.all())
+        if not steps:
+            return _('The automation has no steps.')
+        if (self.trigger_type == self.Trigger.AUTOMATION_COMPLETED
+                and self.trigger_automation_id is None):
+            return _('The triggering automation no longer exists.')
+        from core.automations.actions import REGISTRY
+        for position, step in enumerate(steps, start=1):
+            if step.action_type not in REGISTRY:
+                return _('Step %(position)d: unknown step type.') % {'position': position}
+            if step.action_type == 'create_summary' and step.summary_template_id is None:
+                return _('Step %(position)d: the summary template was deleted.') % {
+                    'position': position}
+        return ''
+
+
+class AutomationStep(models.Model):
+    automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='steps')
+    order = models.PositiveSmallIntegerField()
+    action_type = models.CharField(max_length=50)
+    config = models.JSONField(default=dict, blank=True)
+    summary_template = models.ForeignKey(
+        'SummaryTemplate', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+',
+    )
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('automation', 'order')
+        verbose_name = _('Automation Step')
+        verbose_name_plural = _('Automation Steps')
+
+    def __str__(self):
+        return f'{self.automation_id}#{self.order} {self.action_type}'
+
+
+class AutomationRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = 'running', _('Running')
+        COMPLETED = 'completed', _('Completed')
+        FAILED = 'failed', _('Failed')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='runs')
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='automation_runs')
+    parent_run = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL, related_name='child_runs')
+    depth = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RUNNING)
+    current_step = models.PositiveSmallIntegerField(default=0)
+    source = models.CharField(max_length=20, blank=True)
+    steps_snapshot = models.JSONField(default=list, blank=True)
+    step_results = models.JSONField(default=list, blank=True)
+    # Transcript state when the run started: a chunked transcription can complete
+    # with failed chunks, the run then works on partial text.
+    transcript_incomplete = models.BooleanField(default=False)
+    transcript_failed_chunks = models.PositiveIntegerField(null=True, blank=True)
+    transcript_total_chunks = models.PositiveIntegerField(null=True, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+        verbose_name = _('Automation Run')
+        verbose_name_plural = _('Automation Runs')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['automation', 'transcription'],
+                name='unique_automation_run_per_transcription'),
+        ]
+
+    def __str__(self):
+        return f'{self.automation_id} / {self.transcription_id} ({self.status})'
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -1406,3 +1655,9 @@ auditlog.register(
 
 # Tag: track all changes
 auditlog.register(Tag)
+
+# Automations: track configuration. AutomationRun is deliberately not registered:
+# its state transitions use QuerySet.update() (invisible to auditlog), and the
+# AUTOMATION_RUN audit events are the trail for runs.
+auditlog.register(Automation)
+auditlog.register(AutomationStep)

@@ -57,6 +57,7 @@ nav:
           - Správa přepisů: user/transcriptions.md
           - Štítky: user/tags.md
           - AI Shrnutí: user/summaries.md
+          - Automatizace: user/automations.md
           - Export: user/export.md
       - Referenční příručka:
           - Modely a strategie: user/models.md
@@ -147,6 +148,7 @@ plugins:
             Správa přepisů: Managing transcriptions
             Štítky: Tags
             AI Shrnutí: AI summaries
+            Automatizace: Automations
             Export: Export
             Referenční příručka: Reference
             Modely a strategie: Models and strategies

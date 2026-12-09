@@ -50,7 +50,7 @@ If users reach the application through HTTPS on a reverse proxy, also set
 ## 4. Start
 
 ```bash
-docker compose up -d --build
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
 

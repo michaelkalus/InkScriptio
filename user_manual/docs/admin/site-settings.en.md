@@ -12,7 +12,9 @@ model paths, provider API keys, SMTP, SSO credentials) are in `.env`; see
 [Configuration](configuration.md).
 
 The sections below follow the groups on the page and use the labels as the
-admin interface shows them. The admin interface is in English.
+admin interface shows them in English. The admin interface is available in
+English and Czech; switch the language in the account menu at the bottom left.
+The choice is saved to your profile, the same as in the application.
 
 ## Default Values for New Users
 
@@ -160,6 +162,28 @@ container also needs the GPU.
 Email also needs `EMAIL_HOST` and the other SMTP values in `.env`; see
 [Email](configuration.md#email). Test delivery with **SMTP Email** in
 [System Diagnostics](#system-diagnostics).
+
+## Automations
+
+User automations (**Settings → Automations**): after a transcription completes
+they create a summary and can email it to the owner. The user-facing description
+is on the [Automations](../user/automations.md) page.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `automations_enabled` | off | Main switch. Off means automations do not run and users cannot create, edit or enable them; they can still delete them. |
+| `automation_external_channels` | empty | Channels through which automations may send content out. `email` is available. An empty list means automations cannot send anything; they can still create summaries. |
+| `automation_summaries_per_hour` | 20 | How many summaries the automations of one user may create per hour. Emails are not counted. |
+
+Sending by email also needs `email_notifications_enabled` and working SMTP (see
+[Email Notifications](#email-notifications)). The email always goes only to the
+address in the profile of the automation's owner.
+
+Summaries from automations follow the same rules as manual ones: secure mode and
+disabled cloud summarization apply here too. Every run and every send outside
+the system is written to the audit log (`AUTOMATION_*` events); the record of a
+send is written before the send itself. The audit log holds identifiers and
+names only, never transcript or summary text.
 
 ## SSO / Azure AD
 

@@ -5,8 +5,10 @@ that each step works and take the screenshots used in the manual.
 The walkthrough is meant for a fresh instance and a user without any data, so
 the "-empty" screenshots really show the first run. It then uploads a recording,
 waits for the transcription, edits it, tags it, generates a summary, exports
-it, and visits every page the manual describes. With --admin-user it also
-captures the Django admin pages for the administration part.
+it, creates an automation and visits every page the manual describes. With
+--admin-user it also captures the Django admin pages for the administration
+part, in the language given by --lang; --only-admin skips the user walkthrough
+and takes just those, --only-automations takes just the automation screenshots.
 
 Usage:
     pip install playwright && playwright install chromium
@@ -18,6 +20,12 @@ Czech and <name>.en.png for English (the manual picks the localized file).
 Run it once per language, each time with a user that has no data yet.
 The exit code is 1 when a check fails; the report is printed and saved as
 walkthrough-<lang>.json next to the screenshots (not committed).
+
+Automations must be switched on in Site Settings (Automations enabled) for the
+automation screenshots; pass --skip-automations where they are off. To retake
+only those screenshots, without uploading a recording:
+    python scripts/manual_walkthrough.py --url ... --user jana --password ... \
+        --lang cs --only-automations
 """
 import argparse
 import json
@@ -134,7 +142,7 @@ class Walkthrough:
 
     def shot_login_page(self, page):
         # The sign-in page needs a signed-out browser.
-        context = page.context.browser.new_context(viewport=VIEWPORT, locale=self.args.locale)
+        context = page.context.browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=self.args.locale)
         anonymous = context.new_page()
         anonymous.goto(self.url("accounts/login/"))
         self.settle(anonymous)
@@ -215,41 +223,39 @@ class Walkthrough:
             raise AssertionError(f"flagged-only view shows {shown} segments, expected 1")
         return "flag saved, flagged-only view shows 1 segment"
 
-    def edit_segment(self, page):
+    def _open_editor(self, page):
         page.goto(self.detail_url + "edit/")
         self.settle(page)
-        row = page.locator(".segment-edit").first
+        row = page.locator(".segment").first
         row.locator(".segment-text").click()
-        form = row.locator("form")
-        area = form.locator("textarea[name='text']")
-        original = area.input_value()
-        marker = original.rstrip() + " [OK]"
-        area.fill(marker)
+        return row.locator(".segment-editor")
+
+    def _save_editor(self, page, editor, text):
+        editor.locator("textarea").fill(text)
         with page.expect_response(lambda r: "/save/" in r.url) as info:
-            form.locator("button[type='submit']").click()
+            editor.locator("button").first.click()
         if info.value.status != 200:
             raise AssertionError(f"save returned {info.value.status}")
+
+    def edit_segment(self, page):
+        editor = self._open_editor(page)
+        original = editor.locator("textarea").input_value()
+        self._save_editor(page, editor, original.rstrip() + " [OK]")
         page.goto(self.detail_url)
         self.settle(page)
         if "[OK]" not in page.inner_text("body"):
             raise AssertionError("edited text not shown on the detail page")
         # put the original text back so the screenshots stay clean
-        page.goto(self.detail_url + "edit/")
-        self.settle(page)
-        row = page.locator(".segment-edit").first
-        row.locator(".segment-text").click()
-        form = row.locator("form")
-        form.locator("textarea[name='text']").fill(original)
-        with page.expect_response(lambda r: "/save/" in r.url):
-            form.locator("button[type='submit']").click()
+        editor = self._open_editor(page)
+        self.shot(page, "transcription-edit")
+        self._save_editor(page, editor, original)
         return "segment text saved and restored"
 
     def add_tag(self, page):
         page.goto(self.detail_url)
         self.settle(page)
         section = page.locator("#tag-section")
-        section.locator("button").last.click()
-        field = section.locator("input[type='text']")
+        field = page.locator("#tag-input")
         field.fill(self.args.extra_tag)
         with page.expect_response(lambda r: "add-tag" in r.url) as info:
             field.press("Enter")
@@ -272,8 +278,8 @@ class Walkthrough:
     def summary(self, page):
         page.goto(self.detail_url)
         self.settle(page)
-        page.click("#tab-summary")
-        page.wait_for_timeout(500)
+        # The form lives in the side panel; the summary tab only exists once a
+        # summary is finished, and the page reloads by itself when it is.
         if page.locator("#generate-summary-btn").count() == 0:
             raise AssertionError("summary form not available (no AI model configured?)")
         select = page.locator("#summary-template")
@@ -283,8 +289,7 @@ class Walkthrough:
         deadline = time.time() + self.args.summary_timeout
         while time.time() < deadline:
             page.wait_for_timeout(5000)
-            if page.locator("[id^='summary-']:not(#summary-empty-state):not(#summary-progress-container)"
-                            ":not(#summary-progress-section):not(#summary-queue-message):not(#summary-template)").count():
+            if page.locator("#tab-summary").count():
                 break
         else:
             raise AssertionError(f"no summary within {self.args.summary_timeout}s")
@@ -306,6 +311,55 @@ class Walkthrough:
         self.visit(page, "templates/", "summary-templates")
         return "7 pages"
 
+    def automations(self, page):
+        """Settings -> Automations: the empty list, the editor of a saved
+        automation, and the list with it."""
+        self.visit(page, "settings/automations/")
+        if page.locator("a[href$='/settings/automations/new/']").count() == 0:
+            raise AssertionError(
+                "a new automation cannot be created (Automations enabled is off in Site Settings, "
+                "or the user reached the limit); use --skip-automations")
+        if page.locator(".automation-delete-form").count() == 0:
+            self.shot(page, "automations-empty")
+        self.visit(page, "settings/automations/new/", expect="#id_name")
+        czech = self.lang == "cs"
+        name = self.args.automation_name or ("Porady: souhrn e-mailem" if czech else "Meetings: summary by email")
+        page.fill("#id_name", name)
+        page.fill("#id_tags", self.args.automation_tags or ("porada" if czech else "meeting"))
+        if page.locator("#id_steps_0_action_type").count() == 0:
+            page.click("form button[type='button']:has(svg)")
+            page.wait_for_timeout(300)
+        page.select_option("#id_steps_0_action_type", "create_summary")
+        templates = page.locator("#id_steps_0_summary_template option").evaluate_all(
+            "els => els.filter(e => e.value).map(e => e.value)")
+        if not templates:
+            raise AssertionError("no summary template to choose from")
+        page.select_option("#id_steps_0_summary_template", templates[0])
+        # The email step is offered only when the administrator allowed the
+        # email channel and the user has an address.
+        steps = "summary"
+        email_allowed = page.locator("#id_steps_0_action_type option[value='send_email']:not([disabled])").count()
+        if email_allowed:
+            page.click("form button[type='button']:has(svg)")
+            page.wait_for_timeout(300)
+            page.select_option("#id_steps_1_action_type", "send_email")
+            steps = "summary and email"
+        page.click("form.max-w-3xl button[type='submit']")
+        page.wait_for_url("**/settings/automations/", timeout=15000)
+        self.settle(page)
+        link = page.locator("li a.font-display", has_text=name).first
+        if link.count() == 0:
+            raise AssertionError("the saved automation is not in the list")
+        # The editor is captured after saving: only then do the headings of
+        # the cards and the run history reflect what was entered.
+        link.click()
+        page.wait_for_selector("#id_name")
+        self.settle(page)
+        self.shot(page, "automation-edit", full_page=True)
+        # A fresh visit, so the "saved" toast is not in the picture.
+        self.visit(page, "settings/automations/", "automations")
+        return f"automation '{name}' saved ({steps})"
+
     def manual(self, page):
         response = page.goto(f"{self.base}/manual/")
         self.settle(page)
@@ -317,11 +371,10 @@ class Walkthrough:
     # -- admin steps ------------------------------------------------------
 
     def admin_pages(self, browser):
-        # The admin interface is not translated; an English browser keeps
-        # Django's own labels (Save, History) English as well.
-        context = browser.new_context(viewport=VIEWPORT, locale="en-GB")
+        # The admin interface follows the language prefix of the URL.
+        context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=self.args.locale)
         page = context.new_page()
-        page.goto(f"{self.base}/admin/login/")
+        page.goto(self.url("admin/login/"))
         page.fill("input[name='username']", self.args.admin_user)
         page.fill("input[name='password']", self.args.admin_password)
         page.click("button[type='submit'], input[type='submit']")
@@ -336,15 +389,17 @@ class Walkthrough:
             "admin-audit-events": "/admin/accounts/auditevent/",
         }
         for name, path in pages.items():
-            response = page.goto(self.base + path)
+            response = page.goto(self.url(path))
             self.settle(page, 800)
             if response.status != 200:
                 raise AssertionError(f"{path} returned {response.status}")
-            page.screenshot(path=str(self.out / f"{name}.png"))
-            print(f"       screenshot {name}.png")
-        page.goto(self.base + pages["admin-site-settings"])
-        self.settle(page, 800)
-        page.screenshot(path=str(self.out / "admin-site-settings-full.png"), full_page=True)
+            html_lang = page.get_attribute("html", "lang") or ""
+            if not html_lang.startswith(self.lang):
+                raise AssertionError(f"{path} is in '{html_lang}', expected '{self.lang}'")
+            self.shot(page, name)
+        page.goto(self.url(pages["admin-site-settings"]))
+        self.settle(page, 2500)  # the diagnostics run on load
+        self.shot(page, "admin-site-settings-full", full_page=True)
         context.close()
         return f"{len(pages)} admin pages"
 
@@ -354,9 +409,17 @@ class Walkthrough:
         args = self.args
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=not args.headed)
-            context = browser.new_context(viewport=VIEWPORT, locale=args.locale)
+            if args.only_admin:
+                self.step("admin pages", self.admin_pages, browser)
+                browser.close()
+                return self.finish()
+            context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=args.locale)
             page = context.new_page()
             if not self.step("sign in", self.login, page, args.user, args.password):
+                browser.close()
+                return self.finish()
+            if args.only_automations:
+                self.step("create an automation", self.automations, page)
                 browser.close()
                 return self.finish()
             if not args.skip_first_run:
@@ -371,6 +434,8 @@ class Walkthrough:
                     self.step("export TXT, PDF, DOCX", self.exports, page)
                     if not args.skip_summary:
                         self.step("generate a summary", self.summary, page)
+            if not args.skip_automations:
+                self.step("create an automation", self.automations, page)
             self.step("pages with data", self.populated_pages, page)
             self.step("manual opens in the interface language", self.manual, page)
             if args.admin_user:
@@ -389,10 +454,10 @@ class Walkthrough:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--url", default="http://127.0.0.1:8000")
-    parser.add_argument("--user", required=True)
-    parser.add_argument("--password", required=True)
+    parser.add_argument("--user", default="")
+    parser.add_argument("--password", default="")
     parser.add_argument("--lang", choices=["cs", "en"], default="cs", help="interface language")
-    parser.add_argument("--audio", required=True, help="recording to upload")
+    parser.add_argument("--audio", default="", help="recording to upload (not needed with --only-automations / --only-admin)")
     parser.add_argument("--audio-lang", default=None, help="language of the recording (default: --lang)")
     parser.add_argument("--model", default="", help="model value to select (default: the preselected one)")
     parser.add_argument("--tags", default="", help="comma-separated tags for the upload form")
@@ -401,12 +466,27 @@ def main():
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--admin-user", default="")
     parser.add_argument("--admin-password", default="")
+    parser.add_argument("--only-admin", action="store_true",
+                        help="take only the admin screenshots (needs --admin-user)")
     parser.add_argument("--transcribe-timeout", type=int, default=600)
     parser.add_argument("--summary-timeout", type=int, default=600)
     parser.add_argument("--skip-first-run", action="store_true", help="user already has data")
     parser.add_argument("--skip-summary", action="store_true")
+    parser.add_argument("--skip-automations", action="store_true", help="automations are off on this instance")
+    parser.add_argument("--only-automations", action="store_true",
+                        help="sign in and take only the automation screenshots")
+    parser.add_argument("--automation-name", default="", help="name of the automation (default by language)")
+    parser.add_argument("--automation-tags", default="", help="tag condition of the automation (default by language)")
     parser.add_argument("--headed", action="store_true")
     args = parser.parse_args()
+    if args.only_admin:
+        if not args.admin_user:
+            parser.error("--only-admin needs --admin-user and --admin-password")
+    elif args.only_automations:
+        if not (args.user and args.password):
+            parser.error("--only-automations needs --user and --password")
+    elif not (args.user and args.password and args.audio):
+        parser.error("--user, --password and --audio are required")
     args.audio_lang = args.audio_lang or args.lang
     args.locale = "cs-CZ" if args.lang == "cs" else "en-GB"
     sys.exit(Walkthrough(args).run())

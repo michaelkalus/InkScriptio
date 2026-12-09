@@ -189,7 +189,7 @@ msgstr ""
 
 #: core/forms.py:73 core/models.py:165
 msgid "Local Secure (100% Private)"
-msgstr ""
+msgstr "Local (on this server)"
 
 #: core/forms.py:84
 msgid "Please provide either a file upload or a URL to download from."
@@ -348,7 +348,7 @@ msgstr ""
 
 #: core/models.py:166
 msgid "Cloud Fast (API Based)"
-msgstr ""
+msgstr "Cloud (provider API)"
 
 #: core/models.py:333
 msgid "Transcription"
@@ -589,6 +589,29 @@ msgstr ""
 msgid "This chunk is not marked as failed."
 msgstr ""
 
+#: core/views.py
+msgid "The retry could not be started. Please try again later."
+msgstr ""
+
+#: core/views.py
+msgid "This part is already being retried."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Retrying this part... Reload the page to see the result."
+msgstr ""
+
+#: core/views.py
+msgid "The source file was deleted, so this part cannot be retried."
+msgstr ""
+
+#: core/views.py
+msgid "This part cannot be retried. Start a new transcription of the file instead."
+msgstr ""
+
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
+msgstr ""
+
 #: core/views.py:1038
 #, python-format
 msgid "Retrying chunk %(number)s..."
@@ -677,6 +700,14 @@ msgstr ""
 
 #: core/views.py:1551
 msgid "You don't have access to this template"
+msgstr ""
+
+#: core/summary_service.py
+msgid "User account is not active"
+msgstr ""
+
+#: core/summary_service.py
+msgid "You don't have access to this transcription"
 msgstr ""
 
 #: core/views.py:1556
@@ -1261,7 +1292,6 @@ msgstr ""
 
 #: templates/core/partials/download_progress.html:19
 #, fuzzy
-#| msgid "Downloading"
 msgid "downloaded"
 msgstr "Downloading"
 
@@ -1863,6 +1893,14 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+#: templates/core/transcription_detail.html
+msgid "Retry not available"
+msgstr ""
+
+#: core/tasks.py
+msgid "The model returned no output for this part"
+msgstr ""
+
 #: templates/core/transcription_detail.html:390
 #, python-format
 msgid "Other transcriptions from this file (%(count)s)"
@@ -1934,6 +1972,11 @@ msgstr ""
 msgid "%(count)s tokens"
 msgstr ""
 
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Created by automation: %(name)s"
+msgstr ""
+
 #: templates/core/transcription_detail.html:675
 #: templates/core/user_settings.html:332
 msgid "Copy"
@@ -1973,7 +2016,7 @@ msgstr ""
 
 #: templates/core/transcription_detail.html:762
 #, python-format
-msgid "Estimated time: +- %(time)s"
+msgid "Estimated time: ~%(time)s"
 msgstr ""
 
 #: templates/core/transcription_detail.html:764
@@ -2182,10 +2225,8 @@ msgid "Secure Local"
 msgstr ""
 
 #: templates/core/upload.html:222
-#, python-format
 msgid ""
-"Processing happens on this server. Data never leaves your infrastructure. "
-"100%% Private."
+"Processing happens on this server. Data never leaves your infrastructure."
 msgstr ""
 
 #: templates/core/upload.html:240
@@ -2222,6 +2263,11 @@ msgstr ""
 
 #: templates/core/upload.html:332
 msgid "Press Enter or comma to add a tag."
+msgstr ""
+
+#: templates/core/record.html
+#: templates/core/partials/create_transcription_modal.html
+msgid "Separate tags with commas."
 msgstr ""
 
 #: templates/core/upload.html:358
@@ -2359,28 +2405,28 @@ msgid "Security"
 msgstr ""
 
 #: templates/core/user_settings.html:223
-msgid "Secure Mode (přepis + sumarizace)"
-msgstr "Secure Mode (přepis + sumarizace)"
+msgid "Secure Mode (transcription + summarization)"
+msgstr ""
 
 #: templates/core/user_settings.html:225
-msgid "Zakáže všechny cloud možnosti."
-msgstr "Zakáže všechny cloud možnosti."
+msgid "Disables all cloud options."
+msgstr ""
 
 #: templates/core/user_settings.html:239
-msgid "Secure Mode přepis"
-msgstr "Secure Mode přepis"
+msgid "Secure Mode transcription"
+msgstr ""
 
 #: templates/core/user_settings.html:245
-msgid "Cloud přepis bude zakázán."
-msgstr "Cloud přepis bude zakázán."
+msgid "Cloud transcription will be disabled."
+msgstr ""
 
 #: templates/core/user_settings.html:261
-msgid "Secure Mode sumarizace"
-msgstr "Secure Mode sumarizace"
+msgid "Secure Mode summarization"
+msgstr ""
 
 #: templates/core/user_settings.html:267
-msgid "Cloud sumarizace bude zakázána."
-msgstr "Cloud sumarizace bude zakázána."
+msgid "Cloud summarization will be disabled."
+msgstr ""
 
 #: templates/core/user_settings.html:277
 msgid "Your Current Effective Settings"
@@ -2408,8 +2454,8 @@ msgid "Transcription retention"
 msgstr ""
 
 #: templates/core/user_settings.html:295
-msgid "Secure mode přepis"
-msgstr "Secure mode přepis"
+msgid "Secure mode transcription"
+msgstr ""
 
 #: templates/core/user_settings.html:296 templates/core/user_settings.html:298
 msgid "Enabled"
@@ -2420,8 +2466,8 @@ msgid "Disabled"
 msgstr ""
 
 #: templates/core/user_settings.html:297
-msgid "Secure mode sumarizace"
-msgstr "Secure mode sumarizace"
+msgid "Secure mode summarization"
+msgstr ""
 
 #: templates/core/user_settings.html:309
 msgid "Save Settings"
@@ -2689,13 +2735,10 @@ msgid ""
 "the limit."
 msgstr ""
 
-#~ msgid "Nastaveno globálně administrátorem."
-#~ msgstr "Nastaveno globálně administrátorem."
-
-#~ msgid "Vynuceno administrátorem."
-#~ msgstr "Vynuceno administrátorem."
-
-msgid "Automatically delete old files and transcriptions. Leave empty to use the site default. You can only shorten the retention, not exceed the administrator's maximum."
+msgid ""
+"Automatically delete old files and transcriptions. Leave empty to use the "
+"site default. You can only shorten the retention, not exceed the "
+"administrator's maximum."
 msgstr ""
 
 #, python-format
@@ -3163,7 +3206,9 @@ msgid "Yoruba"
 msgstr ""
 
 #, python-format
-msgid "The selected model does not support %(language)s. Choose another model or language."
+msgid ""
+"The selected model does not support %(language)s. Choose another model or "
+"language."
 msgstr ""
 
 #, python-format
@@ -3172,3 +3217,3032 @@ msgstr ""
 
 msgid "Media file"
 msgstr "Media file"
+
+msgid "About InkScriptio"
+msgstr ""
+
+msgid ""
+"InkScriptio turns audio and video recordings into text: transcription with "
+"speaker labels, editing, summaries and export."
+msgstr ""
+
+msgid "Deployed version"
+msgstr ""
+
+msgid "Compared with the release"
+msgstr ""
+
+#, python-format
+msgid "Released version %(tag)s"
+msgstr ""
+
+#, python-format
+msgid "released %(date)s"
+msgstr ""
+
+msgid "Development build"
+msgstr ""
+
+#, python-format
+msgid "newer than release %(tag)s"
+msgstr ""
+
+msgid "Unknown: this installation does not record its version."
+msgstr ""
+
+msgid "Commit"
+msgstr ""
+
+msgid "Released versions and changes"
+msgstr ""
+
+msgid "Source code"
+msgstr ""
+
+msgid "Report a problem"
+msgstr ""
+
+msgid "License"
+msgstr ""
+
+#, python-format
+msgid "%(n)s change after release %(tag)s"
+msgid_plural "%(n)s changes after release %(tag)s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/transcription_detail.html:245
+#, python-format
+msgid "%(speed)sx speed"
+msgstr ""
+
+#: core/steps.py
+msgid "Initializing..."
+msgstr ""
+
+#: core/steps.py
+msgid "Extracting audio from video..."
+msgstr ""
+
+#: core/steps.py
+msgid "Transcribing locally..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Loading Whisper model (%(model)s)..."
+msgstr ""
+
+#: core/steps.py
+msgid "Processing transcription results..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Processing with %(engine)s..."
+msgstr ""
+
+#: core/steps.py
+msgid "Running speaker diarization..."
+msgstr ""
+
+#: core/steps.py
+msgid "Analyzing speakers (this may take a few minutes)..."
+msgstr ""
+
+#: core/steps.py
+msgid "Splitting audio into chunks..."
+msgstr ""
+
+#: core/steps.py
+msgid "Merging chunk results..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Transcribing chunk %(index)s/%(total)s (Qwen3)..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Transcribing chunk %(index)s/%(total)s..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Chunk %(index)s failed, retry %(attempt)s/%(total)s in %(delay)ss..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Retrying chunk %(index)s..."
+msgstr ""
+
+#: core/steps.py
+msgid "Uploading audio to Google Cloud Storage..."
+msgstr ""
+
+#: core/steps.py
+msgid "Sending to Google Cloud Chirp 3 for transcription..."
+msgstr ""
+
+#: core/steps.py
+#, python-format
+msgid "Google Cloud: Transcribing with Chirp 3... (%(minutes)s min)"
+msgstr ""
+
+#: core/steps.py
+msgid "Google Cloud: Transcribing with Chirp 3..."
+msgstr ""
+
+#: core/models.py
+msgid "Automation Created"
+msgstr ""
+
+#: core/models.py
+msgid "Automation Updated"
+msgstr ""
+
+#: core/models.py
+msgid "Automation Deleted"
+msgstr ""
+
+#: core/models.py
+msgid "Automation Run"
+msgstr ""
+
+#: core/models.py
+msgid "Automation External Send"
+msgstr ""
+
+#: core/models.py
+msgid "Transcription completed"
+msgstr ""
+
+#: core/models.py
+msgid "Another automation completed"
+msgstr ""
+
+#: core/models.py
+msgid "Any of the tags"
+msgstr ""
+
+#: core/models.py
+msgid "All of the tags"
+msgstr ""
+
+#: core/models.py
+msgid "Automation"
+msgstr ""
+
+#: core/models.py
+msgid "Automations"
+msgstr ""
+
+#: core/models.py
+msgid "Running"
+msgstr ""
+
+#: core/models.py
+msgid "The automation has no steps."
+msgstr ""
+
+#: core/models.py
+msgid "The triggering automation no longer exists."
+msgstr ""
+
+#, python-format
+msgid "%(seconds)d s"
+msgstr ""
+
+#: core/models.py
+#, python-format
+msgid "Step %(position)d: the summary template was deleted."
+msgstr ""
+
+#: core/models.py
+#, python-format
+msgid "Step %(position)d: unknown step type."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Create summary"
+msgstr ""
+
+# Automation editor: where the summary of a step is created
+msgctxt "automation step"
+msgid "Processing"
+msgstr "Processing"
+
+#: core/automations/actions.py
+msgid "Invalid summary mode."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The summary template was deleted."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Hourly limit of automated summaries reached."
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The automation has an unknown step type."
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Automations are disabled"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The automation is disabled"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The owner account is inactive"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The transcription is no longer available"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The step failed unexpectedly"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The step failed"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Summary generation failed"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Timed out"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Step interrupted"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The summary was deleted"
+msgstr ""
+
+#: core/tasks.py
+msgid "The summary could not be started"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The transcription has no text to summarize"
+msgstr ""
+
+#: core/notifications.py
+#, python-format
+msgid "Summary ready: %(filename)s"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "Summary ready"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "An automation has created a summary for your transcription."
+msgstr ""
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid ""
+"Note: this summary was created from an incomplete transcript - some parts of "
+"the recording could not be transcribed."
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "Template:"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "Automation:"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Send summary by email"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Email delivery of automation results is not enabled"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Email notifications are disabled"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Email delivery is not configured"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Your account has no email address"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The automation owner no longer exists."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "There is no summary to send."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Delivery state unknown, the email was not sent again."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The delivery could not be recorded, the email was not sent."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The email could not be delivered."
+msgstr ""
+
+#: core/automation_views.py
+msgid "Device / API"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "After \"%(name)s\" completed"
+msgstr ""
+
+#: core/automation_views.py
+msgid "After a deleted automation"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "all tags: %(tags)s"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "tag: %(tags)s"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "source: %(sources)s"
+msgstr ""
+
+#: core/automation_views.py
+msgid "template deleted"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Summary (%(template)s)"
+msgstr ""
+
+#: core/automation_views.py
+msgid "Unknown action"
+msgstr ""
+
+#: core/automation_views.py
+msgid "The run failed."
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Ran on an incomplete transcript (%(failed)s of %(total)s parts failed)"
+msgstr ""
+
+#: core/automation_views.py
+msgid "Ran on an incomplete transcript"
+msgstr ""
+
+#: core/automation_views.py templates/core/automation_edit.html
+msgid "Choose an action"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" saved but left disabled."
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" saved."
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" cannot be enabled: %(reason)s"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" deleted."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Please enter a name."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "The name can have at most 100 characters."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid "You can have at most %(count)d automations."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose what starts the automation."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose the automation that starts this one."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "An automation cannot start itself."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "This choice would create a loop of automations starting each other."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Invalid tag match mode."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Invalid source."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Add at least one action."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d actions."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d tags."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose a valid action."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid ""
+"This chain would be too deep: automations can be chained at most %(count)d "
+"levels."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The automation run no longer exists, the email was not sent."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose a summary template."
+msgstr ""
+
+#: core/automations/validation.py
+msgid ""
+"Sending by email needs a summary: add a \"Create summary\" action before it."
+msgstr ""
+
+#: templates/core/automation_edit.html templates/core/automation_list.html
+msgid "New automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Edit automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Changes apply to future runs only."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid ""
+"Automations are disabled by your administrator. You can look at your "
+"automations, but not change or run them."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "This automation cannot run:"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "e.g. Meetings to quick review"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "What starts the automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "you have no other automation yet"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Source automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Choose an automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid ""
+"Runs on the same transcription after that automation finished successfully."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Under which conditions"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Only matching transcriptions"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Every transcription"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "e.g. business meeting, q4"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Comma separated. Leave empty to ignore tags."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Match:"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Source"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Nothing checked = any source."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Action"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Remove"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Action type"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Choose a template"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Automatic"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Local (Ollama)"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "To:"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "from your profile"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Sends the nearest preceding summary."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Add step"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Save automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "no email address"
+msgstr ""
+
+#: templates/core/automation_edit.html
+#, python-format
+msgid "Up to %(count)s actions."
+msgstr ""
+
+#: templates/core/automation_list.html templates/core/user_settings.html
+msgid ""
+"Run actions automatically when a transcription is completed, for example "
+"create a summary and email it to you."
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid ""
+"Automations are disabled by your administrator. They do not run and cannot "
+"be created, edited or enabled until they are enabled again, but you can "
+"still delete them."
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "On"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Off"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Cannot run:"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Last run:"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Disable"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Enable"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "No automations yet"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Create one to summarize and deliver your transcriptions automatically."
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Delete this automation? Its run history is deleted too."
+msgstr ""
+
+#: templates/core/automation_list.html
+#, python-format
+msgid "You have reached the limit of %(count)s automations."
+msgstr ""
+
+#: templates/core/partials/automation_runs.html
+msgid "Recent runs"
+msgstr ""
+
+#: templates/core/partials/automation_runs.html
+msgid "This automation has not run yet."
+msgstr ""
+
+#: templates/core/user_settings.html templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid "Manage automations"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+#, python-format
+msgid "This email was sent by your automation \"%(automation_name)s\"."
+msgstr ""
+
+#~ msgid "Nastaveno globálně administrátorem."
+#~ msgstr "Nastaveno globálně administrátorem."
+
+#~ msgid "Vynuceno administrátorem."
+#~ msgstr "Vynuceno administrátorem."
+
+msgid "%(minutes)d min %(seconds)02d s"
+msgstr ""
+
+#: templates/base.html
+msgid "Main navigation"
+msgstr ""
+
+#: templates/base.html
+msgid "Open menu"
+msgstr ""
+
+#: templates/base.html
+msgid "opens in a new tab"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "New transcription"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Drop a recording here or choose a file. Audio and video."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Link to a recording"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Transcribe"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "on this server"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "file deleted after transcription"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Change"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Choose file"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Paste a link"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Upload a file"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Your default is cloud processing. Choose the provider in the upload form before the recording is sent."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Your default model does not support the default language. Choose the model and language in the upload form."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Your default model is not available. Choose a model in the upload form."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Open upload form"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Recent transcriptions"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "All transcriptions"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Speakers"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Finished"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "summary"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "No transcriptions yet. Your first one will appear here."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Server queue:"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "local %(processing)s processing, %(waiting)s waiting"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(minutes)s min"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "cloud %(count)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "summaries %(count)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Server queue is empty, a new transcription starts right away."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "In progress"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Transcribing..."
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(time)s in total"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Progress"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "today %(time)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "yesterday %(time)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s speaker"
+msgid_plural "%(counter)s speakers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "Storage: %(counter)s file, %(size)s"
+msgid_plural "Storage: %(counter)s files, %(size)s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio in total"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio in total"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/transcription_detail.html
+msgid "Cancel transcription"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Click a name to rename it everywhere."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Copy text"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Could not save. Please try again."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Create another summary"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Edit text"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "File"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Full summary"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "More actions"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Next match"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "No matches"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Not created yet. A language model prepares it from the transcript text."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Play"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Play from %(time)s"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Change speaker (%(speaker)s)"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Playback speed"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Position"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Previous match"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Rename speaker in all segments"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Search in transcript"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Summaries"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Title"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcript"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcript views"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcription failed"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Unknown error"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Volume"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "cloud"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Processing details"
+msgstr ""
+
+# Dashboard: processing panel and usage band
+msgctxt "dashboard panel"
+msgid "Processing"
+msgstr "Processing"
+
+msgid "%(counter)s processing"
+msgid_plural "%(counter)s processing"
+msgstr[0] "%(counter)s processing"
+msgstr[1] "%(counter)s processing"
+
+msgid "%(counter)s waiting"
+msgid_plural "%(counter)s waiting"
+msgstr[0] "%(counter)s waiting"
+msgstr[1] "%(counter)s waiting"
+
+msgid "No jobs in progress"
+msgstr "No jobs in progress"
+
+msgid "This month:"
+msgstr "This month:"
+
+msgid "Storage:"
+msgstr "Storage:"
+
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+msgstr[0] "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgstr[1] "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+
+msgid "%(counter)s file, %(size)s"
+msgid_plural "%(counter)s files, %(size)s"
+msgstr[0] "%(counter)s file, %(size)s"
+msgstr[1] "%(counter)s files, %(size)s"
+
+msgid "no transcriptions yet"
+msgstr "no transcriptions yet"
+
+# Multi-file upload
+msgid "Waiting"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Upload failed."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Uploading {current} of {total}"
+msgstr ""
+
+msgid "{done} of {total} uploaded"
+msgstr ""
+
+msgid "You can upload at most {max} files at once."
+msgstr ""
+
+msgid "The file is too large."
+msgstr ""
+
+msgid "Hourly upload limit reached. Try again later."
+msgstr ""
+
+msgid "{count} files selected"
+msgstr ""
+
+msgid "This file is still being processed. Try again in a moment."
+msgstr ""
+
+msgid "Drop recordings here or choose files. Audio and video."
+msgstr ""
+
+msgid "Choose files"
+msgstr ""
+
+msgid "Drop files here or click to browse"
+msgstr ""
+
+msgid "You have been signed out. Reload the page, sign in and upload the files again."
+msgstr ""
+
+msgid "Try all again"
+msgstr ""
+
+msgid "Folders cannot be uploaded. Choose the files inside."
+msgstr ""
+
+msgid "File too small to detect type."
+msgstr ""
+
+#, python-format
+msgid "File type \"%(mime_type)s\" is not supported. Only audio/video files are allowed."
+msgstr ""
+
+msgid "Send one file per request. Uploading several files at once needs JavaScript in the browser."
+msgstr ""
+
+msgid "The transcription could not be queued. Try again in a moment."
+msgstr ""
+
+msgid "Search text or speaker..."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr ""
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr ""
+
+# Admin interface: settings, panels, diagnostics, model help texts
+msgid "User who performed the action (null for failed logins)"
+msgstr ""
+
+msgid "Username (stored separately for failed login attempts)"
+msgstr ""
+
+msgid "Additional event details (filename, file_size, etc.)"
+msgstr ""
+
+msgid "User label, e.g. \"AI Noter\""
+msgstr ""
+
+msgid "Model Info"
+msgstr ""
+
+msgid "Result"
+msgstr ""
+
+msgid "Metadata"
+msgstr ""
+
+msgid "Permissions"
+msgstr ""
+
+msgid ""
+"Shortcut: turns both switches below on or off at once. What is saved are the"
+" values of the two switches."
+msgstr ""
+
+msgid "Automation external channels"
+msgstr ""
+
+msgid "Nothing checked = automations cannot send content anywhere"
+msgstr ""
+
+msgid "Default Values for New Users"
+msgstr ""
+
+msgid "These values are used when a user has not set their own preference."
+msgstr ""
+
+msgid "Enabled Models"
+msgstr ""
+
+msgid ""
+"Check the models available in the upload form dropdown. Nothing checked = "
+"all models shown. Listed models are the built-in ones; availability still "
+"depends on installed dependencies (e.g. nvidia-parakeet needs NeMo). Use the"
+" text field to add custom keys not in the built-in list."
+msgstr ""
+
+msgid "Transcription Languages"
+msgstr ""
+
+msgid ""
+"Languages users can choose when they start a transcription. Nothing checked "
+"= every language is offered. Not every model supports every language: a "
+"model that cannot transcribe the chosen language is refused with a message. "
+"See the language table in the documentation."
+msgstr ""
+
+msgid "Organization-wide Limits"
+msgstr ""
+
+msgid ""
+"Maximum retention allowed. Overrides user preferences if exceeded. "
+"audit_retention_days limits how long audit logs are kept (GDPR minimisation "
+"vs. NIS2 traceability; recommended 365-730)."
+msgstr ""
+
+msgid "Chunking Configuration"
+msgstr ""
+
+msgid ""
+"Settings for processing large audio files (>15 min) in chunks. "
+"note_retention_hours controls how long ephemeral device notes are kept "
+"before purge."
+msgstr ""
+
+msgid "AI Summarization (Ollama)"
+msgstr ""
+
+msgid ""
+"Configuration for AI-powered summarization using Ollama. Default model runs "
+"on GPU (fast, limited context). Large model is CPU fallback for long "
+"transcriptions."
+msgstr ""
+
+msgid "Cloud Summarization (Anthropic)"
+msgstr ""
+
+msgid ""
+"Force secure mode for all users — disables cloud processing site-wide "
+"(superusers exempt)."
+msgstr ""
+
+msgid ""
+"Live recording and real-time transcription settings. For cloud, only "
+"Deepgram Nova-3 supports real-time streaming — other cloud models (OpenAI, "
+"Google STT, ElevenLabs) are batch-only. For local, Turbo is recommended for "
+"best real-time performance."
+msgstr ""
+
+msgid "Email Notifications"
+msgstr ""
+
+msgid ""
+"Global kill-switch for email notifications. Requires EMAIL_HOST to be "
+"configured in .env"
+msgstr ""
+
+msgid "AI Disclosure (AI Act art. 50)"
+msgstr ""
+
+msgid ""
+"Notice that the text was created by AI. Added as a visible line to "
+"TXT/PDF/DOCX exports and clipboard copies, and written to file metadata (PDF"
+" Subject/Keywords/XMP, DOCX properties, WebVTT NOTE)."
+msgstr ""
+
+msgid "SSO / Azure AD"
+msgstr ""
+
+msgid ""
+"Single Sign-On via Azure AD (OpenID Connect). Requires AZURE_SSO_CLIENT_ID, "
+"AZURE_SSO_CLIENT_SECRET, and AZURE_SSO_TENANT_ID to be set in .env"
+msgstr ""
+
+msgid "Demo Access"
+msgstr ""
+
+msgid ""
+"Configure a demo user account and generate time-limited login links. The "
+"selected user should have secure mode enforced to restrict cloud access."
+msgstr ""
+
+#, python-format
+msgid ""
+"SSO is enabled but the following environment variables are not set: "
+"%(variables)s. The SSO button will NOT appear on the login page until these "
+"are configured in .env and the app is restarted."
+msgstr ""
+
+msgid "Refreshing..."
+msgstr ""
+
+msgid "Updated"
+msgstr ""
+
+msgid "Failed to load:"
+msgstr ""
+
+msgid "Workers"
+msgstr ""
+
+msgid "No workers detected"
+msgstr ""
+
+msgid "Worker"
+msgstr ""
+
+msgid "Queues"
+msgstr ""
+
+msgid "Current Task"
+msgstr ""
+
+msgid "online"
+msgstr ""
+
+msgid "offline"
+msgstr ""
+
+msgid "idle"
+msgstr ""
+
+msgid "Queue"
+msgstr ""
+
+msgid "Active Transcriptions"
+msgstr ""
+
+msgid "processing"
+msgstr ""
+
+msgid "pending"
+msgstr ""
+
+msgid "Testing..."
+msgstr ""
+
+msgid "Running test..."
+msgstr ""
+
+msgid "Request failed:"
+msgstr ""
+
+msgid "Retest"
+msgstr ""
+
+msgid "Active link"
+msgstr ""
+
+msgid "Expires:"
+msgstr ""
+
+msgid "No active demo link."
+msgstr ""
+
+msgid "Copied!"
+msgstr ""
+
+msgid ""
+"Revoke the active demo link? Anyone with the link will no longer be able to "
+"log in."
+msgstr ""
+
+msgid "Permission denied"
+msgstr ""
+
+#, python-format
+msgid "Unknown test: %(name)s"
+msgstr ""
+
+msgid "POST required"
+msgstr ""
+
+msgid ""
+"No demo user configured. Select a user in Demo Access settings and save "
+"first."
+msgstr ""
+
+msgid "Demo user account is inactive."
+msgstr ""
+
+msgid "Days must be between 1 and 365."
+msgstr ""
+
+msgid "Usage Report"
+msgstr ""
+
+msgid "Profile & Settings"
+msgstr ""
+
+msgid "User Preferences"
+msgstr ""
+
+msgid "Values the user can change at /settings/"
+msgstr ""
+
+msgid "Admin Controls"
+msgstr ""
+
+msgid "Admin-only overrides (user cannot change these)"
+msgstr ""
+
+msgid "Auth"
+msgstr ""
+
+#, python-format
+msgid "User \"%(username)s\" has no email address."
+msgstr ""
+
+#, python-format
+msgid "User \"%(username)s\" does not use password authentication (SSO)."
+msgstr ""
+
+msgid "SMTP is not configured (EMAIL_HOST)."
+msgstr ""
+
+#, python-format
+msgid "Password reset email queued for %(email)s."
+msgstr ""
+
+#, python-format
+msgid "Failed to queue password reset email: %(error)s"
+msgstr ""
+
+#, python-format
+msgid "User \"%(username)s\" created without email — no welcome email sent."
+msgstr ""
+
+#, python-format
+msgid ""
+"User \"%(username)s\" created. Email notifications are disabled globally — "
+"no welcome email sent."
+msgstr ""
+
+#, python-format
+msgid ""
+"User \"%(username)s\" created. SMTP is not configured (EMAIL_HOST) — no "
+"welcome email sent."
+msgstr ""
+
+#, python-format
+msgid ""
+"User \"%(username)s\" created, but failed to queue welcome email: %(error)s"
+msgstr ""
+
+msgid ""
+"No Celery workers detected — email will be delivered when a worker starts."
+msgstr ""
+
+#, python-format
+msgid "User \"%(username)s\" created. Welcome email queued for %(email)s."
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "e.g. my-finetuned-model, another-key"
+msgstr ""
+
+msgid "Built-in models"
+msgstr ""
+
+msgid ""
+"Nothing checked = all models available to users. Check only the models you "
+"want to expose."
+msgstr ""
+
+msgid "Add custom model keys (comma-separated)"
+msgstr ""
+
+#, python-format
+msgid "%(name)s is not configured in .env"
+msgstr ""
+
+msgid "No email address set on your account. Update it in your user profile."
+msgstr ""
+
+msgid "InkScriptio — SMTP Test"
+msgstr ""
+
+msgid ""
+"This is a test email from InkScriptio. Your SMTP configuration is working "
+"correctly."
+msgstr ""
+
+#, python-format
+msgid "%(service)s error: %(error)s"
+msgstr ""
+
+msgid ""
+"Warning: no Celery workers detected — app notifications will not be "
+"delivered until a worker starts."
+msgstr ""
+
+msgid "Warning: could not verify Celery worker status."
+msgstr ""
+
+#, python-format
+msgid "Test email sent to %(email)s."
+msgstr ""
+
+msgid "Ollama base URL is not configured in Site Settings"
+msgstr ""
+
+#, python-format
+msgid "Connected. Model \"%(model)s\" available. %(count)s model(s) total."
+msgstr ""
+
+#, python-format
+msgid "Connected, but model \"%(model)s\" not found. Available: %(available)s"
+msgstr ""
+
+msgid "none"
+msgstr ""
+
+#, python-format
+msgid "Cannot connect to Ollama at %(url)s"
+msgstr ""
+
+#, python-format
+msgid "API key valid. Whisper models: %(models)s"
+msgstr ""
+
+msgid "none found"
+msgstr ""
+
+#, python-format
+msgid "%(package)s package not installed. Run: pip install %(package)s"
+msgstr ""
+
+msgid "ANTHROPIC_API_KEY not set and not configured in SiteSettings"
+msgstr ""
+
+#, python-format
+msgid "API key valid. Model: %(model)s"
+msgstr ""
+
+#, python-format
+msgid "API key configured. Model: %(model)s"
+msgstr ""
+
+#, python-format
+msgid "API key configured. Region: %(region)s. Model: %(model)s"
+msgstr ""
+
+#, python-format
+msgid "Credentials file not found: %(path)s"
+msgstr ""
+
+msgid "No project_id in credentials file"
+msgstr ""
+
+#, python-format
+msgid "Bucket: %(bucket)s (accessible)"
+msgstr ""
+
+#, python-format
+msgid "Bucket: %(bucket)s (NOT FOUND)"
+msgstr ""
+
+#, python-format
+msgid "Bucket: %(bucket)s (error: %(error)s)"
+msgstr ""
+
+msgid "Bucket: NOT SET (GOOGLE_STT_BUCKET required for Chirp 3)"
+msgstr ""
+
+#, python-format
+msgid "Credentials valid. Project: %(project)s, Account: %(account)s"
+msgstr ""
+
+msgid "Credentials file is not valid JSON"
+msgstr ""
+
+msgid "Redis: connected"
+msgstr ""
+
+msgid "Redis: redis package not installed"
+msgstr ""
+
+msgid "Celery: no workers responding"
+msgstr ""
+
+#, python-format
+msgid "%(worker)s [%(queues)s] (%(count)s task(s))"
+msgstr ""
+
+#, python-format
+msgid "Celery: %(count)s worker(s)"
+msgstr ""
+
+#, python-format
+msgid ""
+"Note: %(workers)s workers detected but only %(hostnames)s unique "
+"hostname(s). Use -n flag to set unique names (e.g. %(example)s)"
+msgstr ""
+
+#, python-format
+msgid "Missing queues: %(queues)s"
+msgstr ""
+
+msgid "pyannote (diarization)"
+msgstr ""
+
+#, python-format
+msgid "Additional: %(models)s"
+msgstr ""
+
+#, python-format
+msgid "%(name)s not configured"
+msgstr ""
+
+#, python-format
+msgid "SSO configured (tenant: %(tenant)s...) but disabled in SiteSettings"
+msgstr ""
+
+#, python-format
+msgid ""
+"SSO enabled. Tenant: %(tenant)s... JWKS: %(keys)s keys. Allowed groups: "
+"%(groups)s"
+msgstr ""
+
+msgid "all"
+msgstr ""
+
+#, python-format
+msgid "SSO configured but JWKS endpoint unreachable: %(error)s"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "Size in bytes"
+msgstr ""
+
+msgid "Celery task ID for audio extraction in progress"
+msgstr ""
+
+msgid "Source video file this audio was extracted from"
+msgstr ""
+
+msgid "How the file was created"
+msgstr ""
+
+msgid "Original URL when file is being downloaded asynchronously"
+msgstr ""
+
+msgid "True while async download task is running; file field is empty"
+msgstr ""
+
+msgid "Bytes downloaded so far (updated during async URL download)"
+msgstr ""
+
+msgid "Expected total bytes from Content-Length header; 0 = unknown"
+msgstr ""
+
+msgid "Direct owner reference (for when media_file is deleted)"
+msgstr ""
+
+msgid "Custom title for this transcription"
+msgstr ""
+
+msgid "Current processing step (e.g. Extracting audio)"
+msgstr ""
+
+msgid "List of segments with timestamps: [{\"start\": 0.0, \"end\": 2.5, \"text\": \"...\"}]"
+msgstr ""
+
+msgid "Notes about processing issues (e.g., chunks that needed fallback)"
+msgstr ""
+
+msgid "Celery task ID for cancellation"
+msgstr ""
+
+msgid "Real time spent processing in seconds"
+msgstr ""
+
+msgid "Delete media file after transcription completes"
+msgstr ""
+
+msgid "Send email notification when transcription completes or fails"
+msgstr ""
+
+msgid "Whether this transcription was created from live recording"
+msgstr ""
+
+msgid "Streaming preview segments from live transcription session"
+msgstr ""
+
+msgid "ID of the LiveSession that created this transcription"
+msgstr ""
+
+msgid "Whether speaker diarization is running in the background"
+msgstr ""
+
+msgid ""
+"Ephemeral device note: hidden from the web UI and purged after "
+"note_retention_hours."
+msgstr ""
+
+msgid ""
+"Idempotency key for API uploads: quote(device_id) + \":\" + "
+"quote(recording_id)"
+msgstr ""
+
+msgid "Original filename (preserved when media file is deleted)"
+msgstr ""
+
+msgid "Original MIME type (preserved when media file is deleted)"
+msgstr ""
+
+msgid "Original file size in bytes (preserved when media file is deleted)"
+msgstr ""
+
+msgid "Original duration in seconds (preserved when media file is deleted)"
+msgstr ""
+
+msgid "Original upload timestamp (preserved when media file is deleted)"
+msgstr ""
+
+msgid "When the media file was deleted"
+msgstr ""
+
+msgid ""
+"Why the media file was deleted (empty = unknown, deleted before this was "
+"tracked)"
+msgstr ""
+
+msgid "Whether this transcription uses chunked processing"
+msgstr ""
+
+msgid "Total number of chunks for this transcription"
+msgstr ""
+
+msgid "Number of chunks completed"
+msgstr ""
+
+msgid "List of failed chunks with error info"
+msgstr ""
+
+msgid "Pyannote diarization result for speaker mapping"
+msgstr ""
+
+msgid "Partial results from each chunk"
+msgstr ""
+
+msgid "Position in processing queue"
+msgstr ""
+
+msgid "Estimated wait time before processing starts"
+msgstr ""
+
+msgid "Template used for this summary (null for flashcards)"
+msgstr ""
+
+msgid "Specific model used (e.g., llama3.2, gpt-4o-mini)"
+msgstr ""
+
+msgid "Total tokens consumed (if available)"
+msgstr ""
+
+msgid "Time taken to generate result"
+msgstr ""
+
+msgid "Template name (e.g. \"Business meeting\")"
+msgstr ""
+
+msgid "Instructions for the LLM: what the summary should contain"
+msgstr ""
+
+msgid "Visible to all users (only an admin can create a global template)"
+msgstr ""
+
+msgid "Empty = global template created by an admin"
+msgstr ""
+
+msgid "Default Whisper model for new users"
+msgstr ""
+
+msgid "Default processing strategy for new users"
+msgstr ""
+
+msgid "Default file retention in days (null = never delete)"
+msgstr ""
+
+msgid "Default transcription retention in days (null = never delete)"
+msgstr ""
+
+msgid "Maximum file retention allowed (null = no limit)"
+msgstr ""
+
+msgid "Maximum transcription retention allowed (null = no limit)"
+msgstr ""
+
+msgid ""
+"Delete AI summaries older than N days, for all users (null = no separate "
+"limit). A summary is always deleted together with its transcription as well."
+msgstr ""
+
+msgid ""
+"Delete audit logs (auditlog entries, audit events) older than N days and "
+"strip filenames from usage statistics older than N days (null = keep "
+"forever)."
+msgstr ""
+
+msgid "Duration of each chunk in minutes for large file processing"
+msgstr ""
+
+msgid "Overlap between chunks in seconds to avoid word cutoff"
+msgstr ""
+
+msgid "Hours to keep an ephemeral device note before it is purged."
+msgstr ""
+
+msgid ""
+"Local models available to users, e.g. [\"whisperx-large-v3\", \"large-v3\", "
+"\"turbo\"]"
+msgstr ""
+
+msgid "Cloud models available to users, e.g. [\"google-stt\", \"elevenlabs-stt\"]"
+msgstr ""
+
+msgid "Ollama API base URL"
+msgstr ""
+
+msgid "Default Ollama model for summarization (GPU — fast, smaller context)"
+msgstr ""
+
+msgid ""
+"Fallback model for long texts (CPU — slower, large context). Leave empty to "
+"always use default model."
+msgstr ""
+
+msgid "Core"
+msgstr ""
+
+msgid "Accounts"
+msgstr ""
+
+#, python-format
+msgid "%(tool)s for %(transcription)s"
+msgstr ""
+
+#, python-format
+msgid "%(name)s (Global)"
+msgstr ""
+
+msgid "No Owner"
+msgstr ""
+
+#, python-format
+msgid "Profile for %(username)s"
+msgstr ""
+
+#, python-format
+msgid "%(event)s by %(user)s at %(time)s"
+msgstr ""
+
+msgid "Enabled local models"
+msgstr ""
+
+msgid "Enabled cloud models"
+msgstr ""
+
+msgid "Enabled live local models"
+msgstr ""
+
+msgid "Enabled live cloud models"
+msgstr ""
+
+msgid "Enabled transcription languages"
+msgstr ""
+
+msgid "Summary retention days"
+msgstr ""
+
+msgid "Anthropic Model"
+msgstr ""
+
+msgid ""
+"Claude model for summarization, e.g. claude-haiku-4-5-20251001, claude-"
+"sonnet-4-6"
+msgstr ""
+
+msgid "Cloud Summarization Enabled"
+msgstr ""
+
+msgid ""
+"Allow users to generate summaries via Claude API. Blocked by Secure Mode."
+msgstr ""
+
+msgid "Enabled AI providers for summarization, e.g. [\"ollama\", \"openai\"]"
+msgstr ""
+
+msgid ""
+"Force secure mode for transcription — disables cloud transcription site-wide"
+" (superusers exempt)"
+msgstr ""
+
+msgid ""
+"Force secure mode for summarization — disables cloud summarization site-wide"
+" (superusers exempt)"
+msgstr ""
+
+msgid "Global kill-switch for email notifications"
+msgstr ""
+
+msgid "Notify all superusers by email when a new user registers via SSO"
+msgstr ""
+
+msgid ""
+"Mark exported and copied summaries as AI-generated (visible notice + file "
+"metadata)"
+msgstr ""
+
+msgid "Notice shown in summary exports. Empty = no notice."
+msgstr ""
+
+msgid ""
+"Mark exported and copied transcriptions as AI-generated (visible notice + "
+"file metadata)"
+msgstr ""
+
+msgid "Notice shown in transcription exports. Empty = no notice."
+msgstr ""
+
+msgid "Show \"Sign in with Microsoft\" button on the login page"
+msgstr ""
+
+msgid "Label on the SSO button: \"Sign in with {name}\""
+msgstr ""
+
+msgid ""
+"Azure AD group Object IDs allowed to log in. Empty list = allow all users "
+"from the tenant (dev/testing mode). Example: [\"a1b2c3d4-e5f6-7890-abcd-"
+"ef1234567890\"]"
+msgstr ""
+
+msgid ""
+"Automatically create Django user on first SSO login (if user passes group "
+"check)"
+msgstr ""
+
+msgid ""
+"User account for demo magic link login. Leave empty to disable demo links."
+msgstr ""
+
+msgid "Default expiration in days for generated demo links"
+msgstr ""
+
+msgid "Active demo link nonce. Empty = no active link. Auto-set on generate."
+msgstr ""
+
+msgid "Expiration time of the current active demo link"
+msgstr ""
+
+msgid "Allow users to create and run automations"
+msgstr ""
+
+msgid ""
+"Channels automations may send content to. Empty = automations cannot send "
+"content anywhere."
+msgstr ""
+
+msgid "Maximum number of summaries automations may generate per user per hour"
+msgstr ""
+
+msgid "Enable live transcription feature"
+msgstr ""
+
+msgid "Maximum number of simultaneous live sessions across all users"
+msgstr ""
+
+msgid ""
+"Local models available for live streaming. Empty list = all enabled local "
+"models. Example: [\"turbo\", \"large-v3\"]. Only WhisperX models support "
+"real-time streaming."
+msgstr ""
+
+msgid ""
+"Languages users can choose for a transcription. Empty list = every known "
+"language. Not every model supports every language; see the language table in"
+" the documentation."
+msgstr ""
+
+msgid ""
+"Cloud models available for live streaming. Only deepgram-nova3 supports "
+"real-time streaming. Other cloud models (OpenAI, Google STT, ElevenLabs) are"
+" batch-only and cannot stream."
+msgstr ""
+
+msgid "Preferred Whisper model (null = use site default)"
+msgstr ""
+
+msgid "Preferred processing strategy (null = use site default)"
+msgstr ""
+
+msgid "File retention preference in days (null = use site default)"
+msgstr ""
+
+msgid "Transcription retention preference in days (null = use site default)"
+msgstr ""
+
+msgid "Delete media file immediately after transcription completes"
+msgstr ""
+
+msgid "Admin-enforced secure mode for transcription (user cannot disable)"
+msgstr ""
+
+msgid "Admin-enforced secure mode for summarization (user cannot disable)"
+msgstr ""
+
+msgid "User-enabled secure mode for transcription"
+msgstr ""
+
+msgid "User-enabled secure mode for summarization"
+msgstr ""
+
+msgid "Receive email notifications (transcription completed/failed)"
+msgstr ""
+
+msgid ""
+"SSO user (Azure AD, Google) — welcome email without password-reset link"
+msgstr ""
+
+msgid "Admin override: max file retention for this user (null = use org-wide)"
+msgstr ""
+
+msgid ""
+"Admin override: max transcription retention for this user (null = use org-"
+"wide)"
+msgstr ""
+
+msgid ""
+"True once the user saved a tag condition; an emptied condition then never "
+"matches"
+msgstr ""
+
+msgid "Automation Step"
+msgstr ""
+
+msgid "Automation Steps"
+msgstr ""
+
+msgid "Automation Runs"
+msgstr ""
+
+msgid "Online mode - models will be downloaded as needed"
+msgstr ""
+
+msgid "WHISPER_LOCAL_FILES_ONLY=True but WHISPER_MODELS_DIR is not set"
+msgstr ""
+
+#, python-format
+msgid ""
+"WHISPER_LOCAL_FILES_ONLY=True but models directory does not exist: %(path)s"
+msgstr ""
+
+#, python-format
+msgid ""
+"WHISPER_LOCAL_FILES_ONLY=True but no models found in: %(path)s. Run: python "
+"scripts/download_models.py"
+msgstr ""
+
+#, python-format
+msgid "Offline mode - %(count)s model(s) available: %(models)s"
+msgstr ""
+
+#, python-format
+msgid "Model %(model)s is not available for the selected processing strategy."
+msgstr ""
+
+msgid "Unknown summarization provider"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Users"
+msgstr ""
+
+msgid "Groups"
+msgstr ""
+
+msgid "Content"
+msgstr ""
+
+msgid "AI & Templates"
+msgstr ""
+
+msgid "Statistics & Logs"
+msgstr ""
+
+msgid "New API key (copy now — it will not be shown again):"
+msgstr ""
+
+msgid "Send a password reset link to the user's email address."
+msgstr ""
+
+msgid "Send password reset email to this user?"
+msgstr ""
+
+msgid "Send Reset Email"
+msgstr ""
+
+msgid "Demo Link Generator"
+msgstr ""
+
+msgid ""
+"Generate a time-limited login link for the demo account. Only one link can "
+"be active at a time."
+msgstr ""
+
+msgid "Expiration (days)"
+msgstr ""
+
+msgid "Generate New Link"
+msgstr ""
+
+msgid "User:"
+msgstr ""
+
+msgid "Celery Workers & Queues"
+msgstr ""
+
+msgid "Live monitoring of task workers, queues, and active transcriptions."
+msgstr ""
+
+msgid "Refresh"
+msgstr ""
+
+msgid "Loading..."
+msgstr ""
+
+msgid "System Diagnostics"
+msgstr ""
+
+msgid "Test connectivity to external services and verify configuration."
+msgstr ""
+
+msgid "Run All"
+msgstr ""
+
+msgid "SMTP Email"
+msgstr ""
+
+msgid "no email set"
+msgstr ""
+
+#, python-format
+msgid "Send a test email to your address (%(email)s)"
+msgstr ""
+
+msgid "Set your email first"
+msgstr ""
+
+msgid "Test"
+msgstr ""
+
+msgid "Ollama (AI Summarization)"
+msgstr ""
+
+msgid "Check connectivity and model availability"
+msgstr ""
+
+msgid "Validate API key for OpenAI Whisper"
+msgstr ""
+
+msgid "Validate API key for Claude summarization"
+msgstr ""
+
+msgid "Verify Google Cloud credentials"
+msgstr ""
+
+msgid "Validate API key for ElevenLabs Scribe"
+msgstr ""
+
+msgid "Validate API key for Deepgram Nova-3"
+msgstr ""
+
+msgid "Check message broker and task workers"
+msgstr ""
+
+msgid "Whisper Models"
+msgstr ""
+
+msgid "Check locally available transcription models"
+msgstr ""
+
+msgid "Verify Azure AD OpenID Connect configuration"
+msgstr ""
+
+msgid "All Time"
+msgstr ""
+
+msgid "This Year"
+msgstr ""
+
+msgid "This Quarter"
+msgstr ""
+
+msgid "Avg Processing Time"
+msgstr ""
+
+msgid "By Strategy"
+msgstr ""
+
+msgid "Count"
+msgstr ""
+
+msgid "Total Audio (s)"
+msgstr ""
+
+msgid "Total Processing (s)"
+msgstr ""
+
+msgid "Avg Processing (s)"
+msgstr ""
+
+msgid "No data"
+msgstr ""
+
+msgid "By Model"
+msgstr ""
+
+msgid "By User"
+msgstr ""
+
+msgid "User"
+msgstr ""
+
+msgid "AI Summarization"
+msgstr ""
+
+msgid "Total Summaries"
+msgstr ""
+
+msgid "Total Tokens"
+msgstr ""
+
+msgid "Total Generation Time"
+msgstr ""
+
+msgid "By Provider"
+msgstr ""
+
+msgid "Total Generation (s)"
+msgstr ""
+
+msgid "Summaries By User"
+msgstr ""
+
+msgid "Tokens"
+msgstr ""
+
+# Admin interface: field names derived from model fields (core/field_labels.py)
+msgid "action type"
+msgstr ""
+
+msgid "ai disclosure summary enabled"
+msgstr ""
+
+msgid "ai disclosure summary text"
+msgstr ""
+
+msgid "ai disclosure transcription enabled"
+msgstr ""
+
+msgid "ai disclosure transcription text"
+msgstr ""
+
+msgid "api upload key"
+msgstr ""
+
+msgid "audio duration seconds"
+msgstr ""
+
+msgid "audit retention days"
+msgstr ""
+
+msgid "automation"
+msgstr ""
+
+msgid "automation external channels"
+msgstr ""
+
+msgid "automation run"
+msgstr ""
+
+msgid "automation summaries per hour"
+msgstr ""
+
+msgid "automations enabled"
+msgstr ""
+
+msgid "celery task id"
+msgstr ""
+
+msgid "chunk duration minutes"
+msgstr ""
+
+msgid "chunk overlap seconds"
+msgstr ""
+
+msgid "chunk results"
+msgstr ""
+
+msgid "completed at"
+msgstr ""
+
+msgid "completed chunks"
+msgstr ""
+
+msgid "condition sources"
+msgstr ""
+
+msgid "condition tag mode"
+msgstr ""
+
+msgid "condition tag required"
+msgstr ""
+
+msgid "condition tags"
+msgstr ""
+
+msgid "config"
+msgstr ""
+
+msgid "created at"
+msgstr ""
+
+msgid "current step"
+msgstr ""
+
+msgid "default model"
+msgstr ""
+
+msgid "default retention files days"
+msgstr ""
+
+msgid "default retention transcriptions days"
+msgstr ""
+
+msgid "default strategy"
+msgstr ""
+
+msgid "delete file after transcription"
+msgstr ""
+
+msgid "demo link default days"
+msgstr ""
+
+msgid "demo link expires at"
+msgstr ""
+
+msgid "demo link nonce"
+msgstr ""
+
+msgid "demo user"
+msgstr ""
+
+msgid "depth"
+msgstr ""
+
+msgid "details"
+msgstr ""
+
+msgid "diarization pending"
+msgstr ""
+
+msgid "diarization result"
+msgstr ""
+
+msgid "download bytes"
+msgstr ""
+
+msgid "download total bytes"
+msgstr ""
+
+msgid "download url"
+msgstr ""
+
+msgid "duration seconds"
+msgstr ""
+
+msgid "email notifications"
+msgstr ""
+
+msgid "email notifications enabled"
+msgstr ""
+
+msgid "enabled"
+msgstr ""
+
+msgid "enabled cloud models"
+msgstr ""
+
+msgid "enabled live cloud models"
+msgstr ""
+
+msgid "enabled live local models"
+msgstr ""
+
+msgid "enabled local models"
+msgstr ""
+
+msgid "enabled summary providers"
+msgstr ""
+
+msgid "enabled transcription languages"
+msgstr ""
+
+msgid "error message"
+msgstr ""
+
+msgid "estimated wait seconds"
+msgstr ""
+
+msgid "event type"
+msgstr ""
+
+msgid "extracted from"
+msgstr ""
+
+msgid "extraction task id"
+msgstr ""
+
+msgid "failed chunks"
+msgstr ""
+
+msgid "file"
+msgstr ""
+
+msgid "file size"
+msgstr ""
+
+msgid "finished at"
+msgstr ""
+
+msgid "generation time seconds"
+msgstr ""
+
+msgid "id"
+msgstr ""
+
+msgid "ip address"
+msgstr ""
+
+msgid "is active"
+msgstr ""
+
+msgid "is chunked"
+msgstr ""
+
+msgid "is downloading"
+msgstr ""
+
+msgid "is ephemeral"
+msgstr ""
+
+msgid "is global"
+msgstr ""
+
+msgid "is live"
+msgstr ""
+
+msgid "is sso user"
+msgstr ""
+
+msgid "key hash"
+msgstr ""
+
+msgid "key prefix"
+msgstr ""
+
+msgid "language"
+msgstr ""
+
+msgid "last used at"
+msgstr ""
+
+msgid "live segments"
+msgstr ""
+
+msgid "live session id"
+msgstr ""
+
+msgid "live streaming enabled"
+msgstr ""
+
+msgid "llm provider"
+msgstr ""
+
+msgid "max concurrent live sessions"
+msgstr ""
+
+msgid "max retention files days"
+msgstr ""
+
+msgid "max retention transcriptions days"
+msgstr ""
+
+msgid "media deleted at"
+msgstr ""
+
+msgid "media deleted reason"
+msgstr ""
+
+msgid "media file"
+msgstr ""
+
+msgid "mime type"
+msgstr ""
+
+msgid "model name"
+msgstr ""
+
+msgid "note retention hours"
+msgstr ""
+
+msgid "notify on completion"
+msgstr ""
+
+msgid "ollama base url"
+msgstr ""
+
+msgid "ollama model"
+msgstr ""
+
+msgid "ollama model large"
+msgstr ""
+
+msgid "order"
+msgstr ""
+
+msgid "original duration snapshot"
+msgstr ""
+
+msgid "original file size snapshot"
+msgstr ""
+
+msgid "original filename"
+msgstr ""
+
+msgid "original filename snapshot"
+msgstr ""
+
+msgid "original mime type snapshot"
+msgstr ""
+
+msgid "original uploaded at snapshot"
+msgstr ""
+
+msgid "owner"
+msgstr ""
+
+msgid "parent run"
+msgstr ""
+
+msgid "processing duration seconds"
+msgstr ""
+
+msgid "processing notes"
+msgstr ""
+
+msgid "processing started at"
+msgstr ""
+
+msgid "processing strategy"
+msgstr ""
+
+msgid "prompt"
+msgstr ""
+
+msgid "queue position"
+msgstr ""
+
+msgid "result"
+msgstr ""
+
+msgid "retention files days"
+msgstr ""
+
+msgid "retention transcriptions days"
+msgstr ""
+
+msgid "secure mode summarization"
+msgstr ""
+
+msgid "secure mode summarization enforced"
+msgstr ""
+
+msgid "secure mode summarization user"
+msgstr ""
+
+msgid "secure mode transcription"
+msgstr ""
+
+msgid "secure mode transcription enforced"
+msgstr ""
+
+msgid "secure mode transcription user"
+msgstr ""
+
+msgid "segments"
+msgstr ""
+
+msgid "source"
+msgstr ""
+
+msgid "sso admin notification enabled"
+msgstr ""
+
+msgid "sso allowed group ids"
+msgstr ""
+
+msgid "sso auto create users"
+msgstr ""
+
+msgid "sso enabled"
+msgstr ""
+
+msgid "sso provider name"
+msgstr ""
+
+msgid "started at"
+msgstr ""
+
+msgid "status"
+msgstr ""
+
+msgid "step results"
+msgstr ""
+
+msgid "steps snapshot"
+msgstr ""
+
+msgid "stopped at"
+msgstr ""
+
+msgid "strategy"
+msgstr ""
+
+msgid "streaming segments"
+msgstr ""
+
+msgid "summary template"
+msgstr ""
+
+msgid "tags"
+msgstr ""
+
+msgid "template"
+msgstr ""
+
+msgid "text"
+msgstr ""
+
+msgid "timestamp"
+msgstr ""
+
+msgid "title"
+msgstr ""
+
+msgid "tokens used"
+msgstr ""
+
+msgid "tool type"
+msgstr ""
+
+msgid "total chunks"
+msgstr ""
+
+msgid "total chunks received"
+msgstr ""
+
+msgid "transcript failed chunks"
+msgstr ""
+
+msgid "transcript incomplete"
+msgstr ""
+
+msgid "transcript total chunks"
+msgstr ""
+
+msgid "transcription"
+msgstr ""
+
+msgid "transcription filename"
+msgstr ""
+
+msgid "trigger automation"
+msgstr ""
+
+msgid "trigger type"
+msgstr ""
+
+msgid "updated at"
+msgstr ""
+
+msgid "user agent"
+msgstr ""
+
+msgid "whisper model"
+msgstr ""
+
+# Admin interface: django-unfold strings (the package ships no Czech catalog)
+msgid "Select record"
+msgstr ""
+
+msgid "Select action"
+msgstr ""
+
+msgid "Collapse"
+msgstr ""
+
+msgid "Value"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Code"
+msgstr ""
+
+msgid "Reset to default"
+msgstr ""
+
+msgid "From"
+msgstr ""
+
+msgid "To"
+msgstr ""
+
+msgid "Date from"
+msgstr ""
+
+msgid "Date to"
+msgstr ""
+
+msgid "Not enough data."
+msgstr ""
+
+msgid "Add new item"
+msgstr ""
+
+msgid "Select action to run"
+msgstr ""
+
+msgid ""
+"Raw passwords are not stored, so there is no way to see this user’s "
+"password, but you can change the password using <a href=\"{}\" class=\"text-"
+"primary-600 dark:text-primary-500\">this form</a>."
+msgstr ""
+
+msgid "Select value"
+msgstr ""
+
+msgid "Run"
+msgstr ""
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr ""
+
+msgid "Filters"
+msgstr ""
+
+msgid "Expand row"
+msgstr ""
+
+msgid "Welcome back to"
+msgstr ""
+
+msgid "Type to search"
+msgstr ""
+
+msgid "You have been successfully logged out from the administration"
+msgstr ""
+
+msgid "All applications"
+msgstr ""
+
+msgid "True"
+msgstr ""
+
+msgid "False"
+msgstr ""
+
+msgid "Select all rows"
+msgstr ""
+
+msgid "Recent searches"
+msgstr ""
+
+msgid "No recent searches"
+msgstr ""
+
+msgid "No results matching your query"
+msgstr ""
+
+msgid "Loading more results..."
+msgstr ""
+
+msgid "Record picture"
+msgstr ""
+
+msgid "No results found"
+msgstr ""
+
+msgid ""
+"This page yielded into no results. Create a new item or reset your filters."
+msgstr ""
+
+msgid "Reset filters"
+msgstr ""
+
+msgid "Image preview"
+msgstr ""
+
+msgid "Click to download"
+msgstr ""
+
+msgid "Go back"
+msgstr ""
+
+msgid "Search apps and models..."
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Light"
+msgstr ""
+
+msgid "Dark"
+msgstr ""
+
+msgid "Return to site"
+msgstr ""
+
+msgid "Choose file to upload"
+msgstr ""
+
+msgid "Toggle password visibility"
+msgstr ""
+
+msgid "Add row"
+msgstr ""
+
+msgid "Welcome"
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Submit"
+msgstr ""
+
+msgid "Update"
+msgstr ""
+
+msgid "Changes"
+msgstr ""
+
+#, python-format
+msgid ""
+"\n"
+"                Found %(counter)s result in %(time)s seconds\n"
+"            "
+msgid_plural ""
+"\n"
+"                Found %(counter)s results in %(time)s seconds\n"
+"            "
+msgstr[0] ""
+msgstr[1] ""
+
+# Admin interface: django-auditlog strings (the package ships no Czech catalog)
+msgid "Audit log"
+msgstr ""
+
+msgid "Resource Type"
+msgstr ""
+
+msgid "Correlation ID"
+msgstr ""
+
+msgid "Click to filter by records with this correlation id"
+msgstr ""
+
+msgid "Resource"
+msgstr ""
+
+#, python-format
+msgid "Audit log: %s"
+msgstr ""
+
+msgid "create"
+msgstr ""
+
+msgid "update"
+msgstr ""
+
+msgid "delete"
+msgstr ""
+
+msgid "access"
+msgstr ""
+
+msgid "object pk"
+msgstr ""
+
+msgid "object representation"
+msgstr ""
+
+msgid "action"
+msgstr ""
+
+msgid "actor"
+msgstr ""
+
+msgid "remote address"
+msgstr ""
+
+msgid "remote port"
+msgstr ""
+
+msgid "additional data"
+msgstr ""
+
+msgid "actor email"
+msgstr ""
+
+msgid "Created {repr:s}"
+msgstr ""
+
+msgid "Updated {repr:s}"
+msgstr ""
+
+msgid "Deleted {repr:s}"
+msgstr ""
+
+msgid "Logged {repr:s}"
+msgstr ""
+
+msgid "Field"
+msgstr ""
+
+msgid "Relationship"
+msgstr ""
+
+msgid "system"
+msgstr ""
+
+msgid "No field changes"
+msgstr ""
+
+msgid "No log entries found."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+#, python-format
+msgid "Edit: %(name)s"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Back to transcription"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Editing text"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Editing modes"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Sentence by sentence"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Click a sentence to edit it. The time on the left plays the recording from there."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Click a sentence to edit it."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "No segments available to edit."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Saving the full text replaces all sentences with a single one, so times and speakers are lost. To keep them, edit sentence by sentence."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Replace all sentences with this text? Times and speakers will be lost."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Full transcription text"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Save full text"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "How editing works"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Each sentence is saved on its own, right away."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "The person icon in a row changes the speaker of that sentence."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "The flag marks a sentence to come back to."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Click to edit"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Saved"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Ctrl+Enter saves, Esc cancels"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Edit sentence"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Audio and video."
+msgstr ""

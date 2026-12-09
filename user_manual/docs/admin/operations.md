@@ -38,9 +38,17 @@ Než se na zálohy začnete spoléhat, vyzkoušejte obnovu na jiném stroji.
 ```bash
 # 1. Zalohujte (viz vyse) a prectete si v CHANGELOG.md verze, ktere preskakujete
 git pull
-docker compose up -d --build
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
+
+`APP_VERSION` zaznamená, která verze byla sestavena. Aplikace ji ukazuje
+přihlášeným uživatelům (na přihlašovací stránce nikdy) v patičce stránek a na
+stránce **O aplikaci** (`/about/`) spolu s tím, jak se
+má k vydané verzi: buď „Vydaná verze v0.6.0", nebo vývojové sestavení s počtem
+změn po tomto vydání. Image neobsahuje historii gitu, takže bez `APP_VERSION`
+zná aplikace jen poslední vydání uvedené v `CHANGELOG.md` a u novějšího kódu
+ukáže například `v0.6.0+dev`.
 
 Migrace databáze proběhnou automaticky při startu kontejneru `web`. Nová
 nastavení se objevují v `.env.example`; po každé aktualizaci ho porovnejte se
@@ -100,8 +108,11 @@ kdo se na port dostane, na všeobecně známý community string `public`.
   přepis až čtyři.
 - Úlohu, která běžela ve chvíli zastavení workeru, označí pravidelná úklidová
   úloha jako neúspěšnou a z rozhraní ji lze spustit znovu.
-- Dlouhé nahrávky se zpracovávají po chuncích; neúspěšný chunk se zkusí
-  třikrát znovu a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
+- Dlouhé nahrávky se zpracovávají po chuncích; chunk se zkusí nejvýše
+  třikrát a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
+  Parakeet a Canary uvedou chunk bez výstupu modelu jako chybějící; takový
+  chunk nelze zopakovat samostatně. Totéž platí pro neúspěšné chunky
+  Qwen3-ASR (opakování jednoho chunku přepisuje přes WhisperX).
 - Úlohy nemají žádný globální časový limit. Zaseknutou úlohu lze zrušit
   z rozhraní nebo restartem workeru (`docker compose restart celery-local`).
 
@@ -112,7 +123,7 @@ kdo se na port dostane, na všeobecně známý community string `public`.
 | `web` | Webová aplikace, endpoint WebSocket, lokální živý přepis | | ano |
 | `postgres` | Databáze | | |
 | `redis` | Zprostředkovatel zpráv a data o průběhu | | |
-| `celery-local` | Lokální přepis, diarizace, extrakce zvuku z videa | `local_queue`, jedna úloha najednou | ano |
+| `celery-local` | Lokální přepis, diarizace, extrakce zvuku z videa | `local_queue`, jedna úloha najednou; proces workeru se po 10 úlohách nahradí novým, aby se nehromadila paměť GPU, kterou knihovna modelu neuvolní | ano |
 | `celery-summary` | Shrnutí | `summary_queue`, jedna úloha najednou | |
 | `celery-cloud` | Cloudový přepis, e-mail | `celery`, až čtyři úlohy | |
 | `celery-beat` | Spouští plánované úlohy uvedené níže | | |
@@ -162,7 +173,7 @@ docker compose exec web python manage.py <command>
 
 | Příkaz | Co dělá |
 |---|---|
-| `cleanup_expired` | Spustí úklid podle retence a úklid poznámek hned, bez čekání na noc. Volbu `--dry-run` příkaz přijme, ale **není implementovaná**: mazání proběhne i tak |
+| `cleanup_expired` | Spustí úklid podle retence a úklid poznámek hned, bez čekání na noc. S volbou `--dry-run` nic nesmaže a jen vypíše, po uživatelích a celkem, co by úklid smazal |
 | `reset_test_data --dry-run` | Vypíše, kolik souborů, přepisů, shrnutí, štítků, záznamů o využití a auditních záznamů by se smazalo |
 | `reset_test_data --confirm` | Po zadání `yes` smaže vše výše uvedené **všem** uživatelům, včetně souborů na disku. Uživatelské účty, Site Settings a šablony shrnutí zůstanou |
 | `createsuperuser` | Vytvoří další administrátorský účet |

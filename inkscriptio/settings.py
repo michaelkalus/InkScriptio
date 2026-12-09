@@ -3,9 +3,12 @@ Django settings for InkScriptio project.
 """
 
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from django.utils.translation import gettext_lazy as _
+
+from inkscriptio.cache_config import cache_settings
 
 load_dotenv(os.getenv('ENV_FILE', '.env'))
 
@@ -90,6 +93,7 @@ TEMPLATES = [
                 'django.template.context_processors.i18n',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.app_meta',
             ],
         },
     },
@@ -149,7 +153,8 @@ STORAGES = {
 
 # Media files (uploads)
 MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+# MEDIA_ROOT env: the native macOS worker points this at the Docker media bind mount
+MEDIA_ROOT = os.getenv('MEDIA_ROOT', str(BASE_DIR / 'media'))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -160,6 +165,9 @@ from django.urls import reverse_lazy
 UNFOLD = {
     "SITE_TITLE": "InkScriptio",
     "SITE_HEADER": "InkScriptio",
+    # Language switch in the user menu; posts to our set_language view,
+    # which also saves the choice to the user profile
+    "SHOW_LANGUAGES": True,
     "SITE_LOGO": {
         "light": lambda request: static("inkscriptio_logo_navbar.png"),
         "dark": lambda request: static("inkscriptio_logo_navbar.png"),
@@ -177,66 +185,66 @@ UNFOLD = {
         "show_all_applications": False,
         "navigation": [
             {
-                "title": "System",
+                "title": _("System"),
                 "items": [
                     {
-                        "title": "Site Settings",
+                        "title": _("Site Settings"),
                         "link": reverse_lazy("admin:core_sitesettings_changelist"),
                     },
                     {
-                        "title": "Users",
+                        "title": _("Users"),
                         "link": reverse_lazy("admin:auth_user_changelist"),
                     },
                     {
-                        "title": "Groups",
+                        "title": _("Groups"),
                         "link": reverse_lazy("admin:auth_group_changelist"),
                     },
                 ],
             },
             {
-                "title": "Content",
+                "title": _("Content"),
                 "items": [
                     {
-                        "title": "Transcriptions",
+                        "title": _("Transcriptions"),
                         "link": reverse_lazy("admin:core_transcription_changelist"),
                     },
                     {
-                        "title": "Media Files",
+                        "title": _("Media Files"),
                         "link": reverse_lazy("admin:core_mediafile_changelist"),
                     },
                     {
-                        "title": "Generated Content",
+                        "title": _("Generated Content"),
                         "link": reverse_lazy("admin:core_aitoolresult_changelist"),
                     },
                 ],
             },
             {
-                "title": "AI & Templates",
+                "title": _("AI & Templates"),
                 "items": [
                     {
-                        "title": "Summary Templates",
+                        "title": _("Summary Templates"),
                         "link": reverse_lazy("admin:core_summarytemplate_changelist"),
                     },
                 ],
             },
             {
-                "title": "Statistics & Logs",
+                "title": _("Statistics & Logs"),
                 "items": [
                     {
-                        "title": "Transcription Logs",
+                        "title": _("Transcription Logs"),
                         "link": reverse_lazy("admin:core_transcriptionlog_changelist"),
                     },
                     {
-                        "title": "Summary Logs",
+                        "title": _("Summary Logs"),
                         "link": reverse_lazy("admin:core_summarylog_changelist"),
                     },
                     {
-                        "title": "Audit Events",
+                        "title": _("Audit Events"),
                         "link": reverse_lazy("admin:accounts_auditevent_changelist"),
                     },
                     {
-                        "title": "Usage Report",
-                        "link": "/admin/core/sitesettings/usage-report/",
+                        "title": _("Usage Report"),
+                        "link": reverse_lazy("admin:sitesettings_usage_report"),
                     },
                 ],
             },
@@ -284,6 +292,11 @@ PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' /
 QWEN3_MODELS_DIR = os.getenv('QWEN3_MODELS_DIR', str(BASE_DIR / 'models' / 'qwen3'))
 PARAKEET_MODELS_DIR = os.getenv('PARAKEET_MODELS_DIR', str(BASE_DIR / 'models' / 'parakeet'))
 CANARY_MODELS_DIR = os.getenv('CANARY_MODELS_DIR', str(BASE_DIR / 'models' / 'canary'))
+# Apple Silicon: WHISPER_DEVICE=mps in the native macOS worker selects MLX backends
+# (core/apple_silicon.py). LOCAL_WORKER_PLATFORM=macos in the web container limits the
+# offered local models to those the macOS worker supports.
+LOCAL_WORKER_PLATFORM = os.getenv('LOCAL_WORKER_PLATFORM', '').strip().lower()
+MLX_MODELS_DIR = os.getenv('MLX_MODELS_DIR', str(BASE_DIR / 'models' / 'mlx'))
 
 # Optional shared GPU lock (hosts where other projects use the same GPU; see README)
 GPU_LOCK_DIR = os.getenv('GPU_LOCK_DIR', '')
@@ -326,6 +339,8 @@ CELERY_TASK_ROUTES = {
     'core.tasks.generate_summary_task': {'queue': 'summary_queue'},
     'core.tasks.extract_audio_task': {'queue': 'local_queue'},
     'core.tasks.post_process_live_recording': {'queue': 'local_queue'},
+    'core.tasks.advance_run': {'queue': 'celery'},
+    'core.tasks.reconcile_automation_runs': {'queue': 'celery'},
 }
 # Note: Docker runs 3 workers (see docker-compose.yml):
 # celery-local:   -Q local_queue --concurrency=1    (GPU transcription)
@@ -468,23 +483,17 @@ RATELIMIT_USE_CACHE = 'default'
 # the audit log.
 RATELIMIT_IP_META_KEY = 'core.utils.get_client_ip'
 RATELIMIT_VIEW_RATE = '100/m'  # Default rate for views
-RATELIMIT_UPLOAD_RATE = '10/h'  # Upload limit per user
+RATELIMIT_UPLOAD_RATE = '30/h'  # Uploads per user and hour; every file of a multi-file upload counts
+RATELIMIT_EXTRACT_RATE = '10/h'  # Audio extractions from video per user and hour
+# Largest file the browser offers to upload, in MB. Keep it in step with the reverse proxy
+# (client_max_body_size in docker/nginx.conf); 0 switches the check in the browser off.
+UPLOAD_MAX_FILE_MB = int(os.getenv('UPLOAD_MAX_FILE_MB', '500'))
 RATELIMIT_LOGIN_RATE = '5/m'  # Login attempts limit
 
-# Cache configuration for rate limiting
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'unique-snowflake',
-    }
-}
-# For production with Redis (uncomment):
-# CACHES = {
-#     'default': {
-#         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-#         'LOCATION': os.getenv('REDIS_URL', 'redis://localhost:6379/1'),
-#     }
-# }
+# Cache for rate-limit counters and short-lived tokens. Empty CACHE_URL = in-process
+# cache (lost on restart, 300 entries, not shared between processes); set
+# CACHE_URL=redis://redis:6379/1 to keep it in Redis (database 0 belongs to Celery).
+CACHES = cache_settings(os.getenv('CACHE_URL', ''), testing=len(sys.argv) > 1 and sys.argv[1] == 'test')
 
 # =============================================================================
 # ADMIN CONFIGURATION

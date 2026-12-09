@@ -1,0 +1,14 @@
+{% load i18n %}
+{% load transcription_tags %}
+{# Self-polling while any listed transcription is still working, so the status #}
+{# badges move pending -> processing -> completed without a manual reload. The #}
+{# view re-renders only this partial for the poll (HX-Target check). #}
+<div id="transcription-list-items"
+     {% if has_active %}
+     hx-get="{{ request.get_full_path }}"
+     hx-trigger="every 3s"
+     hx-target="this"
+     hx-swap="outerHTML"
+     {% endif %}>
+{% include 'core/partials/transcription_table.html' with show_model=True %}
+</div>

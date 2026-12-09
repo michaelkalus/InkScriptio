@@ -11,9 +11,12 @@ k modelům, API klíče poskytovatelů, SMTP, přístupové údaje SSO), je v so
 `.env`; viz [Konfigurace](configuration.md).
 
 Oddíly níže odpovídají skupinám na stránce a používají popisky tak, jak je
-administrace zobrazuje. Administrace je anglicky.
+administrace zobrazuje. Administrace je česky i anglicky; jazyk přepnete
+v nabídce účtu vlevo dole a volba se uloží do profilu stejně jako v aplikaci.
+Nadpisy oddílů uvádějí český popisek a v závorce anglický; pole jsou v tabulkách
+označena interním názvem, který je v obou jazycích stejný.
 
-## Default Values for New Users
+## Výchozí hodnoty pro nové uživatele (Default Values for New Users) { #default-values-for-new-users }
 
 Použije se vždy, když si uživatel nezvolil vlastní hodnotu v **Nastavení**.
 
@@ -27,7 +30,7 @@ Použije se vždy, když si uživatel nezvolil vlastní hodnotu v **Nastavení**
 Výchozí retence **není** limit. Viz
 [Organization-wide Limits](#organization-wide-limits).
 
-## Enabled Models
+## Povolené modely (Enabled Models) { #enabled-models }
 
 Pole `enabled_local_models` a `enabled_cloud_models` určují, které modely se
 nabízejí ve formuláři pro nahrání. Vestavěné modely jsou zobrazené jako
@@ -41,7 +44,7 @@ oddělené čárkou.
 - Uživatelům v secure mode se cloudové modely nezobrazí bez ohledu na to, co je
   tu zaškrtnuto.
 
-## Transcription Languages
+## Jazyky přepisu (Transcription Languages) { #transcription-languages }
 
 Pole `enabled_transcription_languages` určuje, které jazyky si uživatel může
 zvolit při spuštění přepisu: ve formuláři pro nahrání, na stránce Soubory,
@@ -52,7 +55,7 @@ a angličtina.
 - Ne každý model umí každý jazyk. Kombinaci, kterou model nepodporuje, aplikace
   odmítne se zprávou. Tabulka je na stránce [Jazyky přepisu](languages.md).
 
-## Organization-wide Limits
+## Limity pro celou organizaci (Organization-wide Limits) { #organization-wide-limits }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
@@ -85,7 +88,7 @@ pokud si žádnou nenastavil, zkrácená na nižší z obou maxim.
 Mazání běží jednou denně; viz
 [Plánované úlohy](operations.md#planovane-ulohy).
 
-## Chunking Configuration
+## Dělení na části (Chunking Configuration) { #chunking-configuration }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
@@ -93,7 +96,7 @@ Mazání běží jednou denně; viz
 | `chunk_overlap_seconds` | 5 | Překryv sousedních částí, aby se slova na hranici neuřízla. |
 | `note_retention_hours` | 24 | Jak dlouho se uchovává dočasná poznámka nahraná přes API pro zařízení (`/api/device/notes`), než se odstraní. Kontrola běží každou hodinu. |
 
-## AI Summarization (Ollama)
+## AI sumarizace (Ollama) { #ai-summarization-ollama }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
@@ -112,7 +115,7 @@ Velký model se zvolí, když je přepis delší než zhruba 45 000 odhadovanýc
 tokenů (délka textu dělená 2,5). Viz
 [Shrnutí přes Ollamu](configuration.md#shrnuti-pres-ollamu).
 
-## Cloud Summarization (Anthropic)
+## Cloudová sumarizace (Anthropic) { #cloud-summarization-anthropic }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
@@ -122,7 +125,7 @@ tokenů (délka textu dělená 2,5). Viz
 Samotný API klíč se zde neukládá; čte se jen z `.env`. Uživatelé v secure mode
 pro sumarizaci cloudovou volbu nikdy neuvidí.
 
-## Security
+## Zabezpečení (Security) { #security }
 
 Secure mode vypíná cloudové zpracování. Má dva nezávislé přepínače:
 
@@ -139,7 +142,7 @@ Secure mode vypíná cloudové zpracování. Má dva nezávislé přepínače:
   [Uživatelé](users.md#admin-controls). Uživatel si ho může zapnout i sám
   a nikdy nemůže vypnout to, co vynutil administrátor.
 
-## Live Transcription
+## Živý přepis (Live Transcription) { #live-transcription }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
@@ -152,7 +155,7 @@ Každý uživatel může mít v jednu chvíli jednu živou relaci, nezávisle na
 organizace. Lokální živý přepis běží v kontejneru `web`, proto GPU potřebuje
 i tento kontejner.
 
-## Email Notifications
+## E-mailová oznámení (Email Notifications) { #email-notifications }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
@@ -162,6 +165,28 @@ i tento kontejner.
 Pošta potřebuje také `EMAIL_HOST` a další hodnoty SMTP v `.env`; viz
 [E-mail](configuration.md#e-mail). Doručování vyzkoušejte testem **SMTP Email**
 v panelu [System Diagnostics](#system-diagnostics).
+
+## Automations
+
+Uživatelské automatizace (**Nastavení → Automatizace**): po dokončení přepisu
+vytvoří souhrn a mohou ho poslat e-mailem vlastníkovi. Popis pro uživatele je na
+stránce [Automatizace](../user/automations.md).
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `automations_enabled` | vypnuto | Hlavní vypínač. Vypnuto znamená, že automatizace neběží a uživatelé je nemohou vytvářet, upravovat ani zapínat; smazat je mohou. |
+| `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici je `email`. Prázdný seznam znamená, že automatizace nesmí nic odeslat; souhrny vytvářet mohou. |
+| `automation_summaries_per_hour` | 20 | Kolik souhrnů smí automatizace jednoho uživatele vytvořit za hodinu. E-maily se do limitu nepočítají. |
+
+Odeslání e-mailem navíc vyžaduje zapnuté `email_notifications_enabled` a funkční
+SMTP (viz [Email Notifications](#email-notifications)). E-mail jde vždy jen na
+adresu z profilu vlastníka automatizace.
+
+Pro souhrny z automatizací platí stejná pravidla jako pro ruční: secure mode
+i vypnutá cloudová sumarizace se uplatní i zde. Každé spuštění a každé odeslání
+mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslání
+vzniká ještě před samotným odesláním. Audit obsahuje jen identifikátory a názvy,
+nikdy text přepisu nebo souhrnu.
 
 ## SSO / Azure AD
 
@@ -177,7 +202,7 @@ Kontrola skupin probíhá při každém přihlášení přes SSO, nejen při vyt
 uložení zobrazí varování a tlačítko se neobjeví. Postup nastavení je v oddíle
 [Jednotné přihlášení](configuration.md#jednotne-prihlaseni-microsoft-entra-id).
 
-## Demo Access
+## Demo přístup (Demo Access) { #demo-access }
 
 Demo odkaz přihlásí návštěvníka na omezenou dobu jako jeden zvolený účet, bez
 hesla. Hodí se, když chcete aplikaci někomu ukázat a nezakládat mu účet.
@@ -215,7 +240,7 @@ Co je dobré vědět:
 Vedle formuláře jsou na stránce Site Settings tři nástroje. Jsou dostupné
 superuživatelům.
 
-### Celery Workers & Queues
+### Celery workery a fronty (Celery Workers & Queues) { #celery-workers-queues }
 
 Živý pohled na zpracování na pozadí, obnovuje se každých 10 sekund:
 
@@ -226,7 +251,7 @@ superuživatelům.
 Když tu některý worker chybí, úlohy pro jeho frontu zůstávají čekat. Viz
 [Služby a fronty](operations.md#sluzby-a-fronty).
 
-### System Diagnostics
+### Diagnostika systému (System Diagnostics) { #system-diagnostics }
 
 Každý test ověří jednu závislost a výsledek vypíše na stránce. Všechny kromě
 testu pošty se spustí automaticky při otevření stránky.
@@ -240,7 +265,7 @@ testu pošty se spustí automaticky při otevření stránky.
 | Whisper Models | Které soubory lokálních modelů jsou přítomné. |
 | SSO / Azure AD | Proměnné `AZURE_SSO_*` jsou nastavené, zda je SSO zde zapnuté a zda server dosáhne na podpisové klíče Microsoftu. |
 
-### Usage Report
+### Přehled využití (Usage Report) { #usage-report }
 
 ![Usage Report](../assets/screenshots/admin-usage-report.png)
 

@@ -231,3 +231,68 @@ class TranscribeParakeetChunkedTests(ParakeetTestBase):
         self.assertEqual([s["start"] for s in segments], [1.0, 603.0, 607.0, 900.0, 1208.0, 1490.0])
         self.assertEqual([s["text"] for s in segments], ["a", "b.", "c", "d.", "e", "f."])
         self.assertEqual(segments[-1]["end"], 1490.5)
+
+
+class ClearNemoInstanceCachesTest(SimpleTestCase):
+    """NeMo caches an instance method with lru_cache, which keeps layers on the GPU."""
+
+    def _model(self):
+        import functools
+
+        class Layer:
+            @functools.lru_cache()
+            def mask(self, width):
+                return width
+
+        class Plain:
+            pass
+
+        class Model:
+            def __init__(self):
+                self.layers = [Layer(), Layer(), Plain()]
+
+            def modules(self):
+                return iter(self.layers)
+
+        return Model(), Layer
+
+    def test_cache_no_longer_references_the_layers(self):
+        import gc
+        import weakref
+        from core.tasks import _clear_nemo_instance_caches
+
+        model, layer_cls = self._model()
+        for layer in model.layers[:2]:
+            layer.mask(256)
+        refs = [weakref.ref(layer) for layer in model.layers[:2]]
+        self.assertEqual(layer_cls.mask.cache_info().currsize, 2)
+
+        cleared = _clear_nemo_instance_caches(model)
+        del model, layer
+        gc.collect()
+
+        self.assertEqual(cleared, 1)
+        self.assertEqual(layer_cls.mask.cache_info().currsize, 0)
+        self.assertTrue(all(ref() is None for ref in refs))
+
+    def test_without_the_fix_the_cache_keeps_layers_alive(self):
+        # Documents the NeMo behaviour the helper works around.
+        import gc
+        import weakref
+
+        model, layer_cls = self._model()
+        model.layers[0].mask(256)
+        ref = weakref.ref(model.layers[0])
+        del model
+        gc.collect()
+        self.assertIsNotNone(ref())
+        layer_cls.mask.cache_clear()
+
+    def test_model_without_cached_methods(self):
+        from core.tasks import _clear_nemo_instance_caches
+
+        class Model:
+            def modules(self):
+                return iter([object()])
+
+        self.assertEqual(_clear_nemo_instance_caches(Model()), 0)

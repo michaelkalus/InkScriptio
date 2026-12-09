@@ -24,24 +24,20 @@ Aplikace používá **tři oddělené fronty**:
 
 ## Kde vidíte stav front
 
-### Dashboard
+### Nástěnka
 
-Na hlavní stránce (Dashboard) najdete dvě oblasti zobrazující stav front:
+Na **Nástěnce** je stav front v panelu **Zpracování** pod oblastí nového přepisu:
 
-**Karty front** — v horní části dashboardu se zobrazují tři karty. U každé fronty vidíte zvlášť, kolik úloh se právě zpracovává a kolik čeká:
+**Záhlaví panelu** — počet vašich úloh, které se zpracovávají a které čekají (např. *1 se zpracovává · 2 čekají*). Vpravo je **řádek fronty serveru**: kolik lokálních přepisů se zpracovává a kolik čeká (s odhadem doby), kolik úloh je v cloudové frontě a kolik shrnutí čeká na lokální model. Fronta serveru počítá úlohy všech uživatelů, proto je oddělená od vašeho seznamu. Je-li prázdná, řádek to řekne — nový přepis začne hned.
 
-- **Lokální přepis** — počet souborů zpracovávaných a čekajících na lokální přepis, s odhadovanou dobou.
-- **Cloud přepis** — počet souborů ve cloudové frontě.
-- **Lokální sumarizace** — počet shrnutí ve frontě. Zobrazuje se pouze pokud je nakonfigurován lokální AI model.
+**Seznam vašich úloh**:
 
-**Widget zpracování** — pod kartami se zobrazuje seznam právě zpracovávaných úloh. Uvidíte zde:
-
-- Přepisy ve stavu „Čeká ve frontě" nebo „Zpracovává se" — s odkazem na detail.
+- Přepisy s aktuálním krokem (např. „Čeká ve frontě", „Přepisuji část 2/4...") a u běžících i s průběhem. U dlouhých nahrávek zpracovávaných po částech je průběh měřený, jinak je pruh jen orientační; odhad doby začíná slovem „asi". U čekajících přepisů je jen stav.
 - Shrnutí ve stavu „Čeká ve frontě" nebo „Generuje se" — s názvem šablony a odkazem na detail přepisu.
 
-Widget se automaticky obnovuje každé 3 sekundy, takže vidíte aktuální stav bez nutnosti obnovovat stránku.
+Panel se automaticky obnovuje každé 3 sekundy; po dokončení poslední úlohy se stránka jednou obnoví, aby se přepis objevil v seznamu **Poslední přepisy**. Když nic neběží, panel ukazuje jen řádek *Žádné úlohy ve zpracování* a stav fronty serveru.
 
-![Dashboard — karty front a widget zpracování](../assets/screenshots/dashboard-queues.png)
+![Nástěnka — panel Zpracování s frontou serveru](../assets/screenshots/dashboard-queues.png)
 
 ### Stránka nového přepisu
 
@@ -51,7 +47,7 @@ Na stránce **Nový přepis** se nad formulářem zobrazí informační banner, 
 
 ### Detail přepisu
 
-V záložce **Souhrn** se zobrazuje aktuální stav fronty sumarizace — kolik shrnutí se zpracovává a kolik čeká. Při generování shrnutí vidíte průběh:
+V sekci **Souhrn** v panelu vpravo se pod formulářem zobrazuje aktuální stav fronty sumarizace — kolik shrnutí se zpracovává a kolik čeká. Při generování shrnutí vidíte průběh:
 
 - **„Čeká ve frontě na zpracování..."** — shrnutí čeká, než se uvolní kapacita.
 - **Progress bar** — jakmile zpracování začne, uvidíte průběh s počtem vygenerovaných tokenů.
@@ -63,7 +59,7 @@ V záložce **Souhrn** se zobrazuje aktuální stav fronty sumarizace — kolik 
 ## Nejčastější dotazy k frontám
 
 **Co se stane, když nahraji 5 souborů najednou?**
-Všechny se zařadí do fronty. Lokální přepis je zpracuje postupně jeden po druhém. Na dashboardu uvidíte, kolik souborů čeká a odhadovanou dobu.
+Všechny se zařadí do fronty. Lokální přepis je zpracuje postupně jeden po druhém. V panelu **Zpracování** na Nástěnce uvidíte, kolik souborů čeká a odhadovanou dobu.
 
 **Musím čekat u obrazovky?**
 Ne. Zpracování běží na serveru na pozadí. Můžete zavřít prohlížeč a vrátit se později — pokud máte zapnuté [e-mailové notifikace](settings.md#e-mailove-notifikace), dostanete upozornění.
@@ -72,4 +68,4 @@ Ne. Zpracování běží na serveru na pozadí. Můžete zavřít prohlížeč a
 Lokální přepis běží na jednom GPU serveru a zpracovává jeden soubor najednou, aby nedošlo k vyčerpání paměti. Výhodou je, že vaše data nikdy neopouštějí server.
 
 **Můžu zrušit čekající přepis?**
-Ano — otevřete detail přepisu ve stavu „Čeká" a klikněte na **Smazat**. Soubor zůstane v sekci Soubory.
+Ano — otevřete detail přepisu ve stavu „Čeká" a klikněte na **Zrušit přepis**. Soubor zůstane v sekci Soubory a přepis z něj můžete spustit znovu.

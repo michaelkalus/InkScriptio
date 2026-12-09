@@ -1,3 +1,11 @@
+# Build settings shared by every application container. APP_VERSION is shown in
+# the footer; pass it when building:
+#   APP_VERSION=$(git describe --tags --always) docker compose up -d --build
+x-app-build: &app-build
+  context: .
+  args:
+    APP_VERSION: ${APP_VERSION:-}
+
 services:
   # === Core Services ===
 
@@ -28,7 +36,7 @@ services:
       retries: 5
 
   web:
-    build: .
+    build: *app-build
     restart: unless-stopped
     env_file: .env
     ports:
@@ -67,10 +75,12 @@ services:
   # === Celery Workers ===
 
   celery-local:
-    build: .
+    build: *app-build
     restart: unless-stopped
     env_file: .env
-    command: celery -A inkscriptio worker -Q local_queue --concurrency=1 -l info
+    # --max-tasks-per-child: the worker process is replaced after 10 jobs, so GPU
+    # memory that a model library does not give back cannot build up for weeks.
+    command: celery -A inkscriptio worker -Q local_queue --concurrency=1 --max-tasks-per-child=10 -l info
     volumes:
       - ${DATA_DIR:-./data}/models/whisper:/app/models/whisper
       - ${DATA_DIR:-./data}/models/pyannote:/app/models/pyannote
@@ -98,7 +108,7 @@ services:
               capabilities: [gpu]
 
   celery-summary:
-    build: .
+    build: *app-build
     restart: unless-stopped
     env_file: .env
     command: celery -A inkscriptio worker -Q summary_queue --concurrency=1 -l info
@@ -115,7 +125,7 @@ services:
       - "host.docker.internal:host-gateway"
 
   celery-cloud:
-    build: .
+    build: *app-build
     restart: unless-stopped
     env_file: .env
     command: celery -A inkscriptio worker -Q celery --concurrency=4 -l info
@@ -131,7 +141,7 @@ services:
         condition: service_healthy
 
   celery-beat:
-    build: .
+    build: *app-build
     restart: unless-stopped
     env_file: .env
     command: celery -A inkscriptio beat -l info

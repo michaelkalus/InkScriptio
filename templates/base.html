@@ -10,30 +10,41 @@
     <link rel="icon" type="image/png" href="{% static 'favicon.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Lora:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com" nonce="{{ request.csp_nonce }}"></script>
     <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
         theme: {
             extend: {
                 fontFamily: {
-                    display: ['Lora', 'Georgia', 'serif'],
-                    body: ['"DM Sans"', 'system-ui', 'sans-serif'],
+                    // Same type system as the website: one sans for text and headings,
+                    // the mono cut for timestamps, durations and sizes.
+                    display: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                    body: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+                    mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'],
                 },
                 colors: {
+                    // Brand ramp built around the logo ink (#093c5b = 600).
                     ink: {
-                        50:  '#f0f3f7',
-                        100: '#d9e2ec',
-                        200: '#b3c5d7',
-                        300: '#8da8c2',
-                        400: '#678bac',
-                        500: '#4a6e91',
-                        600: '#385573',
-                        700: '#2b4059',
-                        800: '#1e2d40',
-                        900: '#141d2b',
-                        950: '#0b1018',
+                        50:  '#f0f5f9',
+                        100: '#dce7ef',
+                        200: '#b7cddd',
+                        300: '#88abc4',
+                        400: '#5585a7',
+                        500: '#2a6489',
+                        600: '#093c5b',
+                        700: '#08324c',
+                        800: '#0a2a3e',
+                        900: '#071f2f',
+                        950: '#04131d',
                     },
+                },
+                // Radius scale: 4px controls, 6px containers (was 6/8px everywhere).
+                borderRadius: { md: '4px', lg: '6px' },
+                // Cards read as a hairline edge instead of a floating shadow.
+                boxShadow: {
+                    sm: '0 0 0 1px rgb(9 60 91 / 0.07), 0 1px 2px rgb(9 60 91 / 0.04)',
+                    DEFAULT: '0 0 0 1px rgb(9 60 91 / 0.07), 0 1px 2px rgb(9 60 91 / 0.04)',
                 },
             },
         },
@@ -42,13 +53,33 @@
     <script src="https://unpkg.com/htmx.org@1.9.10/dist/htmx.min.js" nonce="{{ request.csp_nonce }}" integrity="sha384-D1Kt99CQMDuVetoL1lrYwg5t+9QdHe7NLX/SoJYkXDFfX37iInKRy5xLSi8nO7UC" crossorigin="anonymous"></script>
     <script src="https://unpkg.com/alpinejs@3.15.11/dist/cdn.min.js" defer nonce="{{ request.csp_nonce }}" integrity="sha384-WPtu0YHhJ3arcykfnv1JgUffWDSKRnqnDeTpJUbOc2os2moEmLkIdaeR0trPN4be" crossorigin="anonymous"></script>
     <style nonce="{{ request.csp_nonce }}">
-        [x-cloak] { display: none !important; }
+        [x-cloak], [hidden] { display: none !important; }
+        .font-display { letter-spacing: -0.015em; }
+        .font-mono { font-variant-numeric: tabular-nums; }
         html { scroll-behavior: smooth; }
+        /* One look for native controls on every page. "html body :where(x)" outranks
+           the Tailwind reset, yet any utility class on the element still wins. */
+        html body :where(select:not([multiple])) {
+            appearance: none; -webkit-appearance: none;
+            background-color: #fff;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2378716c'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 1rem 1rem;
+            padding-left: 0.75rem;
+            padding-right: 2rem;
+            border-radius: 4px;
+        }
+        html body :where(input[type="checkbox"], input[type="radio"]) { accent-color: #093c5b; }
+        html body :where(input[type="text"], input[type="url"], input[type="number"],
+                         input[type="password"], input[type="email"], input[type="search"]) {
+            padding-left: 0.75rem; padding-right: 0.75rem;
+        }
         .progress-indeterminate {
             background: linear-gradient(90deg,
-                rgb(68 64 60) 0%,
-                rgb(168 162 158) 50%,
-                rgb(68 64 60) 100%);
+                rgb(9 60 91) 0%,
+                rgb(183 205 221) 50%,
+                rgb(9 60 91) 100%);
             background-size: 200% 100%;
             animation: progress-slide 1.5s linear infinite;
         }
@@ -61,277 +92,187 @@
 <body class="h-full bg-stone-50 font-body" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <div class="min-h-full">
         {% if user.is_authenticated %}
-        <nav class="bg-ink-900 border-b border-ink-800" x-data="{ mobileMenuOpen: false }">
+        <nav class="relative z-30 bg-white border-b border-stone-200" aria-label="{% trans 'Main navigation' %}"
+             x-data="{ mobileMenuOpen: false }" @keydown.escape.window="mobileMenuOpen = false">
+            {% with url_name=request.resolver_match.url_name %}
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                <div class="flex h-16 items-center justify-between">
-                    <div class="flex items-center">
-                        <div class="flex-shrink-0">
-                            <a href="{% url 'core:dashboard' %}" class="flex items-center">
-                                {% static_exists 'inkscriptio_logo_navbar.png' as navbar_logo_exists %}
-                                {% static_exists 'inkscriptio_logo.png' as logo_exists %}
-                                {% if navbar_logo_exists %}
-                                    <img src="{% static 'inkscriptio_logo_navbar.png' %}" alt="InkScriptio" class="h-8 w-auto brightness-0 invert">
-                                {% elif logo_exists %}
-                                    <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="h-8 w-auto brightness-0 invert">
-                                {% else %}
-                                    <span class="font-display text-lg font-semibold text-white tracking-tight">InkScriptio</span>
-                                {% endif %}
-                            </a>
-                        </div>
-                        <div class="hidden sm:ml-8 sm:flex sm:items-center sm:space-x-1">
-                            <a href="{% url 'core:dashboard' %}"
-                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'dashboard' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                <div class="flex h-14 items-center justify-between gap-6">
+                    <div class="flex items-center gap-8 self-stretch">
+                        <a href="{% url 'core:dashboard' %}" class="flex shrink-0 items-center">
+                            {% static_exists 'inkscriptio_logo_navbar.png' as navbar_logo_exists %}
+                            {% static_exists 'inkscriptio_logo.png' as logo_exists %}
+                            {% if navbar_logo_exists %}
+                                <img src="{% static 'inkscriptio_logo_navbar.png' %}" alt="InkScriptio" class="h-8 w-auto">
+                            {% elif logo_exists %}
+                                <img src="{% static 'inkscriptio_logo.png' %}" alt="InkScriptio" class="h-8 w-auto">
+                            {% else %}
+                                <span class="font-display text-lg font-semibold text-ink-600">InkScriptio</span>
+                            {% endif %}
+                        </a>
+                        <!-- Primary sections: underline marks the current one -->
+                        <div class="hidden sm:flex sm:items-stretch sm:gap-6 self-stretch text-sm">
+                            <a href="{% url 'core:dashboard' %}" {% if url_name == 'dashboard' %}aria-current="page"{% endif %}
+                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'dashboard' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Dashboard" %}
                             </a>
-                            <a href="{% url 'core:transcription_list' %}"
-                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                            <a href="{% url 'core:transcription_list' %}" {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}aria-current="page"{% endif %}
+                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Transcriptions" %}
                             </a>
-                            <a href="{% url 'core:files_list' %}"
-                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
+                            <a href="{% url 'core:files_list' %}" {% if url_name == 'files_list' %}aria-current="page"{% endif %}
+                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'files_list' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Files" %}
                             </a>
-                            <a href="{% url 'user_manual' %}" target="_blank"
-                               class="rounded-md px-3 py-2 text-sm font-medium transition-colors text-ink-200 hover:bg-ink-800/50 hover:text-white">
+                            <a href="{% url 'user_manual' %}" target="_blank" rel="noopener"
+                               class="inline-flex items-center gap-1 border-b-2 border-transparent font-medium text-stone-600 hover:text-ink-600 hover:border-stone-300 transition-colors">
                                 {% trans "Manual" %}
+                                <svg class="h-3.5 w-3.5 text-stone-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 00-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 00.75-.75v-4a.75.75 0 011.5 0v4A2.25 2.25 0 0112.75 17h-8.5A2.25 2.25 0 012 14.75v-8.5A2.25 2.25 0 014.25 4h5a.75.75 0 010 1.5h-5z" clip-rule="evenodd"/><path fill-rule="evenodd" d="M6.19 12.75a.75.75 0 001.06.06l7.25-6.6v2.04a.75.75 0 001.5 0V4.5a.75.75 0 00-.75-.75h-3.75a.75.75 0 000 1.5h2.02l-7.27 6.44a.75.75 0 00-.06 1.06z" clip-rule="evenodd"/></svg>
+                                <span class="sr-only">({% trans "opens in a new tab" %})</span>
                             </a>
                         </div>
                     </div>
-                    <div class="hidden sm:flex sm:items-center sm:space-x-3">
-                        <!-- + New dropdown -->
-                        <div class="relative" x-data="{ open: false }">
-                            <button @click="open = !open" type="button"
-                                    class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 transition-colors">
-                                <svg class="-ml-0.5 mr-1.5 h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                                    <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
-                                </svg>
-                                {% trans "New" %}
-                                <svg class="ml-1.5 -mr-0.5 h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
-                                </svg>
+
+                    <div class="hidden sm:flex sm:items-center sm:gap-3">
+                        <a href="{% url 'core:record' %}" {% if url_name == 'record' %}aria-current="page"{% endif %}
+                           class="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50 transition-colors">
+                            <svg class="h-4 w-4 text-stone-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd"/></svg>
+                            {% trans "Record" %}
+                            <span class="text-[11px] font-normal text-stone-500">beta</span>
+                        </a>
+                        {% if url_name != 'dashboard' %}
+                        <a href="{% url 'core:upload' %}" {% if url_name == 'upload' %}aria-current="page"{% endif %}
+                           class="inline-flex items-center gap-1.5 rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-600 transition-colors">
+                            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"/></svg>
+                            {% trans "New Transcription" %}
+                        </a>
+                        {% endif %}
+
+                        <!-- Account menu -->
+                        <div class="relative" x-data="{ open: false }" @keydown.escape="open = false; $refs.accountButton.focus()">
+                            <button @click="open = !open" x-ref="accountButton" type="button"
+                                    :aria-expanded="open.toString()" aria-haspopup="true"
+                                    aria-label="{% trans 'Account' %}: {{ user.get_full_name|default:user.username }}"
+                                    class="flex h-9 w-9 items-center justify-center rounded-full bg-ink-50 text-xs font-semibold text-ink-600 ring-1 ring-inset ring-ink-100 hover:bg-ink-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-600 transition-colors">
+                                {% if user.first_name %}{{ user.first_name|make_list|first|upper }}{{ user.last_name|make_list|first|upper }}{% else %}{{ user.username|make_list|first|upper }}{% endif %}
                             </button>
                             <div x-show="open" @click.away="open = false" x-cloak
                                  x-transition:enter="transition ease-out duration-100"
-                                 x-transition:enter-start="opacity-0 scale-95"
-                                 x-transition:enter-end="opacity-100 scale-100"
-                                 x-transition:leave="transition ease-in duration-75"
-                                 x-transition:leave-start="opacity-100 scale-100"
-                                 x-transition:leave-end="opacity-0 scale-95"
-                                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5">
-                                <a href="{% url 'core:upload' %}"
-                                   class="flex items-center px-4 py-2 text-sm {% if request.resolver_match.url_name == 'upload' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
-                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
-                                        <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
-                                        <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
-                                    </svg>
-                                    {% trans "New Transcription" %}
-                                </a>
-                                <a href="{% url 'core:record' %}"
-                                   class="flex items-center px-4 py-2 text-sm {% if request.resolver_match.url_name == 'record' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
-                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
-                                    </svg>
-                                    {% trans "Record" %}
-                                    <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-600/20">Beta</span>
-                                </a>
-                            </div>
-                        </div>
-                        <!-- User dropdown -->
-                        <div class="relative" x-data="{ open: false }">
-                            <button @click="open = !open" type="button"
-                                    class="flex items-center rounded-full bg-ink-800 p-1 text-sm text-ink-300 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-ink-900">
-                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-ink-700 text-xs font-medium text-ink-200">
-                                    {{ user.username|make_list|first|upper }}
-                                </span>
-                            </button>
-                            <div x-show="open" @click.away="open = false" x-cloak
-                                 x-transition:enter="transition ease-out duration-100"
-                                 x-transition:enter-start="opacity-0 scale-95"
-                                 x-transition:enter-end="opacity-100 scale-100"
-                                 x-transition:leave="transition ease-in duration-75"
-                                 x-transition:leave-start="opacity-100 scale-100"
-                                 x-transition:leave-end="opacity-0 scale-95"
-                                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5">
-                                <div class="px-4 py-2 text-xs text-stone-500">{{ user.username }}</div>
-                                <a href="{% url 'core:template_list' %}"
-                                   class="block px-4 py-2 text-sm {% if request.resolver_match.url_name == 'template_list' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
-                                    {% trans "Templates" %}
-                                </a>
-                                <a href="{% url 'core:user_settings' %}"
-                                   class="block px-4 py-2 text-sm {% if request.resolver_match.url_name == 'user_settings' %}bg-stone-100 text-stone-900{% else %}text-stone-700 hover:bg-stone-100{% endif %}">
-                                    {% trans "Settings" %}
-                                </a>
-                                {% if user.is_staff %}
-                                <a href="{% url 'admin:index' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                                    {% trans "Administration" %}
-                                </a>
-                                {% endif %}
-                                <!-- Language -->
-                                <div class="border-t border-stone-100 my-1"></div>
-                                <form action="{% url 'set_language' %}" method="post">
+                                 x-transition:enter-start="opacity-0"
+                                 x-transition:enter-end="opacity-100"
+                                 class="absolute right-0 z-20 mt-2 w-60 origin-top-right rounded-lg bg-white py-1 shadow-lg ring-1 ring-stone-200">
+                                <div class="px-4 py-3 border-b border-stone-100">
+                                    {% if user.get_full_name %}<p class="text-sm font-medium text-stone-900">{{ user.get_full_name }}</p>{% endif %}
+                                    <p class="text-xs text-stone-500 truncate">{{ user.username }}</p>
+                                </div>
+                                <div class="py-1">
+                                    <a href="{% url 'core:template_list' %}" {% if url_name == 'template_list' %}aria-current="page"{% endif %}
+                                       class="block px-4 py-2 text-sm {% if url_name == 'template_list' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">
+                                        {% trans "Templates" %}
+                                    </a>
+                                    <a href="{% url 'core:user_settings' %}" {% if url_name == 'user_settings' %}aria-current="page"{% endif %}
+                                       class="block px-4 py-2 text-sm {% if url_name == 'user_settings' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">
+                                        {% trans "Settings" %}
+                                    </a>
+                                    {% if user.is_staff %}
+                                    <a href="{% url 'admin:index' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-50">
+                                        {% trans "Administration" %}
+                                    </a>
+                                    {% endif %}
+                                </div>
+                                <form action="{% url 'set_language' %}" method="post" class="border-t border-stone-100">
                                     {% csrf_token %}
                                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                                    <div class="flex items-center gap-2 px-4 py-2 text-sm">
+                                    <div class="flex items-center gap-3 px-4 py-2.5 text-sm">
+                                        <span class="text-stone-500">{% trans "Language" %}</span>
+                                        <span class="ml-auto flex items-center gap-1">
                                         {% get_available_languages as languages %}
                                         {% get_current_language as current_lang %}
                                         {% for lang_code, lang_name in languages %}
                                             {% if lang_code == current_lang %}
-                                                <span class="text-blue-500 font-medium">{{ lang_code|upper }}</span>
+                                                <span class="rounded px-1.5 py-0.5 bg-ink-600 text-white text-xs font-medium" aria-current="true">{{ lang_code|upper }}</span>
                                             {% else %}
-                                                <button type="submit" name="language" value="{{ lang_code }}"
-                                                        class="text-stone-400 hover:text-stone-700 transition-colors">
+                                                <button type="submit" name="language" value="{{ lang_code }}" lang="{{ lang_code }}"
+                                                        class="rounded px-1.5 py-0.5 text-xs font-medium text-stone-600 hover:bg-stone-100">
                                                     {{ lang_code|upper }}
                                                 </button>
                                             {% endif %}
-                                            {% if not forloop.last %}<span class="text-stone-300">|</span>{% endif %}
                                         {% endfor %}
+                                        </span>
                                     </div>
                                 </form>
-                                <div class="border-t border-stone-100 my-1"></div>
-                                <form method="post" action="{% url 'accounts:logout' %}">
+                                <form method="post" action="{% url 'accounts:logout' %}" class="border-t border-stone-100 py-1">
                                     {% csrf_token %}
-                                    <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
+                                    <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-50">
                                         {% trans "Logout" %}
                                     </button>
                                 </form>
                             </div>
                         </div>
                     </div>
+
+                    <!-- Mobile: primary action + menu button -->
                     <div class="flex items-center gap-2 sm:hidden">
-                        <!-- Mobile + New dropdown -->
-                        <div class="relative" x-data="{ open: false }">
-                            <button @click="open = !open" type="button"
-                                    class="inline-flex items-center rounded-md bg-ink-600 px-2.5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                                    <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
-                                </svg>
-                            </button>
-                            <div x-show="open" @click.away="open = false" x-cloak
-                                 x-transition:enter="transition ease-out duration-100"
-                                 x-transition:enter-start="opacity-0 scale-95"
-                                 x-transition:enter-end="opacity-100 scale-100"
-                                 x-transition:leave="transition ease-in duration-75"
-                                 x-transition:leave-start="opacity-100 scale-100"
-                                 x-transition:leave-end="opacity-0 scale-95"
-                                 class="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5">
-                                <a href="{% url 'core:upload' %}" class="flex items-center px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
-                                        <path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z" />
-                                        <path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z" />
-                                    </svg>
-                                    {% trans "New Transcription" %}
-                                </a>
-                                <a href="{% url 'core:record' %}" class="flex items-center px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                                    <svg class="mr-3 h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
-                                        <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
-                                    </svg>
-                                    {% trans "Record" %}
-                                    <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-600/20">Beta</span>
-                                </a>
-                            </div>
-                        </div>
-                        <!-- Hamburger -->
+                        {% if url_name != 'dashboard' %}
+                        <a href="{% url 'core:upload' %}" aria-label="{% trans 'New Transcription' %}"
+                           class="inline-flex h-10 w-10 items-center justify-center rounded-md bg-ink-600 text-white hover:bg-ink-500">
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z"/></svg>
+                        </a>
+                        {% else %}
+                        <a href="{% url 'core:record' %}" aria-label="{% trans 'Record' %}"
+                           class="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd"/></svg>
+                        </a>
+                        {% endif %}
                         <button @click="mobileMenuOpen = !mobileMenuOpen" type="button"
-                                class="inline-flex items-center justify-center rounded-md p-2 text-ink-300 hover:bg-ink-800 hover:text-white transition-colors">
-                            <svg x-show="!mobileMenuOpen" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-                            </svg>
-                            <svg x-show="mobileMenuOpen" x-cloak class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
+                                :aria-expanded="mobileMenuOpen.toString()" aria-controls="mobile-menu"
+                                aria-label="{% trans 'Open menu' %}"
+                                class="inline-flex h-10 w-10 items-center justify-center rounded-md text-stone-600 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+                            <svg x-show="!mobileMenuOpen" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
+                            <svg x-show="mobileMenuOpen" x-cloak class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.75" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
                         </button>
                     </div>
                 </div>
             </div>
-            <!-- Mobile menu -->
-            <div x-show="mobileMenuOpen" x-cloak
-                 x-transition:enter="transition ease-out duration-200"
-                 x-transition:enter-start="opacity-0 -translate-y-1"
-                 x-transition:enter-end="opacity-100 translate-y-0"
-                 x-transition:leave="transition ease-in duration-150"
-                 x-transition:leave-start="opacity-100 translate-y-0"
-                 x-transition:leave-end="opacity-0 -translate-y-1"
-                 class="sm:hidden border-t border-ink-800">
-                <div class="space-y-1 px-3 pb-3 pt-2">
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:dashboard' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'dashboard' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        {% trans "Dashboard" %}
-                    </a>
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:transcription_list' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'transcription_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        {% trans "Transcriptions" %}
-                    </a>
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:files_list' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'files_list' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        {% trans "Files" %}
-                    </a>
-                    <a @click="mobileMenuOpen = false" href="{% url 'user_manual' %}" target="_blank"
-                       class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
-                        {% trans "Manual" %}
-                    </a>
+
+            <!-- Mobile menu: every item of the desktop bar and account menu -->
+            <div id="mobile-menu" x-show="mobileMenuOpen" x-cloak class="sm:hidden border-t border-stone-200">
+                <div class="px-2 py-2">
+                    <a href="{% url 'core:dashboard' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'dashboard' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Dashboard" %}</a>
+                    <a href="{% url 'core:transcription_list' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Transcriptions" %}</a>
+                    <a href="{% url 'core:files_list' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'files_list' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Files" %}</a>
+                    <a href="{% url 'core:record' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'record' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Record" %} <span class="text-xs font-normal text-stone-500">beta</span></a>
+                    <a href="{% url 'user_manual' %}" target="_blank" rel="noopener" class="block rounded-md px-3 py-2.5 text-base font-medium text-stone-700 hover:bg-stone-50">{% trans "Manual" %} <span class="sr-only">({% trans "opens in a new tab" %})</span></a>
                 </div>
-                <div class="border-t border-ink-800 px-3 pb-2 pt-2">
-                    <div class="text-xs font-medium text-ink-500 px-3 py-1 uppercase tracking-wider">{% trans "Create" %}</div>
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:upload' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'upload' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        {% trans "New Transcription" %}
-                    </a>
-                    <a @click="mobileMenuOpen = false" href="{% url 'core:record' %}"
-                       class="block rounded-md px-3 py-2 text-base font-medium {% if request.resolver_match.url_name == 'record' %}bg-ink-800 text-white{% else %}text-ink-200 hover:bg-ink-800/50 hover:text-white{% endif %}">
-                        {% trans "Record" %}
-                        <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-700 bg-amber-50 ring-1 ring-inset ring-amber-600/20">Beta</span>
-                    </a>
-                </div>
-                <div class="border-t border-ink-800 px-3 pb-3 pt-2">
-                    <div class="flex items-center px-3 py-1">
-                        <span class="text-sm font-medium text-ink-300">{{ user.username }}</span>
-                    </div>
-                    <div class="mt-1 space-y-1">
-                        <a @click="mobileMenuOpen = false" href="{% url 'core:template_list' %}"
-                           class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
-                            {% trans "Templates" %}
-                        </a>
-                        <a @click="mobileMenuOpen = false" href="{% url 'core:user_settings' %}"
-                           class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
-                            {% trans "Settings" %}
-                        </a>
-                        {% if user.is_staff %}
-                        <a @click="mobileMenuOpen = false" href="{% url 'admin:index' %}"
-                           class="block rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
-                            {% trans "Administration" %}
-                        </a>
-                        {% endif %}
-                        <!-- Language -->
-                        <div class="border-t border-ink-700 my-1"></div>
-                        <form action="{% url 'set_language' %}" method="post">
-                            {% csrf_token %}
-                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                            <div class="flex items-center gap-2 px-4 py-2 text-sm">
-                                {% get_available_languages as languages %}
-                                {% get_current_language as current_lang %}
-                                {% for lang_code, lang_name in languages %}
-                                    {% if lang_code == current_lang %}
-                                        <span class="text-blue-400 font-medium">{{ lang_code|upper }}</span>
-                                    {% else %}
-                                        <button type="submit" name="language" value="{{ lang_code }}"
-                                                class="text-stone-400 hover:text-white transition-colors">
-                                            {{ lang_code|upper }}
-                                        </button>
-                                    {% endif %}
-                                    {% if not forloop.last %}<span class="text-stone-600">|</span>{% endif %}
-                                {% endfor %}
-                            </div>
-                        </form>
-                        <div class="border-t border-ink-700 my-1"></div>
-                        <form method="post" action="{% url 'accounts:logout' %}">
-                            {% csrf_token %}
-                            <button type="submit" class="block w-full text-left rounded-md px-3 py-2 text-base font-medium text-ink-200 hover:bg-ink-800/50 hover:text-white">
-                                {% trans "Logout" %}
-                            </button>
-                        </form>
-                    </div>
+                <div class="border-t border-stone-200 px-2 py-2">
+                    <p class="px-3 pt-1 pb-2 text-sm text-stone-500">{{ user.get_full_name|default:user.username }}</p>
+                    <a href="{% url 'core:template_list' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'template_list' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Templates" %}</a>
+                    <a href="{% url 'core:user_settings' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'user_settings' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Settings" %}</a>
+                    {% if user.is_staff %}
+                    <a href="{% url 'admin:index' %}" class="block rounded-md px-3 py-2.5 text-base font-medium text-stone-700 hover:bg-stone-50">{% trans "Administration" %}</a>
+                    {% endif %}
+                    <form action="{% url 'set_language' %}" method="post" class="flex items-center gap-2 px-3 py-2.5">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <span class="text-base text-stone-500">{% trans "Language" %}</span>
+                        <span class="ml-auto flex items-center gap-1">
+                        {% get_available_languages as languages %}
+                        {% get_current_language as current_lang %}
+                        {% for lang_code, lang_name in languages %}
+                            {% if lang_code == current_lang %}
+                                <span class="rounded px-2 py-1 bg-ink-600 text-white text-sm font-medium" aria-current="true">{{ lang_code|upper }}</span>
+                            {% else %}
+                                <button type="submit" name="language" value="{{ lang_code }}" lang="{{ lang_code }}" class="rounded px-2 py-1 text-sm font-medium text-stone-600 ring-1 ring-inset ring-stone-300">{{ lang_code|upper }}</button>
+                            {% endif %}
+                        {% endfor %}
+                        </span>
+                    </form>
+                    <form method="post" action="{% url 'accounts:logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="block w-full text-left rounded-md px-3 py-2.5 text-base font-medium text-stone-700 hover:bg-stone-50">{% trans "Logout" %}</button>
+                    </form>
                 </div>
             </div>
+            {% endwith %}
         </nav>
         {% endif %}
 
@@ -340,6 +281,13 @@
                 {% block content %}{% endblock %}
             </div>
         </main>
+
+        {% if app_meta.version %}
+        <footer class="pb-8 text-center text-xs text-stone-500">
+            <a href="{% url 'core:about' %}" class="hover:text-ink-700 hover:underline"
+               title="{% trans "Deployed version" %}">InkScriptio {{ app_meta.version }}</a>
+        </footer>
+        {% endif %}
     </div>
 
     <!-- Toast notifications -->

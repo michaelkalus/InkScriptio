@@ -1,0 +1,22 @@
+{% load i18n %}
+{# Transcript grouped by speaker (segment_groups from core.views._segment_groups). #}
+            {# On wide screens the transcript scrolls in its own frame, so the player, search and side panel stay in view. #}
+            <ol id="segments-container" class="mt-1 lg:-mx-2 lg:max-h-[calc(100vh-var(--player-h,0px)-7rem)] lg:min-h-[16rem] lg:overflow-y-auto lg:overflow-x-hidden lg:px-2 lg:pb-4">
+                {% for group in segment_groups %}
+                <li class="segment-group pt-4">
+                    {% if group.speaker %}
+                    <h3 class="mb-0.5">
+                        <button type="button" class="speaker-badge inline-flex items-center gap-2 rounded text-sm font-semibold {{ group.text_class }} hover:underline underline-offset-2"
+                                data-speaker="{{ group.speaker }}" title="{% trans 'Rename speaker in all segments' %}">
+                            <span class="h-2 w-2 rounded-sm {{ group.dot_class }}" aria-hidden="true"></span>{{ group.speaker }}
+                        </button>
+                    </h3>
+                    {% endif %}
+                    {% for index, segment in group.segments %}
+                    {% include 'core/partials/segment_row.html' with segment=segment index=index transcription=transcription editable=editable %}
+                    {% endfor %}
+                </li>
+                {% empty %}
+                <li class="py-4 text-sm text-stone-600">{% trans "No segments available." %}</li>
+                {% endfor %}
+            </ol>
