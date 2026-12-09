@@ -165,7 +165,7 @@ v panelu [System Diagnostics](#system-diagnostics).
 
 ## Automations
 
-Uživatelské automatizace (**Nastavení → Automace**): po dokončení přepisu
+Uživatelské automatizace (**Nastavení → Automatizace**): po dokončení přepisu
 vytvoří souhrn a mohou ho poslat e-mailem vlastníkovi. Popis pro uživatele je na
 stránce [Automatizace](../user/automations.md).
 

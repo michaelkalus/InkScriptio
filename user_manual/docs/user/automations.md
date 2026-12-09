@@ -15,7 +15,7 @@ Automatizace jsou vaše vlastní: pracují jen s vašimi přepisy a ostatní už
 
 ## Kde automatizace najdete
 
-Přejděte do **Nastavení**, najděte sekci **Automace** a klikněte na **Spravovat automatizace**.
+Přejděte do **Nastavení**, najděte sekci **Automatizace** a klikněte na **Spravovat automatizace**.
 
 ![Seznam automatizací](../assets/screenshots/automations.png)
 
@@ -46,7 +46,7 @@ Automatizace na obrázku se spustí po dokončení každého přepisu se štítk
 ## Co automatizaci spouští
 
 - **Přepis dokončen** — automatizace se spustí, jakmile se přepis dokončí. Platí to pro nahraný soubor, stažení z URL, živý záznam i nahrávku poslanou přes API.
-- **Jiná automace dokončena** — automatizace naváže na jinou vaši automatizaci a spustí se nad stejným přepisem poté, co ta první úspěšně skončí. Vyberete ji ze seznamu; volba je dostupná, až když máte aspoň jednu další automatizaci. Řetězit lze nejvýše do tří úrovní a automatizace se nemohou spouštět v kruhu.
+- **Jiná automatizace dokončena** — automatizace naváže na jinou vaši automatizaci a spustí se nad stejným přepisem poté, co ta první úspěšně skončí. Vyberete ji ze seznamu; volba je dostupná, až když máte aspoň jednu další automatizaci. Řetězit lze nejvýše do tří úrovní a automatizace se nemohou spouštět v kruhu.
 
 ## Podmínky
 
@@ -62,7 +62,7 @@ Zadáte-li štítky i zdroj, musí přepis splnit obojí.
 
 Automatizace může mít nejvýše pět akcí. Provádějí se shora dolů a další začne až po dokončení předchozí.
 
-### Vytvořit sumarizaci
+### Vytvořit souhrn
 
 Vytvoří souhrn přepisu, stejný, jaký byste vygenerovali ručně v detailu přepisu.
 
@@ -78,7 +78,7 @@ Hotový souhrn najdete v detailu přepisu v záložce **Souhrn** s poznámkou **
 
 Pošle nejbližší předchozí souhrn na e-mailovou adresu z vašeho profilu. Adresu příjemce nelze změnit — automatizace neposílá nic nikomu jinému.
 
-Před tuto akci proto patří akce **Vytvořit sumarizaci** (v téže automatizaci, nebo v automatizaci, na kterou tato navazuje). Bez ní aplikace automatizaci neuloží.
+Před tuto akci proto patří akce **Vytvořit souhrn** (v téže automatizaci, nebo v automatizaci, na kterou tato navazuje). Bez ní aplikace automatizaci neuloží.
 
 Akce je dostupná, jen pokud administrátor povolil odesílání výsledků automatizací e-mailem, na serveru funguje pošta a váš účet má vyplněnou e-mailovou adresu. Jinak je u ní uvedeno, proč ji nelze vybrat.
 
