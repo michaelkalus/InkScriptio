@@ -12,6 +12,7 @@
   <a href="#project-status"><img src="https://img.shields.io/badge/status-public%20beta-orange" alt="Status: public beta"></a>
   <a href="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml"><img src="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="#hardware-and-platforms"><img src="https://img.shields.io/badge/platform-Linux%20%2B%20NVIDIA%20GPU-76b900" alt="Platform: Linux + NVIDIA GPU"></a>
+  <a href="user_manual/docs/admin/hardware.en.md#macos"><img src="https://img.shields.io/badge/macOS%20%28Apple%20Silicon%29-experimental-dfb317?logo=apple" alt="macOS (Apple Silicon): experimental"></a>
   <img src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ed" alt="Deploy: Docker Compose">
   <img src="https://img.shields.io/badge/python-3.11-3776ab" alt="Python 3.11">
   <img src="https://img.shields.io/badge/django-5.2-0c4b33" alt="Django 5.2">
