@@ -222,13 +222,12 @@
             {% if transcription.segments %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-xs text-stone-600">
                 <span>{% trans "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds." %}</span>
-                {% if has_flagged %}
-                <a href="?{% if not flagged_only %}flagged=1{% endif %}"
+                {# Always rendered: flagging the first sentence shows it without a reload (see the script). #}
+                <a id="flag-filter" href="?{% if not flagged_only %}flagged=1{% endif %}"{% if not has_flagged and not flagged_only %} hidden{% endif %}
                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 {% if flagged_only %}bg-amber-100 text-amber-900{% else %}ring-1 ring-inset ring-stone-300 text-stone-700 hover:bg-stone-50{% endif %}">
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 21V4.5l2.77-.69a9 9 0 016.2.68l.11.05a9 9 0 006.09.71L21 4.5v10.5l-2.83.66a9 9 0 01-6.09-.71l-.11-.05a9 9 0 00-6.2-.68L3 15"/></svg>
                     {% if flagged_only %}{% trans "Show all" %}{% else %}{% trans "Flagged only" %}{% endif %}
                 </a>
-                {% endif %}
             </div>
             {% include 'core/partials/segment_groups.html' %}
             {% else %}

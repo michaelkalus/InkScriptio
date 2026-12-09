@@ -389,6 +389,15 @@
     });
   }
 
+  // The "Flagged only" filter appears as soon as a sentence is flagged and
+  // goes away with the last flag (rows are swapped by htmx, no reload).
+  var flagFilter = $("flag-filter");
+  if (segmentsContainer && flagFilter && !/[?&]flagged=1/.test(location.search)) {
+    segmentsContainer.addEventListener("htmx:afterSwap", function () {
+      flagFilter.hidden = !segmentsContainer.querySelector('[aria-pressed="true"]');
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Edit page (config.editMode): a click on a sentence opens it for editing,
   // the time still plays from there.
