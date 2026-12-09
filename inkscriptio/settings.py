@@ -470,6 +470,7 @@ RATELIMIT_USE_CACHE = 'default'
 RATELIMIT_IP_META_KEY = 'core.utils.get_client_ip'
 RATELIMIT_VIEW_RATE = '100/m'  # Default rate for views
 RATELIMIT_UPLOAD_RATE = '30/h'  # Uploads per user and hour; every file of a multi-file upload counts
+RATELIMIT_EXTRACT_RATE = '10/h'  # Audio extractions from video per user and hour
 # Largest file the browser offers to upload, in MB. Keep it in step with the reverse proxy
 # (client_max_body_size in docker/nginx.conf); 0 switches the check in the browser off.
 UPLOAD_MAX_FILE_MB = int(os.getenv('UPLOAD_MAX_FILE_MB', '500'))

@@ -1641,7 +1641,7 @@ def file_download(request, pk):
     return response
 
 
-@ratelimit(key='user', rate='10/h', method='POST', block=True)
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_EXTRACT_RATE', '10/h'), method='POST', block=True)
 @login_required
 @require_POST
 def file_extract_audio(request, pk):

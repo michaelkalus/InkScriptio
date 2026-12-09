@@ -238,7 +238,9 @@ class UploadRateLimitTest(BatchUploadBase):
         source = inspect.getsource(views)
         decorator = re.search(r"@ratelimit\(([^\n]*)\)\n@login_required\n@require_POST\ndef file_extract_audio", source)
         self.assertIsNotNone(decorator)
-        self.assertIn("rate='10/h'", decorator.group(1))
+        self.assertIn("RATELIMIT_EXTRACT_RATE", decorator.group(1))
+        self.assertNotIn("RATELIMIT_UPLOAD_RATE", decorator.group(1))
+        self.assertEqual(settings.RATELIMIT_EXTRACT_RATE, '10/h')
 
 
 class UploadQueuePartialTest(TestCase):

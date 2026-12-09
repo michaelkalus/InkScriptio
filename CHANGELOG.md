@@ -14,7 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
-- Upload limit raised from 10 to 30 files per user and hour (`RATELIMIT_UPLOAD_RATE`), because every file of a multi-file upload counts; audio extraction keeps 10 per hour
+- Upload limit raised from 10 to 30 files per user and hour (`RATELIMIT_UPLOAD_RATE`), because every file of a multi-file upload counts; audio extraction keeps 10 per hour and has its own setting (`RATELIMIT_EXTRACT_RATE`)
 - One new look for the whole application, matching the website: IBM Plex type, the logo's ink blue as the only accent, quieter surfaces and plainer copy (#18)
 - Navigation: a top bar with Dashboard, Transcriptions, Files and Manual, the **Record** and **New Transcription** buttons on the right, and an account menu (initials) with Settings, Templates, language switch and sign-out; on a phone everything sits in one ☰ menu (#19)
 - Dashboard in three levels: the blue **New transcription** panel with drag and drop, **Choose file**, **Paste a link** and a line with the default model, language and where the file is processed; a framed **Processing** panel with your running transcriptions and summaries, a job count ("1 processing · 2 waiting") and the server queue, shrinking to one line when empty; a plain **Recent transcriptions** list with tags, speakers, duration and a *summary* badge; a quiet band with this month's transcriptions and audio plus storage. The top bar hides **New Transcription** on the dashboard (a Record button takes its place on a phone). A quick upload runs only locally with an available default model and language, otherwise the button opens the full form, so a recording never goes to a cloud provider without the user seeing it (#21)
