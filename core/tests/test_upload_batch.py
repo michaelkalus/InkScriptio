@@ -1,0 +1,194 @@
+"""Queued (multi-file) uploads: JSON answers, rate limit, retry keys, page markup."""
+import re
+import shutil
+import tempfile
+from unittest import mock
+
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
+from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from core.models import MediaFile, Tag, Transcription
+from core.upload_defaults import resolve_quick_upload_defaults
+
+PARAKEET = Transcription.WhisperModel.PARAKEET
+BATCH = {'HTTP_X_UPLOAD_BATCH': '1'}
+VALID = {'valid': True, 'mime_type': 'audio/mpeg'}
+NOT_MEDIA = {'valid': False, 'error': 'Not media', 'mime_type': 'application/pdf'}
+MEDIA_ROOT = tempfile.mkdtemp(prefix='inkscriptio-test-media-')
+
+
+def tearDownModule():
+    shutil.rmtree(MEDIA_ROOT, ignore_errors=True)
+
+
+@override_settings(MEDIA_ROOT=MEDIA_ROOT)
+class BatchUploadBase(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('batch', 'batch@example.com', 'pw')
+        profile = self.user.profile
+        profile.default_model = PARAKEET
+        profile.default_strategy = Transcription.Strategy.LOCAL
+        profile.save()
+        self.client.login(username='batch', password='pw')
+        defaults = resolve_quick_upload_defaults(self.user)
+        self.data = {
+            'language': defaults['language'],
+            'processing_strategy': defaults['strategy'],
+            'whisper_model': defaults['model'],
+        }
+        self.validate = self._patch('core.utils.validate_content_is_media', return_value=VALID)
+        self._patch('core.views.is_whisper_model_available', return_value=True)
+        self.delay = self._patch('core.tasks.transcribe_audio.delay', return_value=mock.Mock(id='task-1'))
+        self._patch('core.views.subprocess.run', return_value=mock.Mock(returncode=0, stdout='12.0\n'))
+
+    def _patch(self, target, **kwargs):
+        patcher = mock.patch(target, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def audio(self, name='a.mp3'):
+        return SimpleUploadedFile(name, b'ID3' + b'\x00' * 64, content_type='audio/mpeg')
+
+    def post_upload(self, extra=None, **headers):
+        data = {**self.data, 'file': self.audio(), **(extra or {})}
+        return self.client.post(reverse('core:upload'), data, **headers)
+
+    def post_file(self, **headers):
+        return self.client.post(reverse('core:file_upload'), {'file': self.audio()}, **headers)
+
+
+class UploadBatchTest(BatchUploadBase):
+    def test_upload_batch_success_returns_json(self):
+        r = self.post_upload(**BATCH)
+        self.assertEqual(r.status_code, 200)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual(r.json(), {
+            'ok': True, 'id': str(t.id), 'filename': 'a.mp3',
+            'detail_url': reverse('core:transcription_detail', kwargs={'pk': t.id}),
+        })
+        self.assertNotIn('HX-Redirect', r)
+        self.assertEqual(list(get_messages(r.wsgi_request)), [])
+        self.assertEqual(self.delay.call_count, 1)
+
+    def test_upload_batch_applies_same_tags_to_each_file(self):
+        for _ in range(2):
+            r = self.post_upload({'tags': 'porada, klient'}, **BATCH)
+            self.assertEqual(r.status_code, 200)
+        self.assertEqual(Tag.objects.filter(owner=self.user).count(), 2)
+        for t in Transcription.objects.filter(owner=self.user):
+            self.assertEqual(sorted(t.tags.values_list('name', flat=True)), ['klient', 'porada'])
+
+    def test_upload_batch_wrong_content_is_invalid_file(self):
+        self.validate.return_value = NOT_MEDIA
+        r = self.post_upload(**BATCH)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json(), {'ok': False, 'code': 'invalid_file', 'error': 'Not media'})
+        self.assertFalse(Transcription.objects.exists())
+
+    def test_upload_batch_form_error_is_invalid(self):
+        r = self.client.post(reverse('core:upload'), self.data, **BATCH)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['code'], 'invalid')
+        self.assertFalse(r.json()['ok'])
+
+    def test_upload_htmx_single_file_unchanged(self):
+        r = self.post_upload(HTTP_HX_REQUEST='true')
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual(r['HX-Redirect'], reverse('core:transcription_detail', kwargs={'pk': t.id}))
+
+    def test_upload_same_key_twice_creates_one_transcription(self):
+        headers = {**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-1'}
+        first = self.post_upload(**headers)
+        second = self.post_upload(**headers)
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(Transcription.objects.count(), 1)
+        self.assertEqual(self.delay.call_count, 1)
+
+    def test_upload_key_is_freed_after_an_error(self):
+        headers = {**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-2'}
+        self.validate.return_value = NOT_MEDIA
+        self.assertEqual(self.post_upload(**headers).status_code, 400)
+        self.validate.return_value = VALID
+        self.assertEqual(self.post_upload(**headers).status_code, 200)
+        self.assertEqual(Transcription.objects.count(), 1)
+
+    def test_upload_key_in_progress_answers_409(self):
+        cache.add(f'upload-key:{self.user.pk}:key-3', 'pending', 3600)
+        r = self.post_upload(**{**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-3'})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'in_progress')
+        self.assertFalse(Transcription.objects.exists())
+
+    def test_upload_key_of_another_user_does_not_collide(self):
+        cache.add('upload-key:999999:key-4', 'pending', 3600)
+        r = self.post_upload(**{**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-4'})
+        self.assertEqual(r.status_code, 200)
+
+
+class FileUploadBatchTest(BatchUploadBase):
+    def test_file_upload_batch_success_returns_json(self):
+        r = self.post_file(**BATCH)
+        self.assertEqual(r.status_code, 200)
+        media = MediaFile.objects.get(owner=self.user)
+        self.assertEqual(r.json(), {'ok': True, 'id': str(media.id), 'filename': 'a.mp3'})
+        self.assertNotIn('HX-Redirect', r)
+        self.assertEqual(list(get_messages(r.wsgi_request)), [])
+
+    def test_file_upload_batch_wrong_content_is_invalid_file(self):
+        self.validate.return_value = NOT_MEDIA
+        r = self.post_file(**BATCH)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json(), {'ok': False, 'code': 'invalid_file', 'error': 'Not media'})
+        self.assertFalse(MediaFile.objects.exists())
+
+    def test_file_upload_batch_missing_file_is_invalid(self):
+        r = self.client.post(reverse('core:file_upload'), {}, **BATCH)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['code'], 'invalid')
+
+    def test_file_upload_htmx_unchanged(self):
+        r = self.post_file(HTTP_HX_REQUEST='true')
+        self.assertEqual(r['HX-Redirect'], '/files/')
+
+    def test_file_upload_same_key_twice_creates_one_file(self):
+        headers = {**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-5'}
+        first = self.post_file(**headers)
+        second = self.post_file(**headers)
+        self.assertEqual(first.json(), second.json())
+        self.assertEqual(MediaFile.objects.count(), 1)
+
+
+class UploadRateLimitTest(BatchUploadBase):
+    def test_upload_rate_default_is_30_per_hour(self):
+        self.assertEqual(settings.RATELIMIT_UPLOAD_RATE, '30/h')
+
+    def test_rate_limited_batch_requests_get_json_429(self):
+        with mock.patch('django_ratelimit.decorators.is_ratelimited', return_value=True):
+            for r in (self.post_upload(**BATCH), self.post_file(**BATCH)):
+                self.assertEqual(r.status_code, 429)
+                self.assertEqual(r['Content-Type'], 'application/json')
+                self.assertEqual(r.json()['code'], 'rate_limited')
+                self.assertFalse(r.json()['ok'])
+        self.assertFalse(MediaFile.objects.exists())
+
+    def test_rate_limited_plain_request_keeps_the_html_page(self):
+        with mock.patch('django_ratelimit.decorators.is_ratelimited', return_value=True):
+            r = self.post_upload()
+        self.assertEqual(r.status_code, 429)
+        self.assertTrue(r['Content-Type'].startswith('text/html'))
+
+    def test_extract_audio_keeps_its_own_limit(self):
+        import inspect
+        from core import views
+        source = inspect.getsource(views)
+        decorator = re.search(r"@ratelimit\(([^\n]*)\)\n@login_required\n@require_POST\ndef file_extract_audio", source)
+        self.assertIsNotNone(decorator)
+        self.assertIn("rate='10/h'", decorator.group(1))

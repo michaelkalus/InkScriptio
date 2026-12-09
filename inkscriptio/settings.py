@@ -469,7 +469,7 @@ RATELIMIT_USE_CACHE = 'default'
 # the audit log.
 RATELIMIT_IP_META_KEY = 'core.utils.get_client_ip'
 RATELIMIT_VIEW_RATE = '100/m'  # Default rate for views
-RATELIMIT_UPLOAD_RATE = '10/h'  # Upload limit per user
+RATELIMIT_UPLOAD_RATE = '30/h'  # Uploads per user and hour; every file of a multi-file upload counts
 RATELIMIT_LOGIN_RATE = '5/m'  # Login attempts limit
 
 # Cache configuration for rate limiting

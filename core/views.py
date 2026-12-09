@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import subprocess
+from functools import wraps
 import tempfile
 from pathlib import Path
 from django.shortcuts import render, redirect, get_object_or_404
@@ -15,6 +16,7 @@ from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 import json
+from django.core.cache import cache
 from django.core.serializers.json import DjangoJSONEncoder
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
@@ -227,12 +229,70 @@ def _transcription_language_error(model, language, site_settings):
     return None
 
 
-def render_upload_error(request, error_message, form=None, whisper_status=None, **extra_context):
+UPLOAD_KEY_TTL = 3600
+UPLOAD_KEY_MAX_LENGTH = 64
+
+
+def _is_batch_upload(request):
+    """True for a request sent by the browser upload queue (static/js/upload_queue.js)."""
+    return request.headers.get('X-Upload-Batch') == '1'
+
+
+def _batch_upload_error(message, code='invalid', status=400):
+    """JSON error for the upload queue. `code` tells the queue whether a retry makes sense."""
+    return JsonResponse({'ok': False, 'code': code, 'error': str(message)}, status=status)
+
+
+def _upload_cache_key(request):
+    """Cache key for the retry key of a queued upload, or None when there is none."""
+    key = request.headers.get('X-Upload-Key', '')
+    if request.method != 'POST' or not _is_batch_upload(request) or not request.user.is_authenticated:
+        return None
+    if not key or len(key) > UPLOAD_KEY_MAX_LENGTH:
+        return None
+    return f'upload-key:{request.user.pk}:{key}'
+
+
+def idempotent_batch_upload(view):
+    """Answer a repeated queued upload (same X-Upload-Key) without storing the file twice.
+
+    The queue retries a file whose answer got lost; the first attempt may have been
+    stored already. Best effort: the key lives in the default cache for an hour.
+    """
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        cache_key = _upload_cache_key(request)
+        if cache_key is None:
+            return view(request, *args, **kwargs)
+        if not cache.add(cache_key, 'pending', UPLOAD_KEY_TTL):
+            stored = cache.get(cache_key)
+            if isinstance(stored, dict):
+                return JsonResponse(stored)
+            return _batch_upload_error(
+                _('This file is still being processed. Try again in a moment.'), 'in_progress', 409)
+        try:
+            response = view(request, *args, **kwargs)
+        except Exception:
+            cache.delete(cache_key)
+            raise
+        if response.status_code == 200 and isinstance(response, JsonResponse):
+            cache.set(cache_key, json.loads(response.content), UPLOAD_KEY_TTL)
+        else:
+            cache.delete(cache_key)
+        return response
+    return wrapper
+
+
+def render_upload_error(request, error_message, form=None, whisper_status=None, error_code='invalid', **extra_context):
     """
     Render upload error, handling HTMX requests properly.
+    For queued uploads, returns JSON for the upload queue.
     For HTMX requests, returns just the error partial.
     For regular requests, renders the full page with error message.
     """
+    if _is_batch_upload(request):
+        return _batch_upload_error(error_message, error_code)
+
     if request.headers.get('HX-Request'):
         # For HTMX: return just the error partial
         return render(request, 'core/partials/upload_error.html', {
@@ -250,8 +310,9 @@ def render_upload_error(request, error_message, form=None, whisper_status=None, 
     return render(request, 'core/upload.html', context)
 
 
-@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '30/h'), method='POST', block=True)
 @login_required
+@idempotent_batch_upload
 def upload(request):
     """Handle file upload or URL download."""
     # Check Whisper configuration
@@ -320,7 +381,7 @@ def upload(request):
                         level='WARNING',
                         extra={'filename': uploaded_file.name}
                     )
-                    return render_upload_error(request, validation['error'], form, whisper_status)
+                    return render_upload_error(request, validation['error'], form, whisper_status, error_code='invalid_file')
 
                 mime_type = validation['mime_type']
 
@@ -380,8 +441,9 @@ def upload(request):
                 transcription.celery_task_id = task.id
                 transcription.save(update_fields=['celery_task_id'])
 
-            source = _('downloaded from URL') if url else _('uploaded')
-            messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
+            if not _is_batch_upload(request):
+                source = _('downloaded from URL') if url else _('uploaded')
+                messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
 
             # Log successful upload
             logger.info(
@@ -402,6 +464,14 @@ def upload(request):
                     'transcription_id': str(transcription.id),
                 }
             )
+
+            if _is_batch_upload(request):
+                return JsonResponse({
+                    'ok': True,
+                    'id': str(transcription.id),
+                    'filename': media_file.original_filename,
+                    'detail_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
+                })
 
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
@@ -1295,15 +1365,18 @@ def files_list(request):
     return render(request, 'core/files_list.html', context)
 
 
-@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '30/h'), method='POST', block=True)
 @login_required
 @require_POST
+@idempotent_batch_upload
 def file_upload(request):
     """Upload a file without creating a transcription."""
     uploaded_file = request.FILES.get('file')
     url = request.POST.get('url', '').strip()
 
     if not uploaded_file and not url:
+        if _is_batch_upload(request):
+            return _batch_upload_error(_('Please provide a file or URL.'))
         if request.headers.get('HX-Request'):
             return HttpResponse(
                 '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + _('Please provide a file or URL.') + '</div>',
@@ -1313,6 +1386,8 @@ def file_upload(request):
         return redirect('core:files_list')
 
     if uploaded_file and url:
+        if _is_batch_upload(request):
+            return _batch_upload_error(_('Please provide either a file or URL, not both.'))
         if request.headers.get('HX-Request'):
             return HttpResponse(
                 '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + _('Please provide either a file or URL, not both.') + '</div>',
@@ -1359,6 +1434,8 @@ def file_upload(request):
                 f"Invalid file type upload attempt: {validation.get('mime_type', 'unknown')}",
                 request, level='WARNING', extra={'filename': uploaded_file.name}
             )
+            if _is_batch_upload(request):
+                return _batch_upload_error(validation['error'], 'invalid_file')
             if request.headers.get('HX-Request'):
                 return HttpResponse(
                     f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(validation["error"])}</div>',
@@ -1401,6 +1478,9 @@ def file_upload(request):
     )
 
     logger.info(f"File uploaded (no transcription): {media_file.original_filename} (user={request.user})")
+
+    if _is_batch_upload(request):
+        return JsonResponse({'ok': True, 'id': str(media_file.pk), 'filename': media_file.original_filename})
 
     if request.headers.get('HX-Request'):
         response = HttpResponse()
@@ -1527,7 +1607,7 @@ def file_download(request, pk):
     return response
 
 
-@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@ratelimit(key='user', rate='10/h', method='POST', block=True)
 @login_required
 @require_POST
 def file_extract_audio(request, pk):
