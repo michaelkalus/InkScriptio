@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - Transcription list never refreshed status badges: it now re-renders its rows every 3 s while any listed transcription is pending, downloading or processing, and stops once all are finished
 - Detail status polling was rate limited per user (60/min), so several open tabs shared one budget and the status stopped moving once it ran out; the limit is now per user and transcription (120/min)
+- `python manage.py cleanup_expired --dry-run` ran the real cleanup and deleted expired files, transcriptions and notes. It now deletes nothing: it reports per user and in total what the retention cleanup and the note cleanup would delete, writes no audit event and revokes no task (`cleanup_expired_files(dry_run=True)`, `cleanup_expired_notes(dry_run=True)`)
 - Processing step messages ("Transcribing locally...", "Transcribing chunk 2/4...") were shown in English to Czech users on the dashboard and the transcription detail. The task still stores the English text; it is translated when displayed (`core/steps.py`, `Transcription.current_step_display`), and a test fails for a step message without a pattern
 - Czech interface: missing translations of "Manual", "Provider" and two summary error messages, and the hardcoded "x speed" on the transcription detail
 - English interface: the Secure Mode labels and hints on the settings page contained Czech words; the source strings are English now

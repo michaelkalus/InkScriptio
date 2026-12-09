@@ -2086,10 +2086,16 @@ LIVE_SESSION_ORPHAN_DAYS = 2
 
 
 @shared_task
-def cleanup_expired_files():
+def cleanup_expired_files(dry_run=False, report=None):
     """
     Delete expired files and transcriptions based on retention settings.
     Run daily via Celery Beat.
+
+    With dry_run=True nothing is deleted or written (no snapshots, no audit
+    events, no files removed); the same selection is only counted and the
+    result says "Would delete". A dict passed as report receives the
+    breakdown: 'users' (one entry per affected user) and
+    'transcription_ids' (transcriptions the cleanup selects).
     """
     from django.utils import timezone
     from datetime import timedelta
@@ -2100,6 +2106,11 @@ def cleanup_expired_files():
     now = timezone.now()
     deleted_files = 0
     deleted_transcriptions = 0
+    if report is None:
+        report = {}
+    report['users'] = []
+    report['transcription_ids'] = set()
+    verb = 'Would delete' if dry_run else 'Deleting'
 
     for profile in UserProfile.objects.select_related('user'):
         user = profile.user
@@ -2117,15 +2128,16 @@ def cleanup_expired_files():
             )
             files_count = expired.count()
             if files_count > 0:
-                logger.info(f"[InkScriptio] Deleting {files_count} expired files for user {user.username}")
+                logger.info(f"[InkScriptio] {verb} {files_count} expired files for user {user.username}")
                 audit_files = [
                     {'id': str(pk), 'filename': name}
                     for pk, name in expired.values_list('pk', 'original_filename')[:RETENTION_AUDIT_MAX_ITEMS]
                 ]
-                # Transcriptions survive (SET_NULL) - keep file metadata on them first
-                for t in Transcription.objects.filter(media_file__in=expired):
-                    t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
-                expired.delete()
+                if not dry_run:
+                    # Transcriptions survive (SET_NULL) - keep file metadata on them first
+                    for t in Transcription.objects.filter(media_file__in=expired):
+                        t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
+                    expired.delete()
                 deleted_files += files_count
 
         # Delete expired transcriptions (keeps file, deletes transcription record)
@@ -2140,15 +2152,25 @@ def cleanup_expired_files():
             ).select_related('media_file')
             trans_count = expired.count()
             if trans_count > 0:
-                logger.info(f"[InkScriptio] Deleting {trans_count} expired transcriptions for user {user.username}")
+                logger.info(f"[InkScriptio] {verb} {trans_count} expired transcriptions for user {user.username}")
                 audit_transcriptions = [
                     {'id': str(t.pk), 'filename': str(t.display_filename)}
                     for t in expired[:RETENTION_AUDIT_MAX_ITEMS]
                 ]
-                expired.delete()
+                report['transcription_ids'].update(expired.values_list('pk', flat=True))
+                if not dry_run:
+                    expired.delete()
                 deleted_transcriptions += trans_count
 
         if files_count or trans_count:
+            report['users'].append({
+                'username': user.username,
+                'retention_files_days': retention_files,
+                'retention_transcriptions_days': retention_trans,
+                'files': files_count,
+                'transcriptions': trans_count,
+            })
+        if (files_count or trans_count) and not dry_run:
             AuditEvent.log(
                 AuditEvent.EventType.RETENTION_CLEANUP,
                 user=user,
@@ -2170,10 +2192,16 @@ def cleanup_expired_files():
         if site.default_retention_summaries_days is not None:
             cutoff = now - timedelta(days=site.default_retention_summaries_days)
             expired_summaries = AIToolResult.objects.filter(created_at__lt=cutoff)
+            if dry_run:
+                # A real run deletes the transcriptions above first and their
+                # summaries go with them (CASCADE), so they are not counted here
+                expired_summaries = expired_summaries.exclude(
+                    transcription_id__in=report['transcription_ids'])
             count = expired_summaries.count()
             if count > 0:
-                logger.info(f"[InkScriptio] Deleting {count} expired AI summaries")
-                expired_summaries.delete()
+                logger.info(f"[InkScriptio] {verb} {count} expired AI summaries")
+                if not dry_run:
+                    expired_summaries.delete()
                 deleted_summaries = count
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up expired summaries: {e}")
@@ -2185,11 +2213,15 @@ def cleanup_expired_files():
     try:
         from core.models import LiveSession
         orphan_cutoff = now - timedelta(days=LIVE_SESSION_ORPHAN_DAYS)
-        deleted_live_sessions = LiveSession.objects.filter(
+        orphaned_sessions = LiveSession.objects.filter(
             transcription__isnull=True, started_at__lt=orphan_cutoff
-        ).delete()[0]
+        )
+        if dry_run:
+            deleted_live_sessions = orphaned_sessions.count()
+        else:
+            deleted_live_sessions = orphaned_sessions.delete()[0]
         if deleted_live_sessions:
-            logger.info(f"[InkScriptio] Deleted {deleted_live_sessions} orphaned live sessions")
+            logger.info(f"[InkScriptio] {verb} {deleted_live_sessions} orphaned live sessions")
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up orphaned live sessions: {e}")
 
@@ -2202,15 +2234,21 @@ def cleanup_expired_files():
             for filename in os.listdir(extractions_dir):
                 filepath = os.path.join(extractions_dir, filename)
                 if os.path.isfile(filepath) and os.path.getmtime(filepath) < one_hour_ago:
-                    os.unlink(filepath)
+                    if not dry_run:
+                        os.unlink(filepath)
                     deleted_extractions += 1
             if deleted_extractions:
-                logger.info(f"[InkScriptio] Deleted {deleted_extractions} expired audio extractions")
+                logger.info(f"[InkScriptio] {verb} {deleted_extractions} expired audio extractions")
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up temp extractions: {e}")
 
-    logger.info(f"[InkScriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions"
+    counts = (f"{deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, "
+              f"{deleted_live_sessions} live sessions, {deleted_extractions} extractions")
+    if dry_run:
+        logger.info(f"[InkScriptio] Cleanup dry run, nothing deleted: would delete {counts}")
+        return f"Would delete {counts}"
+    logger.info(f"[InkScriptio] Cleanup complete: {counts} deleted")
+    return f"Deleted {counts}"
 
 
 @shared_task
@@ -2259,12 +2297,16 @@ def cleanup_audit_logs():
 
 
 @shared_task
-def cleanup_expired_notes():
+def cleanup_expired_notes(dry_run=False, exclude_ids=()):
     """Purge ephemeral device notes older than SiteSettings.note_retention_hours.
 
     Terminal notes are deleted outright. Non-terminal notes past the full TTL are
     genuinely stuck (real note transcription takes seconds/minutes) - revoke the
     Celery task first, then delete, so a live worker never hits a deleted row.
+
+    With dry_run=True the notes are only counted: no task is revoked and
+    nothing is deleted. exclude_ids skips notes already counted elsewhere
+    (the retention dry run reports them as transcriptions).
     """
     from datetime import timedelta
     from django.utils import timezone
@@ -2275,8 +2317,13 @@ def cleanup_expired_notes():
     cutoff = timezone.now() - timedelta(hours=hours)
     terminal = {Transcription.Status.COMPLETED, Transcription.Status.FAILED,
                 Transcription.Status.CANCELLED}
+    expired = Transcription.objects.filter(is_ephemeral=True, created_at__lt=cutoff)
+    if dry_run:
+        count = expired.exclude(pk__in=list(exclude_ids)).count()
+        logger.info('[InkScriptio] Note cleanup dry run, nothing deleted: would purge %d notes', count)
+        return f"Would delete {count} expired notes"
     deleted = 0
-    for note in Transcription.objects.filter(is_ephemeral=True, created_at__lt=cutoff):
+    for note in expired:
         if note.status not in terminal and note.celery_task_id:
             celery_app.control.revoke(note.celery_task_id, terminate=True, signal='SIGKILL')
         if note.media_file is not None:
