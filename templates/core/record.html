@@ -4,14 +4,14 @@
 {% block title %}{% trans "Record" %} - InkScriptio{% endblock %}
 
 {% block content %}
-<div x-data="liveRecorder()" x-on:beforeunload.window="handleBeforeUnload($event)" class="max-w-4xl mx-auto">
+<div x-data="liveRecorder()" x-on:beforeunload.window="handleBeforeUnload($event)">
     <!-- Page header -->
     <div class="md:flex md:items-center md:justify-between mb-8">
         <div class="min-w-0 flex-1">
-            <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+            <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
                 {% trans "Record" %}
                 <span class="ml-2 inline-flex items-center rounded-md bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">Beta</span>
-            </h2>
+            </h1>
             <p class="mt-1 text-sm text-stone-500">
                 {% trans "Record audio from your microphone with optional live transcription." %}
             </p>
@@ -19,7 +19,7 @@
     </div>
 
     <!-- Setup Panel (shown when idle) -->
-    <div x-show="state === 'idle'" class="bg-white shadow sm:rounded-lg">
+    <div x-show="state === 'idle'" class="rounded-lg border border-stone-200 bg-white">
         <div class="px-4 py-5 sm:p-6 space-y-6">
             <!-- Mode selector -->
             <div>
@@ -155,7 +155,7 @@
 
     <!-- Recording Panel (shown during recording/paused) -->
     <div x-show="state === 'recording' || state === 'paused'" x-cloak>
-        <div class="bg-white shadow sm:rounded-lg">
+        <div class="rounded-lg border border-stone-200 bg-white">
             <div class="px-4 py-5 sm:p-6">
                 <!-- Recording header with timer and status -->
                 <div class="flex items-center justify-between mb-6">
@@ -237,7 +237,7 @@
         </div>
 
         <!-- Live transcript area (only in live mode) -->
-        <div x-show="mode === 'live'" x-cloak class="mt-6 bg-white shadow sm:rounded-lg">
+        <div x-show="mode === 'live'" x-cloak class="mt-6 rounded-lg border border-stone-200 bg-white">
             <div class="px-4 py-5 sm:p-6">
                 <h3 class="text-sm font-medium text-stone-700 mb-3">{% trans "Live Transcript" %}</h3>
                 <div class="max-h-96 overflow-y-auto space-y-2 text-sm text-stone-800" x-ref="transcriptArea">
@@ -262,7 +262,7 @@
 
     <!-- Post-recording panel (uploading/done) -->
     <div x-show="state === 'stopped' || state === 'uploading' || state === 'done'" x-cloak>
-        <div class="bg-white shadow sm:rounded-lg">
+        <div class="rounded-lg border border-stone-200 bg-white">
             <div class="px-4 py-5 sm:p-6">
                 <!-- Uploading state -->
                 <div x-show="state === 'stopped' || state === 'uploading'">
@@ -359,7 +359,7 @@
         </div>
 
         <!-- Transcript from live session (if any segments) -->
-        <div x-show="segments.length > 0" x-cloak class="mt-6 bg-white shadow sm:rounded-lg">
+        <div x-show="segments.length > 0" x-cloak class="mt-6 rounded-lg border border-stone-200 bg-white">
             <div class="px-4 py-5 sm:p-6">
                 <h3 class="text-sm font-medium text-stone-700 mb-3">{% trans "Transcript Preview" %}</h3>
                 <div class="max-h-96 overflow-y-auto space-y-2 text-sm text-stone-800">

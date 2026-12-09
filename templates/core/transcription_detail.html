@@ -160,51 +160,8 @@
 
 {% if transcription.status == 'completed' %}
 
-{% if media and media.is_true_video %}
-<video id="media-player" controls playsinline preload="metadata" class="mt-6 max-h-[28rem] w-full rounded-lg bg-black">
-    <source src="{% url 'core:file_stream' media.pk %}" type="{{ media.mime_type }}">
-    {% trans "Your browser does not support the video element." %}
-</video>
-{% endif %}
-
 {% if media %}
-<!-- Player stays at the top while reading -->
-<div id="player-bar" class="sticky top-0 z-20 -mx-4 mt-6 border-y border-stone-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-    <div class="flex items-center gap-3">
-        <button type="button" id="player-play" disabled
-                class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink-600 text-white hover:bg-ink-500 disabled:opacity-50"
-                aria-label="{% trans 'Play' %}">
-            <svg id="icon-play" class="ml-0.5 h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.3 2.84A1.5 1.5 0 004 4.11v11.78a1.5 1.5 0 002.3 1.27l9.34-5.89a1.5 1.5 0 000-2.54L6.3 2.84z"/></svg>
-            <svg id="icon-pause" class="hidden h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
-        </button>
-        <span id="player-time" class="w-[6.5rem] shrink-0 font-mono text-sm text-stone-800">0:00 <span class="text-stone-500">/ 0:00</span></span>
-        <div class="relative h-12 min-w-0 flex-1">
-            {% if media.is_true_video %}
-            <label for="player-seek" class="sr-only">{% trans "Position" %}</label>
-            <input id="player-seek" type="range" min="0" max="1000" value="0" class="h-12 w-full accent-ink-600">
-            {% else %}
-            <div id="waveform-loading" class="absolute inset-0 flex items-center text-sm text-stone-500">{% trans "Loading waveform..." %}</div>
-            <div id="waveform" class="overflow-hidden"></div>
-            <div id="waveform-markers" class="pointer-events-none absolute inset-0"></div>
-            {% endif %}
-        </div>
-        <label class="hidden sm:block">
-            <span class="sr-only">{% trans "Playback speed" %}</span>
-            <select id="player-speed" class="rounded-md border-0 py-1 pl-2 pr-7 font-mono text-xs text-stone-700 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600">
-                <option value="0.75">0.75&times;</option>
-                <option value="1" selected>1&times;</option>
-                <option value="1.25">1.25&times;</option>
-                <option value="1.5">1.5&times;</option>
-                <option value="2">2&times;</option>
-            </select>
-        </label>
-        <label class="hidden items-center gap-2 md:flex">
-            <svg class="h-4 w-4 text-stone-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
-            <span class="sr-only">{% trans "Volume" %}</span>
-            <input id="player-volume" type="range" min="0" max="1" step="0.05" value="1" class="h-1.5 w-20 cursor-pointer accent-ink-600">
-        </label>
-    </div>
-</div>
+{% include 'core/partials/player_bar.html' %}
 {% else %}
 <!-- The recording is gone; the text stays -->
 <div class="mt-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
@@ -228,7 +185,7 @@
 <div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
     <!-- The transcript is the page -->
     <section aria-label="{% trans 'Transcript' %}" class="min-w-0">
-        <div class="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-stone-200">
+        <div class="sticky top-[var(--player-h,0px)] z-10 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-stone-200 bg-stone-50 pt-2">
             <div role="tablist" aria-label="{% trans 'Transcript views' %}" class="flex gap-6 text-sm">
                 <button type="button" role="tab" id="tab-segments" data-tab="segments" aria-controls="panel-segments" aria-selected="true"
                         class="tab-button -mb-px border-b-2 border-ink-600 py-2.5 font-medium text-ink-700">{% trans "Transcript" %}</button>
@@ -265,33 +222,14 @@
             {% if transcription.segments %}
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-xs text-stone-600">
                 <span>{% trans "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds." %}</span>
-                {% if has_flagged %}
-                <a href="?{% if not flagged_only %}flagged=1{% endif %}"
+                {# Always rendered: flagging the first sentence shows it without a reload (see the script). #}
+                <a id="flag-filter" href="?{% if not flagged_only %}flagged=1{% endif %}"{% if not has_flagged and not flagged_only %} hidden{% endif %}
                    class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 {% if flagged_only %}bg-amber-100 text-amber-900{% else %}ring-1 ring-inset ring-stone-300 text-stone-700 hover:bg-stone-50{% endif %}">
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 21V4.5l2.77-.69a9 9 0 016.2.68l.11.05a9 9 0 006.09.71L21 4.5v10.5l-2.83.66a9 9 0 01-6.09-.71l-.11-.05a9 9 0 00-6.2-.68L3 15"/></svg>
                     {% if flagged_only %}{% trans "Show all" %}{% else %}{% trans "Flagged only" %}{% endif %}
                 </a>
-                {% endif %}
             </div>
-            <ol id="segments-container" class="mt-1">
-                {% for group in segment_groups %}
-                <li class="segment-group pt-4">
-                    {% if group.speaker %}
-                    <h3 class="mb-0.5">
-                        <button type="button" class="speaker-badge inline-flex items-center gap-2 rounded text-sm font-semibold {{ group.text_class }} hover:underline underline-offset-2"
-                                data-speaker="{{ group.speaker }}" title="{% trans 'Rename speaker in all segments' %}">
-                            <span class="h-2 w-2 rounded-sm {{ group.dot_class }}" aria-hidden="true"></span>{{ group.speaker }}
-                        </button>
-                    </h3>
-                    {% endif %}
-                    {% for index, segment in group.segments %}
-                    {% include 'core/partials/segment_row.html' with segment=segment index=index transcription=transcription %}
-                    {% endfor %}
-                </li>
-                {% empty %}
-                <li class="py-4 text-sm text-stone-600">{% trans "No segments available." %}</li>
-                {% endfor %}
-            </ol>
+            {% include 'core/partials/segment_groups.html' %}
             {% else %}
             <p class="py-8 text-center text-stone-600">{% trans "No segments available." %}</p>
             {% endif %}
@@ -400,26 +338,7 @@
             </div>
         </section>
 
-        <section aria-labelledby="speakers-heading">
-            <h2 id="speakers-heading" class="font-semibold text-stone-900">{% trans "Speakers" %}</h2>
-            {% if speakers %}
-            <ul class="mt-2 space-y-0.5">
-                {% for speaker in speakers %}
-                <li>
-                    <button type="button" class="speaker-badge flex w-full items-center gap-2 rounded px-1.5 py-1 -mx-1.5 text-left text-stone-800 hover:bg-stone-100"
-                            data-speaker="{{ speaker.name }}" title="{% trans 'Rename speaker in all segments' %}">
-                        <span class="h-2.5 w-2.5 shrink-0 rounded-sm {{ speaker.dot_class }}" aria-hidden="true"></span>
-                        <span class="min-w-0 truncate">{{ speaker.name }}</span>
-                        <span class="ml-auto font-mono text-xs text-stone-600">{{ speaker.count }}</span>
-                    </button>
-                </li>
-                {% endfor %}
-            </ul>
-            <p class="mt-1 text-xs text-stone-600">{% trans "Click a name to rename it everywhere." %}</p>
-            {% else %}
-            <p class="mt-2 text-stone-600">{% trans "No speakers detected" %}</p>
-            {% endif %}
-        </section>
+        {% include 'core/partials/speakers_panel.html' %}
 
         <section id="tag-section" aria-labelledby="tags-heading">
             <h2 id="tags-heading" class="font-semibold text-stone-900">{% trans "Tags" %}</h2>
