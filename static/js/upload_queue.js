@@ -1,0 +1,287 @@
+// Multi-file upload queue, shared by the dashboard, the upload form and the
+// files page. Sends the files one after another to an existing upload view;
+// every request carries one file plus the settings the form had when the
+// batch started. The views answer JSON to requests marked X-Upload-Batch.
+// Markup and texts: templates/core/partials/upload_queue.html.
+(function () {
+  "use strict";
+
+  var root = document.getElementById("upload-queue");
+  if (!root) return;
+
+  var heading = root.querySelector("[data-queue-heading]");
+  var list = root.querySelector("[data-queue-list]");
+  var message = root.querySelector("[data-queue-message]");
+  var continueBtn = root.querySelector("[data-queue-continue]");
+  var maxFiles = parseInt(root.getAttribute("data-max-files"), 10) || 10;
+
+  function text(key, vars) {
+    var value = root.getAttribute("data-i18n-" + key) || "";
+    Object.keys(vars || {}).forEach(function (name) {
+      value = value.split("{" + name + "}").join(String(vars[name]));
+    });
+    return value;
+  }
+
+  // ASCII-only number formatting, no locale words.
+  function mb(bytes) { return (bytes / (1024 * 1024)).toFixed(1) + " MB"; }
+
+  function randomKey() {
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
+  }
+
+  function el(tag, className, content) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  }
+
+  function create(options) {
+    var form = options.form;
+    var items = [];
+    var fields = [];
+    var running = false;
+
+    function warnBeforeLeaving(evt) {
+      evt.preventDefault();
+      evt.returnValue = "";
+    }
+
+    function setRunning(value) {
+      running = value;
+      if (value) window.addEventListener("beforeunload", warnBeforeLeaving);
+      else window.removeEventListener("beforeunload", warnBeforeLeaving);
+      if (options.onBusy) options.onBusy(value);
+    }
+
+    function leave() {
+      window.removeEventListener("beforeunload", warnBeforeLeaving);
+      window.location.assign(options.afterUrl);
+    }
+
+    function showMessage(value) {
+      message.textContent = value || "";
+      message.hidden = !value;
+    }
+
+    // Row: name on the left, state on the right, a thin bar while uploading.
+    function buildRow(item) {
+      var row = el("li", "py-2.5");
+      var line = el("div", "flex items-baseline justify-between gap-4 text-sm");
+      item.nameBox = el("span", "min-w-0 truncate text-stone-900", item.file.name);
+      item.stateBox = el("span", "shrink-0 font-mono text-xs text-stone-500");
+      line.appendChild(item.nameBox);
+      line.appendChild(item.stateBox);
+      item.track = el("div", "mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-100");
+      item.bar = el("div", "h-full rounded-full bg-ink-600");
+      item.bar.style.width = "0%";
+      item.track.appendChild(item.bar);
+      item.track.hidden = true;
+      item.detail = el("div", "mt-1 flex flex-wrap items-center justify-between gap-3 text-sm text-red-700");
+      item.detail.hidden = true;
+      row.appendChild(line);
+      row.appendChild(item.track);
+      row.appendChild(item.detail);
+      item.row = row;
+      render(item);
+      return row;
+    }
+
+    function render(item) {
+      item.track.hidden = item.state !== "uploading";
+      item.detail.hidden = item.state !== "failed";
+      item.stateBox.className = "shrink-0 font-mono text-xs " +
+        (item.state === "failed" ? "text-red-700" : item.state === "done" ? "text-ink-700" : "text-stone-500");
+      if (item.state === "waiting") item.stateBox.textContent = text("waiting");
+      if (item.state === "uploading") item.stateBox.textContent = text("uploading");
+      if (item.state === "done") item.stateBox.textContent = "✓ " + text("done");
+      if (item.state === "failed") {
+        item.stateBox.textContent = "✕";
+        item.detail.textContent = "";
+        item.detail.appendChild(el("span", "min-w-0", item.error));
+        if (item.retryable) {
+          var retry = el("button",
+            "shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50",
+            text("retry"));
+          retry.type = "button";
+          retry.addEventListener("click", function () {
+            if (running || item.state !== "failed") return;
+            item.state = "waiting";
+            render(item);
+            run();
+          });
+          item.detail.appendChild(retry);
+        }
+      }
+    }
+
+    function fail(item, error, retryable) {
+      item.state = "failed";
+      item.error = error;
+      item.retryable = retryable;
+      render(item);
+    }
+
+    function succeed(item, body) {
+      item.state = "done";
+      // The link comes from the server (reverse()); only same-site paths are used.
+      if (typeof body.detail_url === "string" && body.detail_url.charAt(0) === "/" && body.detail_url.charAt(1) !== "/") {
+        var link = el("a", "min-w-0 truncate font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900", item.file.name);
+        link.href = body.detail_url;
+        item.row.firstChild.replaceChild(link, item.nameBox);
+        item.nameBox = link;
+      }
+      render(item);
+    }
+
+    function count(state) {
+      return items.filter(function (item) { return item.state === state; }).length;
+    }
+
+    function send(item, position) {
+      var data = new FormData();
+      fields.forEach(function (pair) { data.append(pair[0], pair[1]); });
+      data.append("file", item.file, item.file.name);
+
+      var xhr = new XMLHttpRequest();
+      var startedAt = Date.now();
+      var settled = false;
+
+      item.state = "uploading";
+      item.bar.style.width = "0%";
+      render(item);
+      heading.textContent = text("heading", { current: position + 1, total: items.length });
+
+      function settle(apply) {
+        if (settled) return;
+        settled = true;
+        apply();
+        next();
+      }
+
+      xhr.upload.addEventListener("progress", function (e) {
+        if (settled || !e.lengthComputable || !e.total) return;
+        var percent = Math.round((e.loaded / e.total) * 100);
+        item.bar.style.width = percent + "%";
+        if (percent >= 100) {
+          item.stateBox.textContent = text("processing");
+          return;
+        }
+        var elapsed = (Date.now() - startedAt) / 1000;
+        var speed = elapsed > 0.3 ? " · " + mb(e.loaded / elapsed) + "/s" : "";
+        item.stateBox.textContent = percent + "%" + speed;
+      });
+
+      xhr.addEventListener("load", function () {
+        var body = null;
+        try { body = JSON.parse(xhr.responseText); } catch (err) { body = null; }
+        if (!body || typeof body !== "object") body = null;
+
+        settle(function () {
+          if (xhr.status === 429) {
+            // Hourly limit: nothing more is sent, the rest can be retried later.
+            fail(item, text("rate-limited"), true);
+            items.forEach(function (other) {
+              if (other.state === "waiting") fail(other, text("rate-limited"), true);
+            });
+          } else if (xhr.status === 413) {
+            fail(item, text("too-large"), false);
+          } else if (xhr.status === 200 && body && body.ok === true) {
+            succeed(item, body);
+          } else if (body && body.ok === false && typeof body.error === "string" && body.error) {
+            fail(item, body.error, body.code !== "invalid_file");
+          } else {
+            // Network trouble, an expired session (login page instead of JSON), a server error.
+            fail(item, text("failed"), true);
+          }
+        });
+      });
+
+      ["error", "abort", "timeout"].forEach(function (type) {
+        xhr.addEventListener(type, function () {
+          settle(function () { fail(item, text("failed"), true); });
+        });
+      });
+
+      xhr.open("POST", options.url);
+      xhr.setRequestHeader("X-Upload-Batch", "1");
+      xhr.setRequestHeader("X-Upload-Key", item.key);
+      xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.send(data);
+    }
+
+    function next() {
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].state === "waiting") {
+          send(items[i], i);
+          return;
+        }
+      }
+      finish();
+    }
+
+    function finish() {
+      var done = count("done");
+      heading.textContent = text("finished", { done: done, total: items.length });
+      if (done === items.length) {
+        // Keep the page locked until the next one loads.
+        leave();
+        return;
+      }
+      setRunning(false);
+      continueBtn.hidden = done === 0;
+    }
+
+    function run() {
+      continueBtn.hidden = true;
+      setRunning(true);
+      next();
+    }
+
+    continueBtn.addEventListener("click", function () {
+      if (!running) leave();
+    });
+
+    return {
+      // Returns false when nothing was started (busy, no files, too many files).
+      start: function (files) {
+        var picked = Array.prototype.slice.call(files || []);
+        if (running || !picked.length) return false;
+
+        root.hidden = false;
+        list.textContent = "";
+        heading.textContent = "";
+        continueBtn.hidden = true;
+        items = [];
+        if (picked.length > maxFiles) {
+          showMessage(text("too-many", { max: maxFiles }));
+          return false;
+        }
+        showMessage("");
+
+        // Settings are read once: every file and every retry gets the same ones.
+        fields = [];
+        new FormData(form).forEach(function (value, name) {
+          if (name === "file" || name === "url" || typeof value !== "string") return;
+          fields.push([name, value]);
+        });
+
+        items = picked.map(function (file) {
+          var item = { file: file, state: "waiting", retryable: false, error: "", key: randomKey() };
+          list.appendChild(buildRow(item));
+          return item;
+        });
+        run();
+        return true;
+      },
+      busy: function () { return running; },
+      // Busy, or showing failed rows the user has not dealt with yet.
+      active: function () { return running || count("failed") > 0; }
+    };
+  }
+
+  window.UploadQueue = { create: create, text: text };
+})();

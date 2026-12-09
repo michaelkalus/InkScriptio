@@ -192,3 +192,22 @@ class UploadRateLimitTest(BatchUploadBase):
         decorator = re.search(r"@ratelimit\(([^\n]*)\)\n@login_required\n@require_POST\ndef file_extract_audio", source)
         self.assertIsNotNone(decorator)
         self.assertIn("rate='10/h'", decorator.group(1))
+
+
+class UploadQueuePartialTest(TestCase):
+    def render(self):
+        from django.template.loader import render_to_string
+        from django.test import RequestFactory
+        request = RequestFactory().get('/')
+        request.csp_nonce = 'test-nonce'
+        return render_to_string('core/partials/upload_queue.html', request=request)
+
+    def test_queue_partial_renders_limits_and_strings(self):
+        html = self.render()
+        self.assertIn('id="upload-queue"', html)
+        self.assertIn('data-max-files="10"', html)
+        self.assertIn('data-i18n-retry="Try again"', html)
+        self.assertIn('data-i18n-too-many="You can upload at most {max} files at once."', html)
+        self.assertRegex(html, r'<script src="[^"]*js/upload_queue\.[^"]*" nonce="test-nonce" defer>')
+        self.assertIn('data-queue-list', html)
+        self.assertIn('data-queue-continue', html)
