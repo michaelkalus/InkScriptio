@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
 ### Added
 
 - The administration is available in Czech as well as English: the menu, model and field names, help texts, Site Settings groups, the demo link, Celery and diagnostics panels (including the test results), the usage report and the messages shown after saving. The language is switched in the account menu at the bottom left of the administration and is saved to the profile, the same as in the application. The manual shows the administration screenshots in the language of the manual
@@ -16,17 +18,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Administrator switches in Site Settings: automations on or off, outgoing channels (email) on or off, and an hourly cap of automated summaries per user (emails are not capped). Automated summaries and emails are audited (`AUTOMATION_*` events, including each external send before it happens); the audit and run data hold ids and names only, never transcript or summary text
 - Summaries created by an automation say so on the transcription detail ("Created by automation: name")
 - Tags can be entered on the recording page and in the create-transcription dialog
+- Several files at once: the dashboard, the upload form and the Files page accept up to 10 files in one go (pick or drag). They are sent one after another with the same settings (model, language, tags, delete after transcription, email notification), each with its own progress row; a failed file does not stop the others and has a **Try again** button. One download link at a time, as before. A file over the size limit (`UPLOAD_MAX_FILE_MB`, default 500, keep it in step with the reverse proxy) is refused in the browser before it is sent; dropped folders are left out with a notice; **Try all again** retries every failed file
+- Czech README (`README.cs.md`) with a language link and badges in both READMEs; the user manual has a page on automations (Czech and English) and the Site Settings page describes the automation switches
 
 ### Changed
 
 - A summary now re-checks the user's permissions (provider, secure mode, administrator settings) right before the text is sent to a provider, and fails right away with a clear message when it cannot start, instead of being queued and failing later
 - macOS on Apple Silicon: local transcription in a native worker on the Apple GPU (`scripts/macos-worker.sh`, `requirements-macos.txt`), while the web app, Postgres, Redis and the other workers stay in Docker (`docker-compose.macos.yml`). Whisper `tiny`…`large-v3` and `turbo` run through mlx-whisper, Parakeet TDT 0.6B v3 through parakeet-mlx, pyannote diarization on PyTorch MPS; `whisperx-large-v3` maps to MLX `large-v3` with diarization. Canary and Qwen3-ASR are not offered on macOS. On a MacBook Pro M2 Pro, a 3-minute meeting took 4.7 s with Parakeet and 18 s with Whisper `turbo` (62 s for faster-whisper on the CPU); diarization took 15 s on MPS instead of 129 s on the CPU. MLX Whisper decodes only the speech windows found by Silero (`silero-vad`), at most 30 s each, like WhisperX on Linux; on a one-hour Czech audiobook WhisperX took 11 min 31 s with 13.3 % WER (one pass over the whole file: 30 min 31 s, 20.7 %), Parakeet 3 min 58 s. Setup in `user_manual/docs/admin/hardware.en.md#macos`
 - `MEDIA_ROOT` can be set from the environment (the native macOS worker reads the Docker media bind mount)
-
-- Several files at once: the dashboard, the upload form and the Files page accept up to 10 files in one go (pick or drag). They are sent one after another with the same settings (model, language, tags, delete after transcription, email notification), each with its own progress row; a failed file does not stop the others and has a **Try again** button. One download link at a time, as before. A file over the size limit (`UPLOAD_MAX_FILE_MB`, default 500, keep it in step with the reverse proxy) is refused in the browser before it is sent; dropped folders are left out with a notice; **Try all again** retries every failed file
-
-### Changed
-
 - Upload limit raised from 10 to 30 files per user and hour (`RATELIMIT_UPLOAD_RATE`), because every file of a multi-file upload counts; audio extraction keeps 10 per hour and has its own setting (`RATELIMIT_EXTRACT_RATE`)
 - One new look for the whole application, matching the website: IBM Plex type, the logo's ink blue as the only accent, quieter surfaces and plainer copy (#18)
 - Navigation: a top bar with Dashboard, Transcriptions, Files and Manual, the **Record** and **New Transcription** buttons on the right, and an account menu (initials) with Settings, Templates, language switch and sign-out; on a phone everything sits in one ☰ menu (#19)
@@ -300,7 +299,8 @@ First release prepared for publication as open source (MIT).
 - GPU support (CUDA) for web and Celery containers
 - Automated daily cleanup of expired files and transcriptions
 
-[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.4.0...v0.5.0
 [0.1.0]: https://github.com/michaelkalus/InkScriptio/releases/tag/v0.1.0
