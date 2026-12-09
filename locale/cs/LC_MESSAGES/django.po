@@ -3491,7 +3491,12 @@ msgstr "Krok %(position)d: neznámý typ kroku."
 
 #: core/automations/actions.py
 msgid "Create summary"
-msgstr "Vytvořit sumarizaci"
+msgstr "Vytvořit souhrn"
+
+# Automation editor: where the summary of a step is created
+msgctxt "automation step"
+msgid "Processing"
+msgstr "Zpracování"
 
 #: core/automations/actions.py
 msgid "Invalid summary mode."
