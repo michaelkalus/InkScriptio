@@ -1,6 +1,7 @@
 {% load i18n %}
 {# Transcript grouped by speaker (segment_groups from core.views._segment_groups). #}
-            <ol id="segments-container" class="mt-1">
+            {# On wide screens the transcript scrolls in its own frame, so the player, search and side panel stay in view. #}
+            <ol id="segments-container" class="mt-1 lg:-mx-2 lg:max-h-[calc(100vh-var(--player-h,0px)-7rem)] lg:min-h-[16rem] lg:overflow-y-auto lg:overflow-x-hidden lg:px-2 lg:pb-4">
                 {% for group in segment_groups %}
                 <li class="segment-group pt-4">
                     {% if group.speaker %}

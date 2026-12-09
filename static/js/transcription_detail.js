@@ -200,6 +200,14 @@
     timeEl.appendChild(total);
   }
 
+  // The tab and search row sticks right under the pinned player bar (CSS --player-h).
+  var playerBar = $("player-bar");
+  function syncPlayerHeight() {
+    document.documentElement.style.setProperty("--player-h", (playerBar ? playerBar.offsetHeight : 0) + "px");
+  }
+  syncPlayerHeight();
+  window.addEventListener("resize", syncPlayerHeight);
+
   var player = {
     ready: false,
     playPause: function () {

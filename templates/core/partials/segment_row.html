@@ -2,7 +2,7 @@
 {% load transcription_tags %}
 {# One sentence. Swapped on its own by the flag toggle, so it must not depend on its group. #}
 <div id="segment-row-{{ index }}"
-     class="segment group grid grid-cols-[3.25rem_minmax(0,1fr)_auto] gap-x-3 rounded-md px-2 py-1 -mx-2 transition-colors duration-150
+     class="segment group grid grid-cols-[3.25rem_minmax(0,1fr)_auto] gap-x-3 rounded-md px-2 py-1 -mx-2 scroll-mt-[calc(var(--player-h,0px)+4.5rem)] transition-colors duration-150
             {% if segment.flagged %}bg-amber-50 shadow-[inset_3px_0_0_#f59e0b]{% else %}hover:bg-ink-50/70{% endif %}"
      data-start="{{ segment.start }}"
      data-end="{{ segment.end }}"

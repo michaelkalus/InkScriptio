@@ -31,7 +31,7 @@
 
 <div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
     <section aria-label="{% trans 'Transcript' %}" class="min-w-0">
-        <div class="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-stone-200">
+        <div class="sticky top-[var(--player-h,0px)] z-10 flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-stone-200 bg-stone-50 pt-2">
             <div role="tablist" aria-label="{% trans 'Editing modes' %}" class="flex gap-6 text-sm">
                 <button type="button" role="tab" id="tab-segments" data-tab="segments" aria-controls="panel-segments" aria-selected="true"
                         class="tab-button -mb-px border-b-2 border-ink-600 py-2.5 font-medium text-ink-700">{% trans "Sentence by sentence" %}</button>
