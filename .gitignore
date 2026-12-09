@@ -65,3 +65,6 @@ debug_*.mp3
 # Shared GPU lock dir (compose bind mount, see README)
 gpu-lock/
 user_manual/docs/assets/screenshots/walkthrough-*.json
+
+# Native macOS worker venv (scripts/macos-worker.sh)
+.venv-macos/
