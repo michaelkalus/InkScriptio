@@ -60,6 +60,8 @@ Přepis vytvořený AI můžete kdykoliv opravit:
 
 Stránka úprav vypadá stejně jako detail: věty jsou seskupené podle mluvčích, čas vlevo přehraje nahrávku od daného místa a u každé věty lze změnit mluvčího nebo ji označit vlaječkou. Každá věta se ukládá samostatně. Záložka **Celý text** umožní přepsat text vcelku; tím se ale všechny věty nahradí jedinou a ztratí se časy i mluvčí.
 
+![Úprava věty na stránce úprav](../assets/screenshots/transcription-edit.png)
+
 ### Práce s mluvčími
 
 ![Věty seskupené podle mluvčích](../assets/screenshots/transcription-segments.png)

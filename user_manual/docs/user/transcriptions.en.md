@@ -60,6 +60,8 @@ You can correct an AI-generated transcript at any time:
 
 The edit page looks like the detail: sentences are grouped by speaker, the time on the left plays the recording from there, and each sentence lets you change its speaker or flag it. Every sentence is saved on its own. The **Full Text** tab lets you rewrite the text as a whole; this replaces all sentences with a single one, so times and speakers are lost.
 
+![Editing a sentence on the edit page](../assets/screenshots/transcription-edit.png)
+
 ### Working with speakers
 
 ![Sentences grouped by speaker](../assets/screenshots/transcription-segments.png)
