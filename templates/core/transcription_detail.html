@@ -590,7 +590,8 @@ function tagInput() {
                 </a>
                 {% endif %}
             </div>
-            <div class="mt-4 md:mt-0 relative">
+            <div class="mt-4 md:mt-0">
+              <div class="relative">
                 <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
                     <svg class="h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
                         <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
@@ -598,8 +599,14 @@ function tagInput() {
                 </div>
                 <input type="text"
                        id="segment-search"
-                       placeholder="{% trans "Search segments..." %}"
-                       class="block w-full h-9 rounded-md border-0 py-1.5 pl-10 pr-3 text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                       placeholder="{% trans "Search text or speaker..." %}"
+                       title="{% trans "Searches segment text and speaker names" %}"
+                       class="block w-full h-9 rounded-md border-0 py-1.5 pl-10 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                <button type="button" id="segment-search-clear"
+                        class="hidden absolute inset-y-0 right-0 flex items-center pr-3 text-stone-400 hover:text-stone-600"
+                        title="{% trans "Clear search" %}" aria-label="{% trans "Clear search" %}">&times;</button>
+              </div>
+              <p id="segment-search-count" class="hidden mt-1 text-xs text-stone-500" aria-live="polite"></p>
             </div>
         </div>
         <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
@@ -828,6 +835,7 @@ function tagInput() {
 {{ ai_disclosure|json_script:"ai-disclosure-data" }}
 <script nonce="{{ request.csp_nonce }}">
     const i18n = {
+        segmentsShown: "{% trans "{shown} of {total} segments" %}",
         titleUpdated: "{% trans "Title updated" %}",
         confirmCancel: "{% trans "Are you sure you want to cancel this transcription?" %}",
         confirmDeleteMediaSiblings: "{% trans "Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them." %}",
@@ -939,23 +947,86 @@ function filterSegments() {
     const searchInput = document.getElementById('segment-search');
     if (!searchInput) return;
 
-    const query = searchInput.value.toLowerCase();
+    // Matches segment text OR speaker name/ID, so typing "SPEAKER_03" or a
+    // renamed speaker's name narrows the list to that speaker's segments.
+    const query = searchInput.value.trim().toLowerCase();
     const segments = document.querySelectorAll('.segment');
+    let shown = 0;
+    // A query that is exactly a speaker's name matches that speaker only
+    // (so "SPEAKER_01" or "Jan" does not also pull in "SPEAKER_010" / "Jana").
+    const speakerNames = new Set(Array.from(
+        document.querySelectorAll('.segment-speaker-btn[data-speaker]'),
+        el => (el.dataset.speaker || '').toLowerCase()
+    ).filter(Boolean));
+    const exactSpeaker = speakerNames.has(query);
 
     segments.forEach(segment => {
-        const text = segment.querySelector('p').innerText.toLowerCase();
-        if (text.includes(query)) {
-            segment.classList.remove('hidden');
-        } else {
-            segment.classList.add('hidden');
-        }
+        const textEl = segment.querySelector('.segment-text');
+        const speakerEl = segment.querySelector('.segment-speaker-btn');
+        const text = textEl ? textEl.innerText.toLowerCase() : '';
+        const speaker = speakerEl ? (speakerEl.dataset.speaker || '').toLowerCase() : '';
+        const speakerMatch = exactSpeaker ? speaker === query : speaker.includes(query);
+        const match = !query || text.includes(query) || speakerMatch;
+        segment.classList.toggle('hidden', !match);
+        if (match) shown++;
     });
+
+    const countEl = document.getElementById('segment-search-count');
+    if (countEl) {
+        if (query) {
+            countEl.textContent = i18n.segmentsShown
+                .replace("{shown}", shown)
+                .replace("{total}", segments.length);
+            countEl.classList.remove('hidden');
+        } else {
+            countEl.classList.add('hidden');
+        }
+    }
+    const clearBtn = document.getElementById('segment-search-clear');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !query);
+}
+
+function filterBySpeaker(name) {
+    const searchInput = document.getElementById('segment-search');
+    if (!searchInput) return;
+    searchInput.value = name;
+    filterSegments();
+    searchInput.scrollIntoView({ block: 'nearest' });
 }
 
 const segmentSearch = document.getElementById('segment-search');
 if (segmentSearch) {
-    segmentSearch.addEventListener('keyup', filterSegments);
+    segmentSearch.addEventListener('input', filterSegments);
+    segmentSearch.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            segmentSearch.value = '';
+            filterSegments();
+        }
+    });
 }
+const segmentSearchClear = document.getElementById('segment-search-clear');
+if (segmentSearchClear) {
+    segmentSearchClear.addEventListener('click', function() {
+        segmentSearch.value = '';
+        filterSegments();
+        segmentSearch.focus();
+    });
+}
+// Keep the filter applied when a row is re-rendered (flag toggle, edit save)
+document.body.addEventListener('htmx:afterSwap', function(e) {
+    if (e.target && e.target.closest && e.target.closest('#segments-container')) {
+        filterSegments();
+    }
+});
+// "Filter" buttons next to speaker badges (event delegation: the speakers
+// list is re-rendered by HTMX after a rename)
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('.speaker-filter-btn');
+    if (btn) {
+        e.preventDefault();
+        filterBySpeaker(btn.dataset.speaker || '');
+    }
+});
 
 // =============================================================================
 // Copy to clipboard
