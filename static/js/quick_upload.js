@@ -1,6 +1,7 @@
 // Dashboard quick upload: drop or pick a file (or paste a link) and submit it
 // with the user's validated defaults. The form posts via htmx to core:upload;
 // success answers with HX-Redirect, errors swap into #upload-error-container.
+// Several files at once go through the shared queue (upload_queue.js) instead.
 (function () {
   "use strict";
 
@@ -17,6 +18,27 @@
   var errorBox = document.getElementById("upload-error-container");
   var uploading = false;
   var startedAt = 0;
+
+  // Several files: the queue sends them one by one with the same hidden defaults.
+  var queue = window.UploadQueue ? window.UploadQueue.create({
+    form: form,
+    url: form.getAttribute("data-upload-url"),
+    afterUrl: form.getAttribute("data-after-url"),
+    onBusy: function (busy) {
+      form.inert = busy;
+      form.setAttribute("aria-busy", busy ? "true" : "false");
+    }
+  }) : null;
+
+  function queueBusy() { return !!queue && queue.busy(); }
+
+  // More than one file -> queue. Returns true when the queue took the files.
+  function handOver(files) {
+    if (!queue || files.length < 2) return false;
+    if (errorBox) errorBox.innerHTML = "";
+    queue.start(files);
+    return true;
+  }
 
   // ASCII-only number formatting, no locale words.
   function mb(bytes) { return (bytes / (1024 * 1024)).toFixed(1) + " MB"; }
@@ -55,6 +77,14 @@
 
   if (fileInput) {
     fileInput.addEventListener("change", function () {
+      if (uploading || queueBusy()) return;
+      if (fileInput.files.length > 1) {
+        // Copy first: clearing the input empties its live FileList.
+        var picked = Array.prototype.slice.call(fileInput.files);
+        fileInput.value = "";
+        handOver(picked);
+        return;
+      }
       if (fileInput.files.length) submit();
     });
   }
@@ -79,7 +109,8 @@
     });
     dropZone.addEventListener("drop", function (evt) {
       var files = evt.dataTransfer && evt.dataTransfer.files;
-      if (!files || !files.length || uploading || fileInput.disabled) return;
+      if (!files || !files.length || uploading || queueBusy() || fileInput.disabled) return;
+      if (handOver(files)) return;
       fileInput.files = files;
       submit();
     });
@@ -108,6 +139,13 @@
         detail.textContent = "";
       }
     });
+  });
+
+  // The "In progress" poll asks for a page refresh when its jobs drain. Not while
+  // the queue is sending or still shows failed files: a reload would lose them.
+  document.body.addEventListener("htmx:beforeOnLoad", function (evt) {
+    var xhr = evt.detail && evt.detail.xhr;
+    if (queue && queue.active() && xhr && xhr.getResponseHeader("HX-Refresh")) evt.preventDefault();
   });
 
   // Validation error from the server: the error partial was swapped in.
