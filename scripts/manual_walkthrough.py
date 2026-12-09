@@ -7,7 +7,8 @@ the "-empty" screenshots really show the first run. It then uploads a recording,
 waits for the transcription, edits it, tags it, generates a summary, exports
 it, creates an automation and visits every page the manual describes. With
 --admin-user it also captures the Django admin pages for the administration
-part.
+part, in the language given by --lang; --only-admin skips the user walkthrough
+and takes just those, --only-automations takes just the automation screenshots.
 
 Usage:
     pip install playwright && playwright install chromium
@@ -222,33 +223,32 @@ class Walkthrough:
             raise AssertionError(f"flagged-only view shows {shown} segments, expected 1")
         return "flag saved, flagged-only view shows 1 segment"
 
-    def edit_segment(self, page):
+    def _open_editor(self, page):
         page.goto(self.detail_url + "edit/")
         self.settle(page)
-        row = page.locator(".segment-edit").first
+        row = page.locator(".segment").first
         row.locator(".segment-text").click()
-        form = row.locator("form")
-        area = form.locator("textarea[name='text']")
-        original = area.input_value()
-        marker = original.rstrip() + " [OK]"
-        area.fill(marker)
+        return row.locator(".segment-editor")
+
+    def _save_editor(self, page, editor, text):
+        editor.locator("textarea").fill(text)
         with page.expect_response(lambda r: "/save/" in r.url) as info:
-            form.locator("button[type='submit']").click()
+            editor.locator("button").first.click()
         if info.value.status != 200:
             raise AssertionError(f"save returned {info.value.status}")
+
+    def edit_segment(self, page):
+        editor = self._open_editor(page)
+        original = editor.locator("textarea").input_value()
+        self._save_editor(page, editor, original.rstrip() + " [OK]")
         page.goto(self.detail_url)
         self.settle(page)
         if "[OK]" not in page.inner_text("body"):
             raise AssertionError("edited text not shown on the detail page")
         # put the original text back so the screenshots stay clean
-        page.goto(self.detail_url + "edit/")
-        self.settle(page)
-        row = page.locator(".segment-edit").first
-        row.locator(".segment-text").click()
-        form = row.locator("form")
-        form.locator("textarea[name='text']").fill(original)
-        with page.expect_response(lambda r: "/save/" in r.url):
-            form.locator("button[type='submit']").click()
+        editor = self._open_editor(page)
+        self.shot(page, "transcription-edit")
+        self._save_editor(page, editor, original)
         return "segment text saved and restored"
 
     def add_tag(self, page):
@@ -371,11 +371,10 @@ class Walkthrough:
     # -- admin steps ------------------------------------------------------
 
     def admin_pages(self, browser):
-        # The admin interface is not translated; an English browser keeps
-        # Django's own labels (Save, History) English as well.
-        context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale="en-GB")
+        # The admin interface follows the language prefix of the URL.
+        context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=self.args.locale)
         page = context.new_page()
-        page.goto(f"{self.base}/admin/login/")
+        page.goto(self.url("admin/login/"))
         page.fill("input[name='username']", self.args.admin_user)
         page.fill("input[name='password']", self.args.admin_password)
         page.click("button[type='submit'], input[type='submit']")
@@ -390,15 +389,17 @@ class Walkthrough:
             "admin-audit-events": "/admin/accounts/auditevent/",
         }
         for name, path in pages.items():
-            response = page.goto(self.base + path)
+            response = page.goto(self.url(path))
             self.settle(page, 800)
             if response.status != 200:
                 raise AssertionError(f"{path} returned {response.status}")
-            page.screenshot(path=str(self.out / f"{name}.png"))
-            print(f"       screenshot {name}.png")
-        page.goto(self.base + pages["admin-site-settings"])
-        self.settle(page, 800)
-        page.screenshot(path=str(self.out / "admin-site-settings-full.png"), full_page=True)
+            html_lang = page.get_attribute("html", "lang") or ""
+            if not html_lang.startswith(self.lang):
+                raise AssertionError(f"{path} is in '{html_lang}', expected '{self.lang}'")
+            self.shot(page, name)
+        page.goto(self.url(pages["admin-site-settings"]))
+        self.settle(page, 2500)  # the diagnostics run on load
+        self.shot(page, "admin-site-settings-full", full_page=True)
         context.close()
         return f"{len(pages)} admin pages"
 
@@ -408,6 +409,10 @@ class Walkthrough:
         args = self.args
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=not args.headed)
+            if args.only_admin:
+                self.step("admin pages", self.admin_pages, browser)
+                browser.close()
+                return self.finish()
             context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=args.locale)
             page = context.new_page()
             if not self.step("sign in", self.login, page, args.user, args.password):
@@ -449,10 +454,10 @@ class Walkthrough:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--url", default="http://127.0.0.1:8000")
-    parser.add_argument("--user", required=True)
-    parser.add_argument("--password", required=True)
+    parser.add_argument("--user", default="")
+    parser.add_argument("--password", default="")
     parser.add_argument("--lang", choices=["cs", "en"], default="cs", help="interface language")
-    parser.add_argument("--audio", default="", help="recording to upload (not needed with --only-automations)")
+    parser.add_argument("--audio", default="", help="recording to upload (not needed with --only-automations / --only-admin)")
     parser.add_argument("--audio-lang", default=None, help="language of the recording (default: --lang)")
     parser.add_argument("--model", default="", help="model value to select (default: the preselected one)")
     parser.add_argument("--tags", default="", help="comma-separated tags for the upload form")
@@ -461,6 +466,8 @@ def main():
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--admin-user", default="")
     parser.add_argument("--admin-password", default="")
+    parser.add_argument("--only-admin", action="store_true",
+                        help="take only the admin screenshots (needs --admin-user)")
     parser.add_argument("--transcribe-timeout", type=int, default=600)
     parser.add_argument("--summary-timeout", type=int, default=600)
     parser.add_argument("--skip-first-run", action="store_true", help="user already has data")
@@ -472,8 +479,14 @@ def main():
     parser.add_argument("--automation-tags", default="", help="tag condition of the automation (default by language)")
     parser.add_argument("--headed", action="store_true")
     args = parser.parse_args()
-    if not args.audio and not args.only_automations:
-        parser.error("--audio is required unless --only-automations is given")
+    if args.only_admin:
+        if not args.admin_user:
+            parser.error("--only-admin needs --admin-user and --admin-password")
+    elif args.only_automations:
+        if not (args.user and args.password):
+            parser.error("--only-automations needs --user and --password")
+    elif not (args.user and args.password and args.audio):
+        parser.error("--user, --password and --audio are required")
     args.audio_lang = args.audio_lang or args.lang
     args.locale = "cs-CZ" if args.lang == "cs" else "en-GB"
     sys.exit(Walkthrough(args).run())

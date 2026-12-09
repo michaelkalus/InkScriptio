@@ -12,7 +12,9 @@ model paths, provider API keys, SMTP, SSO credentials) are in `.env`; see
 [Configuration](configuration.md).
 
 The sections below follow the groups on the page and use the labels as the
-admin interface shows them. The admin interface is in English.
+admin interface shows them in English. The admin interface is available in
+English and Czech; switch the language in the account menu at the bottom left.
+The choice is saved to your profile, the same as in the application.
 
 ## Default Values for New Users
 

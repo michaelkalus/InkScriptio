@@ -7,9 +7,9 @@
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
         <a href="{% url 'core:user_settings' %}" class="text-sm text-stone-500 hover:text-stone-700">&larr; {% trans "Settings" %}</a>
-        <h2 class="mt-1 text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h1 class="mt-1 text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
             {% trans "Automations" %}
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-stone-500">
             {% trans "Run actions automatically when a transcription is completed, for example create a summary and email it to you." %}
         </p>
@@ -35,7 +35,7 @@
 <p class="mb-4 text-sm text-stone-500">{% blocktrans with count=max_automations %}You have reached the limit of {{ count }} automations.{% endblocktrans %}</p>
 {% endif %}
 
-<div class="bg-white shadow sm:rounded-lg">
+<div class="rounded-lg border border-stone-200 bg-white">
     {% if rows %}
     <ul class="divide-y divide-stone-100">
         {% for row in rows %}

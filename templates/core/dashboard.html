@@ -111,34 +111,10 @@
 
     {% if recent %}
     <div class="mt-3">
-        <div class="hidden md:grid grid-cols-[1fr_8rem_5rem_7rem] gap-6 rounded-md bg-stone-100 px-3 py-2 text-xs font-medium text-stone-600">
-            <span>{% trans "Name" %}</span>
-            <span>{% trans "Speakers" %}</span>
-            <span class="text-right">{% trans "Duration" %}</span>
-            <span class="text-right">{% trans "Finished" %}</span>
-        </div>
-        {% for t in recent %}
-        <a href="{% url 'core:transcription_detail' pk=t.id %}"
-           class="group grid grid-cols-[auto_auto_1fr] md:grid-cols-[1fr_8rem_5rem_7rem] gap-x-4 md:gap-x-6 gap-y-1 px-3 py-3.5 border-b border-stone-200 items-center hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-600">
-            <div class="min-w-0 col-span-3 md:col-span-1">
-                <p class="font-medium text-stone-900 truncate group-hover:underline underline-offset-2">{{ t.title|default:t.display_filename }}</p>
-                <p class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-stone-500">
-                    {% if t.title %}<span class="truncate">{{ t.display_filename }}</span>{% endif %}
-                    {% for tag in t.tags.all %}<span class="rounded bg-ink-50 px-1.5 py-0.5 text-ink-700">{{ tag.name }}</span>{% endfor %}
-                    {% if t.has_summary %}<span class="rounded px-1.5 py-0.5 ring-1 ring-inset ring-stone-300 text-stone-600">{% trans "summary" %}</span>{% endif %}
-                    {% if t.status == 'failed' %}<span class="font-medium text-red-700">{% trans "Failed" %}</span>{% elif t.status == 'cancelled' %}<span class="text-stone-600">{% trans "Cancelled" %}</span>{% endif %}
-                </p>
-            </div>
-            <span class="text-xs md:text-sm text-stone-600">
-                {% if t.speaker_count %}{% blocktrans count counter=t.speaker_count %}{{ counter }} speaker{% plural %}{{ counter }} speakers{% endblocktrans %}{% else %}<span aria-hidden="true">—</span>{% endif %}
-            </span>
-            <span class="font-mono text-xs md:text-sm text-stone-800 md:text-right">{% if t.display_duration %}{{ t.display_duration|format_time }}{% else %}--:--{% endif %}</span>
-            <span class="text-xs md:text-sm text-stone-600 text-right">{{ t.completed_at|default:t.created_at|relative_day }}</span>
-        </a>
-        {% endfor %}
+        {% include 'core/partials/transcription_table.html' with transcriptions=recent %}
     </div>
     {% else %}
-    <p class="mt-3 rounded-md bg-stone-100 px-3 py-3 text-sm text-stone-600">{% trans "No transcriptions yet. Your first one will appear here." %}</p>
+    <p class="mt-3 rounded-lg border border-stone-200 bg-white px-4 py-4 text-sm text-stone-600">{% trans "No transcriptions yet. Your first one will appear here." %}</p>
     {% endif %}
 </section>
 

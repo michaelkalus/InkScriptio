@@ -165,6 +165,9 @@ from django.urls import reverse_lazy
 UNFOLD = {
     "SITE_TITLE": "InkScriptio",
     "SITE_HEADER": "InkScriptio",
+    # Language switch in the user menu; posts to our set_language view,
+    # which also saves the choice to the user profile
+    "SHOW_LANGUAGES": True,
     "SITE_LOGO": {
         "light": lambda request: static("inkscriptio_logo_navbar.png"),
         "dark": lambda request: static("inkscriptio_logo_navbar.png"),
@@ -182,66 +185,66 @@ UNFOLD = {
         "show_all_applications": False,
         "navigation": [
             {
-                "title": "System",
+                "title": _("System"),
                 "items": [
                     {
-                        "title": "Site Settings",
+                        "title": _("Site Settings"),
                         "link": reverse_lazy("admin:core_sitesettings_changelist"),
                     },
                     {
-                        "title": "Users",
+                        "title": _("Users"),
                         "link": reverse_lazy("admin:auth_user_changelist"),
                     },
                     {
-                        "title": "Groups",
+                        "title": _("Groups"),
                         "link": reverse_lazy("admin:auth_group_changelist"),
                     },
                 ],
             },
             {
-                "title": "Content",
+                "title": _("Content"),
                 "items": [
                     {
-                        "title": "Transcriptions",
+                        "title": _("Transcriptions"),
                         "link": reverse_lazy("admin:core_transcription_changelist"),
                     },
                     {
-                        "title": "Media Files",
+                        "title": _("Media Files"),
                         "link": reverse_lazy("admin:core_mediafile_changelist"),
                     },
                     {
-                        "title": "Generated Content",
+                        "title": _("Generated Content"),
                         "link": reverse_lazy("admin:core_aitoolresult_changelist"),
                     },
                 ],
             },
             {
-                "title": "AI & Templates",
+                "title": _("AI & Templates"),
                 "items": [
                     {
-                        "title": "Summary Templates",
+                        "title": _("Summary Templates"),
                         "link": reverse_lazy("admin:core_summarytemplate_changelist"),
                     },
                 ],
             },
             {
-                "title": "Statistics & Logs",
+                "title": _("Statistics & Logs"),
                 "items": [
                     {
-                        "title": "Transcription Logs",
+                        "title": _("Transcription Logs"),
                         "link": reverse_lazy("admin:core_transcriptionlog_changelist"),
                     },
                     {
-                        "title": "Summary Logs",
+                        "title": _("Summary Logs"),
                         "link": reverse_lazy("admin:core_summarylog_changelist"),
                     },
                     {
-                        "title": "Audit Events",
+                        "title": _("Audit Events"),
                         "link": reverse_lazy("admin:accounts_auditevent_changelist"),
                     },
                     {
-                        "title": "Usage Report",
-                        "link": "/admin/core/sitesettings/usage-report/",
+                        "title": _("Usage Report"),
+                        "link": reverse_lazy("admin:sitesettings_usage_report"),
                     },
                 ],
             },

@@ -200,6 +200,14 @@
     timeEl.appendChild(total);
   }
 
+  // The tab and search row sticks right under the pinned player bar (CSS --player-h).
+  var playerBar = $("player-bar");
+  function syncPlayerHeight() {
+    document.documentElement.style.setProperty("--player-h", (playerBar ? playerBar.offsetHeight : 0) + "px");
+  }
+  syncPlayerHeight();
+  window.addEventListener("resize", syncPlayerHeight);
+
   var player = {
     ready: false,
     playPause: function () {
@@ -370,10 +378,98 @@
         return;
       }
       var segment = e.target.closest(".segment");
+      if (segment && config.editMode && e.target.closest(".segment-text")) {
+        openEditor(segment);
+        return;
+      }
       if (segment && (e.target.closest(".segment-time") || e.target.closest(".segment-text"))) {
         if (window.getSelection && String(window.getSelection()).length) return; // selecting text
         player.seek(parseFloat(segment.dataset.start), true);
       }
+    });
+  }
+
+  // The "Flagged only" filter appears as soon as a sentence is flagged and
+  // goes away with the last flag (rows are swapped by htmx, no reload).
+  var flagFilter = $("flag-filter");
+  if (segmentsContainer && flagFilter && !/[?&]flagged=1/.test(location.search)) {
+    segmentsContainer.addEventListener("htmx:afterSwap", function () {
+      flagFilter.hidden = !segmentsContainer.querySelector('[aria-pressed="true"]');
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Edit page (config.editMode): a click on a sentence opens it for editing,
+  // the time still plays from there.
+  // ---------------------------------------------------------------------------
+  function closeEditor(segment, focus) {
+    var box = segment.querySelector(".segment-editor");
+    var text = segment.querySelector(".segment-text");
+    if (box) box.remove();
+    text.hidden = false;
+    if (focus) text.focus();
+  }
+
+  function openEditor(segment) {
+    if (segment.querySelector(".segment-editor")) return;
+    var text = segment.querySelector(".segment-text");
+    var value = text.textContent.trim();
+    var box = el("div", { class: "segment-editor py-1" });
+    var area = el("textarea", {
+      "aria-label": i18n.editSentence,
+      rows: String(Math.max(2, Math.ceil(value.length / 80))),
+      class: "block w-full rounded-md border-0 px-3 py-2 text-[15px] leading-7 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600",
+    });
+    area.value = value;
+    var row = el("div", { class: "mt-2 flex flex-wrap items-center gap-2" });
+    var save = el("button", { type: "button", class: "rounded-md bg-ink-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-ink-500 disabled:opacity-50" }, i18n.save);
+    var cancel = el("button", { type: "button", class: "rounded-md px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100" }, i18n.cancel);
+    row.appendChild(save);
+    row.appendChild(cancel);
+    row.appendChild(el("span", { class: "text-xs text-stone-500" }, i18n.editHint));
+    box.appendChild(area);
+    box.appendChild(row);
+    text.hidden = true;
+    text.parentNode.insertBefore(box, text.nextSibling);
+    area.focus();
+
+    var submit = function () {
+      var form = new FormData();
+      form.append("segment_index", segment.dataset.index);
+      form.append("text", area.value);
+      save.disabled = true;
+      post(urls.save, form, { "HX-Request": "true" })
+        .then(function (r) {
+          if (!r.ok) throw new Error("save failed");
+          text.textContent = area.value.trim();
+          closeEditor(segment, true);
+          // The full-text tab mirrors what the server now stores.
+          var full = $("full-text");
+          if (full) {
+            full.value = Array.prototype.map.call(document.querySelectorAll(".segment-text"), function (t) {
+              return t.textContent.trim();
+            }).join(" ");
+          }
+          toast("success", i18n.segmentSaved);
+        })
+        .catch(function () {
+          save.disabled = false;
+          toast("error", i18n.saveFailed);
+        });
+    };
+    save.addEventListener("click", submit);
+    cancel.addEventListener("click", function () { closeEditor(segment, true); });
+    area.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.preventDefault(); closeEditor(segment, true); }
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); }
+    });
+  }
+
+  if (segmentsContainer && config.editMode) {
+    segmentsContainer.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || !e.target.classList.contains("segment-text")) return;
+      e.preventDefault();
+      openEditor(e.target.closest(".segment"));
     });
   }
 

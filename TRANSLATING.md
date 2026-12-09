@@ -72,6 +72,23 @@ msgstr[0] "singular form"
 msgstr[1] "plural form"
 ```
 
+## Administration
+
+The administration (`/admin/`) is translated through the same `.po` file. Three
+kinds of entries have no visible source string in our code:
+
+- **Field names.** A model field without an explicit `verbose_name` is labelled
+  by its name; the msgid is that name in lower case with spaces (`created at`,
+  `chunk duration minutes`), see `core/field_labels.py`.
+- **django-unfold and django-auditlog.** These packages ship no Czech catalog,
+  so their strings ("Filters", "Type to search", "Audit log") are translated in
+  our file.
+- **Texts of the panels on the Site Settings page** come from
+  `SiteSettingsAdmin.change_view` in `core/admin.py`.
+
+`core/tests/test_admin_i18n.py` lists what is still missing for Czech when a new
+field or settings group is added.
+
 ## Questions?
 
 Open an issue on GitHub if you need help with translations.

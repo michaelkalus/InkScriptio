@@ -7,6 +7,7 @@ import logging
 import os
 
 from django.conf import settings
+from django.utils.translation import gettext
 
 logger = logging.getLogger('inkscriptio')
 
@@ -14,23 +15,23 @@ logger = logging.getLogger('inkscriptio')
 def test_smtp(recipient_email):
     """Send a test email via configured SMTP and verify Celery delivery queue."""
     if not settings.EMAIL_HOST:
-        return {'ok': False, 'message': 'EMAIL_HOST is not configured in .env'}
+        return {'ok': False, 'message': gettext('%(name)s is not configured in .env') % {'name': 'EMAIL_HOST'}}
 
     if not recipient_email:
-        return {'ok': False, 'message': 'No email address set on your account. Update it in your user profile.'}
+        return {'ok': False, 'message': gettext('No email address set on your account. Update it in your user profile.')}
 
     # Test SMTP connection by sending a real email
     try:
         from django.core.mail import send_mail
         send_mail(
-            subject='InkScriptio — SMTP Test',
-            message='This is a test email from InkScriptio. Your SMTP configuration is working correctly.',
+            subject=gettext('InkScriptio — SMTP Test'),
+            message=gettext('This is a test email from InkScriptio. Your SMTP configuration is working correctly.'),
             from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient_email],
             fail_silently=False,
         )
     except Exception as e:
-        return {'ok': False, 'message': f'SMTP error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'SMTP', 'error': e}}
 
     # Verify at least one Celery worker is alive (emails are delivered via Celery)
     warning = ''
@@ -38,11 +39,11 @@ def test_smtp(recipient_email):
         from inkscriptio.celery import app
         ping = app.control.inspect(timeout=2).ping()
         if not ping:
-            warning = ' Warning: no Celery workers detected — app notifications will not be delivered until a worker starts.'
+            warning = ' ' + gettext('Warning: no Celery workers detected — app notifications will not be delivered until a worker starts.')
     except Exception:
-        warning = ' Warning: could not verify Celery worker status.'
+        warning = ' ' + gettext('Warning: could not verify Celery worker status.')
 
-    return {'ok': True, 'message': f'Test email sent to {recipient_email}.{warning}'}
+    return {'ok': True, 'message': gettext('Test email sent to %(email)s.') % {'email': recipient_email} + warning}
 
 
 def test_ollama():
@@ -53,7 +54,7 @@ def test_ollama():
     model_name = site.ollama_model
 
     if not base_url:
-        return {'ok': False, 'message': 'Ollama base URL is not configured in Site Settings'}
+        return {'ok': False, 'message': gettext('Ollama base URL is not configured in Site Settings')}
 
     try:
         import requests
@@ -69,26 +70,26 @@ def test_ollama():
         if model_found:
             return {
                 'ok': True,
-                'message': f'Connected. Model "{model_name}" available. '
-                           f'{len(available_models)} model(s) total.'
+                'message': gettext('Connected. Model "%(model)s" available. %(count)s model(s) total.') % {
+                    'model': model_name, 'count': len(available_models)}
             }
         else:
             return {
                 'ok': False,
-                'message': f'Connected, but model "{model_name}" not found. '
-                           f'Available: {", ".join(available_models) or "none"}'
+                'message': gettext('Connected, but model "%(model)s" not found. Available: %(available)s') % {
+                    'model': model_name, 'available': ', '.join(available_models) or gettext('none')}
             }
     except requests.ConnectionError:
-        return {'ok': False, 'message': f'Cannot connect to Ollama at {base_url}'}
+        return {'ok': False, 'message': gettext('Cannot connect to Ollama at %(url)s') % {'url': base_url}}
     except Exception as e:
-        return {'ok': False, 'message': f'Ollama error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'Ollama', 'error': e}}
 
 
 def test_openai():
     """Validate OpenAI API key."""
     api_key = os.getenv('OPENAI_API_KEY', '')
     if not api_key or 'your_openai_key' in api_key:
-        return {'ok': False, 'message': 'OPENAI_API_KEY is not configured in .env'}
+        return {'ok': False, 'message': gettext('%(name)s is not configured in .env') % {'name': 'OPENAI_API_KEY'}}
 
     try:
         from openai import OpenAI
@@ -97,12 +98,13 @@ def test_openai():
         whisper_models = [m.id for m in models.data if 'whisper' in m.id]
         return {
             'ok': True,
-            'message': f'API key valid. Whisper models: {", ".join(whisper_models) or "none found"}'
+            'message': gettext('API key valid. Whisper models: %(models)s') % {
+                'models': ', '.join(whisper_models) or gettext('none found')}
         }
     except ImportError:
-        return {'ok': False, 'message': 'openai package not installed. Run: pip install openai'}
+        return {'ok': False, 'message': gettext('%(package)s package not installed. Run: pip install %(package)s') % {'package': 'openai'}}
     except Exception as e:
-        return {'ok': False, 'message': f'OpenAI error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'OpenAI', 'error': e}}
 
 
 def test_anthropic():
@@ -112,7 +114,7 @@ def test_anthropic():
     api_key = site_settings.effective_anthropic_api_key
 
     if not api_key:
-        return {'ok': False, 'message': 'ANTHROPIC_API_KEY not set and not configured in SiteSettings'}
+        return {'ok': False, 'message': gettext('ANTHROPIC_API_KEY not set and not configured in SiteSettings')}
 
     try:
         import anthropic
@@ -124,38 +126,38 @@ def test_anthropic():
         )
         return {
             'ok': True,
-            'message': f'API key valid. Model: {site_settings.anthropic_model}'
+            'message': gettext('API key valid. Model: %(model)s') % {'model': site_settings.anthropic_model}
         }
     except ImportError:
-        return {'ok': False, 'message': 'anthropic package not installed. Run: pip install anthropic'}
+        return {'ok': False, 'message': gettext('%(package)s package not installed. Run: pip install %(package)s') % {'package': 'anthropic'}}
     except Exception as e:
-        return {'ok': False, 'message': f'Anthropic error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'Anthropic', 'error': e}}
 
 
 def test_elevenlabs():
     """Validate ElevenLabs API key."""
     api_key = os.getenv('ELEVENLABS_API_KEY', '')
     if not api_key:
-        return {'ok': False, 'message': 'ELEVENLABS_API_KEY is not configured in .env'}
+        return {'ok': False, 'message': gettext('%(name)s is not configured in .env') % {'name': 'ELEVENLABS_API_KEY'}}
 
     try:
         from elevenlabs import ElevenLabs
         client = ElevenLabs(api_key=api_key)
         return {
             'ok': True,
-            'message': 'API key configured. Model: Scribe v2'
+            'message': gettext('API key configured. Model: %(model)s') % {'model': 'Scribe v2'}
         }
     except ImportError:
-        return {'ok': False, 'message': 'elevenlabs package not installed. Run: pip install elevenlabs'}
+        return {'ok': False, 'message': gettext('%(package)s package not installed. Run: pip install %(package)s') % {'package': 'elevenlabs'}}
     except Exception as e:
-        return {'ok': False, 'message': f'ElevenLabs error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'ElevenLabs', 'error': e}}
 
 
 def test_deepgram():
     """Validate Deepgram API key and connectivity."""
     api_key = os.getenv('DEEPGRAM_API_KEY', '')
     if not api_key:
-        return {'ok': False, 'message': 'DEEPGRAM_API_KEY is not configured in .env'}
+        return {'ok': False, 'message': gettext('%(name)s is not configured in .env') % {'name': 'DEEPGRAM_API_KEY'}}
 
     region = os.getenv('DEEPGRAM_REGION', 'eu')
 
@@ -167,22 +169,23 @@ def test_deepgram():
         client = DeepgramClient(api_key, config)
         return {
             'ok': True,
-            'message': f'API key configured. Region: {region}. Model: Nova-3'
+            'message': gettext('API key configured. Region: %(region)s. Model: %(model)s') % {
+                'region': region, 'model': 'Nova-3'}
         }
     except ImportError:
-        return {'ok': False, 'message': 'deepgram-sdk not installed. Run: pip install deepgram-sdk'}
+        return {'ok': False, 'message': gettext('%(package)s package not installed. Run: pip install %(package)s') % {'package': 'deepgram-sdk'}}
     except Exception as e:
-        return {'ok': False, 'message': f'Deepgram error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'Deepgram', 'error': e}}
 
 
 def test_google_cloud():
     """Validate Google Cloud credentials."""
     creds_path = os.getenv('GOOGLE_APPLICATION_CREDENTIALS', '')
     if not creds_path:
-        return {'ok': False, 'message': 'GOOGLE_APPLICATION_CREDENTIALS is not set in .env'}
+        return {'ok': False, 'message': gettext('%(name)s is not configured in .env') % {'name': 'GOOGLE_APPLICATION_CREDENTIALS'}}
 
     if not os.path.isfile(creds_path):
-        return {'ok': False, 'message': f'Credentials file not found: {creds_path}'}
+        return {'ok': False, 'message': gettext('Credentials file not found: %(path)s') % {'path': creds_path}}
 
     try:
         with open(creds_path, 'r') as f:
@@ -191,7 +194,7 @@ def test_google_cloud():
         client_email = creds.get('client_email', '')
 
         if not project_id:
-            return {'ok': False, 'message': 'No project_id in credentials file'}
+            return {'ok': False, 'message': gettext('No project_id in credentials file')}
 
         # Check GCS bucket configuration
         bucket_name = os.getenv('GOOGLE_STT_BUCKET', '')
@@ -202,22 +205,23 @@ def test_google_cloud():
                 gcs_client = gcs.Client()
                 bucket = gcs_client.bucket(bucket_name)
                 if bucket.exists():
-                    bucket_status = f', Bucket: {bucket_name} (accessible)'
+                    bucket_status = ', ' + gettext('Bucket: %(bucket)s (accessible)') % {'bucket': bucket_name}
                 else:
-                    bucket_status = f', Bucket: {bucket_name} (NOT FOUND)'
+                    bucket_status = ', ' + gettext('Bucket: %(bucket)s (NOT FOUND)') % {'bucket': bucket_name}
             except Exception as e:
-                bucket_status = f', Bucket: {bucket_name} (error: {e})'
+                bucket_status = ', ' + gettext('Bucket: %(bucket)s (error: %(error)s)') % {'bucket': bucket_name, 'error': e}
         else:
-            bucket_status = ', Bucket: NOT SET (GOOGLE_STT_BUCKET required for Chirp 3)'
+            bucket_status = ', ' + gettext('Bucket: NOT SET (GOOGLE_STT_BUCKET required for Chirp 3)')
 
         return {
             'ok': True,
-            'message': f'Credentials valid. Project: {project_id}, Account: {client_email}{bucket_status}'
+            'message': gettext('Credentials valid. Project: %(project)s, Account: %(account)s') % {
+                'project': project_id, 'account': client_email} + bucket_status
         }
     except json.JSONDecodeError:
-        return {'ok': False, 'message': 'Credentials file is not valid JSON'}
+        return {'ok': False, 'message': gettext('Credentials file is not valid JSON')}
     except Exception as e:
-        return {'ok': False, 'message': f'Google Cloud error: {e}'}
+        return {'ok': False, 'message': gettext('%(service)s error: %(error)s') % {'service': 'Google Cloud', 'error': e}}
 
 
 def test_redis_celery():
@@ -229,9 +233,9 @@ def test_redis_celery():
         import redis
         r = redis.from_url(settings.CELERY_BROKER_URL)
         r.ping()
-        results.append('Redis: connected')
+        results.append(gettext('Redis: connected'))
     except ImportError:
-        results.append('Redis: redis package not installed')
+        results.append(gettext('Redis: redis package not installed'))
         return {'ok': False, 'message': '. '.join(results)}
     except Exception as e:
         results.append(f'Redis: {e}')
@@ -245,7 +249,7 @@ def test_redis_celery():
         # Use ping() for reliable worker count (not affected by hostname conflicts)
         ping = insp.ping() or {}
         if not ping:
-            results.append('Celery: no workers responding')
+            results.append(gettext('Celery: no workers responding'))
             return {'ok': False, 'message': '. '.join(results)}
 
         worker_count = len(ping)
@@ -259,17 +263,20 @@ def test_redis_celery():
             short_name = worker_name.split('@')[0] if '@' in worker_name else worker_name
             queues = active_queues.get(worker_name, [])
             queue_names = [q.get('name', '?') for q in queues]
-            queue_str = ', '.join(queue_names) if queue_names else 'unknown'
+            queue_str = ', '.join(queue_names) if queue_names else gettext('unknown')
             running = len(tasks)
-            worker_details.append(f'{short_name} [{queue_str}] ({running} task(s))')
+            worker_details.append(gettext('%(worker)s [%(queues)s] (%(count)s task(s))') % {
+                'worker': short_name, 'queues': queue_str, 'count': running})
 
-        results.append(f'Celery: {worker_count} worker(s) — ' + ' | '.join(worker_details))
+        results.append(gettext('Celery: %(count)s worker(s)') % {'count': worker_count} + ' — ' + ' | '.join(worker_details))
 
         # Warn about hostname conflicts (more workers than unique hostnames)
         if worker_count > len(active_queues):
             results.append(
-                f'Note: {worker_count} workers detected but only {len(active_queues)} unique hostname(s). '
-                f'Use -n flag to set unique names (e.g. celery -A inkscriptio worker -n email@%h)'
+                gettext('Note: %(workers)s workers detected but only %(hostnames)s unique hostname(s). '
+                        'Use -n flag to set unique names (e.g. %(example)s)') % {
+                    'workers': worker_count, 'hostnames': len(active_queues),
+                    'example': 'celery -A inkscriptio worker -n email@%h'}
             )
 
         # Check expected queues (informational, not a failure)
@@ -281,7 +288,7 @@ def test_redis_celery():
         missing = expected - served
         if missing and worker_count <= len(active_queues):
             # Only warn about missing queues if there's no hostname conflict
-            results.append(f'Missing queues: {", ".join(sorted(missing))}')
+            results.append(gettext('Missing queues: %(queues)s') % {'queues': ', '.join(sorted(missing))})
             return {'ok': False, 'message': '. '.join(results)}
     except Exception as e:
         results.append(f'Celery: {e}')
@@ -319,9 +326,9 @@ def test_whisper_models():
     # Pyannote (diarization)
     pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')
     if pyannote_dir and os.path.isdir(pyannote_dir) and os.listdir(pyannote_dir):
-        extras.append('pyannote (diarization)')
+        extras.append(gettext('pyannote (diarization)'))
 
-    extra_msg = f'. Additional: {", ".join(extras)}' if extras else ''
+    extra_msg = '. ' + gettext('Additional: %(models)s') % {'models': ', '.join(extras)} if extras else ''
 
     return {
         'ok': status['ok'],
@@ -337,16 +344,16 @@ def test_sso():
     tenant_id = os.getenv('AZURE_SSO_TENANT_ID', '')
 
     if not client_id:
-        return {'ok': False, 'message': 'AZURE_SSO_CLIENT_ID not configured'}
+        return {'ok': False, 'message': gettext('%(name)s not configured') % {'name': 'AZURE_SSO_CLIENT_ID'}}
 
     if not tenant_id:
-        return {'ok': False, 'message': 'AZURE_SSO_TENANT_ID not configured'}
+        return {'ok': False, 'message': gettext('%(name)s not configured') % {'name': 'AZURE_SSO_TENANT_ID'}}
 
     # Check if SiteSettings has SSO enabled
     from core.models import SiteSettings
     site_settings = SiteSettings.get()
     if not site_settings.sso_enabled:
-        return {'ok': True, 'message': f'SSO configured (tenant: {tenant_id[:8]}...) but disabled in SiteSettings'}
+        return {'ok': True, 'message': gettext('SSO configured (tenant: %(tenant)s...) but disabled in SiteSettings') % {'tenant': tenant_id[:8]}}
 
     # Try to fetch JWKS endpoint to verify connectivity
     import requests
@@ -358,11 +365,11 @@ def test_sso():
         group_count = len(site_settings.sso_allowed_group_ids)
         return {
             'ok': True,
-            'message': f'SSO enabled. Tenant: {tenant_id[:8]}... JWKS: {len(keys)} keys. '
-                       f'Allowed groups: {group_count or "all"}'
+            'message': gettext('SSO enabled. Tenant: %(tenant)s... JWKS: %(keys)s keys. Allowed groups: %(groups)s') % {
+                'tenant': tenant_id[:8], 'keys': len(keys), 'groups': group_count or gettext('all')}
         }
     except Exception as e:
-        return {'ok': False, 'message': f'SSO configured but JWKS endpoint unreachable: {e}'}
+        return {'ok': False, 'message': gettext('SSO configured but JWKS endpoint unreachable: %(error)s') % {'error': e}}
 
 
 def test_celery_monitor():
@@ -444,7 +451,7 @@ def test_celery_monitor():
                 running_seconds = int((now - t.processing_started_at).total_seconds())
 
             data['active_transcriptions'].append({
-                'filename': t.display_filename or 'Unknown',
+                'filename': t.display_filename or gettext('Unknown'),
                 'model': t.whisper_model,
                 'strategy': t.processing_strategy,
                 'status': t.status,

@@ -10,13 +10,14 @@ Note: a built-in model being listed does NOT mean it works on this deployment -
 availability still depends on installed dependencies (e.g. nvidia-parakeet needs
 the NeMo toolkit) and downloaded model files.
 
-Admin-facing strings are English on purpose (the admin stays in English).
+Admin-facing strings are translatable (the admin follows the active language).
 No inline scripts are emitted (CSP-friendly).
 """
 
 from django import forms
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
+from django.utils.translation import gettext
 from unfold.widgets import UnfoldAdminTextInputWidget
 
 
@@ -83,35 +84,37 @@ class ModelChoiceCheckboxWidget(forms.Widget):
             )
             custom_section = format_html(
                 '<div class="inkscriptio-model-custom-section">'
-                '<p class="inkscriptio-model-subhead">Custom</p>'
+                '<p class="inkscriptio-model-subhead">{}</p>'
                 '<div class="inkscriptio-model-grid">{}</div>'
                 '</div>',
-                extra_rows,
+                gettext('Custom'), extra_rows,
             )
 
         custom_input = UnfoldAdminTextInputWidget().render(
             name + '_custom', '',
             attrs={
                 'id': 'id_%s_custom' % name,
-                'placeholder': 'e.g. my-finetuned-model, another-key',
+                'placeholder': gettext('e.g. my-finetuned-model, another-key'),
             },
         )
 
         return format_html(
             '<div class="inkscriptio-model-field">'
             '<div class="inkscriptio-model-section">'
-            '<p class="inkscriptio-model-subhead">Built-in models</p>'
+            '<p class="inkscriptio-model-subhead">{}</p>'
             '<div class="inkscriptio-model-grid">{}</div>'
             '</div>'
             '{}'
-            '<p class="help inkscriptio-model-help">Nothing checked = all models available '
-            'to users. Check only the models you want to expose.</p>'
+            '<p class="help inkscriptio-model-help">{}</p>'
             '<div class="inkscriptio-model-add">'
-            '<label for="id_{}_custom">Add custom model keys (comma-separated)</label>'
+            '<label for="id_{}_custom">{}</label>'
             '{}'
             '</div>'
             '</div>',
-            verified_rows, custom_section, name, custom_input,
+            gettext('Built-in models'), verified_rows, custom_section,
+            gettext('Nothing checked = all models available to users. '
+                    'Check only the models you want to expose.'),
+            name, gettext('Add custom model keys (comma-separated)'), custom_input,
         )
 
 
