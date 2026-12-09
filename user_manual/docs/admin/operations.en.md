@@ -170,7 +170,7 @@ docker compose exec web python manage.py <command>
 
 | Command | What it does |
 |---|---|
-| `cleanup_expired` | Runs the retention cleanup and the note cleanup immediately instead of waiting for the night. `--dry-run` is accepted but **not implemented**: the command deletes anyway |
+| `cleanup_expired` | Runs the retention cleanup and the note cleanup immediately instead of waiting for the night. With `--dry-run` it deletes nothing and only reports, per user and in total, what the cleanup would delete |
 | `reset_test_data --dry-run` | Lists how many files, transcripts, summaries, tags, usage-log and audit entries would be deleted |
 | `reset_test_data --confirm` | Deletes all of the above for **every** user, including the files on disk, after you type `yes`. User accounts, Site Settings and summary templates are kept |
 | `createsuperuser` | Creates another administrator account |

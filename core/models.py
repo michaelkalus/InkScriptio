@@ -995,15 +995,24 @@ class SiteSettings(models.Model):
         return obj
 
     def get_local_model_choices(self):
-        """Return enabled local models as form choices."""
+        """Return enabled local models as form choices.
+
+        With a macOS worker (LOCAL_WORKER_PLATFORM=macos) only models that run on
+        Apple Silicon are offered (core/apple_silicon.py: MACOS_LOCAL_MODELS).
+        """
         if not self.enabled_local_models:
             # Return all local models if none configured
-            return [
+            choices = [
                 (k, v) for k, v in Transcription.WhisperModel.choices
                 if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
             ]
-        all_choices = dict(Transcription.WhisperModel.choices)
-        return [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
+        else:
+            all_choices = dict(Transcription.WhisperModel.choices)
+            choices = [(k, all_choices[k]) for k in self.enabled_local_models if k in all_choices]
+        from core import apple_silicon
+        if apple_silicon.is_macos_platform():
+            choices = [(k, v) for k, v in choices if apple_silicon.is_supported(k)]
+        return choices
 
     def get_cloud_model_choices(self):
         """Return enabled cloud models as form choices."""
@@ -1193,10 +1202,18 @@ class UserProfile(models.Model):
 
     @property
     def effective_default_model(self):
-        """User preference or site default."""
-        if self.default_model:
-            return self.default_model
-        return SiteSettings.get().default_model
+        """User preference or site default.
+
+        With a macOS worker, a stored local model it cannot run (Canary, Qwen3-ASR)
+        falls back to the first offered local model, so API uploads and record-only
+        uploads do not queue jobs the worker would reject.
+        """
+        model = self.default_model or SiteSettings.get().default_model
+        from core import apple_silicon
+        if apple_silicon.is_macos_platform() and model in apple_silicon.UNSUPPORTED_LOCAL_MODELS:
+            choices = SiteSettings.get().get_local_model_choices()
+            model = choices[0][0] if choices else apple_silicon.PARAKEET_MODEL
+        return model
 
     @property
     def effective_default_strategy(self):

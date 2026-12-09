@@ -589,6 +589,9 @@ msgstr ""
 msgid "This chunk is not marked as failed."
 msgstr ""
 
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
+msgstr ""
+
 #: core/views.py:1038
 #, python-format
 msgid "Retrying chunk %(number)s..."
@@ -3642,3 +3645,23 @@ msgstr[1] "%(counter)s files, %(size)s"
 
 msgid "no transcriptions yet"
 msgstr "no transcriptions yet"
+
+msgid "Search text or speaker..."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr ""
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr ""
