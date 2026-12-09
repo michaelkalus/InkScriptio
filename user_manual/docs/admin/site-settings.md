@@ -163,6 +163,28 @@ Pošta potřebuje také `EMAIL_HOST` a další hodnoty SMTP v `.env`; viz
 [E-mail](configuration.md#e-mail). Doručování vyzkoušejte testem **SMTP Email**
 v panelu [System Diagnostics](#system-diagnostics).
 
+## Automations
+
+Uživatelské automatizace (**Nastavení → Automace**): po dokončení přepisu
+vytvoří souhrn a mohou ho poslat e-mailem vlastníkovi. Popis pro uživatele je na
+stránce [Automatizace](../user/automations.md).
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `automations_enabled` | vypnuto | Hlavní vypínač. Vypnuto znamená, že automatizace neběží a uživatelé je nemohou vytvářet, upravovat ani zapínat; smazat je mohou. |
+| `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici je `email`. Prázdný seznam znamená, že automatizace nesmí nic odeslat; souhrny vytvářet mohou. |
+| `automation_summaries_per_hour` | 20 | Kolik souhrnů smí automatizace jednoho uživatele vytvořit za hodinu. E-maily se do limitu nepočítají. |
+
+Odeslání e-mailem navíc vyžaduje zapnuté `email_notifications_enabled` a funkční
+SMTP (viz [Email Notifications](#email-notifications)). E-mail jde vždy jen na
+adresu z profilu vlastníka automatizace.
+
+Pro souhrny z automatizací platí stejná pravidla jako pro ruční: secure mode
+i vypnutá cloudová sumarizace se uplatní i zde. Každé spuštění a každé odeslání
+mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslání
+vzniká ještě před samotným odesláním. Audit obsahuje jen identifikátory a názvy,
+nikdy text přepisu nebo souhrnu.
+
 ## SSO / Azure AD
 
 | Pole | Výchozí | Význam |

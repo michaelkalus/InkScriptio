@@ -26,6 +26,7 @@ InkScriptio is not tied to a particular device. You can make a recording with a 
 - **Extract audio from video**: Upload a video file and let the application extract the audio track automatically — then transcribe it or download it as MP3.
 - **Edit and export**: Edit the resulting text, correct speaker names and export the results.
 - **Smart summaries**: Have lengthy recordings condensed into brief points by a local or cloud AI.
+- **Automations**: Have the summary created and emailed automatically after a transcription completes, see [Automations](automations.md).
 
 ## Where to start?
 

@@ -92,7 +92,7 @@ InkScriptio does and does not do.
 | Live transcription | Microphone (and shared tab or screen audio where the browser supports it) streamed over WebSocket with a live preview; speakers are assigned after the recording ends |
 | Transcript editor | Segment editing synchronized with a waveform player, speaker labels, flags, tags, search and filters |
 | AI summaries | Local LLM through Ollama, or Anthropic Claude if the administrator enables it; reusable summary templates |
-| Automations | Per-user rules: when a transcription completes (optionally only with given tags or from a given source), create a summary with a chosen template and optionally email it to the owner; switched off until the administrator enables it |
+| Automations | [Per-user rules](user_manual/docs/user/automations.en.md): when a transcription completes (optionally only with given tags or from a given source), create a summary with a chosen template and optionally email it to the owner; switched off until the administrator enables it |
 | Export | TXT, PDF and DOCX from the interface; SRT and VTT through the device API |
 | Users and access | Local accounts, Microsoft Entra ID (Azure AD) SSO with group restriction, per-user API keys, per-user data isolation |
 | Administration | Enabled-model management, secure mode (cloud processing disabled), retention policies, audit log, usage report, system diagnostics, queue monitoring |

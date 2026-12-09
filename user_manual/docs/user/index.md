@@ -26,6 +26,7 @@ InkScriptio není vázáno na konkrétní zařízení. Nahrávku můžete poří
 - **Extrakce audia z videa**: Nahrajte video soubor a nechte aplikaci automaticky extrahovat zvukovou stopu — tu pak přepište nebo stáhněte jako MP3.
 - **Editace a export**: Upravujte výsledný text, opravujte jména mluvčích a exportujte výsledky.
 - **Chytré shrnutí**: Nechte si zdlouhavé nahrávky shrnout do stručných bodů pomocí lokální nebo cloudové AI.
+- **Automatizace**: Po dokončení přepisu nechte souhrn vytvořit a poslat e-mailem automaticky, viz [Automatizace](automations.md).
 
 ## Jak začít?
 

@@ -91,7 +91,7 @@ a co ne, popisuje stránka
 | Živý přepis | Mikrofon (a zvuk sdílené karty nebo obrazovky, pokud to prohlížeč umí) přenášený přes WebSocket s průběžným náhledem; mluvčí se přiřadí po skončení nahrávání |
 | Editor přepisu | Úprava segmentů synchronizovaná s přehrávačem, označení mluvčích, příznaky, štítky, hledání a filtry |
 | AI shrnutí | Lokální jazykový model přes Ollamu, nebo Anthropic Claude, pokud ho administrátor povolí; opakovaně použitelné šablony shrnutí |
-| Automatizace | Vlastní pravidla každého uživatele: po dokončení přepisu (volitelně jen s danými štítky nebo z daného zdroje) vytvořit shrnutí podle zvolené šablony a případně ho poslat e-mailem vlastníkovi; vypnuto, dokud je nepovolí administrátor |
+| Automatizace | [Vlastní pravidla každého uživatele](user_manual/docs/user/automations.md): po dokončení přepisu (volitelně jen s danými štítky nebo z daného zdroje) vytvořit shrnutí podle zvolené šablony a případně ho poslat e-mailem vlastníkovi; vypnuto, dokud je nepovolí administrátor |
 | Export | TXT, PDF a DOCX z rozhraní; SRT a VTT přes API pro zařízení |
 | Uživatelé a přístup | Lokální účty, SSO přes Microsoft Entra ID (Azure AD) s omezením na skupiny, uživatelské API klíče, oddělení dat jednotlivých uživatelů |
 | Administrace | Správa povolených modelů, zabezpečený režim (cloudové zpracování vypnuto), pravidla uchovávání dat, auditní log, přehled využití, diagnostika systému, sledování front |
