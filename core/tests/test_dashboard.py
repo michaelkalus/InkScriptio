@@ -194,3 +194,28 @@ class RelativeDayTest(TestCase):
 
     def test_empty(self):
         self.assertEqual(relative_day(None), '')
+
+
+class QuickUploadMultiFileTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('multi', 'multi@example.com', 'pw')
+        self.profile = self.user.profile
+        self.profile.default_model = PARAKEET
+        self.profile.default_strategy = Transcription.Strategy.LOCAL
+        self.profile.save()
+        self.client.login(username='multi', password='pw')
+
+    def test_quick_upload_accepts_several_files(self):
+        response = self.client.get(reverse('core:dashboard'))
+        self.assertRegex(response.content.decode(), r'<input[^>]*id="quick-upload-file"[^>]*\bmultiple\b')
+        self.assertContains(response, 'id="upload-queue"')
+        self.assertContains(response, 'js/upload_queue.')
+        self.assertContains(response, f'data-upload-url="{reverse("core:upload")}"')
+        self.assertContains(response, f'data-after-url="{reverse("core:dashboard")}"')
+        self.assertContains(response, f'data-processing-url="{reverse("core:dashboard_processing")}"')
+
+    def test_full_form_fallback_has_no_queue(self):
+        self.profile.default_strategy = Transcription.Strategy.CLOUD
+        self.profile.save()
+        response = self.client.get(reverse('core:dashboard'))
+        self.assertNotContains(response, 'id="upload-queue"')

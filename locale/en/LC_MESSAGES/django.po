@@ -3646,6 +3646,74 @@ msgstr[1] "%(counter)s files, %(size)s"
 msgid "no transcriptions yet"
 msgstr "no transcriptions yet"
 
+# Multi-file upload
+msgid "Waiting"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Upload failed."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Uploading {current} of {total}"
+msgstr ""
+
+msgid "{done} of {total} uploaded"
+msgstr ""
+
+msgid "You can upload at most {max} files at once."
+msgstr ""
+
+msgid "The file is too large."
+msgstr ""
+
+msgid "Hourly upload limit reached. Try again later."
+msgstr ""
+
+msgid "{count} files selected"
+msgstr ""
+
+msgid "This file is still being processed. Try again in a moment."
+msgstr ""
+
+msgid "Drop recordings here or choose files. Audio and video."
+msgstr ""
+
+msgid "Choose files"
+msgstr ""
+
+msgid "Drop files here or click to browse"
+msgstr ""
+
+msgid "You have been signed out. Reload the page, sign in and upload the files again."
+msgstr ""
+
+msgid "Try all again"
+msgstr ""
+
+msgid "Folders cannot be uploaded. Choose the files inside."
+msgstr ""
+
+msgid "File too small to detect type."
+msgstr ""
+
+#, python-format
+msgid "File type \"%(mime_type)s\" is not supported. Only audio/video files are allowed."
+msgstr ""
+
+msgid "Send one file per request. Uploading several files at once needs JavaScript in the browser."
+msgstr ""
+
+msgid "The transcription could not be queued. Try again in a moment."
+msgstr ""
+
 msgid "Search text or speaker..."
 msgstr ""
 

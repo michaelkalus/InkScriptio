@@ -14,8 +14,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - macOS on Apple Silicon: local transcription in a native worker on the Apple GPU (`scripts/macos-worker.sh`, `requirements-macos.txt`), while the web app, Postgres, Redis and the other workers stay in Docker (`docker-compose.macos.yml`). Whisper `tiny`…`large-v3` and `turbo` run through mlx-whisper, Parakeet TDT 0.6B v3 through parakeet-mlx, pyannote diarization on PyTorch MPS; `whisperx-large-v3` maps to MLX `large-v3` with diarization. Canary and Qwen3-ASR are not offered on macOS. On a MacBook Pro M2 Pro, a 3-minute meeting took 4.7 s with Parakeet and 18 s with Whisper `turbo` (62 s for faster-whisper on the CPU); diarization took 15 s on MPS instead of 129 s on the CPU. MLX Whisper decodes only the speech windows found by Silero (`silero-vad`), at most 30 s each, like WhisperX on Linux; on a one-hour Czech audiobook WhisperX took 11 min 31 s with 13.3 % WER (one pass over the whole file: 30 min 31 s, 20.7 %), Parakeet 3 min 58 s. Setup in `user_manual/docs/admin/hardware.en.md#macos`
 - `MEDIA_ROOT` can be set from the environment (the native macOS worker reads the Docker media bind mount)
 
+- Several files at once: the dashboard, the upload form and the Files page accept up to 10 files in one go (pick or drag). They are sent one after another with the same settings (model, language, tags, delete after transcription, email notification), each with its own progress row; a failed file does not stop the others and has a **Try again** button. One download link at a time, as before. A file over the size limit (`UPLOAD_MAX_FILE_MB`, default 500, keep it in step with the reverse proxy) is refused in the browser before it is sent; dropped folders are left out with a notice; **Try all again** retries every failed file
+
 ### Changed
 
+- Upload limit raised from 10 to 30 files per user and hour (`RATELIMIT_UPLOAD_RATE`), because every file of a multi-file upload counts; audio extraction keeps 10 per hour and has its own setting (`RATELIMIT_EXTRACT_RATE`)
 - One new look for the whole application, matching the website: IBM Plex type, the logo's ink blue as the only accent, quieter surfaces and plainer copy (#18)
 - Navigation: a top bar with Dashboard, Transcriptions, Files and Manual, the **Record** and **New Transcription** buttons on the right, and an account menu (initials) with Settings, Templates, language switch and sign-out; on a phone everything sits in one ☰ menu (#19)
 - Dashboard in three levels: the blue **New transcription** panel with drag and drop, **Choose file**, **Paste a link** and a line with the default model, language and where the file is processed; a framed **Processing** panel with your running transcriptions and summaries, a job count ("1 processing · 2 waiting") and the server queue, shrinking to one line when empty; a plain **Recent transcriptions** list with tags, speakers, duration and a *summary* badge; a quiet band with this month's transcriptions and audio plus storage. The top bar hides **New Transcription** on the dashboard (a Record button takes its place on a phone). A quick upload runs only locally with an available default model and language, otherwise the button opens the full form, so a recording never goes to a cloud provider without the user seeing it (#21)
@@ -24,6 +27,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- The "file type is not supported" upload error was shown in English in the Czech interface
+- An upload whose transcription could not be queued (broker unreachable) ended in a server error and left the file and an orphaned transcription behind; it now shows an error and stores nothing
+- Several files sent in one request without JavaScript silently stored only the last one; the request is now refused with a message
 - A pending transcription whose file was deleted no longer breaks the server queue (and the dashboard) with an error
 - Transcription list never refreshed status badges: it now re-renders its rows every 3 s while any listed transcription is pending, downloading or processing, and stops once all are finished
 - Detail status polling was rate limited per user (60/min), so several open tabs shared one budget and the status stopped moving once it ran out; the limit is now per user and transcription (120/min)
