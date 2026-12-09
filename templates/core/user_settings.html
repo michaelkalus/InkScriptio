@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% load i18n %}
+{% load transcription_tags %}
 
 {% block title %}{% trans "Settings" %} - InkScriptio{% endblock %}
 
@@ -83,7 +84,7 @@
                             {{ form.default_model }}
                         </div>
                         <p class="mt-1 text-xs text-stone-500">
-                            {% blocktrans with model=site.default_model %}Current site default: {{ model }}{% endblocktrans %}
+                            {% blocktrans with model=site.default_model|model_label %}Current site default: {{ model }}{% endblocktrans %}
                         </p>
                     </div>
                     {% endif %}
@@ -97,7 +98,7 @@
                             {{ form.default_strategy }}
                         </div>
                         <p class="mt-1 text-xs text-stone-500">
-                            {% blocktrans with strategy=site.default_strategy %}Current site default: {{ strategy }}{% endblocktrans %}
+                            {% blocktrans with strategy=site.default_strategy|strategy_label %}Current site default: {{ strategy }}{% endblocktrans %}
                         </p>
                     </div>
                     {% else %}
@@ -299,9 +300,9 @@
                         {% endif %}
                     </dd>
                     <dt class="text-stone-500">{% trans "Model" %}:</dt>
-                    <dd class="text-stone-900">{{ profile.effective_default_model }}</dd>
+                    <dd class="text-stone-900">{{ profile.effective_default_model|model_label }}</dd>
                     <dt class="text-stone-500">{% trans "Strategy" %}:</dt>
-                    <dd class="text-stone-900">{{ profile.effective_default_strategy }}</dd>
+                    <dd class="text-stone-900">{{ profile.effective_default_strategy|strategy_label }}</dd>
                     <dt class="text-stone-500">{% trans "File retention" %}:</dt>
                     <dd class="text-stone-900">{% if profile.effective_retention_files_days %}{% blocktrans with days=profile.effective_retention_files_days %}{{ days }} days{% endblocktrans %}{% else %}{% trans "Never" %}{% endif %}</dd>
                     <dt class="text-stone-500">{% trans "Transcription retention" %}:</dt>

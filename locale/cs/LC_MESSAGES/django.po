@@ -191,7 +191,7 @@ msgstr "Odpojeno od Microsoftu."
 
 #: core/forms.py:73 core/models.py:165
 msgid "Local Secure (100% Private)"
-msgstr "Lokální zabezpečené (100% soukromé)"
+msgstr "Lokálně na tomto serveru"
 
 #: core/forms.py:84
 msgid "Please provide either a file upload or a URL to download from."
@@ -350,7 +350,7 @@ msgstr "Angličtina"
 
 #: core/models.py:166
 msgid "Cloud Fast (API Based)"
-msgstr "Cloudové rychlé (přes API)"
+msgstr "Cloud (přes API poskytovatele)"
 
 #: core/models.py:333
 msgid "Transcription"
@@ -1994,8 +1994,8 @@ msgstr "Přepis je generován modelem <strong>%(model)s</strong>."
 
 #: templates/core/transcription_detail.html:762
 #, python-format
-msgid "Estimated time: +- %(time)s"
-msgstr "Odhadovaný čas: +- %(time)s"
+msgid "Estimated time: ~%(time)s"
+msgstr "Odhadovaný čas: ~%(time)s"
 
 #: templates/core/transcription_detail.html:764
 #, python-format
@@ -2210,13 +2210,11 @@ msgid "Secure Local"
 msgstr "Zabezpečené lokální"
 
 #: templates/core/upload.html:222
-#, python-format
 msgid ""
-"Processing happens on this server. Data never leaves your infrastructure. "
-"100%% Private."
+"Processing happens on this server. Data never leaves your infrastructure."
 msgstr ""
 "Zpracování probíhá na tomto serveru. Data nikdy neopustí vaši "
-"infrastrukturu. 100%% soukromé."
+"infrastrukturu."
 
 #: templates/core/upload.html:240
 msgid "Cloud Fast"
@@ -3378,6 +3376,16 @@ msgstr "Google Cloud: přepisuji pomocí Chirp 3... (%(minutes)s min)"
 #: core/steps.py
 msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr "Google Cloud: přepisuji pomocí Chirp 3..."
+
+#: core/models.py
+#, python-format
+msgid "%(seconds)d s"
+msgstr "%(seconds)d s"
+
+#: core/models.py
+#, python-format
+msgid "%(minutes)d min %(seconds)02d s"
+msgstr "%(minutes)d min %(seconds)02d s"
 
 #: templates/core/transcription_detail.html
 msgid "Search text or speaker..."

@@ -14,12 +14,12 @@
     </div>
     <div class="mt-4 flex gap-3 md:ml-4 md:mt-0">
         <a href="{% url 'core:record' %}"
-           class="inline-flex items-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500">
-            <svg class="-ml-0.5 mr-1.5 h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+           class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+            <svg class="-ml-0.5 mr-1.5 h-5 w-5 text-stone-500" viewBox="0 0 20 20" fill="currentColor">
                 <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
             </svg>
             {% trans "Record" %}
-            <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-amber-200/80 ring-1 ring-inset ring-amber-200/30">Beta</span>
+            <span class="ml-1.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium text-stone-500 ring-1 ring-inset ring-stone-300">Beta</span>
         </a>
         <a href="{% url 'core:upload' %}"
            class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
@@ -68,7 +68,7 @@
             <!-- File icon based on type -->
             <div class="mb-3">
                 {% if t.display_mime_type|slice:":5" == "video" and not t.is_live %}
-                <svg class="h-8 w-8 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg class="h-8 w-8 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
                 {% else %}
@@ -92,7 +92,7 @@
                         --:--
                     {% endif %}
                 </span>
-                <span>{{ t.completed_at|date:"d.m." }}</span>
+                <span class="tabular-nums">{{ t.completed_at|date:"j. n." }}</span>
             </div>
 
             <!-- Status text for failed -->
@@ -163,7 +163,7 @@
 <!-- Storage Widget -->
 <div class="{% if stats.total_count > 0 %}mt-6{% endif %}">
     <div class="bg-white rounded-lg shadow px-6 py-5">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center">
                 <div class="flex-shrink-0">
                     <svg class="h-8 w-8 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -172,7 +172,7 @@
                 </div>
                 <div class="ml-4">
                     <h3 class="text-base font-display font-semibold text-stone-900">{% trans "Storage" %}</h3>
-                    <div class="mt-1 flex items-center gap-4 text-sm text-stone-500">
+                    <div class="mt-1 flex items-center gap-3 whitespace-nowrap text-sm text-stone-500">
                         <span>{% blocktrans with count=storage_stats.file_count|default:0 %}{{ count }} files{% endblocktrans %}</span>
                         <span class="text-stone-300">|</span>
                         <span>{{ storage_stats.total_size|default:0|filesizeformat }}</span>

@@ -819,7 +819,7 @@ function tagInput() {
         <p class="mt-2 text-sm text-stone-500">{% blocktrans with model=transcription.get_whisper_model_display %}The transcription is being generated using the <strong>{{ model }}</strong> model.{% endblocktrans %}</p>
         <p class="mt-1 text-sm font-medium text-ink-600">
             {% if transcription.get_estimated_seconds %}
-                {% blocktrans with time=transcription.get_estimated_time_display %}Estimated time: +- {{ time }}{% endblocktrans %}
+                {% blocktrans with time=transcription.get_estimated_time_display %}Estimated time: ~{{ time }}{% endblocktrans %}
                 {% if transcription.get_estimated_completion_time %}
                     {% blocktrans with ready_time=transcription.get_estimated_completion_time|date:"H:i" %}(Ready around {{ ready_time }}){% endblocktrans %}
                 {% endif %}
@@ -1074,9 +1074,9 @@ if (waveformContainer) {
 
     const wsOptions = {
         container: '#waveform',
-        waveColor: '#b3c5d7',
-        progressColor: '#385573',
-        cursorColor: '#4a6e91',
+        waveColor: '#b7cddd',
+        progressColor: '#093c5b',
+        cursorColor: '#2a6489',
         height: 80,
         normalize: true,
         barWidth: 2,
@@ -1104,9 +1104,9 @@ if (waveformContainer) {
         audio.crossOrigin = 'anonymous';
         wavesurfer = WaveSurfer.create({
             container: '#waveform',
-            waveColor: '#b3c5d7',
-            progressColor: '#385573',
-            cursorColor: '#4a6e91',
+            waveColor: '#b7cddd',
+            progressColor: '#093c5b',
+            cursorColor: '#2a6489',
             height: 80,
             normalize: true,
             barWidth: 2,
