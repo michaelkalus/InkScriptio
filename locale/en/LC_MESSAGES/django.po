@@ -3307,3 +3307,24 @@ msgstr ""
 #: core/steps.py
 msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Search text or speaker..."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr ""
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr ""
