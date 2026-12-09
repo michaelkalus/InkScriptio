@@ -22,12 +22,12 @@ Pokud nahrávka obsahovala více lidí a použili jste model **WhisperX**, klikn
 
 ## Nástěnka
 
-Po přihlášení se otevře **Nástěnka**:
+Po přihlášení se otevře **Nástěnka**. Má tři části pod sebou:
 
-- **Nový přepis** — nahoře. Nahrávku přetáhněte kamkoli do této oblasti, klikněte na **Vybrat soubor**, nebo přes **Vložit odkaz** zadejte adresu ke stažení. Pod nadpisem vidíte, s jakým modelem a jazykem se přepis spustí, že proběhne na tomto serveru a zda se soubor po přepisu smaže; odkaz **Změnit** vede na plný formulář. Řádek pod tím ukazuje stav fronty serveru (podrobnosti na stránce [Fronty zpracování](queues.md)).
+- **Nový přepis** — modrý panel nahoře. Nahrávku přetáhněte kamkoli do panelu, klikněte na **Vybrat soubor**, nebo přes **Vložit odkaz** zadejte adresu ke stažení. Pod nadpisem vidíte, s jakým modelem a jazykem se přepis spustí, že proběhne na tomto serveru a zda se soubor po přepisu smaže; odkaz **Změnit** vede na plný formulář.
 - Pokud máte výchozí zpracování v cloudu, nebo váš výchozí model či jazyk teď není k dispozici, nahrává se přes tlačítko **Otevřít formulář** — nahrávka se tak nikdy neodešle poskytovateli, aniž byste ho viděli.
-- **Zpracovává se** — vaše rozpracované přepisy a souhrny s průběhem; zobrazí se jen tehdy, když něco běží. Po dokončení poslední úlohy se stránka jednou sama obnoví.
-- **Poslední přepisy** — název, štítky, značka *souhrn* (jen u přepisu s hotovým souhrnem), počet mluvčích, délka a kdy přepis skončil; odkaz **Všechny přepisy** vede na celý seznam.
-- Na konci jeden řádek s úložištěm (počet a velikost souborů, odkaz **Spravovat soubory**) a celkovým počtem přepisů a délkou zvuku. Čísla se počítají z trvalého záznamu, takže se smazáním přepisu nesníží.
+- **Zpracování** — orámovaný panel s vašimi rozpracovanými přepisy a souhrny. V záhlaví je počet úloh (např. *1 se zpracovává · 2 čekají*) a vpravo stav fronty celého serveru (podrobnosti na stránce [Fronty zpracování](queues.md)). Když nic neběží, panel se stáhne na jeden řádek *Žádné úlohy ve zpracování*.
+- **Poslední přepisy** — seznam s názvem, štítky, značkou *souhrn* (jen u přepisu s hotovým souhrnem), počtem mluvčích, délkou a kdy přepis skončil; odkaz **Všechny přepisy** vede na celý seznam.
+- Na konci nenápadný pruh s počtem přepisů a délkou zvuku za tento měsíc, velikostí úložiště a odkazem **Spravovat soubory**. Počty se berou z trvalého záznamu, takže se smazáním přepisu nesníží.
 
-Tlačítka **Nahrávat** a **Nový přepis** v horní liště vedou na živé nahrávání a na plný formulář pro nahrání souboru.
+Tlačítko **Nahrávat** v horní liště vede na živé nahrávání (na telefonu ikona mikrofonu). Na ostatních stránkách je v horní liště i **Nový přepis** s plným formulářem; na Nástěnce ho nahrazuje modrý panel.

@@ -26,18 +26,18 @@ The application uses **three separate queues**:
 
 ### Dashboard
 
-The **Dashboard** shows the state of the queues in two places:
+On the **Dashboard** the queues are shown in the **Processing** panel below the new transcription area:
 
-**Server queue line** — in the **New transcription** area, right next to the upload button, so you see the server load exactly when you decide whether to upload. It says how many local transcriptions are being processed and how many are waiting (with an estimate), how many jobs are in the cloud queue and how many summaries are waiting for the local model. When the queue is empty, the line says so — a new transcription starts right away.
+**Panel header** — the number of your jobs being processed and waiting (for example *1 processing · 2 waiting*). On the right is the **server queue line**: how many local transcriptions are being processed and how many are waiting (with an estimate), how many jobs are in the cloud queue and how many summaries are waiting for the local model. The server queue counts the jobs of all users, which is why it is kept apart from your list. When it is empty, the line says so — a new transcription starts right away.
 
-**In progress** — below the new transcription area a list of your running jobs appears, if there are any:
+**Your jobs**:
 
-- Transcriptions with the current step (for example "Waiting in queue", "Transcribing chunk 2/4...") and progress. For long recordings processed in parts the progress is measured; otherwise the bar is only indicative, and the estimate starts with "about".
+- Transcriptions with the current step (for example "Waiting in queue", "Transcribing chunk 2/4...") and, while running, their progress. For long recordings processed in parts the progress is measured; otherwise the bar is only indicative, and the estimate starts with "about". Waiting transcriptions show only their state.
 - Summaries "Waiting in queue" or "Generating" — with the template name and a link to the transcription detail.
 
-The list refreshes automatically every 3 seconds; when the last job finishes, the page reloads once so the transcription shows up under **Recent transcriptions**.
+The panel refreshes automatically every 3 seconds; when the last job finishes, the page reloads once so the transcription shows up under **Recent transcriptions**. When nothing is running, the panel shows only the line *No jobs in progress* and the server queue.
 
-![Dashboard — server queue and running jobs](../assets/screenshots/dashboard-queues.png)
+![Dashboard — Processing panel with the server queue](../assets/screenshots/dashboard-queues.png)
 
 ### New transcription page
 
@@ -61,7 +61,7 @@ The **Summary** section in the panel on the right shows, below the form, the cur
 ## Frequently asked questions about queues
 
 **What happens if I upload 5 files at once?**
-They are all placed in the queue. Local transcription processes them one by one. On the Dashboard you will see how many files are waiting and the estimated time.
+They are all placed in the queue. Local transcription processes them one by one. In the **Processing** panel on the Dashboard you will see how many files are waiting and the estimated time.
 
 **Do I have to wait at the screen?**
 No. Processing runs in the background on the server. You can close the browser and come back later — if you have [email notifications](settings.md#email-notifications) turned on, you will be notified.

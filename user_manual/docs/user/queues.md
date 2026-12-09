@@ -26,18 +26,18 @@ Aplikace používá **tři oddělené fronty**:
 
 ### Nástěnka
 
-Na **Nástěnce** vidíte stav front na dvou místech:
+Na **Nástěnce** je stav front v panelu **Zpracování** pod oblastí nového přepisu:
 
-**Řádek fronty serveru** — v oblasti **Nový přepis**, hned u tlačítka pro nahrání, takže zátěž serveru vidíte právě ve chvíli, kdy se rozhodujete nahrát. Uvádí, kolik lokálních přepisů se zpracovává a kolik čeká (s odhadem doby), kolik úloh je v cloudové frontě a kolik shrnutí čeká na lokální model. Je-li fronta prázdná, řádek to řekne — nový přepis začne hned.
+**Záhlaví panelu** — počet vašich úloh, které se zpracovávají a které čekají (např. *1 se zpracovává · 2 čekají*). Vpravo je **řádek fronty serveru**: kolik lokálních přepisů se zpracovává a kolik čeká (s odhadem doby), kolik úloh je v cloudové frontě a kolik shrnutí čeká na lokální model. Fronta serveru počítá úlohy všech uživatelů, proto je oddělená od vašeho seznamu. Je-li prázdná, řádek to řekne — nový přepis začne hned.
 
-**Zpracovává se** — pod oblastí nového přepisu se zobrazí seznam vašich rozpracovaných úloh, pokud nějaké jsou:
+**Seznam vašich úloh**:
 
-- Přepisy s aktuálním krokem (např. „Čeká ve frontě", „Přepisuji část 2/4...") a průběhem. U dlouhých nahrávek zpracovávaných po částech je průběh měřený, jinak je pruh jen orientační; odhad doby začíná slovem „asi".
+- Přepisy s aktuálním krokem (např. „Čeká ve frontě", „Přepisuji část 2/4...") a u běžících i s průběhem. U dlouhých nahrávek zpracovávaných po částech je průběh měřený, jinak je pruh jen orientační; odhad doby začíná slovem „asi". U čekajících přepisů je jen stav.
 - Shrnutí ve stavu „Čeká ve frontě" nebo „Generuje se" — s názvem šablony a odkazem na detail přepisu.
 
-Seznam se automaticky obnovuje každé 3 sekundy; po dokončení poslední úlohy se stránka jednou obnoví, aby se přepis objevil v seznamu **Poslední přepisy**.
+Panel se automaticky obnovuje každé 3 sekundy; po dokončení poslední úlohy se stránka jednou obnoví, aby se přepis objevil v seznamu **Poslední přepisy**. Když nic neběží, panel ukazuje jen řádek *Žádné úlohy ve zpracování* a stav fronty serveru.
 
-![Nástěnka — fronta serveru a rozpracované úlohy](../assets/screenshots/dashboard-queues.png)
+![Nástěnka — panel Zpracování s frontou serveru](../assets/screenshots/dashboard-queues.png)
 
 ### Stránka nového přepisu
 
@@ -59,7 +59,7 @@ V sekci **Souhrn** v panelu vpravo se pod formulářem zobrazuje aktuální stav
 ## Nejčastější dotazy k frontám
 
 **Co se stane, když nahraji 5 souborů najednou?**
-Všechny se zařadí do fronty. Lokální přepis je zpracuje postupně jeden po druhém. Na Nástěnce uvidíte, kolik souborů čeká a odhadovanou dobu.
+Všechny se zařadí do fronty. Lokální přepis je zpracuje postupně jeden po druhém. V panelu **Zpracování** na Nástěnce uvidíte, kolik souborů čeká a odhadovanou dobu.
 
 **Musím čekat u obrazovky?**
 Ne. Zpracování běží na serveru na pozadí. Můžete zavřít prohlížeč a vrátit se později — pokud máte zapnuté [e-mailové notifikace](settings.md#e-mailove-notifikace), dostanete upozornění.

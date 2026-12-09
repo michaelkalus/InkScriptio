@@ -22,12 +22,12 @@ If the recording contained several people and you used the **WhisperX** model, c
 
 ## Dashboard
 
-After you sign in, the **Dashboard** opens:
+After you sign in, the **Dashboard** opens. It has three parts, one below the other:
 
-- **New transcription** — at the top. Drag a recording anywhere onto this area, click **Choose file**, or use **Paste a link** to enter an address to download from. Under the heading you can see which model and language the transcription will use, that it runs on this server, and whether the file is deleted afterwards; **Change** leads to the full form. The line below shows the state of the server queue (details on the [Processing queues](queues.md) page).
+- **New transcription** — the blue panel at the top. Drag a recording anywhere onto the panel, click **Choose file**, or use **Paste a link** to enter an address to download from. Under the heading you can see which model and language the transcription will use, that it runs on this server, and whether the file is deleted afterwards; **Change** leads to the full form.
 - If your default processing is in the cloud, or your default model or language is not available right now, you upload through the **Open upload form** button instead — so a recording is never sent to a provider without you seeing which one.
-- **In progress** — your transcriptions and summaries that are still running, with their progress; shown only while something is running. When the last job finishes, the page refreshes once by itself.
-- **Recent transcriptions** — name, tags, a *summary* badge (only when a finished summary exists), number of speakers, duration and when the transcription finished; **All transcriptions** leads to the full list.
-- At the bottom, one line with your storage (number and size of files, **Manage files** link) and the total number of transcriptions and length of audio. The numbers come from a permanent log, so deleting a transcription does not lower them.
+- **Processing** — a framed panel with your transcriptions and summaries that are still running. The header shows the number of jobs (for example *1 processing · 2 waiting*) and, on the right, the state of the whole server queue (details on the [Processing queues](queues.md) page). When nothing is running, the panel shrinks to one line, *No jobs in progress*.
+- **Recent transcriptions** — a list with the name, tags, a *summary* badge (only when a finished summary exists), number of speakers, duration and when the transcription finished; **All transcriptions** leads to the full list.
+- At the bottom, a quiet band with this month's number of transcriptions and length of audio, your storage and a **Manage files** link. The counts come from a permanent log, so deleting a transcription does not lower them.
 
-The **Record** and **New Transcription** buttons in the top bar lead to live recording and to the full upload form.
+The **Record** button in the top bar leads to live recording (a microphone icon on a phone). On the other pages the top bar also has **New Transcription** with the full form; on the Dashboard the blue panel takes its place.
