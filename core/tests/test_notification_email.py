@@ -94,3 +94,35 @@ class CompletedEmailTest(TestCase):
         with patch('core.notifications.send_notification_email.delay') as delay:
             _send_transcription_notification(self.transcription, 'transcription_failed', error_message='x')
         self.assertNotIn('transcription_expires', delay.call_args[0][2])
+
+
+@override_settings(EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+                   SITE_URL='https://ink.example.com')
+class EmailLayoutTest(TestCase):
+    """Shared email layout: logo above the card, link to the transcription list."""
+
+    def setUp(self):
+        self.user = User.objects.create_user('layoutuser', 'layout@example.com', 'password')
+
+    def _html(self):
+        ctx = {'transcription_id': 'abc', 'filename': 'm.mp3', 'username': 'layoutuser'}
+        with translation.override('en'):
+            _send_transcription_completed_email(self.user, ctx)
+        return mail.outbox[-1].alternatives[0][0]
+
+    def test_logo_is_absolute_url(self):
+        html = self._html()
+        self.assertIn('src="https://ink.example.com/static/inkscriptio_logo_navbar.', html)
+        self.assertIn('alt="InkScriptio"', html)
+
+    def test_wordmark_when_logo_cannot_be_resolved(self):
+        with patch('core.notifications.static', side_effect=ValueError):
+            html = self._html()
+        self.assertNotIn('<img', html)
+        self.assertIn('InkScriptio</span>', html)
+
+    def test_completed_links_to_transcription_list(self):
+        html = self._html()
+        self.assertIn('href="https://ink.example.com/transcriptions/abc/"', html)
+        self.assertIn('href="https://ink.example.com/transcriptions/"', html)
+        self.assertIn('All transcriptions', html)
