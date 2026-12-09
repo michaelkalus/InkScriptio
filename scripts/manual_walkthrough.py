@@ -134,7 +134,7 @@ class Walkthrough:
 
     def shot_login_page(self, page):
         # The sign-in page needs a signed-out browser.
-        context = page.context.browser.new_context(viewport=VIEWPORT, locale=self.args.locale)
+        context = page.context.browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=self.args.locale)
         anonymous = context.new_page()
         anonymous.goto(self.url("accounts/login/"))
         self.settle(anonymous)
@@ -248,8 +248,7 @@ class Walkthrough:
         page.goto(self.detail_url)
         self.settle(page)
         section = page.locator("#tag-section")
-        section.locator("button").last.click()
-        field = section.locator("input[type='text']")
+        field = page.locator("#tag-input")
         field.fill(self.args.extra_tag)
         with page.expect_response(lambda r: "add-tag" in r.url) as info:
             field.press("Enter")
@@ -272,8 +271,8 @@ class Walkthrough:
     def summary(self, page):
         page.goto(self.detail_url)
         self.settle(page)
-        page.click("#tab-summary")
-        page.wait_for_timeout(500)
+        # The form lives in the side panel; the summary tab only exists once a
+        # summary is finished, and the page reloads by itself when it is.
         if page.locator("#generate-summary-btn").count() == 0:
             raise AssertionError("summary form not available (no AI model configured?)")
         select = page.locator("#summary-template")
@@ -283,8 +282,7 @@ class Walkthrough:
         deadline = time.time() + self.args.summary_timeout
         while time.time() < deadline:
             page.wait_for_timeout(5000)
-            if page.locator("[id^='summary-']:not(#summary-empty-state):not(#summary-progress-container)"
-                            ":not(#summary-progress-section):not(#summary-queue-message):not(#summary-template)").count():
+            if page.locator("#tab-summary").count():
                 break
         else:
             raise AssertionError(f"no summary within {self.args.summary_timeout}s")
@@ -319,7 +317,7 @@ class Walkthrough:
     def admin_pages(self, browser):
         # The admin interface is not translated; an English browser keeps
         # Django's own labels (Save, History) English as well.
-        context = browser.new_context(viewport=VIEWPORT, locale="en-GB")
+        context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale="en-GB")
         page = context.new_page()
         page.goto(f"{self.base}/admin/login/")
         page.fill("input[name='username']", self.args.admin_user)
@@ -354,7 +352,7 @@ class Walkthrough:
         args = self.args
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=not args.headed)
-            context = browser.new_context(viewport=VIEWPORT, locale=args.locale)
+            context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=args.locale)
             page = context.new_page()
             if not self.step("sign in", self.login, page, args.user, args.password):
                 browser.close()
