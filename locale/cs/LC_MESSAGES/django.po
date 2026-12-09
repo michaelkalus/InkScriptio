@@ -3724,3 +3724,6 @@ msgstr[3] "%(counter)s souborů, %(size)s"
 
 msgid "no transcriptions yet"
 msgstr "zatím žádný přepis"
+
+msgid "NVIDIA Canary 1B v2 (Local)"
+msgstr "NVIDIA Canary 1B v2 (lokální)"
