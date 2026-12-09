@@ -20,4 +20,4 @@ InkScriptio běží jako sada kontejnerů (webová aplikace, PostgreSQL, Redis a
 ## Kde se co nastavuje
 
 - **Soubor `.env`** obsahuje nastavení, které se čte při startu kontejnerů: tajné klíče, přístupy k databázi, cesty k modelům, klíče cloudových služeb, SMTP a SSO.
-- **Administrace Django** (`/admin/`, rozhraní je anglicky) obsahuje nastavení, které lze měnit za běhu: povolené modely, výchozí model a strategii, doby uchování dat, secure mode, živý přepis a uživatelské účty. Většina z toho je na stránce **Site Settings**, popsané pole po poli na stránce [Site Settings](site-settings.md); účtům se věnuje stránka [Uživatelé](users.md).
+- **Administrace Django** (`/admin/`, rozhraní je česky i anglicky a přepíná se v nabídce účtu vlevo dole) obsahuje nastavení, které lze měnit za běhu: povolené modely, výchozí model a strategii, doby uchování dat, secure mode, živý přepis a uživatelské účty. Většina z toho je na stránce **Site Settings**, popsané pole po poli na stránce [Site Settings](site-settings.md); účtům se věnuje stránka [Uživatelé](users.md).

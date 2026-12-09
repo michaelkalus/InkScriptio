@@ -659,13 +659,15 @@ def check_whisper_configuration() -> dict:
     - message: str - status message
     - available_models: list - list of available models
     """
+    from django.utils.translation import gettext
+
     config = get_whisper_config()
 
     # If not in offline mode, everything is OK
     if not config['local_files_only']:
         return {
             'ok': True,
-            'message': 'Online mode - models will be downloaded as needed',
+            'message': gettext('Online mode - models will be downloaded as needed'),
             'available_models': ['tiny', 'base', 'small', 'medium', 'large-v3'],
             'offline_mode': False,
         }
@@ -676,7 +678,7 @@ def check_whisper_configuration() -> dict:
     if not models_dir:
         return {
             'ok': False,
-            'message': 'WHISPER_LOCAL_FILES_ONLY=True but WHISPER_MODELS_DIR is not set',
+            'message': gettext('WHISPER_LOCAL_FILES_ONLY=True but WHISPER_MODELS_DIR is not set'),
             'available_models': [],
             'offline_mode': True,
         }
@@ -684,7 +686,7 @@ def check_whisper_configuration() -> dict:
     if not os.path.isdir(models_dir):
         return {
             'ok': False,
-            'message': f'WHISPER_LOCAL_FILES_ONLY=True but models directory does not exist: {models_dir}',
+            'message': gettext('WHISPER_LOCAL_FILES_ONLY=True but models directory does not exist: %(path)s') % {'path': models_dir},
             'available_models': [],
             'offline_mode': True,
         }
@@ -694,14 +696,15 @@ def check_whisper_configuration() -> dict:
     if not available:
         return {
             'ok': False,
-            'message': f'WHISPER_LOCAL_FILES_ONLY=True but no models found in: {models_dir}. Run: python scripts/download_models.py',
+            'message': gettext('WHISPER_LOCAL_FILES_ONLY=True but no models found in: %(path)s. Run: python scripts/download_models.py') % {'path': models_dir},
             'available_models': [],
             'offline_mode': True,
         }
 
     return {
         'ok': True,
-        'message': f'Offline mode - {len(available)} model(s) available: {", ".join(available)}',
+        'message': gettext('Offline mode - %(count)s model(s) available: %(models)s') % {
+            'count': len(available), 'models': ', '.join(available)},
         'available_models': available,
         'offline_mode': True,
     }
