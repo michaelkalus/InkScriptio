@@ -6,7 +6,8 @@
 |---|---|---|
 | Linux + GPU NVIDIA, Docker | **Podporováno** | Platforma, na které se InkScriptio vyvíjí a provozuje |
 | Linux bez GPU, Docker | Experimentální | Modely Whisper na CPU s překryvným souborem pro CPU. Pro toto vydání neprošlo zkušebním spuštěním |
-| macOS (Apple Silicon nebo Intel), Docker Desktop | Experimentální | Pouze CPU. Backend pro Metal ani MLX neexistuje, takže se GPU Macu nevyužije. Pro toto vydání neprošlo zkušebním spuštěním |
+| macOS Apple Silicon (M1 a novější), Docker + nativní worker | Experimentální | Lokální přepis běží v nativním workeru na GPU Applu (MLX, Metal); modely Whisper a Parakeet, diarizace na MPS. Změřeno na M2 Pro, viz [macOS](#macos) |
+| macOS Intel, Docker Desktop | Experimentální | Pouze CPU s překryvným souborem pro CPU. Pro toto vydání neprošlo zkušebním spuštěním |
 | Windows | Netestováno | WSL 2 s GPU NVIDIA může fungovat stejně jako Linux; nikdo to neověřil |
 
 „Experimentální“ znamená, že konfigurace je součástí projektu a měla by
@@ -111,6 +112,41 @@ Whisper, přesnost na schůzkách s více mluvčími, chybovost diarizace,
 souběžná zátěž a jakákoli jiná GPU. Reprodukovatelná měření uvítáme; uveďte
 prosím model, typ výpočtu, hardware, délku nahrávky a nastavení.
 
+<a id="mac-m2-pro"></a>
+### MacBook Pro M2 Pro, 16 GB
+
+Nativní worker (MLX a MPS), stejné dvě 60minutové nahrávky jako u RTX 3060
+výše. Časy celé úlohy v aplikaci včetně načtení modelu a diarizace:
+
+| Model | Syntetická nahrávka (3 638 s) | Audiokniha (3 600 s) | Rychlost (celkem) | Proti RTX 3060 |
+|---|---|---|---|---|
+| NVIDIA Parakeet TDT 0.6B v3 | 4 min 4 s | 3 min 58 s | 15x rychleji než reálný čas | 1,5x až 1,6x pomaleji |
+| WhisperX `large-v3` (MLX `large-v3` + diarizace) | 12 min 13 s | 11 min 31 s | 5x rychleji než reálný čas | 1,3x až 2,1x pomaleji |
+| NVIDIA Canary 1B v2 | nenabízí se | nenabízí se | | |
+
+Přesnost na stejné audioknize a stejným postupem jako výše:
+
+| Model | WER | CER | Slova chybějící v přepisu | Přepsaných znaků |
+|---|---|---|---|---|
+| WhisperX `large-v3` (MLX, detekce řeči Silero) | 13,3 % | 3,0 % | 62 | 45 487 |
+| NVIDIA Parakeet TDT 0.6B v3 (MLX) | 20,3 % | 5,3 % | 120 | 44 455 |
+
+MLX Whisper přepisuje stejně jako WhisperX na Linuxu jen úseky, které detektor
+Silero označí za řeč, v oknech nejvýš 30 s, každé okno samostatně. Dřívější
+verze dekódovala celý soubor jedním průchodem: na audioknize vynechala
+502 slov (WER 20,7 %) a trvala 30 min 31 s. Parakeet na Macu dělí nahrávku
+na 2minutové úseky (parakeet-mlx), na Linuxu na 10minutové; to je
+pravděpodobná příčina horší WER než na RTX 3060 (17,4 %).
+
+Na 3minutovém úseku skutečné porady trvalo samotné rozpoznání řeči 4,7 s
+s Parakeetem (MLX), 18 s s Whisperem `turbo` (MLX) a 39 s s `large-v3` (MLX);
+faster-whisper `turbo` na CPU (`int8`), tedy cesta bez nativního workeru,
+potřeboval 62 s. Diarizace pyannote trvala 15 s na MPS a 129 s na CPU.
+Špička paměti procesu workeru byla 9,3 GB s WhisperX a až 12,8 GB, když
+v jednom procesu běžel Parakeet a po něm WhisperX (MLX a pyannote ve sdílené
+paměti), takže na Macu s 16 GB nespouštějte současně velký model v Ollamě.
+Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
+
 ## Poznámky k modelům
 
 - **faster-whisper / WhisperX**: váhy `large-v3` potřebují zhruba 5 GB VRAM ve
@@ -153,10 +189,72 @@ obsahuje knihovny CUDA.
 
 ### macOS
 
-Na Macu běží aplikace v linuxovém virtuálním stroji Docker Desktopu, který
-nemá přístup ke GPU Applu. Použijte výše uvedený překryvný soubor pro CPU
-a přidělte Docker Desktopu dostatek paměti (8 GB nebo více). Ollamu
-nainstalujte jako nativní aplikaci pro macOS, která GPU Applu využívá,
-a `OLLAMA_BASE_URL` nasměrujte na `http://host.docker.internal:11434/v1`.
+Docker Desktop (i colima) spouští kontejnery v linuxovém virtuálním stroji,
+který nemá přístup ke GPU Applu. Na Macu s Apple Silicon proto běží web,
+Postgres, Redis a ostatní workery v Dockeru, ale **worker pro lokální přepis
+běží nativně v macOS** a využívá GPU přes Apple MLX (Metal) a PyTorch MPS.
+Bez nativního workeru by přepis běžel na CPU zhruba 3x až 13x pomaleji
+(viz [měření](#mac-m2-pro)).
 
-Nativní worker pro macOS s akcelerací na GPU není k dispozici.
+| Model | Na macOS | Backend |
+|---|---|---|
+| Whisper `tiny` až `large-v3`, `turbo` | Ano | mlx-whisper (GPU) |
+| WhisperX `large-v3` | Ano | mlx-whisper `large-v3` + diarizace pyannote (GPU); bez zarovnání slov |
+| NVIDIA Parakeet TDT 0.6B v3 | Ano | parakeet-mlx (GPU) |
+| NVIDIA Canary 1B v2, Qwen3-ASR 1.7B | Ne | Nenabízí se, nemají port pro MLX |
+| Diarizace (pyannote) | Ano | PyTorch MPS (GPU) |
+| Živý přepis | Ano, pomalejší | faster-whisper na CPU v kontejneru `web` |
+
+**1. Docker** s překryvným souborem pro macOS (odebere rezervace GPU NVIDIA,
+vypne kontejner `celery-local`, zpřístupní Postgres a Redis na `127.0.0.1`
+a omezí nabídku modelů na ty, které na Macu fungují):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.macos.yml up -d --build
+```
+
+Místo `-f` můžete do `.env` přidat
+`COMPOSE_FILE=docker-compose.yml:docker-compose.macos.yml`.
+
+**2. Nativní worker** (Python 3.11 a ffmpeg z Homebrew). Virtuální prostředí
+nezakládejte ve složce synchronizované přes iCloud (např. Plocha nebo
+Dokumenty), iCloud z ní odsouvá soubory a import pak visí:
+
+```bash
+brew install python@3.11 ffmpeg
+python3.11 -m venv .venv-macos
+.venv-macos/bin/pip install -r requirements-macos.txt
+scripts/macos-worker.sh
+```
+
+Skript čte `.env` stejně jako kontejnery (hesla, `WHISPERX_HF_TOKEN`) a přepíše
+jen to, co se na hostiteli liší: připojení k Postgres a Redis přes `127.0.0.1`,
+`MEDIA_ROOT` a adresáře modelů pod `DATA_DIR`, `WHISPER_DEVICE=mps`. Modely
+MLX se stáhnou při prvním použití do `DATA_DIR/models/mlx` (Whisper `turbo`
+1,6 GB, `large-v3` 3,1 GB, Parakeet 2,5 GB); `WHISPER_LOCAL_FILES_ONLY` z `.env`
+platí jen pro kontejnery, stahování modelů MLX zakáže `MLX_LOCAL_FILES_ONLY=True`.
+
+Worker zpracovává jednu úlohu najednou v jednom vlákně (`--pool=threads`),
+protože Metal nepřežije `fork()`. Vlákno nejde násilně ukončit: zrušený přepis
+se zastaví až na konci rozpoznávání řeči, před diarizací. Opakování jedné
+neúspěšné části (chunku) není na Macu dostupné, přepište soubor znovu.
+
+Ollamu nainstalujte jako nativní aplikaci pro macOS, která GPU Applu využívá,
+a `OLLAMA_BASE_URL` nasměrujte na `http://host.docker.internal:11434/v1`. Na
+Macu s 16 GB sdílí model pro přepis, LLM i systém jednu paměť; pro Ollamu
+volte malý model (do 8B) a malé kontextové okno.
+
+**Řešení potíží:**
+
+- Pokud na Macu běží Redis nebo Postgres (např. z Homebrew) na portu 6379
+  nebo 5432, Docker port nepublikuje a worker by se připojil k cizímu serveru;
+  úlohy by zůstaly ve stavu „čeká“. Skript to pozná a nespustí se. Nastavte
+  v `.env` volný port, např. `REDIS_HOST_PORT=6380` nebo
+  `POSTGRES_HOST_PORT=55432`, a Docker znovu spusťte.
+- S colimou místo Docker Desktopu může stahování image viset na
+  `load metadata`, pokud `~/.docker/config.json` obsahuje
+  `"credsStore": "desktop"` a Docker Desktop neběží. Klíč odstraňte, nebo
+  spusťte Docker Desktop.
+
+Na Macu s procesorem Intel MLX nefunguje; použijte překryvný soubor pro CPU
+popsaný výše.

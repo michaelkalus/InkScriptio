@@ -189,7 +189,7 @@ msgstr ""
 
 #: core/forms.py:73 core/models.py:165
 msgid "Local Secure (100% Private)"
-msgstr ""
+msgstr "Local (on this server)"
 
 #: core/forms.py:84
 msgid "Please provide either a file upload or a URL to download from."
@@ -348,7 +348,7 @@ msgstr ""
 
 #: core/models.py:166
 msgid "Cloud Fast (API Based)"
-msgstr ""
+msgstr "Cloud (provider API)"
 
 #: core/models.py:333
 msgid "Transcription"
@@ -607,6 +607,9 @@ msgstr ""
 
 #: core/views.py
 msgid "This part cannot be retried. Start a new transcription of the file instead."
+msgstr ""
+
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
 msgstr ""
 
 #: core/views.py:1038
@@ -2013,7 +2016,7 @@ msgstr ""
 
 #: templates/core/transcription_detail.html:762
 #, python-format
-msgid "Estimated time: +- %(time)s"
+msgid "Estimated time: ~%(time)s"
 msgstr ""
 
 #: templates/core/transcription_detail.html:764
@@ -2222,10 +2225,8 @@ msgid "Secure Local"
 msgstr ""
 
 #: templates/core/upload.html:222
-#, python-format
 msgid ""
-"Processing happens on this server. Data never leaves your infrastructure. "
-"100%% Private."
+"Processing happens on this server. Data never leaves your infrastructure."
 msgstr ""
 
 #: templates/core/upload.html:240
@@ -3410,6 +3411,10 @@ msgstr ""
 msgid "The triggering automation no longer exists."
 msgstr ""
 
+#, python-format
+msgid "%(seconds)d s"
+msgstr ""
+
 #: core/models.py
 #, python-format
 msgid "Step %(position)d: the summary template was deleted."
@@ -3919,3 +3924,421 @@ msgstr ""
 
 #~ msgid "Vynuceno administrátorem."
 #~ msgstr "Vynuceno administrátorem."
+
+msgid "%(minutes)d min %(seconds)02d s"
+msgstr ""
+
+#: templates/base.html
+msgid "Main navigation"
+msgstr ""
+
+#: templates/base.html
+msgid "Open menu"
+msgstr ""
+
+#: templates/base.html
+msgid "opens in a new tab"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "New transcription"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Drop a recording here or choose a file. Audio and video."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Link to a recording"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Transcribe"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "on this server"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "file deleted after transcription"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Change"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Choose file"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Paste a link"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Upload a file"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Your default is cloud processing. Choose the provider in the upload form before the recording is sent."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Your default model does not support the default language. Choose the model and language in the upload form."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Your default model is not available. Choose a model in the upload form."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Open upload form"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Recent transcriptions"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "All transcriptions"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Speakers"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Finished"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "summary"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "No transcriptions yet. Your first one will appear here."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Server queue:"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "local %(processing)s processing, %(waiting)s waiting"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(minutes)s min"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "cloud %(count)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "summaries %(count)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Server queue is empty, a new transcription starts right away."
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "In progress"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Transcribing..."
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(time)s in total"
+msgstr ""
+
+#: templates/core/dashboard.html
+msgid "Progress"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "today %(time)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "yesterday %(time)s"
+msgstr ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s speaker"
+msgid_plural "%(counter)s speakers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "Storage: %(counter)s file, %(size)s"
+msgid_plural "Storage: %(counter)s files, %(size)s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio in total"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio in total"
+msgstr[0] ""
+msgstr[1] ""
+
+#: templates/core/transcription_detail.html
+msgid "Cancel transcription"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Click a name to rename it everywhere."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Copy text"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Could not save. Please try again."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Create another summary"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Edit text"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "File"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Full summary"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "More actions"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Next match"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "No matches"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Not created yet. A language model prepares it from the transcript text."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Play"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Play from %(time)s"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Change speaker (%(speaker)s)"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Playback speed"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Position"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Previous match"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Rename speaker in all segments"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Search in transcript"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Summaries"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Title"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcript"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcript views"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Transcription failed"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Unknown error"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Volume"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "cloud"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Processing details"
+msgstr ""
+
+# Dashboard: processing panel and usage band
+msgctxt "dashboard panel"
+msgid "Processing"
+msgstr "Processing"
+
+msgid "%(counter)s processing"
+msgid_plural "%(counter)s processing"
+msgstr[0] "%(counter)s processing"
+msgstr[1] "%(counter)s processing"
+
+msgid "%(counter)s waiting"
+msgid_plural "%(counter)s waiting"
+msgstr[0] "%(counter)s waiting"
+msgstr[1] "%(counter)s waiting"
+
+msgid "No jobs in progress"
+msgstr "No jobs in progress"
+
+msgid "This month:"
+msgstr "This month:"
+
+msgid "Storage:"
+msgstr "Storage:"
+
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+msgstr[0] "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgstr[1] "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+
+msgid "%(counter)s file, %(size)s"
+msgid_plural "%(counter)s files, %(size)s"
+msgstr[0] "%(counter)s file, %(size)s"
+msgstr[1] "%(counter)s files, %(size)s"
+
+msgid "no transcriptions yet"
+msgstr "no transcriptions yet"
+
+# Multi-file upload
+msgid "Waiting"
+msgstr ""
+
+msgid "Done"
+msgstr ""
+
+msgid "Upload failed."
+msgstr ""
+
+msgid "Try again"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Uploading {current} of {total}"
+msgstr ""
+
+msgid "{done} of {total} uploaded"
+msgstr ""
+
+msgid "You can upload at most {max} files at once."
+msgstr ""
+
+msgid "The file is too large."
+msgstr ""
+
+msgid "Hourly upload limit reached. Try again later."
+msgstr ""
+
+msgid "{count} files selected"
+msgstr ""
+
+msgid "This file is still being processed. Try again in a moment."
+msgstr ""
+
+msgid "Drop recordings here or choose files. Audio and video."
+msgstr ""
+
+msgid "Choose files"
+msgstr ""
+
+msgid "Drop files here or click to browse"
+msgstr ""
+
+msgid "You have been signed out. Reload the page, sign in and upload the files again."
+msgstr ""
+
+msgid "Try all again"
+msgstr ""
+
+msgid "Folders cannot be uploaded. Choose the files inside."
+msgstr ""
+
+msgid "File too small to detect type."
+msgstr ""
+
+#, python-format
+msgid "File type \"%(mime_type)s\" is not supported. Only audio/video files are allowed."
+msgstr ""
+
+msgid "Send one file per request. Uploading several files at once needs JavaScript in the browser."
+msgstr ""
+
+msgid "The transcription could not be queued. Try again in a moment."
+msgstr ""
+
+msgid "Search text or speaker..."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr ""
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr ""

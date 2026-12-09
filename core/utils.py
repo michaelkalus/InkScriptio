@@ -153,12 +153,13 @@ def validate_content_is_media(content: bytes) -> dict:
     - error: str (if invalid)
     """
     import magic
+    from django.utils.translation import gettext
 
     if len(content) < 12:
         return {
             'valid': False,
             'mime_type': None,
-            'error': 'File too small to detect type.',
+            'error': gettext('File too small to detect type.'),
         }
 
     mime = magic.Magic(mime=True)
@@ -174,7 +175,9 @@ def validate_content_is_media(content: bytes) -> dict:
     return {
         'valid': False,
         'mime_type': detected_mime,
-        'error': f'File type "{detected_mime}" is not supported. Only audio/video files are allowed.',
+        'error': gettext('File type "%(mime_type)s" is not supported. Only audio/video files are allowed.') % {
+            'mime_type': detected_mime,
+        },
     }
 
 
@@ -572,8 +575,17 @@ def is_whisper_model_available(model_size: str) -> bool:
     - local_files_only is True and the model exists in models_dir
     - it is a cloud-based model or placeholder
     """
-    # Cloud models and placeholders are always "available" for the dispatcher
-    if model_size in ['openai-whisper', 'google-stt', 'nvidia-parakeet', 'nvidia-canary-1b-v2', 'elevenlabs-stt', 'deepgram-nova3']:
+    # Cloud models are always "available" for the dispatcher
+    if model_size in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']:
+        return True
+
+    # macOS worker: only Apple Silicon (MLX) models, from the MLX model cache
+    from core import apple_silicon
+    if apple_silicon.is_macos_platform():
+        return apple_silicon.is_model_available(model_size)
+
+    # NeMo placeholders: availability is resolved when the model loads
+    if model_size in ['nvidia-parakeet', 'nvidia-canary-1b-v2']:
         return True
 
     config = get_whisper_config()

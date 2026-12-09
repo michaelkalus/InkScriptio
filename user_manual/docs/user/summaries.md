@@ -4,18 +4,20 @@ InkScriptio umí z dokončeného přepisu automaticky vygenerovat strukturované
 
 ## Jak vygenerovat shrnutí
 
-![Záložka Shrnutí v detailu přepisu](../assets/screenshots/transcription-summary.png)
+![Souhrn v detailu přepisu](../assets/screenshots/transcription-summary.png)
 
 1. Otevřete detail dokončeného přepisu.
-2. Přejděte na záložku **Shrnutí**.
+2. V panelu vpravo najděte sekci **Souhrn** (na telefonu pod přepisem, odkaz **Souhrn ↓** u záložek). Pokud už přepis nějaký souhrn má, rozbalte **Vytvořit další souhrn**.
 3. Vyberte **šablonu** — každá šablona určuje, co a jak má AI vypsat (viz níže).
-4. Klikněte na **Generovat shrnutí**.
-5. Vyčkejte — zpracování trvá obvykle 20–180 sekund podle délky nahrávky.
+4. Klikněte na **Generovat**.
+5. Vyčkejte — pod formulářem uvidíte, zda shrnutí čeká ve frontě, nebo se generuje. Zpracování trvá obvykle 20–180 sekund podle délky nahrávky; po dokončení se stránka obnoví a otevře záložku **Souhrn**.
+
+Hotový souhrn má v detailu vlastní záložku **Souhrn** s celým textem; v panelu vpravo je jeho začátek a odkaz **Celý souhrn**.
 
 **Lokální, nebo cloudové shrnutí.** Pokud administrátor povolil cloudovou sumarizaci, je nad výběrem šablony přepínač **Lokální** / **Cloud**. Lokální shrnutí vytvoří model na vašem serveru (Ollama), cloudové pošle text přepisu poskytovateli (Claude). Pod formulářem je vždy uvedeno, která varianta se použije. Je-li zapnutý secure mode pro sumarizaci nebo cloudová sumarizace povolena není, přepínač se nezobrazí a shrnutí vzniká vždy lokálně.
 
 !!! info "Dostupnost funkce"
-    Shrnutí je dostupné pouze pokud administrátor nakonfiguroval AI model. Pokud záložka Shrnutí chybí, obraťte se na správce systému.
+    Shrnutí je dostupné pouze pokud administrátor nakonfiguroval AI model. Pokud v sekci **Souhrn** chybí formulář nebo generování hlásí nedostupný model, obraťte se na správce systému.
 
     **Aktuálně dostupné modely pro shrnutí:**
 
@@ -65,10 +67,10 @@ FORMÁT: Používej odrážky. Buď stručný, ale konkrétní. Uváděj jména,
 
 ## Správa shrnutí
 
-- **Historie**: Všechna shrnutí pro jeden přepis jsou uložena — každé vygenerování vytvoří nový záznam.
+- **Historie**: Všechna shrnutí pro jeden přepis jsou uložena — každé vygenerování vytvoří nový záznam. Má-li přepis více souhrnů, přepínáte mezi nimi tlačítky nad textem v záložce **Souhrn**.
 - **Kopírovat**: Kliknutím na **Kopírovat** zkopírujete text do schránky.
 - **Smazat**: Jednotlivá shrnutí lze smazat tlačítkem **Smazat**.
-- **Nové shrnutí**: Kdykoli lze vygenerovat další shrnutí s jinou šablonou.
+- **Nové shrnutí**: Kdykoli lze vygenerovat další shrnutí s jinou šablonou (**Vytvořit další souhrn** v panelu vpravo).
 
 ## Export shrnutí
 

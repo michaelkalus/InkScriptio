@@ -1,4 +1,5 @@
 """AI disclosure notice (AI Act art. 50) in exports, file metadata and clipboard data."""
+import json
 import re
 import zipfile
 from io import BytesIO
@@ -210,10 +211,12 @@ class ClipboardDataTest(AiDisclosureBase):
 
     def test_page_carries_notices_for_clipboard(self):
         html = self._page()
-        match = re.search(r'<script id="ai-disclosure-data"[^>]*>(.*?)</script>', html, re.S)
+        # The notices travel in the page's JSON config read by transcription_detail.js
+        match = re.search(r'<script id="detail-config"[^>]*>(.*?)</script>', html, re.S)
         self.assertIsNotNone(match)
-        self.assertIn('"transcription": ""', match.group(1))
-        self.assertIn('"summary": "Shrnut', match.group(1))
+        disclosure = json.loads(match.group(1))['aiDisclosure']
+        self.assertEqual(disclosure['transcription'], '')
+        self.assertTrue(disclosure['summary'].startswith('Shrnut'))
 
     def test_hostile_notice_is_escaped(self):
         _set(ai_disclosure_summary_text='</script><b>x')

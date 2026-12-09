@@ -11,8 +11,8 @@
 **V detailu přepisu** — po dokončení přepisu:
 
 1. Otevřete detail přepisu.
-2. V sekci štítků (pod názvem souboru) klikněte na **+ Přidat štítek**.
-3. Začněte psát — aplikace nabídne existující štítky, které jste dříve použili.
+2. V panelu vpravo najděte sekci **Štítky** a klikněte do pole **Přidat štítek**.
+3. Začněte psát — aplikace nabídne existující štítky, které jste dříve použili (vybrat je můžete i šipkami a klávesou **Enter**).
 4. Pokud štítek neexistuje, jednoduše zadejte nový název a stiskněte **Enter** — vytvoří se automaticky.
 
 ## Odebrání štítku

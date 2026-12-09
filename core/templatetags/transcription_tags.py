@@ -9,6 +9,26 @@ from core import languages as transcription_languages
 register = template.Library()
 
 
+@register.filter
+def model_label(key):
+    """Human label for a model key such as 'nvidia-parakeet'."""
+    from core.models import Transcription
+    return dict(Transcription.WhisperModel.choices).get(key, key)
+
+
+@register.filter
+def strategy_label(key):
+    """Human label for a strategy key such as 'local_secure'."""
+    from core.models import Transcription
+    return dict(Transcription.Strategy.choices).get(key, key)
+
+
+@register.simple_tag
+def upload_max_bytes():
+    """Largest file the upload queue sends, in bytes (0 = no check in the browser)."""
+    return max(int(getattr(settings, 'UPLOAD_MAX_FILE_MB', 500)), 0) * 1024 * 1024
+
+
 @register.simple_tag
 def static_exists(path):
     """Check if a file exists in the static directory."""
@@ -53,6 +73,8 @@ def format_duration(seconds):
         if minutes > 0:
             return f"{hours}h {minutes}m"
         return f"{hours}h"
+    if minutes == 0:
+        return _("%(seconds)d s") % {"seconds": total_seconds % 60}
     return f"{minutes}min"
 
 
@@ -208,3 +230,25 @@ def chunk_retry_in_flight(chunk):
     """True when a retry of this failed-chunk entry was requested recently."""
     from core.models import Transcription
     return Transcription.chunk_retry_in_flight(chunk)
+
+
+@register.filter
+def relative_day(value):
+    """'today 22:01', 'yesterday 21:19', else '7. 12.' (with the year when not this year)."""
+    if not value:
+        return ''
+    from django.utils import timezone
+    from django.utils.formats import date_format
+
+    local = timezone.localtime(value) if timezone.is_aware(value) else value
+    today = timezone.localdate()
+    days = (today - local.date()).days
+    time_part = local.strftime('%H:%M')
+    if days == 0:
+        return _('today %(time)s') % {'time': time_part}
+    if days == 1:
+        return _('yesterday %(time)s') % {'time': time_part}
+    czech = (get_language() or '').startswith('cs')
+    if local.year == today.year:
+        return date_format(local, 'j. n.' if czech else 'M j')
+    return date_format(local, 'j. n. Y' if czech else 'M j, Y')

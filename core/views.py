@@ -4,6 +4,7 @@ import uuid
 import os
 import re
 import subprocess
+from functools import wraps
 import tempfile
 from pathlib import Path
 from django.shortcuts import render, redirect, get_object_or_404
@@ -17,6 +18,7 @@ from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 import json
+from django.core.cache import cache
 from django.core.serializers.json import DjangoJSONEncoder
 from django.conf import settings
 from django_ratelimit.decorators import ratelimit
@@ -99,6 +101,21 @@ def get_queue_stats():
     return stats
 
 
+# Statuses in which a transcription is still working (UI keeps polling)
+ACTIVE_TRANSCRIPTION_STATUSES = ('pending', 'downloading', 'processing')
+
+
+def _status_poll_key(group, request):
+    """Rate limit status polling per user AND transcription.
+
+    Keyed only by user, several open detail tabs (each polling every 2s) shared
+    one budget; once it ran out the endpoint answered 403, htmx dropped the
+    response and the badge stopped moving.
+    """
+    pk = request.resolver_match.kwargs.get('pk') if request.resolver_match else ''
+    return f"{request.user.pk}:{pk}"
+
+
 def ratelimit_error_view(request, exception):
     """Custom error view for rate limited requests."""
     if request.headers.get('HX-Request'):
@@ -109,49 +126,76 @@ def ratelimit_error_view(request, exception):
     return redirect('core:dashboard')
 
 
-@login_required
-def dashboard(request):
-    """Main dashboard with processing queue, recent items, and stats."""
-    from django.db.models import Sum
+# Summary result statuses that mean "not a usable summary yet".
+_UNFINISHED_SUMMARY_STATUSES = ('queued', 'processing', 'failed', 'error')
+
+
+def _dashboard_processing_context(user):
+    """Active transcriptions and summaries for the dashboard 'In progress' section."""
+    from core.models import AIToolResult
     from django.utils import timezone
+    from datetime import timedelta
 
-    user_transcriptions = Transcription.objects.visible().filter(
-        owner=request.user
-    ).select_related('media_file')
-
-    # Active processing (pending + processing + downloading)
-    processing = user_transcriptions.filter(
+    processing = list(Transcription.objects.visible().filter(
+        owner=user,
         status__in=['pending', 'processing', 'downloading']
-    ).order_by('created_at')
+    ).select_related('media_file').order_by('created_at'))
 
-    # Recent completed/failed (last 5)
-    recent = user_transcriptions.filter(
-        status__in=['completed', 'failed', 'cancelled']
-    ).order_by('-completed_at')[:5]
-
-    # Statistics (from TranscriptionLog - survives transcription deletion)
-    from core.models import TranscriptionLog
-    now = timezone.now()
-    this_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
-    user_logs = TranscriptionLog.objects.filter(user=request.user, status='completed')
-    total_duration = user_logs.aggregate(
-        total=Sum('audio_duration_seconds')
-    )['total'] or 0
-
-    this_month_logs = user_logs.filter(created_at__gte=this_month_start)
-    this_month_duration = this_month_logs.aggregate(
-        total=Sum('audio_duration_seconds')
-    )['total'] or 0
-
-    stats = {
-        'total_count': user_logs.count(),
-        'total_duration_minutes': int(total_duration) // 60,
-        'this_month_count': this_month_logs.count(),
-        'this_month_duration_minutes': int(this_month_duration) // 60,
+    # Only Ollama: cloud summaries run in the celery queue and rarely wait.
+    active_summaries = [
+        r for r in AIToolResult.objects.filter(
+            transcription__owner=user,
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        ).select_related('transcription', 'transcription__media_file', 'template')
+        if r.result.get('status') in ('queued', 'processing')
+    ]
+    running = (sum(1 for t in processing if t.status != 'pending')
+               + sum(1 for r in active_summaries if r.result.get('status') == 'processing'))
+    waiting = len(processing) + len(active_summaries) - running
+    return {
+        'processing': processing,
+        'active_summaries': active_summaries,
+        'job_counts': {'running': running, 'waiting': waiting},
+        'queue_stats': get_queue_stats(),
     }
 
-    # Storage stats
+
+def _speaker_count(segments):
+    """Number of distinct speakers in a segments list (0 when not diarized)."""
+    return len({seg.get('speaker') for seg in (segments or []) if isinstance(seg, dict) and seg.get('speaker')})
+
+
+@login_required
+def dashboard(request):
+    """Dashboard: new transcription first, then work in progress and recent transcriptions."""
+    from django.db.models import Prefetch, Sum
+    from core.models import AIToolResult, TranscriptionLog
+    from .upload_defaults import resolve_quick_upload_defaults
+
+    recent = list(Transcription.objects.visible().filter(
+        owner=request.user,
+        status__in=['completed', 'failed', 'cancelled']
+    ).select_related('media_file').prefetch_related(
+        'tags',
+        Prefetch('ai_results',
+                 queryset=AIToolResult.objects.filter(tool_type=AIToolResult.ToolType.SUMMARY),
+                 to_attr='summary_results'),
+    ).order_by('-completed_at')[:8])
+    for t in recent:
+        t.speaker_count = _speaker_count(t.segments)
+        t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
+
+    # This month's usage (from TranscriptionLog - survives transcription deletion)
+    month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_logs = TranscriptionLog.objects.filter(
+        user=request.user, status='completed', created_at__gte=month_start)
+    month_duration = month_logs.aggregate(total=Sum('audio_duration_seconds'))['total'] or 0
+    stats = {
+        'month_count': month_logs.count(),
+        'month_duration_minutes': int(month_duration) // 60,
+    }
+
     storage_stats = (MediaFile.objects.filter(owner=request.user)
                       .exclude(transcriptions__is_ephemeral=True)
                       .aggregate(
@@ -159,41 +203,35 @@ def dashboard(request):
                           total_size=Sum('file_size')
                       ))
 
-    return render(request, 'core/dashboard.html', {
-        'processing': processing,
+    context = {
         'recent': recent,
         'stats': stats,
-        'queue_stats': get_queue_stats(),
         'storage_stats': storage_stats,
-    })
+        'quick_upload': resolve_quick_upload_defaults(request.user),
+        'quick_upload_i18n': {
+            'uploading': _('Uploading file...'),
+            'downloading': _('Downloading file...'),
+            'processing': _('Processing on server...'),
+            'failed': _('Upload failed. Please check file size and your connection.'),
+        },
+    }
+    context.update(_dashboard_processing_context(request.user))
+    return render(request, 'core/dashboard.html', context)
 
 
 @login_required
 def dashboard_processing(request):
-    """HTMX endpoint for processing queue on dashboard."""
-    processing = Transcription.objects.visible().filter(
-        owner=request.user,
-        status__in=['pending', 'processing', 'downloading']
-    ).select_related('media_file').order_by('created_at')
+    """HTMX poll for the dashboard 'In progress' section.
 
-    # Active summaries (queued or processing) for this user.
-    # Only Ollama — Anthropic goes to celery queue (concurrency=4, rarely queues).
-    from core.models import AIToolResult
-    from django.utils import timezone
-    from datetime import timedelta
-    active_summaries = [
-        r for r in AIToolResult.objects.filter(
-            transcription__owner=request.user,
-            llm_provider='ollama',
-            created_at__gte=timezone.now() - timedelta(hours=1)
-        ).select_related('transcription', 'transcription__media_file', 'template')
-        if r.result.get('status') in ('queued', 'processing')
-    ]
-
-    return render(request, 'core/partials/dashboard_processing.html', {
-        'processing': processing,
-        'active_summaries': active_summaries,
-    })
+    When the section had work (?had=1) and is now empty, the whole page is
+    refreshed once so the recent list and queue line show the finished items.
+    """
+    context = _dashboard_processing_context(request.user)
+    if request.GET.get('had') and not context['processing'] and not context['active_summaries']:
+        response = HttpResponse()
+        response['HX-Refresh'] = 'true'
+        return response
+    return render(request, 'core/partials/dashboard_processing.html', context)
 
 
 def _transcription_language_error(model, language, site_settings):
@@ -207,12 +245,76 @@ def _transcription_language_error(model, language, site_settings):
     return None
 
 
-def render_upload_error(request, error_message, form=None, whisper_status=None, **extra_context):
+def _several_files_error():
+    return _('Send one file per request. Uploading several files at once needs JavaScript in the browser.')
+
+
+UPLOAD_KEY_TTL = 3600
+# A crashed request must not block retries of its file for the whole hour
+UPLOAD_KEY_PENDING_TTL = 300
+UPLOAD_KEY_MAX_LENGTH = 64
+
+
+def _is_batch_upload(request):
+    """True for a request sent by the browser upload queue (static/js/upload_queue.js)."""
+    return request.headers.get('X-Upload-Batch') == '1'
+
+
+def _batch_upload_error(message, code='invalid', status=400):
+    """JSON error for the upload queue. `code` tells the queue whether a retry makes sense."""
+    return JsonResponse({'ok': False, 'code': code, 'error': str(message)}, status=status)
+
+
+def _upload_cache_key(request):
+    """Cache key for the retry key of a queued upload, or None when there is none."""
+    key = request.headers.get('X-Upload-Key', '')
+    if request.method != 'POST' or not _is_batch_upload(request) or not request.user.is_authenticated:
+        return None
+    if not key or len(key) > UPLOAD_KEY_MAX_LENGTH:
+        return None
+    return f'upload-key:{request.user.pk}:{key}'
+
+
+def idempotent_batch_upload(view):
+    """Answer a repeated queued upload (same X-Upload-Key) without storing the file twice.
+
+    The queue retries a file whose answer got lost; the first attempt may have been
+    stored already. Best effort: the key lives in the default cache for an hour.
+    """
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        cache_key = _upload_cache_key(request)
+        if cache_key is None:
+            return view(request, *args, **kwargs)
+        if not cache.add(cache_key, 'pending', UPLOAD_KEY_PENDING_TTL):
+            stored = cache.get(cache_key)
+            if isinstance(stored, dict):
+                return JsonResponse(stored)
+            return _batch_upload_error(
+                _('This file is still being processed. Try again in a moment.'), 'in_progress', 409)
+        try:
+            response = view(request, *args, **kwargs)
+        except Exception:
+            cache.delete(cache_key)
+            raise
+        if response.status_code == 200 and isinstance(response, JsonResponse):
+            cache.set(cache_key, json.loads(response.content), UPLOAD_KEY_TTL)
+        else:
+            cache.delete(cache_key)
+        return response
+    return wrapper
+
+
+def render_upload_error(request, error_message, form=None, whisper_status=None, error_code='invalid', **extra_context):
     """
     Render upload error, handling HTMX requests properly.
+    For queued uploads, returns JSON for the upload queue.
     For HTMX requests, returns just the error partial.
     For regular requests, renders the full page with error message.
     """
+    if _is_batch_upload(request):
+        return _batch_upload_error(error_message, error_code)
+
     if request.headers.get('HX-Request'):
         # For HTMX: return just the error partial
         return render(request, 'core/partials/upload_error.html', {
@@ -230,8 +332,9 @@ def render_upload_error(request, error_message, form=None, whisper_status=None, 
     return render(request, 'core/upload.html', context)
 
 
-@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '30/h'), method='POST', block=True)
 @login_required
+@idempotent_batch_upload
 def upload(request):
     """Handle file upload or URL download."""
     # Check Whisper configuration
@@ -239,6 +342,9 @@ def upload(request):
 
     if request.method == 'POST':
         form = UploadForm(request.POST, request.FILES, user=request.user)
+        if len(request.FILES.getlist('file')) > 1:
+            # Without the browser queue only the last file would be stored, silently
+            return render_upload_error(request, _several_files_error(), form, whisper_status)
         if form.is_valid():
             language = form.cleaned_data['language']
             whisper_model = form.cleaned_data['whisper_model']
@@ -300,7 +406,7 @@ def upload(request):
                         level='WARNING',
                         extra={'filename': uploaded_file.name}
                     )
-                    return render_upload_error(request, validation['error'], form, whisper_status)
+                    return render_upload_error(request, validation['error'], form, whisper_status, error_code='invalid_file')
 
                 mime_type = validation['mime_type']
 
@@ -341,21 +447,35 @@ def upload(request):
             attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
 
             # Trigger Celery task
-            if url:
-                from .tasks import download_url_task
-                download_url_task.delay(
-                    str(media_file.id),
-                    str(transcription.id),
-                    microsoft_token=microsoft_token,
-                )
-            else:
-                from .tasks import transcribe_audio
-                task = transcribe_audio.delay(str(transcription.id))
-                transcription.celery_task_id = task.id
-                transcription.save(update_fields=['celery_task_id'])
+            try:
+                if url:
+                    from .tasks import download_url_task
+                    download_url_task.delay(
+                        str(media_file.id),
+                        str(transcription.id),
+                        microsoft_token=microsoft_token,
+                    )
+                else:
+                    from .tasks import transcribe_audio
+                    task = transcribe_audio.delay(str(transcription.id))
+                    transcription.celery_task_id = task.id
+                    transcription.save(update_fields=['celery_task_id'])
+            except Exception:
+                # The job never reached the queue (broker down...). Leave nothing behind:
+                # a retry would otherwise add a second, orphaned transcription.
+                logger.exception("Could not queue transcription %s", transcription.id)
+                transcription.delete()
+                if media_file.file:
+                    media_file.file.delete(save=False)
+                media_file.delete()
+                error_msg = _('The transcription could not be queued. Try again in a moment.')
+                if _is_batch_upload(request):
+                    return _batch_upload_error(error_msg, 'unavailable', 503)
+                return render_upload_error(request, error_msg, form, whisper_status)
 
-            source = _('downloaded from URL') if url else _('uploaded')
-            messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
+            if not _is_batch_upload(request):
+                source = _('downloaded from URL') if url else _('uploaded')
+                messages.success(request, _('File %(source)s! Transcription started.') % {'source': source})
 
             # Log successful upload
             logger.info(
@@ -376,6 +496,14 @@ def upload(request):
                     'transcription_id': str(transcription.id),
                 }
             )
+
+            if _is_batch_upload(request):
+                return JsonResponse({
+                    'ok': True,
+                    'id': str(transcription.id),
+                    'filename': media_file.original_filename,
+                    'detail_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
+                })
 
             # If it's an HTMX request, we need to send HX-Redirect header
             if request.headers.get('HX-Request'):
@@ -450,6 +578,17 @@ def transcription_list(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
+    # Rows still working keep the list polling (see transcription_list_items.html)
+    has_active = any(t.status in ACTIVE_TRANSCRIPTION_STATUSES for t in page_obj)
+
+    # HTMX poll from the list itself: re-render only the rows
+    if (request.headers.get('HX-Request') == 'true'
+            and request.headers.get('HX-Target') == 'transcription-list-items'):
+        return render(request, 'core/partials/transcription_list_items.html', {
+            'transcriptions': page_obj,
+            'has_active': has_active,
+        })
+
     # User's tags for filter dropdown
     user_tags = Tag.objects.filter(owner=request.user).values_list('name', flat=True)
 
@@ -458,7 +597,61 @@ def transcription_list(request):
         'page_obj': page_obj,
         'total_count': paginator.count,
         'user_tags': user_tags,
+        'has_active': has_active,
     })
+
+
+# Speaker colours: name text + marker. Distinct hues (not only shades of ink) so
+# four or more speakers stay apart; the name is always written out as well.
+SPEAKER_PALETTE = (
+    ('text-ink-700', 'bg-ink-600'),
+    ('text-teal-800', 'bg-teal-600'),
+    ('text-amber-800', 'bg-amber-500'),
+    ('text-rose-800', 'bg-rose-500'),
+    ('text-violet-800', 'bg-violet-500'),
+    ('text-lime-800', 'bg-lime-600'),
+)
+
+
+def is_usable_summary(summary):
+    """A summary that finished and has something to show (badge, excerpt and tab)."""
+    return summary.result.get('status') not in _UNFINISHED_SUMMARY_STATUSES
+
+
+def _speaker_styles(segments):
+    """Map speaker name -> palette entry, by order of first appearance in the whole transcript."""
+    styles = {}
+    for seg in segments or []:
+        name = seg.get('speaker')
+        if name and name not in styles:
+            styles[name] = SPEAKER_PALETTE[len(styles) % len(SPEAKER_PALETTE)]
+    return styles
+
+
+def _segment_groups(display_segments, styles):
+    """Group consecutive segments of one speaker for display.
+
+    A group also breaks where the original indexes jump (the ?flagged=1 filter),
+    so a heading never spans hidden text. Segments keep their original index:
+    the flag toggle and speaker edits address rows by it.
+    """
+    groups = []
+    previous_index = None
+    for index, segment in display_segments:
+        speaker = segment.get('speaker') or ''
+        contiguous = previous_index is not None and index == previous_index + 1
+        if groups and contiguous and groups[-1]['speaker'] == speaker:
+            groups[-1]['segments'].append((index, segment))
+        else:
+            text_class, dot_class = styles.get(speaker, ('text-stone-700', 'bg-stone-400'))
+            groups.append({
+                'speaker': speaker,
+                'text_class': text_class,
+                'dot_class': dot_class,
+                'segments': [(index, segment)],
+            })
+        previous_index = index
+    return groups
 
 
 @login_required
@@ -492,6 +685,15 @@ def transcription_detail(request, pk):
         display_segments = all_segments
     has_flagged = any(s.get('flagged') for s in (transcription.segments or []))
 
+    speaker_styles = _speaker_styles(transcription.segments)
+    segment_groups = _segment_groups(display_segments, speaker_styles)
+    speakers = [
+        {'name': sp['name'], 'count': sp['count'],
+         'dot_class': speaker_styles.get(sp['name'], ('', 'bg-stone-400'))[1]}
+        for sp in transcription.get_unique_speakers()
+    ]
+    usable_summaries = [s for s in summaries if is_usable_summary(s)]
+
     # Flagged segments data for waveform markers (Task 4)
     flagged_segments_data = [
         {'start': s.get('start', 0.0), 'text': s.get('text', '')[:60]}
@@ -523,17 +725,80 @@ def transcription_detail(request, pk):
             elif status == 'queued':
                 summary_queue_waiting += 1
 
-    return render(request, 'core/transcription_detail.html', {
-        'transcription': transcription,
-        'ai_disclosure': {
-            'transcription': site_settings.get_ai_disclosure('transcription'),
-            'summary': site_settings.get_ai_disclosure('summary'),
+    ai_disclosure = {
+        'transcription': site_settings.get_ai_disclosure('transcription'),
+        'summary': site_settings.get_ai_disclosure('summary'),
+    }
+    has_siblings = bool(transcription.media_file) and transcription.get_sibling_transcriptions().exists()
+    media_url = (
+        reverse('core:file_stream', args=[transcription.media_file.pk])
+        if transcription.media_file else ''
+    )
+    # Everything static/js/transcription_detail.js needs, as one JSON blob.
+    detail_config = {
+        'urls': {
+            'save': reverse('core:transcription_save', args=[transcription.pk]),
+            'renameSpeaker': reverse('core:transcription_rename_speaker', args=[transcription.pk]),
+            'summaries': reverse('core:get_summaries', args=[transcription.pk]),
+            'generateSummary': reverse('core:generate_summary', args=[transcription.pk]),
+            'tagAutocomplete': reverse('core:tag_autocomplete'),
+            'addTag': reverse('core:transcription_add_tag', args=[transcription.pk]),
+            'media': media_url,
         },
+        'fallbackTitle': transcription.display_filename,
+        'hasSiblings': has_siblings,
+        'processingSummaryId': str(processing_summary.id) if processing_summary else None,
+        'processingSummaryLarge': bool(processing_summary and processing_summary.result.get('is_large_model')),
+        'flagged': flagged_segments_data,
+        'aiDisclosure': ai_disclosure,
+        'i18n': {
+            'titleUpdated': _('Title updated'),
+            'confirmCancel': _('Are you sure you want to cancel this transcription?'),
+            'confirmDeleteMediaSiblings': _('Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them.'),
+            'confirmDeleteMediaContinue': _('Continue?'),
+            'confirmDeleteMedia': _('Delete the media file? The transcription will be preserved.'),
+            'copiedToClipboard': _('Copied to clipboard!'),
+            'failedRenameSpeaker': _('Failed to rename speaker. Please try again.'),
+            'renameSpeakerAllSegments': _('Rename Speaker (All Segments)'),
+            'editSpeaker': _('Edit Speaker'),
+            'assignSpeaker': _('Assign Speaker'),
+            'speakerName': _('Speaker name'),
+            'speakerPlaceholder': _('e.g., Michael, Host, Guest 1'),
+            'justThisSegment': _('Just this segment'),
+            'allSegmentsOf': _('All segments of'),
+            'applyTo': _('Apply to'),
+            'cancel': _('Cancel'),
+            'save': _('Save'),
+            'removeSpeakerLabel': _('Remove speaker label from this segment?'),
+            'summaryCopied': _('Summary copied to clipboard!'),
+            'confirmDeleteSummary': _('Delete this summary? This cannot be undone.'),
+            'generating': _('Generating...'),
+            'generate': _('Generate'),
+            'ollamaUnavailable': _('Ollama server is not running. Start it with: ollama serve'),
+            'summaryNetworkError': _('Failed to generate summary. Network error \u2014 please try again.'),
+            'summaryTimeout': _('Summary generation timed out. Check back later.'),
+            'done': _('Done!'),
+            'summaryFailedPrefix': _('Summary generation failed:'),
+            'unknownError': _('Unknown error'),
+            'play': _('Play'),
+            'pause': _('Pause'),
+            'noMatches': _('No matches'),
+            'saveFailed': _('Could not save. Please try again.'),
+        },
+    }
+
+    return render(request, 'core/transcription_detail.html', {
+        'detail_config': detail_config,
+        'has_siblings': has_siblings,
+        'transcription': transcription,
+        'ai_disclosure': ai_disclosure,
         'tags': transcription.tags.all(),
         'global_templates': global_templates,
         'user_templates': user_templates,
-        'summaries': summaries,
+        'summaries': usable_summaries,
         'processing_summary': processing_summary,
+        'segment_groups': segment_groups,
+        'speakers': speakers,
         'flagged_only': flagged_only,
         'display_segments': display_segments,
         'has_flagged': has_flagged,
@@ -637,7 +902,7 @@ def delete_media_file(request, pk):
     return redirect('core:transcription_detail', pk=pk)
 
 
-@ratelimit(key='user', rate='60/m', method='GET', block=True)
+@ratelimit(key=_status_poll_key, rate='120/m', method='GET', block=True)
 @login_required
 def transcription_status(request, pk):
     """Return transcription status (for HTMX polling)."""
@@ -1105,6 +1370,13 @@ def retry_failed_chunk(request, pk, chunk_index):
             row.save(update_fields=['failed_chunks'])
             return 'marked'
 
+    # A macOS worker has no chunked WhisperX / Qwen3 pipeline (core/apple_silicon.py):
+    # refuse before the entry is marked, a full re-transcription still works.
+    from core import apple_silicon
+    if apple_silicon.is_macos_platform():
+        messages.error(request, _("Retrying a single part is not available on the macOS worker. Transcribe the file again instead."))
+        return detail
+
     # The failed entry stays until the worker has published the recovered text
     # (retry_single_chunk removes it), so a lost task never hides the gap. It
     # is only marked as being retried; check and mark happen under one row
@@ -1201,15 +1473,30 @@ def files_list(request):
     return render(request, 'core/files_list.html', context)
 
 
-@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '30/h'), method='POST', block=True)
 @login_required
 @require_POST
+@idempotent_batch_upload
 def file_upload(request):
     """Upload a file without creating a transcription."""
     uploaded_file = request.FILES.get('file')
     url = request.POST.get('url', '').strip()
 
+    if len(request.FILES.getlist('file')) > 1:
+        # Without the browser queue only the last file would be stored, silently
+        if _is_batch_upload(request):
+            return _batch_upload_error(_several_files_error())
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + escape(_several_files_error()) + '</div>',
+                status=400
+            )
+        messages.error(request, _several_files_error())
+        return redirect('core:files_list')
+
     if not uploaded_file and not url:
+        if _is_batch_upload(request):
+            return _batch_upload_error(_('Please provide a file or URL.'))
         if request.headers.get('HX-Request'):
             return HttpResponse(
                 '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + _('Please provide a file or URL.') + '</div>',
@@ -1219,6 +1506,8 @@ def file_upload(request):
         return redirect('core:files_list')
 
     if uploaded_file and url:
+        if _is_batch_upload(request):
+            return _batch_upload_error(_('Please provide either a file or URL, not both.'))
         if request.headers.get('HX-Request'):
             return HttpResponse(
                 '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + _('Please provide either a file or URL, not both.') + '</div>',
@@ -1265,6 +1554,8 @@ def file_upload(request):
                 f"Invalid file type upload attempt: {validation.get('mime_type', 'unknown')}",
                 request, level='WARNING', extra={'filename': uploaded_file.name}
             )
+            if _is_batch_upload(request):
+                return _batch_upload_error(validation['error'], 'invalid_file')
             if request.headers.get('HX-Request'):
                 return HttpResponse(
                     f'<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{escape(validation["error"])}</div>',
@@ -1307,6 +1598,9 @@ def file_upload(request):
     )
 
     logger.info(f"File uploaded (no transcription): {media_file.original_filename} (user={request.user})")
+
+    if _is_batch_upload(request):
+        return JsonResponse({'ok': True, 'id': str(media_file.pk), 'filename': media_file.original_filename})
 
     if request.headers.get('HX-Request'):
         response = HttpResponse()
@@ -1433,7 +1727,7 @@ def file_download(request, pk):
     return response
 
 
-@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_UPLOAD_RATE', '10/h'), method='POST', block=True)
+@ratelimit(key='user', rate=getattr(settings, 'RATELIMIT_EXTRACT_RATE', '10/h'), method='POST', block=True)
 @login_required
 @require_POST
 def file_extract_audio(request, pk):

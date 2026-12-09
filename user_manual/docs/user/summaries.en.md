@@ -4,18 +4,20 @@ InkScriptio can automatically generate a structured summary from a completed tra
 
 ## How to generate a summary
 
-![Summary tab in the transcription detail](../assets/screenshots/transcription-summary.png)
+![Summary in the transcription detail](../assets/screenshots/transcription-summary.png)
 
 1. Open the detail of a completed transcription.
-2. Go to the **Summary** tab.
+2. In the panel on the right find the **Summary** section (on a phone below the transcript, **Summary ↓** link next to the tabs). If the transcription already has a summary, expand **Create another summary**.
 3. Choose a **template** — each template defines what the AI should write out and how (see below).
 4. Click **Generate**.
-5. Wait — processing usually takes 20–180 seconds depending on the length of the recording.
+5. Wait — below the form you can see whether the summary is waiting in the queue or being generated. Processing usually takes 20–180 seconds depending on the length of the recording; when it is done the page reloads and opens the **Summary** tab.
+
+A finished summary has its own **Summary** tab in the detail with the full text; the panel on the right shows its beginning and a **Full summary** link.
 
 **Local or cloud summary.** If the administrator has enabled cloud summarisation, a **Local** / **Cloud** switch appears above the template selection. A local summary is produced by a model on your server (Ollama); a cloud summary sends the transcript text to the provider (Claude). The line below the form always says which one will be used. If secure mode for summarisation is on, or cloud summarisation is not enabled, the switch is not shown and summaries are always generated locally.
 
 !!! info "Availability"
-    Summaries are available only if the administrator has configured an AI model. If the Summary tab is missing, contact your system administrator.
+    Summaries are available only if the administrator has configured an AI model. If the form is missing from the **Summary** section or generation reports that no model is available, contact your system administrator.
 
     **Models currently available for summaries:**
 
@@ -65,10 +67,10 @@ FORMAT: Use bullet points. Be brief but specific. Include names, numbers and dea
 
 ## Managing summaries
 
-- **History**: All summaries for a transcription are kept — each generation creates a new record.
+- **History**: All summaries for a transcription are kept — each generation creates a new record. When a transcription has several summaries, switch between them with the buttons above the text in the **Summary** tab.
 - **Copy**: Click **Copy** to copy the text to the clipboard.
 - **Delete**: Individual summaries can be deleted with the **Delete** button.
-- **New summary**: You can generate another summary with a different template at any time.
+- **New summary**: You can generate another summary with a different template at any time (**Create another summary** in the panel on the right).
 
 ## Exporting summaries
 

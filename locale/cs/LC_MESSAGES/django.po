@@ -191,7 +191,7 @@ msgstr "Odpojeno od Microsoftu."
 
 #: core/forms.py:73 core/models.py:165
 msgid "Local Secure (100% Private)"
-msgstr "Lokální zabezpečené (100% soukromé)"
+msgstr "Lokálně na tomto serveru"
 
 #: core/forms.py:84
 msgid "Please provide either a file upload or a URL to download from."
@@ -350,7 +350,7 @@ msgstr "Angličtina"
 
 #: core/models.py:166
 msgid "Cloud Fast (API Based)"
-msgstr "Cloudové rychlé (přes API)"
+msgstr "Cloud (přes API poskytovatele)"
 
 #: core/models.py:333
 msgid "Transcription"
@@ -613,6 +613,9 @@ msgstr "Zdrojový soubor byl smazán, tuto část proto nelze opakovat."
 #: core/views.py
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr "Tuto část nelze opakovat. Spusťte místo toho nový přepis souboru."
+
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
+msgstr "Opakování jedné části není na macOS workeru k dispozici. Přepište soubor znovu."
 
 #: core/views.py:1038
 #, python-format
@@ -2032,8 +2035,8 @@ msgstr "Přepis je generován modelem <strong>%(model)s</strong>."
 
 #: templates/core/transcription_detail.html:762
 #, python-format
-msgid "Estimated time: +- %(time)s"
-msgstr "Odhadovaný čas: +- %(time)s"
+msgid "Estimated time: ~%(time)s"
+msgstr "Odhadovaný čas: ~%(time)s"
 
 #: templates/core/transcription_detail.html:764
 #, python-format
@@ -2248,13 +2251,11 @@ msgid "Secure Local"
 msgstr "Zabezpečené lokální"
 
 #: templates/core/upload.html:222
-#, python-format
 msgid ""
-"Processing happens on this server. Data never leaves your infrastructure. "
-"100%% Private."
+"Processing happens on this server. Data never leaves your infrastructure."
 msgstr ""
 "Zpracování probíhá na tomto serveru. Data nikdy neopustí vaši "
-"infrastrukturu. 100%% soukromé."
+"infrastrukturu."
 
 #: templates/core/upload.html:240
 msgid "Cloud Fast"
@@ -3975,3 +3976,444 @@ msgstr "Spravovat automatizace"
 #, python-format
 msgid "This email was sent by your automation \"%(automation_name)s\"."
 msgstr "Tento e-mail odeslala vaše automatizace „%(automation_name)s“."
+
+#, python-format
+msgid "%(seconds)d s"
+msgstr "%(seconds)d s"
+
+#: core/models.py
+#, python-format
+msgid "%(minutes)d min %(seconds)02d s"
+msgstr "%(minutes)d min %(seconds)02d s"
+
+#: templates/base.html
+msgid "Main navigation"
+msgstr "Hlavní navigace"
+
+#: templates/base.html
+msgid "Open menu"
+msgstr "Otevřít menu"
+
+#: templates/base.html
+msgid "opens in a new tab"
+msgstr "otevře se v nové záložce"
+
+#: templates/core/dashboard.html
+msgid "New transcription"
+msgstr "Nový přepis"
+
+#: templates/core/dashboard.html
+msgid "Drop a recording here or choose a file. Audio and video."
+msgstr "Přetáhněte sem nahrávku nebo vyberte soubor. Audio i video."
+
+#: templates/core/dashboard.html
+msgid "Link to a recording"
+msgstr "Odkaz na nahrávku"
+
+#: templates/core/dashboard.html
+msgid "Transcribe"
+msgstr "Přepsat"
+
+#: templates/core/dashboard.html
+msgid "on this server"
+msgstr "na tomto serveru"
+
+#: templates/core/dashboard.html
+msgid "file deleted after transcription"
+msgstr "soubor se po přepisu smaže"
+
+#: templates/core/dashboard.html
+msgid "Change"
+msgstr "Změnit"
+
+#: templates/core/dashboard.html
+msgid "Choose file"
+msgstr "Vybrat soubor"
+
+#: templates/core/dashboard.html
+msgid "Paste a link"
+msgstr "Vložit odkaz"
+
+#: templates/core/dashboard.html
+msgid "Upload a file"
+msgstr "Nahrát soubor"
+
+#: templates/core/dashboard.html
+msgid "Your default is cloud processing. Choose the provider in the upload form before the recording is sent."
+msgstr "Výchozí je zpracování v cloudu. Poskytovatele zvolte ve formuláři, než se nahrávka odešle."
+
+#: templates/core/dashboard.html
+msgid "Your default model does not support the default language. Choose the model and language in the upload form."
+msgstr "Výchozí model nepodporuje výchozí jazyk. Model a jazyk zvolte ve formuláři."
+
+#: templates/core/dashboard.html
+msgid "Your default model is not available. Choose a model in the upload form."
+msgstr "Výchozí model není k dispozici. Model zvolte ve formuláři."
+
+#: templates/core/dashboard.html
+msgid "Open upload form"
+msgstr "Otevřít formulář"
+
+#: templates/core/dashboard.html
+msgid "Recent transcriptions"
+msgstr "Poslední přepisy"
+
+#: templates/core/dashboard.html
+msgid "All transcriptions"
+msgstr "Všechny přepisy"
+
+#: templates/core/dashboard.html
+msgid "Speakers"
+msgstr "Mluvčí"
+
+#: templates/core/dashboard.html
+msgid "Finished"
+msgstr "Dokončeno"
+
+#: templates/core/dashboard.html
+msgid "summary"
+msgstr "souhrn"
+
+#: templates/core/dashboard.html
+msgid "No transcriptions yet. Your first one will appear here."
+msgstr "Zatím žádné přepisy. První se objeví tady."
+
+#: templates/core/dashboard.html
+msgid "Server queue:"
+msgstr "Fronta serveru:"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "local %(processing)s processing, %(waiting)s waiting"
+msgstr "lokálně %(processing)s zpracovává, %(waiting)s čeká"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(minutes)s min"
+msgstr "asi %(minutes)s min"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "cloud %(count)s"
+msgstr "cloud %(count)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "summaries %(count)s"
+msgstr "souhrny %(count)s"
+
+#: templates/core/dashboard.html
+msgid "Server queue is empty, a new transcription starts right away."
+msgstr "Fronta serveru je prázdná, nový přepis začne hned."
+
+#: templates/core/dashboard.html
+msgid "In progress"
+msgstr "Zpracovává se"
+
+#: templates/core/dashboard.html
+msgid "Transcribing..."
+msgstr "Přepisuji..."
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "about %(time)s in total"
+msgstr "celkem asi %(time)s"
+
+#: templates/core/dashboard.html
+msgid "Progress"
+msgstr "Průběh"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "today %(time)s"
+msgstr "dnes %(time)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "yesterday %(time)s"
+msgstr "včera %(time)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s speaker"
+msgid_plural "%(counter)s speakers"
+msgstr[0] "%(counter)s mluvčí"
+msgstr[1] "%(counter)s mluvčí"
+msgstr[2] "%(counter)s mluvčí"
+msgstr[3] "%(counter)s mluvčí"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "Storage: %(counter)s file, %(size)s"
+msgid_plural "Storage: %(counter)s files, %(size)s"
+msgstr[0] "Úložiště: %(counter)s soubor, %(size)s"
+msgstr[1] "Úložiště: %(counter)s soubory, %(size)s"
+msgstr[2] "Úložiště: %(counter)s souboru, %(size)s"
+msgstr[3] "Úložiště: %(counter)s souborů, %(size)s"
+
+#: templates/core/dashboard.html
+#, python-format
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio in total"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio in total"
+msgstr[0] "%(counter)s přepis, celkem %(hours)s h %(minutes)s min zvuku"
+msgstr[1] "%(counter)s přepisy, celkem %(hours)s h %(minutes)s min zvuku"
+msgstr[2] "%(counter)s přepisu, celkem %(hours)s h %(minutes)s min zvuku"
+msgstr[3] "%(counter)s přepisů, celkem %(hours)s h %(minutes)s min zvuku"
+
+#: templates/core/transcription_detail.html
+msgid "Cancel transcription"
+msgstr "Zrušit přepis"
+
+#: templates/core/transcription_detail.html
+msgid "Click a name to rename it everywhere."
+msgstr "Kliknutím na jméno ho přejmenujete všude."
+
+#: templates/core/transcription_detail.html
+msgid "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds."
+msgstr "Kliknutím na větu přehrajete nahrávku od ní. Mezerník spouští a zastavuje, šipky posouvají o 5 sekund."
+
+#: templates/core/transcription_detail.html
+msgid "Copy text"
+msgstr "Kopírovat text"
+
+#: templates/core/transcription_detail.html
+msgid "Could not save. Please try again."
+msgstr "Uložení se nepovedlo. Zkuste to prosím znovu."
+
+#: templates/core/transcription_detail.html
+msgid "Create another summary"
+msgstr "Vytvořit další souhrn"
+
+#: templates/core/transcription_detail.html
+msgid "Edit text"
+msgstr "Upravit text"
+
+#: templates/core/transcription_detail.html
+msgid "File"
+msgstr "Soubor"
+
+#: templates/core/transcription_detail.html
+msgid "Full summary"
+msgstr "Celý souhrn"
+
+#: templates/core/transcription_detail.html
+msgid "More actions"
+msgstr "Další akce"
+
+#: templates/core/transcription_detail.html
+msgid "Next match"
+msgstr "Další výskyt"
+
+#: templates/core/transcription_detail.html
+msgid "No matches"
+msgstr "Nenalezeno"
+
+#: templates/core/transcription_detail.html
+msgid "Not created yet. A language model prepares it from the transcript text."
+msgstr "Zatím nevytvořen. Připraví ho jazykový model z textu přepisu."
+
+#: templates/core/transcription_detail.html
+msgid "Play"
+msgstr "Přehrát"
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Play from %(time)s"
+msgstr "Přehrát od %(time)s"
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Change speaker (%(speaker)s)"
+msgstr "Změnit mluvčího (%(speaker)s)"
+
+#: templates/core/transcription_detail.html
+msgid "Playback speed"
+msgstr "Rychlost přehrávání"
+
+#: templates/core/transcription_detail.html
+msgid "Position"
+msgstr "Pozice"
+
+#: templates/core/transcription_detail.html
+msgid "Previous match"
+msgstr "Předchozí výskyt"
+
+#: templates/core/transcription_detail.html
+msgid "Rename speaker in all segments"
+msgstr "Přejmenovat mluvčího ve všech větách"
+
+#: templates/core/transcription_detail.html
+msgid "Search in transcript"
+msgstr "Hledat v přepisu"
+
+#: templates/core/transcription_detail.html
+msgid "Summaries"
+msgstr "Souhrny"
+
+#: templates/core/transcription_detail.html
+msgid "Title"
+msgstr "Název"
+
+#: templates/core/transcription_detail.html
+msgid "Transcript"
+msgstr "Přepis"
+
+#: templates/core/transcription_detail.html
+msgid "Transcript views"
+msgstr "Zobrazení přepisu"
+
+#: templates/core/transcription_detail.html
+msgid "Transcription failed"
+msgstr "Přepis selhal"
+
+#: templates/core/transcription_detail.html
+msgid "Unknown error"
+msgstr "Neznámá chyba"
+
+#: templates/core/transcription_detail.html
+msgid "Volume"
+msgstr "Hlasitost"
+
+#: templates/core/transcription_detail.html
+msgid "cloud"
+msgstr "v cloudu"
+
+#: templates/core/transcription_detail.html
+msgid "Processing details"
+msgstr "Zpracování"
+
+# Dashboard: processing panel and usage band
+msgctxt "dashboard panel"
+msgid "Processing"
+msgstr "Zpracování"
+
+msgid "%(counter)s processing"
+msgid_plural "%(counter)s processing"
+msgstr[0] "%(counter)s se zpracovává"
+msgstr[1] "%(counter)s se zpracovávají"
+msgstr[2] "%(counter)s se zpracovává"
+msgstr[3] "%(counter)s se zpracovává"
+
+msgid "%(counter)s waiting"
+msgid_plural "%(counter)s waiting"
+msgstr[0] "%(counter)s čeká"
+msgstr[1] "%(counter)s čekají"
+msgstr[2] "%(counter)s čeká"
+msgstr[3] "%(counter)s čeká"
+
+msgid "No jobs in progress"
+msgstr "Žádné úlohy ve zpracování"
+
+msgid "This month:"
+msgstr "Tento měsíc:"
+
+msgid "Storage:"
+msgstr "Úložiště:"
+
+msgid "%(counter)s transcription, %(hours)s h %(minutes)s min of audio"
+msgid_plural "%(counter)s transcriptions, %(hours)s h %(minutes)s min of audio"
+msgstr[0] "%(counter)s přepis, %(hours)s h %(minutes)s min audia"
+msgstr[1] "%(counter)s přepisy, %(hours)s h %(minutes)s min audia"
+msgstr[2] "%(counter)s přepisu, %(hours)s h %(minutes)s min audia"
+msgstr[3] "%(counter)s přepisů, %(hours)s h %(minutes)s min audia"
+
+msgid "%(counter)s file, %(size)s"
+msgid_plural "%(counter)s files, %(size)s"
+msgstr[0] "%(counter)s soubor, %(size)s"
+msgstr[1] "%(counter)s soubory, %(size)s"
+msgstr[2] "%(counter)s souboru, %(size)s"
+msgstr[3] "%(counter)s souborů, %(size)s"
+
+msgid "no transcriptions yet"
+msgstr "zatím žádný přepis"
+
+msgid "NVIDIA Canary 1B v2 (Local)"
+msgstr "NVIDIA Canary 1B v2 (lokální)"
+
+# Multi-file upload
+msgid "Waiting"
+msgstr "Čeká"
+
+msgid "Done"
+msgstr "Hotovo"
+
+msgid "Upload failed."
+msgstr "Nahrání se nezdařilo."
+
+msgid "Try again"
+msgstr "Zkusit znovu"
+
+msgid "Continue"
+msgstr "Pokračovat"
+
+msgid "Uploading {current} of {total}"
+msgstr "Nahrávám {current} z {total}"
+
+msgid "{done} of {total} uploaded"
+msgstr "Nahráno {done} z {total}"
+
+msgid "You can upload at most {max} files at once."
+msgstr "Najednou lze nahrát nejvýše {max} souborů."
+
+msgid "The file is too large."
+msgstr "Soubor je příliš velký."
+
+msgid "Hourly upload limit reached. Try again later."
+msgstr "Hodinový limit nahrávání je vyčerpán. Zkuste to později."
+
+msgid "{count} files selected"
+msgstr "Vybráno souborů: {count}"
+
+msgid "This file is still being processed. Try again in a moment."
+msgstr "Tento soubor se ještě zpracovává. Zkuste to za chvíli znovu."
+
+msgid "Drop recordings here or choose files. Audio and video."
+msgstr "Přetáhněte sem nahrávky nebo vyberte soubory. Audio i video."
+
+msgid "Choose files"
+msgstr "Vybrat soubory"
+
+msgid "Drop files here or click to browse"
+msgstr "Přetáhněte soubory sem nebo klikněte pro výběr"
+
+msgid "You have been signed out. Reload the page, sign in and upload the files again."
+msgstr "Byli jste odhlášeni. Načtěte stránku znovu, přihlaste se a soubory nahrajte znovu."
+
+msgid "Try all again"
+msgstr "Zkusit vše znovu"
+
+msgid "Folders cannot be uploaded. Choose the files inside."
+msgstr "Složky nahrát nelze. Vyberte soubory, které jsou uvnitř."
+
+msgid "File too small to detect type."
+msgstr "Soubor je příliš malý, jeho typ nelze rozpoznat."
+
+#, python-format
+msgid "File type \"%(mime_type)s\" is not supported. Only audio/video files are allowed."
+msgstr "Typ souboru „%(mime_type)s“ není podporován. Nahrát lze jen audio a video."
+
+msgid "Send one file per request. Uploading several files at once needs JavaScript in the browser."
+msgstr "V jednom požadavku lze poslat jen jeden soubor. Nahrání více souborů najednou vyžaduje zapnutý JavaScript v prohlížeči."
+
+msgid "The transcription could not be queued. Try again in a moment."
+msgstr "Přepis se nepodařilo zařadit do fronty. Zkuste to za chvíli znovu."
+
+msgid "Search text or speaker..."
+msgstr "Hledat v textu nebo řečníkovi..."
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr "Hledá v textu segmentů i ve jménech řečníků"
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr "Zrušit hledání"
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr "{shown} z {total} segmentů"
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr "Zobrazit jen segmenty řečníka %(name)s"

@@ -104,10 +104,14 @@ def get_whisper_model(model_size: str):
         if WHISPER_MODELS_DIR and not os.path.exists(WHISPER_MODELS_DIR):
             os.makedirs(WHISPER_MODELS_DIR, exist_ok=True)
 
+        # CTranslate2's MPS backend is experimental (crashes on longer audio) - faster-whisper
+        # stays on CPU on a Mac; batch jobs there use MLX instead (core/apple_silicon.py).
+        ct2_device = 'cpu' if WHISPER_DEVICE == 'mps' else WHISPER_DEVICE
+        ct2_compute = 'int8' if WHISPER_DEVICE == 'mps' else WHISPER_COMPUTE
         _model_cache[model_size] = WhisperModel(
             model_size,
-            device=WHISPER_DEVICE,
-            compute_type=WHISPER_COMPUTE,
+            device=ct2_device,
+            compute_type=ct2_compute,
             download_root=WHISPER_MODELS_DIR,
             local_files_only=WHISPER_LOCAL_FILES_ONLY
         )
@@ -608,6 +612,22 @@ def transcribe_qwen3_chunk(chunk_path: str, language: str) -> list:
     return segments
 
 
+def load_audio_16k(audio_path: str):
+    """
+    Decode any audio/video file to a 16 kHz mono float32 numpy array via ffmpeg.
+    Same output as whisperx.load_audio(), without needing whisperx installed
+    (the macOS worker does not install it).
+    """
+    import numpy as np
+
+    cmd = [
+        "ffmpeg", "-nostdin", "-threads", "0", "-i", audio_path,
+        "-f", "s16le", "-ac", "1", "-acodec", "pcm_s16le", "-ar", "16000", "-",
+    ]
+    out = subprocess.run(cmd, capture_output=True, check=True).stdout
+    return np.frombuffer(out, np.int16).flatten().astype(np.float32) / 32768.0
+
+
 def run_diarization_only(audio_path: str):
     """
     Run pyannote diarization on full audio file without transcription.
@@ -639,12 +659,12 @@ def run_diarization_only(audio_path: str):
             )
 
             device = WHISPER_DEVICE
-            if device == "cuda":
-                diarize_pipeline.to(torch.device("cuda"))
+            if device in ("cuda", "mps"):
+                # mps: Apple Silicon worker, ~8x faster than CPU (core/apple_silicon.py)
+                diarize_pipeline.to(torch.device(device))
 
-            # Load audio using whisperx (ffmpeg-based, handles all formats including m4a)
-            import whisperx
-            audio_np = whisperx.load_audio(audio_path)
+            # ffmpeg-based loader, handles all formats including m4a
+            audio_np = load_audio_16k(audio_path)
             waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
             audio_input = {"waveform": waveform, "sample_rate": 16000}
 
@@ -669,6 +689,8 @@ def run_diarization_only(audio_path: str):
             gc.collect()
             if device == "cuda":
                 torch.cuda.empty_cache()
+            elif device == "mps":
+                torch.mps.empty_cache()
 
             return diarize_df
 
@@ -1425,7 +1447,18 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
     segments_list = _words_to_segments(word_timestamps, full_text_raw, audio_duration)
     logger.info(f"{label}: {len(segments_list)} segments built")
 
-    # Diarization with pyannote
+    segments_list = diarize_and_merge(segments_list, audio_path, label)
+    full_text = " ".join([s["text"] for s in segments_list])
+
+    return full_text, segments_list
+
+
+def diarize_and_merge(segments_list: list, audio_path: str, label: str) -> list:
+    """
+    Pyannote diarization on the original file + smart merging (2+ speakers merge
+    consecutive same-speaker segments). Segments need a 'speaker' key (None ok).
+    Shared by the NeMo pipeline and the Apple Silicon backend.
+    """
     if WHISPERX_HF_TOKEN:
         logger.info(f"{label}: Starting diarization...")
         diarize_df = run_diarization_only(audio_path)
@@ -1445,9 +1478,7 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
     elif len(unique_speakers) == 1:
         logger.info(f"{label}: Single speaker detected, keeping original segmentation")
 
-    full_text = " ".join([s["text"] for s in segments_list])
-
-    return full_text, segments_list
+    return segments_list
 
 
 def transcribe_parakeet(audio_path: str, language: str, chunk_report: dict = None):
@@ -1784,7 +1815,11 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             if is_cloud_model:
                 raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
 
-            if model_choice == Transcription.WhisperModel.WHISPERX or model_choice == 'whisperx-large-v3':
+            from core import apple_silicon
+            if apple_silicon.is_mps_worker():
+                # Native macOS worker: MLX on the Metal GPU (core/apple_silicon.py)
+                full_text, segments_list = apple_silicon.transcribe(transcription, audio_path)
+            elif model_choice == Transcription.WhisperModel.WHISPERX or model_choice == 'whisperx-large-v3':
                 transcription.update_step("Processing with WhisperX...")
                 full_text, segments_list = transcribe_whisperx_chunked(transcription, audio_path)
             elif model_choice == Transcription.WhisperModel.QWEN3_ASR or model_choice == 'qwen3-asr-1.7b':
@@ -2351,10 +2386,16 @@ LIVE_SESSION_ORPHAN_DAYS = 2
 
 
 @shared_task
-def cleanup_expired_files():
+def cleanup_expired_files(dry_run=False, report=None):
     """
     Delete expired files and transcriptions based on retention settings.
     Run daily via Celery Beat.
+
+    With dry_run=True nothing is deleted or written (no snapshots, no audit
+    events, no files removed); the same selection is only counted and the
+    result says "Would delete". A dict passed as report receives the
+    breakdown: 'users' (one entry per affected user) and
+    'transcription_ids' (transcriptions the cleanup selects).
     """
     from django.utils import timezone
     from datetime import timedelta
@@ -2365,6 +2406,11 @@ def cleanup_expired_files():
     now = timezone.now()
     deleted_files = 0
     deleted_transcriptions = 0
+    if report is None:
+        report = {}
+    report['users'] = []
+    report['transcription_ids'] = set()
+    verb = 'Would delete' if dry_run else 'Deleting'
 
     for profile in UserProfile.objects.select_related('user'):
         user = profile.user
@@ -2382,15 +2428,16 @@ def cleanup_expired_files():
             )
             files_count = expired.count()
             if files_count > 0:
-                logger.info(f"[InkScriptio] Deleting {files_count} expired files for user {user.username}")
+                logger.info(f"[InkScriptio] {verb} {files_count} expired files for user {user.username}")
                 audit_files = [
                     {'id': str(pk), 'filename': name}
                     for pk, name in expired.values_list('pk', 'original_filename')[:RETENTION_AUDIT_MAX_ITEMS]
                 ]
-                # Transcriptions survive (SET_NULL) - keep file metadata on them first
-                for t in Transcription.objects.filter(media_file__in=expired):
-                    t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
-                expired.delete()
+                if not dry_run:
+                    # Transcriptions survive (SET_NULL) - keep file metadata on them first
+                    for t in Transcription.objects.filter(media_file__in=expired):
+                        t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
+                    expired.delete()
                 deleted_files += files_count
 
         # Delete expired transcriptions (keeps file, deletes transcription record)
@@ -2405,15 +2452,25 @@ def cleanup_expired_files():
             ).select_related('media_file')
             trans_count = expired.count()
             if trans_count > 0:
-                logger.info(f"[InkScriptio] Deleting {trans_count} expired transcriptions for user {user.username}")
+                logger.info(f"[InkScriptio] {verb} {trans_count} expired transcriptions for user {user.username}")
                 audit_transcriptions = [
                     {'id': str(t.pk), 'filename': str(t.display_filename)}
                     for t in expired[:RETENTION_AUDIT_MAX_ITEMS]
                 ]
-                expired.delete()
+                report['transcription_ids'].update(expired.values_list('pk', flat=True))
+                if not dry_run:
+                    expired.delete()
                 deleted_transcriptions += trans_count
 
         if files_count or trans_count:
+            report['users'].append({
+                'username': user.username,
+                'retention_files_days': retention_files,
+                'retention_transcriptions_days': retention_trans,
+                'files': files_count,
+                'transcriptions': trans_count,
+            })
+        if (files_count or trans_count) and not dry_run:
             AuditEvent.log(
                 AuditEvent.EventType.RETENTION_CLEANUP,
                 user=user,
@@ -2435,10 +2492,16 @@ def cleanup_expired_files():
         if site.default_retention_summaries_days is not None:
             cutoff = now - timedelta(days=site.default_retention_summaries_days)
             expired_summaries = AIToolResult.objects.filter(created_at__lt=cutoff)
+            if dry_run:
+                # A real run deletes the transcriptions above first and their
+                # summaries go with them (CASCADE), so they are not counted here
+                expired_summaries = expired_summaries.exclude(
+                    transcription_id__in=report['transcription_ids'])
             count = expired_summaries.count()
             if count > 0:
-                logger.info(f"[InkScriptio] Deleting {count} expired AI summaries")
-                expired_summaries.delete()
+                logger.info(f"[InkScriptio] {verb} {count} expired AI summaries")
+                if not dry_run:
+                    expired_summaries.delete()
                 deleted_summaries = count
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up expired summaries: {e}")
@@ -2450,11 +2513,15 @@ def cleanup_expired_files():
     try:
         from core.models import LiveSession
         orphan_cutoff = now - timedelta(days=LIVE_SESSION_ORPHAN_DAYS)
-        deleted_live_sessions = LiveSession.objects.filter(
+        orphaned_sessions = LiveSession.objects.filter(
             transcription__isnull=True, started_at__lt=orphan_cutoff
-        ).delete()[0]
+        )
+        if dry_run:
+            deleted_live_sessions = orphaned_sessions.count()
+        else:
+            deleted_live_sessions = orphaned_sessions.delete()[0]
         if deleted_live_sessions:
-            logger.info(f"[InkScriptio] Deleted {deleted_live_sessions} orphaned live sessions")
+            logger.info(f"[InkScriptio] {verb} {deleted_live_sessions} orphaned live sessions")
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up orphaned live sessions: {e}")
 
@@ -2467,15 +2534,21 @@ def cleanup_expired_files():
             for filename in os.listdir(extractions_dir):
                 filepath = os.path.join(extractions_dir, filename)
                 if os.path.isfile(filepath) and os.path.getmtime(filepath) < one_hour_ago:
-                    os.unlink(filepath)
+                    if not dry_run:
+                        os.unlink(filepath)
                     deleted_extractions += 1
             if deleted_extractions:
-                logger.info(f"[InkScriptio] Deleted {deleted_extractions} expired audio extractions")
+                logger.info(f"[InkScriptio] {verb} {deleted_extractions} expired audio extractions")
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up temp extractions: {e}")
 
-    logger.info(f"[InkScriptio] Cleanup complete: {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions deleted")
-    return f"Deleted {deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, {deleted_live_sessions} live sessions, {deleted_extractions} extractions"
+    counts = (f"{deleted_files} files, {deleted_transcriptions} transcriptions, {deleted_summaries} summaries, "
+              f"{deleted_live_sessions} live sessions, {deleted_extractions} extractions")
+    if dry_run:
+        logger.info(f"[InkScriptio] Cleanup dry run, nothing deleted: would delete {counts}")
+        return f"Would delete {counts}"
+    logger.info(f"[InkScriptio] Cleanup complete: {counts} deleted")
+    return f"Deleted {counts}"
 
 
 @shared_task
@@ -2529,12 +2602,16 @@ def cleanup_audit_logs():
 
 
 @shared_task
-def cleanup_expired_notes():
+def cleanup_expired_notes(dry_run=False, exclude_ids=()):
     """Purge ephemeral device notes older than SiteSettings.note_retention_hours.
 
     Terminal notes are deleted outright. Non-terminal notes past the full TTL are
     genuinely stuck (real note transcription takes seconds/minutes) - revoke the
     Celery task first, then delete, so a live worker never hits a deleted row.
+
+    With dry_run=True the notes are only counted: no task is revoked and
+    nothing is deleted. exclude_ids skips notes already counted elsewhere
+    (the retention dry run reports them as transcriptions).
     """
     from datetime import timedelta
     from django.utils import timezone
@@ -2545,8 +2622,13 @@ def cleanup_expired_notes():
     cutoff = timezone.now() - timedelta(hours=hours)
     terminal = {Transcription.Status.COMPLETED, Transcription.Status.FAILED,
                 Transcription.Status.CANCELLED}
+    expired = Transcription.objects.filter(is_ephemeral=True, created_at__lt=cutoff)
+    if dry_run:
+        count = expired.exclude(pk__in=list(exclude_ids)).count()
+        logger.info('[InkScriptio] Note cleanup dry run, nothing deleted: would purge %d notes', count)
+        return f"Would delete {count} expired notes"
     deleted = 0
-    for note in Transcription.objects.filter(is_ephemeral=True, created_at__lt=cutoff):
+    for note in expired:
         if note.status not in terminal and note.celery_task_id:
             celery_app.control.revoke(note.celery_task_id, terminate=True, signal='SIGKILL')
         if note.media_file is not None:
