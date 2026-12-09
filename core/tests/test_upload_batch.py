@@ -212,6 +212,17 @@ class UploadQueuePartialTest(TestCase):
         self.assertIn('data-queue-list', html)
         self.assertIn('data-queue-continue', html)
 
+    def test_queue_strings_are_translated_to_czech(self):
+        from django.utils import translation
+        with translation.override('cs'):
+            html = self.render()
+        for english in ('Try again', 'Waiting', 'Done', 'Upload failed.', 'The file is too large.',
+                        'Hourly upload limit reached. Try again later.', '{count} files selected',
+                        'You can upload at most {max} files at once.', 'Continue'):
+            self.assertNotIn(english, html)
+        self.assertIn('data-i18n-retry="Zkusit znovu"', html)
+        self.assertIn('{max}', html)
+
 
 class MultiFilePagesTest(BatchUploadBase):
     def test_upload_form_accepts_several_files(self):

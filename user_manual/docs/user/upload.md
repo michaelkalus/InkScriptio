@@ -20,12 +20,23 @@ Tento postup je nejběžnější — nahrajete soubor a rovnou spustíte přepis
 
 **Zdroj souboru** (záložky):
 
-- **Nahrát soubor** — přetáhněte soubor do pole nebo klikněte pro výběr z disku.
+- **Nahrát soubor** — přetáhněte soubor (nebo několik souborů) do pole nebo klikněte pro výběr z disku.
 - **Stáhnout z URL** — vložte přímý odkaz na audio/video. Podporovány jsou přímé URL a SharePoint/OneDrive odkazy nastavené jako „Kdokoli s odkazem". Viz [Správa souborů](files.md) pro podrobnosti o SharePoint.
 
 ![Formulář — záložka Stáhnout z URL](../assets/screenshots/upload-url-tab.png)
 
 Stahovaný soubor může mít nejvýše **500 MB**; větší soubor aplikace odmítne.
+
+### Více souborů najednou
+
+Vybrat nebo přetáhnout můžete i **několik souborů současně** (nejvýše 10) — typicky několik schůzek z jednoho dne. Pro všechny se použije stejné nastavení (model, jazyk, štítky, smazání po přepisu, upozornění e-mailem) a z každého souboru vznikne samostatný přepis.
+
+- Soubory se odesílají postupně. Každý má vlastní řádek s průběhem a výsledkem.
+- Když se některý soubor nepodaří nahrát, ostatní pokračují. U neúspěšného řádku je tlačítko **Zkusit znovu**, které odešle jen tento soubor. Nenabídne se u souboru, který není audio ani video, a u příliš velkého souboru.
+- Po dokončení vás formulář přesune na seznam přepisů. Pokud se část souborů nenahrála, zůstanete na stránce a dál pokračujete tlačítkem **Pokračovat**.
+- Během nahrávání stránku nezavírejte — prohlížeč vás na to upozorní.
+- Odkaz ke stažení (URL) lze zadat vždy jen jeden.
+- Za hodinu lze nahrát nejvýše 30 souborů; každý soubor se počítá zvlášť.
 
 **Odkazy sdílené jen v organizaci.** Pokud odkaz ze SharePointu nebo OneDrivu není nastaven jako „Kdokoli s odkazem", aplikace zobrazí upozornění **Vyžadováno ověření SharePoint**. Má-li administrátor nastavené propojení s Microsoftem, je v upozornění tlačítko **Přihlásit se přes Microsoft** — po přihlášení se u pole pro URL zobrazí **Připojeno k Microsoftu** (s odkazem **odpojit**) a soubor lze stáhnout pod vaším účtem. Pokud propojení nastavené není, stáhněte soubor ručně a nahrajte ho ze svého počítače.
 
@@ -61,7 +72,7 @@ Stahovaný soubor může mít nejvýše **500 MB**; větší soubor aplikace odm
 Pokud chcete soubor nejdříve uložit a přepis spustit později (nebo vůbec), použijte sekci **Soubory**.
 
 1. Klikněte na **Soubory** v horní navigaci.
-2. V horní části stránky je upload zona — soubory lze přidat přetažením nebo přes tlačítko pro výběr, případně zadat URL.
+2. V horní části stránky je upload zona — soubory lze přidat přetažením nebo přes tlačítko pro výběr, případně zadat URL. I zde můžete vybrat až 10 souborů najednou; po nahrání se seznam souborů obnoví.
 3. Soubor se uloží bez spuštění přepisu.
 4. Přepis zahájíte kdykoli kliknutím na ikonu **+** u daného souboru.
 

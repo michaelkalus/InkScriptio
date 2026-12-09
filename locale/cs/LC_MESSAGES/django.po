@@ -3727,3 +3727,49 @@ msgstr "zatím žádný přepis"
 
 msgid "NVIDIA Canary 1B v2 (Local)"
 msgstr "NVIDIA Canary 1B v2 (lokální)"
+
+# Multi-file upload
+msgid "Waiting"
+msgstr "Čeká"
+
+msgid "Done"
+msgstr "Hotovo"
+
+msgid "Upload failed."
+msgstr "Nahrání se nezdařilo."
+
+msgid "Try again"
+msgstr "Zkusit znovu"
+
+msgid "Continue"
+msgstr "Pokračovat"
+
+msgid "Uploading {current} of {total}"
+msgstr "Nahrávám {current} z {total}"
+
+msgid "{done} of {total} uploaded"
+msgstr "Nahráno {done} z {total}"
+
+msgid "You can upload at most {max} files at once."
+msgstr "Najednou lze nahrát nejvýše {max} souborů."
+
+msgid "The file is too large."
+msgstr "Soubor je příliš velký."
+
+msgid "Hourly upload limit reached. Try again later."
+msgstr "Hodinový limit nahrávání je vyčerpán. Zkuste to později."
+
+msgid "{count} files selected"
+msgstr "Vybráno souborů: {count}"
+
+msgid "This file is still being processed. Try again in a moment."
+msgstr "Tento soubor se ještě zpracovává. Zkuste to za chvíli znovu."
+
+msgid "Drop recordings here or choose files. Audio and video."
+msgstr "Přetáhněte sem nahrávky nebo vyberte soubory. Audio i video."
+
+msgid "Choose files"
+msgstr "Vybrat soubory"
+
+msgid "Drop files here or click to browse"
+msgstr "Přetáhněte soubory sem nebo klikněte pro výběr"

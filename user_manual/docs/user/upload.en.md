@@ -20,12 +20,23 @@ This is the most common workflow — you upload a file and start the transcripti
 
 **File source** (tabs):
 
-- **Upload File** — drag the file into the box or click to pick it from your disk.
+- **Upload File** — drag the file (or several files) into the box or click to pick from your disk.
 - **Download from URL** — paste a direct link to an audio/video file. Direct URLs and SharePoint/OneDrive links shared as "Anyone with the link" are supported. See [Managing files](files.md) for details on SharePoint.
 
 ![Form — Download from URL tab](../assets/screenshots/upload-url-tab.png)
 
 A downloaded file can be at most **500 MB**; the application refuses a larger one.
+
+### Several files at once
+
+You can pick or drag **several files at the same time** (at most 10) — typically a few meetings from one day. The same settings apply to all of them (model, language, tags, delete after transcription, email notification) and each file becomes its own transcription.
+
+- The files are sent one after another. Each has its own row with progress and result.
+- When one file fails, the others continue. A failed row has a **Try again** button that sends only that file. It is not offered for a file that is not audio or video, or for a file that is too large.
+- When everything is uploaded, the form takes you to the transcription list. If some files failed, you stay on the page and move on with **Continue**.
+- Do not close the page while files are uploading — the browser will warn you.
+- Only one download link (URL) can be entered at a time.
+- You can upload at most 30 files per hour; every file counts.
 
 **Links shared only within the organisation.** If a SharePoint or OneDrive link is not set to "Anyone with the link", the application shows a **SharePoint authentication required** notice. If the administrator has set up the Microsoft integration, the notice has a **Sign in with Microsoft** button — after you sign in, **Connected to Microsoft** (with a **disconnect** link) appears next to the URL field and the file can be downloaded under your account. If the integration is not set up, download the file manually and upload it from your computer.
 
@@ -61,7 +72,7 @@ A downloaded file can be at most **500 MB**; the application refuses a larger on
 If you want to store the file first and start the transcription later (or not at all), use the **Files** section.
 
 1. Click **Files** in the top navigation.
-2. At the top of the page there is an upload zone — add files by dragging them in or with the file picker, or enter a URL.
+2. At the top of the page there is an upload zone — add files by dragging them in or with the file picker, or enter a URL. You can pick up to 10 files at once here too; the file list refreshes when they are uploaded.
 3. The file is saved without starting a transcription.
 4. Start the transcription at any time by clicking the **+** icon next to the file.
 
