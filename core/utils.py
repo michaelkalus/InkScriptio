@@ -823,35 +823,81 @@ def map_speakers_to_diarization(segments: list, diarization_df, chunk_start_seco
     return result
 
 
-def chunk_result_entry(chunk_index: int, chunk_start: float, segments: list) -> dict:
+def chunk_result_entry(chunk_index: int, chunk_start: float, segments: list, chunk_end: float = None) -> dict:
     """One stored chunk result: the segments plus the chunk's place in the audio."""
-    return {'index': chunk_index, 'start': chunk_start, 'segments': segments}
+    return {'index': chunk_index, 'start': chunk_start, 'end': chunk_end, 'segments': segments}
 
 
-def ordered_chunk_segments(chunk_results: list) -> list:
+def ordered_chunk_segments(chunk_results: list, overlap_seconds: float = 0) -> list:
     """Segment lists of the stored chunk results, in audio order.
 
-    New results are stored with chunk_result_entry() and are ordered by the
-    chunk's start offset, so a chunk recovered by a later retry (stored last)
-    is merged at its place. Results stored before the entry format existed are
-    bare segment lists in processing order; a list made only of those keeps
-    its stored order (the behaviour before entries existed). In a mixed list a
-    bare list is placed by the start of its earliest segment.
+    Results are stored with chunk_result_entry() and ordered by chunk index,
+    so a chunk recovered by a later retry (stored last) is merged at its
+    place; of two entries with the same index the later one wins.
+
+    Results stored before the entry format existed are bare segment lists in
+    processing order. A list made only of those keeps its stored order (the
+    behaviour before entries existed). In a mixed list the bare lists keep
+    their order among themselves and each one is placed after the entries
+    whose chunk ends before the bare list starts: the chunk after an entry
+    begins `overlap_seconds` before the entry's end, so a bare list whose
+    earliest segment starts before that point belongs to an earlier chunk,
+    also when its only speech lies in the overlap.
     """
-    def segments_of(item):
-        return item.get('segments') or [] if isinstance(item, dict) else (item or [])
-
-    if not any(isinstance(item, dict) for item in chunk_results):
-        return [segments_of(item) for item in chunk_results]
-
-    def position(pair):
-        order, item = pair
+    entries = {}
+    bare = []
+    for order, item in enumerate(chunk_results or []):
         if isinstance(item, dict):
-            return (item.get('start') or 0, order)
-        starts = [seg.get('start', 0) for seg in item or []]
-        return (min(starts) if starts else 0, order)
+            index = item.get('index')
+            entries[index if index is not None else ('unindexed', order)] = item
+        elif item:
+            bare.append(item)
 
-    return [segments_of(item) for _, item in sorted(enumerate(chunk_results), key=position)]
+    if not entries:
+        return [item for item in (chunk_results or []) if not isinstance(item, dict)]
+
+    def entry_position(pair):
+        key, item = pair
+        start = item.get('start')
+        return (start if start is not None else 0, key if isinstance(key, int) else 0)
+
+    ordered_entries = [item for _, item in sorted(entries.items(), key=entry_position)]
+
+    tolerance = 0.5
+    slots = [[] for _ in range(len(ordered_entries) + 1)]
+    for segments in bare:
+        earliest = min(seg.get('start', 0) for seg in segments)
+        slot = 0
+        for number, item in enumerate(ordered_entries, start=1):
+            start = item.get('start')
+            end = item.get('end')
+            if end is None:
+                end = start
+            if end is None:
+                continue
+            if earliest >= end - overlap_seconds - tolerance:
+                slot = number
+        slots[slot].append(segments)
+
+    ordered = list(slots[0])
+    for number, item in enumerate(ordered_entries, start=1):
+        ordered.append(item.get('segments') or [])
+        ordered.extend(slots[number])
+    return ordered
+
+
+def extract_audio_range(audio_path: str, start: float, end: float, output_path: str) -> str:
+    """Cut one range of the audio into a 16 kHz mono WAV (same format as split_audio chunks)."""
+    cmd = [
+        "ffmpeg", "-i", audio_path,
+        "-ss", str(start),
+        "-t", str(end - start),
+        "-ar", "16000", "-ac", "1",
+        "-c:a", "pcm_s16le",
+        output_path, "-y"
+    ]
+    subprocess.run(cmd, check=True, capture_output=True)
+    return output_path
 
 
 def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
@@ -879,7 +925,7 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     tolerance = 0.5  # seconds
     all_segments = []
 
-    for chunk_segments in ordered_chunk_segments(chunk_results):
+    for chunk_segments in ordered_chunk_segments(chunk_results, overlap_seconds):
         if not chunk_segments:
             continue
         if not all_segments:

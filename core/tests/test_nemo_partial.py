@@ -226,7 +226,7 @@ class NonRetryableChunkViewTest(TestCase):
         self.t.whisper_model = Transcription.WhisperModel.WHISPERX
         self.t.save(update_fields=["failed_chunks", "whisper_model"])
         self.client.post(self.retry_url(1))
-        mock_delay.assert_called_once_with(str(self.t.id), 1)
+        mock_delay.assert_called_once_with(str(self.t.id), 1, mock.ANY)
 
     def whisperx_with(self, entry):
         self.t.failed_chunks = [entry]

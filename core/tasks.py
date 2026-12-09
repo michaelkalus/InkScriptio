@@ -730,17 +730,62 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
     return segments
 
 
-def _store_chunk_result(transcription, chunk_index, chunk_start, segments):
-    """Store one chunk's segments with its index, replacing an older result of that chunk."""
+def _locked_transcription(transcription):
+    """The current database row of the transcription, locked for update, or None."""
+    return type(transcription).objects.select_for_update().filter(pk=transcription.pk).first()
+
+
+def _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk_end=None):
+    """Store one chunk's segments with its index, replacing an older result of that chunk.
+
+    Works on the locked database row, not on the caller's copy, so results
+    stored meanwhile by another task are kept.
+    """
+    from django.db import transaction
     from core.utils import chunk_result_entry
 
-    results = [
-        item for item in (transcription.chunk_results or [])
-        if not (isinstance(item, dict) and item.get('index') == chunk_index)
-    ]
-    results.append(chunk_result_entry(chunk_index, chunk_start, segments))
+    with transaction.atomic():
+        row = _locked_transcription(transcription)
+        if row is None:
+            logger.info("_store_chunk_result: transcription is gone, result dropped")
+            return
+        results = [
+            item for item in (row.chunk_results or [])
+            if not (isinstance(item, dict) and item.get('index') == chunk_index)
+        ]
+        results.append(chunk_result_entry(chunk_index, chunk_start, segments, chunk_end))
+        row.chunk_results = results
+        row.save(update_fields=['chunk_results'])
     transcription.chunk_results = results
-    transcription.save(update_fields=['chunk_results'])
+
+
+def _record_failed_chunk(transcription, failed_info):
+    """Record a chunk that failed after all attempts, one entry per chunk.
+
+    Works on the locked database row, so entries and retry marks of other
+    chunks written meanwhile are kept. An existing entry of the same chunk is
+    replaced; its retry mark stays (the retry that owns it clears it).
+    """
+    from django.db import transaction
+
+    with transaction.atomic():
+        row = _locked_transcription(transcription)
+        if row is None:
+            logger.info("_record_failed_chunk: transcription is gone, entry dropped")
+            return
+        entries = []
+        info = dict(failed_info)
+        for entry in (row.failed_chunks or []):
+            if entry.get('index') == info['index']:
+                for key in ('retry_requested_at', 'retry_token'):
+                    if key in entry:
+                        info[key] = entry[key]
+            else:
+                entries.append(entry)
+        entries.append(info)
+        row.failed_chunks = entries
+        row.save(update_fields=['failed_chunks'])
+    transcription.failed_chunks = entries
 
 
 def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
@@ -776,7 +821,7 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
             # Map speakers from global diarization and adjust timestamps to global
             segments = map_speakers_to_diarization(segments, diarization_df, chunk_start)
 
-            _store_chunk_result(transcription, chunk_index, chunk_start, segments)
+            _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk_end)
 
             return True
 
@@ -798,10 +843,7 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
                     "error": str(e),
                     "retries": max_retries
                 }
-                current_failed = list(transcription.failed_chunks)
-                current_failed.append(failed_info)
-                transcription.failed_chunks = current_failed
-                transcription.save(update_fields=['failed_chunks'])
+                _record_failed_chunk(transcription, failed_info)
                 return False
 
 
@@ -933,7 +975,7 @@ def process_qwen3_chunk_with_retry(transcription, chunk_info: tuple, chunk_index
             if diarization_df is not None and len(diarization_df) > 0:
                 segments_with_global_ts = assign_speakers_to_segments(segments_with_global_ts, diarization_df)
 
-            _store_chunk_result(transcription, chunk_index, chunk_start, segments_with_global_ts)
+            _store_chunk_result(transcription, chunk_index, chunk_start, segments_with_global_ts, chunk_end)
 
             return True
 
@@ -956,10 +998,7 @@ def process_qwen3_chunk_with_retry(transcription, chunk_info: tuple, chunk_index
                     # retry_single_chunk would re-transcribe with WhisperX
                     "retryable": False,
                 }
-                current_failed = list(transcription.failed_chunks)
-                current_failed.append(failed_info)
-                transcription.failed_chunks = current_failed
-                transcription.save(update_fields=['failed_chunks'])
+                _record_failed_chunk(transcription, failed_info)
                 return False
 
 
@@ -2489,15 +2528,15 @@ def cleanup_expired_notes():
 
 
 
-def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_seconds=0):
+def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_seconds=0, retry_token=None):
     """Publish the outcome of a single-chunk retry in one transaction.
 
     Recovered: the merged text and segments are written together with the
     removal of the failed entry, so the gap never disappears before the text
-    is there. Not recovered: exactly one failed entry for the chunk is kept
-    (the newest, without the in-flight mark). Only the fields the retry owns
-    are written. Returns True when the transcript became complete and the
-    automation triggers should fire.
+    is there. Not recovered: the failed entry stays (one per chunk) and the
+    "being retried" mark of this request is cleared. Only the fields the
+    retry owns are written. Returns True when the transcript became complete
+    and the automation triggers should fire.
     """
     from django.db import transaction
     from django.utils import timezone
@@ -2512,16 +2551,27 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
 
         failed = list(row.failed_chunks or [])
         own = [c for c in failed if c.get('index') == chunk_index]
-        others = [c for c in failed if c.get('index') != chunk_index]
+        if not own:
+            # Nothing to publish against: the gap was closed or removed meanwhile.
+            return False
 
         if not recovered:
-            kept = dict(own[-1]) if own else None
-            if kept is not None:
-                kept.pop('retry_requested_at', None)
-            row.failed_chunks = others + ([kept] if kept else [])
+            entries = []
+            for entry in failed:
+                if entry.get('index') == chunk_index:
+                    if entry is not own[-1]:
+                        continue  # older duplicate of the same chunk
+                    # Only the request that set the mark clears it; a mark set
+                    # by a newer request stays.
+                    if retry_token is None or entry.get('retry_token') in (None, retry_token):
+                        entry = {k: v for k, v in entry.items()
+                                 if k not in ('retry_requested_at', 'retry_token')}
+                entries.append(entry)
+            row.failed_chunks = entries
             row.save(update_fields=['failed_chunks'])
             return False
 
+        others = [c for c in failed if c.get('index') != chunk_index]
         full_text, merged_segments = merge_chunk_results(row.chunk_results, overlap_seconds)
         row.failed_chunks = others
         row.text = full_text
@@ -2530,12 +2580,13 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
 
         # Same rule as the first run: a chunked transcription with usable
         # text is completed. A cancelled one is left alone.
-        if row.status == Transcription.Status.FAILED and full_text.strip():
+        promoted = row.status == Transcription.Status.FAILED and bool(full_text.strip())
+        if promoted:
             row.status = Transcription.Status.COMPLETED
             row.error_message = ''
             fields += ['status', 'error_message']
         complete = row.status == Transcription.Status.COMPLETED and not others
-        if complete:
+        if promoted or complete:
             row.completed_at = timezone.now()
             fields.append('completed_at')
         row.save(update_fields=fields)
@@ -2543,22 +2594,20 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
 
 @shared_task(bind=True, queue='local_queue')
 @gpu_lock.holding('chunk-retry')
-def retry_single_chunk(self, transcription_id: str, chunk_index: int):
+def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_token: str = None):
     """Retry a specific failed chunk (WhisperX chunked transcriptions).
 
     The transcription keeps its status while the chunk is retried: it stays
     usable, the orphan cleanup and running automations are not affected and a
     cancel or delete by the user is never overwritten. The failed entry is
-    removed in the same transaction that publishes the recovered text.
+    removed in the same transaction that publishes the recovered text; on any
+    failure it stays and the "being retried" mark of this request is cleared.
     """
     from core.models import Transcription, SiteSettings
-    from core.utils import split_audio
+    from core.utils import split_audio, extract_audio_range
     import tempfile
     import shutil
     import pandas as pd
-
-    def is_listed(row):
-        return any(c.get('index') == chunk_index for c in (row.failed_chunks or []))
 
     try:
         transcription = Transcription.objects.get(id=transcription_id)
@@ -2569,53 +2618,72 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int):
     # The view keeps the failed entry until the chunk is recovered. A task for
     # a chunk that is no longer listed (already recovered, or queued twice)
     # must not split, transcribe and store the chunk again.
-    if not is_listed(transcription):
+    entry = next((c for c in (transcription.failed_chunks or []) if c.get('index') == chunk_index), None)
+    if entry is None:
         logger.info(f"retry_single_chunk: chunk {chunk_index} is not marked as failed, skipping")
         return
-    if not transcription.media_file:
-        logger.warning("retry_single_chunk: media file is gone, cannot retry")
-        _finish_chunk_retry(transcription_id, chunk_index, recovered=False)
-        return
 
-    audio_path = transcription.media_file.file.path
+    def give_up():
+        try:
+            _finish_chunk_retry(transcription_id, chunk_index, recovered=False, retry_token=retry_token)
+        except Exception:
+            logger.exception("retry_single_chunk: could not clear the retry mark")
 
-    # Re-split to get chunk info
-    site_settings = SiteSettings.get()
-    chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_retry_')
-
+    chunk_dir = None
     try:
-        chunks = split_audio(
-            audio_path,
-            site_settings.chunk_duration_minutes,
-            site_settings.chunk_overlap_seconds,
-            chunk_dir
-        )
-
-        if chunk_index >= len(chunks):
-            logger.error(f"Chunk index {chunk_index} out of range")
-            _finish_chunk_retry(transcription_id, chunk_index, recovered=False)
+        if not transcription.media_file:
+            logger.warning("retry_single_chunk: media file is gone, cannot retry")
+            give_up()
             return
 
-        chunk_info = chunks[chunk_index]
+        audio_path = transcription.media_file.file.path
+        site_settings = SiteSettings.get()
+        chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_retry_')
+
+        start, end = entry.get('start'), entry.get('end')
+        if isinstance(start, (int, float)) and isinstance(end, (int, float)) and end > start:
+            # Cut exactly the range recorded as missing. Re-splitting with the
+            # current chunk settings would retry another range when the
+            # settings changed since the transcription ran.
+            chunk_path = extract_audio_range(
+                audio_path, start, end, os.path.join(chunk_dir, f"chunk_{chunk_index:03d}.wav"))
+            chunk_info = (chunk_path, start, end)
+        else:
+            chunks = split_audio(
+                audio_path,
+                site_settings.chunk_duration_minutes,
+                site_settings.chunk_overlap_seconds,
+                chunk_dir
+            )
+            if chunk_index >= len(chunks):
+                logger.error(f"Chunk index {chunk_index} out of range")
+                give_up()
+                return
+            chunk_info = chunks[chunk_index]
+
         diarization_df = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
 
-        recovered = False
-        try:
-            recovered = process_chunk_with_retry(
-                transcription, chunk_info, chunk_index,
-                diarization_df, transcription.language,
-                max_retries=3
-            )
-        finally:
-            fire = _finish_chunk_retry(
-                transcription_id, chunk_index, recovered=recovered,
-                overlap_seconds=site_settings.chunk_overlap_seconds)
+        recovered = process_chunk_with_retry(
+            transcription, chunk_info, chunk_index,
+            diarization_df, transcription.language,
+            max_retries=3
+        )
+        fire = _finish_chunk_retry(
+            transcription_id, chunk_index, recovered=recovered,
+            overlap_seconds=site_settings.chunk_overlap_seconds, retry_token=retry_token)
 
-        if fire:
-            _fire_automation_triggers(Transcription.objects.get(id=transcription_id))
+    except Exception:
+        # Splitting, transcription or publishing failed: the gap stays listed
+        # and can be retried again right away.
+        give_up()
+        raise
 
     finally:
-        shutil.rmtree(chunk_dir, ignore_errors=True)
+        if chunk_dir:
+            shutil.rmtree(chunk_dir, ignore_errors=True)
+
+    if fire:
+        _fire_automation_triggers(Transcription.objects.get(id=transcription_id))
 
 
 @shared_task(bind=True, max_retries=0)

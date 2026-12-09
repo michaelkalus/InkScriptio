@@ -1,5 +1,6 @@
 import magic
 import logging
+import uuid
 import os
 import re
 import subprocess
@@ -1061,51 +1062,66 @@ def retry_failed_chunk(request, pk, chunk_index):
         owner=request.user
     )
 
-    # Verify chunk is actually failed
-    failed_indices = [c['index'] for c in transcription.failed_chunks]
-    if chunk_index not in failed_indices:
-        messages.error(request, _("This chunk is not marked as failed."))
-        return redirect('core:transcription_detail', pk=pk)
+    detail = redirect('core:transcription_detail', pk=pk)
+    token = uuid.uuid4().hex
 
-    # retry_single_chunk re-transcribes with WhisperX and merges chunk_results;
-    # that is wrong for Qwen3/Parakeet/Canary (also for entries stored before
-    # the retryable key existed) and for chunks marked retryable=False.
-    chunk = next(c for c in transcription.failed_chunks if c['index'] == chunk_index)
-    if chunk.get('retryable', True) is False or not transcription.supports_chunk_retry:
-        messages.error(request, _("This part cannot be retried for this model. "
-                                  "Start a new transcription of the file instead."))
-        return redirect('core:transcription_detail', pk=pk)
-
-    if Transcription.chunk_retry_in_flight(chunk):
-        messages.info(request, _("This part is already being retried."))
-        return redirect('core:transcription_detail', pk=pk)
+    def set_mark(requested_at):
+        """Check the entry and set (or clear) this request's mark on the locked row."""
+        with transaction.atomic():
+            row = Transcription.objects.select_for_update().filter(
+                pk=transcription.pk, owner=request.user).first()
+            if row is None:
+                raise Http404
+            entries = list(row.failed_chunks or [])
+            position = next((i for i, c in enumerate(entries) if c.get('index') == chunk_index), None)
+            if position is None:
+                return 'missing'
+            chunk = dict(entries[position])
+            if requested_at is None:
+                # Roll back only our own mark.
+                if chunk.get('retry_token') != token:
+                    return 'kept'
+                chunk.pop('retry_requested_at', None)
+                chunk.pop('retry_token', None)
+            else:
+                # retry_single_chunk re-transcribes with WhisperX and merges
+                # chunk_results; that is wrong for Qwen3/Parakeet/Canary (also
+                # for entries stored before the retryable key existed) and for
+                # chunks marked retryable=False.
+                if chunk.get('retryable', True) is False or not row.supports_chunk_retry:
+                    return 'unsupported'
+                if Transcription.chunk_retry_in_flight(chunk):
+                    return 'in_flight'
+                chunk['retry_requested_at'] = requested_at
+                chunk['retry_token'] = token
+            entries[position] = chunk
+            row.failed_chunks = entries
+            row.save(update_fields=['failed_chunks'])
+            return 'marked'
 
     # The failed entry stays until the worker has published the recovered text
     # (retry_single_chunk removes it), so a lost task never hides the gap. It
-    # is only marked as being retried, which also stops repeated clicks.
-    def mark(requested_at):
-        with transaction.atomic():
-            row = Transcription.objects.select_for_update().get(pk=transcription.pk)
-            entries = []
-            for entry in row.failed_chunks or []:
-                if entry.get('index') == chunk_index:
-                    entry = dict(entry)
-                    if requested_at:
-                        entry['retry_requested_at'] = requested_at
-                    else:
-                        entry.pop('retry_requested_at', None)
-                entries.append(entry)
-            row.failed_chunks = entries
-            row.save(update_fields=['failed_chunks'])
+    # is only marked as being retried; check and mark happen under one row
+    # lock, so two simultaneous requests cannot both queue a task.
+    outcome = set_mark(timezone.now().isoformat())
+    if outcome == 'missing':
+        messages.error(request, _("This chunk is not marked as failed."))
+        return detail
+    if outcome == 'unsupported':
+        messages.error(request, _("This part cannot be retried for this model. "
+                                  "Start a new transcription of the file instead."))
+        return detail
+    if outcome == 'in_flight':
+        messages.info(request, _("This part is already being retried."))
+        return detail
 
-    mark(timezone.now().isoformat())
     try:
-        retry_single_chunk.delay(str(transcription.id), chunk_index)
+        retry_single_chunk.delay(str(transcription.id), chunk_index, token)
     except Exception:
         logger.exception("retry_failed_chunk: could not queue the retry")
-        mark(None)
+        set_mark(None)
         messages.error(request, _("The retry could not be started. Please try again later."))
-        return redirect('core:transcription_detail', pk=pk)
+        return detail
 
     messages.info(request, _("Retrying chunk %(number)s...") % {'number': chunk_index + 1})
     return redirect('core:transcription_detail', pk=pk)
