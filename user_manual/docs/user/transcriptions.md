@@ -87,7 +87,7 @@ Dokud přepis čeká ve frontě nebo se zpracovává, je v záhlaví detailu tla
 
 ## Částečný přepis dlouhé nahrávky
 
-Dlouhé nahrávky se zpracovávají po částech. Pokud se některou část nepodaří přepsat, přepis se přesto dokončí a v detailu se zobrazí upozornění **Částečný přepis** se seznamem chybějících úseků (např. *Chybí: 600s - 1200s*). U každého úseku je tlačítko **Opakovat**, které danou část zpracuje znovu a doplní ji do přepisu.
+Dlouhé nahrávky se zpracovávají po částech. Pokud se některou část nepodaří přepsat, přepis se přesto dokončí a v detailu se zobrazí upozornění **Částečný přepis** se seznamem chybějících úseků (např. *Chybí: 600s - 1200s*). U každého úseku je tlačítko **Opakovat**, které danou část zpracuje znovu a doplní ji do přepisu. U modelů NVIDIA Parakeet a Canary se stejně zobrazí i část, pro kterou model nevrátil žádný výstup, ale tlačítko **Opakovat** u ní není; místo toho spusťte nový přepis souboru. Tlačítko **Opakovat** není ani u neúspěšných částí přepisu modelem Qwen3-ASR.
 
 ## Smazání přepisu nebo nahrávky
 

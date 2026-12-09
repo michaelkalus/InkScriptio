@@ -589,6 +589,26 @@ msgstr ""
 msgid "This chunk is not marked as failed."
 msgstr ""
 
+#: core/views.py
+msgid "The retry could not be started. Please try again later."
+msgstr ""
+
+#: core/views.py
+msgid "This part is already being retried."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Retrying this part... Reload the page to see the result."
+msgstr ""
+
+#: core/views.py
+msgid "The source file was deleted, so this part cannot be retried."
+msgstr ""
+
+#: core/views.py
+msgid "This part cannot be retried. Start a new transcription of the file instead."
+msgstr ""
+
 msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
 msgstr ""
 
@@ -680,6 +700,14 @@ msgstr ""
 
 #: core/views.py:1551
 msgid "You don't have access to this template"
+msgstr ""
+
+#: core/summary_service.py
+msgid "User account is not active"
+msgstr ""
+
+#: core/summary_service.py
+msgid "You don't have access to this transcription"
 msgstr ""
 
 #: core/views.py:1556
@@ -1264,7 +1292,6 @@ msgstr ""
 
 #: templates/core/partials/download_progress.html:19
 #, fuzzy
-#| msgid "Downloading"
 msgid "downloaded"
 msgstr "Downloading"
 
@@ -1866,6 +1893,14 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
+#: templates/core/transcription_detail.html
+msgid "Retry not available"
+msgstr ""
+
+#: core/tasks.py
+msgid "The model returned no output for this part"
+msgstr ""
+
 #: templates/core/transcription_detail.html:390
 #, python-format
 msgid "Other transcriptions from this file (%(count)s)"
@@ -1935,6 +1970,11 @@ msgstr ""
 #: templates/core/transcription_detail.html:669
 #, python-format
 msgid "%(count)s tokens"
+msgstr ""
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Created by automation: %(name)s"
 msgstr ""
 
 #: templates/core/transcription_detail.html:675
@@ -2223,6 +2263,11 @@ msgstr ""
 
 #: templates/core/upload.html:332
 msgid "Press Enter or comma to add a tag."
+msgstr ""
+
+#: templates/core/record.html
+#: templates/core/partials/create_transcription_modal.html
+msgid "Separate tags with commas."
 msgstr ""
 
 #: templates/core/upload.html:358
@@ -2690,13 +2735,10 @@ msgid ""
 "the limit."
 msgstr ""
 
-#~ msgid "Nastaveno globálně administrátorem."
-#~ msgstr "Nastaveno globálně administrátorem."
-
-#~ msgid "Vynuceno administrátorem."
-#~ msgstr "Vynuceno administrátorem."
-
-msgid "Automatically delete old files and transcriptions. Leave empty to use the site default. You can only shorten the retention, not exceed the administrator's maximum."
+msgid ""
+"Automatically delete old files and transcriptions. Leave empty to use the "
+"site default. You can only shorten the retention, not exceed the "
+"administrator's maximum."
 msgstr ""
 
 #, python-format
@@ -3164,7 +3206,9 @@ msgid "Yoruba"
 msgstr ""
 
 #, python-format
-msgid "The selected model does not support %(language)s. Choose another model or language."
+msgid ""
+"The selected model does not support %(language)s. Choose another model or "
+"language."
 msgstr ""
 
 #, python-format
@@ -3177,7 +3221,9 @@ msgstr "Media file"
 msgid "About InkScriptio"
 msgstr ""
 
-msgid "InkScriptio turns audio and video recordings into text: transcription with speaker labels, editing, summaries and export."
+msgid ""
+"InkScriptio turns audio and video recordings into text: transcription with "
+"speaker labels, editing, summaries and export."
 msgstr ""
 
 msgid "Deployed version"
@@ -3310,12 +3356,575 @@ msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr ""
 
 #: core/models.py
+msgid "Automation Created"
+msgstr ""
+
+#: core/models.py
+msgid "Automation Updated"
+msgstr ""
+
+#: core/models.py
+msgid "Automation Deleted"
+msgstr ""
+
+#: core/models.py
+msgid "Automation Run"
+msgstr ""
+
+#: core/models.py
+msgid "Automation External Send"
+msgstr ""
+
+#: core/models.py
+msgid "Transcription completed"
+msgstr ""
+
+#: core/models.py
+msgid "Another automation completed"
+msgstr ""
+
+#: core/models.py
+msgid "Any of the tags"
+msgstr ""
+
+#: core/models.py
+msgid "All of the tags"
+msgstr ""
+
+#: core/models.py
+msgid "Automation"
+msgstr ""
+
+#: core/models.py
+msgid "Automations"
+msgstr ""
+
+#: core/models.py
+msgid "Running"
+msgstr ""
+
+#: core/models.py
+msgid "The automation has no steps."
+msgstr ""
+
+#: core/models.py
+msgid "The triggering automation no longer exists."
+msgstr ""
+
 #, python-format
 msgid "%(seconds)d s"
 msgstr ""
 
 #: core/models.py
 #, python-format
+msgid "Step %(position)d: the summary template was deleted."
+msgstr ""
+
+#: core/models.py
+#, python-format
+msgid "Step %(position)d: unknown step type."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Create summary"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Invalid summary mode."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The summary template was deleted."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Hourly limit of automated summaries reached."
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The automation has an unknown step type."
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Automations are disabled"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The automation is disabled"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The owner account is inactive"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The transcription is no longer available"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The step failed unexpectedly"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The step failed"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Summary generation failed"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Timed out"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "Step interrupted"
+msgstr ""
+
+#: core/automations/engine.py
+msgid "The summary was deleted"
+msgstr ""
+
+#: core/tasks.py
+msgid "The summary could not be started"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The transcription has no text to summarize"
+msgstr ""
+
+#: core/notifications.py
+#, python-format
+msgid "Summary ready: %(filename)s"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "Summary ready"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "An automation has created a summary for your transcription."
+msgstr ""
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid ""
+"Note: this summary was created from an incomplete transcript - some parts of "
+"the recording could not be transcribed."
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "Template:"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+msgid "Automation:"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Send summary by email"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Email delivery of automation results is not enabled"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Email notifications are disabled"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Email delivery is not configured"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Your account has no email address"
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The automation owner no longer exists."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "There is no summary to send."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "Delivery state unknown, the email was not sent again."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The delivery could not be recorded, the email was not sent."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The email could not be delivered."
+msgstr ""
+
+#: core/automation_views.py
+msgid "Device / API"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "After \"%(name)s\" completed"
+msgstr ""
+
+#: core/automation_views.py
+msgid "After a deleted automation"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "all tags: %(tags)s"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "tag: %(tags)s"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "source: %(sources)s"
+msgstr ""
+
+#: core/automation_views.py
+msgid "template deleted"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Summary (%(template)s)"
+msgstr ""
+
+#: core/automation_views.py
+msgid "Unknown action"
+msgstr ""
+
+#: core/automation_views.py
+msgid "The run failed."
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Ran on an incomplete transcript (%(failed)s of %(total)s parts failed)"
+msgstr ""
+
+#: core/automation_views.py
+msgid "Ran on an incomplete transcript"
+msgstr ""
+
+#: core/automation_views.py templates/core/automation_edit.html
+msgid "Choose an action"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" saved but left disabled."
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" saved."
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" cannot be enabled: %(reason)s"
+msgstr ""
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" deleted."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Please enter a name."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "The name can have at most 100 characters."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid "You can have at most %(count)d automations."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose what starts the automation."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose the automation that starts this one."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "An automation cannot start itself."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "This choice would create a loop of automations starting each other."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Invalid tag match mode."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Invalid source."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Add at least one action."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d actions."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d tags."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose a valid action."
+msgstr ""
+
+#: core/automations/validation.py
+#, python-format
+msgid ""
+"This chain would be too deep: automations can be chained at most %(count)d "
+"levels."
+msgstr ""
+
+#: core/automations/actions.py
+msgid "The automation run no longer exists, the email was not sent."
+msgstr ""
+
+#: core/automations/validation.py
+msgid "Choose a summary template."
+msgstr ""
+
+#: core/automations/validation.py
+msgid ""
+"Sending by email needs a summary: add a \"Create summary\" action before it."
+msgstr ""
+
+#: templates/core/automation_edit.html templates/core/automation_list.html
+msgid "New automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Edit automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Changes apply to future runs only."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid ""
+"Automations are disabled by your administrator. You can look at your "
+"automations, but not change or run them."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "This automation cannot run:"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "e.g. Meetings to quick review"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "What starts the automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "you have no other automation yet"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Source automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Choose an automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid ""
+"Runs on the same transcription after that automation finished successfully."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Under which conditions"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Only matching transcriptions"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Every transcription"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "e.g. business meeting, q4"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Comma separated. Leave empty to ignore tags."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Match:"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Source"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Nothing checked = any source."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Action"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Remove"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Action type"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Choose a template"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Automatic"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Local (Ollama)"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "To:"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "from your profile"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Sends the nearest preceding summary."
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Add step"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "Save automation"
+msgstr ""
+
+#: templates/core/automation_edit.html
+msgid "no email address"
+msgstr ""
+
+#: templates/core/automation_edit.html
+#, python-format
+msgid "Up to %(count)s actions."
+msgstr ""
+
+#: templates/core/automation_list.html templates/core/user_settings.html
+msgid ""
+"Run actions automatically when a transcription is completed, for example "
+"create a summary and email it to you."
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid ""
+"Automations are disabled by your administrator. They do not run and cannot "
+"be created, edited or enabled until they are enabled again, but you can "
+"still delete them."
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "On"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Off"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Cannot run:"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Last run:"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Disable"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Enable"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "No automations yet"
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Create one to summarize and deliver your transcriptions automatically."
+msgstr ""
+
+#: templates/core/automation_list.html
+msgid "Delete this automation? Its run history is deleted too."
+msgstr ""
+
+#: templates/core/automation_list.html
+#, python-format
+msgid "You have reached the limit of %(count)s automations."
+msgstr ""
+
+#: templates/core/partials/automation_runs.html
+msgid "Recent runs"
+msgstr ""
+
+#: templates/core/partials/automation_runs.html
+msgid "This automation has not run yet."
+msgstr ""
+
+#: templates/core/user_settings.html templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid "Manage automations"
+msgstr ""
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+#, python-format
+msgid "This email was sent by your automation \"%(automation_name)s\"."
+msgstr ""
+
+#~ msgid "Nastaveno globálně administrátorem."
+#~ msgstr "Nastaveno globálně administrátorem."
+
+#~ msgid "Vynuceno administrátorem."
+#~ msgstr "Vynuceno administrátorem."
+
 msgid "%(minutes)d min %(seconds)02d s"
 msgstr ""
 

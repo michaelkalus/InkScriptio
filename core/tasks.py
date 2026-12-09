@@ -5,6 +5,8 @@ import tempfile
 import logging
 from celery import shared_task
 from django.conf import settings
+from django.utils import translation
+from django.utils.translation import gettext_noop
 
 from core import gpu_lock
 from core import languages as transcription_languages
@@ -750,8 +752,69 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
     return segments
 
 
+def _locked_transcription(transcription):
+    """The current database row of the transcription, locked for update, or None."""
+    if transcription._state.adding:
+        return None
+    return type(transcription).objects.select_for_update().filter(pk=transcription.pk).first()
+
+
+def _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk_end=None):
+    """Store one chunk's segments with its index, replacing an older result of that chunk.
+
+    Works on the locked database row, not on the caller's copy, so results
+    stored meanwhile by another task are kept.
+    """
+    from django.db import transaction
+    from core.utils import chunk_result_entry, is_indexed_chunk_result
+
+    with transaction.atomic():
+        row = _locked_transcription(transcription)
+        if row is None:
+            logger.info("_store_chunk_result: transcription is gone, result dropped")
+            return
+        results = [
+            item for item in (row.chunk_results or [])
+            if not (is_indexed_chunk_result(item) and item['index'] == chunk_index)
+        ]
+        results.append(chunk_result_entry(chunk_index, chunk_start, segments, chunk_end))
+        row.chunk_results = results
+        row.save(update_fields=['chunk_results'])
+    transcription.chunk_results = results
+
+
+def _record_failed_chunk(transcription, failed_info):
+    """Record a chunk that failed after all attempts, one entry per chunk.
+
+    Works on the locked database row, so entries and retry marks of other
+    chunks written meanwhile are kept. An existing entry of the same chunk is
+    replaced; its retry mark stays (the retry that owns it clears it).
+    """
+    from django.db import transaction
+
+    with transaction.atomic():
+        row = _locked_transcription(transcription)
+        if row is None:
+            logger.info("_record_failed_chunk: transcription is gone, entry dropped")
+            return
+        entries = []
+        info = dict(failed_info)
+        for entry in (row.failed_chunks or []):
+            if entry.get('index') == info['index']:
+                for key in ('retry_requested_at', 'retry_token'):
+                    if key in entry:
+                        info[key] = entry[key]
+            else:
+                entries.append(entry)
+        entries.append(info)
+        row.failed_chunks = entries
+        row.save(update_fields=['failed_chunks'])
+    transcription.failed_chunks = entries
+
+
 def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
-                             diarization_df, language: str, max_retries: int = 3) -> bool:
+                             diarization_df, language: str, max_retries: int = 3,
+                             outcome: dict = None) -> bool:
     """
     Process a single chunk with retry logic.
 
@@ -762,12 +825,16 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
         diarization_df: DataFrame with global speaker info
         language: Language code
         max_retries: Maximum retry attempts
+        outcome: when given, nothing is written to the transcription; the
+            result entry ('result') or the failure details ('failed_info')
+            are put here and the caller stores them (single-chunk retry,
+            which may only write while it still owns the chunk)
 
     Returns:
         True if successful, False if all retries failed
     """
     from django.conf import settings
-    from core.utils import map_speakers_to_diarization
+    from core.utils import chunk_result_entry, map_speakers_to_diarization
     import time
 
     chunk_path, chunk_start, chunk_end = chunk_info
@@ -783,11 +850,10 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
             # Map speakers from global diarization and adjust timestamps to global
             segments = map_speakers_to_diarization(segments, diarization_df, chunk_start)
 
-            # Store result - append to existing list
-            current_results = list(transcription.chunk_results)
-            current_results.append(segments)
-            transcription.chunk_results = current_results
-            transcription.save(update_fields=['chunk_results'])
+            if outcome is not None:
+                outcome['result'] = chunk_result_entry(chunk_index, chunk_start, segments, chunk_end)
+            else:
+                _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk_end)
 
             return True
 
@@ -809,10 +875,10 @@ def process_chunk_with_retry(transcription, chunk_info: tuple, chunk_index: int,
                     "error": str(e),
                     "retries": max_retries
                 }
-                current_failed = list(transcription.failed_chunks)
-                current_failed.append(failed_info)
-                transcription.failed_chunks = current_failed
-                transcription.save(update_fields=['failed_chunks'])
+                if outcome is not None:
+                    outcome['failed_info'] = failed_info
+                else:
+                    _record_failed_chunk(transcription, failed_info)
                 return False
 
 
@@ -869,9 +935,13 @@ def transcribe_whisperx_chunked(transcription, audio_path: str):
             chunk_dir
         )
 
+        # A fresh run starts clean: entries of an earlier run of the same row
+        # must not be reported as missing parts of this one.
         transcription.total_chunks = len(chunks)
         transcription.chunk_results = []
-        transcription.save(update_fields=['total_chunks', 'chunk_results'])
+        transcription.failed_chunks = []
+        transcription.completed_chunks = 0
+        transcription.save(update_fields=['total_chunks', 'chunk_results', 'failed_chunks', 'completed_chunks'])
 
         logger.info(f"Split into {len(chunks)} chunks")
 
@@ -944,10 +1014,7 @@ def process_qwen3_chunk_with_retry(transcription, chunk_info: tuple, chunk_index
             if diarization_df is not None and len(diarization_df) > 0:
                 segments_with_global_ts = assign_speakers_to_segments(segments_with_global_ts, diarization_df)
 
-            current_results = list(transcription.chunk_results)
-            current_results.append(segments_with_global_ts)
-            transcription.chunk_results = current_results
-            transcription.save(update_fields=['chunk_results'])
+            _store_chunk_result(transcription, chunk_index, chunk_start, segments_with_global_ts, chunk_end)
 
             return True
 
@@ -966,12 +1033,11 @@ def process_qwen3_chunk_with_retry(transcription, chunk_info: tuple, chunk_index
                     "start": chunk_start,
                     "end": chunk_end,
                     "error": str(e),
-                    "retries": max_retries
+                    "retries": max_retries,
+                    # retry_single_chunk would re-transcribe with WhisperX
+                    "retryable": False,
                 }
-                current_failed = list(transcription.failed_chunks)
-                current_failed.append(failed_info)
-                transcription.failed_chunks = current_failed
-                transcription.save(update_fields=['failed_chunks'])
+                _record_failed_chunk(transcription, failed_info)
                 return False
 
 
@@ -1023,9 +1089,13 @@ def transcribe_qwen3_chunked(transcription, audio_path: str):
             chunk_dir
         )
 
+        # A fresh run starts clean: entries of an earlier run of the same row
+        # must not be reported as missing parts of this one.
         transcription.total_chunks = len(chunks)
         transcription.chunk_results = []
-        transcription.save(update_fields=['total_chunks', 'chunk_results'])
+        transcription.failed_chunks = []
+        transcription.completed_chunks = 0
+        transcription.save(update_fields=['total_chunks', 'chunk_results', 'failed_chunks', 'completed_chunks'])
 
         logger.info(f"Qwen3-ASR: Split into {len(chunks)} chunks")
 
@@ -1199,8 +1269,32 @@ def _words_to_segments(word_timestamps: list, full_text_raw: str, audio_duration
     return segments_list
 
 
+# Fixed error text of a NeMo chunk for which the model returned no output
+# (stored in Transcription.failed_chunks, translated when displayed).
+NEMO_EMPTY_CHUNK_ERROR = gettext_noop("The model returned no output for this part")
+
+
+def _record_nemo_chunk_report(transcription, chunk_report):
+    """Store the chunk state of a split Parakeet/Canary run on the transcription.
+
+    Only for runs split into more than one chunk: total_chunks plus the chunks
+    that returned no output in failed_chunks (marked retryable=False, because
+    retry_single_chunk re-transcribes with WhisperX and merges chunk_results,
+    which NeMo runs never store). is_chunked is left False on purpose: it means
+    "WhisperX/Qwen3 chunked pipeline" to the progress display, the ETA and the
+    "all chunks failed" check.
+    """
+    total = chunk_report.get('total') or 0
+    if total <= 1:
+        return
+    transcription.total_chunks = total
+    transcription.failed_chunks = list(chunk_report.get('failed') or [])
+    transcription.save(update_fields=['total_chunks', 'failed_chunks'])
+
+
 def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: str, nemo_filename: str,
-                     hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool):
+                     hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool,
+                     chunk_report: dict = None):
     """
     Shared NeMo pipeline for Parakeet and Canary.
 
@@ -1215,6 +1309,10 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
       5 min and a one-shot local-attention retry on CUDA OOM.
     - Word-level timestamps -> sentence segments, pyannote diarization on the
       original file, smart speaker merging.
+    - chunk_report (optional dict, filled in place): 'total' = number of chunks,
+      'failed' = chunks for which the model returned no output at all, in the
+      Transcription.failed_chunks shape. A chunk with empty text (silence) is
+      not a failure. An exception in a chunk still fails the whole run.
     """
     try:
         import torch
@@ -1275,6 +1373,10 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
 
             word_timestamps = []
             text_parts = []
+            failed_chunks = []
+            if chunk_report is not None:
+                chunk_report['total'] = len(chunks)
+                chunk_report['failed'] = failed_chunks
             half_overlap = overlap_seconds / 2.0
             for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
                 logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
@@ -1290,6 +1392,15 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
                     _use_local_attention("CUDA OOM fallback")
                     output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
                 if not output:
+                    logger.warning(f"{label}: no output for chunk {i + 1}/{len(chunks)} "
+                                   f"({chunk_start:.0f}-{chunk_end:.0f}s)")
+                    failed_chunks.append({
+                        "index": i,
+                        "start": chunk_start,
+                        "end": chunk_end,
+                        "error": NEMO_EMPTY_CHUNK_ERROR,
+                        "retryable": False,
+                    })
                     continue
                 result = output[0]
                 chunk_text = getattr(result, 'text', '').strip()
@@ -1370,7 +1481,7 @@ def diarize_and_merge(segments_list: list, audio_path: str, label: str) -> list:
     return segments_list
 
 
-def transcribe_parakeet(audio_path: str, language: str):
+def transcribe_parakeet(audio_path: str, language: str, chunk_report: dict = None):
     """
     NVIDIA Parakeet TDT 0.6B v3 (NeMo). Language is detected automatically by the
     model; `language` is accepted only for interface parity. See _transcribe_nemo().
@@ -1384,10 +1495,11 @@ def transcribe_parakeet(audio_path: str, language: str):
         hf_model_id="nvidia/parakeet-tdt-0.6b-v3",
         transcribe_kwargs={"timestamps": True},
         attention_switching=True,
+        chunk_report=chunk_report,
     )
 
 
-def transcribe_canary(audio_path: str, language: str):
+def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None):
     """
     NVIDIA Canary 1B v2 (NeMo, EncDecMultiTask). Needs an explicit language:
     source_lang == target_lang gives plain transcription (no translation).
@@ -1403,6 +1515,7 @@ def transcribe_canary(audio_path: str, language: str):
         hf_model_id="nvidia/canary-1b-v2",
         transcribe_kwargs={"source_lang": language, "target_lang": language, "timestamps": True, "batch_size": 1},
         attention_switching=False,
+        chunk_report=chunk_report,
     )
 
 
@@ -1532,6 +1645,73 @@ def _send_transcription_notification(transcription, notification_type, error_mes
         logger.warning(f"Could not queue {notification_type} email for transcription {transcription.id}: {e}")
 
 
+def _fire_automation_triggers(transcription):
+    """Start matching automations for a completed transcription. Never raises."""
+    try:
+        from core.automations import engine
+        engine.evaluate_triggers(transcription)
+    except Exception:
+        logger.exception('Automation triggers failed for transcription %s', transcription.pk)
+
+
+def _notify_automation(automation_run_id, result_id, success):
+    """Tell the automation engine a summary reached a terminal state. Never raises.
+
+    Call only after the AIToolResult row holds its final status.
+    """
+    if not automation_run_id:
+        return
+    try:
+        from core.automations import engine
+        engine.on_summary_finished(automation_run_id, str(result_id), success)
+    except Exception:
+        logger.exception('Automation callback failed for run %s', automation_run_id)
+
+
+def _notify_if_terminal(automation_run_id, result_id, missing_is_failure=False):
+    """Callback for a result owned by another delivery: only when it is already final."""
+    from core.models import AIToolResult
+    existing = AIToolResult.objects.filter(id=result_id).first()
+    if existing is None:
+        if missing_is_failure:
+            _notify_automation(automation_run_id, result_id, False)
+        return
+    state = (existing.result or {}).get('status')
+    if state in ('completed', 'failed'):
+        _notify_automation(automation_run_id, result_id, state == 'completed')
+
+
+def _owner_language_of(transcription_id):
+    """Language of the transcription owner for fixed reasons stored by the summary task.
+
+    Falls back to the site default; never raises.
+    """
+    from core.models import Transcription
+    from core.notifications import get_user_language
+    try:
+        transcription = (Transcription.objects.select_related('owner__profile')
+                         .filter(id=transcription_id).first())
+        if transcription is not None and transcription.owner_id:
+            return get_user_language(transcription.owner)
+    except Exception:
+        logger.exception('Could not read the owner language of transcription %s', transcription_id)
+    return settings.LANGUAGE_CODE
+
+
+@shared_task
+def advance_run(run_id):
+    """Execute the next step of an automation run (the engine commits between phases)."""
+    from core.automations import engine
+    engine.advance(run_id)
+
+
+@shared_task
+def reconcile_automation_runs():
+    """Repair automation runs whose callback or task was lost (beat, every 15 min)."""
+    from core.automations import engine
+    return engine.reconcile_runs()
+
+
 def transcribe_audio_logic(self, transcription_id: str, force_local=False, force_cloud=False):
     """Core transcription logic for both local and cloud processing."""
     from core.models import Transcription
@@ -1647,10 +1827,16 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 full_text, segments_list = transcribe_qwen3_chunked(transcription, audio_path)
             elif model_choice == Transcription.WhisperModel.PARAKEET or model_choice == 'nvidia-parakeet':
                 transcription.update_step("Processing with Parakeet...")
-                full_text, segments_list = transcribe_parakeet(audio_path, transcription.language)
+                chunk_report = {}
+                full_text, segments_list = transcribe_parakeet(
+                    audio_path, transcription.language, chunk_report=chunk_report)
+                _record_nemo_chunk_report(transcription, chunk_report)
             elif model_choice == Transcription.WhisperModel.CANARY or model_choice == 'nvidia-canary-1b-v2':
                 transcription.update_step("Processing with Canary...")
-                full_text, segments_list = transcribe_canary(audio_path, transcription.language)
+                chunk_report = {}
+                full_text, segments_list = transcribe_canary(
+                    audio_path, transcription.language, chunk_report=chunk_report)
+                _record_nemo_chunk_report(transcription, chunk_report)
             else:
                 transcription.update_step(f"Loading Whisper model ({model_choice})...")
                 model = get_whisper_model(model_choice)
@@ -1671,10 +1857,19 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         # Complete or fail based on results
         transcription.refresh_from_db()
         if transcription.status != 'cancelled':
-            # If chunked and ALL chunks failed, mark as failed
+            # A chunked run with failed chunks and no text at all is a failure:
+            # there is nothing to deliver, the source file must stay for a
+            # retry and no automation may run on it. Only the message tells
+            # "every chunk failed" from "some failed, the rest was silent".
             if transcription.is_chunked and transcription.failed_chunks and not full_text.strip():
                 failed_count = len(transcription.failed_chunks)
-                error_msg = f"All {failed_count} chunks failed to transcribe. First error: {transcription.failed_chunks[0].get('error', 'Unknown')[:200]}"
+                total = transcription.total_chunks
+                first_error = str(transcription.failed_chunks[0].get('error', 'Unknown'))[:200]
+                if total and failed_count < total:
+                    error_msg = (f"{failed_count} of {total} chunks failed to transcribe and the rest "
+                                 f"contained no speech. First error: {first_error}")
+                else:
+                    error_msg = f"All {failed_count} chunks failed to transcribe. First error: {first_error}"
                 transcription.fail(error_message=error_msg)
                 _create_transcription_log(transcription, 'failed')
                 _send_transcription_notification(transcription, 'transcription_failed', error_message=error_msg)
@@ -1686,6 +1881,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
             # Send completion notification
             _send_transcription_notification(transcription, 'transcription_completed')
+
+            # Start automations while the media file still exists (its source is a condition)
+            _fire_automation_triggers(transcription)
 
             # Delete file if requested
             if transcription.delete_file_after_transcription and transcription.media_file:
@@ -1924,14 +2122,15 @@ def post_process_live_recording(self, transcription_id: str):
     if not transcription.media_file:
         transcription.diarization_pending = False
         transcription.save(update_fields=['diarization_pending'])
+        _fire_automation_triggers(transcription)
         return
-
-    audio_path = transcription.media_file.file.path
-    transcription.current_step = 'Running speaker diarization...'
-    transcription.save(update_fields=['current_step'])
 
     temp_audio = None
     try:
+        audio_path = transcription.media_file.file.path
+        transcription.current_step = 'Running speaker diarization...'
+        transcription.save(update_fields=['current_step'])
+
         # Extract audio if video
         if transcription.media_file.mime_type and transcription.media_file.mime_type.startswith('video/'):
             temp_audio = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
@@ -1992,14 +2191,30 @@ def post_process_live_recording(self, transcription_id: str):
                 os.unlink(temp_audio.name)
             except OSError:
                 pass
+        # Streaming recordings were saved as completed before diarization; automations
+        # wait for the speaker labels but run even when diarization failed.
+        _fire_automation_triggers(transcription)
 
 
 @shared_task
-def cleanup_orphaned_transcriptions(on_startup=False):
+def cleanup_orphaned_transcriptions(on_startup=False, worker_queues=None, worker_ready_at=None):
     """
-    Reconcile transcriptions whose Celery task no longer exists. Called on worker
-    startup (with delay) and periodically.
+    Reconcile transcriptions and summaries whose Celery task no longer exists.
+    Called on worker startup (with delay) and periodically.
 
+    The summary cleanup runs on every invocation, also when the transcription
+    part returns early (nothing in flight, worker inspection failed) or raises.
+    """
+    try:
+        _reconcile_orphaned_transcriptions(on_startup)
+    finally:
+        # Summaries (queued/processing with no active Celery task)
+        cleanup_orphaned_summaries(on_startup=on_startup, worker_queues=worker_queues,
+                                   worker_ready_at=worker_ready_at)
+
+
+def _reconcile_orphaned_transcriptions(on_startup):
+    """
     - PROCESSING with no active/reserved task -> marked failed. The task started
       then died mid-run; re-running from scratch is not assumed safe here.
     - PENDING with no active/reserved task -> re-dispatched. A pending task never
@@ -2067,41 +2282,91 @@ def cleanup_orphaned_transcriptions(on_startup=False):
     if not count and not pending_orphaned:
         logger.info("cleanup_orphaned_transcriptions: no orphaned transcriptions found")
 
-    # Also clean up orphaned summaries (queued/processing with no active Celery task)
-    cleanup_orphaned_summaries(on_startup=on_startup)
+
+# A summary still 'queued' this long is no longer waiting in the broker.
+SUMMARY_QUEUED_TIMEOUT_HOURS = 6
+# A summary 'processing' this long is assumed dead (periodic check).
+SUMMARY_PROCESSING_TIMEOUT_MINUTES = 30
 
 
-def cleanup_orphaned_summaries(on_startup=False):
+def _parse_aware_datetime(value):
+    """Timezone-aware datetime from an ISO string, or None when missing,
+    malformed or naive. Never raises."""
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = parse_datetime(value)
+    except (ValueError, TypeError):
+        return None
+    if parsed is None or timezone.is_naive(parsed):
+        return None
+    return parsed
+
+
+def cleanup_orphaned_summaries(on_startup=False, worker_queues=None, worker_ready_at=None):
     """
     Find AIToolResults stuck in 'queued' or 'processing' state and mark them
-    as failed. Summaries don't store celery_task_id, so we use a time threshold.
+    as failed. Summaries don't store celery_task_id, so we use time thresholds.
 
-    On startup (after worker restart): no time threshold — ALL queued/processing
-    summaries are orphaned because no Celery task survives a restart.
-    Periodic (every 10 min): 30 min threshold — conservative, avoids killing
-    legitimately slow summaries.
+    'processing' is measured from result['processing_started_at'] (written when
+    the task claims the row; created_at for rows claimed before that key existed):
+      - periodic (every 10 min): failed after 30 minutes of processing;
+      - on startup (after a worker restart): failed regardless of age only
+        when the restarted worker consumes the summary's queue
+        (summary_queue_for(llm_provider) in worker_queues), because only then
+        was the task lost, and only when processing started BEFORE
+        worker_ready_at (ISO time the worker became ready). The cleanup runs
+        with a countdown, so a summary the restarted worker claimed in the
+        meantime is alive and spared. Unknown worker_queues, a missing or
+        unparseable worker_ready_at, or an unparseable processing_started_at
+        fail nothing here; the periodic timeout handles those.
+    'queued' rows may legitimately wait in the broker behind other summaries
+    (summary_queue runs one at a time), so both paths fail them only after
+    6 hours.
 
     Called from cleanup_orphaned_transcriptions (on worker startup + every 10 min).
+
+    Automation runs waiting on a summary failed here are not notified directly:
+    automations.engine.reconcile_runs (beat, every 15 min) fails those runs.
     """
     from datetime import timedelta
 
     from django.utils import timezone
 
     from core.models import AIToolResult
+    from core.summary_service import summary_queue_for
 
-    if on_startup:
-        # After worker restart, ALL queued/processing summaries are orphaned —
-        # no Celery task survives a restart. No time threshold needed.
-        candidates = AIToolResult.objects.all()
-    else:
-        # Periodic check: only flag summaries stuck for 30+ minutes
-        cutoff = timezone.now() - timedelta(minutes=30)
-        candidates = AIToolResult.objects.filter(created_at__lt=cutoff)
+    ready_at = _parse_aware_datetime(worker_ready_at) if on_startup else None
+    worker_queues = set(worker_queues or []) if ready_at else set()
+    now = timezone.now()
+    queued_cutoff = now - timedelta(hours=SUMMARY_QUEUED_TIMEOUT_HOURS)
+    processing_cutoff = now - timedelta(minutes=SUMMARY_PROCESSING_TIMEOUT_MINUTES)
 
     count = 0
+    candidates = AIToolResult.objects.filter(result__status__in=['queued', 'processing'])
     for r in candidates:
         status = r.result.get('status')
-        if status in ('queued', 'processing'):
+        if status == 'queued':
+            stale = r.created_at < queued_cutoff
+        elif status == 'processing':
+            raw_started = r.result.get('processing_started_at')
+            parsed_started = _parse_aware_datetime(raw_started)
+            started = parsed_started or r.created_at
+            # Startup rule: a row without the key falls back to created_at; a
+            # present but unparseable value is never failed on startup.
+            startup_started = parsed_started if raw_started else r.created_at
+            lost_with_worker = (
+                summary_queue_for(r.llm_provider) in worker_queues
+                and startup_started is not None
+                and startup_started < ready_at
+            )
+            stale = lost_with_worker or started < processing_cutoff
+        else:
+            stale = False
+        if stale:
             r.result['status'] = 'failed'
             r.result['error'] = 'Task was interrupted (worker restart or crash)'
             r.save(update_fields=['result'])
@@ -2325,6 +2590,11 @@ def cleanup_audit_logs():
         'transcription_logs_anonymized': anonymized_transcription_logs,
         'summary_logs_anonymized': anonymized_summary_logs,
     }
+    try:
+        from core.automations import engine
+        counts['automation_runs_deleted'] = engine.purge_old_runs(days)
+    except Exception:
+        logger.exception('Automation run purge failed')
     if any(v for k, v in counts.items() if k != 'audit_retention_days'):
         AuditEvent.log(AuditEvent.EventType.AUDIT_LOG_CLEANUP, details=counts)
     logger.info(f"[InkScriptio] Audit log cleanup: {counts}")
@@ -2369,72 +2639,232 @@ def cleanup_expired_notes(dry_run=False, exclude_ids=()):
     return f"Deleted {deleted} expired notes"
 
 
+
+def _owns_chunk_retry(entry, retry_token):
+    """True when the failed entry is marked for this retry request (or for none, for a task without a token)."""
+    return entry.get('retry_token') == retry_token
+
+
+def _chunk_retry_range(entry):
+    """(start, end) of a failed entry; None when it has no range; False when the range is unusable."""
+    import math
+
+    start, end = entry.get('start'), entry.get('end')
+    if start is None and end is None:
+        return None
+    try:
+        for value in (start, end):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                return False
+        if not 0 <= start < end:
+            return False
+    except OverflowError:
+        return False
+    return start, end
+
+
+def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_seconds=0, retry_token=None,
+                        result=None, failed_info=None):
+    """Store and publish the outcome of a single-chunk retry in one transaction.
+
+    The chunk result (or the new failure details) is written only here, after
+    the ownership check on the locked row, so a retry that lost the chunk to a
+    newer request leaves no trace a later retry could publish.
+
+    Recovered: the merged text and segments are written together with the
+    removal of the failed entry, so the gap never disappears before the text
+    is there. Not recovered: the failed entry stays (one per chunk) and the
+    "being retried" mark of this request is cleared. Only the fields the
+    retry owns are written. Returns True when the automation triggers should
+    fire: the last gap was closed, or a failed transcription became completed.
+    """
+    from django.db import transaction
+    from django.utils import timezone
+    from core.models import Transcription
+    from core.utils import is_indexed_chunk_result, merge_chunk_results
+
+    with transaction.atomic():
+        row = Transcription.objects.select_for_update().filter(id=transcription_id).first()
+        if row is None:
+            logger.info("retry_single_chunk: transcription was deleted during the retry")
+            return False
+
+        failed = list(row.failed_chunks or [])
+        positions = [i for i, c in enumerate(failed) if c.get('index') == chunk_index]
+        if not positions:
+            # Nothing to publish against: the gap was closed or removed meanwhile.
+            return False
+        if not _owns_chunk_retry(failed[positions[-1]], retry_token):
+            # A newer request took the chunk over (this task waited longer
+            # than the mark lasts): its outcome belongs to that request.
+            logger.info(f"retry_single_chunk: chunk {chunk_index} belongs to a newer request, leaving it")
+            return False
+
+        if not recovered:
+            entries = []
+            for i, entry in enumerate(failed):
+                if entry.get('index') == chunk_index:
+                    if i != positions[-1]:
+                        continue  # older duplicate of the same chunk
+                    entry = {k: v for k, v in entry.items()
+                             if k not in ('retry_requested_at', 'retry_token')}
+                    if failed_info:
+                        # Latest error of this retry; the stored range stays.
+                        entry.update({k: failed_info[k] for k in ('error', 'retries') if k in failed_info})
+                entries.append(entry)
+            row.failed_chunks = entries
+            row.save(update_fields=['failed_chunks'])
+            return False
+
+        others = [c for c in failed if c.get('index') != chunk_index]
+        fields = ['failed_chunks', 'text', 'segments']
+        if result is not None:
+            row.chunk_results = [
+                item for item in (row.chunk_results or [])
+                if not (is_indexed_chunk_result(item) and item['index'] == chunk_index)
+            ] + [result]
+            fields.append('chunk_results')
+        full_text, merged_segments = merge_chunk_results(row.chunk_results, overlap_seconds)
+        row.failed_chunks = others
+        row.text = full_text
+        row.segments = merged_segments
+
+        # Same rule as the first run: a chunked transcription with usable
+        # text is completed. A cancelled one is left alone.
+        promoted = row.status == Transcription.Status.FAILED and bool(full_text.strip())
+        if promoted:
+            row.status = Transcription.Status.COMPLETED
+            row.error_message = ''
+            fields += ['status', 'error_message']
+        complete = row.status == Transcription.Status.COMPLETED and not others
+        if promoted or complete:
+            row.completed_at = timezone.now()
+            fields.append('completed_at')
+        row.save(update_fields=fields)
+        # A failed transcription that now has usable text is completed the
+        # same way a first run with gaps is, so the triggers fire here too;
+        # one run per automation and transcription keeps a later call (when
+        # the last gap closes) from running anything twice.
+        return complete or promoted
+
 @shared_task(bind=True, queue='local_queue')
 @gpu_lock.holding('chunk-retry')
-def retry_single_chunk(self, transcription_id: str, chunk_index: int):
-    """Retry a specific failed chunk."""
-    from django.utils import timezone
+def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_token: str = None):
+    """Retry a specific failed chunk (WhisperX chunked transcriptions).
+
+    The transcription keeps its status while the chunk is retried: it stays
+    usable, the orphan cleanup and running automations are not affected and a
+    cancel or delete by the user is never overwritten. The failed entry is
+    removed in the same transaction that publishes the recovered text; on any
+    failure it stays and the "being retried" mark of this request is cleared.
+    """
     from core.models import Transcription, SiteSettings
-    from core.utils import split_audio, merge_chunk_results
+    from core.utils import split_audio, extract_audio_range
     import tempfile
     import shutil
     import pandas as pd
 
-    transcription = Transcription.objects.get(id=transcription_id)
-    audio_path = transcription.media_file.file.path
-
-    # Re-split to get chunk info
-    site_settings = SiteSettings.get()
-    chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_retry_')
-
     try:
-        chunks = split_audio(
-            audio_path,
-            site_settings.chunk_duration_minutes,
-            site_settings.chunk_overlap_seconds,
-            chunk_dir
-        )
+        transcription = Transcription.objects.get(id=transcription_id)
+    except Transcription.DoesNotExist:
+        logger.info("retry_single_chunk: transcription is gone, skipping")
+        return
 
-        if chunk_index >= len(chunks):
-            logger.error(f"Chunk index {chunk_index} out of range")
+    # The view keeps the failed entry until the chunk is recovered. A task for
+    # a chunk that is no longer listed (already recovered, or queued twice)
+    # must not split, transcribe and store the chunk again.
+    # The newest entry of the chunk is the valid one (same rule as the view
+    # and _finish_chunk_retry).
+    entry = next((c for c in reversed(transcription.failed_chunks or []) if c.get('index') == chunk_index), None)
+    if entry is None:
+        logger.info(f"retry_single_chunk: chunk {chunk_index} is not marked as failed, skipping")
+        return
+
+    if not _owns_chunk_retry(entry, retry_token):
+        logger.info(f"retry_single_chunk: chunk {chunk_index} is marked for another request, skipping")
+        return
+
+    def give_up():
+        try:
+            _finish_chunk_retry(transcription_id, chunk_index, recovered=False, retry_token=retry_token)
+        except Exception:
+            logger.exception("retry_single_chunk: could not clear the retry mark")
+
+    chunk_dir = None
+    try:
+        if not transcription.media_file:
+            logger.warning("retry_single_chunk: media file is gone, cannot retry")
+            give_up()
             return
 
-        chunk_info = chunks[chunk_index]
+        if not transcription.supports_chunk_retry:
+            logger.warning("retry_single_chunk: single-chunk retry is not supported for this transcription")
+            give_up()
+            return
+
+        chunk_range = _chunk_retry_range(entry)
+        if chunk_range is False:
+            logger.error(f"retry_single_chunk: chunk {chunk_index} has an unusable range, cannot retry")
+            give_up()
+            return
+
+        audio_path = transcription.media_file.file.path
+        site_settings = SiteSettings.get()
+        chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_retry_')
+
+        if chunk_range:
+            start, end = chunk_range
+            # Cut exactly the range recorded as missing. Re-splitting with the
+            # current chunk settings would retry another range when the
+            # settings changed since the transcription ran.
+            chunk_path = extract_audio_range(
+                audio_path, start, end, os.path.join(chunk_dir, f"chunk_{chunk_index:03d}.wav"))
+            chunk_info = (chunk_path, start, end)
+        else:
+            chunks = split_audio(
+                audio_path,
+                site_settings.chunk_duration_minutes,
+                site_settings.chunk_overlap_seconds,
+                chunk_dir
+            )
+            if chunk_index >= len(chunks):
+                logger.error(f"Chunk index {chunk_index} out of range")
+                give_up()
+                return
+            chunk_info = chunks[chunk_index]
+
         diarization_df = pd.DataFrame(transcription.diarization_result) if transcription.diarization_result else pd.DataFrame()
 
-        transcription.status = Transcription.Status.PROCESSING
-        transcription.update_step(f"Retrying chunk {chunk_index + 1}...")
-        transcription.save(update_fields=['status'])
-
-        success = process_chunk_with_retry(
+        outcome = {}
+        recovered = process_chunk_with_retry(
             transcription, chunk_info, chunk_index,
             diarization_df, transcription.language,
-            max_retries=3
+            max_retries=3, outcome=outcome
         )
+        fire = _finish_chunk_retry(
+            transcription_id, chunk_index, recovered=recovered,
+            overlap_seconds=site_settings.chunk_overlap_seconds, retry_token=retry_token,
+            result=outcome.get('result'), failed_info=outcome.get('failed_info'))
 
-        if success:
-            # Re-merge all results
-            transcription.refresh_from_db()
-            full_text, merged_segments = merge_chunk_results(
-                transcription.chunk_results,
-                site_settings.chunk_overlap_seconds
-            )
-            transcription.text = full_text
-            transcription.segments = merged_segments
-
-            # Check if all chunks now complete
-            if not transcription.failed_chunks:
-                transcription.status = Transcription.Status.COMPLETED
-                transcription.completed_at = timezone.now()
-
-            transcription.save()
+    except Exception:
+        # Splitting, transcription or publishing failed: the gap stays listed
+        # and can be retried again right away.
+        give_up()
+        raise
 
     finally:
-        shutil.rmtree(chunk_dir, ignore_errors=True)
+        if chunk_dir:
+            shutil.rmtree(chunk_dir, ignore_errors=True)
+
+    if fire:
+        completed = Transcription.objects.filter(id=transcription_id).first()
+        if completed is not None:
+            _fire_automation_triggers(completed)
 
 
 @shared_task(bind=True, max_retries=0)
-def generate_summary_task(self, transcription_id, template_id, provider="ollama", result_id=None):
+def generate_summary_task(self, transcription_id, template_id, provider="ollama", result_id=None,
+                          automation_run_id=None):
     """
     Vygeneruje sumarizaci přepisu pomocí AI modelu.
 
@@ -2443,6 +2873,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         template_id: UUID summary template (string)
         provider: "ollama" | "openai" | "anthropic"
         result_id: UUID of pre-created AIToolResult (None = create new, for backward compat)
+        automation_run_id: UUID of the AutomationRun that started this summary (called back when final)
 
     Returns:
         dict: {"success": True, "result_id": uuid}
@@ -2453,6 +2884,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
     from django.utils import timezone
     from core.models import Transcription, SiteSettings, SummaryTemplate, AIToolResult
     from core.ollama_utils import generate_summary_with_ollama
+    from core.summary_service import SummaryNotAllowed, check_summary_policy
 
     logger.info(
         f"Starting summary generation: transcription={transcription_id}, "
@@ -2478,23 +2910,51 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
         # 2. Load existing AIToolResult (created by view with status="queued")
         #    or create one for backward compatibility (direct task calls)
         if result_id:
-            try:
-                result = AIToolResult.objects.get(id=result_id)
-            except AIToolResult.DoesNotExist:
-                logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
-                return {"success": False, "error": "AIToolResult not found"}
-            result.result = {"status": "processing"}
-            result.save(update_fields=['result'])
-            logger.info(f"Loaded AIToolResult {result.id}, status: queued → processing")
+            # Claim the result once: only a still-queued result is processed, so a
+            # duplicate task delivery cannot send the text to a provider twice.
+            # processing_started_at lets the orphan cleanup tell a long-running summary
+            # from one that is still waiting in the broker.
+            processing_started_at = timezone.now().isoformat()
+            claimed = AIToolResult.objects.filter(
+                id=result_id, result__status='queued'
+            ).update(result={"status": "processing",
+                             "processing_started_at": processing_started_at})
+            if not claimed:
+                if not AIToolResult.objects.filter(id=result_id).exists():
+                    logger.warning(f"AIToolResult {result_id} not found (may have been deleted), skipping")
+                    _notify_automation(automation_run_id, result_id, False)
+                    return {"success": False, "error": "AIToolResult not found"}
+                logger.warning(f"AIToolResult {result_id} is not queued, skipping duplicate delivery")
+                # The first delivery owns the outcome; only repeat it when already final.
+                _notify_if_terminal(automation_run_id, result_id)
+                return {"success": False, "error": "AIToolResult already claimed"}
+            result = AIToolResult.objects.get(id=result_id)
+            logger.info(f"Loaded AIToolResult {result.id}, status: queued -> processing")
         else:
+            processing_started_at = timezone.now().isoformat()
             result = AIToolResult.objects.create(
                 transcription=transcription,
                 tool_type=AIToolResult.ToolType.SUMMARY,
                 template=template,
                 llm_provider=provider,
-                result={"status": "processing"}
+                result={"status": "processing", "processing_started_at": processing_started_at}
             )
             logger.info(f"Created AIToolResult {result.id} for summary generation")
+
+        # 2b. Re-check authorization right before any text goes to a provider
+        #     (settings, secure mode or template access may have changed since queueing)
+        try:
+            # The denial message is stored on the result: render it in the owner's language.
+            with translation.override(_owner_language_of(transcription.id)):
+                check_summary_policy(transcription.owner, transcription, template, provider,
+                                     site_settings)
+        except SummaryNotAllowed as denied:
+            logger.warning(f"Summary {result.id} denied at execution time: {denied.code}")
+            result.result = {"status": "failed", "error": denied.message}
+            result.save(update_fields=['result'])
+            _create_summary_log(result, transcription, 'failed')
+            _notify_automation(automation_run_id, result.id, False)
+            return {"success": False, "error": denied.message, "error_code": denied.code}
 
         # Construct progress key for Redis tracking
         progress_key = f"summary_progress:{result.id}"
@@ -2517,6 +2977,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.model_name = site_settings.anthropic_model
             result.result = {
                 "status": "processing",
+                "processing_started_at": processing_started_at,
                 "model": site_settings.anthropic_model,
             }
         else:
@@ -2527,6 +2988,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             result.model_name = ollama_model_name
             result.result = {
                 "status": "processing",
+                "processing_started_at": processing_started_at,
                 "model": ollama_model_name,
                 "is_large_model": is_large,
             }
@@ -2592,6 +3054,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             f"Summary generated successfully: {result.id} "
             f"({result.tokens_used} tokens, {result.generation_time_seconds:.1f}s)"
         )
+        _notify_automation(automation_run_id, result.id, True)
 
         return {
             "success": True,
@@ -2613,6 +3076,24 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             if 'transcription' in locals():
                 _create_summary_log(result, transcription, 'failed')
             logger.info(f"Marked AIToolResult {result.id} as failed")
+            _notify_automation(automation_run_id, result.id, False)
+        elif result_id:
+            # Failed before the result was claimed (no text, template deleted, transcription
+            # not completed): the row would stay queued, so fail it here (compare-and-set).
+            try:
+                from django.utils.translation import gettext as _
+                with translation.override(_owner_language_of(transcription_id)):
+                    reason = _("The summary could not be started")
+                moved = AIToolResult.objects.filter(id=result_id, result__status='queued').update(
+                    result={"status": "failed", "error": reason})
+                if moved:
+                    logger.info(f"Marked unclaimed AIToolResult {result_id} as failed")
+                    _notify_automation(automation_run_id, result_id, False)
+                else:
+                    # Owned by another delivery: report only a final state
+                    _notify_if_terminal(automation_run_id, result_id, missing_is_failure=True)
+            except Exception:
+                logger.exception('Could not fail unclaimed summary %s', result_id)
 
         # Re-raise to mark Celery task as failed
         raise

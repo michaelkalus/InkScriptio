@@ -138,6 +138,10 @@ class Tag(models.Model):
     def __str__(self):
         return self.name
 
+    def is_orphan(self):
+        """True when no transcription and no automation uses this tag."""
+        return not self.transcriptions.exists() and not self.automations.exists()
+
 
 class TranscriptionQuerySet(models.QuerySet):
     def visible(self):
@@ -504,6 +508,66 @@ class Transcription(models.Model):
         from datetime import timedelta
         return self.processing_started_at + timedelta(seconds=seconds)
 
+    def incomplete_chunk_counts(self):
+        """(failed, total) when parts of the audio are missing from the text, else None.
+
+        A transcript is incomplete when failed_chunks is non-empty: chunks that
+        failed after retries (WhisperX/Qwen3 chunked paths) or for which a NeMo
+        model returned no output (Parakeet/Canary, recorded without is_chunked).
+        total is total_chunks and may be None.
+        """
+        failed = self.failed_chunks or []
+        if not failed:
+            return None
+        return len(failed), self.total_chunks
+
+    # retry_single_chunk re-transcribes one chunk with WhisperX and rebuilds the
+    # text from chunk_results; for these models that would silently mix in
+    # another model (Qwen3) or replace the transcript (Parakeet/Canary).
+    CHUNK_RETRY_UNSUPPORTED_MODELS = frozenset({
+        WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
+    })
+
+    # A requested single-chunk retry is shown as running for this long; after
+    # that the Retry button is offered again (the task may have been lost).
+    CHUNK_RETRY_IN_FLIGHT_SECONDS = 3600
+
+    @staticmethod
+    def chunk_retry_in_flight(chunk):
+        """True when a retry of this failed-chunk entry was requested recently."""
+        from django.utils import timezone
+        from django.utils.dateparse import parse_datetime
+
+        if not isinstance(chunk, dict):
+            return False
+        try:
+            requested = parse_datetime(chunk.get('retry_requested_at') or '')
+        except (TypeError, ValueError):
+            return False
+        if requested is None or timezone.is_naive(requested):
+            return False
+        age = (timezone.now() - requested).total_seconds()
+        return 0 <= age < Transcription.CHUNK_RETRY_IN_FLIGHT_SECONDS
+
+    @property
+    def supports_chunk_retry(self):
+        """False when a single failed chunk cannot be retried.
+
+        Not for models whose retry would use another model, not when the
+        source file no longer exists, and not for
+        transcriptions whose chunk results were stored without a chunk index
+        (before the retry merged by index): the recovered chunk could not be
+        placed reliably. Such a file has to be transcribed again.
+        """
+        if self.whisper_model in self.CHUNK_RETRY_UNSUPPORTED_MODELS:
+            return False
+        if not self.media_file_id:
+            # The source file is gone (deleted after transcription, by the
+            # user or by retention): there is nothing to transcribe again.
+            return False
+        from core.utils import is_indexed_chunk_result
+        return all(is_indexed_chunk_result(item) for item in (self.chunk_results or []))
+
     def get_processing_warnings(self):
         """Return user-friendly warnings about processing issues."""
         if not self.processing_notes:
@@ -666,6 +730,13 @@ class AIToolResult(models.Model):
         null=True,
         blank=True,
         help_text='Time taken to generate result'
+    )
+    automation_run = models.ForeignKey(
+        'AutomationRun',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='ai_results',
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -911,6 +982,25 @@ class SiteSettings(models.Model):
         blank=True,
         help_text='Expiration time of the current active demo link'
     )
+
+    # Automations
+    automations_enabled = models.BooleanField(
+        default=False,
+        help_text='Allow users to create and run automations'
+    )
+    automation_external_channels = models.JSONField(
+        default=list,
+        blank=True,
+        help_text='Channels automations may send content to. Empty = automations cannot send content anywhere.'
+    )
+    automation_summaries_per_hour = models.PositiveIntegerField(
+        default=20,
+        help_text='Maximum number of summaries automations may generate per user per hour'
+    )
+    AUTOMATION_CHANNEL_CHOICES = [('email', 'Email')]
+
+    def is_automation_channel_enabled(self, channel):
+        return channel in (self.automation_external_channels or [])
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(
@@ -1371,6 +1461,137 @@ class LiveSession(models.Model):
         return f"LiveSession {self.id} ({self.status})"
 
 
+class Automation(models.Model):
+    """User-defined automation: trigger + conditions + ordered steps."""
+
+    class Trigger(models.TextChoices):
+        TRANSCRIPTION_COMPLETED = 'transcription_completed', _('Transcription completed')
+        AUTOMATION_COMPLETED = 'automation_completed', _('Another automation completed')
+
+    class TagMode(models.TextChoices):
+        ANY = 'any', _('Any of the tags')
+        ALL = 'all', _('All of the tags')
+
+    MAX_PER_USER = 10
+    MAX_STEPS = 5
+    MAX_DEPTH = 3
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='automations')
+    name = models.CharField(max_length=100)
+    enabled = models.BooleanField(default=False)
+    trigger_type = models.CharField(max_length=30, choices=Trigger.choices)
+    trigger_automation = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='chained_automations',
+    )
+    condition_tags = models.ManyToManyField(Tag, blank=True, related_name='automations')
+    condition_tag_mode = models.CharField(
+        max_length=3, choices=TagMode.choices, default=TagMode.ANY)
+    condition_tag_required = models.BooleanField(
+        default=False,
+        help_text='True once the user saved a tag condition; an emptied condition then never matches',
+    )
+    condition_sources = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Automation')
+        verbose_name_plural = _('Automations')
+
+    def __str__(self):
+        return self.name
+
+    def matches(self, transcription, source):
+        """Check conditions. The caller supplies the media source (see engine)."""
+        if self.condition_sources and source not in self.condition_sources:
+            return False
+        if not self.condition_tag_required:
+            return True
+        wanted = set(self.condition_tags.values_list('pk', flat=True))
+        if not wanted:
+            return False
+        have = set(transcription.tags.values_list('pk', flat=True))
+        if self.condition_tag_mode == self.TagMode.ALL:
+            return wanted <= have
+        return bool(wanted & have)
+
+    def get_invalid_reason(self):
+        """Return a translated reason why this automation cannot run, '' when valid."""
+        steps = list(self.steps.all())
+        if not steps:
+            return _('The automation has no steps.')
+        if (self.trigger_type == self.Trigger.AUTOMATION_COMPLETED
+                and self.trigger_automation_id is None):
+            return _('The triggering automation no longer exists.')
+        from core.automations.actions import REGISTRY
+        for position, step in enumerate(steps, start=1):
+            if step.action_type not in REGISTRY:
+                return _('Step %(position)d: unknown step type.') % {'position': position}
+            if step.action_type == 'create_summary' and step.summary_template_id is None:
+                return _('Step %(position)d: the summary template was deleted.') % {
+                    'position': position}
+        return ''
+
+
+class AutomationStep(models.Model):
+    automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='steps')
+    order = models.PositiveSmallIntegerField()
+    action_type = models.CharField(max_length=50)
+    config = models.JSONField(default=dict, blank=True)
+    summary_template = models.ForeignKey(
+        'SummaryTemplate', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+',
+    )
+
+    class Meta:
+        ordering = ['order']
+        unique_together = ('automation', 'order')
+
+    def __str__(self):
+        return f'{self.automation_id}#{self.order} {self.action_type}'
+
+
+class AutomationRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = 'running', _('Running')
+        COMPLETED = 'completed', _('Completed')
+        FAILED = 'failed', _('Failed')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    automation = models.ForeignKey(Automation, on_delete=models.CASCADE, related_name='runs')
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='automation_runs')
+    parent_run = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL, related_name='child_runs')
+    depth = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.RUNNING)
+    current_step = models.PositiveSmallIntegerField(default=0)
+    source = models.CharField(max_length=20, blank=True)
+    steps_snapshot = models.JSONField(default=list, blank=True)
+    step_results = models.JSONField(default=list, blank=True)
+    # Transcript state when the run started: a chunked transcription can complete
+    # with failed chunks, the run then works on partial text.
+    transcript_incomplete = models.BooleanField(default=False)
+    transcript_failed_chunks = models.PositiveIntegerField(null=True, blank=True)
+    transcript_total_chunks = models.PositiveIntegerField(null=True, blank=True)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['automation', 'transcription'],
+                name='unique_automation_run_per_transcription'),
+        ]
+
+    def __str__(self):
+        return f'{self.automation_id} / {self.transcription_id} ({self.status})'
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -1429,3 +1650,9 @@ auditlog.register(
 
 # Tag: track all changes
 auditlog.register(Tag)
+
+# Automations: track configuration. AutomationRun is deliberately not registered:
+# its state transitions use QuerySet.update() (invisible to auditlog), and the
+# AUTOMATION_RUN audit events are the trail for runs.
+auditlog.register(Automation)
+auditlog.register(AutomationStep)

@@ -305,11 +305,15 @@ class MacosDefaultModelTests(TestCase):
 class MacosRetryChunkTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import User
-        from core.models import Transcription
+        from core.models import MediaFile, Transcription
         self.user = User.objects.create_user("mac-retry", password="x")
         self.client.force_login(self.user)
+        # a single part can only be retried while the source file exists
+        media = MediaFile.objects.create(
+            owner=self.user, file="a.mp3", original_filename="a.mp3",
+            mime_type="audio/mpeg", file_size=10, duration_seconds=1800)
         self.t = Transcription.objects.create(
-            owner=self.user, whisper_model="whisperx-large-v3", language="cs",
+            owner=self.user, media_file=media, whisper_model="whisperx-large-v3", language="cs",
             failed_chunks=[{"index": 1, "error": "x"}])
 
     def _post(self):
@@ -328,4 +332,5 @@ class MacosRetryChunkTests(TestCase):
     def test_linux_still_retries(self):
         with mock.patch("core.tasks.retry_single_chunk.delay") as delay:
             self._post()
-        delay.assert_called_once_with(str(self.t.pk), 1)
+        delay.assert_called_once()
+        self.assertEqual(delay.call_args.args[:2], (str(self.t.pk), 1))

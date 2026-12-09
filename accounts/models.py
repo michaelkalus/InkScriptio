@@ -48,6 +48,11 @@ class AuditEvent(models.Model):
         API_AUTH_FAILED = 'api_auth_failed', _('API Auth Failed')
         RETENTION_CLEANUP = 'retention_cleanup', _('Retention Cleanup')
         AUDIT_LOG_CLEANUP = 'audit_log_cleanup', _('Audit Log Cleanup')
+        AUTOMATION_CREATED = 'automation_created', _('Automation Created')
+        AUTOMATION_UPDATED = 'automation_updated', _('Automation Updated')
+        AUTOMATION_DELETED = 'automation_deleted', _('Automation Deleted')
+        AUTOMATION_RUN = 'automation_run', _('Automation Run')
+        AUTOMATION_EXTERNAL_SEND = 'automation_external_send', _('Automation External Send')
 
     user = models.ForeignKey(
         User,
@@ -62,7 +67,7 @@ class AuditEvent(models.Model):
         blank=True,
         help_text='Username (stored separately for failed login attempts)'
     )
-    event_type = models.CharField(max_length=30, choices=EventType.choices)
+    event_type = models.CharField(max_length=40, choices=EventType.choices)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.TextField(blank=True)
     details = models.JSONField(

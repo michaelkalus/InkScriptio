@@ -1,0 +1,22 @@
+{% load i18n %}{% autoescape off %}{% trans "Summary ready" %}
+=====================
+
+{% blocktrans %}Hello {{ username }},{% endblocktrans %}
+
+{% trans "An automation has created a summary for your transcription." %}
+
+{% trans "File:" %} {{ filename }}
+{% trans "Template:" %} {{ template_name }}
+{% trans "Automation:" %} {{ automation_name }}
+{% if transcript_incomplete %}
+{% trans "Note: this summary was created from an incomplete transcript - some parts of the recording could not be transcribed." %}
+{% endif %}
+{{ summary_text }}
+{% if ai_disclosure %}
+{{ ai_disclosure }}
+{% endif %}
+{% trans "View transcription:" %} {{ detail_url }}
+
+---
+{% blocktrans %}This email was sent by your automation "{{ automation_name }}".{% endblocktrans %}
+{% trans "Manage automations" %}: {{ automations_url }}{% endautoescape %}

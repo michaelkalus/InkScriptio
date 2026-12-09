@@ -100,6 +100,17 @@
                 </div>
             </div>
 
+            <!-- Tags -->
+            <div>
+                <label for="recording-tags" class="block text-sm font-medium leading-6 text-stone-900">{% trans "Tags" %}</label>
+                <div class="mt-2">
+                    <input type="text" id="recording-tags" x-model="tags" maxlength="200"
+                           placeholder="{% trans "Add tag..." %}"
+                           class="block w-full h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:max-w-xs sm:text-sm sm:leading-6">
+                </div>
+                <p class="mt-1 text-xs text-stone-500">{% trans "Separate tags with commas." %}</p>
+            </div>
+
             <!-- Meeting / system audio capture -->
             <div>
                 <template x-if="systemAudioSupported">
@@ -393,6 +404,7 @@ function liveRecorder() {
         strategy: 'local_secure',
         model: '',
         language: '{{ default_language|escapejs }}',
+        tags: '',
         isSecure: {{ is_secure|yesno:"true,false" }},
 
         // Model lists from Django context
@@ -775,6 +787,7 @@ function liveRecorder() {
             formData.append('session_id', this.sessionId || '');
             formData.append('language', this.language);
             formData.append('mode', this.mode);
+            formData.append('tags', this.tags);
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
             formData.append('pending_flag_timestamps', JSON.stringify(this.pendingFlagTimestamps));
 

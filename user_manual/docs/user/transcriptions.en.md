@@ -87,7 +87,7 @@ While a transcription is waiting in the queue or being processed, the header of 
 
 ## Partial transcription of a long recording
 
-Long recordings are processed in parts. If one part cannot be transcribed, the transcription still completes and the detail shows a **Partial Transcription** warning listing the missing ranges (e.g. *Missing: 600s - 1200s*). Each range has a **Retry** button that processes that part again and adds it to the transcript.
+Long recordings are processed in parts. If one part cannot be transcribed, the transcription still completes and the detail shows a **Partial Transcription** warning listing the missing ranges (e.g. *Missing: 600s - 1200s*). Each range has a **Retry** button that processes that part again and adds it to the transcript. With the NVIDIA Parakeet and Canary models a part for which the model returned no output is listed the same way, but it has no **Retry** button; start a new transcription of the file instead. Failed parts of a Qwen3-ASR transcription have no **Retry** button either.
 
 ## Deleting a transcription or a recording
 

@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% if automation %}{{ automation.name }}{% else %}{% trans "New automation" %}{% endif %} - InkScriptio{% endblock %}
+
+{% block content %}
+<div class="md:flex md:items-center md:justify-between mb-8">
+    <div class="min-w-0 flex-1">
+        <a href="{% url 'core:automation_list' %}" class="text-sm text-stone-500 hover:text-stone-700">&larr; {% trans "Automations" %}</a>
+        <h2 class="mt-1 text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+            {% if automation %}{% trans "Edit automation" %}{% else %}{% trans "New automation" %}{% endif %}
+        </h2>
+        <p class="mt-1 text-sm text-stone-500">
+            {% trans "Changes apply to future runs only." %}
+        </p>
+    </div>
+</div>
+
+{% if not site.automations_enabled %}
+<div class="mb-6 rounded-md bg-amber-50 border border-amber-300 p-4 text-sm text-amber-800">
+    {% trans "Automations are disabled by your administrator. You can look at your automations, but not change or run them." %}
+</div>
+{% endif %}
+
+{% if invalid_reason %}
+<div class="mb-6 rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-800">
+    <strong>{% trans "This automation cannot run:" %}</strong> {{ invalid_reason }}
+</div>
+{% endif %}
+
+{% if errors.general %}
+<div class="mb-6 rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-800">{{ errors.general }}</div>
+{% endif %}
+
+{{ editor_data|json_script:"automation-editor-data" }}
+
+<form method="post" x-data="automationEditor()" class="max-w-3xl">
+    {% csrf_token %}
+
+    <!-- Name + enabled -->
+    <div class="bg-white shadow sm:rounded-lg px-4 py-5 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end">
+            <div class="flex-1">
+                <label for="id_name" class="block text-sm font-medium text-stone-700">{% trans "Name" %}</label>
+                <input type="text" name="name" id="id_name" value="{{ state.name }}" maxlength="100" required
+                       placeholder="{% trans 'e.g. Meetings to quick review' %}"
+                       class="mt-1 block w-full h-9 rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
+                {% if errors.name %}<p class="mt-1 text-xs text-red-600">{{ errors.name }}</p>{% endif %}
+            </div>
+            <label for="id_enabled" class="flex items-center gap-2 text-sm font-medium text-stone-700 sm:pb-2">
+                <input type="checkbox" name="enabled" id="id_enabled" {% if state.enabled %}checked{% endif %}
+                       class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
+                {% trans "Enabled" %}
+            </label>
+        </div>
+    </div>
+
+    <div class="h-6 ml-9 border-l-2 border-dashed border-stone-300" aria-hidden="true"></div>
+
+    <!-- (1) Trigger -->
+    <div class="bg-white shadow sm:rounded-lg p-4 sm:p-5 flex gap-4">
+        <div class="relative flex-shrink-0">
+            <div class="h-10 w-10 rounded-lg bg-ink-600 text-white flex items-center justify-center">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+                </svg>
+            </div>
+            <span class="absolute -top-2 -left-2 h-5 w-5 rounded-full bg-stone-900 text-white text-[11px] font-semibold flex items-center justify-center">1</span>
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">{% trans "What starts the automation" %}</p>
+            <h3 class="font-display text-base font-semibold text-stone-900"
+                x-text="data.trigger_labels[trigger]">
+                {% if state.trigger_type == 'automation_completed' %}{% trans "Another automation completed" %}{% else %}{% trans "Transcription completed" %}{% endif %}
+            </h3>
+            <div class="mt-3 space-y-2 text-sm">
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="trigger_type" value="transcription_completed" x-model="trigger"
+                           {% if state.trigger_type != 'automation_completed' %}checked{% endif %}
+                           class="h-4 w-4 border-stone-300 text-ink-600 focus:ring-ink-600">
+                    {% trans "Transcription completed" %}
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="trigger_type" value="automation_completed" x-model="trigger"
+                           {% if state.trigger_type == 'automation_completed' %}checked{% endif %}
+                           {% if not trigger_choices %}disabled{% endif %}
+                           class="h-4 w-4 border-stone-300 text-ink-600 focus:ring-ink-600">
+                    {% trans "Another automation completed" %}
+                    {% if not trigger_choices %}<span class="text-xs text-stone-400">({% trans "you have no other automation yet" %})</span>{% endif %}
+                </label>
+                <div x-show="trigger === 'automation_completed'" {% if state.trigger_type != 'automation_completed' %}x-cloak{% endif %} class="ml-6">
+                    <label for="id_trigger_automation" class="sr-only">{% trans "Source automation" %}</label>
+                    <select name="trigger_automation" id="id_trigger_automation"
+                            class="block w-full max-w-xs rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600 sm:text-sm">
+                        <option value="">{% trans "Choose an automation" %}</option>
+                        {% for choice in trigger_choices %}
+                        <option value="{{ choice.pk }}" {% if state.trigger_automation == choice.pk|stringformat:"s" %}selected{% endif %}>{{ choice.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="mt-1 text-xs text-stone-500">{% trans "Runs on the same transcription after that automation finished successfully." %}</p>
+                </div>
+                {% if errors.trigger_type %}<p class="text-xs text-red-600">{{ errors.trigger_type }}</p>{% endif %}
+                {% if errors.trigger_automation %}<p class="text-xs text-red-600">{{ errors.trigger_automation }}</p>{% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="h-6 ml-9 border-l-2 border-dashed border-stone-300" aria-hidden="true"></div>
+
+    <!-- (2) Conditions -->
+    <div class="bg-white shadow sm:rounded-lg p-4 sm:p-5 flex gap-4">
+        <div class="relative flex-shrink-0">
+            <div class="h-10 w-10 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 01-.659 1.591l-5.432 5.432a2.25 2.25 0 00-.659 1.591v2.927a2.25 2.25 0 01-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 00-.659-1.591L3.659 7.409A2.25 2.25 0 013 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0112 3z" />
+                </svg>
+            </div>
+            <span class="absolute -top-2 -left-2 h-5 w-5 rounded-full bg-stone-900 text-white text-[11px] font-semibold flex items-center justify-center">2</span>
+        </div>
+        <div class="flex-1 min-w-0">
+            <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">{% trans "Under which conditions" %}</p>
+            <h3 class="font-display text-base font-semibold text-stone-900">
+                {% if state.tags or state.sources %}{% trans "Only matching transcriptions" %}{% else %}{% trans "Every transcription" %}{% endif %}
+            </h3>
+            <div class="mt-3 space-y-4 text-sm">
+                <div>
+                    <label for="id_tags" class="block font-medium text-stone-700">{% trans "Tags" %}</label>
+                    <input type="text" name="tags" id="id_tags" value="{{ state.tags }}"
+                           placeholder="{% trans 'e.g. business meeting, q4' %}"
+                           class="mt-1 block w-full h-9 rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm">
+                    <p class="mt-1 text-xs text-stone-500">{% trans "Comma separated. Leave empty to ignore tags." %}</p>
+                    {% if errors.tags %}<p class="mt-1 text-xs text-red-600">{{ errors.tags }}</p>{% endif %}
+                    <div class="mt-2 flex items-center gap-4">
+                        <span class="text-xs text-stone-500">{% trans "Match:" %}</span>
+                        {% for value, label in tag_modes %}
+                        <label class="flex items-center gap-1.5 text-sm">
+                            <input type="radio" name="tag_mode" value="{{ value }}" {% if state.tag_mode == value %}checked{% endif %}
+                                   class="h-4 w-4 border-stone-300 text-ink-600 focus:ring-ink-600">
+                            {{ label }}
+                        </label>
+                        {% endfor %}
+                    </div>
+                    {% if errors.tag_mode %}<p class="mt-1 text-xs text-red-600">{{ errors.tag_mode }}</p>{% endif %}
+                </div>
+                <div>
+                    <span class="block font-medium text-stone-700">{% trans "Source" %}</span>
+                    <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
+                        {% for value, label in source_choices %}
+                        <label class="flex items-center gap-1.5">
+                            <input type="checkbox" name="sources" value="{{ value }}" {% if value in state.sources %}checked{% endif %}
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
+                            {{ label }}
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <p class="mt-1 text-xs text-stone-500">{% trans "Nothing checked = any source." %}</p>
+                    {% if errors.sources %}<p class="mt-1 text-xs text-red-600">{{ errors.sources }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- (3+) Actions -->
+    <template x-for="(step, index) in steps" :key="step.uid">
+        <div>
+            <div class="h-6 ml-9 border-l-2 border-dashed border-stone-300" aria-hidden="true"></div>
+            <div class="bg-white shadow sm:rounded-lg p-4 sm:p-5 flex gap-4">
+                <div class="relative flex-shrink-0">
+                    <div class="h-10 w-10 rounded-lg text-white flex items-center justify-center"
+                         :class="step.action_type === 'send_email' ? 'bg-sky-600' : (step.action_type === 'create_summary' ? 'bg-violet-600' : 'bg-stone-400')">
+                        <svg x-show="step.action_type === 'create_summary'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                        </svg>
+                        <svg x-show="step.action_type === 'send_email'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                        </svg>
+                        <svg x-show="!step.action_type" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                        </svg>
+                    </div>
+                    <span class="absolute -top-2 -left-2 h-5 w-5 rounded-full bg-stone-900 text-white text-[11px] font-semibold flex items-center justify-center" x-text="index + 3"></span>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-stone-500">{% trans "Action" %}</p>
+                            <h3 class="font-display text-base font-semibold text-stone-900" x-text="actionLabel(step)"></h3>
+                        </div>
+                        <button type="button" @click="remove(index)" x-show="steps.length > 1"
+                                class="text-sm text-red-600 hover:text-red-800">{% trans "Remove" %}</button>
+                    </div>
+                    <div class="mt-3 space-y-3 text-sm">
+                        <div>
+                            <label class="block font-medium text-stone-700" :for="'id_steps_' + index + '_action_type'">{% trans "Action type" %}</label>
+                            <select x-model="step.action_type" :name="'steps-' + index + '-action_type'" :id="'id_steps_' + index + '_action_type'"
+                                    class="mt-1 block w-full max-w-xs rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600 sm:text-sm">
+                                <option value="">{% trans "Choose an action" %}</option>
+                                <option value="create_summary">{{ action_labels.create_summary }}</option>
+                                <option value="send_email" {% if email_reason %}disabled{% endif %}
+                                        :disabled="emailLocked && step.initial_action !== 'send_email'">{{ action_labels.send_email }}{% if email_reason %} ({{ email_reason }}){% endif %}</option>
+                            </select>
+                            {% if email_reason %}
+                            <p class="mt-1 text-xs text-stone-500" x-show="step.action_type !== 'send_email'">{{ action_labels.send_email }}: {{ email_reason }}</p>
+                            {% endif %}
+                        </div>
+
+                        <div x-show="step.action_type === 'create_summary'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="block font-medium text-stone-700" :for="'id_steps_' + index + '_summary_template'">{% trans "Template" %}</label>
+                                <select x-model="step.summary_template" :name="'steps-' + index + '-summary_template'" :id="'id_steps_' + index + '_summary_template'"
+                                        class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600 sm:text-sm">
+                                    <option value="">{% trans "Choose a template" %}</option>
+                                    {% for template in templates %}
+                                    <option value="{{ template.pk }}">{{ template.name }}{% if template.is_global %} ({% trans "Global" %}){% endif %}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-medium text-stone-700" :for="'id_steps_' + index + '_mode'">{% trans "Processing" %}</label>
+                                <select x-model="step.mode" :name="'steps-' + index + '-mode'" :id="'id_steps_' + index + '_mode'"
+                                        class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600 sm:text-sm">
+                                    <option value="auto">{% trans "Automatic" %}</option>
+                                    <option value="local">{% trans "Local (Ollama)" %}</option>
+                                    <option value="cloud" {% if cloud_reason %}disabled{% endif %}
+                                            :disabled="cloudLocked && step.initial_mode !== 'cloud'">{% trans "Cloud" %}{% if cloud_reason %} ({{ cloud_reason }}){% endif %}</option>
+                                </select>
+                                {% if cloud_reason %}
+                                <p class="mt-1 text-xs text-stone-500">{% trans "Cloud" %}: {{ cloud_reason }}</p>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div x-show="step.action_type === 'send_email'" class="rounded-md bg-stone-50 p-3">
+                            <span class="text-stone-500">{% trans "To:" %}</span>
+                            <span class="font-medium text-stone-900">{{ request.user.email|default:_("no email address") }}</span>
+                            <span class="text-xs text-stone-500">({% trans "from your profile" %})</span>
+                            <p class="mt-1 text-xs text-stone-500">{% trans "Sends the nearest preceding summary." %}</p>
+                        </div>
+
+                        <p x-show="step.error" x-text="step.error" class="text-xs text-red-600"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <div class="h-6 ml-9 border-l-2 border-dashed border-stone-300" aria-hidden="true"></div>
+    <div class="flex items-center gap-3">
+        <button type="button" @click="add()" :disabled="steps.length >= maxSteps"
+                class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm border border-dashed border-stone-400 hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            {% trans "Add step" %}
+        </button>
+        <span class="text-xs text-stone-500">{% blocktrans with count=editor_data.max_steps %}Up to {{ count }} actions.{% endblocktrans %}</span>
+    </div>
+    {% if errors.steps %}<p class="mt-2 text-sm text-red-600">{{ errors.steps }}</p>{% endif %}
+
+    <div class="mt-8 flex justify-end gap-x-3">
+        <a href="{% url 'core:automation_list' %}"
+           class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+            {% trans "Cancel" %}
+        </a>
+        <button type="submit" {% if not site.automations_enabled %}disabled{% endif %}
+                class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500 disabled:opacity-50 disabled:cursor-not-allowed">
+            {% trans "Save automation" %}
+        </button>
+    </div>
+</form>
+
+{% if automation %}
+<div class="mt-10 max-w-3xl">
+    {% include 'core/partials/automation_runs.html' %}
+</div>
+{% endif %}
+
+<script nonce="{{ request.csp_nonce }}">
+function automationEditor() {
+    const data = JSON.parse(document.getElementById('automation-editor-data').textContent);
+    let nextUid = 0;
+    const withUid = function (step) { return Object.assign({ uid: nextUid++ }, step); };
+    return {
+        data: data,
+        trigger: data.trigger_type,
+        steps: data.steps.map(withUid),
+        maxSteps: data.max_steps,
+        cloudLocked: data.cloud_locked,
+        emailLocked: data.email_locked,
+        actionLabel(step) {
+            return data.action_labels[step.action_type] || data.choose_action;
+        },
+        add() {
+            if (this.steps.length >= this.maxSteps) { return; }
+            this.steps.push(withUid({
+                action_type: '', summary_template: '', mode: 'auto',
+                initial_action: '', initial_mode: '', error: ''
+            }));
+        },
+        remove(index) {
+            if (this.steps.length > 1) { this.steps.splice(index, 1); }
+        }
+    };
+}
+</script>
+{% endblock %}

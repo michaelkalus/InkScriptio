@@ -24,13 +24,23 @@ def _check_email_configured():
     return bool(settings.EMAIL_HOST)
 
 
+def is_real_email_backend():
+    """False for backends that never deliver (console, dummy, file)."""
+    backend = getattr(settings, 'EMAIL_BACKEND', '') or ''
+    return backend not in (
+        'django.core.mail.backends.console.EmailBackend',
+        'django.core.mail.backends.dummy.EmailBackend',
+        'django.core.mail.backends.filebased.EmailBackend',
+    )
+
+
 def _build_absolute_url(path):
     """Build absolute URL from relative path using SITE_URL."""
     site_url = getattr(settings, 'SITE_URL', 'http://localhost:8000').rstrip('/')
     return f"{site_url}{path}"
 
 
-def _get_user_language(user):
+def get_user_language(user):
     """Get user's preferred language, falling back to default."""
     try:
         lang = user.profile.language
@@ -46,6 +56,12 @@ def _send_email(subject, template_name, context, recipient_email):
     Render and send HTML + plain text email.
     Raises exception on failure (handled by Celery retry).
     """
+    _send_email_counted(subject, template_name, context, recipient_email)
+    return True
+
+
+def _send_email_counted(subject, template_name, context, recipient_email):
+    """Same as _send_email but returns the number of messages the backend sent."""
     context['site_url'] = _build_absolute_url('')
     context['settings_url'] = _build_absolute_url('/settings/')
 
@@ -59,8 +75,42 @@ def _send_email(subject, template_name, context, recipient_email):
         to=[recipient_email],
     )
     msg.attach_alternative(html_content, 'text/html')
-    msg.send()
-    return True
+    return msg.send()
+
+
+def send_automation_summary_email(user, transcription, ai_result, automation_name,
+                                  transcript_incomplete=False):
+    """Email a finished AI summary to the user's own address (synchronous).
+
+    transcript_incomplete adds a warning that the summary was made from a
+    transcript with failed parts.
+
+    Raises on SMTP failure and when the backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+    from core.models import SiteSettings
+
+    ctx = {
+        'username': user.username,
+        'filename': transcription.display_filename,
+        'template_name': ai_result.template.name if ai_result.template_id else '',
+        'automation_name': automation_name,
+        'transcript_incomplete': bool(transcript_incomplete),
+        'summary_text': (ai_result.result or {}).get('text', ''),
+        'ai_disclosure': SiteSettings.get().get_ai_disclosure('summary'),
+        'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
+    }
+    with translation.override(get_user_language(user)):
+        ctx['automations_url'] = _build_absolute_url(reverse('core:automation_list'))
+        filename = ' '.join(str(ctx['filename']).split())  # no CR/LF in the subject
+        sent = _send_email_counted(
+            subject=_('Summary ready: %(filename)s') % {'filename': filename},
+            template_name='automation_summary',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
 
 
 @shared_task(
@@ -125,7 +175,7 @@ def send_notification_email(self, notification_type, user_id, context=None):
     ctx['username'] = user.username
 
     # Render and send email in the user's preferred language
-    lang = _get_user_language(user)
+    lang = get_user_language(user)
 
     try:
         with translation.override(lang):

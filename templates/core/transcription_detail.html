@@ -125,11 +125,17 @@
         {% for chunk in transcription.failed_chunks %}
         <li class="flex items-center justify-between gap-4 rounded bg-white px-3 py-1.5">
             <span>{% blocktrans with start=chunk.start|floatformat:0 end=chunk.end|floatformat:0 %}Missing: {{ start }}s - {{ end }}s{% endblocktrans %}
-                <span class="ml-1 text-xs text-stone-600">({{ chunk.error|truncatechars:50 }})</span></span>
+                <span class="ml-1 text-xs text-stone-600">({{ chunk.error|chunk_error_text|truncatechars:50 }})</span></span>
+            {% if chunk.retryable is False or not transcription.supports_chunk_retry %}
+            <span class="text-xs text-stone-600">{% trans "Retry not available" %}</span>
+            {% elif chunk|chunk_retry_in_flight %}
+            <span class="text-xs text-stone-600">{% trans "Retrying this part... Reload the page to see the result." %}</span>
+            {% else %}
             <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
                 {% csrf_token %}
                 <button type="submit" class="font-medium text-ink-700 hover:text-ink-900">{% trans "Retry" %}</button>
             </form>
+            {% endif %}
         </li>
         {% endfor %}
     </ul>
@@ -319,6 +325,9 @@
                         <p class="text-xs text-stone-600">
                             {{ summary.created_at|date:"d.m.Y H:i" }}{% if summary.model_name %} · {{ summary.model_name }}{% endif %}{% if summary.tokens_used %} · {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}{% if summary.result.input_tokens %} · {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}{% if summary.generation_time_seconds %} · {{ summary.generation_time_seconds|floatformat:1 }} s{% endif %}
                         </p>
+                        {% if summary.automation_run.automation %}
+                        <p class="text-xs text-stone-500">{% blocktrans with name=summary.automation_run.automation.name %}Created by automation: {{ name }}{% endblocktrans %}</p>
+                        {% endif %}
                         {% summary_retention_expiry summary transcription as sum_exp %}
                         {% if sum_exp %}
                         <p class="text-xs {% if sum_exp.soon %}font-medium text-amber-800{% else %}text-stone-600{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">

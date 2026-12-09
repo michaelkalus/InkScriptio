@@ -1,5 +1,6 @@
 import magic
 import logging
+import uuid
 import os
 import re
 import subprocess
@@ -11,6 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
+from django.db import transaction
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
@@ -25,11 +27,10 @@ from django_ratelimit.exceptions import Ratelimited
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
-from .tasks import generate_summary_task
-from .ollama_utils import check_ollama_available
+from .summary_service import SummaryNotAllowed, start_summary
 from .forms import UploadForm, UserSettingsForm
 from . import languages as transcription_languages
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, check_celery_worker_available
+from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -443,13 +444,7 @@ def upload(request):
             logger.info(f"[InkScriptio] VIEW: Created transcription {transcription.id} with strategy={transcription.processing_strategy!r}")
 
             # Add tags if provided
-            tag_names = request.POST.get('tags', '').strip()
-            if tag_names:
-                for name in tag_names.split(','):
-                    name = name.strip().lower()[:50]
-                    if name:
-                        tag, _created = Tag.objects.get_or_create(name=name, owner=request.user)
-                        transcription.tags.add(tag)
+            attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
 
             # Trigger Celery task
             try:
@@ -673,7 +668,7 @@ def transcription_detail(request, pk):
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
     summaries = list(transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
-    ).select_related('template').order_by('-created_at'))
+    ).select_related('template', 'automation_run__automation').order_by('-created_at'))
 
     # Detect if any summary is currently being generated
     processing_summary = next(
@@ -1332,25 +1327,82 @@ def retry_failed_chunk(request, pk, chunk_index):
         owner=request.user
     )
 
-    # Verify chunk is actually failed
-    failed_indices = [c['index'] for c in transcription.failed_chunks]
-    if chunk_index not in failed_indices:
-        messages.error(request, _("This chunk is not marked as failed."))
-        return redirect('core:transcription_detail', pk=pk)
+    detail = redirect('core:transcription_detail', pk=pk)
+    token = uuid.uuid4().hex
+
+    def set_mark(requested_at):
+        """Check the entry and set (or clear) this request's mark on the locked row."""
+        with transaction.atomic():
+            row = Transcription.objects.select_for_update().filter(
+                pk=transcription.pk, owner=request.user).first()
+            if row is None:
+                raise Http404
+            entries = list(row.failed_chunks or [])
+            # One entry per chunk: the newest is the valid one (the worker
+            # reads the same one), older duplicates from old data are dropped.
+            matches = [i for i, c in enumerate(entries) if c.get('index') == chunk_index]
+            if not matches:
+                return 'missing'
+            entries = [c for i, c in enumerate(entries) if i not in matches[:-1]]
+            position = matches[-1] - (len(matches) - 1)
+            chunk = dict(entries[position])
+            if requested_at is None:
+                # Roll back only our own mark.
+                if chunk.get('retry_token') != token:
+                    return 'kept'
+                chunk.pop('retry_requested_at', None)
+                chunk.pop('retry_token', None)
+            else:
+                # retry_single_chunk re-transcribes with WhisperX and merges
+                # chunk_results; that is wrong for Qwen3/Parakeet/Canary (also
+                # for entries stored before the retryable key existed) and for
+                # chunks marked retryable=False.
+                if not row.media_file_id:
+                    return 'no_source'
+                if chunk.get('retryable', True) is False or not row.supports_chunk_retry:
+                    return 'unsupported'
+                if Transcription.chunk_retry_in_flight(chunk):
+                    return 'in_flight'
+                chunk['retry_requested_at'] = requested_at
+                chunk['retry_token'] = token
+            entries[position] = chunk
+            row.failed_chunks = entries
+            row.save(update_fields=['failed_chunks'])
+            return 'marked'
 
     # A macOS worker has no chunked WhisperX / Qwen3 pipeline (core/apple_silicon.py):
-    # refuse before the failed entry is cleared, a full re-transcription still works.
+    # refuse before the entry is marked, a full re-transcription still works.
     from core import apple_silicon
     if apple_silicon.is_macos_platform():
         messages.error(request, _("Retrying a single part is not available on the macOS worker. Transcribe the file again instead."))
-        return redirect('core:transcription_detail', pk=pk)
+        return detail
 
-    # Remove from failed list
-    transcription.failed_chunks = [c for c in transcription.failed_chunks if c['index'] != chunk_index]
-    transcription.save(update_fields=['failed_chunks'])
+    # The failed entry stays until the worker has published the recovered text
+    # (retry_single_chunk removes it), so a lost task never hides the gap. It
+    # is only marked as being retried; check and mark happen under one row
+    # lock, so two simultaneous requests cannot both queue a task.
+    outcome = set_mark(timezone.now().isoformat())
+    if outcome == 'missing':
+        messages.error(request, _("This chunk is not marked as failed."))
+        return detail
+    if outcome == 'no_source':
+        messages.error(request, _("The source file was deleted, so this part cannot be retried."))
+        return detail
+    if outcome == 'unsupported':
+        messages.error(request, _("This part cannot be retried. "
+                                  "Start a new transcription of the file instead."))
+        return detail
+    if outcome == 'in_flight':
+        messages.info(request, _("This part is already being retried."))
+        return detail
 
-    # Trigger retry task
-    retry_single_chunk.delay(str(transcription.id), chunk_index)
+    try:
+        retry_single_chunk.delay(str(transcription.id), chunk_index, token)
+    except Exception:
+        logger.exception("retry_failed_chunk: could not queue the retry")
+        set_mark(None)
+        messages.error(request, _("The retry could not be started. Please try again later."))
+        return detail
 
     messages.info(request, _("Retrying chunk %(number)s...") % {'number': chunk_index + 1})
     return redirect('core:transcription_detail', pk=pk)
@@ -1823,6 +1875,9 @@ def file_create_transcription(request, pk):
         notify_on_completion=notify,
     )
 
+    # Tags first so automation triggers see them when the task completes
+    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+
     # Start Celery task
     from core.tasks import transcribe_audio
     task = transcribe_audio.delay(str(transcription.id))
@@ -1884,14 +1939,16 @@ def generate_summary(request, pk):
 
     transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
+    template_id = request.POST.get('template_id')
+    provider = request.POST.get('provider', 'ollama')
+
+    # Same order of responses as before: transcription state is checked first
     if transcription.status != Transcription.Status.COMPLETED:
         return JsonResponse(
             {"error": _("Transcription must be completed first")},
             status=400
         )
 
-    template_id = request.POST.get('template_id')
-    provider = request.POST.get('provider', 'ollama')
     if provider not in ('ollama', 'anthropic'):
         return JsonResponse({"error": _("Unknown summarization provider")}, status=400)
 
@@ -1901,7 +1958,6 @@ def generate_summary(request, pk):
             status=400
         )
 
-    # Validate template exists and user has access
     try:
         template = SummaryTemplate.objects.get(pk=template_id)
     except SummaryTemplate.DoesNotExist:
@@ -1910,70 +1966,15 @@ def generate_summary(request, pk):
             status=404
         )
 
-    # Check template access (global or owned by user)
-    if not template.is_global and template.owner != request.user:
-        return HttpResponseForbidden(_("You don't have access to this template"))
-
-    # Secure mode check
-    if request.user.profile.is_summarization_secure and provider != 'ollama':
-        return HttpResponseForbidden(
-            _("Cloud providers are disabled in secure mode")
-        )
-
-    # Load site settings once for all provider checks
-    site_settings = SiteSettings.get()
-
-    # Cloud summarization availability check
-    if provider == 'anthropic':
-        if not site_settings.cloud_summarization_enabled:
-            return JsonResponse(
-                {"error": _("Cloud summarization is not enabled")},
-                status=403
-            )
-        if not site_settings.effective_anthropic_api_key:
-            return JsonResponse(
-                {"error": _("Anthropic API key is not configured")},
-                status=503
-            )
-
-    # Check provider availability before queuing task
-    if provider == 'ollama':
-        if not check_ollama_available(site_settings.ollama_base_url):
-            return JsonResponse({
-                "error": _("Ollama server is not running. Start it with: ollama serve"),
-                "error_code": "ollama_unavailable"
-            }, status=503)
-
-    # Route cloud summarization to celery queue (fast HTTP call, don't block summary_queue)
-    queue = 'celery' if provider == 'anthropic' else 'summary_queue'
-
-    # Check that a Celery worker is listening on the target queue
-    if not check_celery_worker_available(queue):
-        return JsonResponse(
-            {"error": _("Background worker is not running. Start Celery to generate summaries.")},
-            status=503
-        )
-
-    # Create AIToolResult immediately so frontend can see "queued" status
-    result = AIToolResult.objects.create(
-        transcription=transcription,
-        tool_type=AIToolResult.ToolType.SUMMARY,
-        template=template,
-        llm_provider=provider,
-        result={"status": "queued"}
-    )
-
-    # Dispatch task after DB commit to avoid race condition
-    from django.db import transaction
-    transaction.on_commit(lambda: generate_summary_task.apply_async(
-        kwargs={
-            'transcription_id': str(transcription.id),
-            'template_id': str(template.id),
-            'provider': provider,
-            'result_id': str(result.id),
-        },
-        queue=queue
-    ))
+    try:
+        result = start_summary(request.user, transcription, template, provider)
+    except SummaryNotAllowed as exc:
+        if exc.code in ('no_template_access', 'secure_mode'):
+            return HttpResponseForbidden(exc.message)
+        body = {"error": exc.message}
+        if exc.code == 'ollama_unavailable':
+            body["error_code"] = exc.code
+        return JsonResponse(body, status=exc.http_status)
 
     # Audit log
     AuditEvent.log(
@@ -2338,6 +2339,9 @@ def record_upload(request):
         diarization_pending=has_live_segments,
     )
 
+    # Tags first so automation triggers see them when the task completes
+    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+
     # Update session
     session.transcription = transcription
     session.status = 'uploading'
@@ -2420,8 +2424,8 @@ def transcription_remove_tag(request, pk):
     AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
                    details={'tag': tag.name, 'transcription_id': str(pk)})
 
-    # Delete orphan tags (no transcriptions left)
-    if not tag.transcriptions.exists():
+    # Delete orphan tags (no transcriptions and no automation conditions left)
+    if tag.is_orphan():
         tag.delete()
 
     return render(request, 'core/partials/tag_list.html', {

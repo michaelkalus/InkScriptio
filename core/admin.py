@@ -14,7 +14,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag
+from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import ModelListField
 from . import languages as transcription_languages
 
@@ -203,6 +203,13 @@ class SiteSettingsAdminForm(forms.ModelForm):
     enabled_live_local_models = ModelListField(known_choices=_live_local_model_choices())
     enabled_live_cloud_models = ModelListField(known_choices=_live_cloud_model_choices())
     enabled_transcription_languages = ModelListField(known_choices=transcription_languages.LANGUAGE_CHOICES)
+    # Closed list: nothing checked = automations cannot send content anywhere.
+    automation_external_channels = forms.MultipleChoiceField(
+        choices=SiteSettings.AUTOMATION_CHANNEL_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        help_text='Nothing checked = automations cannot send content anywhere',
+    )
 
     class Meta:
         model = SiteSettings
@@ -304,6 +311,10 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         ('Email Notifications', {
             'fields': ('email_notifications_enabled', 'sso_admin_notification_enabled'),
             'description': 'Global kill-switch for email notifications. Requires EMAIL_HOST to be configured in .env'
+        }),
+        ('Automations', {
+            'fields': ['automations_enabled', 'automation_external_channels',
+                       'automation_summaries_per_hour'],
         }),
         ('AI Disclosure (AI Act art. 50)', {
             'fields': (
@@ -751,3 +762,41 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
 # Re-register User with new admin
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
+
+
+class AutomationStepInline(UnfoldStackedInline):
+    model = AutomationStep
+    extra = 0
+    can_delete = False
+    readonly_fields = ('order', 'action_type', 'config', 'summary_template')
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Automation)
+class AutomationAdmin(UnfoldModelAdmin):
+    """Read-only view of user automations."""
+    list_display = ('name', 'owner', 'enabled', 'trigger_type', 'updated_at')
+    list_filter = ('enabled', 'trigger_type')
+    search_fields = ('name', 'owner__username')
+    inlines = [AutomationStepInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(AutomationRun)
+class AutomationRunAdmin(UnfoldModelAdmin):
+    """Read-only view of automation runs."""
+    list_display = ('automation', 'transcription', 'status', 'transcript_incomplete', 'started_at')
+    list_filter = ('status', 'transcript_incomplete')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

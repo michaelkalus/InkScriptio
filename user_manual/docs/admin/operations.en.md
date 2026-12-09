@@ -105,8 +105,11 @@ with the well-known community string `public`.
   transcription runs up to four.
 - A job that was in progress when a worker stopped is marked as failed by a
   periodic cleanup task and can be started again from the interface.
-- Long recordings are processed in chunks; a failed chunk is retried three
+- Long recordings are processed in chunks; a chunk is tried up to three
   times, and individual failed chunks can be retried from the transcript page.
+  Parakeet and Canary list a chunk without model output as missing; such a
+  chunk cannot be retried individually. The same holds for failed Qwen3-ASR
+  chunks (the single-chunk retry re-transcribes with WhisperX).
 - There is no global time limit on a job. A stuck job can be cancelled from
   the interface or by restarting the worker
   (`docker compose restart celery-local`).

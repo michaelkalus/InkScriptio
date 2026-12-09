@@ -594,6 +594,26 @@ msgstr "Šablona \"%(name)s\" zduplikována do vaší sbírky."
 msgid "This chunk is not marked as failed."
 msgstr "Tento chunk není označen jako selhavší."
 
+#: core/views.py
+msgid "The retry could not be started. Please try again later."
+msgstr "Opakování se nepodařilo spustit. Zkuste to prosím později."
+
+#: core/views.py
+msgid "This part is already being retried."
+msgstr "Tato část se už opakuje."
+
+#: templates/core/transcription_detail.html
+msgid "Retrying this part... Reload the page to see the result."
+msgstr "Tato část se opakuje... Výsledek uvidíte po obnovení stránky."
+
+#: core/views.py
+msgid "The source file was deleted, so this part cannot be retried."
+msgstr "Zdrojový soubor byl smazán, tuto část proto nelze opakovat."
+
+#: core/views.py
+msgid "This part cannot be retried. Start a new transcription of the file instead."
+msgstr "Tuto část nelze opakovat. Spusťte místo toho nový přepis souboru."
+
 msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
 msgstr "Opakování jedné části není na macOS workeru k dispozici. Přepište soubor znovu."
 
@@ -686,6 +706,14 @@ msgstr "Šablona nenalezena"
 #: core/views.py:1551
 msgid "You don't have access to this template"
 msgstr "K této šabloně nemáte přístup"
+
+#: core/summary_service.py
+msgid "User account is not active"
+msgstr "Uživatelský účet není aktivní"
+
+#: core/summary_service.py
+msgid "You don't have access to this transcription"
+msgstr "K tomuto přepisu nemáte přístup"
 
 #: core/views.py:1556
 msgid "Cloud providers are disabled in secure mode"
@@ -1884,6 +1912,14 @@ msgstr "Chybí: %(start)ss - %(end)ss"
 msgid "Retry"
 msgstr "Opakovat"
 
+#: templates/core/transcription_detail.html
+msgid "Retry not available"
+msgstr "Opakování není k dispozici"
+
+#: core/tasks.py
+msgid "The model returned no output for this part"
+msgstr "Model pro tuto část nevrátil žádný výstup"
+
 #: templates/core/transcription_detail.html:390
 #, python-format
 msgid "Other transcriptions from this file (%(count)s)"
@@ -1954,6 +1990,11 @@ msgstr "dlouhé texty trvají několik minut"
 #, python-format
 msgid "%(count)s tokens"
 msgstr "%(count)s tokenů"
+
+#: templates/core/transcription_detail.html
+#, python-format
+msgid "Created by automation: %(name)s"
+msgstr "Vytvořeno automatizací: %(name)s"
 
 #: templates/core/transcription_detail.html:675
 #: templates/core/user_settings.html:332
@@ -2253,6 +2294,11 @@ msgstr "Přidat štítek..."
 #: templates/core/upload.html:332
 msgid "Press Enter or comma to add a tag."
 msgstr "Stiskněte Enter nebo čárku pro přidání štítku."
+
+#: templates/core/record.html
+#: templates/core/partials/create_transcription_modal.html
+msgid "Separate tags with commas."
+msgstr "Štítky oddělte čárkami."
 
 #: templates/core/upload.html:358
 msgid "Select a local Whisper model based on your speed/accuracy needs."
@@ -3378,6 +3424,559 @@ msgid "Google Cloud: Transcribing with Chirp 3..."
 msgstr "Google Cloud: přepisuji pomocí Chirp 3..."
 
 #: core/models.py
+msgid "Automation Created"
+msgstr "Automace vytvořena"
+
+#: core/models.py
+msgid "Automation Updated"
+msgstr "Automace upravena"
+
+#: core/models.py
+msgid "Automation Deleted"
+msgstr "Automace smazána"
+
+#: core/models.py
+msgid "Automation Run"
+msgstr "Spuštění automace"
+
+#: core/models.py
+msgid "Automation External Send"
+msgstr "Odeslání automace mimo systém"
+
+#: core/models.py
+msgid "Transcription completed"
+msgstr "Přepis dokončen"
+
+#: core/models.py
+msgid "Another automation completed"
+msgstr "Jiná automace dokončena"
+
+#: core/models.py
+msgid "Any of the tags"
+msgstr "Kterýkoli ze štítků"
+
+#: core/models.py
+msgid "All of the tags"
+msgstr "Všechny štítky"
+
+#: core/models.py
+msgid "Automation"
+msgstr "Automace"
+
+#: core/models.py
+msgid "Automations"
+msgstr "Automace"
+
+#: core/models.py
+msgid "Running"
+msgstr "Běží"
+
+#: core/models.py
+msgid "The automation has no steps."
+msgstr "Automace nemá žádné kroky."
+
+#: core/models.py
+msgid "The triggering automation no longer exists."
+msgstr "Spouštěcí automace už neexistuje."
+
+#: core/models.py
+#, python-format
+msgid "Step %(position)d: the summary template was deleted."
+msgstr "Krok %(position)d: šablona sumarizace byla smazána."
+
+#: core/models.py
+#, python-format
+msgid "Step %(position)d: unknown step type."
+msgstr "Krok %(position)d: neznámý typ kroku."
+
+#: core/automations/actions.py
+msgid "Create summary"
+msgstr "Vytvořit sumarizaci"
+
+#: core/automations/actions.py
+msgid "Invalid summary mode."
+msgstr "Neplatný režim sumarizace."
+
+#: core/automations/actions.py
+msgid "The summary template was deleted."
+msgstr "Šablona sumarizace byla smazána."
+
+#: core/automations/actions.py
+msgid "Hourly limit of automated summaries reached."
+msgstr "Byl dosažen hodinový limit automatických sumarizací."
+
+#: core/automations/engine.py
+msgid "The automation has an unknown step type."
+msgstr "Automatizace obsahuje krok neznámého typu."
+
+#: core/automations/engine.py
+msgid "Automations are disabled"
+msgstr "Automatizace jsou vypnuté"
+
+#: core/automations/engine.py
+msgid "The automation is disabled"
+msgstr "Automatizace je vypnutá"
+
+#: core/automations/engine.py
+msgid "The owner account is inactive"
+msgstr "Účet vlastníka je neaktivní"
+
+#: core/automations/engine.py
+msgid "The transcription is no longer available"
+msgstr "Přepis už není k dispozici"
+
+#: core/automations/engine.py
+msgid "The step failed unexpectedly"
+msgstr "Krok neočekávaně selhal"
+
+#: core/automations/engine.py
+msgid "The step failed"
+msgstr "Krok selhal"
+
+#: core/automations/engine.py
+msgid "Summary generation failed"
+msgstr "Generování sumarizace selhalo"
+
+#: core/automations/engine.py
+msgid "Timed out"
+msgstr "Vypršel časový limit"
+
+#: core/automations/engine.py
+msgid "Step interrupted"
+msgstr "Krok byl přerušen"
+
+#: core/automations/engine.py
+msgid "The summary was deleted"
+msgstr "Sumarizace byla smazána"
+
+#: core/tasks.py
+msgid "The summary could not be started"
+msgstr "Sumarizaci se nepodařilo spustit"
+
+#: core/automations/actions.py
+msgid "The transcription has no text to summarize"
+msgstr "Přepis neobsahuje žádný text k sumarizaci"
+
+#: core/notifications.py
+#, python-format
+msgid "Summary ready: %(filename)s"
+msgstr "Souhrn je hotový: %(filename)s"
+
+#: templates/emails/automation_summary.html
+msgid "Summary ready"
+msgstr "Souhrn je hotový"
+
+#: templates/emails/automation_summary.html
+msgid "An automation has created a summary for your transcription."
+msgstr "Automatizace vytvořila souhrn vašeho přepisu."
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid ""
+"Note: this summary was created from an incomplete transcript - some parts of "
+"the recording could not be transcribed."
+msgstr ""
+"Upozornění: tento souhrn vznikl z neúplného přepisu - některé části nahrávky "
+"se nepodařilo přepsat."
+
+#: templates/emails/automation_summary.html
+msgid "Template:"
+msgstr "Šablona:"
+
+#: templates/emails/automation_summary.html
+msgid "Automation:"
+msgstr "Automatizace:"
+
+#: core/automations/actions.py
+msgid "Send summary by email"
+msgstr "Odeslat souhrn e-mailem"
+
+#: core/automations/actions.py
+msgid "Email delivery of automation results is not enabled"
+msgstr "Odesílání výsledků automatizací e-mailem není povoleno"
+
+#: core/automations/actions.py
+msgid "Email notifications are disabled"
+msgstr "E-mailová upozornění jsou vypnutá"
+
+#: core/automations/actions.py
+msgid "Email delivery is not configured"
+msgstr "Odesílání e-mailů není nastaveno"
+
+#: core/automations/actions.py
+msgid "Your account has no email address"
+msgstr "Váš účet nemá e-mailovou adresu"
+
+#: core/automations/actions.py
+msgid "The automation owner no longer exists."
+msgstr "Vlastník automatizace již neexistuje."
+
+#: core/automations/actions.py
+msgid "There is no summary to send."
+msgstr "Není žádný souhrn k odeslání."
+
+#: core/automations/actions.py
+msgid "Delivery state unknown, the email was not sent again."
+msgstr "Stav doručení není známý, e-mail nebyl odeslán znovu."
+
+#: core/automations/actions.py
+msgid "The delivery could not be recorded, the email was not sent."
+msgstr "Odeslání se nepodařilo zaznamenat, e-mail nebyl odeslán."
+
+#: core/automations/actions.py
+msgid "The email could not be delivered."
+msgstr "E-mail se nepodařilo doručit."
+
+#: core/automation_views.py
+msgid "Device / API"
+msgstr "Zařízení / API"
+
+#: core/automation_views.py
+#, python-format
+msgid "After \"%(name)s\" completed"
+msgstr "Po dokončení „%(name)s“"
+
+#: core/automation_views.py
+msgid "After a deleted automation"
+msgstr "Po smazané automatizaci"
+
+#: core/automation_views.py
+#, python-format
+msgid "all tags: %(tags)s"
+msgstr "všechny štítky: %(tags)s"
+
+#: core/automation_views.py
+#, python-format
+msgid "tag: %(tags)s"
+msgstr "štítek: %(tags)s"
+
+#: core/automation_views.py
+#, python-format
+msgid "source: %(sources)s"
+msgstr "zdroj: %(sources)s"
+
+#: core/automation_views.py
+msgid "template deleted"
+msgstr "šablona smazána"
+
+#: core/automation_views.py
+#, python-format
+msgid "Summary (%(template)s)"
+msgstr "Souhrn (%(template)s)"
+
+#: core/automation_views.py
+msgid "Unknown action"
+msgstr "Neznámá akce"
+
+#: core/automation_views.py
+msgid "The run failed."
+msgstr "Běh selhal."
+
+#: core/automation_views.py
+#, python-format
+msgid "Ran on an incomplete transcript (%(failed)s of %(total)s parts failed)"
+msgstr "Proběhlo nad neúplným přepisem (selhalo %(failed)s z %(total)s částí)"
+
+#: core/automation_views.py
+msgid "Ran on an incomplete transcript"
+msgstr "Proběhlo nad neúplným přepisem"
+
+#: core/automation_views.py templates/core/automation_edit.html
+msgid "Choose an action"
+msgstr "Vyberte akci"
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" saved but left disabled."
+msgstr "Automatizace „%(name)s“ byla uložena, ale zůstává vypnutá."
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" saved."
+msgstr "Automatizace „%(name)s“ byla uložena."
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" cannot be enabled: %(reason)s"
+msgstr "Automatizaci „%(name)s“ nelze zapnout: %(reason)s"
+
+#: core/automation_views.py
+#, python-format
+msgid "Automation \"%(name)s\" deleted."
+msgstr "Automatizace „%(name)s“ byla smazána."
+
+#: core/automations/validation.py
+msgid "Please enter a name."
+msgstr "Zadejte název."
+
+#: core/automations/validation.py
+msgid "The name can have at most 100 characters."
+msgstr "Název může mít nejvýše 100 znaků."
+
+#: core/automations/validation.py
+#, python-format
+msgid "You can have at most %(count)d automations."
+msgstr "Můžete mít nejvýše %(count)d automatizací."
+
+#: core/automations/validation.py
+msgid "Choose what starts the automation."
+msgstr "Vyberte, co automatizaci spouští."
+
+#: core/automations/validation.py
+msgid "Choose the automation that starts this one."
+msgstr "Vyberte automatizaci, která tuto spouští."
+
+#: core/automations/validation.py
+msgid "An automation cannot start itself."
+msgstr "Automatizace nemůže spouštět sama sebe."
+
+#: core/automations/validation.py
+msgid "This choice would create a loop of automations starting each other."
+msgstr "Tato volba by vytvořila smyčku automatizací, které se navzájem spouštějí."
+
+#: core/automations/validation.py
+msgid "Invalid tag match mode."
+msgstr "Neplatný způsob shody štítků."
+
+#: core/automations/validation.py
+msgid "Invalid source."
+msgstr "Neplatný zdroj."
+
+#: core/automations/validation.py
+msgid "Add at least one action."
+msgstr "Přidejte alespoň jednu akci."
+
+#: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d actions."
+msgstr "Automatizace může mít nejvýše %(count)d akcí."
+
+#: core/automations/validation.py
+#, python-format
+msgid "An automation can have at most %(count)d tags."
+msgstr "Automatizace může mít nejvýše %(count)d štítků."
+
+#: core/automations/validation.py
+msgid "Choose a valid action."
+msgstr "Vyberte platnou akci."
+
+#: core/automations/validation.py
+#, python-format
+msgid ""
+"This chain would be too deep: automations can be chained at most "
+"%(count)d levels."
+msgstr ""
+"Řetěz by byl příliš hluboký: automatizace lze řetězit nejvýše do %(count)d úrovní."
+
+#: core/automations/actions.py
+msgid "The automation run no longer exists, the email was not sent."
+msgstr "Běh automatizace už neexistuje, e-mail nebyl odeslán."
+
+#: core/automations/validation.py
+msgid "Choose a summary template."
+msgstr "Vyberte šablonu souhrnu."
+
+#: core/automations/validation.py
+msgid "Sending by email needs a summary: add a \"Create summary\" action before it."
+msgstr "Odeslání e-mailem potřebuje souhrn: přidejte před něj akci „Vytvořit souhrn“."
+
+#: templates/core/automation_edit.html templates/core/automation_list.html
+msgid "New automation"
+msgstr "Nová automatizace"
+
+#: templates/core/automation_edit.html
+msgid "Edit automation"
+msgstr "Upravit automatizaci"
+
+#: templates/core/automation_edit.html
+msgid "Changes apply to future runs only."
+msgstr "Změny se projeví jen u budoucích běhů."
+
+#: templates/core/automation_edit.html
+msgid "Automations are disabled by your administrator. You can look at your automations, but not change or run them."
+msgstr "Automatizace vypnul váš administrátor. Své automatizace si můžete prohlédnout, ale nelze je měnit ani spouštět."
+
+#: templates/core/automation_edit.html
+msgid "This automation cannot run:"
+msgstr "Tato automatizace nemůže běžet:"
+
+#: templates/core/automation_edit.html
+msgid "e.g. Meetings to quick review"
+msgstr "např. Porady na rychlý přehled"
+
+#: templates/core/automation_edit.html
+msgid "What starts the automation"
+msgstr "Co automatizaci spouští"
+
+#: templates/core/automation_edit.html
+msgid "you have no other automation yet"
+msgstr "zatím nemáte jinou automatizaci"
+
+#: templates/core/automation_edit.html
+msgid "Source automation"
+msgstr "Zdrojová automatizace"
+
+#: templates/core/automation_edit.html
+msgid "Choose an automation"
+msgstr "Vyberte automatizaci"
+
+#: templates/core/automation_edit.html
+msgid "Runs on the same transcription after that automation finished successfully."
+msgstr "Spustí se nad stejným přepisem poté, co tato automatizace úspěšně skončí."
+
+#: templates/core/automation_edit.html
+msgid "Under which conditions"
+msgstr "Za jakých podmínek"
+
+#: templates/core/automation_edit.html
+msgid "Only matching transcriptions"
+msgstr "Jen odpovídající přepisy"
+
+#: templates/core/automation_edit.html
+msgid "Every transcription"
+msgstr "Každý přepis"
+
+#: templates/core/automation_edit.html
+msgid "e.g. business meeting, q4"
+msgstr "např. obchodní schůzka, q4"
+
+#: templates/core/automation_edit.html
+msgid "Comma separated. Leave empty to ignore tags."
+msgstr "Oddělte čárkou. Ponechte prázdné, pokud na štítcích nezáleží."
+
+#: templates/core/automation_edit.html
+msgid "Match:"
+msgstr "Shoda:"
+
+#: templates/core/automation_edit.html
+msgid "Source"
+msgstr "Zdroj"
+
+#: templates/core/automation_edit.html
+msgid "Nothing checked = any source."
+msgstr "Nic nezaškrtnuto = jakýkoli zdroj."
+
+#: templates/core/automation_edit.html
+msgid "Action"
+msgstr "Akce"
+
+#: templates/core/automation_edit.html
+msgid "Remove"
+msgstr "Odebrat"
+
+#: templates/core/automation_edit.html
+msgid "Action type"
+msgstr "Typ akce"
+
+#: templates/core/automation_edit.html
+msgid "Choose a template"
+msgstr "Vyberte šablonu"
+
+#: templates/core/automation_edit.html
+msgid "Automatic"
+msgstr "Automaticky"
+
+#: templates/core/automation_edit.html
+msgid "Local (Ollama)"
+msgstr "Lokálně (Ollama)"
+
+#: templates/core/automation_edit.html
+msgid "To:"
+msgstr "Komu:"
+
+#: templates/core/automation_edit.html
+msgid "from your profile"
+msgstr "z vašeho profilu"
+
+#: templates/core/automation_edit.html
+msgid "Sends the nearest preceding summary."
+msgstr "Odešle nejbližší předchozí souhrn."
+
+#: templates/core/automation_edit.html
+msgid "Add step"
+msgstr "Přidat krok"
+
+#: templates/core/automation_edit.html
+msgid "Save automation"
+msgstr "Uložit automatizaci"
+
+#: templates/core/automation_edit.html
+msgid "no email address"
+msgstr "bez e-mailové adresy"
+
+#: templates/core/automation_edit.html
+#, python-format
+msgid "Up to %(count)s actions."
+msgstr "Nejvýše %(count)s akcí."
+
+#: templates/core/automation_list.html templates/core/user_settings.html
+msgid "Run actions automatically when a transcription is completed, for example create a summary and email it to you."
+msgstr "Spouštějte akce automaticky po dokončení přepisu, například vytvoření souhrnu a jeho odeslání e-mailem."
+
+#: templates/core/automation_list.html
+msgid "Automations are disabled by your administrator. They do not run and cannot be created, edited or enabled until they are enabled again, but you can still delete them."
+msgstr "Automatizace vypnul váš administrátor. Nespouštějí se a dokud je znovu nezapne, nelze je vytvářet, upravovat ani zapínat. Smazat je ale můžete."
+
+#: templates/core/automation_list.html
+msgid "On"
+msgstr "Zapnuto"
+
+#: templates/core/automation_list.html
+msgid "Off"
+msgstr "Vypnuto"
+
+#: templates/core/automation_list.html
+msgid "Cannot run:"
+msgstr "Nemůže běžet:"
+
+#: templates/core/automation_list.html
+msgid "Last run:"
+msgstr "Poslední běh:"
+
+#: templates/core/automation_list.html
+msgid "Disable"
+msgstr "Vypnout"
+
+#: templates/core/automation_list.html
+msgid "Enable"
+msgstr "Zapnout"
+
+#: templates/core/automation_list.html
+msgid "No automations yet"
+msgstr "Zatím žádné automatizace"
+
+#: templates/core/automation_list.html
+msgid "Create one to summarize and deliver your transcriptions automatically."
+msgstr "Vytvořte si automatizaci, která vaše přepisy sama shrne a doručí."
+
+#: templates/core/automation_list.html
+msgid "Delete this automation? Its run history is deleted too."
+msgstr "Smazat tuto automatizaci? Smaže se i historie jejích běhů."
+
+#: templates/core/automation_list.html
+#, python-format
+msgid "You have reached the limit of %(count)s automations."
+msgstr "Dosáhli jste limitu %(count)s automatizací."
+
+#: templates/core/partials/automation_runs.html
+msgid "Recent runs"
+msgstr "Poslední běhy"
+
+#: templates/core/partials/automation_runs.html
+msgid "This automation has not run yet."
+msgstr "Tato automatizace zatím neproběhla."
+
+#: templates/core/user_settings.html templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+msgid "Manage automations"
+msgstr "Spravovat automatizace"
+
+#: templates/emails/automation_summary.html
+#: templates/emails/automation_summary.txt
+#, python-format
+msgid "This email was sent by your automation \"%(automation_name)s\"."
+msgstr "Tento e-mail odeslala vaše automatizace „%(automation_name)s“."
+
 #, python-format
 msgid "%(seconds)d s"
 msgstr "%(seconds)d s"

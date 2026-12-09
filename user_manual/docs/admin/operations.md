@@ -108,8 +108,11 @@ kdo se na port dostane, na všeobecně známý community string `public`.
   přepis až čtyři.
 - Úlohu, která běžela ve chvíli zastavení workeru, označí pravidelná úklidová
   úloha jako neúspěšnou a z rozhraní ji lze spustit znovu.
-- Dlouhé nahrávky se zpracovávají po chuncích; neúspěšný chunk se zkusí
-  třikrát znovu a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
+- Dlouhé nahrávky se zpracovávají po chuncích; chunk se zkusí nejvýše
+  třikrát a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
+  Parakeet a Canary uvedou chunk bez výstupu modelu jako chybějící; takový
+  chunk nelze zopakovat samostatně. Totéž platí pro neúspěšné chunky
+  Qwen3-ASR (opakování jednoho chunku přepisuje přes WhisperX).
 - Úlohy nemají žádný globální časový limit. Zaseknutou úlohu lze zrušit
   z rozhraní nebo restartem workeru (`docker compose restart celery-local`).
 

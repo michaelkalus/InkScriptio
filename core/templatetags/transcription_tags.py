@@ -209,6 +209,30 @@ def transcription_language_default():
 
 
 @register.filter
+def chunk_error_text(value):
+    """Display text for the error of a failed chunk entry.
+
+    Only the fixed, known reason is translated. Anything else (exception text
+    stored by the chunked paths, or a non-string value in old data) is shown
+    as plain text and never passed through gettext.
+    """
+    from core.tasks import NEMO_EMPTY_CHUNK_ERROR
+
+    if value is None:
+        return ''
+    if isinstance(value, str) and value == NEMO_EMPTY_CHUNK_ERROR:
+        return _(value)
+    return str(value)
+
+
+@register.filter
+def chunk_retry_in_flight(chunk):
+    """True when a retry of this failed-chunk entry was requested recently."""
+    from core.models import Transcription
+    return Transcription.chunk_retry_in_flight(chunk)
+
+
+@register.filter
 def relative_day(value):
     """'today 22:01', 'yesterday 21:19', else '7. 12.' (with the year when not this year)."""
     if not value:
