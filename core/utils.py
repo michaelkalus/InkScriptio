@@ -828,6 +828,14 @@ def chunk_result_entry(chunk_index: int, chunk_start: float, segments: list, chu
     return {'index': chunk_index, 'start': chunk_start, 'end': chunk_end, 'segments': segments}
 
 
+def is_indexed_chunk_result(item) -> bool:
+    """True for a stored chunk result that carries a usable chunk index."""
+    if not isinstance(item, dict):
+        return False
+    index = item.get('index')
+    return isinstance(index, int) and not isinstance(index, bool) and index >= 0
+
+
 def ordered_chunk_segments(chunk_results: list) -> list:
     """Segment lists of the stored chunk results, in the order they are merged.
 
@@ -842,7 +850,7 @@ def ordered_chunk_segments(chunk_results: list) -> list:
     (Transcription.supports_chunk_retry), so the two formats do not mix.
     """
     results = list(chunk_results or [])
-    if not results or any(not isinstance(item, dict) or item.get('index') is None for item in results):
+    if not results or not all(is_indexed_chunk_result(item) for item in results):
         return [(item.get('segments') or []) if isinstance(item, dict) else (item or []) for item in results]
 
     latest = {}

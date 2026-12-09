@@ -560,10 +560,8 @@ class Transcription(models.Model):
         """
         if self.whisper_model in self.CHUNK_RETRY_UNSUPPORTED_MODELS:
             return False
-        return all(
-            isinstance(item, dict) and item.get('index') is not None
-            for item in (self.chunk_results or [])
-        )
+        from core.utils import is_indexed_chunk_result
+        return all(is_indexed_chunk_result(item) for item in (self.chunk_results or []))
 
     def get_processing_warnings(self):
         """Return user-friendly warnings about processing issues."""

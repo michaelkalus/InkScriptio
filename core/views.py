@@ -1073,9 +1073,13 @@ def retry_failed_chunk(request, pk, chunk_index):
             if row is None:
                 raise Http404
             entries = list(row.failed_chunks or [])
-            position = next((i for i, c in enumerate(entries) if c.get('index') == chunk_index), None)
-            if position is None:
+            # One entry per chunk: the newest is the valid one (the worker
+            # reads the same one), older duplicates from old data are dropped.
+            matches = [i for i, c in enumerate(entries) if c.get('index') == chunk_index]
+            if not matches:
                 return 'missing'
+            entries = [c for i, c in enumerate(entries) if i not in matches[:-1]]
+            position = matches[-1] - (len(matches) - 1)
             chunk = dict(entries[position])
             if requested_at is None:
                 # Roll back only our own mark.

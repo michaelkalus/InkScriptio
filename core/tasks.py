@@ -1811,9 +1811,12 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         # Complete or fail based on results
         transcription.refresh_from_db()
         if transcription.status != 'cancelled':
-            # If chunked and ALL chunks failed, mark as failed
-            if transcription.is_chunked and transcription.failed_chunks and not full_text.strip():
-                failed_count = len(transcription.failed_chunks)
+            # If chunked and ALL chunks failed, mark as failed. A run where
+            # some chunks failed and the others were silent is a partial
+            # (empty) transcript, not a failure.
+            failed_count = len({c.get('index') for c in (transcription.failed_chunks or [])})
+            all_failed = failed_count >= transcription.total_chunks if transcription.total_chunks else True
+            if transcription.is_chunked and transcription.failed_chunks and not full_text.strip() and all_failed:
                 error_msg = f"All {failed_count} chunks failed to transcribe. First error: {transcription.failed_chunks[0].get('error', 'Unknown')[:200]}"
                 transcription.fail(error_message=error_msg)
                 _create_transcription_log(transcription, 'failed')
@@ -2550,10 +2553,13 @@ def _chunk_retry_range(entry):
     start, end = entry.get('start'), entry.get('end')
     if start is None and end is None:
         return None
-    for value in (start, end):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    try:
+        for value in (start, end):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                return False
+        if not 0 <= start < end:
             return False
-    if not 0 <= start < end:
+    except OverflowError:
         return False
     return start, end
 
@@ -2650,7 +2656,9 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_toke
     # The view keeps the failed entry until the chunk is recovered. A task for
     # a chunk that is no longer listed (already recovered, or queued twice)
     # must not split, transcribe and store the chunk again.
-    entry = next((c for c in (transcription.failed_chunks or []) if c.get('index') == chunk_index), None)
+    # The newest entry of the chunk is the valid one (same rule as the view
+    # and _finish_chunk_retry).
+    entry = next((c for c in reversed(transcription.failed_chunks or []) if c.get('index') == chunk_index), None)
     if entry is None:
         logger.info(f"retry_single_chunk: chunk {chunk_index} is not marked as failed, skipping")
         return

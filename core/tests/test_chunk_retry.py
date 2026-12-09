@@ -54,9 +54,16 @@ class MergeOrderTest(WiringBase):
         second = [seg(601, 602, 'head'), seg(605, 612, 'next')]
         self.assertEqual(merge_chunk_results([first, second], 5)[0], 'tail next')
 
-    def test_list_with_a_bare_item_is_not_reordered(self):
-        results = [entry(1, 600, seg(600, 1190, 'b')), [seg(1200, 1790, 'c')]]
-        self.assertEqual(merge_chunk_results(results, 5)[0], 'b c')
+    def test_list_with_a_bare_item_is_merged_in_stored_order(self):
+        # Stored order is later-chunk first; sorting would give 'b c'.
+        results = [[seg(1200, 1790, 'c')], entry(1, 600, seg(600, 1190, 'b'))]
+        self.assertEqual(merge_chunk_results(results, 5)[0], 'c')
+
+    def test_entries_without_a_usable_index_are_merged_in_stored_order(self):
+        for bad in (None, '0', True, -1, 1.0):
+            results = [entry(1, 600, seg(1200, 1790, 'c')),
+                       {'index': bad, 'start': 0, 'segments': [seg(600, 1190, 'b')]}]
+            self.assertEqual(merge_chunk_results(results, 5)[0], 'c', bad)
 
     def test_later_entry_of_the_same_chunk_wins(self):
         results = [entry(0, 0, seg(0, 590, 'old')), entry(0, 0, seg(0, 590, 'new'))]
@@ -65,6 +72,70 @@ class MergeOrderTest(WiringBase):
     def test_empty_chunks_are_ignored(self):
         results = [entry(2, 1200, seg(1200, 1790, 'c')), entry(1, 600), entry(0, 0, seg(0, 590, 'a'))]
         self.assertEqual(merge_chunk_results(results, 5)[0], 'a c')
+
+
+class EligibilityTest(WiringBase):
+    def test_only_indexed_results_support_the_retry(self):
+        t = self.make_transcription(whisper_model=Transcription.WhisperModel.WHISPERX)
+        for results, expected in (
+                ([], True),
+                ([entry(0, 0), entry(1, 600)], True),
+                ([[seg(0, 5, 'a')]], False),
+                ([entry(0, 0), {'index': '1', 'segments': []}], False),
+                ([{'index': True, 'segments': []}], False),
+                ([{'index': -1, 'segments': []}], False),
+                ([{'segments': []}], False)):
+            t.chunk_results = results
+            self.assertIs(t.supports_chunk_retry, expected, results)
+
+    def test_retry_range(self):
+        cases = (({}, None), ({'start': 0, 'end': 605}, (0, 605)), ({'start': 600.5, 'end': 1205}, (600.5, 1205)),
+                 ({'start': -1, 'end': 5}, False), ({'start': 5, 'end': 5}, False), ({'start': True, 'end': 5}, False),
+                 ({'start': '1', 'end': '5'}, False), ({'start': 1}, False), ({'end': 5}, False),
+                 ({'start': float('nan'), 'end': 5}, False), ({'start': 0, 'end': float('inf')}, False),
+                 ({'start': 0, 'end': 10 ** 400}, False))
+        for data, expected in cases:
+            self.assertEqual(tasks._chunk_retry_range(data), expected, data)
+
+
+class FreshRunResetTest(WiringBase):
+    """A chunked run started again on the same row must not inherit the earlier run's state."""
+
+    stale = dict(is_chunked=True, total_chunks=9, completed_chunks=7,
+                 chunk_results=[[seg(0, 5, 'old')]],
+                 failed_chunks=[{'index': 4, 'start': 2400, 'end': 3005, 'error': 'old'}])
+
+    def check(self, function, helper, **patches):
+        t = self.make_transcription(**self.stale)
+        seen = []
+
+        def chunk_ok(transcription, chunk_info, chunk_index, *args, **kwargs):
+            row = Transcription.objects.get(pk=transcription.pk)
+            seen.append((list(row.failed_chunks), row.completed_chunks, len(row.chunk_results)))
+            tasks._store_chunk_result(transcription, chunk_index, chunk_info[1],
+                                      [seg(chunk_info[1] + 1, chunk_info[1] + 5, f'c{chunk_index}')], chunk_info[2])
+            return True
+
+        with patch.dict('sys.modules', {'pandas': MagicMock()}), \
+                patch('core.utils.get_audio_duration', return_value=1300.0), \
+                patch('core.utils.split_audio', return_value=[('p0', 0, 605), ('p1', 600, 1300)]), \
+                patch('core.tasks.run_diarization_only', return_value=[]), \
+                patch(helper, side_effect=chunk_ok):
+            for target, value in patches.items():
+                patch(target, value).start()
+            self.addCleanup(patch.stopall)
+            text, _ = function(t, 'audio.wav')
+        t.refresh_from_db()
+        self.assertEqual(seen[0], ([], 0, 0))
+        self.assertEqual(t.failed_chunks, [])
+        self.assertEqual(t.total_chunks, 2)
+        self.assertEqual(text, 'c0 c1')
+
+    def test_whisperx_chunked_run_starts_clean(self):
+        self.check(tasks.transcribe_whisperx_chunked, 'core.tasks.process_chunk_with_retry')
+
+    def test_qwen3_chunked_run_starts_clean(self):
+        self.check(tasks.transcribe_qwen3_chunked, 'core.tasks.process_qwen3_chunk_with_retry')
 
 
 class StoreChunkResultTest(WiringBase):
@@ -293,6 +364,13 @@ class RetryTaskTest(WiringBase):
         self.run_retry(t, 0, [seg(1, 590, 'a')])
         self.assertEqual(t.text, 'a b')
 
+    def test_duplicate_entries_of_a_chunk_do_not_block_the_retry(self):
+        older = {'index': 1, 'start': 600, 'end': 1205, 'error': 'first'}
+        t = self.make([older, self.marked()])
+        self.run_retry(t, 1, [seg(10, 590, 'b')])
+        self.assertEqual(t.failed_chunks, [])
+        self.assertEqual(t.text, 'a b c')
+
     def test_results_without_chunk_index_are_not_retried(self):
         t = self.make([self.marked()], chunk_results=[[seg(0, 590, 'a')], [seg(1210, 1790, 'c')]])
         self.run_retry(t, 1, [seg(10, 590, 'b')])
@@ -357,13 +435,16 @@ class RetryTaskTest(WiringBase):
 
         def publish_then_delete(*args, **kwargs):
             result = real(*args, **kwargs)
+            self.assertTrue(result)
+            self.assertEqual(Transcription.objects.get(pk=t.pk).text, 'a b c')
             Transcription.objects.filter(pk=t.pk).delete()
             return result
 
         with patch.dict('sys.modules', {'pandas': MagicMock()}), \
                 patch('core.utils.extract_audio_range', return_value='cut.wav'), \
                 patch('core.tasks.transcribe_chunk', return_value=[seg(10, 590, 'b')]), \
-                patch('core.utils.map_speakers_to_diarization', side_effect=lambda s, d, o: s), \
+                patch('core.utils.map_speakers_to_diarization',
+                      side_effect=lambda segs, d, o: [seg(o + x['start'], o + x['end'], x['text']) for x in segs]), \
                 patch('core.tasks._finish_chunk_retry', side_effect=publish_then_delete), \
                 patch('core.automations.engine.evaluate_triggers') as evaluate:
             tasks.retry_single_chunk(str(t.pk), 1, 'tok')
@@ -461,6 +542,19 @@ class RetryViewTest(WiringBase):
         self.assertTrue(any('not marked as failed' in m for m in texts), texts)
 
     @patch('core.tasks.retry_single_chunk.delay')
+    def test_duplicate_entries_are_reduced_to_the_newest_when_marking(self, delay):
+        self.t.failed_chunks = [{'index': 1, 'start': 600, 'end': 1205, 'error': 'first'},
+                                {'index': 2, 'start': 1200, 'end': 1805, 'error': 'other'},
+                                {'index': 1, 'start': 600, 'end': 1205, 'error': 'second'}]
+        self.t.save(update_fields=['failed_chunks'])
+        self.client.post(self.url)
+        self.t.refresh_from_db()
+        self.assertEqual([(c['index'], c['error']) for c in self.t.failed_chunks], [(2, 'other'), (1, 'second')])
+        self.assertIn('retry_token', self.t.failed_chunks[1])
+        self.assertNotIn('retry_token', self.t.failed_chunks[0])
+        delay.assert_called_once_with(str(self.t.id), 1, self.t.failed_chunks[1]['retry_token'])
+
+    @patch('core.tasks.retry_single_chunk.delay')
     def test_results_without_chunk_index_get_no_retry(self, delay):
         self.t.chunk_results = [[seg(0, 590, 'a')]]
         self.t.save(update_fields=['chunk_results'])
@@ -478,3 +572,38 @@ class RetryViewTest(WiringBase):
     def test_transcription_without_any_result_supports_retry(self):
         self.t.chunk_results = []
         self.assertTrue(self.t.supports_chunk_retry)
+
+
+class AllChunksFailedRuleTest(WiringBase):
+    """A chunked run is failed only when every chunk failed, not when the rest was silent."""
+
+    def run_chunked(self, failed, total):
+        t = self.make_transcription(whisper_model=Transcription.WhisperModel.WHISPERX)
+
+        def chunked(transcription, audio_path):
+            transcription.is_chunked = True
+            transcription.total_chunks = total
+            transcription.failed_chunks = failed
+            transcription.save(update_fields=['is_chunked', 'total_chunks', 'failed_chunks'])
+            return '', []
+
+        task_self = MagicMock()
+        task_self.request.id = 'task-1'
+        with patch('core.utils.is_whisper_model_available', return_value=True), \
+                patch('core.tasks.get_audio_duration', return_value=1300.0), \
+                patch('core.tasks.transcribe_whisperx_chunked', side_effect=chunked), \
+                patch('core.tasks._send_transcription_notification'), \
+                patch('core.automations.engine.evaluate_triggers'):
+            tasks.transcribe_audio_logic(task_self, str(t.id))
+        t.refresh_from_db()
+        return t
+
+    def test_one_failed_and_one_silent_chunk_is_a_partial_transcript(self):
+        t = self.run_chunked([{'index': 1, 'start': 600, 'end': 1300, 'error': 'boom'}], 2)
+        self.assertEqual(t.status, Transcription.Status.COMPLETED)
+        self.assertEqual(len(t.failed_chunks), 1)
+
+    def test_every_chunk_failed_fails_the_transcription(self):
+        t = self.run_chunked([{'index': 0, 'error': 'boom'}, {'index': 1, 'error': 'boom'}], 2)
+        self.assertEqual(t.status, Transcription.Status.FAILED)
+        self.assertIn('All 2 chunks failed', t.error_message)
