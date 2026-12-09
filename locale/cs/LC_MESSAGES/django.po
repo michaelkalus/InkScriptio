@@ -594,6 +594,9 @@ msgstr "Šablona \"%(name)s\" zduplikována do vaší sbírky."
 msgid "This chunk is not marked as failed."
 msgstr "Tento chunk není označen jako selhavší."
 
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
+msgstr "Opakování jedné části není na macOS workeru k dispozici. Přepište soubor znovu."
+
 #: core/views.py:1038
 #, python-format
 msgid "Retrying chunk %(number)s..."

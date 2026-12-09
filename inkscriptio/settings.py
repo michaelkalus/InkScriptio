@@ -153,7 +153,8 @@ STORAGES = {
 
 # Media files (uploads)
 MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+# MEDIA_ROOT env: the native macOS worker points this at the Docker media bind mount
+MEDIA_ROOT = os.getenv('MEDIA_ROOT', str(BASE_DIR / 'media'))
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -288,6 +289,11 @@ PYANNOTE_MODELS_DIR = os.getenv('PYANNOTE_MODELS_DIR', str(BASE_DIR / 'models' /
 QWEN3_MODELS_DIR = os.getenv('QWEN3_MODELS_DIR', str(BASE_DIR / 'models' / 'qwen3'))
 PARAKEET_MODELS_DIR = os.getenv('PARAKEET_MODELS_DIR', str(BASE_DIR / 'models' / 'parakeet'))
 CANARY_MODELS_DIR = os.getenv('CANARY_MODELS_DIR', str(BASE_DIR / 'models' / 'canary'))
+# Apple Silicon: WHISPER_DEVICE=mps in the native macOS worker selects MLX backends
+# (core/apple_silicon.py). LOCAL_WORKER_PLATFORM=macos in the web container limits the
+# offered local models to those the macOS worker supports.
+LOCAL_WORKER_PLATFORM = os.getenv('LOCAL_WORKER_PLATFORM', '').strip().lower()
+MLX_MODELS_DIR = os.getenv('MLX_MODELS_DIR', str(BASE_DIR / 'models' / 'mlx'))
 
 # Optional shared GPU lock (hosts where other projects use the same GPU; see README)
 GPU_LOCK_DIR = os.getenv('GPU_LOCK_DIR', '')

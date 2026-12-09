@@ -6,7 +6,8 @@
 |---|---|---|
 | Linux + NVIDIA GPU, Docker | **Supported** | The platform InkScriptio is developed and operated on |
 | Linux without GPU, Docker | Experimental | Whisper models on CPU with the CPU override file. Not smoke-tested for this release |
-| macOS (Apple Silicon or Intel), Docker Desktop | Experimental | CPU only. There is no Metal or MLX backend, so the GPU of a Mac is not used. Not smoke-tested for this release |
+| macOS Apple Silicon (M1 or newer), Docker + native worker | Experimental | Local transcription runs in a native worker on the Apple GPU (MLX, Metal): Whisper and Parakeet models, diarization on MPS. Measured on an M2 Pro, see [macOS](#macos) |
+| macOS Intel, Docker Desktop | Experimental | CPU only with the CPU override. Not smoke-tested for this release |
 | Windows | Not tested | WSL 2 with an NVIDIA GPU may work like Linux; nobody has verified it |
 
 "Experimental" means the configuration is provided and is expected to work, but
@@ -112,6 +113,44 @@ diarization error rate, concurrent load, and any other GPU.
 Contributions of reproducible measurements are welcome; please include the
 model, compute type, hardware, recording length and settings.
 
+<a id="mac-m2-pro"></a>
+### MacBook Pro M2 Pro, 16 GB
+
+Native worker (MLX and MPS), the same two 60-minute recordings as for the
+RTX 3060 above. Wall-clock time of the whole job in the application, model
+loading and diarization included:
+
+| Model | Synthetic recording (3,638 s) | Audiobook (3,600 s) | Speed (total) | Against the RTX 3060 |
+|---|---|---|---|---|
+| NVIDIA Parakeet TDT 0.6B v3 | 4 min 4 s | 3 min 58 s | 15x faster than real time | 1.5x to 1.6x slower |
+| WhisperX `large-v3` (MLX `large-v3` + diarization) | 12 min 13 s | 11 min 31 s | 5x faster than real time | 1.3x to 2.1x slower |
+| NVIDIA Canary 1B v2 | not offered | not offered | | |
+
+Accuracy on the same audiobook, scored the same way as above:
+
+| Model | WER | CER | Words missing from the transcript | Characters transcribed |
+|---|---|---|---|---|
+| WhisperX `large-v3` (MLX, Silero speech detection) | 13.3% | 3.0% | 62 | 45,487 |
+| NVIDIA Parakeet TDT 0.6B v3 (MLX) | 20.3% | 5.3% | 120 | 44,455 |
+
+Like WhisperX on Linux, MLX Whisper transcribes only the audio the Silero
+detector marks as speech, in windows of at most 30 s, each decoded on its own.
+An earlier version decoded the whole file in one pass: on the audiobook it
+left out 502 words (WER 20.7%) and took 30 min 31 s. Parakeet on the Mac
+splits the recording into 2-minute pieces (parakeet-mlx), on Linux into
+10-minute chunks; that is the likely reason for the higher WER than on the
+RTX 3060 (17.4%).
+
+On a 3-minute excerpt of a real meeting, speech recognition alone took 4.7 s
+with Parakeet (MLX), 18 s with Whisper `turbo` (MLX) and 39 s with `large-v3`
+(MLX); faster-whisper `turbo` on the CPU (`int8`), the path without the native
+worker, needed 62 s. Pyannote diarization took 15 s on MPS and 129 s on the
+CPU. Peak memory of the worker process was 9.3 GB with WhisperX and up to
+12.8 GB when Parakeet and then WhisperX ran in the same process (MLX and
+pyannote in unified memory), so do not run a large Ollama model at the same
+time on a 16 GB Mac. Single runs. MLX Whisper decodes greedily (no beam
+search).
+
 ## Model notes
 
 - **faster-whisper / WhisperX**: the `large-v3` weights need roughly 5 GB of
@@ -155,10 +194,73 @@ contains the CUDA libraries.
 
 ### macOS
 
-On a Mac the application runs inside Docker Desktop's Linux virtual machine,
-which has no access to the Apple GPU. Use the CPU override above and give
-Docker Desktop enough memory (8 GB or more). For Ollama, install the native
-macOS application, which does use the Apple GPU, and point
-`OLLAMA_BASE_URL` to `http://host.docker.internal:11434/v1`.
+Docker Desktop (and colima) run containers in a Linux virtual machine that has
+no access to the Apple GPU. On an Apple Silicon Mac, the web app, Postgres,
+Redis and the other workers therefore run in Docker, while **the local
+transcription worker runs natively on macOS** and uses the GPU through Apple
+MLX (Metal) and PyTorch MPS. Without the native worker, transcription runs on
+the CPU, roughly 3x to 13x slower (see [measurements](#mac-m2-pro)).
 
-A native, GPU-accelerated macOS worker is not available.
+| Model | On macOS | Backend |
+|---|---|---|
+| Whisper `tiny` to `large-v3`, `turbo` | Yes | mlx-whisper (GPU) |
+| WhisperX `large-v3` | Yes | mlx-whisper `large-v3` + pyannote diarization (GPU); no word alignment |
+| NVIDIA Parakeet TDT 0.6B v3 | Yes | parakeet-mlx (GPU) |
+| NVIDIA Canary 1B v2, Qwen3-ASR 1.7B | No | Not offered, no MLX port |
+| Diarization (pyannote) | Yes | PyTorch MPS (GPU) |
+| Live transcription | Yes, slower | faster-whisper on the CPU in the `web` container |
+
+**1. Docker** with the macOS override (drops the NVIDIA GPU reservations,
+disables the `celery-local` container, publishes Postgres and Redis on
+`127.0.0.1` and limits the model choices to those that work on a Mac):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.macos.yml up -d --build
+```
+
+Instead of `-f`, you can add
+`COMPOSE_FILE=docker-compose.yml:docker-compose.macos.yml` to `.env`.
+
+**2. Native worker** (Python 3.11 and ffmpeg from Homebrew). Do not create the
+virtual environment in an iCloud-synced folder such as Desktop or Documents:
+iCloud evicts files from it and imports then hang.
+
+```bash
+brew install python@3.11 ffmpeg
+python3.11 -m venv .venv-macos
+.venv-macos/bin/pip install -r requirements-macos.txt
+scripts/macos-worker.sh
+```
+
+The script reads `.env` like the containers do (passwords,
+`WHISPERX_HF_TOKEN`) and overrides only what differs on the host: Postgres and
+Redis via `127.0.0.1`, `MEDIA_ROOT` and the model directories under
+`DATA_DIR`, and `WHISPER_DEVICE=mps`. MLX models are downloaded on first use to
+`DATA_DIR/models/mlx` (Whisper `turbo` 1.6 GB, `large-v3` 3.1 GB, Parakeet
+2.5 GB); `WHISPER_LOCAL_FILES_ONLY` in `.env` applies to the containers only,
+`MLX_LOCAL_FILES_ONLY=True` stops MLX model downloads.
+
+The worker processes one job at a time in a single thread (`--pool=threads`)
+because Metal does not survive `fork()`. A thread cannot be killed: a
+cancelled transcription stops only when speech recognition ends, before
+diarization. Retrying a single failed part (chunk) is not available on a Mac;
+transcribe the file again.
+
+For Ollama, install the native macOS application, which does use the Apple
+GPU, and point `OLLAMA_BASE_URL` to `http://host.docker.internal:11434/v1`.
+On a 16 GB Mac, the transcription model, the LLM and the system share one pool
+of memory; choose a small model (8B or less) with a small context window.
+
+**Troubleshooting:**
+
+- If Redis or Postgres runs on the Mac itself (for example from Homebrew) on
+  port 6379 or 5432, Docker does not publish the port and the worker would
+  connect to the wrong server; jobs would stay pending. The script detects
+  this and refuses to start. Set a free port in `.env`, for example
+  `REDIS_HOST_PORT=6380` or `POSTGRES_HOST_PORT=55432`, and restart Docker.
+- With colima instead of Docker Desktop, image pulls can hang at
+  `load metadata` when `~/.docker/config.json` contains
+  `"credsStore": "desktop"` and Docker Desktop is not running. Remove the key
+  or start Docker Desktop.
+
+MLX does not run on Intel Macs; use the CPU override described above.

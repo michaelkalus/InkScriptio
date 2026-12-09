@@ -589,6 +589,9 @@ msgstr ""
 msgid "This chunk is not marked as failed."
 msgstr ""
 
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
+msgstr ""
+
 #: core/views.py:1038
 #, python-format
 msgid "Retrying chunk %(number)s..."
