@@ -3425,23 +3425,23 @@ msgstr "Google Cloud: přepisuji pomocí Chirp 3..."
 
 #: core/models.py
 msgid "Automation Created"
-msgstr "Automace vytvořena"
+msgstr "Automatizace vytvořena"
 
 #: core/models.py
 msgid "Automation Updated"
-msgstr "Automace upravena"
+msgstr "Automatizace upravena"
 
 #: core/models.py
 msgid "Automation Deleted"
-msgstr "Automace smazána"
+msgstr "Automatizace smazána"
 
 #: core/models.py
 msgid "Automation Run"
-msgstr "Spuštění automace"
+msgstr "Spuštění automatizace"
 
 #: core/models.py
 msgid "Automation External Send"
-msgstr "Odeslání automace mimo systém"
+msgstr "Odeslání automatizace mimo systém"
 
 #: core/models.py
 msgid "Transcription completed"
@@ -3449,7 +3449,7 @@ msgstr "Přepis dokončen"
 
 #: core/models.py
 msgid "Another automation completed"
-msgstr "Jiná automace dokončena"
+msgstr "Jiná automatizace dokončena"
 
 #: core/models.py
 msgid "Any of the tags"
@@ -3461,11 +3461,11 @@ msgstr "Všechny štítky"
 
 #: core/models.py
 msgid "Automation"
-msgstr "Automace"
+msgstr "Automatizace"
 
 #: core/models.py
 msgid "Automations"
-msgstr "Automace"
+msgstr "Automatizace"
 
 #: core/models.py
 msgid "Running"
@@ -3473,11 +3473,11 @@ msgstr "Běží"
 
 #: core/models.py
 msgid "The automation has no steps."
-msgstr "Automace nemá žádné kroky."
+msgstr "Automatizace nemá žádné kroky."
 
 #: core/models.py
 msgid "The triggering automation no longer exists."
-msgstr "Spouštěcí automace už neexistuje."
+msgstr "Spouštěcí automatizace už neexistuje."
 
 #: core/models.py
 #, python-format
@@ -4417,3 +4417,88 @@ msgstr "{shown} z {total} segmentů"
 #, python-format
 msgid "Show only segments of %(name)s"
 msgstr "Zobrazit jen segmenty řečníka %(name)s"
+
+#: templates/core/transcription_edit.html
+#, python-format
+msgid "Edit: %(name)s"
+msgstr "Úprava: %(name)s"
+
+#: templates/core/transcription_edit.html
+msgid "Back to transcription"
+msgstr "Zpět na přepis"
+
+#: templates/core/transcription_edit.html
+msgid "Editing text"
+msgstr "Úprava textu"
+
+#: templates/core/transcription_edit.html
+msgid "Editing modes"
+msgstr "Způsoby úprav"
+
+#: templates/core/transcription_edit.html
+msgid "Sentence by sentence"
+msgstr "Po větách"
+
+#: templates/core/transcription_edit.html
+msgid "Click a sentence to edit it. The time on the left plays the recording from there."
+msgstr "Kliknutím na větu ji upravíte. Čas vlevo přehraje nahrávku od daného místa."
+
+#: templates/core/transcription_edit.html
+msgid "Click a sentence to edit it."
+msgstr "Kliknutím na větu ji upravíte."
+
+#: templates/core/transcription_edit.html
+msgid "No segments available to edit."
+msgstr "Přepis nemá žádné věty k úpravě."
+
+#: templates/core/transcription_edit.html
+msgid "Saving the full text replaces all sentences with a single one, so times and speakers are lost. To keep them, edit sentence by sentence."
+msgstr "Uložením celého textu se všechny věty nahradí jedinou, takže se ztratí časy a mluvčí. Chcete-li je zachovat, upravujte po větách."
+
+#: templates/core/transcription_edit.html
+msgid "Replace all sentences with this text? Times and speakers will be lost."
+msgstr "Nahradit všechny věty tímto textem? Časy a mluvčí se ztratí."
+
+#: templates/core/transcription_edit.html
+msgid "Full transcription text"
+msgstr "Celý text přepisu"
+
+#: templates/core/transcription_edit.html
+msgid "Save full text"
+msgstr "Uložit celý text"
+
+#: templates/core/transcription_edit.html
+msgid "How editing works"
+msgstr "Jak úpravy fungují"
+
+#: templates/core/transcription_edit.html
+msgid "Each sentence is saved on its own, right away."
+msgstr "Každá věta se ukládá samostatně a hned."
+
+#: templates/core/transcription_edit.html
+msgid "The person icon in a row changes the speaker of that sentence."
+msgstr "Ikona osoby v řádku změní mluvčího dané věty."
+
+#: templates/core/transcription_edit.html
+msgid "The flag marks a sentence to come back to."
+msgstr "Vlaječkou označíte větu, ke které se chcete vrátit."
+
+#: templates/core/transcription_edit.html
+msgid "Click to edit"
+msgstr "Kliknutím upravíte"
+
+#: templates/core/transcription_edit.html
+msgid "Saved"
+msgstr "Uloženo"
+
+#: templates/core/transcription_edit.html
+msgid "Ctrl+Enter saves, Esc cancels"
+msgstr "Ctrl+Enter uloží, Esc zruší"
+
+#: templates/core/transcription_edit.html
+msgid "Edit sentence"
+msgstr "Upravit větu"
+
+#: templates/core/transcription_edit.html
+msgid "Audio and video."
+msgstr "Audio i video."

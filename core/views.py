@@ -166,6 +166,22 @@ def _speaker_count(segments):
     return len({seg.get('speaker') for seg in (segments or []) if isinstance(seg, dict) and seg.get('speaker')})
 
 
+def _summary_prefetch():
+    """Prefetch of summaries for transcription rows (see _prepare_rows)."""
+    from django.db.models import Prefetch
+    from core.models import AIToolResult
+    return Prefetch('ai_results',
+                    queryset=AIToolResult.objects.filter(tool_type=AIToolResult.ToolType.SUMMARY),
+                    to_attr='summary_results')
+
+
+def _prepare_rows(transcriptions):
+    """Set speaker_count and has_summary on rows of partials/transcription_table.html."""
+    for t in transcriptions:
+        t.speaker_count = _speaker_count(t.segments)
+        t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
+
+
 @login_required
 def dashboard(request):
     """Dashboard: new transcription first, then work in progress and recent transcriptions."""
@@ -177,14 +193,9 @@ def dashboard(request):
         owner=request.user,
         status__in=['completed', 'failed', 'cancelled']
     ).select_related('media_file').prefetch_related(
-        'tags',
-        Prefetch('ai_results',
-                 queryset=AIToolResult.objects.filter(tool_type=AIToolResult.ToolType.SUMMARY),
-                 to_attr='summary_results'),
+        'tags', _summary_prefetch(),
     ).order_by('-completed_at')[:8])
-    for t in recent:
-        t.speaker_count = _speaker_count(t.segments)
-        t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
+    _prepare_rows(recent)
 
     # This month's usage (from TranscriptionLog - survives transcription deletion)
     month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -546,9 +557,7 @@ def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
     transcriptions = Transcription.objects.visible().filter(
         owner=request.user
-    ).select_related('media_file').prefetch_related('tags').annotate(
-        summary_count=Count('ai_results', filter=Q(ai_results__tool_type='summary'))
-    )
+    ).select_related('media_file').prefetch_related('tags', _summary_prefetch())
 
     # Filter by status
     status = request.GET.get('status')
@@ -580,6 +589,7 @@ def transcription_list(request):
 
     # Rows still working keep the list polling (see transcription_list_items.html)
     has_active = any(t.status in ACTIVE_TRANSCRIPTION_STATUSES for t in page_obj)
+    _prepare_rows(page_obj)
 
     # HTMX poll from the list itself: re-render only the rows
     if (request.headers.get('HX-Request') == 'true'
@@ -652,6 +662,47 @@ def _segment_groups(display_segments, styles):
             })
         previous_index = index
     return groups
+
+
+def _detail_i18n():
+    """Translated strings for static/js/transcription_detail.js (detail and edit page)."""
+    return {
+        'titleUpdated': _('Title updated'),
+        'confirmCancel': _('Are you sure you want to cancel this transcription?'),
+        'confirmDeleteMediaSiblings': _('Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them.'),
+        'confirmDeleteMediaContinue': _('Continue?'),
+        'confirmDeleteMedia': _('Delete the media file? The transcription will be preserved.'),
+        'copiedToClipboard': _('Copied to clipboard!'),
+        'failedRenameSpeaker': _('Failed to rename speaker. Please try again.'),
+        'renameSpeakerAllSegments': _('Rename Speaker (All Segments)'),
+        'editSpeaker': _('Edit Speaker'),
+        'assignSpeaker': _('Assign Speaker'),
+        'speakerName': _('Speaker name'),
+        'speakerPlaceholder': _('e.g., Michael, Host, Guest 1'),
+        'justThisSegment': _('Just this segment'),
+        'allSegmentsOf': _('All segments of'),
+        'applyTo': _('Apply to'),
+        'cancel': _('Cancel'),
+        'save': _('Save'),
+        'removeSpeakerLabel': _('Remove speaker label from this segment?'),
+        'summaryCopied': _('Summary copied to clipboard!'),
+        'confirmDeleteSummary': _('Delete this summary? This cannot be undone.'),
+        'generating': _('Generating...'),
+        'generate': _('Generate'),
+        'ollamaUnavailable': _('Ollama server is not running. Start it with: ollama serve'),
+        'summaryNetworkError': _('Failed to generate summary. Network error \u2014 please try again.'),
+        'summaryTimeout': _('Summary generation timed out. Check back later.'),
+        'done': _('Done!'),
+        'summaryFailedPrefix': _('Summary generation failed:'),
+        'unknownError': _('Unknown error'),
+        'play': _('Play'),
+        'pause': _('Pause'),
+        'noMatches': _('No matches'),
+        'saveFailed': _('Could not save. Please try again.'),
+        'segmentSaved': _('Saved'),
+        'editHint': _('Ctrl+Enter saves, Esc cancels'),
+        'editSentence': _('Edit sentence'),
+    }
 
 
 @login_required
@@ -751,40 +802,7 @@ def transcription_detail(request, pk):
         'processingSummaryLarge': bool(processing_summary and processing_summary.result.get('is_large_model')),
         'flagged': flagged_segments_data,
         'aiDisclosure': ai_disclosure,
-        'i18n': {
-            'titleUpdated': _('Title updated'),
-            'confirmCancel': _('Are you sure you want to cancel this transcription?'),
-            'confirmDeleteMediaSiblings': _('Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them.'),
-            'confirmDeleteMediaContinue': _('Continue?'),
-            'confirmDeleteMedia': _('Delete the media file? The transcription will be preserved.'),
-            'copiedToClipboard': _('Copied to clipboard!'),
-            'failedRenameSpeaker': _('Failed to rename speaker. Please try again.'),
-            'renameSpeakerAllSegments': _('Rename Speaker (All Segments)'),
-            'editSpeaker': _('Edit Speaker'),
-            'assignSpeaker': _('Assign Speaker'),
-            'speakerName': _('Speaker name'),
-            'speakerPlaceholder': _('e.g., Michael, Host, Guest 1'),
-            'justThisSegment': _('Just this segment'),
-            'allSegmentsOf': _('All segments of'),
-            'applyTo': _('Apply to'),
-            'cancel': _('Cancel'),
-            'save': _('Save'),
-            'removeSpeakerLabel': _('Remove speaker label from this segment?'),
-            'summaryCopied': _('Summary copied to clipboard!'),
-            'confirmDeleteSummary': _('Delete this summary? This cannot be undone.'),
-            'generating': _('Generating...'),
-            'generate': _('Generate'),
-            'ollamaUnavailable': _('Ollama server is not running. Start it with: ollama serve'),
-            'summaryNetworkError': _('Failed to generate summary. Network error \u2014 please try again.'),
-            'summaryTimeout': _('Summary generation timed out. Check back later.'),
-            'done': _('Done!'),
-            'summaryFailedPrefix': _('Summary generation failed:'),
-            'unknownError': _('Unknown error'),
-            'play': _('Play'),
-            'pause': _('Pause'),
-            'noMatches': _('No matches'),
-            'saveFailed': _('Could not save. Please try again.'),
-        },
+        'i18n': _detail_i18n(),
     }
 
     return render(request, 'core/transcription_detail.html', {
@@ -952,8 +970,35 @@ def transcription_edit(request, pk):
         messages.error(request, _('Only completed transcriptions can be edited.'))
         return redirect('core:transcription_detail', pk=pk)
 
+    speaker_styles = _speaker_styles(transcription.segments)
+    segment_groups = _segment_groups(list(enumerate(transcription.segments or [])), speaker_styles)
+    speakers = [
+        {'name': sp['name'], 'count': sp['count'],
+         'dot_class': speaker_styles.get(sp['name'], ('', 'bg-stone-400'))[1]}
+        for sp in transcription.get_unique_speakers()
+    ]
+    media = transcription.media_file
+    # Same script as the detail page, switched to editing (see editMode in the script).
+    detail_config = {
+        'editMode': True,
+        'urls': {
+            'save': reverse('core:transcription_save', args=[transcription.pk]),
+            'renameSpeaker': reverse('core:transcription_rename_speaker', args=[transcription.pk]),
+            'media': reverse('core:file_stream', args=[media.pk]) if media else '',
+        },
+        'flagged': [
+            {'start': s.get('start', 0.0), 'text': s.get('text', '')[:60]}
+            for s in (transcription.segments or []) if s.get('flagged')
+        ],
+        'aiDisclosure': {},
+        'i18n': _detail_i18n(),
+    }
+
     return render(request, 'core/transcription_edit.html', {
         'transcription': transcription,
+        'segment_groups': segment_groups,
+        'speakers': speakers,
+        'detail_config': detail_config,
     })
 
 
@@ -1016,7 +1061,7 @@ def transcription_save(request, pk):
             
             # Reset segments to a single segment covering the whole duration 
             # to avoid desynchronization between full text and segments.
-            duration = transcription.media_file.duration_seconds or 0
+            duration = transcription.display_duration or 0
             transcription.segments = [{
                 "start": 0.0,
                 "end": float(duration),
@@ -1059,6 +1104,7 @@ def transcription_toggle_flag(request, pk):
         'segment': segment,
         'index': idx,
         'transcription': transcription,
+        'editable': request.POST.get('editable') == '1',
     })
 
 

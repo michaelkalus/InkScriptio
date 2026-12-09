@@ -4,23 +4,23 @@
 {% block title %}{% trans "Delete Transcription" %} - InkScriptio{% endblock %}
 
 {% block content %}
-<div class="bg-white shadow sm:rounded-lg">
-    <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Delete Transcription" %}</h3>
-        <div class="mt-2 max-w-xl text-sm text-stone-500">
-            <p>{% blocktrans with filename=transcription.display_filename %}Are you sure you want to delete "{{ filename }}"?{% endblocktrans %}</p>
-            <p class="mt-2 font-medium text-red-600">{% trans "The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone." %}</p>
-        </div>
+<div class="mx-auto max-w-xl">
+    <a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="text-sm text-stone-600 hover:text-ink-700">&larr; {% trans "Back to transcription" %}</a>
+    <h1 class="mt-2 text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">{% trans "Delete Transcription" %}</h1>
+    <div class="mt-6 rounded-lg border border-stone-200 bg-white px-5 py-5">
+        <p class="break-words font-medium text-stone-900">{{ transcription.title|default:transcription.display_filename }}</p>
+        <p class="mt-2 text-sm text-stone-700">{% blocktrans with filename=transcription.display_filename %}Are you sure you want to delete "{{ filename }}"?{% endblocktrans %}</p>
+        <p class="mt-2 text-sm text-red-700">{% trans "The file will be permanently deleted from the server and all associated data (transcription, summaries) will be lost. This action cannot be undone." %}</p>
         <div class="mt-5 flex gap-x-3">
             <form method="post">
                 {% csrf_token %}
                 <button type="submit"
-                        class="inline-flex items-center rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500">
+                        class="rounded-md bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500">
                     {% trans "Delete" %}
                 </button>
             </form>
             <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
-               class="inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+               class="rounded-md bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
                 {% trans "Cancel" %}
             </a>
         </div>

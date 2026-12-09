@@ -6,9 +6,9 @@
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
             {% trans "Summary Templates" %}
-        </h2>
+        </h1>
         <p class="mt-1 text-sm text-stone-500">
             {% trans "Manage your custom templates for AI summarization." %}
         </p>
@@ -16,7 +16,7 @@
 </div>
 
 <!-- My Templates -->
-<div class="bg-white shadow sm:rounded-lg mb-6">
+<div class="rounded-lg border border-stone-200 bg-white mb-6">
     <div class="px-4 py-5 sm:p-6">
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-display font-medium text-stone-900">{% trans "My Templates" %}</h3>
@@ -131,7 +131,7 @@
 </div>
 
 <!-- Global Templates -->
-<div class="bg-white shadow sm:rounded-lg">
+<div class="rounded-lg border border-stone-200 bg-white">
     <div class="px-4 py-5 sm:p-6">
         <h3 class="text-lg font-display font-medium text-stone-900 mb-4">{% trans "Global Templates" %}</h3>
         <p class="text-sm text-stone-500 mb-4">

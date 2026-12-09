@@ -6,9 +6,9 @@
 
 {% block content %}
 <div class="mb-8">
-    <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+    <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
         {% trans "All Transcriptions" %}
-    </h2>
+    </h1>
 </div>
 
 <!-- Filters -->
@@ -27,7 +27,7 @@
 
 <!-- Pagination -->
 {% if page_obj.has_other_pages %}
-<nav class="flex items-center justify-between border-t border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-md shadow" aria-label="Pagination">
+<nav class="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4" aria-label="Pagination">
     <div class="hidden sm:block">
         <p class="text-sm text-stone-700">
             {% blocktrans with start=page_obj.start_index end=page_obj.end_index total=total_count %}Showing <span class="font-medium">{{ start }}</span> to <span class="font-medium">{{ end }}</span> of <span class="font-medium">{{ total }}</span> results{% endblocktrans %}

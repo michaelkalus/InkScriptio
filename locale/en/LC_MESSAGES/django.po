@@ -4342,3 +4342,88 @@ msgstr ""
 #, python-format
 msgid "Show only segments of %(name)s"
 msgstr ""
+
+#: templates/core/transcription_edit.html
+#, python-format
+msgid "Edit: %(name)s"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Back to transcription"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Editing text"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Editing modes"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Sentence by sentence"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Click a sentence to edit it. The time on the left plays the recording from there."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Click a sentence to edit it."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "No segments available to edit."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Saving the full text replaces all sentences with a single one, so times and speakers are lost. To keep them, edit sentence by sentence."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Replace all sentences with this text? Times and speakers will be lost."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Full transcription text"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Save full text"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "How editing works"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Each sentence is saved on its own, right away."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "The person icon in a row changes the speaker of that sentence."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "The flag marks a sentence to come back to."
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Click to edit"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Saved"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Ctrl+Enter saves, Esc cancels"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Edit sentence"
+msgstr ""
+
+#: templates/core/transcription_edit.html
+msgid "Audio and video."
+msgstr ""

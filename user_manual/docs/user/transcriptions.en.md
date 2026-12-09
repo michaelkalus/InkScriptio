@@ -55,7 +55,10 @@ You can correct an AI-generated transcript at any time:
 
 1. Click the **Edit text** button in the header of the detail.
 2. Click the sentence you want to correct and edit the text in the field.
-3. Confirm the changes by clicking **Save**.
+3. Confirm the changes by clicking **Save** (or Ctrl+Enter); **Cancel** or Esc discards the edit.
+4. Click **Done** when you are finished.
+
+The edit page looks like the detail: sentences are grouped by speaker, the time on the left plays the recording from there, and each sentence lets you change its speaker or flag it. Every sentence is saved on its own. The **Full Text** tab lets you rewrite the text as a whole; this replaces all sentences with a single one, so times and speakers are lost.
 
 ### Working with speakers
 

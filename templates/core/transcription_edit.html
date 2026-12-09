@@ -1,501 +1,88 @@
 {% extends 'base.html' %}
+{% load i18n %}
+{% load static %}
 {% load transcription_tags %}
 
-{% block title %}Edit: {{ transcription.title|default:transcription.media_file.original_filename }} - InkScriptio{% endblock %}
+{% block title %}{% blocktrans with name=transcription.title|default:transcription.display_filename %}Edit: {{ name }}{% endblocktrans %} - InkScriptio{% endblock %}
 
 {% block content %}
-<div class="md:flex md:items-center md:justify-between mb-8">
+{% with media=transcription.media_file %}
+{% if media and not media.is_true_video %}
+<script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+<div hidden>{% csrf_token %}</div>
+
+<!-- Same frame as the transcription detail: title, player, transcript by speaker -->
+<a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="text-sm text-stone-600 hover:text-ink-700">&larr; {% trans "Back to transcription" %}</a>
+<div class="mt-2 flex flex-col gap-4 md:flex-row md:items-start">
     <div class="min-w-0 flex-1">
-        <div class="flex items-center">
-            <a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="text-stone-500 hover:text-stone-700 mr-4">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-            </a>
-            <h2 id="page-title" class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
-                Edit: {{ transcription.title|default:transcription.media_file.original_filename }}
-            </h2>
-        </div>
+        <p class="text-sm font-medium text-ink-700">{% trans "Editing text" %}</p>
+        <h1 id="page-title" class="min-w-0 break-words text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">{{ transcription.title|default:transcription.display_filename }}</h1>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
+           class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">{% trans "Done" %}</a>
     </div>
 </div>
 
-<!-- Media Player -->
-<div class="bg-white shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium text-stone-900 mb-4">
-            {% if transcription.media_file.is_true_video %}Video{% else %}Audio{% endif %}
-        </h3>
-        {% if transcription.media_file.is_true_video %}
-        <video id="media-player" controls class="w-full max-h-64 rounded-lg bg-black">
-            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            Your browser does not support the video element.
-        </video>
-        {% else %}
-        <audio id="media-player" controls class="w-full">
-            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            Your browser does not support the audio element.
-        </audio>
-        {% endif %}
-    </div>
+{% if media %}
+{% include 'core/partials/player_bar.html' %}
+{% endif %}
+
+<div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <section aria-label="{% trans 'Transcript' %}" class="min-w-0">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-stone-200">
+            <div role="tablist" aria-label="{% trans 'Editing modes' %}" class="flex gap-6 text-sm">
+                <button type="button" role="tab" id="tab-segments" data-tab="segments" aria-controls="panel-segments" aria-selected="true"
+                        class="tab-button -mb-px border-b-2 border-ink-600 py-2.5 font-medium text-ink-700">{% trans "Sentence by sentence" %}</button>
+                <button type="button" role="tab" id="tab-fulltext" data-tab="fulltext" aria-controls="panel-fulltext" aria-selected="false" tabindex="-1"
+                        class="tab-button -mb-px border-b-2 border-transparent py-2.5 text-stone-600 hover:text-ink-700">{% trans "Full Text" %}</button>
+            </div>
+        </div>
+
+        <div id="panel-segments" role="tabpanel" aria-labelledby="tab-segments" class="tab-panel">
+            {% if transcription.segments %}
+            <p class="pt-3 text-xs text-stone-600">{% if media %}{% trans "Click a sentence to edit it. The time on the left plays the recording from there." %}{% else %}{% trans "Click a sentence to edit it." %}{% endif %}</p>
+            {% include 'core/partials/segment_groups.html' with editable=True %}
+            {% else %}
+            <p class="py-8 text-center text-stone-600">{% trans "No segments available to edit." %}</p>
+            {% endif %}
+        </div>
+
+        <div id="panel-fulltext" role="tabpanel" aria-labelledby="tab-fulltext" class="tab-panel" hidden>
+            <p class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {% trans "Saving the full text replaces all sentences with a single one, so times and speakers are lost. To keep them, edit sentence by sentence." %}
+            </p>
+            <form id="fulltext-form" class="mt-4"
+                  hx-post="{% url 'core:transcription_save' pk=transcription.id %}" hx-swap="none"
+                  hx-disabled-elt="find button[type=submit]"
+                  hx-confirm="{% trans 'Replace all sentences with this text? Times and speakers will be lost.' %}">
+                {% csrf_token %}
+                <label for="full-text" class="sr-only">{% trans "Full transcription text" %}</label>
+                <textarea id="full-text" name="text" rows="12"
+                          class="block w-full rounded-md border-0 px-3 py-2 text-[15px] leading-7 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">{{ transcription.text }}</textarea>
+                <div class="mt-3 flex items-center gap-2">
+                    <button type="submit" class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500 disabled:opacity-50">{% trans "Save full text" %}</button>
+                    <a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="rounded-md px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">{% trans "Cancel" %}</a>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <aside class="space-y-8 text-sm lg:border-l lg:border-stone-200 lg:pl-8">
+        {% include 'core/partials/speakers_panel.html' %}
+        <section aria-labelledby="edit-help-heading">
+            <h2 id="edit-help-heading" class="font-semibold text-stone-900">{% trans "How editing works" %}</h2>
+            <ul class="mt-2 space-y-1.5 text-stone-600">
+                <li>{% trans "Each sentence is saved on its own, right away." %}</li>
+                <li>{% trans "The person icon in a row changes the speaker of that sentence." %}</li>
+                <li>{% trans "The flag marks a sentence to come back to." %}</li>
+            </ul>
+        </section>
+    </aside>
 </div>
 
-<!-- Edit Mode Tabs -->
-<div class="bg-white shadow sm:rounded-lg">
-    <div class="border-b border-stone-200">
-        <nav class="flex -mb-px" aria-label="Tabs">
-            <button type="button"
-                    id="tab-segments"
-                    data-tab="segments"
-                    class="edit-tab-button w-1/2 py-4 px-1 text-center border-b-2 border-ink-500 font-medium text-sm text-ink-600">
-                Edit Segments
-            </button>
-            <button type="button"
-                    id="tab-fulltext"
-                    data-tab="fulltext"
-                    class="edit-tab-button w-1/2 py-4 px-1 text-center border-b-2 border-transparent font-medium text-sm text-stone-500 hover:text-stone-700 hover:border-stone-300">
-                Edit Full Text
-            </button>
-        </nav>
-    </div>
-
-    <!-- Segments Edit Panel -->
-    <div id="panel-segments" class="px-4 py-5 sm:p-6">
-        {% with speakers=transcription.get_unique_speakers %}
-        {% if speakers %}
-        <div class="mb-4 pb-4 border-b border-stone-100"
-             id="speakers-container">
-            {% include 'core/partials/speakers_list.html' with speakers=speakers %}
-        </div>
-        {% endif %}
-        {% endwith %}
-        <p class="text-sm text-stone-500 mb-4">Click on a segment text to edit it. Click the timestamp to play from that point. Click a speaker badge to rename.</p>
-        <div id="segments-edit-container" class="divide-y divide-stone-100 max-h-96 overflow-y-auto">
-            {% for segment in transcription.segments %}
-            <div class="segment-edit py-3 flex items-start gap-3" data-index="{{ forloop.counter0 }}">
-                <div class="flex flex-col items-center gap-1">
-                    <button type="button"
-                            class="seek-time-btn inline-flex items-center justify-center min-w-[70px] px-2 py-1 text-xs font-mono text-ink-700 bg-ink-100 rounded hover:bg-ink-200"
-                            data-time="{{ segment.start }}">
-                        {{ segment.start|format_time }}
-                    </button>
-                    {% if segment.speaker %}
-                    <button type="button"
-                            class="segment-speaker-btn inline-flex items-center justify-center min-w-[70px] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded cursor-pointer transition-colors
-                                   {% if 'SPEAKER_' in segment.speaker %}text-stone-600 bg-stone-200 hover:bg-stone-300{% else %}text-ink-600 bg-ink-100 hover:bg-ink-200{% endif %}"
-                            data-speaker="{{ segment.speaker }}"
-                            data-index="{{ forloop.counter0 }}"
-                            title="Click to edit speaker">
-                        {{ segment.speaker }}
-                    </button>
-                    {% else %}
-                    <button type="button"
-                            class="segment-speaker-btn inline-flex items-center justify-center min-w-[70px] px-2 py-0.5 text-[10px] font-medium rounded cursor-pointer transition-colors text-stone-400 bg-stone-100 hover:bg-stone-200 border border-dashed border-stone-300"
-                            data-speaker=""
-                            data-index="{{ forloop.counter0 }}"
-                            title="Click to assign speaker">
-                        + Speaker
-                    </button>
-                    {% endif %}
-                </div>
-                <div class="flex-1 min-w-0">
-                    <div class="segment-text cursor-pointer hover:bg-stone-50 py-1.5 px-2 rounded border border-transparent hover:border-stone-200 text-stone-700 sm:text-sm">
-                        {{ segment.text }}
-                    </div>
-                    <form class="segment-form hidden"
-                          hx-post="{% url 'core:transcription_save' pk=transcription.id %}"
-                          hx-swap="none">
-                        {% csrf_token %}
-                        <input type="hidden" name="segment_index" value="{{ forloop.counter0 }}">
-                        <textarea name="text"
-                                  rows="2"
-                                  class="block w-full rounded-md border-0 py-1.5 px-2 text-stone-700 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm">{{ segment.text }}</textarea>
-                        <div class="mt-2 flex gap-2">
-                            <button type="submit"
-                                    class="inline-flex items-center rounded-md bg-ink-600 px-2 py-1 text-xs font-semibold text-white shadow-sm hover:bg-ink-500">
-                                Save
-                            </button>
-                            <button type="button"
-                                    class="cancel-edit-btn inline-flex items-center rounded-md bg-stone-100 px-2 py-1 text-xs font-semibold text-stone-700 hover:bg-stone-200">
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-            {% empty %}
-            <p class="text-stone-500 text-sm py-4">No segments available to edit.</p>
-            {% endfor %}
-        </div>
-    </div>
-
-    <!-- Full Text Edit Panel -->
-    <div id="panel-fulltext" class="px-4 py-5 sm:p-6 hidden">
-        <div class="mb-4 p-3 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-700 text-sm">
-            <p><strong>Note:</strong> Saving changes to the full text will reset all individual segments into a single segment to keep them synchronized. If you want to keep original timestamps, edit individual segments instead.</p>
-        </div>
-        <form id="fulltext-form"
-              hx-post="{% url 'core:transcription_save' pk=transcription.id %}"
-              hx-swap="none"
-              hx-indicator="#save-indicator">
-            {% csrf_token %}
-            <div class="mb-4">
-                <label for="full-text" class="block text-sm font-medium text-stone-700 mb-2">
-                    Full Transcription Text
-                </label>
-                <textarea id="full-text"
-                          name="text"
-                          rows="15"
-                          class="block w-full rounded-md border-0 py-1.5 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6 font-mono">{{ transcription.text }}</textarea>
-            </div>
-            <div class="flex items-center gap-4">
-                <button type="submit"
-                        class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-                    Save Changes
-                </button>
-                <span id="save-indicator" class="htmx-indicator text-sm text-stone-500">
-                    Saving...
-                </span>
-                <a href="{% url 'core:transcription_detail' pk=transcription.id %}"
-                   class="text-sm text-stone-500 hover:text-stone-700">
-                    Cancel
-                </a>
-            </div>
-        </form>
-    </div>
-</div>
-
-<script nonce="{{ request.csp_nonce }}">
-const player = document.getElementById('media-player');
-
-function seekToTime(seconds) {
-    if (player) {
-        player.currentTime = seconds;
-        player.play();
-    }
-}
-
-function showTab(tab) {
-    const tabSegments = document.getElementById('tab-segments');
-    const tabFulltext = document.getElementById('tab-fulltext');
-    const panelSegments = document.getElementById('panel-segments');
-    const panelFulltext = document.getElementById('panel-fulltext');
-
-    if (tab === 'segments') {
-        tabSegments.classList.add('border-ink-500', 'text-ink-600');
-        tabSegments.classList.remove('border-transparent', 'text-stone-500');
-        tabFulltext.classList.remove('border-ink-500', 'text-ink-600');
-        tabFulltext.classList.add('border-transparent', 'text-stone-500');
-        panelSegments.classList.remove('hidden');
-        panelFulltext.classList.add('hidden');
-    } else {
-        tabFulltext.classList.add('border-ink-500', 'text-ink-600');
-        tabFulltext.classList.remove('border-transparent', 'text-stone-500');
-        tabSegments.classList.remove('border-ink-500', 'text-ink-600');
-        tabSegments.classList.add('border-transparent', 'text-stone-500');
-        panelFulltext.classList.remove('hidden');
-        panelSegments.classList.add('hidden');
-    }
-}
-
-function editSegment(index, textElement) {
-    const container = textElement.closest('.segment-edit');
-    const textDiv = container.querySelector('.segment-text');
-    const form = container.querySelector('.segment-form');
-
-    textDiv.classList.add('hidden');
-    form.classList.remove('hidden');
-    form.querySelector('textarea').focus();
-}
-
-function cancelEditSegment(index) {
-    const container = document.querySelector(`.segment-edit[data-index="${index}"]`);
-    const textDiv = container.querySelector('.segment-text');
-    const form = container.querySelector('.segment-form');
-
-    form.classList.add('hidden');
-    textDiv.classList.remove('hidden');
-}
-
-function afterSegmentSave(event, index) {
-    const container = document.querySelector(`.segment-edit[data-index="${index}"]`);
-    const textDiv = container.querySelector('.segment-text');
-    const form = container.querySelector('.segment-form');
-
-    if (event.detail.successful) {
-        const newText = form.querySelector('textarea').value;
-        textDiv.textContent = newText;
-        form.classList.add('hidden');
-        textDiv.classList.remove('hidden');
-
-        // Flash success - green ring
-        textDiv.classList.add('ring-2', 'ring-green-500', 'bg-green-50');
-        setTimeout(() => {
-            textDiv.classList.remove('ring-2', 'ring-green-500', 'bg-green-50');
-        }, 1000);
-
-        // Toast notification
-        showSuccessToast('Segment saved!');
-    } else {
-        // Show error
-        form.querySelector('textarea').classList.add('ring-2', 'ring-red-500');
-        setTimeout(() => {
-            form.querySelector('textarea').classList.remove('ring-2', 'ring-red-500');
-        }, 2000);
-        showSuccessToast('Failed to save segment');
-    }
-}
-
-// =============================================================================
-// Speaker Editing (modal-based, same UX as detail page)
-// =============================================================================
-
-function renameSpeaker(oldName, newName, scope, segmentIndex) {
-    const formData = new FormData();
-    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-
-    let url;
-    if (scope === 'all') {
-        url = '{% url "core:transcription_rename_speaker" pk=transcription.id %}';
-        formData.append('old_name', oldName);
-        formData.append('new_name', newName);
-    } else {
-        url = '{% url "core:transcription_save" pk=transcription.id %}';
-        formData.append('segment_index', segmentIndex);
-        formData.append('speaker', newName);
-    }
-
-    fetch(url, {
-        method: 'POST',
-        body: formData,
-        headers: { 'HX-Request': 'true' }
-    })
-    .then(response => {
-        if (response.ok) {
-            location.reload();
-        } else {
-            window.showToast('error', 'Failed to rename speaker. Please try again.');
-        }
-    })
-    .catch(err => {
-        console.error('Error renaming speaker:', err);
-        window.showToast('error', 'Failed to rename speaker. Please try again.');
-    });
-}
-
-let speakerModalState = { oldName: '', segmentIndex: -1, isFromList: false };
-
-function showSpeakerEditModal(oldName, segmentIndex, isFromList) {
-    speakerModalState = { oldName, segmentIndex, isFromList };
-
-    const allBtns = document.querySelectorAll('.segment-speaker-btn[data-speaker="' + oldName + '"]');
-    const showScopeOptions = !isFromList && oldName && allBtns.length > 1;
-
-    const displayName = oldName ? oldName.replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
-
-    const modal = document.createElement('div');
-    modal.id = 'speaker-modal';
-    modal.className = 'fixed inset-0 z-50 overflow-y-auto';
-    modal.innerHTML = `
-        <div class="flex min-h-full items-center justify-center p-4">
-            <div class="fixed inset-0 bg-stone-500 bg-opacity-75 transition-opacity modal-backdrop"></div>
-            <div class="relative bg-white rounded-lg shadow-xl max-w-sm w-full p-6">
-                <h3 class="text-lg font-display font-semibold text-stone-900 mb-4">
-                    ${isFromList ? 'Rename Speaker (All Segments)' : (oldName ? 'Edit Speaker' : 'Assign Speaker')}
-                </h3>
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-stone-700 mb-1">Speaker name</label>
-                    <input type="text" id="new-speaker-name" value="${displayName}"
-                           class="block w-full h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6"
-                           placeholder="e.g., Michael, Host, Guest 1">
-                </div>
-                ${showScopeOptions ? `
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-stone-700 mb-2">Apply to</label>
-                    <div class="space-y-2">
-                        <label class="flex items-center">
-                            <input type="radio" name="rename-scope" value="single" checked
-                                   class="h-4 w-4 text-ink-600 focus:ring-ink-500">
-                            <span class="ml-2 text-sm text-stone-700">Just this segment</span>
-                        </label>
-                        <label class="flex items-center">
-                            <input type="radio" name="rename-scope" value="all"
-                                   class="h-4 w-4 text-ink-600 focus:ring-ink-500">
-                            <span class="ml-2 text-sm text-stone-700">All "${displayName}" segments</span>
-                        </label>
-                    </div>
-                </div>
-                ` : ''}
-                <div class="flex gap-2 justify-end">
-                    <button type="button" id="speaker-modal-cancel"
-                            class="px-3 py-2 text-sm font-medium text-stone-700 bg-stone-100 rounded-md hover:bg-stone-200">
-                        Cancel
-                    </button>
-                    <button type="button" id="speaker-modal-save"
-                            class="px-3 py-2 text-sm font-medium text-white bg-ink-600 rounded-md hover:bg-ink-500">
-                        Save
-                    </button>
-                </div>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(modal);
-
-    modal.querySelector('.modal-backdrop').addEventListener('click', closeSpeakerModal);
-    modal.querySelector('#speaker-modal-cancel').addEventListener('click', closeSpeakerModal);
-    modal.querySelector('#speaker-modal-save').addEventListener('click', submitSpeakerRename);
-
-    const input = document.getElementById('new-speaker-name');
-    setTimeout(() => {
-        input.focus();
-        input.select();
-    }, 100);
-
-    input.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            submitSpeakerRename();
-        } else if (e.key === 'Escape') {
-            closeSpeakerModal();
-        }
-    });
-}
-
-function closeSpeakerModal() {
-    const modal = document.getElementById('speaker-modal');
-    if (modal) modal.remove();
-}
-
-function submitSpeakerRename() {
-    const { oldName, segmentIndex, isFromList } = speakerModalState;
-    const newName = document.getElementById('new-speaker-name').value.trim();
-    const scopeInput = document.querySelector('input[name="rename-scope"]:checked');
-
-    let scope;
-    if (isFromList) {
-        scope = 'all';
-    } else {
-        scope = scopeInput ? scopeInput.value : 'single';
-    }
-
-    if (!newName && oldName && !isFromList) {
-        closeSpeakerModal();
-        if (confirm('Remove speaker label from this segment?')) {
-            renameSpeaker(oldName, '', 'single', segmentIndex);
-        }
-        return;
-    }
-
-    if (!newName) {
-        closeSpeakerModal();
-        return;
-    }
-
-    if (newName !== oldName) {
-        closeSpeakerModal();
-        renameSpeaker(oldName, newName, scope, segmentIndex);
-    } else {
-        closeSpeakerModal();
-    }
-}
-
-function showSuccessToast(message) {
-    var msg = message || 'Saved successfully!';
-    var type = (msg.toLowerCase().indexOf('fail') !== -1) ? 'error' : 'success';
-    window.showToast(type, msg);
-}
-
-// =============================================================================
-// Event Listeners (CSP compliant - no inline handlers)
-// =============================================================================
-
-// Tab switching
-document.querySelectorAll('.edit-tab-button[data-tab]').forEach(btn => {
-    btn.addEventListener('click', function() {
-        showTab(this.dataset.tab);
-    });
-});
-
-// Speakers list (rename all) - from the list above segments
-const speakersContainer = document.getElementById('speakers-container');
-if (speakersContainer) {
-    speakersContainer.addEventListener('click', function(e) {
-        const badge = e.target.closest('.speaker-badge');
-        if (badge) {
-            const oldName = badge.dataset.speaker;
-            showSpeakerEditModal(oldName, -1, true);
-        }
-    });
-}
-
-// Segments container event delegation
-const segmentsEditContainer = document.getElementById('segments-edit-container');
-if (segmentsEditContainer) {
-    segmentsEditContainer.addEventListener('click', function(e) {
-        // Speaker badge (edit speaker)
-        const speakerBtn = e.target.closest('.segment-speaker-btn');
-        if (speakerBtn) {
-            e.stopPropagation();
-            const oldName = speakerBtn.dataset.speaker;
-            const segmentIndex = parseInt(speakerBtn.dataset.index);
-            showSpeakerEditModal(oldName, segmentIndex, false);
-            return;
-        }
-
-        // Seek time button
-        const seekBtn = e.target.closest('.seek-time-btn');
-        if (seekBtn) {
-            seekToTime(parseFloat(seekBtn.dataset.time));
-            return;
-        }
-
-        // Segment text (edit)
-        const segmentText = e.target.closest('.segment-text');
-        if (segmentText) {
-            const container = segmentText.closest('.segment-edit');
-            const index = container.dataset.index;
-            editSegment(index, segmentText);
-            return;
-        }
-
-        // Cancel button
-        const cancelBtn = e.target.closest('.cancel-edit-btn');
-        if (cancelBtn) {
-            const container = cancelBtn.closest('.segment-edit');
-            const index = container.dataset.index;
-            cancelEditSegment(index);
-            return;
-        }
-    });
-
-    // HTMX after-request for segment forms
-    segmentsEditContainer.addEventListener('htmx:afterRequest', function(e) {
-        const form = e.target.closest('.segment-form');
-        if (form) {
-            const indexInput = form.querySelector('input[name="segment_index"]');
-            if (indexInput) {
-                afterSegmentSave(e, parseInt(indexInput.value, 10));
-            }
-        }
-    });
-}
-
-// HTMX after-request for full text form
-const fulltextForm = document.getElementById('fulltext-form');
-if (fulltextForm) {
-    fulltextForm.addEventListener('htmx:afterRequest', function(e) {
-        if (e.detail.successful) {
-            showSuccessToast();
-        }
-    });
-}
-</script>
-
-<style>
-.htmx-indicator {
-    display: none;
-}
-.htmx-request .htmx-indicator {
-    display: inline;
-}
-</style>
+{{ detail_config|json_script:"detail-config" }}
+<script src="{% static 'js/transcription_detail.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% endwith %}
 {% endblock %}
