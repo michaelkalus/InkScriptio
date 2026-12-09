@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Notification emails (transcription completed or failed, welcome, password reset, automation summary, SSO admin notice) use the new look of the application: the logo above a light card, IBM Plex type, a status chip with the file name as the heading, and dates in a monospace font. The completed email also links to the list of transcriptions
+
 ## [0.7.0] - 2026-12-09
 
 ### Added
