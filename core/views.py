@@ -100,6 +100,21 @@ def get_queue_stats():
     return stats
 
 
+# Statuses in which a transcription is still working (UI keeps polling)
+ACTIVE_TRANSCRIPTION_STATUSES = ('pending', 'downloading', 'processing')
+
+
+def _status_poll_key(group, request):
+    """Rate limit status polling per user AND transcription.
+
+    Keyed only by user, several open detail tabs (each polling every 2s) shared
+    one budget; once it ran out the endpoint answered 403, htmx dropped the
+    response and the badge stopped moving.
+    """
+    pk = request.resolver_match.kwargs.get('pk') if request.resolver_match else ''
+    return f"{request.user.pk}:{pk}"
+
+
 def ratelimit_error_view(request, exception):
     """Custom error view for rate limited requests."""
     if request.headers.get('HX-Request'):
@@ -568,6 +583,17 @@ def transcription_list(request):
     page_number = request.GET.get('page', 1)
     page_obj = paginator.get_page(page_number)
 
+    # Rows still working keep the list polling (see transcription_list_items.html)
+    has_active = any(t.status in ACTIVE_TRANSCRIPTION_STATUSES for t in page_obj)
+
+    # HTMX poll from the list itself: re-render only the rows
+    if (request.headers.get('HX-Request') == 'true'
+            and request.headers.get('HX-Target') == 'transcription-list-items'):
+        return render(request, 'core/partials/transcription_list_items.html', {
+            'transcriptions': page_obj,
+            'has_active': has_active,
+        })
+
     # User's tags for filter dropdown
     user_tags = Tag.objects.filter(owner=request.user).values_list('name', flat=True)
 
@@ -576,6 +602,7 @@ def transcription_list(request):
         'page_obj': page_obj,
         'total_count': paginator.count,
         'user_tags': user_tags,
+        'has_active': has_active,
     })
 
 
@@ -880,7 +907,7 @@ def delete_media_file(request, pk):
     return redirect('core:transcription_detail', pk=pk)
 
 
-@ratelimit(key='user', rate='60/m', method='GET', block=True)
+@ratelimit(key=_status_poll_key, rate='120/m', method='GET', block=True)
 @login_required
 def transcription_status(request, pk):
     """Return transcription status (for HTMX polling)."""
@@ -1309,6 +1336,13 @@ def retry_failed_chunk(request, pk, chunk_index):
     failed_indices = [c['index'] for c in transcription.failed_chunks]
     if chunk_index not in failed_indices:
         messages.error(request, _("This chunk is not marked as failed."))
+        return redirect('core:transcription_detail', pk=pk)
+
+    # A macOS worker has no chunked WhisperX / Qwen3 pipeline (core/apple_silicon.py):
+    # refuse before the failed entry is cleared, a full re-transcription still works.
+    from core import apple_silicon
+    if apple_silicon.is_macos_platform():
+        messages.error(request, _("Retrying a single part is not available on the macOS worker. Transcribe the file again instead."))
         return redirect('core:transcription_detail', pk=pk)
 
     # Remove from failed list

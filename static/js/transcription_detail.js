@@ -378,7 +378,8 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Search: highlight matches, step through them (prev/next, Enter / Shift+Enter)
+  // Search in text and speaker names: highlight matches, step through them
+  // (prev/next, Enter / Shift+Enter)
   // ---------------------------------------------------------------------------
   var searchInput = $("segment-search");
   if (searchInput) {
@@ -410,9 +411,22 @@
       matches = [];
       position = -1;
       if (query) {
+        // The speaker counts as well as the text. A query that is exactly a
+        // speaker's name matches that speaker only ("SPEAKER_01" must not also
+        // find "SPEAKER_010", nor "Jan" find "Jana").
+        var speakerOf = function (seg) {
+          var btn = seg.querySelector(".segment-speaker-btn");
+          return btn ? (btn.dataset.speaker || "").toLowerCase() : "";
+        };
+        var exactSpeaker = false;
+        document.querySelectorAll(".segment").forEach(function (seg) {
+          if (speakerOf(seg) === query) exactSpeaker = true;
+        });
         document.querySelectorAll(".segment").forEach(function (seg) {
           var text = seg.querySelector(".segment-text");
-          if (text && text.textContent.toLowerCase().indexOf(query) !== -1) {
+          var speaker = speakerOf(seg);
+          var speakerMatch = exactSpeaker ? speaker === query : (speaker !== "" && speaker.indexOf(query) !== -1);
+          if ((text && text.textContent.toLowerCase().indexOf(query) !== -1) || speakerMatch) {
             matches.push(seg);
             MATCH.forEach(function (c) { seg.classList.add(c); });
           }

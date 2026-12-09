@@ -45,7 +45,7 @@ The player bar stays pinned to the top while you read. It has a play/pause butto
 
 ### Searching the transcript
 
-The **Search in transcript** field above the text highlights every sentence that contains the term and shows the number of matches (for example *2/6*). Use the arrows next to the field or **Enter** (back: **Shift+Enter**) to move between matches; the rest of the text stays visible. **Esc** clears the search.
+The **Search in transcript** field above the text highlights every sentence that contains the term and shows the number of matches (for example *2/6*). Use the arrows next to the field or **Enter** (back: **Shift+Enter**) to move between matches; the rest of the text stays visible. The search also covers speaker names: typing the exact name or label of a speaker (for example *SPEAKER_03*) highlights only that speaker's sentences. **Esc** clears the search.
 
 The **Transcript** and **Full Text** tabs switch between sentences with times and continuous text (which you can copy with **Copy to clipboard**). As soon as the transcription has a finished summary, a **Summary** tab appears.
 
