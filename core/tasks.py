@@ -2577,8 +2577,8 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
     removal of the failed entry, so the gap never disappears before the text
     is there. Not recovered: the failed entry stays (one per chunk) and the
     "being retried" mark of this request is cleared. Only the fields the
-    retry owns are written. Returns True when the transcript became complete
-    and the automation triggers should fire.
+    retry owns are written. Returns True when the automation triggers should
+    fire: the last gap was closed, or a failed transcription became completed.
     """
     from django.db import transaction
     from django.utils import timezone
@@ -2634,7 +2634,11 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
             row.completed_at = timezone.now()
             fields.append('completed_at')
         row.save(update_fields=fields)
-        return complete
+        # A failed transcription that now has usable text is completed the
+        # same way a first run with gaps is, so the triggers fire here too;
+        # one run per automation and transcription keeps a later call (when
+        # the last gap closes) from running anything twice.
+        return complete or promoted
 
 @shared_task(bind=True, queue='local_queue')
 @gpu_lock.holding('chunk-retry')

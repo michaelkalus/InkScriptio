@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import tasks
-from core.models import Transcription
+from core.models import MediaFile, Transcription, TranscriptionLog
 from core.tests.test_automation_wiring import WiringBase
 from core.utils import chunk_result_entry, merge_chunk_results
 
@@ -403,6 +403,29 @@ class RetryTaskTest(WiringBase):
         self.assertEqual(t.text, 'b')
         self.assertEqual(t.error_message, '')
         self.assertGreater(t.completed_at, failed_at)
+        # Completed with a gap left, like a first run with a failed chunk:
+        # the triggers fire once now ...
+        evaluate.assert_called_once()
+        self.assertEqual([c['index'] for c in t.failed_chunks], [2])
+
+    def test_closing_the_last_gap_after_a_promotion_fires_the_triggers_again(self):
+        # ... and again when the last gap closes; the engine keeps one run
+        # per automation and transcription.
+        t = self.make([self.marked(), self.marked(index=2, start=1200, end=1805, token='t2')],
+                      status=Transcription.Status.FAILED, text='', chunk_results=[],
+                      error_message='2 of 3 chunks failed')
+        self.assertEqual(self.run_retry(t, 1, [seg(10, 590, 'b')]).call_count, 1)
+        evaluate = self.run_retry(t, 2, [seg(10, 590, 'c')], token='t2')
+        evaluate.assert_called_once()
+        self.assertEqual(t.failed_chunks, [])
+        self.assertEqual(t.text, 'b c')
+
+    def test_failed_transcription_recovering_only_silence_stays_failed_without_triggers(self):
+        t = self.make([self.marked(), {'index': 2, 'error': 'y'}],
+                      status=Transcription.Status.FAILED, text='', chunk_results=[],
+                      error_message='2 of 3 chunks failed')
+        evaluate = self.run_retry(t, 1, [])
+        self.assertEqual(t.status, Transcription.Status.FAILED)
         evaluate.assert_not_called()
 
     def test_other_fields_are_not_overwritten(self):
@@ -576,12 +599,27 @@ class RetryViewTest(WiringBase):
         self.t.chunk_results = []
         self.assertTrue(self.t.supports_chunk_retry)
 
+    @patch('core.tasks.retry_single_chunk.delay')
+    def test_no_retry_when_the_source_file_is_gone(self, delay):
+        self.t.media_file = None
+        self.t.save(update_fields=['media_file'])
+        self.assertFalse(self.t.supports_chunk_retry)
+        page = self.client.get(self.detail)
+        self.assertContains(page, 'Retry not available')
+        self.assertNotContains(page, self.url)
+        self.client.post(self.url)
+        delay.assert_not_called()
+        self.t.refresh_from_db()
+        self.assertNotIn('retry_token', self.t.failed_chunks[0])
+
 
 class ChunkedRunWithoutTextTest(WiringBase):
     """A chunked run with failed chunks and no text fails; the message says how many chunks failed."""
 
     def run_chunked(self, failed, total):
-        t = self.make_transcription(whisper_model=Transcription.WhisperModel.WHISPERX)
+        t = self.make_transcription(whisper_model=Transcription.WhisperModel.WHISPERX,
+                                    delete_file_after_transcription=True)
+        media_pk = t.media_file_id
 
         def chunked(transcription, audio_path):
             transcription.is_chunked = True
@@ -600,9 +638,15 @@ class ChunkedRunWithoutTextTest(WiringBase):
             tasks.transcribe_audio_logic(task_self, str(t.id))
         t.refresh_from_db()
         self.assertEqual(t.status, Transcription.Status.FAILED)
+        notify.assert_called_once()
         self.assertEqual(notify.call_args.args[1], 'transcription_failed')
+        self.assertEqual(notify.call_args.kwargs['error_message'], t.error_message)
         evaluate.assert_not_called()
-        self.assertIsNotNone(t.media_file)
+        # The source stays for a retry although deletion after transcription was requested.
+        self.assertEqual(t.media_file_id, media_pk)
+        self.assertTrue(MediaFile.objects.filter(pk=media_pk).exists())
+        self.assertEqual(list(TranscriptionLog.objects.filter(user=t.owner).values_list('status', flat=True)),
+                         ['failed'])
         return t
 
     def test_failed_and_silent_chunks_fail_with_an_accurate_message(self):

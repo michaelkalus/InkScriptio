@@ -553,12 +553,17 @@ class Transcription(models.Model):
     def supports_chunk_retry(self):
         """False when a single failed chunk cannot be retried.
 
-        Not for models whose retry would use another model, and not for
+        Not for models whose retry would use another model, not when the
+        source file no longer exists, and not for
         transcriptions whose chunk results were stored without a chunk index
         (before the retry merged by index): the recovered chunk could not be
         placed reliably. Such a file has to be transcribed again.
         """
         if self.whisper_model in self.CHUNK_RETRY_UNSUPPORTED_MODELS:
+            return False
+        if not self.media_file_id:
+            # The source file is gone (deleted after transcription, by the
+            # user or by retention): there is nothing to transcribe again.
             return False
         from core.utils import is_indexed_chunk_result
         return all(is_indexed_chunk_result(item) for item in (self.chunk_results or []))

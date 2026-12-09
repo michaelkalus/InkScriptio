@@ -186,8 +186,11 @@ class NonRetryableChunkViewTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("viewer", "v@example.com", "pw")
         self.client.force_login(self.user)
+        media = MediaFile.objects.create(
+            owner=self.user, file="partial.mp3", original_filename="partial.mp3",
+            mime_type="audio/mpeg", file_size=10, duration_seconds=5)
         self.t = Transcription.objects.create(
-            owner=self.user, whisper_model=Transcription.WhisperModel.PARAKEET,
+            owner=self.user, media_file=media, whisper_model=Transcription.WhisperModel.PARAKEET,
             status=Transcription.Status.COMPLETED, text="part0. part2.",
             segments=[{"start": 8.0, "end": 8.5, "text": "part0."}],
             total_chunks=3,
