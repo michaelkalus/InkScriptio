@@ -5,6 +5,9 @@ Regression (2026-12): the list never polled, so a transcription stayed
 endpoint was rate limited per user only, so several open tabs shared one
 budget and the badge stopped moving once it ran out.
 """
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import Client, TestCase
@@ -87,18 +90,19 @@ class StatusPollRateLimitTest(_Base):
 
 
 class SegmentSpeakerSearchTest(_Base):
-    def test_detail_renders_speaker_search_controls(self):
+    def test_detail_search_covers_speakers(self):
         t = self._make('completed', segments=[
             {'start': 0, 'end': 1, 'text': 'Ahoj', 'speaker': 'SPEAKER_00'},
             {'start': 1, 'end': 2, 'text': 'Dobry den', 'speaker': 'Jan Novak'},
         ])
         response = self.client.get(reverse('core:transcription_detail', kwargs={'pk': t.id}))
         self.assertContains(response, 'id="segment-search"')
-        self.assertContains(response, 'id="segment-search-clear"')
-        self.assertContains(response, 'id="segment-search-count"')
-        # one filter button per speaker, carrying the exact name
-        self.assertContains(response, 'class="speaker-filter-btn', count=2)
+        # every segment row carries its speaker for the search script
+        self.assertContains(response, 'class="segment-speaker-btn')
         self.assertContains(response, 'data-speaker="SPEAKER_00"')
         self.assertContains(response, 'data-speaker="Jan Novak"')
-        # the search JS looks at the speaker as well as the text
-        self.assertContains(response, "segment.querySelector('.segment-speaker-btn')")
+
+    def test_search_script_matches_speaker_as_well_as_text(self):
+        script = (Path(settings.BASE_DIR) / 'static' / 'js' / 'transcription_detail.js').read_text(encoding='utf-8')
+        self.assertIn('seg.querySelector(".segment-speaker-btn")', script)
+        self.assertIn('exactSpeaker ? speaker === query', script)

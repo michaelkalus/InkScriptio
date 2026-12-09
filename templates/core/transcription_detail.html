@@ -1,1645 +1,491 @@
 {% extends 'base.html' %}
 {% load i18n %}
+{% load static %}
 {% load transcription_tags %}
 
 {% block title %}{{ transcription.title|default:transcription.display_filename }} - InkScriptio{% endblock %}
 
 {% block content %}
+{% with media=transcription.media_file %}
+{% if transcription.status == 'completed' and media and not media.is_true_video %}
 <script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
-<div class="md:flex md:items-center md:justify-between mb-8">
+{% endif %}
+<div hidden>{% csrf_token %}</div>
+
+<!-- Title, one line of facts, actions -->
+<a href="{% url 'core:transcription_list' %}" class="text-sm text-stone-600 hover:text-ink-700">&larr; {% trans "Transcriptions" %}</a>
+<div class="mt-2 flex flex-col gap-4 md:flex-row md:items-start">
     <div class="min-w-0 flex-1">
-        <div class="flex items-center" x-data="{ editingTitle: false, titleValue: '{{ transcription.title|default:''|escapejs }}', displayTitle: '{{ transcription.title|default:transcription.display_filename|escapejs }}' }">
-            <a href="{% url 'core:transcription_list' %}" class="text-stone-500 hover:text-stone-700 mr-4">
-                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-            </a>
-            <!-- Title display mode -->
-            <h2 x-show="!editingTitle" class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight" x-text="displayTitle"></h2>
+        <div id="title-view" class="flex items-start gap-2">
+            <h1 id="title-text" class="min-w-0 break-words text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">{{ transcription.title|default:transcription.display_filename }}</h1>
             {% if transcription.status == 'completed' %}
-            <button x-show="!editingTitle" @click="editingTitle = true" class="ml-2 text-stone-300 hover:text-ink-600 transition-colors flex-shrink-0" title="{% trans "Rename" %}">
-                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                </svg>
+            <button type="button" id="title-edit-btn"
+                    class="mt-1 shrink-0 rounded p-1.5 text-stone-500 hover:bg-stone-100 hover:text-ink-700"
+                    aria-label="{% trans 'Rename' %}" title="{% trans 'Rename' %}">
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2.695 14.763l-1.262 3.154a.5.5 0 00.65.65l3.155-1.262a4 4 0 001.343-.885L17.5 5.5a2.121 2.121 0 00-3-3L3.58 13.42a4 4 0 00-.885 1.343z"/></svg>
             </button>
             {% endif %}
-            <!-- Title edit mode -->
-            <div x-show="editingTitle" x-cloak class="flex items-center gap-2">
-                <input type="text" x-model="titleValue"
-                       x-ref="titleInput"
-                       x-init="$watch('editingTitle', v => { if(v) $nextTick(() => $refs.titleInput.select()) })"
-                       @keydown.escape="editingTitle = false"
-                       @keydown.enter.prevent="
-                           fetch('{% url 'core:transcription_save' pk=transcription.id %}', {
-                               method: 'POST',
-                               headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
-                               body: 'title=' + encodeURIComponent(titleValue)
-                           }).then(r => {
-                               if(r.ok) {
-                                   displayTitle = titleValue || '{{ transcription.display_filename|escapejs }}';
-                                   editingTitle = false;
-                                   if(window.showToast) window.showToast('success', i18n.titleUpdated);
-                               }
-                           })
-                       "
-                       class="text-lg rounded-md border-0 py-1 px-2 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"
-                       placeholder="{{ transcription.display_filename }}">
-                <button @click="
-                    fetch('{% url 'core:transcription_save' pk=transcription.id %}', {
-                        method: 'POST',
-                        headers: {'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/x-www-form-urlencoded'},
-                        body: 'title=' + encodeURIComponent(titleValue)
-                    }).then(r => {
-                        if(r.ok) {
-                            displayTitle = titleValue || '{{ transcription.display_filename|escapejs }}';
-                            editingTitle = false;
-                            if(window.showToast) window.showToast('success', i18n.titleUpdated);
-                        }
-                    })
-                " class="text-green-600 hover:text-green-800">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                </button>
-                <button @click="editingTitle = false" class="text-stone-400 hover:text-stone-600">
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
         </div>
+        {% if transcription.status == 'completed' %}
+        <form id="title-form" class="flex items-center gap-2" hidden>
+            <label for="title-input" class="sr-only">{% trans "Title" %}</label>
+            <input id="title-input" name="title" type="text" maxlength="255"
+                   value="{{ transcription.title|default:'' }}" placeholder="{{ transcription.display_filename }}"
+                   class="block w-full max-w-xl rounded-md border-0 px-3 py-1.5 text-lg text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+            <button type="submit" class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">{% trans "Save" %}</button>
+            <button type="button" id="title-cancel" class="rounded-md px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">{% trans "Cancel" %}</button>
+        </form>
+        {% endif %}
+        <p class="mt-1 text-sm text-stone-600">
+            {% if transcription.title %}<span class="break-all">{{ transcription.display_filename }}</span> · {% endif %}
+            {% if transcription.display_duration %}<span class="font-mono">{{ transcription.display_duration|format_time }}</span> · {% endif %}
+            {{ transcription.get_whisper_model_display }} · {{ transcription.get_language_display }} ·
+            {% if transcription.processing_strategy == 'cloud_fast' or transcription.processing_strategy == 'cloud' %}{% trans "cloud" %}{% else %}<span class="whitespace-nowrap"><svg class="mr-1 inline-block h-3.5 w-3.5 -translate-y-px align-middle" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/></svg>{% trans "on this server" %}</span>{% endif %}
+            · {{ transcription.completed_at|default:transcription.created_at|relative_day }}
+        </p>
     </div>
-    <div class="mt-4 flex gap-2 md:ml-4 md:mt-0">
+
+    <div class="flex flex-wrap items-center gap-2">
         {% if transcription.status == 'pending' or transcription.status == 'processing' %}
-        <form method="post" action="{% url 'core:transcription_cancel' pk=transcription.id %}" class="inline">
+        <form method="post" action="{% url 'core:transcription_cancel' pk=transcription.id %}">
             {% csrf_token %}
-            <button type="submit"
-                    id="cancel-btn"
-                    class="inline-flex items-center rounded-md bg-yellow-50 px-3 py-2 text-sm font-semibold text-yellow-700 hover:bg-yellow-100">
-                <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-                {% trans "Cancel" %}
-            </button>
+            <button type="submit" id="cancel-btn"
+                    class="rounded-md bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Cancel transcription" %}</button>
         </form>
         {% endif %}
         {% if transcription.status == 'completed' %}
         <a href="{% url 'core:transcription_edit' pk=transcription.id %}"
-           class="inline-flex items-center rounded-md bg-ink-50 px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100">
-            <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-            {% trans "Edit" %}
-        </a>
-        <!-- Export Dropdown -->
-        <div class="relative" x-data="{ open: false, highlightFlags: true }">
-            <button @click="open = !open"
-                    class="inline-flex items-center rounded-md bg-green-50 px-3 py-2 text-sm font-semibold text-green-700 hover:bg-green-100">
-                <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
+           class="rounded-md bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Edit text" %}</a>
+        <div class="relative" x-data="{ open: false, highlightFlags: true }" @keydown.escape.window="open = false">
+            <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="true"
+                    class="inline-flex items-center gap-1.5 rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">
                 {% trans "Export" %}
-                <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
+                <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
             </button>
-            <div x-show="open" x-cloak
-                 @click.away="open = false"
-                 x-transition
-                 class="absolute right-0 mt-2 w-48 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
-                <div class="py-1">
-                    {% if has_flagged %}
-                    <label class="flex items-center gap-2 px-4 py-2 text-xs text-stone-600 cursor-pointer hover:bg-stone-50" @click.stop>
-                        <input type="checkbox" x-model="highlightFlags" class="rounded">
-                        {% trans "Highlight flagged" %}
-                    </label>
-                    <div class="border-t border-stone-100 my-1"></div>
-                    {% endif %}
-                    <a href="{% url 'core:export_transcription' pk=transcription.id format='txt' %}"
-                       class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        {% trans "TXT (Plain text)" %}
-                    </a>
-                    <a :href="'{% url 'core:export_transcription' pk=transcription.id format='pdf' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')"
-                       class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        {% trans "PDF" %}
-                    </a>
-                    <a :href="'{% url 'core:export_transcription' pk=transcription.id format='docx' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')"
-                       class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                        {% trans "DOCX (Word)" %}
-                    </a>
-                </div>
+            <div x-show="open" x-cloak @click.outside="open = false"
+                 class="absolute right-0 z-30 mt-2 w-52 rounded-md bg-white py-1 shadow-lg ring-1 ring-stone-200">
+                {% if has_flagged %}
+                <label class="flex cursor-pointer items-center gap-2 px-4 py-2 text-xs text-stone-700 hover:bg-stone-50" @click.stop>
+                    <input type="checkbox" x-model="highlightFlags" class="rounded text-ink-600">
+                    {% trans "Highlight flagged" %}
+                </label>
+                <div class="my-1 border-t border-stone-100"></div>
+                {% endif %}
+                <a href="{% url 'core:export_transcription' pk=transcription.id format='txt' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% trans "TXT (Plain text)" %}</a>
+                <a :href="'{% url 'core:export_transcription' pk=transcription.id format='pdf' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')" href="{% url 'core:export_transcription' pk=transcription.id format='pdf' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% trans "PDF" %}</a>
+                <a :href="'{% url 'core:export_transcription' pk=transcription.id format='docx' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')" href="{% url 'core:export_transcription' pk=transcription.id format='docx' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% trans "DOCX (Word)" %}</a>
             </div>
         </div>
         {% endif %}
-        <!-- Delete Dropdown -->
-        <div class="relative" x-data="{ open: false }">
-            <button @click="open = !open"
-                    class="inline-flex items-center rounded-md bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100">
-                {% trans "Delete" %}
-                <svg class="ml-1 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                </svg>
+        <div class="relative" x-data="{ open: false }" @keydown.escape.window="open = false">
+            <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="true"
+                    class="rounded-md p-2 text-stone-600 ring-1 ring-inset ring-stone-300 hover:bg-stone-50" aria-label="{% trans 'More actions' %}">
+                <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z"/></svg>
             </button>
-            <div x-show="open" x-cloak
-                 @click.away="open = false"
-                 x-transition
-                 class="absolute right-0 mt-2 w-56 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-10">
-                <div class="py-1">
-                    {% if transcription.media_file %}
-                    <form method="post" action="{% url 'core:delete_media_file' pk=transcription.id %}">
-                        {% csrf_token %}
-                        <button type="submit"
-                                id="delete-media-btn"
-                                class="block w-full text-left px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">
-                            {% trans "Delete media file only" %}
-                            <span class="block text-xs text-stone-500">{% trans "Transcription will be preserved" %}</span>
-                        </button>
-                    </form>
-                    {% endif %}
-                    <a href="{% url 'core:transcription_delete' pk=transcription.id %}"
-                       class="block px-4 py-2 text-sm text-red-700 hover:bg-red-50">
-                        {% trans "Delete transcription" %}
-                        <span class="block text-xs text-red-500">
-                            {% if transcription.media_file %}{% trans "Also deletes media file" %}{% else %}{% trans "Permanent" %}{% endif %}
-                        </span>
-                    </a>
-                </div>
+            <div x-show="open" x-cloak @click.outside="open = false"
+                 class="absolute right-0 z-30 mt-2 w-64 rounded-md bg-white py-1 shadow-lg ring-1 ring-stone-200">
+                {% if transcription.status == 'completed' %}
+                <button type="button" data-copy-transcript @click="open = false" class="block w-full px-4 py-2 text-left text-sm text-stone-700 hover:bg-stone-100">{% trans "Copy text" %}</button>
+                <div class="my-1 border-t border-stone-100"></div>
+                {% endif %}
+                {% if media %}
+                <form method="post" action="{% url 'core:delete_media_file' pk=transcription.id %}">
+                    {% csrf_token %}
+                    <button type="submit" id="delete-media-btn" class="block w-full px-4 py-2 text-left text-sm text-stone-700 hover:bg-stone-100">
+                        {% trans "Delete media file only" %}
+                        <span class="block text-xs text-stone-500">{% trans "Transcription will be preserved" %}</span>
+                    </button>
+                </form>
+                {% endif %}
+                <a href="{% url 'core:transcription_delete' pk=transcription.id %}" class="block px-4 py-2 text-sm text-red-700 hover:bg-red-50">
+                    {% trans "Delete transcription" %}
+                    <span class="block text-xs text-red-600">{% if media %}{% trans "Also deletes media file" %}{% else %}{% trans "Permanent" %}{% endif %}</span>
+                </a>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Status -->
-{# The partial IS the #transcription-status element and self-polls while the #}
-{# transcription is still working; do NOT wrap it in a second polling div — #}
-{# a duplicate id + two nested "every 2s" pollers break HTMX polling, leaving #}
-{# the page stuck on "Initializing..." and never showing completion/failure. #}
 {% include 'core/partials/transcription_status.html' %}
 
-<!-- Metadata -->
-<div class="bg-white shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-5 sm:p-6">
-        <dl class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-4">
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Model" %}</dt>
-                <dd class="mt-1 text-sm text-stone-900">{{ transcription.get_whisper_model_display }}</dd>
-            </div>
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Language" %}</dt>
-                <dd class="mt-1 text-sm text-stone-900">{{ transcription.get_language_display }}</dd>
-            </div>
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Strategy" %}</dt>
-                <dd class="mt-1 text-sm text-stone-900">
-                    {% if transcription.processing_strategy == 'cloud_fast' or transcription.processing_strategy == 'cloud' %}
-                    <span class="inline-flex items-center">
-                        <svg class="w-4 h-4 mr-1 text-ink-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
-                        </svg>
-                        {% trans "Cloud" %}
-                    </span>
-                    {% else %}
-                    <span class="inline-flex items-center">
-                        <svg class="w-4 h-4 mr-1 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                        {% trans "Local" %}
-                    </span>
-                    {% endif %}
-                </dd>
-            </div>
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Created" %}</dt>
-                <dd class="mt-1 text-sm text-stone-900">{{ transcription.created_at|date:"d.m.Y H:i" }}</dd>
-            </div>
-            {% if transcription.media_file %}
-            {% retention_expiry transcription.media_file.created_at 'files' as file_exp %}
-            {% if file_exp %}
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Media file will be deleted" %}</dt>
-                <dd class="mt-1 text-sm {% if file_exp.soon %}text-amber-700 font-medium{% else %}text-stone-900{% endif %}"
-                    title="{% trans 'Automatic deletion under the data retention policy' %}">
-                    {{ file_exp.date|date:"d.m.Y" }}
-                    <span class="text-xs {% if file_exp.soon %}text-amber-600{% else %}text-stone-400{% endif %} ml-1">({% blocktrans count days=file_exp.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})</span>
-                </dd>
-            </div>
-            {% endif %}
-            {% endif %}
-            {% retention_expiry transcription.created_at 'transcriptions' as trans_exp %}
-            {% if trans_exp %}
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Transcription will be deleted" %}</dt>
-                <dd class="mt-1 text-sm {% if trans_exp.soon %}text-amber-700 font-medium{% else %}text-stone-900{% endif %}"
-                    title="{% trans 'Automatic deletion under the data retention policy' %}">
-                    {{ trans_exp.date|date:"d.m.Y" }}
-                    <span class="text-xs {% if trans_exp.soon %}text-amber-600{% else %}text-stone-400{% endif %} ml-1">({% blocktrans count days=trans_exp.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %})</span>
-                </dd>
-            </div>
-            {% endif %}
-            {% if transcription.processing_duration_seconds %}
-            <div>
-                <dt class="text-sm font-medium text-stone-500">{% trans "Processing Time" %}</dt>
-                <dd class="mt-1 text-sm text-stone-900">
-                    {{ transcription.processing_duration_seconds|format_processing_time }}
-                    <span class="text-xs text-stone-400 ml-1">
-                        ({% with rtf=transcription.processing_duration_seconds|default:1 %}{% with audio=transcription.media_file.duration_seconds|default:1 %}{% blocktrans with speed=audio|div:rtf %}{{ speed }}x speed{% endblocktrans %}{% endwith %}{% endwith %})
-                    </span>
-                </dd>
-            </div>
-            {% endif %}
-        </dl>
-    </div>
-</div>
-
-<!-- Tags -->
-<div id="tag-section" class="bg-white shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-4 sm:px-6">
-        <div class="flex items-center gap-3">
-            <dt class="text-sm font-medium text-stone-500 flex-shrink-0">{% trans "Tags" %}</dt>
-            <div class="flex-1 flex flex-wrap items-center gap-2">
-                {% include 'core/partials/tag_list.html' %}
-
-                <!-- Add tag input -->
-                <div x-data="tagInput()" class="relative inline-block">
-                    <template x-if="!editing">
-                        <button @click="editing = true; $nextTick(() => $refs.input.focus())"
-                                class="inline-flex items-center gap-x-1 rounded-md border border-dashed border-stone-300 px-2 py-1 text-xs text-stone-500 hover:border-stone-400 hover:text-stone-700">
-                            <svg class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor">
-                                <path d="M10.75 4.75a.75.75 0 00-1.5 0v4.5h-4.5a.75.75 0 000 1.5h4.5v4.5a.75.75 0 001.5 0v-4.5h4.5a.75.75 0 000-1.5h-4.5v-4.5z" />
-                            </svg>
-                            {% trans "Add tag" %}
-                        </button>
-                    </template>
-                    <template x-if="editing">
-                        <div class="relative">
-                            <input x-ref="input"
-                                   x-model="query"
-                                   @input.debounce.300ms="fetchSuggestions()"
-                                   @keydown.enter.prevent="addTag()"
-                                   @keydown.escape="editing = false; query = ''"
-                                   @click.outside="editing = false; query = ''"
-                                   type="text"
-                                   placeholder="{% trans "Tag name..." %}"
-                                   maxlength="50"
-                                   class="w-48 h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                            <!-- Autocomplete dropdown -->
-                            <div x-show="suggestions.length > 0"
-                                 x-cloak
-                                 class="absolute z-10 mt-1 w-full bg-white shadow-lg rounded-md border border-stone-200 py-1">
-                                <template x-for="s in suggestions" :key="s">
-                                    <button @click="query = s; addTag()"
-                                            class="block w-full text-left px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100"
-                                            x-text="s"></button>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<script nonce="{{ request.csp_nonce }}">
-function tagInput() {
-    return {
-        editing: false,
-        query: '',
-        suggestions: [],
-        async fetchSuggestions() {
-            if (this.query.length < 1) { this.suggestions = []; return; }
-            try {
-                const resp = await fetch(`{% url 'core:tag_autocomplete' %}?q=${encodeURIComponent(this.query)}`);
-                this.suggestions = await resp.json();
-            } catch (e) { this.suggestions = []; }
-        },
-        async addTag() {
-            const name = this.query.trim();
-            if (!name) return;
-            this.editing = false;
-            this.query = '';
-            this.suggestions = [];
-
-            const form = new FormData();
-            form.append('name', name);
-
-            const resp = await fetch('{% url "core:transcription_add_tag" pk=transcription.pk %}', {
-                method: 'POST',
-                headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}'},
-                body: form,
-            });
-            if (resp.ok) {
-                document.getElementById('tag-list').outerHTML = await resp.text();
-            }
-        }
-    };
-}
-</script>
-
-<!-- Processing Warnings -->
+<!-- Notices: only when there is something to say -->
 {% if transcription.get_processing_warnings %}
-<div class="bg-yellow-50 border-l-4 border-yellow-400 shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-4 sm:px-6">
-        <div class="flex">
-            <div class="flex-shrink-0">
-                <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 5a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 5zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
-                </svg>
-            </div>
-            <div class="ml-3">
-                <h3 class="text-sm font-medium text-yellow-800">{% trans "Processing Warning" %}</h3>
-                <div class="mt-2 text-sm text-yellow-700">
-                    <ul class="list-disc list-inside space-y-1">
-                        {% for warning in transcription.get_processing_warnings %}
-                        <li>{{ warning }}</li>
-                        {% endfor %}
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
+<div class="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <p class="font-medium">{% trans "Processing Warning" %}</p>
+    <ul class="mt-1 list-inside list-disc space-y-0.5">
+        {% for warning in transcription.get_processing_warnings %}<li>{{ warning }}</li>{% endfor %}
+    </ul>
 </div>
 {% endif %}
 
-<!-- Failed Chunks Warning -->
 {% if transcription.failed_chunks %}
-<div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 shadow sm:rounded-lg">
-    <div class="flex items-start">
-        <svg class="w-5 h-5 text-yellow-400 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
-        </svg>
-        <div class="flex-1">
-            <h3 class="text-sm font-medium text-yellow-800">
-                {% blocktrans with count=transcription.failed_chunks|length %}Partial Transcription ({{ count }} chunks failed){% endblocktrans %}
-            </h3>
-            <div class="mt-2 space-y-2">
-                {% for chunk in transcription.failed_chunks %}
-                <div class="flex items-center justify-between bg-white rounded p-2 text-sm">
-                    <div>
-                        <span class="text-stone-700">
-                            {% blocktrans with start=chunk.start|floatformat:0 end=chunk.end|floatformat:0 %}Missing: {{ start }}s - {{ end }}s{% endblocktrans %}
-                        </span>
-                        <span class="text-stone-500 text-xs ml-2">({{ chunk.error|truncatechars:50 }})</span>
-                    </div>
-                    <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
-                        {% csrf_token %}
-                        <button type="submit" class="text-ink-600 hover:text-ink-800 text-sm font-medium">
-                            {% trans "Retry" %}
-                        </button>
-                    </form>
-                </div>
-                {% endfor %}
-            </div>
-        </div>
-    </div>
+<div class="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+    <p class="font-medium">{% blocktrans with count=transcription.failed_chunks|length %}Partial Transcription ({{ count }} chunks failed){% endblocktrans %}</p>
+    <ul class="mt-2 space-y-1.5">
+        {% for chunk in transcription.failed_chunks %}
+        <li class="flex items-center justify-between gap-4 rounded bg-white px-3 py-1.5">
+            <span>{% blocktrans with start=chunk.start|floatformat:0 end=chunk.end|floatformat:0 %}Missing: {{ start }}s - {{ end }}s{% endblocktrans %}
+                <span class="ml-1 text-xs text-stone-600">({{ chunk.error|truncatechars:50 }})</span></span>
+            <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
+                {% csrf_token %}
+                <button type="submit" class="font-medium text-ink-700 hover:text-ink-900">{% trans "Retry" %}</button>
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
 </div>
 {% endif %}
 
-<!-- Sibling Transcriptions -->
-{% if transcription.media_file %}
+{% if has_siblings %}
 {% with siblings=transcription.get_sibling_transcriptions %}
-{% if siblings %}
-<div class="bg-ink-50 border border-ink-200 shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-4 sm:px-6">
-        <div class="flex items-start">
-            <svg class="h-5 w-5 text-ink-400 mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                      d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
-            </svg>
-            <div class="flex-1">
-                <p class="text-sm font-medium text-ink-800">
-                    {% blocktrans with count=siblings.count %}Other transcriptions from this file ({{ count }}){% endblocktrans %}
-                </p>
-                <ul class="mt-2 space-y-1">
-                    {% for sibling in siblings %}
-                    <li class="flex items-center gap-2 text-sm">
-                        <a href="{% url 'core:transcription_detail' pk=sibling.pk %}"
-                           class="text-ink-600 hover:underline">
-                            {{ sibling.title|default:sibling.get_whisper_model_display }}
-                        </a>
-                        <span class="text-stone-500">- {{ sibling.created_at|date:"d.m.Y H:i" }}</span>
-                        {% if sibling.status == 'completed' %}
-                        <span class="text-green-600" title="Completed">&#10003;</span>
-                        {% elif sibling.status == 'processing' %}
-                        <span class="text-yellow-600" title="Processing">&#8987;</span>
-                        {% elif sibling.status == 'failed' %}
-                        <span class="text-red-600" title="Failed">&#10007;</span>
-                        {% endif %}
-                    </li>
-                    {% endfor %}
-                </ul>
-            </div>
-        </div>
-    </div>
+<div class="mt-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm">
+    <p class="font-medium text-stone-900">{% blocktrans with count=siblings.count %}Other transcriptions from this file ({{ count }}){% endblocktrans %}</p>
+    <ul class="mt-1 space-y-0.5">
+        {% for sibling in siblings %}
+        <li class="text-stone-600">
+            <a href="{% url 'core:transcription_detail' pk=sibling.pk %}" class="font-medium text-ink-700 hover:underline">{{ sibling.title|default:sibling.get_whisper_model_display }}</a>
+            · {{ sibling.created_at|date:"d.m.Y H:i" }} · {{ sibling.get_status_display }}
+        </li>
+        {% endfor %}
+    </ul>
 </div>
-{% endif %}
 {% endwith %}
 {% endif %}
 
-<!-- Media Player -->
 {% if transcription.status == 'completed' %}
-<div class="bg-white shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-5 sm:p-6">
-        {% if transcription.media_file %}
-        <h3 class="text-lg font-display font-medium text-stone-900 mb-4">
-            {% if transcription.media_file.is_true_video %}{% trans "Video" %}{% else %}{% trans "Audio" %}{% endif %}
-        </h3>
-        {% if transcription.media_file.is_true_video %}
-        <video id="media-player" controls class="w-full max-h-96 rounded-lg bg-black">
-            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            {% trans "Your browser does not support the video element." %}
-        </video>
-        {% else %}
-        <div id="waveform-container">
-            <!-- Loading state -->
-            <div id="waveform-loading" class="flex items-center justify-center py-6">
-                <svg class="animate-spin h-6 w-6 text-ink-400 mr-3" viewBox="0 0 24 24" fill="none">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                <span class="text-sm text-stone-500">{% trans "Loading waveform..." %}</span>
-            </div>
-            <!-- Waveform -->
-            <div class="relative">
-                <div id="waveform" class="rounded-lg overflow-hidden"></div>
-                <div id="waveform-markers" class="absolute inset-0 pointer-events-none"></div>
-            </div>
-            <!-- Custom controls -->
-            <div id="waveform-controls" class="hidden flex items-center gap-4 mt-3">
-                <button id="waveform-play" type="button"
-                        class="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-ink-600 text-white hover:bg-ink-500 transition-colors">
-                    <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M8 5v14l11-7z"/>
-                    </svg>
-                    <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
-                    </svg>
-                </button>
-                <span id="waveform-time" class="text-sm font-mono text-stone-600 min-w-[100px]">0:00 / 0:00</span>
-                <div class="flex-1"></div>
-                <div class="flex items-center gap-2">
-                    <svg class="w-4 h-4 text-stone-400" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>
-                    </svg>
-                    <input id="waveform-volume" type="range" min="0" max="1" step="0.05" value="1"
-                           class="w-20 h-1.5 accent-ink-600 cursor-pointer">
-                </div>
-            </div>
-        </div>
-        {% endif %}
-        {% else %}
-        <!-- File was deleted -->
-        <div class="text-center py-6">
-            <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-            <h3 class="mt-4 text-sm font-medium text-stone-900">{% trans "Media file was deleted" %}</h3>
-            {% if transcription.media_deleted_reason or transcription.media_deleted_at %}
-            <p class="mt-1 text-sm text-stone-600">
-                {% with deleted=transcription.media_deleted_at|date:"d.m.Y" %}
-                {% if transcription.media_deleted_reason == 'retention' %}
-                {% blocktrans %}Automatically deleted on {{ deleted }} under the data retention policy.{% endblocktrans %}
-                {% elif transcription.media_deleted_reason == 'after_transcription' %}
-                {% blocktrans %}Deleted on {{ deleted }} after transcription, as requested at upload.{% endblocktrans %}
-                {% elif transcription.media_deleted_reason == 'manual' %}
-                {% blocktrans %}Deleted by user on {{ deleted }}.{% endblocktrans %}
-                {% else %}
-                {% blocktrans %}Deleted on {{ deleted }}.{% endblocktrans %}
-                {% endif %}
-                {% endwith %}
-            </p>
-            {% endif %}
-            <p class="mt-2 text-sm text-stone-500">
-                {{ transcription.original_filename_snapshot }}
-            </p>
-            <p class="mt-1 text-xs text-stone-400">
-                {{ transcription.original_file_size_snapshot|filesizeformat }} -
-                {{ transcription.original_duration_snapshot|duration_format }}
-            </p>
-            {% if transcription.original_uploaded_at_snapshot %}
-            <p class="mt-1 text-xs text-stone-400">
-                {% trans "Uploaded:" %} {{ transcription.original_uploaded_at_snapshot|date:"d.m.Y H:i" }}
-            </p>
+
+{% if media and media.is_true_video %}
+<video id="media-player" controls playsinline preload="metadata" class="mt-6 max-h-[28rem] w-full rounded-lg bg-black">
+    <source src="{% url 'core:file_stream' media.pk %}" type="{{ media.mime_type }}">
+    {% trans "Your browser does not support the video element." %}
+</video>
+{% endif %}
+
+{% if media %}
+<!-- Player stays at the top while reading -->
+<div id="player-bar" class="sticky top-0 z-20 -mx-4 mt-6 border-y border-stone-200 bg-white/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <div class="flex items-center gap-3">
+        <button type="button" id="player-play" disabled
+                class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink-600 text-white hover:bg-ink-500 disabled:opacity-50"
+                aria-label="{% trans 'Play' %}">
+            <svg id="icon-play" class="ml-0.5 h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6.3 2.84A1.5 1.5 0 004 4.11v11.78a1.5 1.5 0 002.3 1.27l9.34-5.89a1.5 1.5 0 000-2.54L6.3 2.84z"/></svg>
+            <svg id="icon-pause" class="hidden h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
+        </button>
+        <span id="player-time" class="w-[6.5rem] shrink-0 font-mono text-sm text-stone-800">0:00 <span class="text-stone-500">/ 0:00</span></span>
+        <div class="relative h-12 min-w-0 flex-1">
+            {% if media.is_true_video %}
+            <label for="player-seek" class="sr-only">{% trans "Position" %}</label>
+            <input id="player-seek" type="range" min="0" max="1000" value="0" class="h-12 w-full accent-ink-600">
+            {% else %}
+            <div id="waveform-loading" class="absolute inset-0 flex items-center text-sm text-stone-500">{% trans "Loading waveform..." %}</div>
+            <div id="waveform" class="overflow-hidden"></div>
+            <div id="waveform-markers" class="pointer-events-none absolute inset-0"></div>
             {% endif %}
         </div>
-        {% endif %}
+        <label class="hidden sm:block">
+            <span class="sr-only">{% trans "Playback speed" %}</span>
+            <select id="player-speed" class="rounded-md border-0 py-1 pl-2 pr-7 font-mono text-xs text-stone-700 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600">
+                <option value="0.75">0.75&times;</option>
+                <option value="1" selected>1&times;</option>
+                <option value="1.25">1.25&times;</option>
+                <option value="1.5">1.5&times;</option>
+                <option value="2">2&times;</option>
+            </select>
+        </label>
+        <label class="hidden items-center gap-2 md:flex">
+            <svg class="h-4 w-4 text-stone-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+            <span class="sr-only">{% trans "Volume" %}</span>
+            <input id="player-volume" type="range" min="0" max="1" step="0.05" value="1" class="h-1.5 w-20 cursor-pointer accent-ink-600">
+        </label>
     </div>
 </div>
-
-<!-- Tabs Navigation -->
-<div class="bg-white shadow sm:rounded-lg">
-    <div class="border-b border-stone-200">
-        <nav class="-mb-px flex" aria-label="Tabs">
-            <button id="tab-segments"
-                    data-tab="segments"
-                    class="tab-button w-1/3 border-b-2 border-ink-500 py-4 px-1 text-center text-sm font-medium text-ink-600">
-                <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                </svg>
-                {% trans "Segments" %}
-                {% if transcription.segments %}
-                <span class="ml-1 text-xs text-stone-500">({{ transcription.segments|length }})</span>
-                {% endif %}
-            </button>
-            <button id="tab-fulltext"
-                    data-tab="fulltext"
-                    class="tab-button w-1/3 border-b-2 border-transparent py-4 px-1 text-center text-sm font-medium text-stone-500 hover:border-stone-300 hover:text-stone-700">
-                <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                {% trans "Full Text" %}
-            </button>
-            <button id="tab-summary"
-                    data-tab="summary"
-                    class="tab-button w-1/3 border-b-2 border-transparent py-4 px-1 text-center text-sm font-medium text-stone-500 hover:border-stone-300 hover:text-stone-700">
-                <svg class="w-5 h-5 mx-auto mb-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
-                {% trans "Summary" %}
-                {% if summaries %}
-                <span class="ml-1 inline-flex items-center justify-center rounded-full bg-ink-100 px-2 py-0.5 text-xs font-medium text-ink-700">{{ summaries|length }}</span>
-                {% endif %}
-            </button>
-        </nav>
-    </div>
-
-    <!-- Tab: Segments -->
-    <div id="panel-segments" class="tab-panel px-4 py-5 sm:p-6">
-        {% if transcription.segments %}
-        <!-- Speakers list -->
-        {% with speakers=transcription.get_unique_speakers %}
-        {% if speakers %}
-        <div class="mb-4 pb-4 border-b border-stone-100"
-             id="speakers-container"
-             hx-target="#speakers-container"
-             hx-swap="innerHTML">
-            {% include 'core/partials/speakers_list.html' with speakers=speakers %}
-        </div>
-        {% endif %}
+{% else %}
+<!-- The recording is gone; the text stays -->
+<div class="mt-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
+    <p class="font-medium text-stone-900">{% trans "Media file was deleted" %}</p>
+    {% if transcription.media_deleted_reason or transcription.media_deleted_at %}
+    <p class="mt-0.5">
+        {% with deleted=transcription.media_deleted_at|date:"d.m.Y" %}
+        {% if transcription.media_deleted_reason == 'retention' %}{% blocktrans %}Automatically deleted on {{ deleted }} under the data retention policy.{% endblocktrans %}
+        {% elif transcription.media_deleted_reason == 'after_transcription' %}{% blocktrans %}Deleted on {{ deleted }} after transcription, as requested at upload.{% endblocktrans %}
+        {% elif transcription.media_deleted_reason == 'manual' %}{% blocktrans %}Deleted by user on {{ deleted }}.{% endblocktrans %}
+        {% else %}{% blocktrans %}Deleted on {{ deleted }}.{% endblocktrans %}{% endif %}
         {% endwith %}
+    </p>
+    {% endif %}
+    <p class="mt-0.5 text-stone-600">
+        {{ transcription.original_filename_snapshot }}{% if transcription.original_file_size_snapshot %} · {{ transcription.original_file_size_snapshot|filesizeformat }}{% endif %}{% if transcription.original_duration_snapshot %} · {{ transcription.original_duration_snapshot|duration_format }}{% endif %}{% if transcription.original_uploaded_at_snapshot %} · {% trans "Uploaded:" %} {{ transcription.original_uploaded_at_snapshot|date:"d.m.Y H:i" }}{% endif %}
+    </p>
+</div>
+{% endif %}
 
-        <div class="md:flex md:items-center md:justify-between mb-4">
-            <div class="flex items-center gap-3">
-                <p class="text-sm text-stone-500">{% trans "Click on a segment to jump to that time" %}</p>
+<div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <!-- The transcript is the page -->
+    <section aria-label="{% trans 'Transcript' %}" class="min-w-0">
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-2 border-b border-stone-200">
+            <div role="tablist" aria-label="{% trans 'Transcript views' %}" class="flex gap-6 text-sm">
+                <button type="button" role="tab" id="tab-segments" data-tab="segments" aria-controls="panel-segments" aria-selected="true"
+                        class="tab-button -mb-px border-b-2 border-ink-600 py-2.5 font-medium text-ink-700">{% trans "Transcript" %}</button>
+                <button type="button" role="tab" id="tab-fulltext" data-tab="fulltext" aria-controls="panel-fulltext" aria-selected="false" tabindex="-1"
+                        class="tab-button -mb-px border-b-2 border-transparent py-2.5 text-stone-600 hover:text-ink-700">{% trans "Full Text" %}</button>
+                {% if summaries %}
+                <button type="button" role="tab" id="tab-summary" data-tab="summary" aria-controls="panel-summary" aria-selected="false" tabindex="-1"
+                        class="tab-button -mb-px border-b-2 border-transparent py-2.5 text-stone-600 hover:text-ink-700">{% trans "Summary" %}{% if summaries|length > 1 %} <span class="font-mono text-xs">{{ summaries|length }}</span>{% endif %}</button>
+                {% endif %}
+            </div>
+            {% if not summaries %}
+            <a href="#summary-panel" class="pb-2.5 text-sm text-ink-700 underline underline-offset-2 lg:hidden">{% trans "Summary" %} &darr;</a>
+            {% endif %}
+            {% if transcription.segments %}
+            <div id="segment-search-bar" class="mb-1.5 ml-auto flex items-center gap-1">
+                <label class="relative">
+                    <span class="sr-only">{% trans "Search in transcript" %}</span>
+                    <svg class="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-stone-500" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd"/></svg>
+                    <input id="segment-search" type="search" autocomplete="off" placeholder="{% trans 'Search text or speaker...' %}" title="{% trans 'Searches segment text and speaker names' %}"
+                           class="w-44 rounded-md border-0 py-1.5 pl-8 pr-2 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-500 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:w-52">
+                </label>
+                <span id="search-count" class="min-w-[3.5rem] text-right font-mono text-xs text-stone-600" aria-live="polite"></span>
+                <button type="button" id="search-prev" class="rounded p-1.5 text-stone-600 hover:bg-stone-100 disabled:opacity-40" aria-label="{% trans 'Previous match' %}" disabled>
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M14.77 12.79a.75.75 0 01-1.06-.02L10 8.832 6.29 12.77a.75.75 0 11-1.08-1.04l4.25-4.5a.75.75 0 011.08 0l4.25 4.5a.75.75 0 01-.02 1.06z" clip-rule="evenodd"/></svg>
+                </button>
+                <button type="button" id="search-next" class="rounded p-1.5 text-stone-600 hover:bg-stone-100 disabled:opacity-40" aria-label="{% trans 'Next match' %}" disabled>
+                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        <div id="panel-segments" role="tabpanel" aria-labelledby="tab-segments" class="tab-panel">
+            {% if transcription.segments %}
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-xs text-stone-600">
+                <span>{% trans "Click a sentence to play from there. Space plays and pauses, arrows skip 5 seconds." %}</span>
                 {% if has_flagged %}
-                <a href="?{% if flagged_only %}{% else %}flagged=1{% endif %}"
-                   class="inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md transition-colors
-                          {% if flagged_only %}bg-amber-100 text-amber-800 hover:bg-amber-200{% else %}bg-stone-100 text-stone-600 hover:bg-stone-200{% endif %}">
-                    🚩 {% if flagged_only %}{% trans "Show all" %}{% else %}{% trans "Flagged only" %}{% endif %}
+                <a href="?{% if not flagged_only %}flagged=1{% endif %}"
+                   class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 {% if flagged_only %}bg-amber-100 text-amber-900{% else %}ring-1 ring-inset ring-stone-300 text-stone-700 hover:bg-stone-50{% endif %}">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 21V4.5l2.77-.69a9 9 0 016.2.68l.11.05a9 9 0 006.09.71L21 4.5v10.5l-2.83.66a9 9 0 01-6.09-.71l-.11-.05a9 9 0 00-6.2-.68L3 15"/></svg>
+                    {% if flagged_only %}{% trans "Show all" %}{% else %}{% trans "Flagged only" %}{% endif %}
                 </a>
                 {% endif %}
             </div>
-            <div class="mt-4 md:mt-0">
-              <div class="relative">
-                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                    <svg class="h-4 w-4 text-stone-400" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
-                    </svg>
-                </div>
-                <input type="text"
-                       id="segment-search"
-                       placeholder="{% trans "Search text or speaker..." %}"
-                       title="{% trans "Searches segment text and speaker names" %}"
-                       class="block w-full h-9 rounded-md border-0 py-1.5 pl-10 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
-                <button type="button" id="segment-search-clear"
-                        class="hidden absolute inset-y-0 right-0 flex items-center pr-3 text-stone-400 hover:text-stone-600"
-                        title="{% trans "Clear search" %}" aria-label="{% trans "Clear search" %}">&times;</button>
-              </div>
-              <p id="segment-search-count" class="hidden mt-1 text-xs text-stone-500" aria-live="polite"></p>
+            <ol id="segments-container" class="mt-1">
+                {% for group in segment_groups %}
+                <li class="segment-group pt-4">
+                    {% if group.speaker %}
+                    <h3 class="mb-0.5">
+                        <button type="button" class="speaker-badge inline-flex items-center gap-2 rounded text-sm font-semibold {{ group.text_class }} hover:underline underline-offset-2"
+                                data-speaker="{{ group.speaker }}" title="{% trans 'Rename speaker in all segments' %}">
+                            <span class="h-2 w-2 rounded-sm {{ group.dot_class }}" aria-hidden="true"></span>{{ group.speaker }}
+                        </button>
+                    </h3>
+                    {% endif %}
+                    {% for index, segment in group.segments %}
+                    {% include 'core/partials/segment_row.html' with segment=segment index=index transcription=transcription %}
+                    {% endfor %}
+                </li>
+                {% empty %}
+                <li class="py-4 text-sm text-stone-600">{% trans "No segments available." %}</li>
+                {% endfor %}
+            </ol>
+            {% else %}
+            <p class="py-8 text-center text-stone-600">{% trans "No segments available." %}</p>
+            {% endif %}
+        </div>
+
+        <div id="panel-fulltext" role="tabpanel" aria-labelledby="tab-fulltext" class="tab-panel" hidden>
+            <div class="flex justify-end pt-3">
+                <button type="button" data-copy-transcript class="rounded-md px-2 py-1 text-sm text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Copy to clipboard" %}</button>
             </div>
-        </div>
-        <div id="segments-container" class="space-y-2 max-h-[32rem] overflow-y-auto">
-            {% include 'core/partials/segment_list.html' with segments=display_segments transcription=transcription %}
-        </div>
-        {% else %}
-        <p class="text-stone-500 text-center py-8">{% trans "No segments available." %}</p>
-        {% endif %}
-    </div>
-
-    <!-- Tab: Full Transcription -->
-    <div id="panel-fulltext" class="tab-panel hidden px-4 py-5 sm:p-6">
-        <div class="flex items-center justify-end mb-4">
-            <button id="copy-btn"
-                    class="inline-flex items-center text-sm text-stone-500 hover:text-stone-700">
-                <svg class="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-                {% trans "Copy to clipboard" %}
-            </button>
-        </div>
-        <div class="prose max-w-none max-h-[32rem] overflow-y-auto">
-            <p id="transcription-text" class="whitespace-pre-wrap text-stone-700">{{ transcription.text }}</p>
-        </div>
-    </div>
-
-    <!-- Tab: Summary -->
-    <div id="panel-summary" class="tab-panel hidden px-4 py-5 sm:p-6">
-        {% if summary_queue_processing > 0 or summary_queue_waiting > 0 %}
-        {% if not processing_summary %}
-        <div class="rounded-md bg-stone-50 border border-stone-200 p-3 mb-4">
-            <div class="flex items-center text-sm text-stone-600">
-                <svg class="h-4 w-4 text-stone-400 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                {% trans "Summary queue:" %}
-                {% if summary_queue_processing > 0 %}{% blocktrans with count=summary_queue_processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if summary_queue_processing > 0 and summary_queue_waiting > 0 %}, {% endif %}{% if summary_queue_waiting > 0 %}{% blocktrans with count=summary_queue_waiting %}{{ count }} waiting{% endblocktrans %}{% endif %}
-            </div>
-        </div>
-        {% endif %}
-        {% endif %}
-
-        <!-- Generate form (always visible at top) -->
-        <div class="mb-6">
-            {% include 'core/partials/summary_generate_form.html' %}
-        </div>
-
-        <!-- Progress container (hidden, shown during generation) -->
-        <div id="summary-progress-container" class="hidden mb-6">
-            <div class="bg-stone-100 rounded-lg p-4">
-                <div id="summary-queue-message" class="hidden flex items-center text-sm text-stone-600">
-                    <svg class="animate-spin h-4 w-4 mr-2 text-stone-400" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    {% trans "Waiting in summary queue..." %}
-                </div>
-                <div id="summary-progress-section">
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm font-medium text-stone-700">{% trans "Generating summary..." %}</span>
-                        <span id="progress-stats" class="text-xs text-stone-500"></span>
-                    </div>
-                    <div class="w-full bg-stone-200 rounded-full h-2.5">
-                        <div id="progress-bar" class="bg-ink-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
-                    </div>
-                    <span id="cpu-model-warning" class="hidden mt-2 inline-block text-xs text-yellow-700 font-medium">
-                        &#9888; {% trans "CPU model" %} &mdash; {% trans "long texts take several minutes" %}
-                    </span>
-                </div>
-            </div>
+            <p id="transcription-text" class="mt-3 max-w-[70ch] whitespace-pre-wrap text-[15px] leading-7 text-stone-800">{{ transcription.text }}</p>
         </div>
 
         {% if summaries %}
-        <div x-data="{ activeTab: 0 }">
+        <div id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" class="tab-panel" hidden x-data="{ activeTab: 0 }">
             {% if summaries|length > 1 %}
-            <!-- Sub-tab bar -->
-            <div class="border-b border-stone-200 mb-4">
-                <nav class="-mb-px flex space-x-4 overflow-x-auto" aria-label="Summary tabs">
-                    {% for summary in summaries %}
-                    <button @click="activeTab = {{ forloop.counter0 }}"
-                            :class="activeTab === {{ forloop.counter0 }} ? 'border-ink-500 text-ink-700' : 'border-transparent text-stone-500 hover:text-stone-700 hover:border-stone-300'"
-                            class="whitespace-nowrap border-b-2 py-2 px-3 text-sm font-medium transition-colors">
-                        {{ summary.template.name|default:"Summary"|truncatechars:20 }}
-                        ({{ summary.created_at|date:"j.n." }})
-                    </button>
-                    {% endfor %}
-                </nav>
+            <div class="flex gap-2 overflow-x-auto pt-3" role="group" aria-label="{% trans 'Summaries' %}">
+                {% for summary in summaries %}
+                <button type="button" @click="activeTab = {{ forloop.counter0 }}" :aria-pressed="activeTab === {{ forloop.counter0 }}"
+                        :class="activeTab === {{ forloop.counter0 }} ? 'bg-ink-600 text-white' : 'bg-white text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50'"
+                        class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium">
+                    {{ summary.template.name|default:_("Summary")|truncatechars:24 }} · {{ summary.created_at|date:"j. n." }}
+                </button>
+                {% endfor %}
             </div>
             {% endif %}
-
-            <!-- Tab content panels -->
             {% for summary in summaries %}
-            <div x-show="activeTab === {{ forloop.counter0 }}" x-cloak>
-                <!-- Metadata row -->
-                <div class="flex items-center justify-between mb-3">
+            <article x-show="activeTab === {{ forloop.counter0 }}" {% if not forloop.first %}x-cloak{% endif %} class="pt-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h4 class="text-sm font-medium text-stone-900">
-                            {{ summary.template.name|default:"Summary" }}
-                        </h4>
-                        <p class="text-xs text-stone-500">
-                            {{ summary.created_at|date:"d.m.Y H:i" }}
-                            {% if summary.model_name %} &bull; {{ summary.model_name }}{% endif %}
-                            {% if summary.tokens_used %} &bull; {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}
-                            {% if summary.result.input_tokens %} &bull; {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}
-                            {% if summary.generation_time_seconds %} &bull; {{ summary.generation_time_seconds|floatformat:1 }}s{% endif %}
+                        <h3 class="font-medium text-stone-900">{{ summary.template.name|default:_("Summary") }}</h3>
+                        <p class="text-xs text-stone-600">
+                            {{ summary.created_at|date:"d.m.Y H:i" }}{% if summary.model_name %} · {{ summary.model_name }}{% endif %}{% if summary.tokens_used %} · {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}{% if summary.result.input_tokens %} · {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}{% if summary.generation_time_seconds %} · {{ summary.generation_time_seconds|floatformat:1 }} s{% endif %}
                         </p>
                         {% summary_retention_expiry summary transcription as sum_exp %}
                         {% if sum_exp %}
-                        <p class="text-xs {% if sum_exp.soon %}text-amber-700 font-medium{% else %}text-stone-400{% endif %}"
-                           title="{% trans 'Automatic deletion under the data retention policy' %}">
+                        <p class="text-xs {% if sum_exp.soon %}font-medium text-amber-800{% else %}text-stone-600{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">
                             {% blocktrans with date=sum_exp.date|date:"d.m.Y" %}Summary will be deleted on {{ date }}{% endblocktrans %}
                         </p>
                         {% endif %}
                     </div>
-                    <div class="flex gap-2">
-                        <button data-copy-summary="{{ summary.id }}"
-                                class="text-sm text-stone-600 hover:text-stone-900" title="{% trans "Copy to clipboard" %}">{% trans "Copy" %}</button>
-                        <!-- Export dropdown (Alpine.js) -->
-                        <div class="relative inline-block" x-data="{ open: false }">
-                            <button @click="open = !open"
-                                    class="text-sm text-green-600 hover:text-green-800" title="{% trans "Export" %}">
-                                {% trans "Export" %}
-                                <svg class="inline w-3 h-3 ml-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </button>
-                            <div x-show="open" x-cloak @click.away="open = false" x-transition
-                                 class="absolute right-0 mt-1 w-32 rounded-md bg-white shadow-lg ring-1 ring-black ring-opacity-5 z-20">
-                                <div class="py-1">
-                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}"
-                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
-                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}"
-                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
-                                    <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}"
-                                       class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
-                                </div>
+                    <div class="flex items-center gap-1 text-sm">
+                        <button type="button" data-copy-summary="{{ summary.id }}" class="rounded px-2 py-1 text-stone-700 hover:bg-stone-100">{% trans "Copy" %}</button>
+                        <div class="relative" x-data="{ open: false }">
+                            <button type="button" @click="open = !open" :aria-expanded="open" class="rounded px-2 py-1 text-stone-700 hover:bg-stone-100">{% trans "Export" %} &#9662;</button>
+                            <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 z-20 mt-1 w-28 rounded-md bg-white py-1 shadow-lg ring-1 ring-stone-200">
+                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
+                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
+                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
                             </div>
                         </div>
-                        <button data-delete-summary="{{ summary.id }}"
-                                class="text-sm text-red-600 hover:text-red-800" title="{% trans "Delete" %}">{% trans "Delete" %}</button>
+                        <button type="button" data-delete-summary="{{ summary.id }}" class="rounded px-2 py-1 text-red-700 hover:bg-red-50">{% trans "Delete" %}</button>
                     </div>
                 </div>
-                <!-- Truncation warning -->
                 {% if summary.result.truncated %}
-                <div class="mb-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                    <svg class="w-4 h-4 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                    </svg>
-                    <span>{% blocktrans with limit=summary.result.max_output_tokens %}This summary was likely cut off — it reached the {{ limit }}-token output limit. Try a shorter summary template, or ask your administrator to raise the limit.{% endblocktrans %}</span>
-                </div>
+                <p class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {% blocktrans with limit=summary.result.max_output_tokens %}This summary was likely cut off — it reached the {{ limit }}-token output limit. Try a shorter summary template, or ask your administrator to raise the limit.{% endblocktrans %}
+                </p>
                 {% endif %}
-                <!-- Summary text -->
-                <div class="prose max-w-none bg-stone-50 rounded-lg p-4">
-                    <div id="summary-{{ summary.id }}" class="whitespace-pre-wrap text-stone-700">{{ summary.result.text }}</div>
-                </div>
-            </div>
+                <div id="summary-{{ summary.id }}" class="mt-4 max-w-[70ch] whitespace-pre-wrap text-[15px] leading-7 text-stone-800">{{ summary.result.text }}</div>
+            </article>
             {% endfor %}
         </div>
-        {% else %}
-        <!-- Empty state -->
-        <div id="summary-empty-state" class="text-center py-8">
-            <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-            </svg>
-            <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "No summary yet" %}</h3>
-            <p class="mt-2 text-sm text-stone-500">{% trans "Select a template above and generate an AI summary." %}</p>
-        </div>
         {% endif %}
-    </div>
+    </section>
+
+    <!-- Side panel: about the transcript, not the transcript -->
+    <aside class="space-y-8 text-sm lg:border-l lg:border-stone-200 lg:pl-8">
+        <section id="summary-panel" aria-labelledby="summary-heading" class="scroll-mt-20">
+            <h2 id="summary-heading" class="font-semibold text-stone-900">{% trans "Summary" %}</h2>
+            {% if summaries %}
+            {% with latest=summaries.0 %}
+            <p class="mt-2 leading-6 text-stone-800">{{ latest.result.text|truncatewords:40 }}</p>
+            <button type="button" data-open-tab="summary" class="mt-2 font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">{% trans "Full summary" %}</button>
+            {% endwith %}
+            <details class="mt-4 group" {% if processing_summary %}open{% endif %}>
+                <summary class="cursor-pointer text-stone-700 hover:text-ink-700">{% trans "Create another summary" %}</summary>
+                <div class="mt-3">{% include 'core/partials/summary_generate_form.html' %}</div>
+            </details>
+            {% else %}
+            <p class="mt-2 text-stone-600">{% trans "Not created yet. A language model prepares it from the transcript text." %}</p>
+            <div class="mt-3">{% include 'core/partials/summary_generate_form.html' %}</div>
+            {% endif %}
+
+            {% if summary_queue_processing > 0 or summary_queue_waiting > 0 %}{% if not processing_summary %}
+            <p class="mt-3 text-xs text-stone-600">
+                {% trans "Summary queue:" %}
+                {% if summary_queue_processing > 0 %}{% blocktrans with count=summary_queue_processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if summary_queue_processing > 0 and summary_queue_waiting > 0 %}, {% endif %}{% if summary_queue_waiting > 0 %}{% blocktrans with count=summary_queue_waiting %}{{ count }} waiting{% endblocktrans %}{% endif %}
+            </p>
+            {% endif %}{% endif %}
+
+            <div id="summary-progress-container" class="mt-4" hidden aria-live="polite">
+                <p id="summary-queue-message" class="text-sm text-stone-700" hidden>{% trans "Waiting in summary queue..." %}</p>
+                <div id="summary-progress-section">
+                    <p class="flex items-baseline justify-between gap-2">
+                        <span class="font-medium text-stone-800">{% trans "Generating summary..." %}</span>
+                        <span id="progress-stats" class="font-mono text-xs text-stone-600"></span>
+                    </p>
+                    <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-ink-100">
+                        <div id="progress-bar" class="h-full rounded-full bg-ink-600 transition-all duration-500 ease-out" style="width: 0%"></div>
+                    </div>
+                    <p id="cpu-model-warning" class="mt-2 text-xs font-medium text-amber-800" hidden>{% trans "CPU model" %} · {% trans "long texts take several minutes" %}</p>
+                </div>
+            </div>
+        </section>
+
+        <section aria-labelledby="speakers-heading">
+            <h2 id="speakers-heading" class="font-semibold text-stone-900">{% trans "Speakers" %}</h2>
+            {% if speakers %}
+            <ul class="mt-2 space-y-0.5">
+                {% for speaker in speakers %}
+                <li>
+                    <button type="button" class="speaker-badge flex w-full items-center gap-2 rounded px-1.5 py-1 -mx-1.5 text-left text-stone-800 hover:bg-stone-100"
+                            data-speaker="{{ speaker.name }}" title="{% trans 'Rename speaker in all segments' %}">
+                        <span class="h-2.5 w-2.5 shrink-0 rounded-sm {{ speaker.dot_class }}" aria-hidden="true"></span>
+                        <span class="min-w-0 truncate">{{ speaker.name }}</span>
+                        <span class="ml-auto font-mono text-xs text-stone-600">{{ speaker.count }}</span>
+                    </button>
+                </li>
+                {% endfor %}
+            </ul>
+            <p class="mt-1 text-xs text-stone-600">{% trans "Click a name to rename it everywhere." %}</p>
+            {% else %}
+            <p class="mt-2 text-stone-600">{% trans "No speakers detected" %}</p>
+            {% endif %}
+        </section>
+
+        <section id="tag-section" aria-labelledby="tags-heading">
+            <h2 id="tags-heading" class="font-semibold text-stone-900">{% trans "Tags" %}</h2>
+            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                {% include 'core/partials/tag_list.html' %}
+            </div>
+            <form id="tag-form" class="relative mt-2" autocomplete="off">
+                <label for="tag-input" class="sr-only">{% trans "Add tag" %}</label>
+                <input id="tag-input" type="text" maxlength="50" placeholder="{% trans 'Add tag' %}" role="combobox" aria-expanded="false" aria-controls="tag-suggestions"
+                       class="block w-full rounded-md border-0 py-1.5 px-2.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 placeholder:text-stone-500 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+                <ul id="tag-suggestions" role="listbox" class="absolute z-20 mt-1 w-full rounded-md bg-white py-1 shadow-lg ring-1 ring-stone-200" hidden></ul>
+            </form>
+        </section>
+
+        <section aria-labelledby="processing-heading">
+            <h2 id="processing-heading" class="font-semibold text-stone-900">{% trans "Processing details" %}</h2>
+            <dl class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+                <dt class="text-stone-600">{% trans "Model" %}</dt><dd class="text-right text-stone-900">{{ transcription.get_whisper_model_display }}</dd>
+                <dt class="text-stone-600">{% trans "Created" %}</dt><dd class="text-right text-stone-900">{{ transcription.created_at|date:"d.m.Y H:i" }}</dd>
+                {% if transcription.processing_duration_seconds %}
+                <dt class="text-stone-600">{% trans "Processing Time" %}</dt>
+                <dd class="text-right text-stone-900">{{ transcription.processing_duration_seconds|format_processing_time }}
+                    {% if media.duration_seconds %}<span class="block text-xs text-stone-600">{% with rtf=transcription.processing_duration_seconds|default:1 audio=media.duration_seconds|default:1 %}{% blocktrans with speed=audio|div:rtf %}{{ speed }}x speed{% endblocktrans %}{% endwith %}</span>{% endif %}
+                </dd>
+                {% endif %}
+                {% if media.file_size %}
+                <dt class="text-stone-600">{% trans "File" %}</dt><dd class="text-right text-stone-900">{{ media.file_size|filesizeformat }}</dd>
+                {% endif %}
+                {% if media %}
+                {% retention_expiry media.created_at 'files' as file_exp %}
+                {% if file_exp %}
+                <dt class="text-stone-600">{% trans "Media file will be deleted" %}</dt>
+                <dd class="text-right {% if file_exp.soon %}font-medium text-amber-800{% else %}text-stone-900{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">
+                    {{ file_exp.date|date:"d.m.Y" }}
+                    <span class="block text-xs {% if file_exp.soon %}text-amber-800{% else %}text-stone-600{% endif %}">{% blocktrans count days=file_exp.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %}</span>
+                </dd>
+                {% endif %}
+                {% endif %}
+                {% retention_expiry transcription.created_at 'transcriptions' as trans_exp %}
+                {% if trans_exp %}
+                <dt class="text-stone-600">{% trans "Transcription will be deleted" %}</dt>
+                <dd class="text-right {% if trans_exp.soon %}font-medium text-amber-800{% else %}text-stone-900{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">
+                    {{ trans_exp.date|date:"d.m.Y" }}
+                    <span class="block text-xs {% if trans_exp.soon %}text-amber-800{% else %}text-stone-600{% endif %}">{% blocktrans count days=trans_exp.days_left %}in {{ days }} day{% plural %}in {{ days }} days{% endblocktrans %}</span>
+                </dd>
+                {% endif %}
+            </dl>
+        </section>
+    </aside>
 </div>
 
 {% elif transcription.status == 'failed' %}
-<div class="bg-red-50 shadow sm:rounded-lg">
-    <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium text-red-800 mb-4">{% trans "Error" %}</h3>
-        <p class="text-red-700">{{ transcription.error_message }}</p>
-    </div>
+<div class="mt-6 rounded-lg border border-red-200 bg-red-50 px-5 py-4">
+    <h2 class="font-medium text-red-900">{% trans "Transcription failed" %}</h2>
+    {% if transcription.error_message %}<p class="mt-1 text-sm text-red-800">{{ transcription.error_message }}</p>{% endif %}
+    <p class="mt-2 text-sm text-red-800">{% trans "You can delete this file or upload it again to start a new transcription." %}</p>
 </div>
+
 {% elif transcription.status == 'cancelled' %}
-<div class="bg-stone-50 border-2 border-dashed border-stone-200 shadow sm:rounded-lg">
-    <div class="px-4 py-12 sm:p-12 text-center">
-        <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-        </svg>
-        <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "Transcription cancelled" %}</h3>
-        <p class="mt-2 text-sm text-stone-500">{% trans "This transcription was cancelled by the user." %}</p>
-        <p class="mt-1 text-sm text-stone-500">{% trans "You can delete this file or upload it again to start a new transcription." %}</p>
-    </div>
+<div class="mt-6 rounded-lg border border-stone-200 bg-white px-5 py-4">
+    <h2 class="font-medium text-stone-900">{% trans "Transcription cancelled" %}</h2>
+    <p class="mt-1 text-sm text-stone-700">{% trans "This transcription was cancelled by the user." %} {% trans "You can delete this file or upload it again to start a new transcription." %}</p>
 </div>
-{% else %}
-<!-- Audio Player for pending/processing -->
-{% if transcription.media_file.mime_type|slice:":5" == "audio" or transcription.media_file.source == "recording" %}
-<div class="bg-white shadow sm:rounded-lg mb-6">
-    <div class="px-4 py-5 sm:p-6">
-        <h3 class="text-lg font-display font-medium text-stone-900 mb-4">{% trans "Audio" %}</h3>
-        <audio controls class="w-full">
-            <source src="{% url 'core:file_stream' transcription.media_file.pk %}" type="{{ transcription.media_file.mime_type }}">
-            {% trans "Your browser does not support the audio element." %}
-        </audio>
-    </div>
-</div>
+
+{% elif media %}
+{% if media.mime_type|slice:":5" == "audio" or media.source == "recording" %}
+<!-- Listen while waiting -->
+<audio controls preload="metadata" class="mt-6 w-full">
+    <source src="{% url 'core:file_stream' media.pk %}" type="{{ media.mime_type }}">
+    {% trans "Your browser does not support the audio element." %}
+</audio>
+{% endif %}
 {% endif %}
 
-<div class="bg-stone-50 border-2 border-dashed border-stone-200 shadow sm:rounded-lg">
-    <div class="px-4 py-12 sm:p-12 text-center">
-        <svg class="mx-auto h-12 w-12 text-stone-400 animate-pulse" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-        </svg>
-        <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "Transcription in progress" %}</h3>
-        <p class="mt-2 text-sm text-stone-500">{% blocktrans with model=transcription.get_whisper_model_display %}The transcription is being generated using the <strong>{{ model }}</strong> model.{% endblocktrans %}</p>
-        <p class="mt-1 text-sm font-medium text-ink-600">
-            {% if transcription.get_estimated_seconds %}
-                {% blocktrans with time=transcription.get_estimated_time_display %}Estimated time: ~{{ time }}{% endblocktrans %}
-                {% if transcription.get_estimated_completion_time %}
-                    {% blocktrans with ready_time=transcription.get_estimated_completion_time|date:"H:i" %}(Ready around {{ ready_time }}){% endblocktrans %}
-                {% endif %}
-            {% else %}
-                {% trans "Calculating estimated time..." %}
-            {% endif %}
-        </p>
-        <p class="mt-4 text-xs text-stone-400 italic">{% trans "The page will automatically refresh to show the results once it's finished." %}</p>
-    </div>
-</div>
-{% endif %}
-
-{{ ai_disclosure|json_script:"ai-disclosure-data" }}
-<script nonce="{{ request.csp_nonce }}">
-    const i18n = {
-        segmentsShown: "{% trans "{shown} of {total} segments" %}",
-        titleUpdated: "{% trans "Title updated" %}",
-        confirmCancel: "{% trans "Are you sure you want to cancel this transcription?" %}",
-        confirmDeleteMediaSiblings: "{% trans "Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them." %}",
-        confirmDeleteMediaContinue: "{% trans "Continue?" %}",
-        confirmDeleteMedia: "{% trans "Delete the media file? The transcription will be preserved." %}",
-        copiedToClipboard: "{% trans "Copied to clipboard!" %}",
-        failedRenameSpeaker: "{% trans "Failed to rename speaker. Please try again." %}",
-        renameSpeakerAllSegments: "{% trans "Rename Speaker (All Segments)" %}",
-        editSpeaker: "{% trans "Edit Speaker" %}",
-        assignSpeaker: "{% trans "Assign Speaker" %}",
-        speakerName: "{% trans "Speaker name" %}",
-        speakerPlaceholder: "{% trans "e.g., Michael, Host, Guest 1" %}",
-        justThisSegment: "{% trans "Just this segment" %}",
-        allSegmentsOf: "{% trans "All segments of" %}",
-        applyTo: "{% trans "Apply to" %}",
-        cancel: "{% trans "Cancel" %}",
-        save: "{% trans "Save" %}",
-        removeSpeakerLabel: "{% trans "Remove speaker label from this segment?" %}",
-        summaryCopied: "{% trans "Summary copied to clipboard!" %}",
-        confirmDeleteSummary: "{% trans "Delete this summary? This cannot be undone." %}",
-        generating: "{% trans "Generating..." %}",
-        ollamaUnavailable: "{% trans "Ollama server is not running. Start it with: ollama serve" %}",
-        summaryNetworkError: "{% trans "Failed to generate summary. Network error — please try again." %}",
-        summaryTimeout: "{% trans "Summary generation timed out. Check back later." %}",
-        done: "{% trans "Done!" %}",
-        summaryFailedPrefix: "{% trans "Summary generation failed:" %}",
-        generate: "{% trans "Generate" %}",
-    };
-</script>
-
-{{ flagged_segments_data|json_script:"flagged-segments-data" }}
-
-<script nonce="{{ request.csp_nonce }}">
-const flaggedSegmentsData = JSON.parse(document.getElementById('flagged-segments-data').textContent);
-
-// =============================================================================
-// Tab switching
-// =============================================================================
-function switchTab(tabName) {
-    // Hide all panels
-    document.querySelectorAll('.tab-panel').forEach(panel => {
-        panel.classList.add('hidden');
-    });
-
-    // Show selected panel
-    document.getElementById('panel-' + tabName).classList.remove('hidden');
-
-    // Update tab buttons
-    document.querySelectorAll('.tab-button').forEach(btn => {
-        btn.classList.remove('border-ink-500', 'text-ink-600');
-        btn.classList.add('border-transparent', 'text-stone-500');
-    });
-
-    const activeTab = document.getElementById('tab-' + tabName);
-    activeTab.classList.remove('border-transparent', 'text-stone-500');
-    activeTab.classList.add('border-ink-500', 'text-ink-600');
-}
-
-// Tab button event listeners
-document.querySelectorAll('.tab-button[data-tab]').forEach(btn => {
-    btn.addEventListener('click', function() {
-        switchTab(this.dataset.tab);
-    });
-});
-
-// Restore tab from URL hash (e.g. #summary after generation completes)
-if (window.location.hash) {
-    const tab = window.location.hash.substring(1);
-    if (document.getElementById('tab-' + tab)) {
-        switchTab(tab);
-    }
-}
-
-// =============================================================================
-// Cancel button confirmation
-// =============================================================================
-const cancelBtn = document.getElementById('cancel-btn');
-if (cancelBtn) {
-    cancelBtn.addEventListener('click', function(e) {
-        if (!confirm(i18n.confirmCancel)) {
-            e.preventDefault();
-        }
-    });
-}
-
-// =============================================================================
-// Delete media file confirmation
-// =============================================================================
-const deleteMediaBtn = document.getElementById('delete-media-btn');
-if (deleteMediaBtn) {
-    deleteMediaBtn.addEventListener('click', function(e) {
-        {% with siblings=transcription.get_sibling_transcriptions %}
-        {% if siblings %}
-        const msg = i18n.confirmDeleteMediaSiblings + '\n\n' + i18n.confirmDeleteMediaContinue;
-        {% else %}
-        const msg = i18n.confirmDeleteMedia;
-        {% endif %}
-        {% endwith %}
-        if (!confirm(msg)) {
-            e.preventDefault();
-        }
-    });
-}
-
-// =============================================================================
-// Segment search
-// =============================================================================
-function filterSegments() {
-    const searchInput = document.getElementById('segment-search');
-    if (!searchInput) return;
-
-    // Matches segment text OR speaker name/ID, so typing "SPEAKER_03" or a
-    // renamed speaker's name narrows the list to that speaker's segments.
-    const query = searchInput.value.trim().toLowerCase();
-    const segments = document.querySelectorAll('.segment');
-    let shown = 0;
-    // A query that is exactly a speaker's name matches that speaker only
-    // (so "SPEAKER_01" or "Jan" does not also pull in "SPEAKER_010" / "Jana").
-    const speakerNames = new Set(Array.from(
-        document.querySelectorAll('.segment-speaker-btn[data-speaker]'),
-        el => (el.dataset.speaker || '').toLowerCase()
-    ).filter(Boolean));
-    const exactSpeaker = speakerNames.has(query);
-
-    segments.forEach(segment => {
-        const textEl = segment.querySelector('.segment-text');
-        const speakerEl = segment.querySelector('.segment-speaker-btn');
-        const text = textEl ? textEl.innerText.toLowerCase() : '';
-        const speaker = speakerEl ? (speakerEl.dataset.speaker || '').toLowerCase() : '';
-        const speakerMatch = exactSpeaker ? speaker === query : speaker.includes(query);
-        const match = !query || text.includes(query) || speakerMatch;
-        segment.classList.toggle('hidden', !match);
-        if (match) shown++;
-    });
-
-    const countEl = document.getElementById('segment-search-count');
-    if (countEl) {
-        if (query) {
-            countEl.textContent = i18n.segmentsShown
-                .replace("{shown}", shown)
-                .replace("{total}", segments.length);
-            countEl.classList.remove('hidden');
-        } else {
-            countEl.classList.add('hidden');
-        }
-    }
-    const clearBtn = document.getElementById('segment-search-clear');
-    if (clearBtn) clearBtn.classList.toggle('hidden', !query);
-}
-
-function filterBySpeaker(name) {
-    const searchInput = document.getElementById('segment-search');
-    if (!searchInput) return;
-    searchInput.value = name;
-    filterSegments();
-    searchInput.scrollIntoView({ block: 'nearest' });
-}
-
-const segmentSearch = document.getElementById('segment-search');
-if (segmentSearch) {
-    segmentSearch.addEventListener('input', filterSegments);
-    segmentSearch.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape') {
-            segmentSearch.value = '';
-            filterSegments();
-        }
-    });
-}
-const segmentSearchClear = document.getElementById('segment-search-clear');
-if (segmentSearchClear) {
-    segmentSearchClear.addEventListener('click', function() {
-        segmentSearch.value = '';
-        filterSegments();
-        segmentSearch.focus();
-    });
-}
-// Keep the filter applied when a row is re-rendered (flag toggle, edit save)
-document.body.addEventListener('htmx:afterSwap', function(e) {
-    if (e.target && e.target.closest && e.target.closest('#segments-container')) {
-        filterSegments();
-    }
-});
-// "Filter" buttons next to speaker badges (event delegation: the speakers
-// list is re-rendered by HTMX after a rename)
-document.addEventListener('click', function(e) {
-    const btn = e.target.closest('.speaker-filter-btn');
-    if (btn) {
-        e.preventDefault();
-        filterBySpeaker(btn.dataset.speaker || '');
-    }
-});
-
-// =============================================================================
-// Copy to clipboard
-// =============================================================================
-// AI disclosure notices (AI Act art. 50) prepended to copied text; '' = disabled
-const aiDisclosure = JSON.parse(document.getElementById('ai-disclosure-data').textContent);
-function withAiDisclosure(kind, text) {
-    const notice = aiDisclosure[kind];
-    return notice ? notice + '\n\n' + text : text;
-}
-
-function copyToClipboard() {
-    const text = document.getElementById('transcription-text');
-    if (text) {
-        navigator.clipboard.writeText(withAiDisclosure('transcription', text.textContent)).then(() => {
-            window.showToast('success', i18n.copiedToClipboard);
-        });
-    }
-}
-
-const copyBtn = document.getElementById('copy-btn');
-if (copyBtn) {
-    copyBtn.addEventListener('click', copyToClipboard);
-}
-
-// =============================================================================
-// Media player and segments
-// =============================================================================
-const videoPlayer = document.getElementById('media-player');
-const waveformContainer = document.getElementById('waveform');
-let wavesurfer = null;
-let currentSegment = null;
-
-// Format seconds to M:SS
-function formatTime(seconds) {
-    if (isNaN(seconds) || seconds < 0) return '0:00';
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return m + ':' + (s < 10 ? '0' : '') + s;
-}
-
-// Initialize WaveSurfer for audio files
-if (waveformContainer) {
-    const audioUrl = '{% if transcription.media_file %}{% url "core:file_stream" transcription.media_file.pk %}{% endif %}';
-
-    const wsOptions = {
-        container: '#waveform',
-        waveColor: '#b7cddd',
-        progressColor: '#093c5b',
-        cursorColor: '#2a6489',
-        height: 80,
-        normalize: true,
-        barWidth: 2,
-        barGap: 1,
-        barRadius: 2,
-        url: audioUrl,
-    };
-    wavesurfer = WaveSurfer.create(wsOptions);
-
-    const loadingEl = document.getElementById('waveform-loading');
-    const controlsEl = document.getElementById('waveform-controls');
-    const playBtn = document.getElementById('waveform-play');
-    const iconPlay = document.getElementById('icon-play');
-    const iconPause = document.getElementById('icon-pause');
-    const timeDisplay = document.getElementById('waveform-time');
-    const volumeSlider = document.getElementById('waveform-volume');
-
-    // Fallback for formats that Web Audio API cannot decode (e.g. WebM/Opus)
-    wavesurfer.on('error', function(err) {
-        console.warn('WaveSurfer decode failed, falling back to media element:', err);
-        wavesurfer.destroy();
-        // Use native <audio> element — browser can play WebM even if Web Audio can't decode it
-        const audio = document.createElement('audio');
-        audio.src = audioUrl;
-        audio.crossOrigin = 'anonymous';
-        wavesurfer = WaveSurfer.create({
-            container: '#waveform',
-            waveColor: '#b7cddd',
-            progressColor: '#093c5b',
-            cursorColor: '#2a6489',
-            height: 80,
-            normalize: true,
-            barWidth: 2,
-            barGap: 1,
-            barRadius: 2,
-            media: audio,
-        });
-        setupWavesurferEvents();
-    });
-
-    function setupWavesurferEvents() {
-
-    // Hide loading, show controls when ready; also render flag markers
-    wavesurfer.on('ready', function() {
-        loadingEl.classList.add('hidden');
-        controlsEl.classList.remove('hidden');
-        timeDisplay.textContent = '0:00 / ' + formatTime(wavesurfer.getDuration());
-
-        // Flag markers
-        if (flaggedSegmentsData.length > 0) {
-            const duration = wavesurfer.getDuration();
-            const markersContainer = document.getElementById('waveform-markers');
-            if (duration && markersContainer) {
-                markersContainer.innerHTML = '';
-                flaggedSegmentsData.forEach(function(seg) {
-                    const pct = (seg.start / duration) * 100;
-                    const marker = document.createElement('div');
-                    marker.className = 'absolute top-0 bottom-0 w-0.5 bg-red-500 pointer-events-auto cursor-pointer opacity-80 hover:opacity-100';
-                    marker.style.left = pct + '%';
-                    marker.title = seg.text;
-                    marker.addEventListener('click', function() {
-                        wavesurfer.seekTo(seg.start / duration);
-                    });
-                    markersContainer.appendChild(marker);
-                });
-            }
-        }
-    });
-
-    // Update time display and segment highlighting
-    wavesurfer.on('timeupdate', function(currentTime) {
-        timeDisplay.textContent = formatTime(currentTime) + ' / ' + formatTime(wavesurfer.getDuration());
-        highlightSegment(currentTime);
-    });
-
-    // Play/pause button icons
-    wavesurfer.on('play', function() {
-        iconPlay.classList.add('hidden');
-        iconPause.classList.remove('hidden');
-    });
-    wavesurfer.on('pause', function() {
-        iconPause.classList.add('hidden');
-        iconPlay.classList.remove('hidden');
-    });
-
-    } // end setupWavesurferEvents
-
-    // Register wavesurfer events for initial instance
-    setupWavesurferEvents();
-
-    // Play/pause button click
-    playBtn.addEventListener('click', function() {
-        wavesurfer.playPause();
-    });
-
-    // Volume slider
-    volumeSlider.addEventListener('input', function() {
-        wavesurfer.setVolume(parseFloat(this.value));
-    });
-
-    // Keyboard: space to play/pause when not in input
-    document.addEventListener('keydown', function(e) {
-        if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') {
-            e.preventDefault();
-            wavesurfer.playPause();
-        }
-    });
-}
-
-// Seek function — works for both WaveSurfer (audio) and native player (video)
-function seekToTime(seconds) {
-    if (wavesurfer) {
-        wavesurfer.setTime(seconds);
-        wavesurfer.play();
-    } else if (videoPlayer) {
-        videoPlayer.currentTime = seconds;
-        videoPlayer.play();
-    }
-}
-
-// Segment highlighting
-function highlightSegment(currentTime) {
-    const segments = document.querySelectorAll('.segment');
-
-    segments.forEach(function(segment) {
-        const start = parseFloat(segment.dataset.start);
-        const end = parseFloat(segment.dataset.end);
-
-        if (currentTime >= start && currentTime < end) {
-            if (currentSegment !== segment) {
-                if (currentSegment) {
-                    currentSegment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
-                }
-                segment.classList.add('bg-ink-100', 'border-l-4', 'border-ink-500');
-                currentSegment = segment;
-                segment.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-        } else {
-            segment.classList.remove('bg-ink-100', 'border-l-4', 'border-ink-500');
-        }
-    });
-}
-
-// Video player: keep native timeupdate for segment highlighting
-if (videoPlayer) {
-    videoPlayer.addEventListener('timeupdate', function() {
-        highlightSegment(videoPlayer.currentTime);
-    });
-}
-
-const segmentsContainer = document.getElementById('segments-container');
-
-// =============================================================================
-// Speaker rename functionality
-// =============================================================================
-
-// Helper function to rename speaker
-function renameSpeaker(oldName, newName, scope, segmentIndex) {
-    const formData = new FormData();
-    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-
-    let url;
-    if (scope === 'all') {
-        // Rename all segments with this speaker
-        url = '{% url "core:transcription_rename_speaker" pk=transcription.id %}';
-        formData.append('old_name', oldName);
-        formData.append('new_name', newName);
-    } else {
-        // Rename single segment
-        url = '{% url "core:transcription_save" pk=transcription.id %}';
-        formData.append('segment_index', segmentIndex);
-        formData.append('speaker', newName);
-    }
-
-    fetch(url, {
-        method: 'POST',
-        body: formData,
-        headers: { 'HX-Request': 'true' }
-    })
-    .then(response => {
-        if (response.ok) {
-            location.reload();
-        } else {
-            window.showToast('error', i18n.failedRenameSpeaker);
-        }
-    })
-    .catch(err => {
-        console.error('Error renaming speaker:', err);
-        window.showToast('error', i18n.failedRenameSpeaker);
-    });
-}
-
-// Speaker modal state
-let speakerModalState = { oldName: '', segmentIndex: -1, isFromList: false };
-
-// Show speaker edit modal
-function showSpeakerEditModal(oldName, segmentIndex, isFromList) {
-    // Store state for submit handler
-    speakerModalState = { oldName, segmentIndex, isFromList };
-
-    // Only show scope options if:
-    // - NOT from speakers list (isFromList = false)
-    // - Has multiple segments with this speaker
-    // - Has an existing speaker name
-    const allBtns = document.querySelectorAll('.segment-speaker-btn[data-speaker="' + oldName + '"]');
-    const showScopeOptions = !isFromList && oldName && allBtns.length > 1;
-
-    // Escape oldName for display
-    const displayName = oldName ? oldName.replace(/</g, '&lt;').replace(/>/g, '&gt;') : '';
-
-    // Create modal
-    const modal = document.createElement('div');
-    modal.id = 'speaker-modal';
-    modal.className = 'fixed inset-0 z-50 overflow-y-auto';
-    modal.innerHTML = `
-        <div class="flex min-h-full items-center justify-center p-4">
-            <div class="fixed inset-0 bg-stone-500 bg-opacity-75 transition-opacity modal-backdrop"></div>
-            <div class="relative bg-white rounded-lg shadow-xl max-w-sm w-full p-6">
-                <h3 class="text-lg font-display font-semibold text-stone-900 mb-4">
-                    ${isFromList ? i18n.renameSpeakerAllSegments : (oldName ? i18n.editSpeaker : i18n.assignSpeaker)}
-                </h3>
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-stone-700 mb-1">${i18n.speakerName}</label>
-                    <input type="text" id="new-speaker-name" value="${displayName}"
-                           class="block w-full h-9 rounded-md border-0 py-1.5 px-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6"
-                           placeholder="${i18n.speakerPlaceholder}">
-                </div>
-                ${showScopeOptions ? `
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-stone-700 mb-2">${i18n.applyTo}</label>
-                    <div class="space-y-2">
-                        <label class="flex items-center">
-                            <input type="radio" name="rename-scope" value="single" checked
-                                   class="h-4 w-4 text-ink-600 focus:ring-ink-500">
-                            <span class="ml-2 text-sm text-stone-700">${i18n.justThisSegment}</span>
-                        </label>
-                        <label class="flex items-center">
-                            <input type="radio" name="rename-scope" value="all"
-                                   class="h-4 w-4 text-ink-600 focus:ring-ink-500">
-                            <span class="ml-2 text-sm text-stone-700">${i18n.allSegmentsOf} "${displayName}"</span>
-                        </label>
-                    </div>
-                </div>
-                ` : ''}
-                <div class="flex gap-2 justify-end">
-                    <button type="button" id="speaker-modal-cancel"
-                            class="px-3 py-2 text-sm font-medium text-stone-700 bg-stone-100 rounded-md hover:bg-stone-200">
-                        ${i18n.cancel}
-                    </button>
-                    <button type="button" id="speaker-modal-save"
-                            class="px-3 py-2 text-sm font-medium text-white bg-ink-600 rounded-md hover:bg-ink-500">
-                        ${i18n.save}
-                    </button>
-                </div>
-            </div>
-        </div>
-    `;
-    document.body.appendChild(modal);
-
-    // Add event listeners (not inline onclick)
-    modal.querySelector('.modal-backdrop').addEventListener('click', closeSpeakerModal);
-    modal.querySelector('#speaker-modal-cancel').addEventListener('click', closeSpeakerModal);
-    modal.querySelector('#speaker-modal-save').addEventListener('click', submitSpeakerRename);
-
-    // Focus input and select text
-    const input = document.getElementById('new-speaker-name');
-    setTimeout(() => {
-        input.focus();
-        input.select();
-    }, 100);
-
-    // Enter key to submit, Escape to cancel
-    input.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            submitSpeakerRename();
-        } else if (e.key === 'Escape') {
-            closeSpeakerModal();
-        }
-    });
-}
-
-function closeSpeakerModal() {
-    const modal = document.getElementById('speaker-modal');
-    if (modal) modal.remove();
-}
-
-function submitSpeakerRename() {
-    const { oldName, segmentIndex, isFromList } = speakerModalState;
-    const newName = document.getElementById('new-speaker-name').value.trim();
-    const scopeInput = document.querySelector('input[name="rename-scope"]:checked');
-
-    // Determine scope: from list = always "all", otherwise check radio or default to "single"
-    let scope;
-    if (isFromList) {
-        scope = 'all';
-    } else {
-        scope = scopeInput ? scopeInput.value : 'single';
-    }
-
-    if (!newName && oldName && !isFromList) {
-        // Removing speaker from single segment
-        closeSpeakerModal();
-        if (confirm(i18n.removeSpeakerLabel)) {
-            renameSpeaker(oldName, '', 'single', segmentIndex);
-        }
-        return;
-    }
-
-    if (!newName) {
-        closeSpeakerModal();
-        return;
-    }
-
-    if (newName !== oldName) {
-        closeSpeakerModal();
-        renameSpeaker(oldName, newName, scope, segmentIndex);
-    } else {
-        closeSpeakerModal();
-    }
-}
-
-// Speakers list (rename all) - from the list above segments
-const speakersContainer = document.getElementById('speakers-container');
-if (speakersContainer) {
-    speakersContainer.addEventListener('click', function(e) {
-        const badge = e.target.closest('.speaker-badge');
-        if (badge) {
-            const oldName = badge.dataset.speaker;
-            showSpeakerEditModal(oldName, -1, true); // isFromList = true
-        }
-    });
-}
-
-// Individual segment speaker buttons
-if (segmentsContainer) {
-    segmentsContainer.addEventListener('click', function(e) {
-        const speakerBtn = e.target.closest('.segment-speaker-btn');
-        if (speakerBtn) {
-            e.stopPropagation();
-            const oldName = speakerBtn.dataset.speaker;
-            const segmentIndex = parseInt(speakerBtn.dataset.index);
-            showSpeakerEditModal(oldName, segmentIndex, false); // isFromList = false
-            return;
-        }
-
-        // Handle segment click for playback (time or text)
-        const segment = e.target.closest('.segment');
-        if (segment && (e.target.closest('.segment-time') || e.target.closest('.segment-text'))) {
-            const startTime = parseFloat(segment.dataset.start);
-            seekToTime(startTime);
-        }
-    });
-}
-
-// =============================================================================
-// Summary generation
-// =============================================================================
-function copySummary(summaryId) {
-    const el = document.getElementById('summary-' + summaryId);
-    if (!el) return;
-    const text = withAiDisclosure('summary', el.textContent);
-    navigator.clipboard.writeText(text).then(() => {
-        window.showToast('success', i18n.summaryCopied);
-    });
-}
-
-function deleteSummary(summaryId) {
-    if (confirm(i18n.confirmDeleteSummary)) {
-        fetch('{% url "core:get_summaries" pk=transcription.id %}'.replace('/summaries/', '/summaries/' + summaryId + '/'), {
-            method: 'DELETE',
-            headers: {
-                'X-CSRFToken': '{{ csrf_token }}'
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                location.reload();
-            }
-        });
-    }
-}
-
-// Summary generation form submit
-const summaryForm = document.getElementById('generate-summary-form');
-if (summaryForm) {
-    summaryForm.addEventListener('submit', function(e) {
-        e.preventDefault();
-
-        const formData = new FormData(this);
-        const btn = document.getElementById('generate-summary-btn');
-
-        // Disable button and show loading
-        btn.disabled = true;
-        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ' + i18n.generating;
-
-        // Call API
-        fetch('{% url "core:generate_summary" pk=transcription.id %}', {
-            method: 'POST',
-            body: formData,
-            headers: {
-                'X-CSRFToken': formData.get('csrfmiddlewaretoken')
-            }
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // Poll for completion
-                pollSummaryStatus();
-            } else {
-                // Show specific error message
-                let errorMsg = data.error || 'Unknown error';
-                if (data.error_code === 'ollama_unavailable') {
-                    errorMsg = i18n.ollamaUnavailable;
-                }
-                window.showToast('error', errorMsg);
-                resetGenerateButton();
-            }
-        })
-        .catch(err => {
-            console.error('Error:', err);
-            window.showToast('error', i18n.summaryNetworkError);
-            resetGenerateButton();
-        });
-    });
-}
-
-// Poll for summary completion with progress bar
-function pollSummaryStatus() {
-    const maxPolls = 900; // 900 * 2s = 30 minutes timeout (CPU model for long texts needs time)
-    let pollCount = 0;
-    const progressContainer = document.getElementById('summary-progress-container');
-    const progressBar = document.getElementById('progress-bar');
-    const progressStats = document.getElementById('progress-stats');
-    const queueMessage = document.getElementById('summary-queue-message');
-    const progressSection = document.getElementById('summary-progress-section');
-
-    // Show progress container
-    progressContainer.classList.remove('hidden');
-
-    const interval = setInterval(() => {
-        pollCount++;
-
-        // Timeout after 30 minutes
-        if (pollCount > maxPolls) {
-            clearInterval(interval);
-            progressContainer.classList.add('hidden');
-            resetGenerateButton();
-            window.showToast('warning', i18n.summaryTimeout);
-            return;
-        }
-
-        fetch('{% url "core:get_summaries" pk=transcription.id %}')
-            .then(response => response.json())
-            .then(data => {
-                const latestSummary = data.summaries[0];
-                if (!latestSummary) return;
-
-                // Handle queued state — show waiting message, hide progress bar
-                if (latestSummary.status === 'queued') {
-                    queueMessage.classList.remove('hidden');
-                    progressSection.classList.add('hidden');
-                    return;
-                }
-
-                // Switch from queue message to progress bar when processing starts
-                queueMessage.classList.add('hidden');
-                progressSection.classList.remove('hidden');
-
-                // Update progress bar if progress data exists
-                if (data.progress) {
-                    const p = data.progress;
-                    const pct = Math.min(95, Math.round((p.tokens_generated / p.estimated_total) * 100));
-                    progressBar.style.width = pct + '%';
-                    progressStats.textContent = p.tokens_generated + ' / ~' + p.estimated_total + ' tokens (' + Math.round(p.elapsed_seconds) + 's)';
-                }
-
-                // Show CPU model warning if using large (CPU) model
-                if (latestSummary.is_large_model) {
-                    const cpuWarn = document.getElementById('cpu-model-warning');
-                    if (cpuWarn) cpuWarn.classList.remove('hidden');
-                }
-
-                if (latestSummary.status === 'completed') {
-                    clearInterval(interval);
-                    // Show 100% completion
-                    progressBar.style.width = '100%';
-                    progressBar.classList.remove('bg-ink-600');
-                    progressBar.classList.add('bg-green-500');
-                    progressStats.textContent = i18n.done;
-                    // Reload after brief delay to show completion, switch to summary tab
-                    setTimeout(function() {
-                        window.location.hash = 'summary';
-                        location.reload();
-                    }, 1000);
-                } else if (latestSummary.status === 'failed') {
-                    clearInterval(interval);
-                    progressContainer.classList.add('hidden');
-                    const errorMsg = latestSummary.error || 'Unknown error';
-                    window.showToast('error', i18n.summaryFailedPrefix + ' ' + errorMsg);
-                    resetGenerateButton();
-
-                    // Auto-delete the failed summary to keep UI clean
-                    fetch('{% url "core:get_summaries" pk=transcription.id %}'.replace('/summaries/', '/summaries/' + latestSummary.id + '/'), {
-                        method: 'DELETE',
-                        headers: {
-                            'X-CSRFToken': '{{ csrf_token }}'
-                        }
-                    });
-                }
-            })
-            .catch(err => {
-                console.error('Polling error:', err);
-                // Continue polling on network errors
-            });
-    }, 2000); // Poll every 2 seconds
-}
-
-// Reset generate button to initial state
-function resetGenerateButton() {
-    const btn = document.getElementById('generate-summary-btn');
-    if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = '<svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg> ' + i18n.generate;
-    }
-    const progressContainer = document.getElementById('summary-progress-container');
-    if (progressContainer) {
-        progressContainer.classList.add('hidden');
-    }
-}
-
-// Auto-resume polling if a summary is currently being generated (e.g. after F5)
-{% if processing_summary %}
-(function() {
-    const btn = document.getElementById('generate-summary-btn');
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<svg class="animate-spin h-4 w-4 mr-1.5" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> ' + i18n.generating;
-    }
-    {% if processing_summary.result.is_large_model %}
-    const cpuWarn = document.getElementById('cpu-model-warning');
-    if (cpuWarn) cpuWarn.classList.remove('hidden');
-    {% endif %}
-    pollSummaryStatus();
-})();
-{% endif %}
-
-// =============================================================================
-// Summary action buttons (CSP-compliant delegation)
-// =============================================================================
-document.addEventListener('click', function(e) {
-    const copyBtn = e.target.closest('[data-copy-summary]');
-    if (copyBtn) {
-        copySummary(copyBtn.dataset.copySummary);
-        return;
-    }
-
-    const deleteBtn = e.target.closest('[data-delete-summary]');
-    if (deleteBtn) {
-        deleteSummary(deleteBtn.dataset.deleteSummary);
-        return;
-    }
-});
-</script>
+{{ detail_config|json_script:"detail-config" }}
+<script src="{% static 'js/transcription_detail.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% endwith %}
 {% endblock %}

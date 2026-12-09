@@ -5,18 +5,10 @@
 {% block title %}{% trans "Transcriptions" %} - InkScriptio{% endblock %}
 
 {% block content %}
-<div class="md:flex md:items-center md:justify-between mb-8">
-    <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
-            {% trans "All Transcriptions" %}
-        </h2>
-    </div>
-    <div class="mt-4 flex md:ml-4 md:mt-0">
-        <a href="{% url 'core:upload' %}"
-           class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
-            + {% trans "New Transcription" %}
-        </a>
-    </div>
+<div class="mb-8">
+    <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        {% trans "All Transcriptions" %}
+    </h2>
 </div>
 
 <!-- Filters -->

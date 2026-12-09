@@ -147,7 +147,15 @@ def _dashboard_processing_context(user):
         ).select_related('transcription', 'transcription__media_file', 'template')
         if r.result.get('status') in ('queued', 'processing')
     ]
-    return {'processing': processing, 'active_summaries': active_summaries}
+    running = (sum(1 for t in processing if t.status != 'pending')
+               + sum(1 for r in active_summaries if r.result.get('status') == 'processing'))
+    waiting = len(processing) + len(active_summaries) - running
+    return {
+        'processing': processing,
+        'active_summaries': active_summaries,
+        'job_counts': {'running': running, 'waiting': waiting},
+        'queue_stats': get_queue_stats(),
+    }
 
 
 def _speaker_count(segments):
@@ -173,16 +181,16 @@ def dashboard(request):
     ).order_by('-completed_at')[:8])
     for t in recent:
         t.speaker_count = _speaker_count(t.segments)
-        t.has_summary = any(
-            r.result.get('status') not in _UNFINISHED_SUMMARY_STATUSES for r in t.summary_results
-        )
+        t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
 
-    # Statistics (from TranscriptionLog - survives transcription deletion)
-    user_logs = TranscriptionLog.objects.filter(user=request.user, status='completed')
-    total_duration = user_logs.aggregate(total=Sum('audio_duration_seconds'))['total'] or 0
+    # This month's usage (from TranscriptionLog - survives transcription deletion)
+    month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    month_logs = TranscriptionLog.objects.filter(
+        user=request.user, status='completed', created_at__gte=month_start)
+    month_duration = month_logs.aggregate(total=Sum('audio_duration_seconds'))['total'] or 0
     stats = {
-        'total_count': user_logs.count(),
-        'total_duration_minutes': int(total_duration) // 60,
+        'month_count': month_logs.count(),
+        'month_duration_minutes': int(month_duration) // 60,
     }
 
     storage_stats = (MediaFile.objects.filter(owner=request.user)
@@ -195,7 +203,6 @@ def dashboard(request):
     context = {
         'recent': recent,
         'stats': stats,
-        'queue_stats': get_queue_stats(),
         'storage_stats': storage_stats,
         'quick_upload': resolve_quick_upload_defaults(request.user),
         'quick_upload_i18n': {
@@ -507,6 +514,59 @@ def transcription_list(request):
     })
 
 
+# Speaker colours: name text + marker. Distinct hues (not only shades of ink) so
+# four or more speakers stay apart; the name is always written out as well.
+SPEAKER_PALETTE = (
+    ('text-ink-700', 'bg-ink-600'),
+    ('text-teal-800', 'bg-teal-600'),
+    ('text-amber-800', 'bg-amber-500'),
+    ('text-rose-800', 'bg-rose-500'),
+    ('text-violet-800', 'bg-violet-500'),
+    ('text-lime-800', 'bg-lime-600'),
+)
+
+
+def is_usable_summary(summary):
+    """A summary that finished and has something to show (badge, excerpt and tab)."""
+    return summary.result.get('status') not in _UNFINISHED_SUMMARY_STATUSES
+
+
+def _speaker_styles(segments):
+    """Map speaker name -> palette entry, by order of first appearance in the whole transcript."""
+    styles = {}
+    for seg in segments or []:
+        name = seg.get('speaker')
+        if name and name not in styles:
+            styles[name] = SPEAKER_PALETTE[len(styles) % len(SPEAKER_PALETTE)]
+    return styles
+
+
+def _segment_groups(display_segments, styles):
+    """Group consecutive segments of one speaker for display.
+
+    A group also breaks where the original indexes jump (the ?flagged=1 filter),
+    so a heading never spans hidden text. Segments keep their original index:
+    the flag toggle and speaker edits address rows by it.
+    """
+    groups = []
+    previous_index = None
+    for index, segment in display_segments:
+        speaker = segment.get('speaker') or ''
+        contiguous = previous_index is not None and index == previous_index + 1
+        if groups and contiguous and groups[-1]['speaker'] == speaker:
+            groups[-1]['segments'].append((index, segment))
+        else:
+            text_class, dot_class = styles.get(speaker, ('text-stone-700', 'bg-stone-400'))
+            groups.append({
+                'speaker': speaker,
+                'text_class': text_class,
+                'dot_class': dot_class,
+                'segments': [(index, segment)],
+            })
+        previous_index = index
+    return groups
+
+
 @login_required
 def transcription_detail(request, pk):
     """Show transcription detail."""
@@ -537,6 +597,15 @@ def transcription_detail(request, pk):
     else:
         display_segments = all_segments
     has_flagged = any(s.get('flagged') for s in (transcription.segments or []))
+
+    speaker_styles = _speaker_styles(transcription.segments)
+    segment_groups = _segment_groups(display_segments, speaker_styles)
+    speakers = [
+        {'name': sp['name'], 'count': sp['count'],
+         'dot_class': speaker_styles.get(sp['name'], ('', 'bg-stone-400'))[1]}
+        for sp in transcription.get_unique_speakers()
+    ]
+    usable_summaries = [s for s in summaries if is_usable_summary(s)]
 
     # Flagged segments data for waveform markers (Task 4)
     flagged_segments_data = [
@@ -569,17 +638,80 @@ def transcription_detail(request, pk):
             elif status == 'queued':
                 summary_queue_waiting += 1
 
-    return render(request, 'core/transcription_detail.html', {
-        'transcription': transcription,
-        'ai_disclosure': {
-            'transcription': site_settings.get_ai_disclosure('transcription'),
-            'summary': site_settings.get_ai_disclosure('summary'),
+    ai_disclosure = {
+        'transcription': site_settings.get_ai_disclosure('transcription'),
+        'summary': site_settings.get_ai_disclosure('summary'),
+    }
+    has_siblings = bool(transcription.media_file) and transcription.get_sibling_transcriptions().exists()
+    media_url = (
+        reverse('core:file_stream', args=[transcription.media_file.pk])
+        if transcription.media_file else ''
+    )
+    # Everything static/js/transcription_detail.js needs, as one JSON blob.
+    detail_config = {
+        'urls': {
+            'save': reverse('core:transcription_save', args=[transcription.pk]),
+            'renameSpeaker': reverse('core:transcription_rename_speaker', args=[transcription.pk]),
+            'summaries': reverse('core:get_summaries', args=[transcription.pk]),
+            'generateSummary': reverse('core:generate_summary', args=[transcription.pk]),
+            'tagAutocomplete': reverse('core:tag_autocomplete'),
+            'addTag': reverse('core:transcription_add_tag', args=[transcription.pk]),
+            'media': media_url,
         },
+        'fallbackTitle': transcription.display_filename,
+        'hasSiblings': has_siblings,
+        'processingSummaryId': str(processing_summary.id) if processing_summary else None,
+        'processingSummaryLarge': bool(processing_summary and processing_summary.result.get('is_large_model')),
+        'flagged': flagged_segments_data,
+        'aiDisclosure': ai_disclosure,
+        'i18n': {
+            'titleUpdated': _('Title updated'),
+            'confirmCancel': _('Are you sure you want to cancel this transcription?'),
+            'confirmDeleteMediaSiblings': _('Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them.'),
+            'confirmDeleteMediaContinue': _('Continue?'),
+            'confirmDeleteMedia': _('Delete the media file? The transcription will be preserved.'),
+            'copiedToClipboard': _('Copied to clipboard!'),
+            'failedRenameSpeaker': _('Failed to rename speaker. Please try again.'),
+            'renameSpeakerAllSegments': _('Rename Speaker (All Segments)'),
+            'editSpeaker': _('Edit Speaker'),
+            'assignSpeaker': _('Assign Speaker'),
+            'speakerName': _('Speaker name'),
+            'speakerPlaceholder': _('e.g., Michael, Host, Guest 1'),
+            'justThisSegment': _('Just this segment'),
+            'allSegmentsOf': _('All segments of'),
+            'applyTo': _('Apply to'),
+            'cancel': _('Cancel'),
+            'save': _('Save'),
+            'removeSpeakerLabel': _('Remove speaker label from this segment?'),
+            'summaryCopied': _('Summary copied to clipboard!'),
+            'confirmDeleteSummary': _('Delete this summary? This cannot be undone.'),
+            'generating': _('Generating...'),
+            'generate': _('Generate'),
+            'ollamaUnavailable': _('Ollama server is not running. Start it with: ollama serve'),
+            'summaryNetworkError': _('Failed to generate summary. Network error \u2014 please try again.'),
+            'summaryTimeout': _('Summary generation timed out. Check back later.'),
+            'done': _('Done!'),
+            'summaryFailedPrefix': _('Summary generation failed:'),
+            'unknownError': _('Unknown error'),
+            'play': _('Play'),
+            'pause': _('Pause'),
+            'noMatches': _('No matches'),
+            'saveFailed': _('Could not save. Please try again.'),
+        },
+    }
+
+    return render(request, 'core/transcription_detail.html', {
+        'detail_config': detail_config,
+        'has_siblings': has_siblings,
+        'transcription': transcription,
+        'ai_disclosure': ai_disclosure,
         'tags': transcription.tags.all(),
         'global_templates': global_templates,
         'user_templates': user_templates,
-        'summaries': summaries,
+        'summaries': usable_summaries,
         'processing_summary': processing_summary,
+        'segment_groups': segment_groups,
+        'speakers': speakers,
         'flagged_only': flagged_only,
         'display_segments': display_segments,
         'has_flagged': has_flagged,
