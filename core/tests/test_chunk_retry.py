@@ -105,7 +105,7 @@ class FreshRunResetTest(WiringBase):
                  chunk_results=[[seg(0, 5, 'old')]],
                  failed_chunks=[{'index': 4, 'start': 2400, 'end': 3005, 'error': 'old'}])
 
-    def check(self, function, helper, **patches):
+    def check(self, function, helper):
         t = self.make_transcription(**self.stale)
         seen = []
 
@@ -121,9 +121,6 @@ class FreshRunResetTest(WiringBase):
                 patch('core.utils.split_audio', return_value=[('p0', 0, 605), ('p1', 600, 1300)]), \
                 patch('core.tasks.run_diarization_only', return_value=[]), \
                 patch(helper, side_effect=chunk_ok):
-            for target, value in patches.items():
-                patch(target, value).start()
-            self.addCleanup(patch.stopall)
             text, _ = function(t, 'audio.wav')
         t.refresh_from_db()
         self.assertEqual(seen[0], ([], 0, 0))
@@ -147,6 +144,12 @@ class StoreChunkResultTest(WiringBase):
         self.assertEqual(len(t.chunk_results), 2)
         self.assertEqual(t.chunk_results[1],
                          {'index': 1, 'start': 600, 'end': 1205, 'segments': [seg(600, 605, 'second')]})
+
+    def test_item_with_a_malformed_index_is_not_replaced(self):
+        t = self.make_transcription(chunk_results=[{'index': True, 'segments': [seg(0, 5, 'odd')]}])
+        tasks._store_chunk_result(t, 1, 600, [seg(600, 605, 'b')], 1205)
+        t.refresh_from_db()
+        self.assertEqual(len(t.chunk_results), 2)
 
     def test_results_stored_meanwhile_by_another_task_are_kept(self):
         t = self.make_transcription(chunk_results=[])
@@ -574,8 +577,8 @@ class RetryViewTest(WiringBase):
         self.assertTrue(self.t.supports_chunk_retry)
 
 
-class AllChunksFailedRuleTest(WiringBase):
-    """A chunked run is failed only when every chunk failed, not when the rest was silent."""
+class ChunkedRunWithoutTextTest(WiringBase):
+    """A chunked run with failed chunks and no text fails; the message says how many chunks failed."""
 
     def run_chunked(self, failed, total):
         t = self.make_transcription(whisper_model=Transcription.WhisperModel.WHISPERX)
@@ -592,18 +595,26 @@ class AllChunksFailedRuleTest(WiringBase):
         with patch('core.utils.is_whisper_model_available', return_value=True), \
                 patch('core.tasks.get_audio_duration', return_value=1300.0), \
                 patch('core.tasks.transcribe_whisperx_chunked', side_effect=chunked), \
-                patch('core.tasks._send_transcription_notification'), \
-                patch('core.automations.engine.evaluate_triggers'):
+                patch('core.tasks._send_transcription_notification') as notify, \
+                patch('core.automations.engine.evaluate_triggers') as evaluate:
             tasks.transcribe_audio_logic(task_self, str(t.id))
         t.refresh_from_db()
+        self.assertEqual(t.status, Transcription.Status.FAILED)
+        self.assertEqual(notify.call_args.args[1], 'transcription_failed')
+        evaluate.assert_not_called()
+        self.assertIsNotNone(t.media_file)
         return t
 
-    def test_one_failed_and_one_silent_chunk_is_a_partial_transcript(self):
+    def test_failed_and_silent_chunks_fail_with_an_accurate_message(self):
         t = self.run_chunked([{'index': 1, 'start': 600, 'end': 1300, 'error': 'boom'}], 2)
-        self.assertEqual(t.status, Transcription.Status.COMPLETED)
+        self.assertEqual(t.error_message,
+                         '1 of 2 chunks failed to transcribe and the rest contained no speech. First error: boom')
         self.assertEqual(len(t.failed_chunks), 1)
 
-    def test_every_chunk_failed_fails_the_transcription(self):
+    def test_every_chunk_failed(self):
         t = self.run_chunked([{'index': 0, 'error': 'boom'}, {'index': 1, 'error': 'boom'}], 2)
-        self.assertEqual(t.status, Transcription.Status.FAILED)
-        self.assertIn('All 2 chunks failed', t.error_message)
+        self.assertEqual(t.error_message, 'All 2 chunks failed to transcribe. First error: boom')
+
+    def test_unknown_total_keeps_the_old_message(self):
+        t = self.run_chunked([{'index': 0, 'error': 42}], 0)
+        self.assertEqual(t.error_message, 'All 1 chunks failed to transcribe. First error: 42')

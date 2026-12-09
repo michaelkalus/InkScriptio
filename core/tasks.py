@@ -744,7 +744,7 @@ def _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk
     stored meanwhile by another task are kept.
     """
     from django.db import transaction
-    from core.utils import chunk_result_entry
+    from core.utils import chunk_result_entry, is_indexed_chunk_result
 
     with transaction.atomic():
         row = _locked_transcription(transcription)
@@ -753,7 +753,7 @@ def _store_chunk_result(transcription, chunk_index, chunk_start, segments, chunk
             return
         results = [
             item for item in (row.chunk_results or [])
-            if not (isinstance(item, dict) and item.get('index') == chunk_index)
+            if not (is_indexed_chunk_result(item) and item['index'] == chunk_index)
         ]
         results.append(chunk_result_entry(chunk_index, chunk_start, segments, chunk_end))
         row.chunk_results = results
@@ -1811,13 +1811,19 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         # Complete or fail based on results
         transcription.refresh_from_db()
         if transcription.status != 'cancelled':
-            # If chunked and ALL chunks failed, mark as failed. A run where
-            # some chunks failed and the others were silent is a partial
-            # (empty) transcript, not a failure.
-            failed_count = len({c.get('index') for c in (transcription.failed_chunks or [])})
-            all_failed = failed_count >= transcription.total_chunks if transcription.total_chunks else True
-            if transcription.is_chunked and transcription.failed_chunks and not full_text.strip() and all_failed:
-                error_msg = f"All {failed_count} chunks failed to transcribe. First error: {transcription.failed_chunks[0].get('error', 'Unknown')[:200]}"
+            # A chunked run with failed chunks and no text at all is a failure:
+            # there is nothing to deliver, the source file must stay for a
+            # retry and no automation may run on it. Only the message tells
+            # "every chunk failed" from "some failed, the rest was silent".
+            if transcription.is_chunked and transcription.failed_chunks and not full_text.strip():
+                failed_count = len(transcription.failed_chunks)
+                total = transcription.total_chunks
+                first_error = str(transcription.failed_chunks[0].get('error', 'Unknown'))[:200]
+                if total and failed_count < total:
+                    error_msg = (f"{failed_count} of {total} chunks failed to transcribe and the rest "
+                                 f"contained no speech. First error: {first_error}")
+                else:
+                    error_msg = f"All {failed_count} chunks failed to transcribe. First error: {first_error}"
                 transcription.fail(error_message=error_msg)
                 _create_transcription_log(transcription, 'failed')
                 _send_transcription_notification(transcription, 'transcription_failed', error_message=error_msg)
