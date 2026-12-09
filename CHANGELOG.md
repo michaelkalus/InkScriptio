@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- The administration is available in Czech as well as English: the menu, model and field names, help texts, Site Settings groups, the demo link, Celery and diagnostics panels (including the test results), the usage report and the messages shown after saving. The language is switched in the account menu at the bottom left of the administration and is saved to the profile, the same as in the application. The manual shows the administration screenshots in the language of the manual
 - `CACHE_URL`: the rate-limit counters (login, upload and others) can be kept in Redis (`CACHE_URL=redis://redis:6379/1`, set in `.env.example`), where they survive a restart and are shared by all processes. Without it the cache stays in the memory of the web process, as before. Existing installations: add the line to `.env` and restart the stack
 - Transcription detail: search also matches speaker names and IDs (typing `SPEAKER_03` or a renamed speaker's name finds that speaker's segments; an exact speaker name matches only that speaker)
 - Deployed version in the page footer and an **About** page (`/about/`), both for signed-in users only (nothing is shown on the login page), that shows whether the installation runs a released version or a development build ("3 changes after release v0.6.0"), with links to the manual, releases, source code and license, plus the full version string and the commit

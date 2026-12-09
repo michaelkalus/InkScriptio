@@ -4417,3 +4417,1972 @@ msgstr "{shown} z {total} segmentů"
 #, python-format
 msgid "Show only segments of %(name)s"
 msgstr "Zobrazit jen segmenty řečníka %(name)s"
+
+# Admin interface: settings, panels, diagnostics, model help texts
+msgid "User who performed the action (null for failed logins)"
+msgstr "Uživatel, který akci provedl (prázdné u neúspěšných přihlášení)"
+
+msgid "Username (stored separately for failed login attempts)"
+msgstr ""
+"Uživatelské jméno (ukládá se zvlášť kvůli neúspěšným pokusům o přihlášení)"
+
+msgid "Additional event details (filename, file_size, etc.)"
+msgstr "Další podrobnosti události (název souboru, velikost souboru apod.)"
+
+msgid "User label, e.g. \"AI Noter\""
+msgstr "Popisek od uživatele, např. „AI Noter“"
+
+msgid "Model Info"
+msgstr "Informace o modelu"
+
+msgid "Result"
+msgstr "Výsledek"
+
+msgid "Metadata"
+msgstr "Metadata"
+
+msgid "Permissions"
+msgstr "Oprávnění"
+
+msgid ""
+"Shortcut: turns both switches below on or off at once. What is saved are the"
+" values of the two switches."
+msgstr ""
+"Zkratka: zapne nebo vypne oba přepínače níže najednou. Ukládají se hodnoty "
+"obou dílčích přepínačů."
+
+msgid "Automation external channels"
+msgstr "Externí kanály automatizací"
+
+msgid "Nothing checked = automations cannot send content anywhere"
+msgstr "Nic nezaškrtnuto = automatizace nesmějí obsah nikam odesílat"
+
+msgid "Default Values for New Users"
+msgstr "Výchozí hodnoty pro nové uživatele"
+
+msgid "These values are used when a user has not set their own preference."
+msgstr "Tyto hodnoty se použijí, pokud si uživatel nenastavil vlastní."
+
+msgid "Enabled Models"
+msgstr "Povolené modely"
+
+msgid ""
+"Check the models available in the upload form dropdown. Nothing checked = "
+"all models shown. Listed models are the built-in ones; availability still "
+"depends on installed dependencies (e.g. nvidia-parakeet needs NeMo). Use the"
+" text field to add custom keys not in the built-in list."
+msgstr ""
+"Zaškrtněte modely, které se mají nabízet ve formuláři pro nahrání. Nic "
+"nezaškrtnuto = zobrazí se všechny modely. V seznamu jsou vestavěné modely; "
+"dostupnost dál závisí na nainstalovaných závislostech (např. nvidia-parakeet"
+" potřebuje NeMo). Textovým polem přidáte vlastní klíče, které ve vestavěném "
+"seznamu nejsou."
+
+msgid "Transcription Languages"
+msgstr "Jazyky přepisu"
+
+msgid ""
+"Languages users can choose when they start a transcription. Nothing checked "
+"= every language is offered. Not every model supports every language: a "
+"model that cannot transcribe the chosen language is refused with a message. "
+"See the language table in the documentation."
+msgstr ""
+"Jazyky, které si uživatelé mohou zvolit při spuštění přepisu. Nic "
+"nezaškrtnuto = nabízejí se všechny jazyky. Ne každý model podporuje každý "
+"jazyk: model, který zvolený jazyk přepsat neumí, je odmítnut s hlášením. Viz"
+" tabulka jazyků v dokumentaci."
+
+msgid "Organization-wide Limits"
+msgstr "Limity pro celou organizaci"
+
+msgid ""
+"Maximum retention allowed. Overrides user preferences if exceeded. "
+"audit_retention_days limits how long audit logs are kept (GDPR minimisation "
+"vs. NIS2 traceability; recommended 365-730)."
+msgstr ""
+"Nejdelší povolená doba uchování. Pokud ji nastavení uživatele překročí, má "
+"přednost tento limit. Doba uchování auditních záznamů (audit_retention_days)"
+" určuje, jak dlouho se uchovávají auditní logy (minimalizace dat podle GDPR "
+"vs. dohledatelnost podle NIS2; doporučeno 365-730)."
+
+msgid "Chunking Configuration"
+msgstr "Dělení na části"
+
+msgid ""
+"Settings for processing large audio files (>15 min) in chunks. "
+"note_retention_hours controls how long ephemeral device notes are kept "
+"before purge."
+msgstr ""
+"Nastavení zpracování dlouhých nahrávek (>15 min) po částech. Doba uchování "
+"poznámek (note_retention_hours) určuje, jak dlouho se uchovávají dočasné "
+"poznámky ze zařízení, než se smažou."
+
+msgid "AI Summarization (Ollama)"
+msgstr "AI sumarizace (Ollama)"
+
+msgid ""
+"Configuration for AI-powered summarization using Ollama. Default model runs "
+"on GPU (fast, limited context). Large model is CPU fallback for long "
+"transcriptions."
+msgstr ""
+"Nastavení AI sumarizace přes Ollama. Výchozí model běží na GPU (rychlý, "
+"omezený kontext). Velký model je záloha na CPU pro dlouhé přepisy."
+
+msgid "Cloud Summarization (Anthropic)"
+msgstr "Cloudová sumarizace (Anthropic)"
+
+msgid ""
+"Force secure mode for all users — disables cloud processing site-wide "
+"(superusers exempt)."
+msgstr ""
+"Vynutí bezpečný režim pro všechny uživatele — vypne cloudové zpracování v "
+"celé aplikaci (superuživatelů se netýká)."
+
+msgid ""
+"Live recording and real-time transcription settings. For cloud, only "
+"Deepgram Nova-3 supports real-time streaming — other cloud models (OpenAI, "
+"Google STT, ElevenLabs) are batch-only. For local, Turbo is recommended for "
+"best real-time performance."
+msgstr ""
+"Nastavení živého nahrávání a přepisu v reálném čase. Z cloudových modelů umí"
+" streamovat v reálném čase jen Deepgram Nova-3 — ostatní (OpenAI, Google "
+"STT, ElevenLabs) zpracovávají pouze hotové soubory. Z lokálních modelů "
+"doporučujeme Turbo, v reálném čase je nejrychlejší."
+
+msgid "Email Notifications"
+msgstr "E-mailová oznámení"
+
+msgid ""
+"Global kill-switch for email notifications. Requires EMAIL_HOST to be "
+"configured in .env"
+msgstr ""
+"Globální vypínač e-mailových oznámení. Vyžaduje nastavený EMAIL_HOST v .env"
+
+msgid "AI Disclosure (AI Act art. 50)"
+msgstr "Označení obsahu AI (AI Act čl. 50)"
+
+msgid ""
+"Notice that the text was created by AI. Added as a visible line to "
+"TXT/PDF/DOCX exports and clipboard copies, and written to file metadata (PDF"
+" Subject/Keywords/XMP, DOCX properties, WebVTT NOTE)."
+msgstr ""
+"Upozornění, že text vytvořila AI. Přidává se jako viditelný řádek do exportů"
+" TXT/PDF/DOCX a do textu zkopírovaného do schránky a zapisuje se do metadat "
+"souboru (PDF Subject/Keywords/XMP, vlastnosti DOCX, WebVTT NOTE)."
+
+msgid "SSO / Azure AD"
+msgstr "SSO / Azure AD"
+
+msgid ""
+"Single Sign-On via Azure AD (OpenID Connect). Requires AZURE_SSO_CLIENT_ID, "
+"AZURE_SSO_CLIENT_SECRET, and AZURE_SSO_TENANT_ID to be set in .env"
+msgstr ""
+"Jednotné přihlášení přes Azure AD (OpenID Connect). Vyžaduje nastavené "
+"AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET a AZURE_SSO_TENANT_ID v .env"
+
+msgid "Demo Access"
+msgstr "Demo přístup"
+
+msgid ""
+"Configure a demo user account and generate time-limited login links. The "
+"selected user should have secure mode enforced to restrict cloud access."
+msgstr ""
+"Nastavte demo účet a generujte časově omezené přihlašovací odkazy. Zvolený "
+"uživatel by měl mít vynucený bezpečný režim, aby neměl přístup ke cloudu."
+
+#, python-format
+msgid ""
+"SSO is enabled but the following environment variables are not set: "
+"%(variables)s. The SSO button will NOT appear on the login page until these "
+"are configured in .env and the app is restarted."
+msgstr ""
+"SSO je zapnuté, ale nejsou nastavené tyto proměnné prostředí: %(variables)s."
+" Tlačítko SSO se na přihlašovací stránce NEZOBRAZÍ, dokud je nenastavíte v "
+".env a aplikaci nerestartujete."
+
+msgid "Refreshing..."
+msgstr "Obnovuji..."
+
+msgid "Updated"
+msgstr "Aktualizováno"
+
+msgid "Failed to load:"
+msgstr "Načtení selhalo:"
+
+msgid "Workers"
+msgstr "Workery"
+
+msgid "No workers detected"
+msgstr "Nenalezen žádný worker"
+
+msgid "Worker"
+msgstr "Worker"
+
+msgid "Queues"
+msgstr "Fronty"
+
+msgid "Current Task"
+msgstr "Aktuální úloha"
+
+msgid "online"
+msgstr "online"
+
+msgid "offline"
+msgstr "offline"
+
+msgid "idle"
+msgstr "nečinný"
+
+msgid "Queue"
+msgstr "Fronta"
+
+msgid "Active Transcriptions"
+msgstr "Probíhající přepisy"
+
+msgid "processing"
+msgstr "zpracovává se"
+
+msgid "pending"
+msgstr "čeká"
+
+msgid "Testing..."
+msgstr "Testuji..."
+
+msgid "Running test..."
+msgstr "Test běží..."
+
+msgid "Request failed:"
+msgstr "Požadavek selhal:"
+
+msgid "Retest"
+msgstr "Otestovat znovu"
+
+msgid "Active link"
+msgstr "Aktivní odkaz"
+
+msgid "Expires:"
+msgstr "Platí do:"
+
+msgid "No active demo link."
+msgstr "Žádný aktivní demo odkaz."
+
+msgid "Copied!"
+msgstr "Zkopírováno!"
+
+msgid ""
+"Revoke the active demo link? Anyone with the link will no longer be able to "
+"log in."
+msgstr ""
+"Zneplatnit aktivní demo odkaz? Nikdo, kdo odkaz má, se už jeho pomocí "
+"nepřihlásí."
+
+msgid "Permission denied"
+msgstr "Přístup odepřen"
+
+#, python-format
+msgid "Unknown test: %(name)s"
+msgstr "Neznámý test: %(name)s"
+
+msgid "POST required"
+msgstr "Vyžadován požadavek POST"
+
+msgid ""
+"No demo user configured. Select a user in Demo Access settings and save "
+"first."
+msgstr ""
+"Není nastaven demo uživatel. Nejdřív ho vyberte v části Demo přístup a "
+"uložte."
+
+msgid "Demo user account is inactive."
+msgstr "Účet demo uživatele není aktivní."
+
+msgid "Days must be between 1 and 365."
+msgstr "Počet dní musí být od 1 do 365."
+
+msgid "Usage Report"
+msgstr "Přehled využití"
+
+msgid "Profile & Settings"
+msgstr "Profil a nastavení"
+
+msgid "User Preferences"
+msgstr "Předvolby uživatele"
+
+msgid "Values the user can change at /settings/"
+msgstr "Hodnoty, které si uživatel může změnit na /settings/"
+
+msgid "Admin Controls"
+msgstr "Nastavení správce"
+
+msgid "Admin-only overrides (user cannot change these)"
+msgstr "Hodnoty, které nastavuje jen správce (uživatel je změnit nemůže)"
+
+msgid "Auth"
+msgstr "Přihlášení"
+
+#, python-format
+msgid "User \"%(username)s\" has no email address."
+msgstr "Uživatel „%(username)s“ nemá e-mailovou adresu."
+
+#, python-format
+msgid "User \"%(username)s\" does not use password authentication (SSO)."
+msgstr "Uživatel „%(username)s“ se nepřihlašuje heslem (SSO)."
+
+msgid "SMTP is not configured (EMAIL_HOST)."
+msgstr "SMTP není nastaveno (EMAIL_HOST)."
+
+#, python-format
+msgid "Password reset email queued for %(email)s."
+msgstr "E-mail pro obnovení hesla byl zařazen k odeslání na %(email)s."
+
+#, python-format
+msgid "Failed to queue password reset email: %(error)s"
+msgstr "E-mail pro obnovení hesla se nepodařilo zařadit k odeslání: %(error)s"
+
+#, python-format
+msgid "User \"%(username)s\" created without email — no welcome email sent."
+msgstr ""
+"Uživatel „%(username)s“ byl vytvořen bez e-mailu — uvítací e-mail se "
+"neodeslal."
+
+#, python-format
+msgid ""
+"User \"%(username)s\" created. Email notifications are disabled globally — "
+"no welcome email sent."
+msgstr ""
+"Uživatel „%(username)s“ byl vytvořen. E-mailová oznámení jsou globálně "
+"vypnutá — uvítací e-mail se neodeslal."
+
+#, python-format
+msgid ""
+"User \"%(username)s\" created. SMTP is not configured (EMAIL_HOST) — no "
+"welcome email sent."
+msgstr ""
+"Uživatel „%(username)s“ byl vytvořen. SMTP není nastaveno (EMAIL_HOST) — "
+"uvítací e-mail se neodeslal."
+
+#, python-format
+msgid ""
+"User \"%(username)s\" created, but failed to queue welcome email: %(error)s"
+msgstr ""
+"Uživatel „%(username)s“ byl vytvořen, ale uvítací e-mail se nepodařilo "
+"zařadit k odeslání: %(error)s"
+
+msgid ""
+"No Celery workers detected — email will be delivered when a worker starts."
+msgstr ""
+"Nenalezen žádný Celery worker — e-mail se doručí, až se nějaký spustí."
+
+#, python-format
+msgid "User \"%(username)s\" created. Welcome email queued for %(email)s."
+msgstr ""
+"Uživatel „%(username)s“ byl vytvořen. Uvítací e-mail byl zařazen k odeslání "
+"na %(email)s."
+
+msgid "Custom"
+msgstr "Vlastní"
+
+msgid "e.g. my-finetuned-model, another-key"
+msgstr "např. my-finetuned-model, another-key"
+
+msgid "Built-in models"
+msgstr "Vestavěné modely"
+
+msgid ""
+"Nothing checked = all models available to users. Check only the models you "
+"want to expose."
+msgstr ""
+"Nic nezaškrtnuto = uživatelům jsou dostupné všechny modely. Zaškrtněte jen "
+"ty, které chcete nabízet."
+
+msgid "Add custom model keys (comma-separated)"
+msgstr "Přidat vlastní klíče modelů (oddělené čárkou)"
+
+#, python-format
+msgid "%(name)s is not configured in .env"
+msgstr "%(name)s není nastaveno v .env"
+
+msgid "No email address set on your account. Update it in your user profile."
+msgstr ""
+"Váš účet nemá nastavenou e-mailovou adresu. Doplňte ji ve svém profilu."
+
+msgid "InkScriptio — SMTP Test"
+msgstr "InkScriptio — test SMTP"
+
+msgid ""
+"This is a test email from InkScriptio. Your SMTP configuration is working "
+"correctly."
+msgstr ""
+"Toto je testovací e-mail z InkScriptio. Nastavení SMTP funguje správně."
+
+#, python-format
+msgid "%(service)s error: %(error)s"
+msgstr "Chyba %(service)s: %(error)s"
+
+msgid ""
+"Warning: no Celery workers detected — app notifications will not be "
+"delivered until a worker starts."
+msgstr ""
+"Upozornění: nenalezen žádný Celery worker — oznámení z aplikace se nedoručí,"
+" dokud se nějaký nespustí."
+
+msgid "Warning: could not verify Celery worker status."
+msgstr "Upozornění: stav Celery workerů se nepodařilo ověřit."
+
+#, python-format
+msgid "Test email sent to %(email)s."
+msgstr "Testovací e-mail odeslán na %(email)s."
+
+msgid "Ollama base URL is not configured in Site Settings"
+msgstr "Základní URL Ollama není nastavena v Nastavení webu"
+
+#, python-format
+msgid "Connected. Model \"%(model)s\" available. %(count)s model(s) total."
+msgstr "Připojeno. Model „%(model)s“ je dostupný. Modelů celkem: %(count)s."
+
+#, python-format
+msgid "Connected, but model \"%(model)s\" not found. Available: %(available)s"
+msgstr ""
+"Připojeno, ale model „%(model)s“ nebyl nalezen. Dostupné: %(available)s"
+
+msgid "none"
+msgstr "žádné"
+
+#, python-format
+msgid "Cannot connect to Ollama at %(url)s"
+msgstr "Nelze se připojit k Ollama na %(url)s"
+
+#, python-format
+msgid "API key valid. Whisper models: %(models)s"
+msgstr "API klíč je platný. Modely Whisper: %(models)s"
+
+msgid "none found"
+msgstr "žádné nenalezeny"
+
+#, python-format
+msgid "%(package)s package not installed. Run: pip install %(package)s"
+msgstr ""
+"Balíček %(package)s není nainstalován. Spusťte: pip install %(package)s"
+
+msgid "ANTHROPIC_API_KEY not set and not configured in SiteSettings"
+msgstr "ANTHROPIC_API_KEY není nastaven v prostředí ani v Nastavení webu"
+
+#, python-format
+msgid "API key valid. Model: %(model)s"
+msgstr "API klíč je platný. Model: %(model)s"
+
+#, python-format
+msgid "API key configured. Model: %(model)s"
+msgstr "API klíč je nastaven. Model: %(model)s"
+
+#, python-format
+msgid "API key configured. Region: %(region)s. Model: %(model)s"
+msgstr "API klíč je nastaven. Region: %(region)s. Model: %(model)s"
+
+#, python-format
+msgid "Credentials file not found: %(path)s"
+msgstr "Soubor s přihlašovacími údaji nenalezen: %(path)s"
+
+msgid "No project_id in credentials file"
+msgstr "V souboru s přihlašovacími údaji chybí project_id"
+
+#, python-format
+msgid "Bucket: %(bucket)s (accessible)"
+msgstr "Bucket: %(bucket)s (dostupný)"
+
+#, python-format
+msgid "Bucket: %(bucket)s (NOT FOUND)"
+msgstr "Bucket: %(bucket)s (NENALEZEN)"
+
+#, python-format
+msgid "Bucket: %(bucket)s (error: %(error)s)"
+msgstr "Bucket: %(bucket)s (chyba: %(error)s)"
+
+msgid "Bucket: NOT SET (GOOGLE_STT_BUCKET required for Chirp 3)"
+msgstr "Bucket: NENASTAVEN (Chirp 3 vyžaduje GOOGLE_STT_BUCKET)"
+
+#, python-format
+msgid "Credentials valid. Project: %(project)s, Account: %(account)s"
+msgstr ""
+"Přihlašovací údaje jsou platné. Projekt: %(project)s, účet: %(account)s"
+
+msgid "Credentials file is not valid JSON"
+msgstr "Soubor s přihlašovacími údaji není platný JSON"
+
+msgid "Redis: connected"
+msgstr "Redis: připojeno"
+
+msgid "Redis: redis package not installed"
+msgstr "Redis: balíček redis není nainstalován"
+
+msgid "Celery: no workers responding"
+msgstr "Celery: žádný worker neodpovídá"
+
+#, python-format
+msgid "%(worker)s [%(queues)s] (%(count)s task(s))"
+msgstr "%(worker)s [%(queues)s] (úloh: %(count)s)"
+
+#, python-format
+msgid "Celery: %(count)s worker(s)"
+msgstr "Celery: workerů: %(count)s"
+
+#, python-format
+msgid ""
+"Note: %(workers)s workers detected but only %(hostnames)s unique "
+"hostname(s). Use -n flag to set unique names (e.g. %(example)s)"
+msgstr ""
+"Poznámka: nalezeno workerů: %(workers)s, ale unikátních názvů hostitele jen:"
+" %(hostnames)s. Unikátní názvy nastavíte přepínačem -n (např. %(example)s)"
+
+#, python-format
+msgid "Missing queues: %(queues)s"
+msgstr "Chybějící fronty: %(queues)s"
+
+msgid "pyannote (diarization)"
+msgstr "pyannote (rozpoznání mluvčích)"
+
+#, python-format
+msgid "Additional: %(models)s"
+msgstr "Další: %(models)s"
+
+#, python-format
+msgid "%(name)s not configured"
+msgstr "%(name)s není nastaveno"
+
+#, python-format
+msgid "SSO configured (tenant: %(tenant)s...) but disabled in SiteSettings"
+msgstr ""
+"SSO je nastavené (tenant: %(tenant)s...), ale v Nastavení webu vypnuté"
+
+#, python-format
+msgid ""
+"SSO enabled. Tenant: %(tenant)s... JWKS: %(keys)s keys. Allowed groups: "
+"%(groups)s"
+msgstr ""
+"SSO je zapnuté. Tenant: %(tenant)s... JWKS: klíčů: %(keys)s. Povolené "
+"skupiny: %(groups)s"
+
+msgid "all"
+msgstr "všechny"
+
+#, python-format
+msgid "SSO configured but JWKS endpoint unreachable: %(error)s"
+msgstr "SSO je nastavené, ale endpoint JWKS není dostupný: %(error)s"
+
+msgid "Unknown"
+msgstr "Neznámý"
+
+msgid "Size in bytes"
+msgstr "Velikost v bajtech"
+
+msgid "Celery task ID for audio extraction in progress"
+msgstr "ID úlohy Celery pro probíhající extrakci zvuku"
+
+msgid "Source video file this audio was extracted from"
+msgstr "Zdrojové video, ze kterého byl zvuk extrahován"
+
+msgid "How the file was created"
+msgstr "Jak soubor vznikl"
+
+msgid "Original URL when file is being downloaded asynchronously"
+msgstr "Původní URL, pokud se soubor stahuje asynchronně"
+
+msgid "True while async download task is running; file field is empty"
+msgstr ""
+"Zapnuto, dokud běží asynchronní stahování; pole souboru je zatím prázdné"
+
+msgid "Bytes downloaded so far (updated during async URL download)"
+msgstr ""
+"Dosud stažené bajty (aktualizuje se během asynchronního stahování z URL)"
+
+msgid "Expected total bytes from Content-Length header; 0 = unknown"
+msgstr ""
+"Očekávaná celková velikost v bajtech z hlavičky Content-Length; 0 = neznámá"
+
+msgid "Direct owner reference (for when media_file is deleted)"
+msgstr "Přímý odkaz na vlastníka (pro případ, že je mediální soubor smazán)"
+
+msgid "Custom title for this transcription"
+msgstr "Vlastní název přepisu"
+
+msgid "Current processing step (e.g. Extracting audio)"
+msgstr "Aktuální krok zpracování (např. extrakce zvuku)"
+
+msgid "List of segments with timestamps: [{\"start\": 0.0, \"end\": 2.5, \"text\": \"...\"}]"
+msgstr ""
+"Seznam segmentů s časovými značkami: [{\"start\": 0.0, \"end\": 2.5, "
+"\"text\": \"...\"}]"
+
+msgid "Notes about processing issues (e.g., chunks that needed fallback)"
+msgstr ""
+"Poznámky k potížím při zpracování (např. části, které potřebovaly záložní "
+"model)"
+
+msgid "Celery task ID for cancellation"
+msgstr "ID úlohy Celery pro zrušení"
+
+msgid "Real time spent processing in seconds"
+msgstr "Skutečná doba zpracování v sekundách"
+
+msgid "Delete media file after transcription completes"
+msgstr "Smazat mediální soubor po dokončení přepisu"
+
+msgid "Send email notification when transcription completes or fails"
+msgstr "Poslat e-mailové oznámení, když přepis skončí nebo selže"
+
+msgid "Whether this transcription was created from live recording"
+msgstr "Zda přepis vznikl z živého nahrávání"
+
+msgid "Streaming preview segments from live transcription session"
+msgstr "Náhledové segmenty ze živého přepisu"
+
+msgid "ID of the LiveSession that created this transcription"
+msgstr "ID živé relace, ze které přepis vznikl"
+
+msgid "Whether speaker diarization is running in the background"
+msgstr "Zda na pozadí běží rozpoznání mluvčích"
+
+msgid ""
+"Ephemeral device note: hidden from the web UI and purged after "
+"note_retention_hours."
+msgstr ""
+"Dočasná poznámka ze zařízení: ve webovém rozhraní se nezobrazuje a po "
+"uplynutí doby uchování poznámek (note_retention_hours) se smaže."
+
+msgid ""
+"Idempotency key for API uploads: quote(device_id) + \":\" + "
+"quote(recording_id)"
+msgstr ""
+"Klíč idempotence pro nahrání přes API: quote(device_id) + \":\" + "
+"quote(recording_id)"
+
+msgid "Original filename (preserved when media file is deleted)"
+msgstr "Původní název souboru (zůstává po smazání mediálního souboru)"
+
+msgid "Original MIME type (preserved when media file is deleted)"
+msgstr "Původní typ MIME (zůstává po smazání mediálního souboru)"
+
+msgid "Original file size in bytes (preserved when media file is deleted)"
+msgstr ""
+"Původní velikost souboru v bajtech (zůstává po smazání mediálního souboru)"
+
+msgid "Original duration in seconds (preserved when media file is deleted)"
+msgstr "Původní délka v sekundách (zůstává po smazání mediálního souboru)"
+
+msgid "Original upload timestamp (preserved when media file is deleted)"
+msgstr "Původní čas nahrání (zůstává po smazání mediálního souboru)"
+
+msgid "When the media file was deleted"
+msgstr "Kdy byl mediální soubor smazán"
+
+msgid ""
+"Why the media file was deleted (empty = unknown, deleted before this was "
+"tracked)"
+msgstr ""
+"Proč byl mediální soubor smazán (prázdné = neznámo, smazán dřív, než se "
+"důvod začal evidovat)"
+
+msgid "Whether this transcription uses chunked processing"
+msgstr "Zda se přepis zpracovává po částech"
+
+msgid "Total number of chunks for this transcription"
+msgstr "Celkový počet částí přepisu"
+
+msgid "Number of chunks completed"
+msgstr "Počet dokončených částí"
+
+msgid "List of failed chunks with error info"
+msgstr "Seznam neúspěšných částí s informací o chybě"
+
+msgid "Pyannote diarization result for speaker mapping"
+msgstr "Výsledek rozpoznání mluvčích (pyannote) pro přiřazení mluvčích"
+
+msgid "Partial results from each chunk"
+msgstr "Dílčí výsledky jednotlivých částí"
+
+msgid "Position in processing queue"
+msgstr "Pořadí ve frontě zpracování"
+
+msgid "Estimated wait time before processing starts"
+msgstr "Odhadovaná doba čekání na začátek zpracování"
+
+msgid "Template used for this summary (null for flashcards)"
+msgstr "Šablona použitá pro tento souhrn (prázdné u kartiček)"
+
+msgid "Specific model used (e.g., llama3.2, gpt-4o-mini)"
+msgstr "Konkrétní použitý model (např. llama3.2, gpt-4o-mini)"
+
+msgid "Total tokens consumed (if available)"
+msgstr "Celkem spotřebovaných tokenů (pokud je údaj k dispozici)"
+
+msgid "Time taken to generate result"
+msgstr "Doba generování výsledku"
+
+msgid "Template name (e.g. \"Business meeting\")"
+msgstr "Název šablony (např. „Obchodní schůzka“)"
+
+msgid "Instructions for the LLM: what the summary should contain"
+msgstr "Instrukce pro LLM: co má souhrn obsahovat"
+
+msgid "Visible to all users (only an admin can create a global template)"
+msgstr ""
+"Viditelná všem uživatelům (globální šablonu může vytvořit jen správce)"
+
+msgid "Empty = global template created by an admin"
+msgstr "Prázdné = globální šablona vytvořená správcem"
+
+msgid "Default Whisper model for new users"
+msgstr "Výchozí model Whisper pro nové uživatele"
+
+msgid "Default processing strategy for new users"
+msgstr "Výchozí strategie zpracování pro nové uživatele"
+
+msgid "Default file retention in days (null = never delete)"
+msgstr "Výchozí doba uchování souborů ve dnech (prázdné = nikdy nemazat)"
+
+msgid "Default transcription retention in days (null = never delete)"
+msgstr "Výchozí doba uchování přepisů ve dnech (prázdné = nikdy nemazat)"
+
+msgid "Maximum file retention allowed (null = no limit)"
+msgstr "Nejdelší povolená doba uchování souborů (prázdné = bez limitu)"
+
+msgid "Maximum transcription retention allowed (null = no limit)"
+msgstr "Nejdelší povolená doba uchování přepisů (prázdné = bez limitu)"
+
+msgid ""
+"Delete AI summaries older than N days, for all users (null = no separate "
+"limit). A summary is always deleted together with its transcription as well."
+msgstr ""
+"Mazat AI souhrny starší než N dní, pro všechny uživatele (prázdné = bez "
+"samostatného limitu). Souhrn se navíc vždy smaže spolu se svým přepisem."
+
+msgid ""
+"Delete audit logs (auditlog entries, audit events) older than N days and "
+"strip filenames from usage statistics older than N days (null = keep "
+"forever)."
+msgstr ""
+"Mazat auditní logy (záznamy auditlogu, události auditu) starší než N dní a "
+"odstranit názvy souborů ze statistik využití starších než N dní (prázdné = "
+"uchovávat trvale)."
+
+msgid "Duration of each chunk in minutes for large file processing"
+msgstr "Délka jedné části v minutách při zpracování velkých souborů"
+
+msgid "Overlap between chunks in seconds to avoid word cutoff"
+msgstr "Překryv mezi částmi v sekundách, aby se neuřízla slova"
+
+msgid "Hours to keep an ephemeral device note before it is purged."
+msgstr "Kolik hodin se uchovává dočasná poznámka ze zařízení, než se smaže."
+
+msgid ""
+"Local models available to users, e.g. [\"whisperx-large-v3\", \"large-v3\", "
+"\"turbo\"]"
+msgstr ""
+"Lokální modely dostupné uživatelům, např. [\"whisperx-large-v3\", "
+"\"large-v3\", \"turbo\"]"
+
+msgid "Cloud models available to users, e.g. [\"google-stt\", \"elevenlabs-stt\"]"
+msgstr ""
+"Cloudové modely dostupné uživatelům, např. [\"google-stt\", \"elevenlabs-"
+"stt\"]"
+
+msgid "Ollama API base URL"
+msgstr "Základní URL Ollama API"
+
+msgid "Default Ollama model for summarization (GPU — fast, smaller context)"
+msgstr "Výchozí model Ollama pro sumarizaci (GPU — rychlý, menší kontext)"
+
+msgid ""
+"Fallback model for long texts (CPU — slower, large context). Leave empty to "
+"always use default model."
+msgstr ""
+"Záložní model pro dlouhé texty (CPU — pomalejší, velký kontext). Nechte "
+"prázdné, má-li se vždy použít výchozí model."
+
+msgid "Core"
+msgstr "Aplikace"
+
+msgid "Accounts"
+msgstr "Účty a audit"
+
+#, python-format
+msgid "%(tool)s for %(transcription)s"
+msgstr "%(tool)s: %(transcription)s"
+
+#, python-format
+msgid "%(name)s (Global)"
+msgstr "%(name)s (globální)"
+
+msgid "No Owner"
+msgstr "bez vlastníka"
+
+#, python-format
+msgid "Profile for %(username)s"
+msgstr "Profil uživatele %(username)s"
+
+#, python-format
+msgid "%(event)s by %(user)s at %(time)s"
+msgstr "%(event)s, %(user)s, %(time)s"
+
+msgid "Enabled local models"
+msgstr "Povolené lokální modely"
+
+msgid "Enabled cloud models"
+msgstr "Povolené cloudové modely"
+
+msgid "Enabled live local models"
+msgstr "Povolené lokální modely pro živý přepis"
+
+msgid "Enabled live cloud models"
+msgstr "Povolené cloudové modely pro živý přepis"
+
+msgid "Enabled transcription languages"
+msgstr "Povolené jazyky přepisu"
+
+msgid "Summary retention days"
+msgstr "Uchování souhrnů (dny)"
+
+msgid "Anthropic Model"
+msgstr "Model Anthropic"
+
+msgid ""
+"Claude model for summarization, e.g. claude-haiku-4-5-20251001, claude-"
+"sonnet-4-6"
+msgstr ""
+"Model Claude pro sumarizaci, např. claude-haiku-4-5-20251001, claude-"
+"sonnet-4-6"
+
+msgid "Cloud Summarization Enabled"
+msgstr "Cloudová sumarizace zapnuta"
+
+msgid ""
+"Allow users to generate summaries via Claude API. Blocked by Secure Mode."
+msgstr ""
+"Povolit uživatelům generovat souhrny přes Claude API. Bezpečný režim to "
+"blokuje."
+
+msgid "Enabled AI providers for summarization, e.g. [\"ollama\", \"openai\"]"
+msgstr "Povolení poskytovatelé AI pro sumarizaci, např. [\"ollama\", \"openai\"]"
+
+msgid ""
+"Force secure mode for transcription — disables cloud transcription site-wide"
+" (superusers exempt)"
+msgstr ""
+"Vynutit bezpečný režim přepisu — vypne cloudový přepis v celé aplikaci "
+"(superuživatelů se netýká)"
+
+msgid ""
+"Force secure mode for summarization — disables cloud summarization site-wide"
+" (superusers exempt)"
+msgstr ""
+"Vynutit bezpečný režim sumarizace — vypne cloudovou sumarizaci v celé "
+"aplikaci (superuživatelů se netýká)"
+
+msgid "Global kill-switch for email notifications"
+msgstr "Globální vypínač e-mailových oznámení"
+
+msgid "Notify all superusers by email when a new user registers via SSO"
+msgstr ""
+"Poslat všem superuživatelům e-mail, když se přes SSO zaregistruje nový "
+"uživatel"
+
+msgid ""
+"Mark exported and copied summaries as AI-generated (visible notice + file "
+"metadata)"
+msgstr ""
+"Označovat exportované a zkopírované souhrny jako vytvořené AI (viditelné "
+"upozornění + metadata souboru)"
+
+msgid "Notice shown in summary exports. Empty = no notice."
+msgstr "Upozornění v exportech souhrnů. Prázdné = bez upozornění."
+
+msgid ""
+"Mark exported and copied transcriptions as AI-generated (visible notice + "
+"file metadata)"
+msgstr ""
+"Označovat exportované a zkopírované přepisy jako vytvořené AI (viditelné "
+"upozornění + metadata souboru)"
+
+msgid "Notice shown in transcription exports. Empty = no notice."
+msgstr "Upozornění v exportech přepisů. Prázdné = bez upozornění."
+
+msgid "Show \"Sign in with Microsoft\" button on the login page"
+msgstr ""
+"Zobrazit na přihlašovací stránce tlačítko „Přihlásit se přes Microsoft“"
+
+msgid "Label on the SSO button: \"Sign in with {name}\""
+msgstr "Text na tlačítku SSO: „Přihlásit se přes {name}“"
+
+msgid ""
+"Azure AD group Object IDs allowed to log in. Empty list = allow all users "
+"from the tenant (dev/testing mode). Example: [\"a1b2c3d4-e5f6-7890-abcd-"
+"ef1234567890\"]"
+msgstr ""
+"Object ID skupin Azure AD, které se smějí přihlásit. Prázdný seznam = "
+"povolit všechny uživatele z tenantu (režim pro vývoj a testování). Příklad: "
+"[\"a1b2c3d4-e5f6-7890-abcd-ef1234567890\"]"
+
+msgid ""
+"Automatically create Django user on first SSO login (if user passes group "
+"check)"
+msgstr ""
+"Při prvním přihlášení přes SSO automaticky vytvořit uživatele (pokud projde "
+"kontrolou skupin)"
+
+msgid ""
+"User account for demo magic link login. Leave empty to disable demo links."
+msgstr ""
+"Uživatelský účet pro přihlášení demo odkazem. Nechte prázdné, mají-li být "
+"demo odkazy vypnuté."
+
+msgid "Default expiration in days for generated demo links"
+msgstr "Výchozí platnost generovaných demo odkazů ve dnech"
+
+msgid "Active demo link nonce. Empty = no active link. Auto-set on generate."
+msgstr ""
+"Nonce aktivního demo odkazu. Prázdné = žádný aktivní odkaz. Nastavuje se "
+"automaticky při generování."
+
+msgid "Expiration time of the current active demo link"
+msgstr "Konec platnosti aktuálního demo odkazu"
+
+msgid "Allow users to create and run automations"
+msgstr "Povolit uživatelům vytvářet a spouštět automatizace"
+
+msgid ""
+"Channels automations may send content to. Empty = automations cannot send "
+"content anywhere."
+msgstr ""
+"Kanály, do kterých smějí automatizace odesílat obsah. Prázdné = automatizace"
+" nesmějí obsah nikam odesílat."
+
+msgid "Maximum number of summaries automations may generate per user per hour"
+msgstr ""
+"Kolik souhrnů nejvýše smějí automatizace vygenerovat jednomu uživateli za "
+"hodinu"
+
+msgid "Enable live transcription feature"
+msgstr "Zapnout živý přepis"
+
+msgid "Maximum number of simultaneous live sessions across all users"
+msgstr "Nejvyšší počet současných živých relací napříč všemi uživateli"
+
+msgid ""
+"Local models available for live streaming. Empty list = all enabled local "
+"models. Example: [\"turbo\", \"large-v3\"]. Only WhisperX models support "
+"real-time streaming."
+msgstr ""
+"Lokální modely dostupné pro živý přepis. Prázdný seznam = všechny povolené "
+"lokální modely. Příklad: [\"turbo\", \"large-v3\"]. Streamování v reálném "
+"čase umí jen modely WhisperX."
+
+msgid ""
+"Languages users can choose for a transcription. Empty list = every known "
+"language. Not every model supports every language; see the language table in"
+" the documentation."
+msgstr ""
+"Jazyky, které si uživatelé mohou zvolit pro přepis. Prázdný seznam = všechny"
+" známé jazyky. Ne každý model podporuje každý jazyk; viz tabulka jazyků v "
+"dokumentaci."
+
+msgid ""
+"Cloud models available for live streaming. Only deepgram-nova3 supports "
+"real-time streaming. Other cloud models (OpenAI, Google STT, ElevenLabs) are"
+" batch-only and cannot stream."
+msgstr ""
+"Cloudové modely dostupné pro živý přepis. Streamování v reálném čase umí jen"
+" deepgram-nova3. Ostatní cloudové modely (OpenAI, Google STT, ElevenLabs) "
+"zpracovávají pouze hotové soubory a streamovat neumějí."
+
+msgid "Preferred Whisper model (null = use site default)"
+msgstr "Preferovaný model Whisper (prázdné = výchozí hodnota aplikace)"
+
+msgid "Preferred processing strategy (null = use site default)"
+msgstr "Preferovaná strategie zpracování (prázdné = výchozí hodnota aplikace)"
+
+msgid "File retention preference in days (null = use site default)"
+msgstr ""
+"Požadovaná doba uchování souborů ve dnech (prázdné = výchozí hodnota "
+"aplikace)"
+
+msgid "Transcription retention preference in days (null = use site default)"
+msgstr ""
+"Požadovaná doba uchování přepisů ve dnech (prázdné = výchozí hodnota "
+"aplikace)"
+
+msgid "Delete media file immediately after transcription completes"
+msgstr "Smazat mediální soubor hned po dokončení přepisu"
+
+msgid "Admin-enforced secure mode for transcription (user cannot disable)"
+msgstr "Bezpečný režim přepisu vynucený správcem (uživatel ho nemůže vypnout)"
+
+msgid "Admin-enforced secure mode for summarization (user cannot disable)"
+msgstr ""
+"Bezpečný režim sumarizace vynucený správcem (uživatel ho nemůže vypnout)"
+
+msgid "User-enabled secure mode for transcription"
+msgstr "Bezpečný režim přepisu zapnutý uživatelem"
+
+msgid "User-enabled secure mode for summarization"
+msgstr "Bezpečný režim sumarizace zapnutý uživatelem"
+
+msgid "Receive email notifications (transcription completed/failed)"
+msgstr "Dostávat e-mailová oznámení (přepis dokončen / selhal)"
+
+msgid ""
+"SSO user (Azure AD, Google) — welcome email without password-reset link"
+msgstr ""
+"Uživatel SSO (Azure AD, Google) — uvítací e-mail bez odkazu na nastavení "
+"hesla"
+
+msgid "Admin override: max file retention for this user (null = use org-wide)"
+msgstr ""
+"Nastavení správce: nejdelší doba uchování souborů pro tohoto uživatele "
+"(prázdné = limit organizace)"
+
+msgid ""
+"Admin override: max transcription retention for this user (null = use org-"
+"wide)"
+msgstr ""
+"Nastavení správce: nejdelší doba uchování přepisů pro tohoto uživatele "
+"(prázdné = limit organizace)"
+
+msgid ""
+"True once the user saved a tag condition; an emptied condition then never "
+"matches"
+msgstr ""
+"Zapnuto, jakmile uživatel uložil podmínku na štítky; vyprázdněná podmínka "
+"pak nikdy nevyhoví"
+
+msgid "Automation Step"
+msgstr "Krok automatizace"
+
+msgid "Automation Steps"
+msgstr "Kroky automatizace"
+
+msgid "Automation Runs"
+msgstr "Spuštění automatizací"
+
+msgid "Online mode - models will be downloaded as needed"
+msgstr "Online režim - modely se stáhnou podle potřeby"
+
+msgid "WHISPER_LOCAL_FILES_ONLY=True but WHISPER_MODELS_DIR is not set"
+msgstr "WHISPER_LOCAL_FILES_ONLY=True, ale WHISPER_MODELS_DIR není nastaveno"
+
+#, python-format
+msgid ""
+"WHISPER_LOCAL_FILES_ONLY=True but models directory does not exist: %(path)s"
+msgstr ""
+"WHISPER_LOCAL_FILES_ONLY=True, ale adresář s modely neexistuje: %(path)s"
+
+#, python-format
+msgid ""
+"WHISPER_LOCAL_FILES_ONLY=True but no models found in: %(path)s. Run: python "
+"scripts/download_models.py"
+msgstr ""
+"WHISPER_LOCAL_FILES_ONLY=True, ale v %(path)s nejsou žádné modely. Spusťte: "
+"python scripts/download_models.py"
+
+#, python-format
+msgid "Offline mode - %(count)s model(s) available: %(models)s"
+msgstr "Offline režim - dostupných modelů: %(count)s: %(models)s"
+
+#, python-format
+msgid "Model %(model)s is not available for the selected processing strategy."
+msgstr "Model %(model)s není pro zvolenou strategii zpracování dostupný."
+
+msgid "Unknown summarization provider"
+msgstr "Neznámý poskytovatel sumarizace"
+
+msgid "System"
+msgstr "Systém"
+
+msgid "Users"
+msgstr "Uživatelé"
+
+msgid "Groups"
+msgstr "Skupiny"
+
+msgid "Content"
+msgstr "Obsah"
+
+msgid "AI & Templates"
+msgstr "AI a šablony"
+
+msgid "Statistics & Logs"
+msgstr "Statistiky a logy"
+
+msgid "New API key (copy now — it will not be shown again):"
+msgstr "Nový API klíč (zkopírujte ho hned — znovu se už nezobrazí):"
+
+msgid "Send a password reset link to the user's email address."
+msgstr "Pošle odkaz pro obnovení hesla na e-mailovou adresu uživatele."
+
+msgid "Send password reset email to this user?"
+msgstr "Poslat tomuto uživateli e-mail pro obnovení hesla?"
+
+msgid "Send Reset Email"
+msgstr "Poslat e-mail pro obnovení"
+
+msgid "Demo Link Generator"
+msgstr "Generátor demo odkazu"
+
+msgid ""
+"Generate a time-limited login link for the demo account. Only one link can "
+"be active at a time."
+msgstr ""
+"Vygeneruje časově omezený přihlašovací odkaz pro demo účet. Aktivní může být"
+" vždy jen jeden odkaz."
+
+msgid "Expiration (days)"
+msgstr "Platnost (dny)"
+
+msgid "Generate New Link"
+msgstr "Vygenerovat nový odkaz"
+
+msgid "User:"
+msgstr "Uživatel:"
+
+msgid "Celery Workers & Queues"
+msgstr "Celery workery a fronty"
+
+msgid "Live monitoring of task workers, queues, and active transcriptions."
+msgstr "Průběžný přehled workerů, front a probíhajících přepisů."
+
+msgid "Refresh"
+msgstr "Obnovit"
+
+msgid "Loading..."
+msgstr "Načítám..."
+
+msgid "System Diagnostics"
+msgstr "Diagnostika systému"
+
+msgid "Test connectivity to external services and verify configuration."
+msgstr "Otestuje spojení s externími službami a ověří nastavení."
+
+msgid "Run All"
+msgstr "Spustit vše"
+
+msgid "SMTP Email"
+msgstr "E-mail (SMTP)"
+
+msgid "no email set"
+msgstr "e-mail není nastaven"
+
+#, python-format
+msgid "Send a test email to your address (%(email)s)"
+msgstr "Pošle testovací e-mail na vaši adresu (%(email)s)"
+
+msgid "Set your email first"
+msgstr "Nejdřív si nastavte e-mail"
+
+msgid "Test"
+msgstr "Otestovat"
+
+msgid "Ollama (AI Summarization)"
+msgstr "Ollama (AI sumarizace)"
+
+msgid "Check connectivity and model availability"
+msgstr "Ověří spojení a dostupnost modelu"
+
+msgid "Validate API key for OpenAI Whisper"
+msgstr "Ověří API klíč pro OpenAI Whisper"
+
+msgid "Validate API key for Claude summarization"
+msgstr "Ověří API klíč pro sumarizaci přes Claude"
+
+msgid "Verify Google Cloud credentials"
+msgstr "Ověří přihlašovací údaje Google Cloud"
+
+msgid "Validate API key for ElevenLabs Scribe"
+msgstr "Ověří API klíč pro ElevenLabs Scribe"
+
+msgid "Validate API key for Deepgram Nova-3"
+msgstr "Ověří API klíč pro Deepgram Nova-3"
+
+msgid "Check message broker and task workers"
+msgstr "Ověří frontu zpráv a workery"
+
+msgid "Whisper Models"
+msgstr "Modely Whisper"
+
+msgid "Check locally available transcription models"
+msgstr "Ověří lokálně dostupné modely pro přepis"
+
+msgid "Verify Azure AD OpenID Connect configuration"
+msgstr "Ověří nastavení Azure AD OpenID Connect"
+
+msgid "All Time"
+msgstr "Celé období"
+
+msgid "This Year"
+msgstr "Tento rok"
+
+msgid "This Quarter"
+msgstr "Toto čtvrtletí"
+
+msgid "Avg Processing Time"
+msgstr "Průměrná doba zpracování"
+
+msgid "By Strategy"
+msgstr "Podle strategie"
+
+msgid "Count"
+msgstr "Počet"
+
+msgid "Total Audio (s)"
+msgstr "Celkem audia (s)"
+
+msgid "Total Processing (s)"
+msgstr "Zpracování celkem (s)"
+
+msgid "Avg Processing (s)"
+msgstr "Průměrné zpracování (s)"
+
+msgid "No data"
+msgstr "Žádná data"
+
+msgid "By Model"
+msgstr "Podle modelu"
+
+msgid "By User"
+msgstr "Podle uživatele"
+
+msgid "User"
+msgstr "Uživatel"
+
+msgid "AI Summarization"
+msgstr "AI sumarizace"
+
+msgid "Total Summaries"
+msgstr "Celkem souhrnů"
+
+msgid "Total Tokens"
+msgstr "Celkem tokenů"
+
+msgid "Total Generation Time"
+msgstr "Celková doba generování"
+
+msgid "By Provider"
+msgstr "Podle poskytovatele"
+
+msgid "Total Generation (s)"
+msgstr "Generování celkem (s)"
+
+msgid "Summaries By User"
+msgstr "Souhrny podle uživatele"
+
+msgid "Tokens"
+msgstr "Tokeny"
+
+# Admin interface: field names derived from model fields (core/field_labels.py)
+msgid "action type"
+msgstr "typ akce"
+
+msgid "ai disclosure summary enabled"
+msgstr "označovat souhrny jako obsah AI"
+
+msgid "ai disclosure summary text"
+msgstr "text upozornění u souhrnů"
+
+msgid "ai disclosure transcription enabled"
+msgstr "označovat přepisy jako obsah AI"
+
+msgid "ai disclosure transcription text"
+msgstr "text upozornění u přepisů"
+
+msgid "api upload key"
+msgstr "klíč nahrání přes API"
+
+msgid "audio duration seconds"
+msgstr "délka audia (s)"
+
+msgid "audit retention days"
+msgstr "uchování auditních záznamů (dny)"
+
+msgid "automation"
+msgstr "automatizace"
+
+msgid "automation external channels"
+msgstr "externí kanály automatizací"
+
+msgid "automation run"
+msgstr "spuštění automatizace"
+
+msgid "automation summaries per hour"
+msgstr "souhrnů z automatizací za hodinu"
+
+msgid "automations enabled"
+msgstr "automatizace zapnuty"
+
+msgid "celery task id"
+msgstr "ID úlohy Celery"
+
+msgid "chunk duration minutes"
+msgstr "délka části (min)"
+
+msgid "chunk overlap seconds"
+msgstr "překryv částí (s)"
+
+msgid "chunk results"
+msgstr "výsledky částí"
+
+msgid "completed at"
+msgstr "dokončeno"
+
+msgid "completed chunks"
+msgstr "dokončené části"
+
+msgid "condition sources"
+msgstr "podmínka: zdroje"
+
+msgid "condition tag mode"
+msgstr "podmínka: režim štítků"
+
+msgid "condition tag required"
+msgstr "podmínka: štítek vyžadován"
+
+msgid "condition tags"
+msgstr "podmínka: štítky"
+
+msgid "config"
+msgstr "konfigurace"
+
+msgid "created at"
+msgstr "vytvořeno"
+
+msgid "current step"
+msgstr "aktuální krok"
+
+msgid "default model"
+msgstr "výchozí model"
+
+msgid "default retention files days"
+msgstr "výchozí uchování souborů (dny)"
+
+msgid "default retention transcriptions days"
+msgstr "výchozí uchování přepisů (dny)"
+
+msgid "default strategy"
+msgstr "výchozí strategie"
+
+msgid "delete file after transcription"
+msgstr "smazat soubor po přepisu"
+
+msgid "demo link default days"
+msgstr "výchozí platnost demo odkazu (dny)"
+
+msgid "demo link expires at"
+msgstr "demo odkaz platí do"
+
+msgid "demo link nonce"
+msgstr "nonce demo odkazu"
+
+msgid "demo user"
+msgstr "demo uživatel"
+
+msgid "depth"
+msgstr "hloubka"
+
+msgid "details"
+msgstr "podrobnosti"
+
+msgid "diarization pending"
+msgstr "probíhá rozpoznání mluvčích"
+
+msgid "diarization result"
+msgstr "výsledek rozpoznání mluvčích"
+
+msgid "download bytes"
+msgstr "staženo bajtů"
+
+msgid "download total bytes"
+msgstr "celková velikost stahování (bajty)"
+
+msgid "download url"
+msgstr "URL ke stažení"
+
+msgid "duration seconds"
+msgstr "délka (s)"
+
+msgid "email notifications"
+msgstr "e-mailová oznámení"
+
+msgid "email notifications enabled"
+msgstr "e-mailová oznámení zapnuta"
+
+msgid "enabled"
+msgstr "zapnuto"
+
+msgid "enabled cloud models"
+msgstr "povolené cloudové modely"
+
+msgid "enabled live cloud models"
+msgstr "povolené cloudové modely pro živý přepis"
+
+msgid "enabled live local models"
+msgstr "povolené lokální modely pro živý přepis"
+
+msgid "enabled local models"
+msgstr "povolené lokální modely"
+
+msgid "enabled summary providers"
+msgstr "povolení poskytovatelé sumarizace"
+
+msgid "enabled transcription languages"
+msgstr "povolené jazyky přepisu"
+
+msgid "error message"
+msgstr "chybová zpráva"
+
+msgid "estimated wait seconds"
+msgstr "odhad čekání (s)"
+
+msgid "event type"
+msgstr "typ události"
+
+msgid "extracted from"
+msgstr "extrahováno z"
+
+msgid "extraction task id"
+msgstr "ID úlohy extrakce"
+
+msgid "failed chunks"
+msgstr "neúspěšné části"
+
+msgid "file"
+msgstr "soubor"
+
+msgid "file size"
+msgstr "velikost souboru"
+
+msgid "finished at"
+msgstr "ukončeno"
+
+msgid "generation time seconds"
+msgstr "doba generování (s)"
+
+msgid "id"
+msgstr "ID"
+
+msgid "ip address"
+msgstr "IP adresa"
+
+msgid "is active"
+msgstr "aktivní"
+
+msgid "is chunked"
+msgstr "zpracování po částech"
+
+msgid "is downloading"
+msgstr "stahuje se"
+
+msgid "is ephemeral"
+msgstr "dočasná poznámka"
+
+msgid "is global"
+msgstr "globální"
+
+msgid "is live"
+msgstr "živý záznam"
+
+msgid "is sso user"
+msgstr "uživatel SSO"
+
+msgid "key hash"
+msgstr "hash klíče"
+
+msgid "key prefix"
+msgstr "prefix klíče"
+
+msgid "language"
+msgstr "jazyk"
+
+msgid "last used at"
+msgstr "naposledy použito"
+
+msgid "live segments"
+msgstr "segmenty živého přepisu"
+
+msgid "live session id"
+msgstr "ID živé relace"
+
+msgid "live streaming enabled"
+msgstr "živý přepis zapnut"
+
+msgid "llm provider"
+msgstr "poskytovatel LLM"
+
+msgid "max concurrent live sessions"
+msgstr "nejvíce současných živých relací"
+
+msgid "max retention files days"
+msgstr "nejdelší uchování souborů (dny)"
+
+msgid "max retention transcriptions days"
+msgstr "nejdelší uchování přepisů (dny)"
+
+msgid "media deleted at"
+msgstr "médium smazáno"
+
+msgid "media deleted reason"
+msgstr "důvod smazání média"
+
+msgid "media file"
+msgstr "mediální soubor"
+
+msgid "mime type"
+msgstr "typ MIME"
+
+msgid "model name"
+msgstr "název modelu"
+
+msgid "note retention hours"
+msgstr "uchování poznámek (hodiny)"
+
+msgid "notify on completion"
+msgstr "oznámit dokončení"
+
+msgid "ollama base url"
+msgstr "základní URL Ollama"
+
+msgid "ollama model"
+msgstr "model Ollama"
+
+msgid "ollama model large"
+msgstr "velký model Ollama"
+
+msgid "order"
+msgstr "pořadí"
+
+msgid "original duration snapshot"
+msgstr "původní délka"
+
+msgid "original file size snapshot"
+msgstr "původní velikost souboru"
+
+msgid "original filename"
+msgstr "původní název souboru"
+
+msgid "original filename snapshot"
+msgstr "původní název souboru (kopie)"
+
+msgid "original mime type snapshot"
+msgstr "původní typ MIME"
+
+msgid "original uploaded at snapshot"
+msgstr "původní čas nahrání"
+
+msgid "owner"
+msgstr "vlastník"
+
+msgid "parent run"
+msgstr "nadřazené spuštění"
+
+msgid "processing duration seconds"
+msgstr "doba zpracování (s)"
+
+msgid "processing notes"
+msgstr "poznámky ke zpracování"
+
+msgid "processing started at"
+msgstr "zpracování zahájeno"
+
+msgid "processing strategy"
+msgstr "strategie zpracování"
+
+msgid "prompt"
+msgstr "prompt"
+
+msgid "queue position"
+msgstr "pořadí ve frontě"
+
+msgid "result"
+msgstr "výsledek"
+
+msgid "retention files days"
+msgstr "uchování souborů (dny)"
+
+msgid "retention transcriptions days"
+msgstr "uchování přepisů (dny)"
+
+msgid "secure mode summarization"
+msgstr "bezpečný režim sumarizace"
+
+msgid "secure mode summarization enforced"
+msgstr "bezpečný režim sumarizace vynucen"
+
+msgid "secure mode summarization user"
+msgstr "bezpečný režim sumarizace (uživatel)"
+
+msgid "secure mode transcription"
+msgstr "bezpečný režim přepisu"
+
+msgid "secure mode transcription enforced"
+msgstr "bezpečný režim přepisu vynucen"
+
+msgid "secure mode transcription user"
+msgstr "bezpečný režim přepisu (uživatel)"
+
+msgid "segments"
+msgstr "segmenty"
+
+msgid "source"
+msgstr "zdroj"
+
+msgid "sso admin notification enabled"
+msgstr "oznamovat správcům nové uživatele SSO"
+
+msgid "sso allowed group ids"
+msgstr "povolené skupiny SSO (ID)"
+
+msgid "sso auto create users"
+msgstr "automaticky vytvářet uživatele SSO"
+
+msgid "sso enabled"
+msgstr "SSO zapnuto"
+
+msgid "sso provider name"
+msgstr "název poskytovatele SSO"
+
+msgid "started at"
+msgstr "zahájeno"
+
+msgid "status"
+msgstr "stav"
+
+msgid "step results"
+msgstr "výsledky kroků"
+
+msgid "steps snapshot"
+msgstr "kopie kroků"
+
+msgid "stopped at"
+msgstr "zastaveno"
+
+msgid "strategy"
+msgstr "strategie"
+
+msgid "streaming segments"
+msgstr "segmenty streamu"
+
+msgid "summary template"
+msgstr "šablona souhrnu"
+
+msgid "tags"
+msgstr "štítky"
+
+msgid "template"
+msgstr "šablona"
+
+msgid "text"
+msgstr "text"
+
+msgid "timestamp"
+msgstr "čas"
+
+msgid "title"
+msgstr "název"
+
+msgid "tokens used"
+msgstr "spotřebované tokeny"
+
+msgid "tool type"
+msgstr "typ nástroje"
+
+msgid "total chunks"
+msgstr "částí celkem"
+
+msgid "total chunks received"
+msgstr "přijatých částí celkem"
+
+msgid "transcript failed chunks"
+msgstr "neúspěšné části přepisu"
+
+msgid "transcript incomplete"
+msgstr "neúplný přepis"
+
+msgid "transcript total chunks"
+msgstr "částí přepisu celkem"
+
+msgid "transcription"
+msgstr "přepis"
+
+msgid "transcription filename"
+msgstr "název souboru přepisu"
+
+msgid "trigger automation"
+msgstr "spouštěcí automatizace"
+
+msgid "trigger type"
+msgstr "typ spouštěče"
+
+msgid "updated at"
+msgstr "upraveno"
+
+msgid "user agent"
+msgstr "user agent"
+
+msgid "whisper model"
+msgstr "model"
+
+# Admin interface: django-unfold strings (the package ships no Czech catalog)
+msgid "Select record"
+msgstr "Vybrat záznam"
+
+msgid "Select action"
+msgstr "Vyberte akci"
+
+msgid "Collapse"
+msgstr "Sbalit"
+
+msgid "Value"
+msgstr "Hodnota"
+
+msgid "Default"
+msgstr "Výchozí"
+
+msgid "Code"
+msgstr "Kód"
+
+msgid "Reset to default"
+msgstr "Obnovit výchozí"
+
+msgid "From"
+msgstr "Od"
+
+msgid "To"
+msgstr "Do"
+
+msgid "Date from"
+msgstr "Datum od"
+
+msgid "Date to"
+msgstr "Datum do"
+
+msgid "Not enough data."
+msgstr "Nedostatek dat."
+
+msgid "Add new item"
+msgstr "Přidat položku"
+
+msgid "Select action to run"
+msgstr "Vyberte akci ke spuštění"
+
+msgid ""
+"Raw passwords are not stored, so there is no way to see this user’s "
+"password, but you can change the password using <a href=\"{}\" class=\"text-"
+"primary-600 dark:text-primary-500\">this form</a>."
+msgstr ""
+"Hesla se neukládají v čitelné podobě, takže heslo tohoto uživatele nelze "
+"zobrazit. Změnit ho můžete <a href=\"{}\" class=\"text-primary-600 "
+"dark:text-primary-500\">tímto formulářem</a>."
+
+msgid "Select value"
+msgstr "Vyberte hodnotu"
+
+msgid "Run"
+msgstr "Spustit"
+
+msgid "After you've created a user, you’ll be able to edit more user options."
+msgstr "Po vytvoření uživatele budete moci upravit další nastavení."
+
+msgid "Filters"
+msgstr "Filtry"
+
+msgid "Expand row"
+msgstr "Rozbalit řádek"
+
+msgid "Welcome back to"
+msgstr "Vítejte zpět v"
+
+msgid "Type to search"
+msgstr "Pište pro hledání"
+
+msgid "You have been successfully logged out from the administration"
+msgstr "Byli jste úspěšně odhlášeni z administrace"
+
+msgid "All applications"
+msgstr "Všechny aplikace"
+
+msgid "True"
+msgstr "Ano"
+
+msgid "False"
+msgstr "Ne"
+
+msgid "Select all rows"
+msgstr "Vybrat všechny řádky"
+
+msgid "Recent searches"
+msgstr "Poslední hledání"
+
+msgid "No recent searches"
+msgstr "Žádná poslední hledání"
+
+msgid "No results matching your query"
+msgstr "Vašemu dotazu nic neodpovídá"
+
+msgid "Loading more results..."
+msgstr "Načítám další výsledky..."
+
+msgid "Record picture"
+msgstr "Obrázek záznamu"
+
+msgid "No results found"
+msgstr "Nic nenalezeno"
+
+msgid ""
+"This page yielded into no results. Create a new item or reset your filters."
+msgstr ""
+"Na této stránce nejsou žádné výsledky. Vytvořte novou položku nebo zrušte "
+"filtry."
+
+msgid "Reset filters"
+msgstr "Zrušit filtry"
+
+msgid "Image preview"
+msgstr "Náhled obrázku"
+
+msgid "Click to download"
+msgstr "Kliknutím stáhnete"
+
+msgid "Go back"
+msgstr "Zpět"
+
+msgid "Search apps and models..."
+msgstr "Hledat aplikace a modely..."
+
+msgid "General"
+msgstr "Obecné"
+
+msgid "Light"
+msgstr "Světlý"
+
+msgid "Dark"
+msgstr "Tmavý"
+
+msgid "Return to site"
+msgstr "Zpět do aplikace"
+
+msgid "Choose file to upload"
+msgstr "Vyberte soubor k nahrání"
+
+msgid "Toggle password visibility"
+msgstr "Zobrazit nebo skrýt heslo"
+
+msgid "Add row"
+msgstr "Přidat řádek"
+
+msgid "Welcome"
+msgstr "Vítejte"
+
+msgid "Date"
+msgstr "Datum"
+
+msgid "Submit"
+msgstr "Odeslat"
+
+msgid "Update"
+msgstr "Aktualizovat"
+
+msgid "Changes"
+msgstr "Změny"
+
+#, python-format
+msgid ""
+"\n"
+"                Found %(counter)s result in %(time)s seconds\n"
+"            "
+msgid_plural ""
+"\n"
+"                Found %(counter)s results in %(time)s seconds\n"
+"            "
+msgstr[0] "\nNalezen %(counter)s výsledek za %(time)s s"
+msgstr[1] "\nNalezeny %(counter)s výsledky za %(time)s s"
+msgstr[2] "\nNalezeno %(counter)s výsledku za %(time)s s"
+msgstr[3] "\nNalezeno %(counter)s výsledků za %(time)s s"
+
+# Admin interface: django-auditlog strings (the package ships no Czech catalog)
+msgid "Audit log"
+msgstr "Auditní log"
+
+msgid "Resource Type"
+msgstr "Typ objektu"
+
+msgid "Correlation ID"
+msgstr "Korelační ID"
+
+msgid "Click to filter by records with this correlation id"
+msgstr "Kliknutím vyfiltrujete záznamy s tímto korelačním ID"
+
+msgid "Resource"
+msgstr "Objekt"
+
+#, python-format
+msgid "Audit log: %s"
+msgstr "Auditní log: %s"
+
+msgid "create"
+msgstr "vytvoření"
+
+msgid "update"
+msgstr "úprava"
+
+msgid "delete"
+msgstr "smazání"
+
+msgid "access"
+msgstr "přístup"
+
+msgid "object pk"
+msgstr "primární klíč objektu"
+
+msgid "object representation"
+msgstr "popis objektu"
+
+msgid "action"
+msgstr "akce"
+
+msgid "actor"
+msgstr "původce"
+
+msgid "remote address"
+msgstr "vzdálená adresa"
+
+msgid "remote port"
+msgstr "vzdálený port"
+
+msgid "additional data"
+msgstr "další data"
+
+msgid "actor email"
+msgstr "e-mail původce"
+
+msgid "Created {repr:s}"
+msgstr "Vytvořeno: {repr:s}"
+
+msgid "Updated {repr:s}"
+msgstr "Upraveno: {repr:s}"
+
+msgid "Deleted {repr:s}"
+msgstr "Smazáno: {repr:s}"
+
+msgid "Logged {repr:s}"
+msgstr "Zaznamenáno: {repr:s}"
+
+msgid "Field"
+msgstr "Pole"
+
+msgid "Relationship"
+msgstr "Vazba"
+
+msgid "system"
+msgstr "systém"
+
+msgid "No field changes"
+msgstr "Žádné změny polí"
+
+msgid "No log entries found."
+msgstr "Žádné záznamy logu."

@@ -6,7 +6,8 @@ The walkthrough is meant for a fresh instance and a user without any data, so
 the "-empty" screenshots really show the first run. It then uploads a recording,
 waits for the transcription, edits it, tags it, generates a summary, exports
 it, and visits every page the manual describes. With --admin-user it also
-captures the Django admin pages for the administration part.
+captures the Django admin pages for the administration part, in the language
+given by --lang; --only-admin skips the user walkthrough and takes just those.
 
 Usage:
     pip install playwright && playwright install chromium
@@ -315,11 +316,10 @@ class Walkthrough:
     # -- admin steps ------------------------------------------------------
 
     def admin_pages(self, browser):
-        # The admin interface is not translated; an English browser keeps
-        # Django's own labels (Save, History) English as well.
-        context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale="en-GB")
+        # The admin interface follows the language prefix of the URL.
+        context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=self.args.locale)
         page = context.new_page()
-        page.goto(f"{self.base}/admin/login/")
+        page.goto(self.url("admin/login/"))
         page.fill("input[name='username']", self.args.admin_user)
         page.fill("input[name='password']", self.args.admin_password)
         page.click("button[type='submit'], input[type='submit']")
@@ -334,15 +334,17 @@ class Walkthrough:
             "admin-audit-events": "/admin/accounts/auditevent/",
         }
         for name, path in pages.items():
-            response = page.goto(self.base + path)
+            response = page.goto(self.url(path))
             self.settle(page, 800)
             if response.status != 200:
                 raise AssertionError(f"{path} returned {response.status}")
-            page.screenshot(path=str(self.out / f"{name}.png"))
-            print(f"       screenshot {name}.png")
-        page.goto(self.base + pages["admin-site-settings"])
-        self.settle(page, 800)
-        page.screenshot(path=str(self.out / "admin-site-settings-full.png"), full_page=True)
+            html_lang = page.get_attribute("html", "lang") or ""
+            if not html_lang.startswith(self.lang):
+                raise AssertionError(f"{path} is in '{html_lang}', expected '{self.lang}'")
+            self.shot(page, name)
+        page.goto(self.url(pages["admin-site-settings"]))
+        self.settle(page, 2500)  # the diagnostics run on load
+        self.shot(page, "admin-site-settings-full", full_page=True)
         context.close()
         return f"{len(pages)} admin pages"
 
@@ -352,6 +354,10 @@ class Walkthrough:
         args = self.args
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=not args.headed)
+            if args.only_admin:
+                self.step("admin pages", self.admin_pages, browser)
+                browser.close()
+                return self.finish()
             context = browser.new_context(viewport=VIEWPORT, device_scale_factor=2, locale=args.locale)
             page = context.new_page()
             if not self.step("sign in", self.login, page, args.user, args.password):
@@ -387,10 +393,10 @@ class Walkthrough:
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--url", default="http://127.0.0.1:8000")
-    parser.add_argument("--user", required=True)
-    parser.add_argument("--password", required=True)
+    parser.add_argument("--user", default="")
+    parser.add_argument("--password", default="")
     parser.add_argument("--lang", choices=["cs", "en"], default="cs", help="interface language")
-    parser.add_argument("--audio", required=True, help="recording to upload")
+    parser.add_argument("--audio", default="", help="recording to upload")
     parser.add_argument("--audio-lang", default=None, help="language of the recording (default: --lang)")
     parser.add_argument("--model", default="", help="model value to select (default: the preselected one)")
     parser.add_argument("--tags", default="", help="comma-separated tags for the upload form")
@@ -399,12 +405,19 @@ def main():
     parser.add_argument("--out", default=str(DEFAULT_OUT))
     parser.add_argument("--admin-user", default="")
     parser.add_argument("--admin-password", default="")
+    parser.add_argument("--only-admin", action="store_true",
+                        help="take only the admin screenshots (needs --admin-user)")
     parser.add_argument("--transcribe-timeout", type=int, default=600)
     parser.add_argument("--summary-timeout", type=int, default=600)
     parser.add_argument("--skip-first-run", action="store_true", help="user already has data")
     parser.add_argument("--skip-summary", action="store_true")
     parser.add_argument("--headed", action="store_true")
     args = parser.parse_args()
+    if args.only_admin:
+        if not args.admin_user:
+            parser.error("--only-admin needs --admin-user and --admin-password")
+    elif not (args.user and args.password and args.audio):
+        parser.error("--user, --password and --audio are required")
     args.audio_lang = args.audio_lang or args.lang
     args.locale = "cs-CZ" if args.lang == "cs" else "en-GB"
     sys.exit(Walkthrough(args).run())

@@ -4,7 +4,7 @@ import uuid
 
 from django.db import models
 from django.contrib.auth.models import User
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext, gettext_lazy as _
 
 from auditlog.registry import auditlog
 
@@ -60,12 +60,12 @@ class AuditEvent(models.Model):
         null=True,
         blank=True,
         related_name='audit_events',
-        help_text='User who performed the action (null for failed logins)'
+        help_text=_('User who performed the action (null for failed logins)')
     )
     username = models.CharField(
         max_length=150,
         blank=True,
-        help_text='Username (stored separately for failed login attempts)'
+        help_text=_('Username (stored separately for failed login attempts)')
     )
     event_type = models.CharField(max_length=40, choices=EventType.choices)
     ip_address = models.GenericIPAddressField(null=True, blank=True)
@@ -73,7 +73,7 @@ class AuditEvent(models.Model):
     details = models.JSONField(
         default=dict,
         blank=True,
-        help_text='Additional event details (filename, file_size, etc.)'
+        help_text=_('Additional event details (filename, file_size, etc.)')
     )
     timestamp = models.DateTimeField(auto_now_add=True, db_index=True)
 
@@ -88,7 +88,8 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         user_str = self.user.username if self.user else self.username or 'anonymous'
-        return f"{self.get_event_type_display()} by {user_str} at {self.timestamp}"
+        return gettext('%(event)s by %(user)s at %(time)s') % {
+            'event': self.get_event_type_display(), 'user': user_str, 'time': self.timestamp}
 
     @classmethod
     def log(cls, event_type: str, request=None, user=None, username: str = '', details: dict = None):
@@ -138,7 +139,7 @@ class ApiKey(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
-    name = models.CharField(max_length=100, help_text='User label, e.g. "AI Noter"')
+    name = models.CharField(max_length=100, help_text=_('User label, e.g. "AI Noter"'))
     key_prefix = models.CharField(max_length=12, db_index=True)
     key_hash = models.CharField(max_length=64, unique=True)
     is_active = models.BooleanField(default=True)
