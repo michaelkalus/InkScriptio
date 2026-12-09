@@ -3,9 +3,12 @@ Django settings for InkScriptio project.
 """
 
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 from django.utils.translation import gettext_lazy as _
+
+from inkscriptio.cache_config import cache_settings
 
 load_dotenv(os.getenv('ENV_FILE', '.env'))
 
@@ -472,20 +475,10 @@ RATELIMIT_VIEW_RATE = '100/m'  # Default rate for views
 RATELIMIT_UPLOAD_RATE = '10/h'  # Upload limit per user
 RATELIMIT_LOGIN_RATE = '5/m'  # Login attempts limit
 
-# Cache configuration for rate limiting
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'unique-snowflake',
-    }
-}
-# For production with Redis (uncomment):
-# CACHES = {
-#     'default': {
-#         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-#         'LOCATION': os.getenv('REDIS_URL', 'redis://localhost:6379/1'),
-#     }
-# }
+# Cache for rate-limit counters and short-lived tokens. Empty CACHE_URL = in-process
+# cache (lost on restart, 300 entries, not shared between processes); set
+# CACHE_URL=redis://redis:6379/1 to keep it in Redis (database 0 belongs to Celery).
+CACHES = cache_settings(os.getenv('CACHE_URL', ''), testing=len(sys.argv) > 1 and sys.argv[1] == 'test')
 
 # =============================================================================
 # ADMIN CONFIGURATION
