@@ -138,11 +138,19 @@ class DetailPageTest(TestCase):
         self.assertNotContains(r, 'id="player-bar"')
 
     def test_siblings_and_failed_chunks(self):
-        t = self._t(failed_chunks=[{'index': 1, 'start': 600, 'end': 1200, 'error': 'boom'}])
+        failed = [{'index': 1, 'start': 600, 'end': 1200, 'error': 'boom'}]
+        t = self._t(failed_chunks=failed, whisper_model='whisperx-large-v3')
         self._t(title='Other run')
         r = self._get(t)
         self.assertContains(r, 'Other run')
         self.assertContains(r, reverse('core:retry_failed_chunk', args=[t.pk, 1]))
+
+    def test_failed_chunk_without_single_retry(self):
+        # Parakeet has no single-part retry: the gap is shown, the button is not
+        t = self._t(failed_chunks=[{'index': 1, 'start': 600, 'end': 1200, 'error': 'boom'}])
+        r = self._get(t)
+        self.assertContains(r, 'Retry not available')
+        self.assertNotContains(r, reverse('core:retry_failed_chunk', args=[t.pk, 1]))
 
     def test_pending_polls_once_and_can_be_cancelled(self):
         t = self._t(status='pending', completed_at=None, segments=[])
