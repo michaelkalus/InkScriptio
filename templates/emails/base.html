@@ -1,38 +1,45 @@
-{% load i18n %}
-<!DOCTYPE html>
+{% load i18n %}<!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="supported-color-schemes" content="light">
+    {# Same type system as the app; clients without web fonts fall back to the system sans. #}
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
-<body style="margin: 0; padding: 0; background-color: #f5f5f4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f5f5f4; padding: 32px 16px;">
+<body style="margin: 0; padding: 0; background-color: #fafaf9; font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-text-size-adjust: 100%;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fafaf9;">
         <tr>
-            <td align="center">
-                <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.1);">
-                    <!-- Header -->
+            <td align="center" style="padding: 32px 16px;">
+                <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width: 560px; width: 100%;">
+                    <!-- Logo above the card, like the app navbar -->
                     <tr>
-                        <td style="background-color: #093c5b; padding: 24px 32px;">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 600;">InkScriptio</h1>
+                        <td style="padding: 0 4px 16px;">
+                            <a href="{{ site_url }}" style="text-decoration: none;">
+                                {% if logo_url %}
+                                <img src="{{ logo_url }}" alt="InkScriptio" height="40" style="display: block; height: 40px; width: auto; border: 0; font-size: 18px; font-weight: 600; color: #093c5b;">
+                                {% else %}
+                                <span style="font-size: 18px; font-weight: 600; color: #093c5b; letter-spacing: -0.015em;">InkScriptio</span>
+                                {% endif %}
+                            </a>
                         </td>
                     </tr>
-                    <!-- Content -->
+                    <!-- Card: hairline edge, 6px radius, brand ink on the top edge -->
                     <tr>
-                        <td style="padding: 32px;">
+                        <td style="background-color: #ffffff; border: 1px solid #e7e5e4; border-top: 3px solid #093c5b; border-radius: 6px; padding: 28px 32px 32px;">
                             {% block content %}{% endblock %}
                         </td>
                     </tr>
-                    <!-- Footer -->
+                    <!-- Footer below the card -->
                     <tr>
-                        <td style="padding: 16px 32px; background-color: #fafaf9; border-top: 1px solid #e7e5e4;">
-                            <p style="margin: 0; font-size: 12px; color: #78716c; text-align: center;">
-                                {% block footer %}
-                                {% blocktrans %}You received this email because you have an account on{% endblocktrans %}
-                                <a href="{{ site_url }}" style="color: #093c5b; text-decoration: none;">InkScriptio</a>.
-                                <br>
-                                <a href="{{ settings_url }}" style="color: #093c5b; text-decoration: none;">{% trans "Manage notification settings" %}</a>
-                                {% endblock %}
-                            </p>
+                        <td style="padding: 16px 4px 0; font-size: 12px; line-height: 1.6; color: #78716c;">
+                            {% block footer %}
+                            {% blocktrans %}You received this email because you have an account on{% endblocktrans %}
+                            <a href="{{ site_url }}" style="color: #57534e; text-decoration: underline;">InkScriptio</a>.
+                            <br>
+                            <a href="{{ settings_url }}" style="color: #57534e; text-decoration: underline;">{% trans "Manage notification settings" %}</a>
+                            {% endblock %}
                         </td>
                     </tr>
                 </table>

@@ -11,6 +11,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.utils import timezone, translation
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -40,6 +41,18 @@ def _build_absolute_url(path):
     return f"{site_url}{path}"
 
 
+EMAIL_LOGO = 'inkscriptio_logo_navbar.png'
+
+
+def _logo_url():
+    """Absolute URL of the logo shown above the email card, or '' (wordmark fallback)."""
+    try:
+        return _build_absolute_url(static(EMAIL_LOGO))
+    except ValueError:
+        # Manifest storage without collectstatic: the template falls back to the wordmark.
+        return ''
+
+
 def get_user_language(user):
     """Get user's preferred language, falling back to default."""
     try:
@@ -64,6 +77,7 @@ def _send_email_counted(subject, template_name, context, recipient_email):
     """Same as _send_email but returns the number of messages the backend sent."""
     context['site_url'] = _build_absolute_url('')
     context['settings_url'] = _build_absolute_url('/settings/')
+    context.setdefault('logo_url', _logo_url())
 
     text_content = render_to_string(f'emails/{template_name}.txt', context)
     html_content = render_to_string(f'emails/{template_name}.html', context)
@@ -282,6 +296,7 @@ def _send_transcription_completed_email(user, ctx):
     transcription_id = ctx.get('transcription_id')
     if transcription_id:
         ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
+    ctx['transcriptions_url'] = _build_absolute_url('/transcriptions/')
 
     for key in ('media_expires', 'transcription_expires'):
         ctx[key] = _expiry_from_iso(ctx.get(key))
