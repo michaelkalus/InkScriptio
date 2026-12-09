@@ -732,6 +732,8 @@ def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3
 
 def _locked_transcription(transcription):
     """The current database row of the transcription, locked for update, or None."""
+    if transcription._state.adding:
+        return None
     return type(transcription).objects.select_for_update().filter(pk=transcription.pk).first()
 
 
@@ -900,9 +902,13 @@ def transcribe_whisperx_chunked(transcription, audio_path: str):
             chunk_dir
         )
 
+        # A fresh run starts clean: entries of an earlier run of the same row
+        # must not be reported as missing parts of this one.
         transcription.total_chunks = len(chunks)
         transcription.chunk_results = []
-        transcription.save(update_fields=['total_chunks', 'chunk_results'])
+        transcription.failed_chunks = []
+        transcription.completed_chunks = 0
+        transcription.save(update_fields=['total_chunks', 'chunk_results', 'failed_chunks', 'completed_chunks'])
 
         logger.info(f"Split into {len(chunks)} chunks")
 
@@ -1050,9 +1056,13 @@ def transcribe_qwen3_chunked(transcription, audio_path: str):
             chunk_dir
         )
 
+        # A fresh run starts clean: entries of an earlier run of the same row
+        # must not be reported as missing parts of this one.
         transcription.total_chunks = len(chunks)
         transcription.chunk_results = []
-        transcription.save(update_fields=['total_chunks', 'chunk_results'])
+        transcription.failed_chunks = []
+        transcription.completed_chunks = 0
+        transcription.save(update_fields=['total_chunks', 'chunk_results', 'failed_chunks', 'completed_chunks'])
 
         logger.info(f"Qwen3-ASR: Split into {len(chunks)} chunks")
 
@@ -2528,6 +2538,26 @@ def cleanup_expired_notes():
 
 
 
+def _owns_chunk_retry(entry, retry_token):
+    """True when the failed entry is marked for this retry request (or for none, for a task without a token)."""
+    return entry.get('retry_token') == retry_token
+
+
+def _chunk_retry_range(entry):
+    """(start, end) of a failed entry; None when it has no range; False when the range is unusable."""
+    import math
+
+    start, end = entry.get('start'), entry.get('end')
+    if start is None and end is None:
+        return None
+    for value in (start, end):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return False
+    if not 0 <= start < end:
+        return False
+    return start, end
+
+
 def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_seconds=0, retry_token=None):
     """Publish the outcome of a single-chunk retry in one transaction.
 
@@ -2550,22 +2580,24 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
             return False
 
         failed = list(row.failed_chunks or [])
-        own = [c for c in failed if c.get('index') == chunk_index]
-        if not own:
+        positions = [i for i, c in enumerate(failed) if c.get('index') == chunk_index]
+        if not positions:
             # Nothing to publish against: the gap was closed or removed meanwhile.
+            return False
+        if not _owns_chunk_retry(failed[positions[-1]], retry_token):
+            # A newer request took the chunk over (this task waited longer
+            # than the mark lasts): its outcome belongs to that request.
+            logger.info(f"retry_single_chunk: chunk {chunk_index} belongs to a newer request, leaving it")
             return False
 
         if not recovered:
             entries = []
-            for entry in failed:
+            for i, entry in enumerate(failed):
                 if entry.get('index') == chunk_index:
-                    if entry is not own[-1]:
+                    if i != positions[-1]:
                         continue  # older duplicate of the same chunk
-                    # Only the request that set the mark clears it; a mark set
-                    # by a newer request stays.
-                    if retry_token is None or entry.get('retry_token') in (None, retry_token):
-                        entry = {k: v for k, v in entry.items()
-                                 if k not in ('retry_requested_at', 'retry_token')}
+                    entry = {k: v for k, v in entry.items()
+                             if k not in ('retry_requested_at', 'retry_token')}
                 entries.append(entry)
             row.failed_chunks = entries
             row.save(update_fields=['failed_chunks'])
@@ -2623,6 +2655,10 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_toke
         logger.info(f"retry_single_chunk: chunk {chunk_index} is not marked as failed, skipping")
         return
 
+    if not _owns_chunk_retry(entry, retry_token):
+        logger.info(f"retry_single_chunk: chunk {chunk_index} is marked for another request, skipping")
+        return
+
     def give_up():
         try:
             _finish_chunk_retry(transcription_id, chunk_index, recovered=False, retry_token=retry_token)
@@ -2636,12 +2672,23 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_toke
             give_up()
             return
 
+        if not transcription.supports_chunk_retry:
+            logger.warning("retry_single_chunk: single-chunk retry is not supported for this transcription")
+            give_up()
+            return
+
+        chunk_range = _chunk_retry_range(entry)
+        if chunk_range is False:
+            logger.error(f"retry_single_chunk: chunk {chunk_index} has an unusable range, cannot retry")
+            give_up()
+            return
+
         audio_path = transcription.media_file.file.path
         site_settings = SiteSettings.get()
         chunk_dir = tempfile.mkdtemp(prefix='inkscriptio_retry_')
 
-        start, end = entry.get('start'), entry.get('end')
-        if isinstance(start, (int, float)) and isinstance(end, (int, float)) and end > start:
+        if chunk_range:
+            start, end = chunk_range
             # Cut exactly the range recorded as missing. Re-splitting with the
             # current chunk settings would retry another range when the
             # settings changed since the transcription ran.
@@ -2683,7 +2730,9 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_toke
             shutil.rmtree(chunk_dir, ignore_errors=True)
 
     if fire:
-        _fire_automation_triggers(Transcription.objects.get(id=transcription_id))
+        completed = Transcription.objects.filter(id=transcription_id).first()
+        if completed is not None:
+            _fire_automation_triggers(completed)
 
 
 @shared_task(bind=True, max_retries=0)

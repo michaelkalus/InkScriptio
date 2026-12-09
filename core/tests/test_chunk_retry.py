@@ -27,17 +27,20 @@ class MergeOrderTest(WiringBase):
         self.assertEqual(text, 'a b c')
         self.assertEqual([s['text'] for s in segments], ['a', 'b', 'c'])
 
-    def test_order_follows_the_chunk_not_its_first_segment(self):
+    def test_order_follows_the_chunk_index_not_the_first_segment(self):
         # The first chunk's only segment lies in the overlap, later than the
         # first segment of the next chunk: it must still be merged first.
         results = [entry(0, 0, seg(604, 605, 'tail')),
                    entry(1, 600, seg(601, 602, 'head'), seg(605, 612, 'next'))]
         text, segments = merge_chunk_results(results, 5)
-        # Same result as merging the chunks in processing order always gave:
-        # the earlier chunk's segment stays, the covered copy is dropped.
+        # Same result as merging the chunks in processing order always gave.
         self.assertEqual(text, 'tail next')
         self.assertEqual([s['start'] for s in segments], [604, 605])
         self.assertEqual(merge_chunk_results(list(reversed(results)), 5)[0], text)
+
+    def test_order_does_not_depend_on_stored_offsets(self):
+        results = [{'index': 1, 'segments': [seg(600, 1190, 'b')]}, {'index': 0, 'segments': [seg(0, 590, 'a')]}]
+        self.assertEqual(merge_chunk_results(results, 5)[0], 'a b')
 
     def test_recovered_chunk_replaces_cut_off_copies_on_both_sides(self):
         results = [entry(0, 0, seg(0, 590, 'a'), seg(602, 605, 'cut-left')),
@@ -49,33 +52,15 @@ class MergeOrderTest(WiringBase):
     def test_bare_lists_keep_their_stored_order(self):
         first = [seg(604, 605, 'tail')]
         second = [seg(601, 602, 'head'), seg(605, 612, 'next')]
-        text, _ = merge_chunk_results([first, second], 5)
-        self.assertEqual(text, 'tail next')
+        self.assertEqual(merge_chunk_results([first, second], 5)[0], 'tail next')
 
-    def test_bare_lists_mixed_with_an_entry(self):
-        results = [[seg(0, 590, 'a')], [seg(1200, 1790, 'c')], entry(1, 600, seg(600, 1190, 'b'))]
-        self.assertEqual(merge_chunk_results(results, 5)[0], 'a b c')
-
-    def test_bare_list_with_speech_only_in_the_overlap_keeps_its_text(self):
-        # Old result of chunk 0: its only speech lies in the overlap with
-        # chunk 1 (600-605). The recovered chunk 1 must be merged after it.
-        results = [[seg(604, 604.7, 'tail')], [seg(1210, 1790, 'c')],
-                   entry(1, 600, seg(601, 603, 'head'), seg(606, 612, 'next'))]
-        text, _ = merge_chunk_results(results, 5)
-        self.assertEqual(text, 'tail next c')
-
-    def test_bare_list_before_and_after_two_entries(self):
-        results = [[seg(0, 590, 'a')], [seg(1810, 2390, 'd')],
-                   entry(2, 1200, seg(1205, 1790, 'c')), entry(1, 600, seg(605, 1190, 'b'))]
-        self.assertEqual(merge_chunk_results(results, 5)[0], 'a b c d')
+    def test_list_with_a_bare_item_is_not_reordered(self):
+        results = [entry(1, 600, seg(600, 1190, 'b')), [seg(1200, 1790, 'c')]]
+        self.assertEqual(merge_chunk_results(results, 5)[0], 'b c')
 
     def test_later_entry_of_the_same_chunk_wins(self):
         results = [entry(0, 0, seg(0, 590, 'old')), entry(0, 0, seg(0, 590, 'new'))]
         self.assertEqual(merge_chunk_results(results, 5)[0], 'new')
-
-    def test_entry_without_offsets_does_not_break_the_merge(self):
-        results = [{'index': 0, 'segments': [seg(0, 590, 'a')]}, {'index': 1, 'segments': [seg(600, 1190, 'b')]}]
-        self.assertEqual(merge_chunk_results(results, 5)[0], 'a b')
 
     def test_empty_chunks_are_ignored(self):
         results = [entry(2, 1200, seg(1200, 1790, 'c')), entry(1, 600), entry(0, 0, seg(0, 590, 'a'))]
@@ -134,7 +119,7 @@ class RetryTaskTest(WiringBase):
         defaults = dict(
             status=Transcription.Status.COMPLETED, is_chunked=True, total_chunks=3,
             text='a c', failed_chunks=failed,
-            chunk_results=[[seg(0, 590, 'a')], [seg(1210, 1790, 'c')]])
+            chunk_results=[entry(0, 0, seg(0, 590, 'a')), entry(2, 1200, seg(1210, 1790, 'c'))])
         defaults.update(extra)
         return self.make_transcription(**defaults)
 
@@ -186,7 +171,7 @@ class RetryTaskTest(WiringBase):
 
     def test_entry_without_a_range_falls_back_to_splitting(self):
         t = self.make([{'index': 1, 'error': 'x'}])
-        self.run_retry(t, 1, [seg(10, 590, 'b')])
+        self.run_retry(t, 1, [seg(10, 590, 'b')], token=None)
         self.split.assert_called_once()
         self.assertEqual(t.text, 'a b c')
 
@@ -258,11 +243,63 @@ class RetryTaskTest(WiringBase):
         self.assertEqual(by_index[2]['retry_token'], 'B')
         self.assertNotIn('retry_token', by_index[1])
 
-    def test_stale_task_does_not_clear_the_mark_of_a_newer_request(self):
-        t = self.make([self.marked(token='newer')])
-        self.run_retry(t, 1, RuntimeError('again'), token='older')
+    def test_task_of_an_older_request_is_skipped(self):
+        for token in ('older', None):
+            t = self.make([self.marked(token='newer')])
+            before = list(t.failed_chunks)
+            evaluate = self.run_retry(t, 1, [seg(10, 590, 'b')], token=token)
+            self.model.assert_not_called()
+            self.assertEqual(t.failed_chunks, before)
+            self.assertEqual(t.text, 'a c')
+            evaluate.assert_not_called()
+
+    def test_task_that_lost_the_chunk_while_running_does_not_publish_or_clear(self):
+        t = self.make([self.marked(token='older')])
+
+        def taken_over_then_recover(path, language):
+            row = Transcription.objects.get(pk=t.pk)
+            row.failed_chunks = [dict(row.failed_chunks[0], retry_token='newer')]
+            row.save(update_fields=['failed_chunks'])
+            return [seg(10, 590, 'b')]
+
+        evaluate = self.run_retry(t, 1, taken_over_then_recover, token='older')
         self.assertEqual(t.failed_chunks[0]['retry_token'], 'newer')
+        self.assertEqual(t.text, 'a c')
+        evaluate.assert_not_called()
+
+        def taken_over_then_fail(path, language):
+            row = Transcription.objects.get(pk=t.pk)
+            row.failed_chunks = [dict(row.failed_chunks[0], retry_token='newest')]
+            row.save(update_fields=['failed_chunks'])
+            raise RuntimeError('again')
+
+        self.run_retry(t, 1, taken_over_then_fail, token='newer')
+        self.assertEqual(t.failed_chunks[0]['retry_token'], 'newest')
         self.assertIn('retry_requested_at', t.failed_chunks[0])
+
+    def test_unusable_range_is_not_sent_to_ffmpeg(self):
+        for start, end in ((-5, 600), (600, 600), (True, 600), ('600', '1205'), (600, None), (None, 1205)):
+            t = self.make([self.marked(start=start, end=end)])
+            self.run_retry(t, 1, [seg(10, 590, 'b')])
+            self.cut.assert_not_called()
+            self.split.assert_not_called()
+            self.model.assert_not_called()
+            self.assertEqual(len(t.failed_chunks), 1)
+            self.assertNotIn('retry_token', t.failed_chunks[0])
+
+    def test_range_starting_at_zero_is_valid(self):
+        t = self.make([self.marked(index=0, start=0, end=605)],
+                      chunk_results=[entry(1, 600, seg(610, 1190, 'b'))], text='b')
+        self.run_retry(t, 0, [seg(1, 590, 'a')])
+        self.assertEqual(t.text, 'a b')
+
+    def test_results_without_chunk_index_are_not_retried(self):
+        t = self.make([self.marked()], chunk_results=[[seg(0, 590, 'a')], [seg(1210, 1790, 'c')]])
+        self.run_retry(t, 1, [seg(10, 590, 'b')])
+        self.model.assert_not_called()
+        self.assertEqual(len(t.failed_chunks), 1)
+        self.assertNotIn('retry_token', t.failed_chunks[0])
+        self.assertEqual(len(t.chunk_results), 2)
 
     def test_cancelled_transcription_stays_cancelled(self):
         t = self.make([self.marked()])
@@ -311,12 +348,25 @@ class RetryTaskTest(WiringBase):
                 patch('core.tasks.transcribe_chunk', side_effect=delete_then_return), \
                 patch('core.utils.map_speakers_to_diarization', side_effect=lambda s, d, o: s), \
                 patch('core.automations.engine.evaluate_triggers') as evaluate:
-            try:
-                tasks.retry_single_chunk(str(pk), 1, 'tok')
-            except Transcription.DoesNotExist:
-                self.fail('a deleted transcription must not raise DoesNotExist')
-            except Exception:
-                pass
+            tasks.retry_single_chunk(str(pk), 1, 'tok')
+        evaluate.assert_not_called()
+
+    def test_transcription_deleted_right_after_publishing_does_not_raise(self):
+        t = self.make([self.marked()])
+        real = tasks._finish_chunk_retry
+
+        def publish_then_delete(*args, **kwargs):
+            result = real(*args, **kwargs)
+            Transcription.objects.filter(pk=t.pk).delete()
+            return result
+
+        with patch.dict('sys.modules', {'pandas': MagicMock()}), \
+                patch('core.utils.extract_audio_range', return_value='cut.wav'), \
+                patch('core.tasks.transcribe_chunk', return_value=[seg(10, 590, 'b')]), \
+                patch('core.utils.map_speakers_to_diarization', side_effect=lambda s, d, o: s), \
+                patch('core.tasks._finish_chunk_retry', side_effect=publish_then_delete), \
+                patch('core.automations.engine.evaluate_triggers') as evaluate:
+            tasks.retry_single_chunk(str(t.pk), 1, 'tok')
         evaluate.assert_not_called()
 
     def test_chunk_not_marked_as_failed_is_skipped_before_any_work(self):
@@ -334,6 +384,7 @@ class RetryViewTest(WiringBase):
         self.t = self.make_transcription(
             status=Transcription.Status.COMPLETED, is_chunked=True, total_chunks=3,
             whisper_model=Transcription.WhisperModel.WHISPERX,
+            chunk_results=[entry(0, 0, seg(0, 590, 'a'))],
             failed_chunks=[{'index': 1, 'start': 600, 'end': 1205, 'error': 'x'}])
         self.client.force_login(self.t.owner)
         self.url = reverse('core:retry_failed_chunk', kwargs={'pk': self.t.pk, 'chunk_index': 1})
@@ -408,3 +459,22 @@ class RetryViewTest(WiringBase):
         delay.assert_not_called()
         texts = [str(m) for m in response.context['messages']]
         self.assertTrue(any('not marked as failed' in m for m in texts), texts)
+
+    @patch('core.tasks.retry_single_chunk.delay')
+    def test_results_without_chunk_index_get_no_retry(self, delay):
+        self.t.chunk_results = [[seg(0, 590, 'a')]]
+        self.t.save(update_fields=['chunk_results'])
+        self.assertFalse(self.t.supports_chunk_retry)
+        page = self.client.get(self.detail)
+        self.assertContains(page, 'Retry not available')
+        self.assertNotContains(page, self.url)
+        response = self.client.post(self.url, follow=True)
+        delay.assert_not_called()
+        self.t.refresh_from_db()
+        self.assertNotIn('retry_token', self.t.failed_chunks[0])
+        texts = [str(m) for m in response.context['messages']]
+        self.assertTrue(any('cannot be retried' in m for m in texts), texts)
+
+    def test_transcription_without_any_result_supports_retry(self):
+        self.t.chunk_results = []
+        self.assertTrue(self.t.supports_chunk_retry)

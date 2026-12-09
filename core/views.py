@@ -1108,7 +1108,7 @@ def retry_failed_chunk(request, pk, chunk_index):
         messages.error(request, _("This chunk is not marked as failed."))
         return detail
     if outcome == 'unsupported':
-        messages.error(request, _("This part cannot be retried for this model. "
+        messages.error(request, _("This part cannot be retried. "
                                   "Start a new transcription of the file instead."))
         return detail
     if outcome == 'in_flight':

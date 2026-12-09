@@ -382,7 +382,7 @@ function tagInput() {
                         <span class="text-stone-500 text-xs ml-2">({{ chunk.error|chunk_error_text|truncatechars:50 }})</span>
                     </div>
                     {% if chunk.retryable is False or not transcription.supports_chunk_retry %}
-                    <span class="text-stone-500 text-xs">{% trans "Retry not available for this model" %}</span>
+                    <span class="text-stone-500 text-xs">{% trans "Retry not available" %}</span>
                     {% elif chunk|chunk_retry_in_flight %}
                     <span class="text-stone-500 text-xs">{% trans "Retrying this part... Reload the page to see the result." %}</span>
                     {% else %}

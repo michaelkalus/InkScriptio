@@ -551,8 +551,19 @@ class Transcription(models.Model):
 
     @property
     def supports_chunk_retry(self):
-        """False when a single failed chunk cannot be retried for this model."""
-        return self.whisper_model not in self.CHUNK_RETRY_UNSUPPORTED_MODELS
+        """False when a single failed chunk cannot be retried.
+
+        Not for models whose retry would use another model, and not for
+        transcriptions whose chunk results were stored without a chunk index
+        (before the retry merged by index): the recovered chunk could not be
+        placed reliably. Such a file has to be transcribed again.
+        """
+        if self.whisper_model in self.CHUNK_RETRY_UNSUPPORTED_MODELS:
+            return False
+        return all(
+            isinstance(item, dict) and item.get('index') is not None
+            for item in (self.chunk_results or [])
+        )
 
     def get_processing_warnings(self):
         """Return user-friendly warnings about processing issues."""

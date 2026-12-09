@@ -607,12 +607,8 @@ msgid "Retrying this part... Reload the page to see the result."
 msgstr "Tato část se opakuje... Výsledek uvidíte po obnovení stránky."
 
 #: core/views.py
-msgid ""
-"This part cannot be retried for this model. Start a new transcription of "
-"the file instead."
-msgstr ""
-"U tohoto modelu nelze tuto část opakovat. Místo toho spusťte nový přepis "
-"souboru."
+msgid "This part cannot be retried. Start a new transcription of the file instead."
+msgstr "Tuto část nelze opakovat. Spusťte místo toho nový přepis souboru."
 
 #: core/views.py:1038
 #, python-format
@@ -1910,8 +1906,8 @@ msgid "Retry"
 msgstr "Opakovat"
 
 #: templates/core/transcription_detail.html
-msgid "Retry not available for this model"
-msgstr "U tohoto modelu nelze opakovat"
+msgid "Retry not available"
+msgstr "Opakování není k dispozici"
 
 #: core/tasks.py
 msgid "The model returned no output for this part"

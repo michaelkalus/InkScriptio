@@ -602,9 +602,7 @@ msgid "Retrying this part... Reload the page to see the result."
 msgstr ""
 
 #: core/views.py
-msgid ""
-"This part cannot be retried for this model. Start a new transcription of the "
-"file instead."
+msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr ""
 
 #: core/views.py:1038
@@ -1889,7 +1887,7 @@ msgid "Retry"
 msgstr ""
 
 #: templates/core/transcription_detail.html
-msgid "Retry not available for this model"
+msgid "Retry not available"
 msgstr ""
 
 #: core/tasks.py

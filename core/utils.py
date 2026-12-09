@@ -828,62 +828,27 @@ def chunk_result_entry(chunk_index: int, chunk_start: float, segments: list, chu
     return {'index': chunk_index, 'start': chunk_start, 'end': chunk_end, 'segments': segments}
 
 
-def ordered_chunk_segments(chunk_results: list, overlap_seconds: float = 0) -> list:
-    """Segment lists of the stored chunk results, in audio order.
+def ordered_chunk_segments(chunk_results: list) -> list:
+    """Segment lists of the stored chunk results, in the order they are merged.
 
-    Results are stored with chunk_result_entry() and ordered by chunk index,
+    Results are stored with chunk_result_entry() and merged by chunk index,
     so a chunk recovered by a later retry (stored last) is merged at its
     place; of two entries with the same index the later one wins.
 
     Results stored before the entry format existed are bare segment lists in
-    processing order. A list made only of those keeps its stored order (the
-    behaviour before entries existed). In a mixed list the bare lists keep
-    their order among themselves and each one is placed after the entries
-    whose chunk ends before the bare list starts: the chunk after an entry
-    begins `overlap_seconds` before the entry's end, so a bare list whose
-    earliest segment starts before that point belongs to an earlier chunk,
-    also when its only speech lies in the overlap.
+    processing order. They carry no chunk index, so any list that contains
+    one is merged in its stored order (the behaviour before entries existed).
+    The single-chunk retry is not offered for such transcriptions
+    (Transcription.supports_chunk_retry), so the two formats do not mix.
     """
-    entries = {}
-    bare = []
-    for order, item in enumerate(chunk_results or []):
-        if isinstance(item, dict):
-            index = item.get('index')
-            entries[index if index is not None else ('unindexed', order)] = item
-        elif item:
-            bare.append(item)
+    results = list(chunk_results or [])
+    if not results or any(not isinstance(item, dict) or item.get('index') is None for item in results):
+        return [(item.get('segments') or []) if isinstance(item, dict) else (item or []) for item in results]
 
-    if not entries:
-        return [item for item in (chunk_results or []) if not isinstance(item, dict)]
-
-    def entry_position(pair):
-        key, item = pair
-        start = item.get('start')
-        return (start if start is not None else 0, key if isinstance(key, int) else 0)
-
-    ordered_entries = [item for _, item in sorted(entries.items(), key=entry_position)]
-
-    tolerance = 0.5
-    slots = [[] for _ in range(len(ordered_entries) + 1)]
-    for segments in bare:
-        earliest = min(seg.get('start', 0) for seg in segments)
-        slot = 0
-        for number, item in enumerate(ordered_entries, start=1):
-            start = item.get('start')
-            end = item.get('end')
-            if end is None:
-                end = start
-            if end is None:
-                continue
-            if earliest >= end - overlap_seconds - tolerance:
-                slot = number
-        slots[slot].append(segments)
-
-    ordered = list(slots[0])
-    for number, item in enumerate(ordered_entries, start=1):
-        ordered.append(item.get('segments') or [])
-        ordered.extend(slots[number])
-    return ordered
+    latest = {}
+    for item in results:
+        latest[item['index']] = item
+    return [latest[index].get('segments') or [] for index in sorted(latest)]
 
 
 def extract_audio_range(audio_path: str, start: float, end: float, output_path: str) -> str:
@@ -925,7 +890,7 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     tolerance = 0.5  # seconds
     all_segments = []
 
-    for chunk_segments in ordered_chunk_segments(chunk_results, overlap_seconds):
+    for chunk_segments in ordered_chunk_segments(chunk_results):
         if not chunk_segments:
             continue
         if not all_segments:
