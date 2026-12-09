@@ -3688,3 +3688,6 @@ msgstr ""
 
 msgid "Drop files here or click to browse"
 msgstr ""
+
+msgid "You have been signed out. Reload the page, sign in and upload the files again."
+msgstr ""

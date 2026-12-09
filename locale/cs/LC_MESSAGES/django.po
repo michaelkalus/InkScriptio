@@ -3773,3 +3773,6 @@ msgstr "Vybrat soubory"
 
 msgid "Drop files here or click to browse"
 msgstr "Přetáhněte soubory sem nebo klikněte pro výběr"
+
+msgid "You have been signed out. Reload the page, sign in and upload the files again."
+msgstr "Byli jste odhlášeni. Načtěte stránku znovu, přihlaste se a soubory nahrajte znovu."

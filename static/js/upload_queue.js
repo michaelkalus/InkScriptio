@@ -136,6 +136,13 @@
       render(item);
     }
 
+    // An answer that will be the same for every other file: do not send them.
+    function failWaiting(error, retryable) {
+      items.forEach(function (other) {
+        if (other.state === "waiting") fail(other, error, retryable);
+      });
+    }
+
     function count(state) {
       return items.filter(function (item) { return item.state === state; }).length;
     }
@@ -183,17 +190,31 @@
           if (xhr.status === 429) {
             // Hourly limit: nothing more is sent, the rest can be retried later.
             fail(item, text("rate-limited"), true);
-            items.forEach(function (other) {
-              if (other.state === "waiting") fail(other, text("rate-limited"), true);
-            });
+            failWaiting(text("rate-limited"), true);
           } else if (xhr.status === 413) {
             fail(item, text("too-large"), false);
           } else if (xhr.status === 200 && body && body.ok === true) {
             succeed(item, body);
           } else if (body && body.ok === false && typeof body.error === "string" && body.error) {
-            fail(item, body.error, body.code !== "invalid_file");
+            if (body.code === "invalid_file") {
+              // This file only; a retry cannot help.
+              fail(item, body.error, false);
+            } else if (body.code === "in_progress") {
+              fail(item, body.error, true);
+            } else {
+              // Wrong settings (model, language...): the same for every file, and a
+              // retry would send the same settings again.
+              fail(item, body.error, false);
+              failWaiting(body.error, false);
+            }
+          } else if (xhr.status === 200 || xhr.status === 401 || xhr.status === 403) {
+            // The login page instead of JSON, or a refused session/CSRF token:
+            // signed out. Nothing else can get through until the page is reloaded.
+            fail(item, text("failed"), false);
+            failWaiting(text("failed"), false);
+            showMessage(text("signed-out"));
           } else {
-            // Network trouble, an expired session (login page instead of JSON), a server error.
+            // A server error or an unreadable answer.
             fail(item, text("failed"), true);
           }
         });

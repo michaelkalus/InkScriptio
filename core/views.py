@@ -230,6 +230,8 @@ def _transcription_language_error(model, language, site_settings):
 
 
 UPLOAD_KEY_TTL = 3600
+# A crashed request must not block retries of its file for the whole hour
+UPLOAD_KEY_PENDING_TTL = 300
 UPLOAD_KEY_MAX_LENGTH = 64
 
 
@@ -264,7 +266,7 @@ def idempotent_batch_upload(view):
         cache_key = _upload_cache_key(request)
         if cache_key is None:
             return view(request, *args, **kwargs)
-        if not cache.add(cache_key, 'pending', UPLOAD_KEY_TTL):
+        if not cache.add(cache_key, 'pending', UPLOAD_KEY_PENDING_TTL):
             stored = cache.get(cache_key)
             if isinstance(stored, dict):
                 return JsonResponse(stored)

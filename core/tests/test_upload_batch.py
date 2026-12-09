@@ -127,6 +127,13 @@ class UploadBatchTest(BatchUploadBase):
         self.assertEqual(r.json()['code'], 'in_progress')
         self.assertFalse(Transcription.objects.exists())
 
+    def test_pending_key_expires_sooner_than_a_stored_answer(self):
+        with mock.patch('core.views.cache.add', wraps=cache.add) as add, \
+                mock.patch('core.views.cache.set', wraps=cache.set) as store:
+            self.post_upload(**{**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-6'})
+        self.assertEqual(add.call_args.args[2], 300)
+        self.assertEqual(store.call_args.args[2], 3600)
+
     def test_upload_key_of_another_user_does_not_collide(self):
         cache.add('upload-key:999999:key-4', 'pending', 3600)
         r = self.post_upload(**{**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-4'})
@@ -221,6 +228,7 @@ class UploadQueuePartialTest(TestCase):
                         'You can upload at most {max} files at once.', 'Continue'):
             self.assertNotIn(english, html)
         self.assertIn('data-i18n-retry="Zkusit znovu"', html)
+        self.assertIn('data-i18n-signed-out="Byli jste', html)
         self.assertIn('{max}', html)
 
 
