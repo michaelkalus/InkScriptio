@@ -37,6 +37,8 @@ google_creds.json
 # Docs
 docs/
 *.md
+# The latest release in the changelog is the fallback for the version in the footer.
+!CHANGELOG.md
 !user_manual/docs/
 !user_manual/*.md
 LICENSE

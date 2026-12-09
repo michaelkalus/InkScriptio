@@ -1,4 +1,5 @@
 {% extends "admin/change_form.html" %}
+{% load i18n %}
 
 {% block extrahead %}
 {{ block.super }}
@@ -44,15 +45,15 @@ document.addEventListener('DOMContentLoaded', function () {
     <a href="{% url 'admin:sitesettings_usage_report' %}"
        style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: #374151; background: white; font-size: 0.875rem; font-weight: 500;">
         <span class="material-symbols-outlined" style="font-size: 18px;">bar_chart</span>
-        Usage Report
+        {% trans "Usage Report" %}
     </a>
 </div>
 
 <!-- Demo Link Generator -->
 <div class="border border-base-200 dark:border-base-700 mb-8 rounded-default">
     <div class="border-b border-base-200 dark:border-base-700 px-4 py-3">
-        <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">Demo Link Generator</h2>
-        <p class="text-sm text-base-500 dark:text-base-400 mt-1">Generate a time-limited login link for the demo account. Only one link can be active at a time.</p>
+        <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">{% trans "Demo Link Generator" %}</h2>
+        <p class="text-sm text-base-500 dark:text-base-400 mt-1">{% trans "Generate a time-limited login link for the demo account. Only one link can be active at a time." %}</p>
     </div>
     <div class="p-4">
         {% if original.demo_link_nonce %}
@@ -60,11 +61,11 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="flex items-center justify-between">
                 <span class="text-sm text-green-800 dark:text-green-300">
                     <span class="material-symbols-outlined text-sm align-middle">check_circle</span>
-                    Active link &middot; Expires: <strong>{{ original.demo_link_expires_at|date:"Y-m-d H:i" }}</strong>
+                    {% trans "Active link" %} &middot; {% trans "Expires:" %} <strong>{{ original.demo_link_expires_at|date:"Y-m-d H:i" }}</strong>
                 </span>
                 <button type="button" data-action="revoke-demo"
                         class="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 font-medium">
-                    <span class="material-symbols-outlined text-sm">block</span> Revoke
+                    <span class="material-symbols-outlined text-sm">block</span> {% trans "Revoke" %}
                 </button>
             </div>
         </div>
@@ -72,30 +73,30 @@ document.addEventListener('DOMContentLoaded', function () {
         <div id="demo-active-link" class="bg-base-50 dark:bg-base-800 rounded-default border border-base-200 dark:border-base-600 p-3 mb-4">
             <span class="text-sm text-base-500 dark:text-base-400">
                 <span class="material-symbols-outlined text-sm align-middle">link_off</span>
-                No active demo link.
+                {% trans "No active demo link." %}
             </span>
         </div>
         {% endif %}
         <div class="flex items-end gap-4 mb-4">
             <div>
-                <label for="demo-link-days" class="block text-sm font-medium text-base-700 dark:text-base-300 mb-1">Expiration (days)</label>
+                <label for="demo-link-days" class="block text-sm font-medium text-base-700 dark:text-base-300 mb-1">{% trans "Expiration (days)" %}</label>
                 <input type="number" id="demo-link-days" min="1" max="365" value="{{ original.demo_link_default_days }}"
                        class="rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm text-base-900 dark:text-base-100 w-24">
             </div>
             <button type="button" id="demo-generate-btn"
                     class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-4 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">link</span> Generate New Link
+                <span class="material-symbols-outlined text-sm">link</span> {% trans "Generate New Link" %}
             </button>
         </div>
         <div id="demo-link-result" style="display: none;">
             <div class="bg-base-50 dark:bg-base-800 rounded-default border border-base-200 dark:border-base-600 p-3">
                 <div class="flex items-center justify-between mb-2">
                     <span class="text-xs text-base-500 dark:text-base-400">
-                        User: <strong id="demo-link-user"></strong> &middot; Expires: <strong id="demo-link-expires"></strong>
+                        {% trans "User:" %} <strong id="demo-link-user"></strong> &middot; {% trans "Expires:" %} <strong id="demo-link-expires"></strong>
                     </span>
                     <button type="button" id="demo-copy-btn"
                             class="inline-flex items-center gap-1 text-xs text-ink-600 hover:text-ink-500 font-medium">
-                        <span class="material-symbols-outlined text-sm">content_copy</span> <span id="demo-copy-label">Copy</span>
+                        <span class="material-symbols-outlined text-sm">content_copy</span> <span id="demo-copy-label">{% trans "Copy" %}</span>
                     </button>
                 </div>
                 <input type="text" id="demo-link-url" readonly
@@ -110,31 +111,31 @@ document.addEventListener('DOMContentLoaded', function () {
 <div class="border border-base-200 dark:border-base-700 mb-8 rounded-default" id="celery-monitor-panel">
     <div class="border-b border-base-200 dark:border-base-700 px-4 py-3 flex items-center justify-between">
         <div>
-            <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">Celery Workers & Queues</h2>
-            <p class="text-sm text-base-500 dark:text-base-400 mt-1">Live monitoring of task workers, queues, and active transcriptions.</p>
+            <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">{% trans "Celery Workers & Queues" %}</h2>
+            <p class="text-sm text-base-500 dark:text-base-400 mt-1">{% trans "Live monitoring of task workers, queues, and active transcriptions." %}</p>
         </div>
         <div class="flex items-center gap-2">
             <span id="monitor-status" class="text-xs text-base-400"></span>
             <button type="button" id="refresh-monitor-btn"
                     class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">refresh</span> Refresh
+                <span class="material-symbols-outlined text-sm">refresh</span> {% trans "Refresh" %}
             </button>
         </div>
     </div>
     <div id="monitor-content" class="p-4">
-        <div class="text-sm text-base-400">Loading...</div>
+        <div class="text-sm text-base-400">{% trans "Loading..." %}</div>
     </div>
 </div>
 
 <div class="border border-base-200 dark:border-base-700 mb-8 rounded-default">
     <div class="border-b border-base-200 dark:border-base-700 px-4 py-3 flex items-center justify-between">
         <div>
-            <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">System Diagnostics</h2>
-            <p class="text-sm text-base-500 dark:text-base-400 mt-1">Test connectivity to external services and verify configuration.</p>
+            <h2 class="font-semibold text-base-900 dark:text-base-100 text-lg">{% trans "System Diagnostics" %}</h2>
+            <p class="text-sm text-base-500 dark:text-base-400 mt-1">{% trans "Test connectivity to external services and verify configuration." %}</p>
         </div>
         <button type="button" id="run-all-diagnostics-btn"
                 class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-            <span class="material-symbols-outlined text-sm">refresh</span> Run All
+            <span class="material-symbols-outlined text-sm">refresh</span> {% trans "Run All" %}
         </button>
     </div>
     <div class="divide-y divide-base-200 dark:divide-base-700" id="diagnostics-panel">
@@ -143,13 +144,13 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="flex items-center gap-3">
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">mail</span>
                 <div>
-                    <div class="font-medium text-base-900 dark:text-base-100">SMTP Email</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Send a test email to your address ({{ user.email|default:"no email set" }})</div>
+                    <div class="font-medium text-base-900 dark:text-base-100">{% trans "SMTP Email" %}</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "no email set" as no_email %}{% blocktrans with email=user.email|default:no_email %}Send a test email to your address ({{ email }}){% endblocktrans %}</div>
                 </div>
             </div>
-            <button type="button" {% if not user.email %}disabled title="Set your email first"{% endif %}
+            <button type="button" {% if not user.email %}disabled title="{% trans "Set your email first" %}"{% endif %}
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700 disabled:opacity-50 disabled:cursor-not-allowed">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -157,13 +158,13 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="flex items-center gap-3">
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">smart_toy</span>
                 <div>
-                    <div class="font-medium text-base-900 dark:text-base-100">Ollama (AI Summarization)</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Check connectivity and model availability</div>
+                    <div class="font-medium text-base-900 dark:text-base-100">{% trans "Ollama (AI Summarization)" %}</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Check connectivity and model availability" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -172,12 +173,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">OpenAI API</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for OpenAI Whisper</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Validate API key for OpenAI Whisper" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -186,12 +187,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Anthropic Claude</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for Claude summarization</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Validate API key for Claude summarization" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -200,12 +201,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Google Cloud STT</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Verify Google Cloud credentials</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Verify Google Cloud credentials" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -214,12 +215,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">ElevenLabs STT</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for ElevenLabs Scribe</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Validate API key for ElevenLabs Scribe" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -228,12 +229,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">cloud</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Deepgram STT</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Validate API key for Deepgram Nova-3</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Validate API key for Deepgram Nova-3" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -242,12 +243,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">hub</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">Redis / Celery</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Check message broker and task workers</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Check message broker and task workers" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -255,13 +256,13 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="flex items-center gap-3">
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">mic</span>
                 <div>
-                    <div class="font-medium text-base-900 dark:text-base-100">Whisper Models</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Check locally available transcription models</div>
+                    <div class="font-medium text-base-900 dark:text-base-100">{% trans "Whisper Models" %}</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Check locally available transcription models" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
@@ -270,25 +271,28 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="diag-icon material-symbols-outlined" style="color: #9ca3af;">key</span>
                 <div>
                     <div class="font-medium text-base-900 dark:text-base-100">SSO / Azure AD</div>
-                    <div class="text-sm diag-message" style="color: #6b7280;">Verify Azure AD OpenID Connect configuration</div>
+                    <div class="text-sm diag-message" style="color: #6b7280;">{% trans "Verify Azure AD OpenID Connect configuration" %}</div>
                 </div>
             </div>
             <button type="button"
                     class="diag-btn inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700">
-                <span class="material-symbols-outlined text-sm">play_arrow</span> Test
+                <span class="material-symbols-outlined text-sm">play_arrow</span> {% trans "Test" %}
             </button>
         </div>
 
     </div>
 </div>
 
+{{ sitesettings_i18n|json_script:"sitesettings-i18n" }}
 <script nonce="{{ request.csp_nonce }}">
+var i18n = JSON.parse(document.getElementById('sitesettings-i18n').textContent);
+
 // Celery Monitor
 var monitorInterval = null;
 
 function refreshMonitor() {
     var statusEl = document.getElementById('monitor-status');
-    statusEl.textContent = 'Refreshing...';
+    statusEl.textContent = i18n.refreshing;
 
     fetch('../../diagnostics/celery_monitor/', {
         method: 'GET',
@@ -298,12 +302,12 @@ function refreshMonitor() {
     .then(function(data) {
         renderMonitor(data);
         var now = new Date();
-        statusEl.textContent = 'Updated ' + now.toLocaleTimeString();
+        statusEl.textContent = i18n.updated + ' ' + now.toLocaleTimeString();
     })
     .catch(function(err) {
         document.getElementById('monitor-content').innerHTML =
-            '<div class="text-sm" style="color: #dc2626;">Failed to load: ' + err.message + '</div>';
-        statusEl.textContent = 'Error';
+            '<div class="text-sm" style="color: #dc2626;">' + esc(i18n.failedToLoad) + ' ' + esc(err.message) + '</div>';
+        statusEl.textContent = i18n.error;
     });
 }
 
@@ -311,22 +315,22 @@ function renderMonitor(data) {
     var html = '';
 
     // Workers table
-    html += '<h3 class="font-semibold text-base-900 dark:text-base-100 text-sm mb-2">Workers</h3>';
+    html += '<h3 class="font-semibold text-base-900 dark:text-base-100 text-sm mb-2">' + esc(i18n.workers) + '</h3>';
     if (data.workers.length === 0) {
-        html += '<div class="text-sm mb-4" style="color: #dc2626;">No workers detected</div>';
+        html += '<div class="text-sm mb-4" style="color: #dc2626;">' + esc(i18n.noWorkers) + '</div>';
     } else {
         html += '<table class="w-full text-sm mb-4" style="border-collapse: collapse;">';
         html += '<thead><tr style="border-bottom: 1px solid #e5e7eb;">';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Worker</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Status</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Queues</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Current Task</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.worker) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.status) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.queues) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.currentTask) + '</th>';
         html += '</tr></thead><tbody>';
         data.workers.forEach(function(w) {
             var statusDot = w.status === 'online'
-                ? '<span style="color: #16a34a;">&#9679;</span> online'
-                : '<span style="color: #dc2626;">&#9679;</span> offline';
-            var task = w.active_task ? esc(w.active_task_detail) : '<span style="color: #9ca3af;">idle</span>';
+                ? '<span style="color: #16a34a;">&#9679;</span> ' + esc(i18n.online)
+                : '<span style="color: #dc2626;">&#9679;</span> ' + esc(i18n.offline);
+            var task = w.active_task ? esc(w.active_task_detail) : '<span style="color: #9ca3af;">' + esc(i18n.idle) + '</span>';
             html += '<tr style="border-bottom: 1px solid #f3f4f6;">';
             html += '<td style="padding: 6px 12px; font-weight: 500;">' + esc(w.name) + '</td>';
             html += '<td style="padding: 6px 12px;">' + statusDot + '</td>';
@@ -338,12 +342,12 @@ function renderMonitor(data) {
     }
 
     // Queues table
-    html += '<h3 class="font-semibold text-base-900 dark:text-base-100 text-sm mb-2">Queues</h3>';
+    html += '<h3 class="font-semibold text-base-900 dark:text-base-100 text-sm mb-2">' + esc(i18n.queues) + '</h3>';
     html += '<table class="w-full text-sm mb-4" style="border-collapse: collapse;">';
     html += '<thead><tr style="border-bottom: 1px solid #e5e7eb;">';
-    html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Queue</th>';
-    html += '<th style="padding: 6px 12px; text-align: right; font-weight: 600;">Pending</th>';
-    html += '<th style="padding: 6px 12px; text-align: right; font-weight: 600;">Processing</th>';
+    html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.queue) + '</th>';
+    html += '<th style="padding: 6px 12px; text-align: right; font-weight: 600;">' + esc(i18n.pending) + '</th>';
+    html += '<th style="padding: 6px 12px; text-align: right; font-weight: 600;">' + esc(i18n.processing) + '</th>';
     html += '</tr></thead><tbody>';
     data.queues.forEach(function(q) {
         var pendingStyle = q.pending > 0 ? 'color: #d97706; font-weight: 600;' : '';
@@ -357,19 +361,19 @@ function renderMonitor(data) {
 
     // Active transcriptions
     if (data.active_transcriptions.length > 0) {
-        html += '<h3 class="font-semibold text-base-900 dark:text-base-100 text-sm mb-2">Active Transcriptions</h3>';
+        html += '<h3 class="font-semibold text-base-900 dark:text-base-100 text-sm mb-2">' + esc(i18n.activeTranscriptions) + '</h3>';
         html += '<table class="w-full text-sm" style="border-collapse: collapse;">';
         html += '<thead><tr style="border-bottom: 1px solid #e5e7eb;">';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">File</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Model</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Strategy</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Status</th>';
-        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">Running</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.file) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.model) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.strategy) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.status) + '</th>';
+        html += '<th style="padding: 6px 12px; text-align: left; font-weight: 600;">' + esc(i18n.running) + '</th>';
         html += '</tr></thead><tbody>';
         data.active_transcriptions.forEach(function(t) {
             var statusBadge = t.status === 'processing'
-                ? '<span style="background: #dbeafe; color: #1d4ed8; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem;">processing</span>'
-                : '<span style="background: #fef3c7; color: #92400e; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem;">pending</span>';
+                ? '<span style="background: #dbeafe; color: #1d4ed8; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem;">' + esc(i18n.badgeProcessing) + '</span>'
+                : '<span style="background: #fef3c7; color: #92400e; padding: 1px 8px; border-radius: 10px; font-size: 0.75rem;">' + esc(i18n.badgePending) + '</span>';
             var running = t.running_seconds !== null
                 ? formatDuration(t.running_seconds)
                 : '\u2014';
@@ -444,11 +448,11 @@ function runDiagnostic(testName, btn) {
     const msg = row.querySelector('.diag-message');
 
     btn.disabled = true;
-    btn.innerHTML = '<span class="material-symbols-outlined text-sm" style="animation: spin 1s linear infinite;">progress_activity</span> Testing...';
+    btn.innerHTML = '<span class="material-symbols-outlined text-sm" style="animation: spin 1s linear infinite;">progress_activity</span> ' + esc(i18n.testing);
     icon.textContent = 'pending';
     icon.style.color = '#9ca3af';
     icon.style.animation = 'spin 1s linear infinite';
-    msg.textContent = 'Running test...';
+    msg.textContent = i18n.runningTest;
     msg.style.color = '#6b7280';
 
     fetch('../../diagnostics/' + testName + '/', {
@@ -474,12 +478,12 @@ function runDiagnostic(testName, btn) {
         icon.style.animation = '';
         icon.textContent = 'error';
         icon.style.color = '#dc2626';
-        msg.textContent = 'Request failed: ' + err.message;
+        msg.textContent = i18n.requestFailed + ' ' + err.message;
         msg.style.color = '#dc2626';
     })
     .finally(function() {
         btn.disabled = false;
-        btn.innerHTML = '<span class="material-symbols-outlined text-sm">refresh</span> Retest';
+        btn.innerHTML = '<span class="material-symbols-outlined text-sm">refresh</span> ' + esc(i18n.retest);
     });
 }
 
@@ -497,14 +501,14 @@ function updateActiveLinkStatus(expires, active) {
         el.innerHTML = '<div class="flex items-center justify-between">' +
             '<span class="text-sm text-green-800 dark:text-green-300">' +
             '<span class="material-symbols-outlined text-sm align-middle">check_circle</span> ' +
-            'Active link &middot; Expires: <strong>' + expires + '</strong></span>' +
+            esc(i18n.activeLink) + ' &middot; ' + esc(i18n.expires) + ' <strong>' + esc(expires) + '</strong></span>' +
             '<button type="button" data-action="revoke-demo" ' +
             'class="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-500 font-medium">' +
-            '<span class="material-symbols-outlined text-sm">block</span> Revoke</button></div>';
+            '<span class="material-symbols-outlined text-sm">block</span> ' + esc(i18n.revoke) + '</button></div>';
     } else {
         el.className = 'bg-base-50 dark:bg-base-800 rounded-default border border-base-200 dark:border-base-600 p-3 mb-4';
         el.innerHTML = '<span class="text-sm text-base-500 dark:text-base-400">' +
-            '<span class="material-symbols-outlined text-sm align-middle">link_off</span> No active demo link.</span>';
+            '<span class="material-symbols-outlined text-sm align-middle">link_off</span> ' + esc(i18n.noActiveLink) + '</span>';
     }
 }
 
@@ -529,7 +533,7 @@ function generateDemoLink() {
             document.getElementById('demo-link-url').value = data.url;
             document.getElementById('demo-link-user').textContent = data.username;
             document.getElementById('demo-link-expires').textContent = data.expires;
-            document.getElementById('demo-copy-label').textContent = 'Copy';
+            document.getElementById('demo-copy-label').textContent = i18n.copy;
             resultDiv.style.display = 'block';
             updateActiveLinkStatus(data.expires, true);
         } else {
@@ -538,13 +542,13 @@ function generateDemoLink() {
         }
     })
     .catch(function(err) {
-        errorDiv.textContent = 'Request failed: ' + err.message;
+        errorDiv.textContent = i18n.requestFailed + ' ' + err.message;
         errorDiv.style.display = 'block';
     });
 }
 
 function revokeDemoLink() {
-    if (!confirm('Revoke the active demo link? Anyone with the link will no longer be able to log in.')) return;
+    if (!confirm(i18n.revokeConfirm)) return;
     fetch('{% url "admin:sitesettings_revoke_demo_link" %}', {
         method: 'POST',
         headers: {
@@ -564,7 +568,7 @@ function copyDemoLink() {
     var input = document.getElementById('demo-link-url');
     input.select();
     navigator.clipboard.writeText(input.value).then(function() {
-        document.getElementById('demo-copy-label').textContent = 'Copied!';
+        document.getElementById('demo-copy-label').textContent = i18n.copied;
     });
 }
 

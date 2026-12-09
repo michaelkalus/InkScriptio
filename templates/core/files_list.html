@@ -9,7 +9,7 @@
     const i18n = {
         close: "{% trans "Close" %}",
         uploadFile: "{% trans "Upload File" %}",
-        dropFileHere: "{% trans "Drop file here or click to browse" %}",
+        dropFileHere: "{% trans "Drop files here or click to browse" %}",
         downloading: "{% trans "Downloading..." %}",
         uploading: "{% trans "Uploading..." %}",
         processing: "{% trans "Processing..." %}",
@@ -20,9 +20,9 @@
 <div x-data="{ showUpload: false }">
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
             {% trans "My Files" %}
-        </h2>
+        </h1>
     </div>
     <div class="mt-4 flex md:ml-4 md:mt-0">
         <button @click="showUpload = !showUpload"
@@ -38,8 +38,13 @@
 
 <!-- Upload Zone (toggled) -->
 <div x-data="fileUpload()" x-show="showUpload" x-cloak class="mb-6">
-    <div class="bg-white shadow sm:rounded-lg overflow-hidden">
+    <div class="rounded-lg border border-stone-200 bg-white overflow-hidden">
+        <!-- Several files at once: one row per file (outside the form, which is locked while sending) -->
+        <div class="px-4 sm:px-6">
+            {% include 'core/partials/upload_queue.html' %}
+        </div>
         <form id="file-upload-form"
+              data-after-url="{% url 'core:files_list' %}"
               method="POST"
               enctype="multipart/form-data"
               action="{% url 'core:file_upload' %}"
@@ -70,26 +75,23 @@
             </div>
 
             <!-- File input with drag & drop -->
-            <div x-show="tab === 'file'" class="mb-4">
-                <div class="flex items-center justify-center w-full"
-                     @dragover.prevent="dragging = true"
-                     @dragleave.prevent="dragging = false"
-                     @drop.prevent="dragging = false; handleDrop($event)">
-                    <label :class="dragging ? 'border-ink-500 bg-ink-50' : 'border-stone-300 bg-stone-50 hover:bg-stone-100'"
-                           class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer transition-colors">
-                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
-                            <svg class="w-8 h-8 mb-2 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                            </svg>
-                            <p class="text-sm text-stone-500">
-                                <span class="font-semibold" x-text="fileName || i18n.dropFileHere"></span>
-                            </p>
-                            <p class="text-xs text-stone-400 mt-1">MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</p>
-                        </div>
-                        <input type="file" name="file" class="hidden" accept="audio/*,video/*"
-                               @change="fileName = $event.target.files[0]?.name || ''">
-                    </label>
-                </div>
+            <div x-show="tab === 'file'" class="mb-4"
+                 @dragover.prevent="dragging = true"
+                 @dragleave.prevent="dragging = false"
+                 @drop.prevent="dragging = false; handleDrop($event)">
+                <label :class="dragging ? 'border-ink-500 bg-ink-100/70' : 'border-ink-200 bg-ink-50/60'"
+                       class="flex cursor-pointer flex-col gap-4 rounded-lg border px-5 py-6 transition-colors sm:flex-row sm:items-center sm:px-6">
+                    <span class="min-w-0 flex-1">
+                        <span class="block break-words font-display text-base font-semibold text-stone-900" x-text="fileName || i18n.dropFileHere"></span>
+                        <span class="mt-1 block text-sm text-stone-600">{% trans "Audio and video." %} MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</span>
+                    </span>
+                    <span class="inline-flex shrink-0 items-center gap-2 self-start rounded-md bg-ink-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-500 sm:self-auto">
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z"/><path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z"/></svg>
+                        {% trans "Choose files" %}
+                    </span>
+                    <input type="file" name="file" class="sr-only" accept="audio/*,video/*" multiple
+                           @change="fileName = selectedFilesLabel($event.target.files)">
+                </label>
             </div>
 
             <!-- URL input -->
@@ -123,7 +125,7 @@
 </div>
 
 <!-- Filters -->
-<form method="get" class="bg-white shadow sm:rounded-lg mb-6">
+<form method="get" class="rounded-lg border border-stone-200 bg-white mb-6">
     <div class="px-4 py-5 sm:p-6">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <!-- Search -->
@@ -209,18 +211,18 @@
 </p>
 
 <!-- Files table -->
-<div class="bg-white shadow sm:rounded-lg">
+<div class="rounded-lg border border-stone-200 bg-white [&_thead_th:first-child]:rounded-tl-lg [&_thead_th:last-child]:rounded-tr-lg">
     <table class="min-w-full divide-y divide-stone-200">
         <thead class="bg-stone-50">
             <tr>
-                <th scope="col" class="px-3 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-10"></th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">{% trans "Name" %}</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">{% trans "Type" %}</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">{% trans "Size" %}</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-24">{% trans "Duration" %}</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-32">{% trans "Uploaded" %}</th>
-                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider w-28">{% trans "Transcriptions" %}</th>
-                <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-stone-500 uppercase tracking-wider w-20">{% trans "Actions" %}</th>
+                <th scope="col" class="px-3 py-2 text-left text-xs font-medium text-stone-600 w-10"></th>
+                <th scope="col" class="px-6 py-2 text-left text-xs font-medium text-stone-600">{% trans "Name" %}</th>
+                <th scope="col" class="px-6 py-2 text-left text-xs font-medium text-stone-600 w-24">{% trans "Type" %}</th>
+                <th scope="col" class="px-6 py-2 text-left text-xs font-medium text-stone-600 w-24">{% trans "Size" %}</th>
+                <th scope="col" class="px-6 py-2 text-left text-xs font-medium text-stone-600 w-24">{% trans "Duration" %}</th>
+                <th scope="col" class="px-6 py-2 text-left text-xs font-medium text-stone-600 w-32">{% trans "Uploaded" %}</th>
+                <th scope="col" class="px-6 py-2 text-left text-xs font-medium text-stone-600 w-28">{% trans "Transcriptions" %}</th>
+                <th scope="col" class="px-6 py-2 text-right text-xs font-medium text-stone-600 w-20">{% trans "Actions" %}</th>
             </tr>
         </thead>
         {% for file in files %}
@@ -231,7 +233,7 @@
 
 <!-- Pagination -->
 {% if page_obj.has_other_pages %}
-<nav class="flex items-center justify-between border-t border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4 rounded-md shadow" aria-label="Pagination">
+<nav class="flex items-center justify-between rounded-lg border border-stone-200 bg-white px-4 py-3 sm:px-6 mt-4" aria-label="Pagination">
     <div class="hidden sm:block">
         <p class="text-sm text-stone-700">
             {% blocktrans with start=page_obj.start_index end=page_obj.end_index total=total_count %}Showing <span class="font-medium">{{ start }}</span> to <span class="font-medium">{{ end }}</span> of <span class="font-medium">{{ total }}</span> results{% endblocktrans %}
@@ -256,7 +258,7 @@
 
 {% else %}
 <!-- Empty state -->
-<div class="text-center py-12 bg-white rounded-lg shadow">
+<div class="text-center py-12 rounded-lg border border-stone-200 bg-white">
     <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
     </svg>
@@ -289,17 +291,51 @@
 {% include 'core/partials/extract_audio_modal.html' %}
 
 <script nonce="{{ request.csp_nonce }}">
+
+// Several files at once go through the shared queue (static/js/upload_queue.js),
+// which is a deferred script: create it on first use, not at parse time.
+let uploadQueue = null;
+function getUploadQueue(form) {
+    if (!uploadQueue && window.UploadQueue) {
+        uploadQueue = window.UploadQueue.create({
+            form: form,
+            url: form.getAttribute('hx-post'),
+            afterUrl: form.getAttribute('data-after-url'),
+            onBusy: function(busy) {
+                form.inert = busy;
+                form.setAttribute('aria-busy', busy ? 'true' : 'false');
+            },
+        });
+    }
+    return uploadQueue;
+}
+
+function droppedFiles(dataTransfer) {
+    if (window.UploadQueue) return window.UploadQueue.filesFromDrop(dataTransfer);
+    return Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []);
+}
+
+// Label for the drop zone: the file name, or "3 files selected".
+function selectedFilesLabel(files) {
+    if (!files || !files.length) return '';
+    if (files.length > 1 && window.UploadQueue) {
+        return window.UploadQueue.text('selected', { count: files.length });
+    }
+    return files[0].name;
+}
+
 function fileUpload() {
     return {
         tab: 'file',
         fileName: '',
         dragging: false,
         handleDrop(event) {
-            const files = event.dataTransfer.files;
+            // Folders are left out (with a notice); what remains are real files.
+            const files = droppedFiles(event.dataTransfer);
             if (files.length > 0) {
                 const input = this.$el.querySelector('input[type="file"]');
-                input.files = files;
-                this.fileName = files[0].name;
+                input.files = window.UploadQueue ? window.UploadQueue.toFileList(files) : event.dataTransfer.files;
+                this.fileName = selectedFilesLabel(files);
             }
         }
     };
@@ -318,10 +354,37 @@ function fileUpload() {
         processingOnServer: "{% trans "Processing on server..." %}",
     };
 
+    const fileInput = form.querySelector('input[type="file"]');
+    const urlInput = form.querySelector('input[name="url"]');
+
+    let batchTaken = false;
+    function isBatchSubmit() {
+        return !!window.UploadQueue && fileInput.files.length > 1 && !urlInput.value.trim();
+    }
+
+    // htmx asks before every request: several files are taken over by the queue.
+    form.addEventListener('htmx:confirm', function(evt) {
+        if (evt.target !== form || !isBatchSubmit()) return;
+        evt.preventDefault();
+        // The page's own submit listener may run after this one, when the input is already empty
+        batchTaken = true;
+        setTimeout(function() { batchTaken = false; }, 0);
+        // Copy first: clearing the input empties its live FileList.
+        const picked = Array.prototype.slice.call(fileInput.files);
+        document.getElementById('file-upload-error').innerHTML = '';
+        getUploadQueue(form).start(picked);
+        // Sent or refused, the selection is used up (a second submit must not repeat it).
+        fileInput.value = '';
+        const zone = form.closest('[x-data]');
+        if (zone && zone._x_dataStack && zone._x_dataStack[0]) zone._x_dataStack[0].fileName = '';
+    });
+
     form.addEventListener('submit', function() {
         // Only track file-tab submits (URL tab redirects immediately)
         const activeTab = form._x_dataStack && form._x_dataStack[0] && form._x_dataStack[0].tab;
         if (activeTab && activeTab !== 'file') return;
+        // Several files have their own rows in the queue
+        if (batchTaken || isBatchSubmit()) return;
 
         uploadInProgress = true;
         const container = document.getElementById('file-upload-progress');

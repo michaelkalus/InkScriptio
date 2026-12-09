@@ -449,5 +449,6 @@ GPU_LOCK_UNLOAD_TIMEOUT=60
 |---|---|
 | `ADMIN_URL` | Path of the admin interface (default `admin/`) |
 | `SECURITY_CONTACT` | Contact published at `/.well-known/security.txt`, for example `mailto:security@example.com`. Empty: the file is not published |
+| `CACHE_URL` | Store for the rate-limit counters (login, upload). `redis://redis:6379/1` keeps them in Redis, where they survive a restart and are shared by all processes; database 0 belongs to Celery. Empty: a small cache in the memory of the web process (300 entries, empty after a restart). While Redis is unreachable, login and other rate-limited actions end in a server error |
 | `API_MAX_UPLOAD_MB` | Upload limit for the device API (default 200) |
 | `WEB_PORT`, `WEB_BIND_IP` | Published port and bind address of the web container |

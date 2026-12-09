@@ -6,10 +6,10 @@
 {% block content %}
 <div class="md:flex md:items-center md:justify-between mb-8">
     <div class="min-w-0 flex-1">
-        <h2 class="text-2xl font-display font-bold leading-7 text-stone-900 sm:truncate sm:text-3xl sm:tracking-tight">
+        <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
             {% trans "New Transcription" %}
-        </h2>
-        <p class="mt-1 text-sm text-stone-500">
+        </h1>
+        <p class="mt-1 text-sm text-stone-600">
             {% trans "Upload a file or provide a URL to an audio/video for transcription." %}
         </p>
     </div>
@@ -76,9 +76,14 @@
 <!-- Error message container for HTMX responses -->
 <div id="upload-error-container"></div>
 
-<div class="bg-white shadow sm:rounded-lg">
+<div class="rounded-lg border border-stone-200 bg-white">
     <div class="px-4 py-5 sm:p-6">
+        <!-- Several files at once: one row per file (outside the form, which is locked while sending) -->
+        <div class="has-[#upload-queue:not([hidden])]:mb-6">
+            {% include 'core/partials/upload_queue.html' %}
+        </div>
         <form id="upload-form"
+              data-after-url="{% url 'core:transcription_list' %}"
               method="POST"
               enctype="multipart/form-data"
               hx-post="{% url 'core:upload' %}"
@@ -106,29 +111,24 @@
             </div>
 
             <!-- File Upload Section -->
-            <div id="section-file" x-data="uploadFileDrop()">
-                <label class="block text-sm font-medium leading-6 text-stone-900">
-                    {% trans "Audio/Video File" %}
+            <!-- Same panel as "New transcription" on the dashboard -->
+            <div id="section-file" x-data="uploadFileDrop()"
+                 @dragover.prevent="dragging = true"
+                 @dragleave.prevent="dragging = false"
+                 @drop.prevent="dragging = false; handleDrop($event)">
+                <label :class="dragging ? 'border-ink-500 bg-ink-100/70' : 'border-ink-200 bg-ink-50/60'"
+                       class="flex cursor-pointer flex-col gap-4 rounded-lg border px-5 py-6 transition-colors sm:flex-row sm:items-center sm:px-6">
+                    <span class="min-w-0 flex-1">
+                        <span class="block break-words font-display text-base font-semibold text-stone-900" x-text="fileName || i18n.dropFileHere"></span>
+                        <span class="mt-1 block text-sm text-stone-600">{% trans "Audio and video." %} MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</span>
+                    </span>
+                    <span class="inline-flex shrink-0 items-center gap-2 self-start rounded-md bg-ink-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-500 sm:self-auto">
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.25 13.25a.75.75 0 001.5 0V4.636l2.955 3.129a.75.75 0 001.09-1.03l-4.25-4.5a.75.75 0 00-1.09 0l-4.25 4.5a.75.75 0 101.09 1.03L9.25 4.636v8.614z"/><path d="M3.5 12.75a.75.75 0 00-1.5 0v2.5A2.75 2.75 0 004.75 18h10.5A2.75 2.75 0 0018 15.25v-2.5a.75.75 0 00-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5z"/></svg>
+                        {% trans "Choose files" %}
+                    </span>
+                    <input type="file" name="file" id="id_file" class="sr-only" accept="audio/*,video/*" multiple
+                           @change="fileName = selectedFilesLabel($event.target.files)">
                 </label>
-                <div class="mt-2 flex items-center justify-center w-full"
-                     @dragover.prevent="dragging = true"
-                     @dragleave.prevent="dragging = false"
-                     @drop.prevent="dragging = false; handleDrop($event)">
-                    <label :class="dragging ? 'border-ink-500 bg-ink-50' : 'border-stone-300 bg-stone-50 hover:bg-stone-100'"
-                           class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer transition-colors">
-                        <div class="flex flex-col items-center justify-center pt-5 pb-6">
-                            <svg class="w-8 h-8 mb-2 text-stone-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                            </svg>
-                            <p class="text-sm text-stone-500">
-                                <span class="font-semibold" x-text="fileName || i18n.dropFileHere"></span>
-                            </p>
-                            <p class="text-xs text-stone-400 mt-1">MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</p>
-                        </div>
-                        <input type="file" name="file" id="id_file" class="hidden" accept="audio/*,video/*"
-                               @change="fileName = $event.target.files[0]?.name || ''">
-                    </label>
-                </div>
             </div>
 
             <!-- URL Download Section -->
@@ -224,17 +224,17 @@
                 </label>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <!-- Local Option -->
-                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 shadow-sm focus:outline-none ring-2 ring-ink-600 border-transparent" id="option-local">
+                    <label class="relative flex cursor-pointer rounded-lg border bg-white p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink-600 ring-2 ring-ink-600 border-transparent" id="option-local">
                         <input type="radio" name="processing_strategy" value="local_secure" class="sr-only" checked>
                         <span class="flex flex-1">
                             <span class="flex flex-col">
                                 <span class="flex items-center text-sm font-medium text-stone-900">
-                                    <svg class="w-5 h-5 mr-2 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <svg class="w-5 h-5 mr-2 text-ink-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                                     </svg>
                                     {% trans "Secure Local" %}
                                 </span>
-                                <span class="mt-1 flex items-center text-sm text-stone-500">{% trans "Processing happens on this server. Data never leaves your infrastructure. 100% Private." %}</span>
+                                <span class="mt-1 flex items-center text-sm text-stone-500">{% trans "Processing happens on this server. Data never leaves your infrastructure." %}</span>
                             </span>
                         </span>
                         <svg class="h-5 w-5 text-ink-600" id="check-local" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -244,7 +244,7 @@
 
                     <!-- Cloud Option -->
                     {% if not request.user.profile.is_transcription_secure %}
-                    <label class="relative flex cursor-pointer rounded-lg border border-stone-300 bg-white p-4 shadow-sm focus:outline-none hover:bg-stone-50" id="option-cloud">
+                    <label class="relative flex cursor-pointer rounded-lg border border-stone-300 bg-white p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink-600 hover:bg-stone-50" id="option-cloud">
                         <input type="radio" name="processing_strategy" value="cloud_fast" class="sr-only">
                         <span class="flex flex-1">
                             <span class="flex flex-col">
@@ -370,7 +370,7 @@
 
 <script nonce="{{ request.csp_nonce }}">
     const i18n = {
-        dropFileHere: "{% trans "Drop file here or click to browse" %}",
+        dropFileHere: "{% trans "Drop files here or click to browse" %}",
         helpTextLocal: "{% trans "Select a local Whisper model based on your speed/accuracy needs." %}",
         helpTextCloud: "{% trans "Select a cloud provider. Requires configured API keys." %}",
         uploadAndTranscribe: "{% trans "Upload & Transcribe" %}",
@@ -408,8 +408,8 @@
         const helpText = document.getElementById('model-help-text');
 
         // Reset Styles
-        if (localCard) localCard.className = 'relative flex cursor-pointer rounded-lg border p-4 shadow-sm focus:outline-none';
-        if (cloudCard) cloudCard.className = 'relative flex cursor-pointer rounded-lg border p-4 shadow-sm focus:outline-none';
+        if (localCard) localCard.className = 'relative flex cursor-pointer rounded-lg border p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink-600';
+        if (cloudCard) cloudCard.className = 'relative flex cursor-pointer rounded-lg border p-4 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink-600';
         
         if (localCheck) {
             localCheck.classList.add('text-transparent');
@@ -517,9 +517,71 @@
         return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
 
+
+    // Several files at once go through the shared queue (static/js/upload_queue.js),
+    // which is a deferred script: create it on first use, not at parse time.
+    let uploadQueue = null;
+    function getUploadQueue(form) {
+        if (!uploadQueue && window.UploadQueue) {
+            uploadQueue = window.UploadQueue.create({
+                form: form,
+                url: form.getAttribute('hx-post'),
+                afterUrl: form.getAttribute('data-after-url'),
+                onBusy: function(busy) {
+                    form.inert = busy;
+                    form.setAttribute('aria-busy', busy ? 'true' : 'false');
+                },
+            });
+        }
+        return uploadQueue;
+    }
+
+    function droppedFiles(dataTransfer) {
+        if (window.UploadQueue) return window.UploadQueue.filesFromDrop(dataTransfer);
+        return Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []);
+    }
+
+    // Label for the drop zone: the file name, or "3 files selected".
+    function selectedFilesLabel(files) {
+        if (!files || !files.length) return '';
+        if (files.length > 1 && window.UploadQueue) {
+            return window.UploadQueue.text('selected', { count: files.length });
+        }
+        return files[0].name;
+    }
+
+    let batchTaken = false;
+    function isBatchSubmit() {
+        const input = document.getElementById('id_file');
+        return currentTab === 'file' && !!window.UploadQueue && !!input && input.files.length > 1;
+    }
+
+    // htmx asks before every request: several files are taken over by the queue.
+    document.getElementById('upload-form').addEventListener('htmx:confirm', function(evt) {
+        const form = document.getElementById('upload-form');
+        if (evt.target !== form || !isBatchSubmit()) return;
+        evt.preventDefault();
+        // The page's own submit listener may run after this one, when the input is already empty
+        batchTaken = true;
+        setTimeout(function() { batchTaken = false; }, 0);
+        const input = document.getElementById('id_file');
+        // Copy first: clearing the input empties its live FileList.
+        const picked = Array.prototype.slice.call(input.files);
+        document.getElementById('upload-error-container').innerHTML = '';
+        getUploadQueue(form).start(picked);
+        // Sent or refused, the selection is used up (a second submit must not repeat it).
+        input.value = '';
+        const fileSectionEl = document.getElementById('section-file');
+        if (fileSectionEl && fileSectionEl._x_dataStack && fileSectionEl._x_dataStack[0]) {
+            fileSectionEl._x_dataStack[0].fileName = '';
+        }
+    });
+
     document.getElementById('upload-form').addEventListener('submit', function() {
         // URL tab redirects immediately — no progress bar needed
         if (currentTab !== 'file') return;
+        // Several files have their own rows in the queue
+        if (batchTaken || isBatchSubmit()) return;
 
         uploadInProgress = true;
         const container = document.getElementById('progress-container');
@@ -637,11 +699,12 @@
             dragging: false,
             fileName: '',
             handleDrop(event) {
-                const files = event.dataTransfer.files;
+                // Folders are left out (with a notice); what remains are real files.
+                const files = droppedFiles(event.dataTransfer);
                 if (files.length > 0) {
                     const input = this.$el.querySelector('input[type="file"]');
-                    input.files = files;
-                    this.fileName = files[0].name;
+                    input.files = window.UploadQueue ? window.UploadQueue.toFileList(files) : event.dataTransfer.files;
+                    this.fileName = selectedFilesLabel(files);
                 }
             }
         };

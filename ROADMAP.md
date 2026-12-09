@@ -54,10 +54,16 @@ Near term:
 - An explicit "cloud transcription enabled" switch that is off by default
 - Health-check endpoint and time limits for background jobs
 - Published container images and a reproducible benchmark script
+- User automations: when a transcription with a given tag is completed,
+  create a summary with a chosen template and optionally email it to the
+  user; administrators decide whether automations and outgoing channels are
+  available, and every delivery is audited
 
 Later:
 
-- Wider API (listing and managing transcripts, summaries, tags) and webhooks
+- Wider API (listing and managing transcripts, summaries, tags) and webhooks,
+  and automation steps that deliver results to other systems (webhooks, HTTP
+  requests, Redmine, Monday)
 - Native recording clients for desktop (Windows, macOS), mobile and watches,
   to get past the limits of recording in a browser
 - Custom vocabulary (names, technical terms, abbreviations)

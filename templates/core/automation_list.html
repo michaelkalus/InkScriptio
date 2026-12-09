@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Automations" %} - InkScriptio{% endblock %}
+
+{% block content %}
+<div class="md:flex md:items-center md:justify-between mb-8">
+    <div class="min-w-0 flex-1">
+        <a href="{% url 'core:user_settings' %}" class="text-sm text-stone-500 hover:text-stone-700">&larr; {% trans "Settings" %}</a>
+        <h1 class="mt-1 text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
+            {% trans "Automations" %}
+        </h1>
+        <p class="mt-1 text-sm text-stone-500">
+            {% trans "Run actions automatically when a transcription is completed, for example create a summary and email it to you." %}
+        </p>
+    </div>
+    {% if can_create %}
+    <div class="mt-4 flex md:ml-4 md:mt-0">
+        <a href="{% url 'core:automation_create' %}"
+           class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+            <svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+            </svg>
+            {% trans "New automation" %}
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{% if not site.automations_enabled %}
+<div class="mb-6 rounded-md bg-amber-50 border border-amber-300 p-4 text-sm text-amber-800">
+    {% trans "Automations are disabled by your administrator. They do not run and cannot be created, edited or enabled until they are enabled again, but you can still delete them." %}
+</div>
+{% elif not can_create %}
+<p class="mb-4 text-sm text-stone-500">{% blocktrans with count=max_automations %}You have reached the limit of {{ count }} automations.{% endblocktrans %}</p>
+{% endif %}
+
+<div class="rounded-lg border border-stone-200 bg-white">
+    {% if rows %}
+    <ul class="divide-y divide-stone-100">
+        {% for row in rows %}
+        {% with automation=row.automation %}
+        <li class="px-4 py-4 sm:px-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2">
+                    <a href="{% url 'core:automation_edit' automation.pk %}" class="font-display font-semibold text-stone-900 hover:text-ink-700">{{ automation.name }}</a>
+                    {% if automation.enabled %}
+                    <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">{% trans "On" %}</span>
+                    {% else %}
+                    <span class="inline-flex items-center rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">{% trans "Off" %}</span>
+                    {% endif %}
+                </div>
+                <p class="mt-1 text-sm text-stone-600">{{ row.description.start }}{% for step in row.description.steps %} &rarr; {{ step }}{% endfor %}</p>
+                {% if row.invalid_reason %}
+                <p class="mt-1 text-xs text-red-700">{% trans "Cannot run:" %} {{ row.invalid_reason }}</p>
+                {% endif %}
+                <p class="mt-1 text-xs text-stone-500">
+                    {% trans "Last run:" %}
+                    {% if row.last_run %}{{ row.last_run.get_status_display }}, {{ row.last_run.started_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "never" %}{% endif %}
+                </p>
+            </div>
+            <div class="flex items-center gap-3 flex-shrink-0">
+                {% if site.automations_enabled %}
+                <form method="POST" action="{% url 'core:automation_toggle' automation.pk %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+                        {% if automation.enabled %}{% trans "Disable" %}{% else %}{% trans "Enable" %}{% endif %}
+                    </button>
+                </form>
+                {% endif %}
+                <a href="{% url 'core:automation_edit' automation.pk %}" class="text-sm text-ink-600 hover:text-ink-800">{% trans "Edit" %}</a>
+                <form method="POST" action="{% url 'core:automation_delete' automation.pk %}" class="automation-delete-form">
+                    {% csrf_token %}
+                    <button type="submit" class="text-sm text-red-600 hover:text-red-800">{% trans "Delete" %}</button>
+                </form>
+            </div>
+        </li>
+        {% endwith %}
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="text-center py-10 px-4">
+        <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+        </svg>
+        <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "No automations yet" %}</h3>
+        <p class="mt-2 text-sm text-stone-500">{% trans "Create one to summarize and deliver your transcriptions automatically." %}</p>
+    </div>
+    {% endif %}
+</div>
+
+<script nonce="{{ request.csp_nonce }}">
+    {% trans 'Delete this automation? Its run history is deleted too.' as delete_confirm %}
+    const automationI18n = { deleteConfirm: "{{ delete_confirm|escapejs }}" };
+    document.querySelectorAll('.automation-delete-form').forEach(function (form) {
+        form.addEventListener('submit', function (e) {
+            if (!confirm(automationI18n.deleteConfirm)) {
+                e.preventDefault();
+            }
+        });
+    });
+</script>
+{% endblock %}

@@ -11,8 +11,8 @@
 **V detailu přepisu** — po dokončení přepisu:
 
 1. Otevřete detail přepisu.
-2. V sekci štítků (pod názvem souboru) klikněte na **+ Přidat štítek**.
-3. Začněte psát — aplikace nabídne existující štítky, které jste dříve použili.
+2. V panelu vpravo najděte sekci **Štítky** a klikněte do pole **Přidat štítek**.
+3. Začněte psát — aplikace nabídne existující štítky, které jste dříve použili (vybrat je můžete i šipkami a klávesou **Enter**).
 4. Pokud štítek neexistuje, jednoduše zadejte nový název a stiskněte **Enter** — vytvoří se automaticky.
 
 ## Odebrání štítku
@@ -31,3 +31,5 @@ V sekci **Přepisy** klikněte na název štítku v libovolném přepisu — sez
 ## Automatické mazání štítků
 
 Štítek existuje, dokud je přiřazen alespoň k jednomu přepisu. Pokud odeberete štítek z posledního přepisu, štítek se automaticky odstraní ze systému. Nemusíte štítky spravovat ručně.
+
+Výjimkou je štítek, který používá podmínka některé vaší [automatizace](automations.md): ten zůstane zachován, aby automatizace dál fungovala.

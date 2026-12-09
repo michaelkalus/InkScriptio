@@ -153,12 +153,13 @@ def validate_content_is_media(content: bytes) -> dict:
     - error: str (if invalid)
     """
     import magic
+    from django.utils.translation import gettext
 
     if len(content) < 12:
         return {
             'valid': False,
             'mime_type': None,
-            'error': 'File too small to detect type.',
+            'error': gettext('File too small to detect type.'),
         }
 
     mime = magic.Magic(mime=True)
@@ -174,7 +175,9 @@ def validate_content_is_media(content: bytes) -> dict:
     return {
         'valid': False,
         'mime_type': detected_mime,
-        'error': f'File type "{detected_mime}" is not supported. Only audio/video files are allowed.',
+        'error': gettext('File type "%(mime_type)s" is not supported. Only audio/video files are allowed.') % {
+            'mime_type': detected_mime,
+        },
     }
 
 
@@ -572,8 +575,17 @@ def is_whisper_model_available(model_size: str) -> bool:
     - local_files_only is True and the model exists in models_dir
     - it is a cloud-based model or placeholder
     """
-    # Cloud models and placeholders are always "available" for the dispatcher
-    if model_size in ['openai-whisper', 'google-stt', 'nvidia-parakeet', 'nvidia-canary-1b-v2', 'elevenlabs-stt', 'deepgram-nova3']:
+    # Cloud models are always "available" for the dispatcher
+    if model_size in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']:
+        return True
+
+    # macOS worker: only Apple Silicon (MLX) models, from the MLX model cache
+    from core import apple_silicon
+    if apple_silicon.is_macos_platform():
+        return apple_silicon.is_model_available(model_size)
+
+    # NeMo placeholders: availability is resolved when the model loads
+    if model_size in ['nvidia-parakeet', 'nvidia-canary-1b-v2']:
         return True
 
     config = get_whisper_config()
@@ -647,13 +659,15 @@ def check_whisper_configuration() -> dict:
     - message: str - status message
     - available_models: list - list of available models
     """
+    from django.utils.translation import gettext
+
     config = get_whisper_config()
 
     # If not in offline mode, everything is OK
     if not config['local_files_only']:
         return {
             'ok': True,
-            'message': 'Online mode - models will be downloaded as needed',
+            'message': gettext('Online mode - models will be downloaded as needed'),
             'available_models': ['tiny', 'base', 'small', 'medium', 'large-v3'],
             'offline_mode': False,
         }
@@ -664,7 +678,7 @@ def check_whisper_configuration() -> dict:
     if not models_dir:
         return {
             'ok': False,
-            'message': 'WHISPER_LOCAL_FILES_ONLY=True but WHISPER_MODELS_DIR is not set',
+            'message': gettext('WHISPER_LOCAL_FILES_ONLY=True but WHISPER_MODELS_DIR is not set'),
             'available_models': [],
             'offline_mode': True,
         }
@@ -672,7 +686,7 @@ def check_whisper_configuration() -> dict:
     if not os.path.isdir(models_dir):
         return {
             'ok': False,
-            'message': f'WHISPER_LOCAL_FILES_ONLY=True but models directory does not exist: {models_dir}',
+            'message': gettext('WHISPER_LOCAL_FILES_ONLY=True but models directory does not exist: %(path)s') % {'path': models_dir},
             'available_models': [],
             'offline_mode': True,
         }
@@ -682,14 +696,15 @@ def check_whisper_configuration() -> dict:
     if not available:
         return {
             'ok': False,
-            'message': f'WHISPER_LOCAL_FILES_ONLY=True but no models found in: {models_dir}. Run: python scripts/download_models.py',
+            'message': gettext('WHISPER_LOCAL_FILES_ONLY=True but no models found in: %(path)s. Run: python scripts/download_models.py') % {'path': models_dir},
             'available_models': [],
             'offline_mode': True,
         }
 
     return {
         'ok': True,
-        'message': f'Offline mode - {len(available)} model(s) available: {", ".join(available)}',
+        'message': gettext('Offline mode - %(count)s model(s) available: %(models)s') % {
+            'count': len(available), 'models': ', '.join(available)},
         'available_models': available,
         'offline_mode': True,
     }
@@ -823,6 +838,56 @@ def map_speakers_to_diarization(segments: list, diarization_df, chunk_start_seco
     return result
 
 
+def chunk_result_entry(chunk_index: int, chunk_start: float, segments: list, chunk_end: float = None) -> dict:
+    """One stored chunk result: the segments plus the chunk's place in the audio."""
+    return {'index': chunk_index, 'start': chunk_start, 'end': chunk_end, 'segments': segments}
+
+
+def is_indexed_chunk_result(item) -> bool:
+    """True for a stored chunk result that carries a usable chunk index."""
+    if not isinstance(item, dict):
+        return False
+    index = item.get('index')
+    return isinstance(index, int) and not isinstance(index, bool) and index >= 0
+
+
+def ordered_chunk_segments(chunk_results: list) -> list:
+    """Segment lists of the stored chunk results, in the order they are merged.
+
+    Results are stored with chunk_result_entry() and merged by chunk index,
+    so a chunk recovered by a later retry (stored last) is merged at its
+    place; of two entries with the same index the later one wins.
+
+    Results stored before the entry format existed are bare segment lists in
+    processing order. They carry no chunk index, so any list that contains
+    one is merged in its stored order (the behaviour before entries existed).
+    The single-chunk retry is not offered for such transcriptions
+    (Transcription.supports_chunk_retry), so the two formats do not mix.
+    """
+    results = list(chunk_results or [])
+    if not results or not all(is_indexed_chunk_result(item) for item in results):
+        return [(item.get('segments') or []) if isinstance(item, dict) else (item or []) for item in results]
+
+    latest = {}
+    for item in results:
+        latest[item['index']] = item
+    return [latest[index].get('segments') or [] for index in sorted(latest)]
+
+
+def extract_audio_range(audio_path: str, start: float, end: float, output_path: str) -> str:
+    """Cut one range of the audio into a 16 kHz mono WAV (same format as split_audio chunks)."""
+    cmd = [
+        "ffmpeg", "-i", audio_path,
+        "-ss", str(start),
+        "-t", str(end - start),
+        "-ar", "16000", "-ac", "1",
+        "-c:a", "pcm_s16le",
+        output_path, "-y"
+    ]
+    subprocess.run(cmd, check=True, capture_output=True)
+    return output_path
+
+
 def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     """
     Merge chunk results, de-duplicating overlapping segments.
@@ -835,7 +900,8 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     inside the overlap.
 
     Args:
-        chunk_results: List of segment lists from each chunk
+        chunk_results: Stored chunk results (chunk_result_entry dicts, or
+            bare segment lists from older data)
         overlap_seconds: Overlap duration used when splitting
 
     Returns:
@@ -847,7 +913,9 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     tolerance = 0.5  # seconds
     all_segments = []
 
-    for chunk_segments in chunk_results:
+    for chunk_segments in ordered_chunk_segments(chunk_results):
+        if not chunk_segments:
+            continue
         if not all_segments:
             all_segments.extend(chunk_segments)
             continue
@@ -894,3 +962,21 @@ def check_celery_worker_available(queue: str, timeout: float = 1.0) -> bool:
         return False
     except Exception:
         return False
+
+
+def normalize_tag_name(name):
+    """Normalize one tag name: no NUL characters, stripped, lowercased, max 50 chars."""
+    return (name or '').replace('\x00', '').strip().lower()[:50]
+
+
+def attach_tags_from_string(transcription, owner, raw):
+    """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner."""
+    from .models import Tag
+    names = []
+    for name in (raw or '')[:500].split(','):
+        name = normalize_tag_name(name)
+        if name and name not in names:
+            names.append(name)
+    for name in names[:20]:
+        tag, _created = Tag.objects.get_or_create(name=name, owner=owner)
+        transcription.tags.add(tag)

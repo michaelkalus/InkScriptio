@@ -5,6 +5,7 @@ from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.utils.translation import gettext as _
 from accounts import views as accounts_views
 from core import views as core_views
 from core import api_views
@@ -18,6 +19,13 @@ def handler403(request, exception=None):
         return JsonResponse({'error': 'forbidden'}, status=403)
     # Check if it's a rate limit exception
     if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
+        if request.headers.get('X-Upload-Batch') == '1':
+            # Browser upload queue: it reads JSON and stops sending the remaining files
+            return JsonResponse({
+                'ok': False,
+                'code': 'rate_limited',
+                'error': str(_('Hourly upload limit reached. Try again later.')),
+            }, status=429)
         return render(request, '403_ratelimit.html', status=429)
     return render(request, '403.html', status=403)
 

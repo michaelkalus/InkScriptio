@@ -1,0 +1,40 @@
+{% load i18n %}
+<div class="rounded-lg border border-stone-200 bg-white px-4 py-5 sm:p-6">
+    <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Recent runs" %}</h3>
+    {% if runs %}
+    <ul class="mt-4 divide-y divide-stone-100">
+        {% for run in runs %}
+        <li class="py-3 flex items-start gap-3 text-sm">
+            {% if run.status == 'completed' %}
+            <span class="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700" title="{{ run.status_label }}">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+            </span>
+            {% elif run.status == 'failed' %}
+            <span class="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700" title="{{ run.status_label }}">
+                <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+            </span>
+            {% else %}
+            <span class="mt-0.5 inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700" title="{{ run.status_label }}">
+                <svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v3m0 12v3m9-9h-3M6 12H3" /></svg>
+            </span>
+            {% endif %}
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-baseline gap-x-3">
+                    <span class="font-medium text-stone-900">{{ run.status_label }}</span>
+                    <span class="text-stone-500">{{ run.started_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+                    <a href="{% url 'core:transcription_detail' run.transcription.pk %}" class="truncate text-ink-600 hover:text-ink-800">{{ run.transcription.display_filename }}</a>
+                </div>
+                {% if run.incomplete_note %}
+                <p class="mt-0.5 text-xs text-amber-700">{{ run.incomplete_note }}</p>
+                {% endif %}
+                {% if run.error %}
+                <p class="mt-0.5 text-xs text-red-700">{% if run.action_label %}{{ run.action_label }}: {% endif %}{{ run.error }}</p>
+                {% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-sm text-stone-500">{% trans "This automation has not run yet." %}</p>
+    {% endif %}
+</div>

@@ -38,9 +38,17 @@ Test a restore on another machine before you rely on your backups.
 ```bash
 # 1. Back up (see above) and read CHANGELOG.md for the versions you skip
 git pull
-docker compose up -d --build
+APP_VERSION=$(git describe --tags --always) docker compose up -d --build
 docker compose logs -f web
 ```
+
+`APP_VERSION` records which version was built. The application shows it to
+signed-in users (never on the login page) in the page footer and on the
+**About** page (`/about/`), together with how it relates
+to the release: either "Released version v0.6.0" or a development build with
+the number of changes after that release. The image contains no git history,
+so without `APP_VERSION` the application only knows the latest release listed
+in `CHANGELOG.md` and shows for example `v0.6.0+dev` when the code is newer.
 
 Database migrations run automatically when the `web` container starts. New
 settings appear in `.env.example`; compare it with your `.env` after each
@@ -97,8 +105,11 @@ with the well-known community string `public`.
   transcription runs up to four.
 - A job that was in progress when a worker stopped is marked as failed by a
   periodic cleanup task and can be started again from the interface.
-- Long recordings are processed in chunks; a failed chunk is retried three
+- Long recordings are processed in chunks; a chunk is tried up to three
   times, and individual failed chunks can be retried from the transcript page.
+  Parakeet and Canary list a chunk without model output as missing; such a
+  chunk cannot be retried individually. The same holds for failed Qwen3-ASR
+  chunks (the single-chunk retry re-transcribes with WhisperX).
 - There is no global time limit on a job. A stuck job can be cancelled from
   the interface or by restarting the worker
   (`docker compose restart celery-local`).
@@ -110,7 +121,7 @@ with the well-known community string `public`.
 | `web` | Web application, WebSocket endpoint, local live transcription | | yes |
 | `postgres` | Database | | |
 | `redis` | Message broker and progress data | | |
-| `celery-local` | Local transcription, diarization, audio extraction from video | `local_queue`, one job at a time | yes |
+| `celery-local` | Local transcription, diarization, audio extraction from video | `local_queue`, one job at a time; the worker process is replaced after 10 jobs so that GPU memory a model library does not release cannot build up | yes |
 | `celery-summary` | Summaries | `summary_queue`, one job at a time | |
 | `celery-cloud` | Cloud transcription, email | `celery`, up to four jobs | |
 | `celery-beat` | Starts the scheduled jobs below | | |
@@ -162,7 +173,7 @@ docker compose exec web python manage.py <command>
 
 | Command | What it does |
 |---|---|
-| `cleanup_expired` | Runs the retention cleanup and the note cleanup immediately instead of waiting for the night. `--dry-run` is accepted but **not implemented**: the command deletes anyway |
+| `cleanup_expired` | Runs the retention cleanup and the note cleanup immediately instead of waiting for the night. With `--dry-run` it deletes nothing and only reports, per user and in total, what the cleanup would delete |
 | `reset_test_data --dry-run` | Lists how many files, transcripts, summaries, tags, usage-log and audit entries would be deleted |
 | `reset_test_data --confirm` | Deletes all of the above for **every** user, including the files on disk, after you type `yes`. User accounts, Site Settings and summary templates are kept |
 | `createsuperuser` | Creates another administrator account |
