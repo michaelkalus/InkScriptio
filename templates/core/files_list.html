@@ -313,6 +313,11 @@ function getUploadQueue(form) {
     return uploadQueue;
 }
 
+function droppedFiles(dataTransfer) {
+    if (window.UploadQueue) return window.UploadQueue.filesFromDrop(dataTransfer);
+    return Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []);
+}
+
 // Label for the drop zone: the file name, or "3 files selected".
 function selectedFilesLabel(files) {
     if (!files || !files.length) return '';
@@ -328,10 +333,11 @@ function fileUpload() {
         fileName: '',
         dragging: false,
         handleDrop(event) {
-            const files = event.dataTransfer.files;
+            // Folders are left out (with a notice); what remains are real files.
+            const files = droppedFiles(event.dataTransfer);
             if (files.length > 0) {
                 const input = this.$el.querySelector('input[type="file"]');
-                input.files = files;
+                input.files = window.UploadQueue ? window.UploadQueue.toFileList(files) : event.dataTransfer.files;
                 this.fileName = selectedFilesLabel(files);
             }
         }
@@ -354,6 +360,7 @@ function fileUpload() {
     const fileInput = form.querySelector('input[type="file"]');
     const urlInput = form.querySelector('input[name="url"]');
 
+    let batchTaken = false;
     function isBatchSubmit() {
         return !!window.UploadQueue && fileInput.files.length > 1 && !urlInput.value.trim();
     }
@@ -362,6 +369,9 @@ function fileUpload() {
     form.addEventListener('htmx:confirm', function(evt) {
         if (evt.target !== form || !isBatchSubmit()) return;
         evt.preventDefault();
+        // The page's own submit listener may run after this one, when the input is already empty
+        batchTaken = true;
+        setTimeout(function() { batchTaken = false; }, 0);
         // Copy first: clearing the input empties its live FileList.
         const picked = Array.prototype.slice.call(fileInput.files);
         document.getElementById('file-upload-error').innerHTML = '';
@@ -377,7 +387,7 @@ function fileUpload() {
         const activeTab = form._x_dataStack && form._x_dataStack[0] && form._x_dataStack[0].tab;
         if (activeTab && activeTab !== 'file') return;
         // Several files have their own rows in the queue
-        if (isBatchSubmit()) return;
+        if (batchTaken || isBatchSubmit()) return;
 
         uploadInProgress = true;
         const container = document.getElementById('file-upload-progress');

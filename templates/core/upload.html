@@ -541,6 +541,11 @@
         return uploadQueue;
     }
 
+    function droppedFiles(dataTransfer) {
+        if (window.UploadQueue) return window.UploadQueue.filesFromDrop(dataTransfer);
+        return Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []);
+    }
+
     // Label for the drop zone: the file name, or "3 files selected".
     function selectedFilesLabel(files) {
         if (!files || !files.length) return '';
@@ -550,6 +555,7 @@
         return files[0].name;
     }
 
+    let batchTaken = false;
     function isBatchSubmit() {
         const input = document.getElementById('id_file');
         return currentTab === 'file' && !!window.UploadQueue && !!input && input.files.length > 1;
@@ -560,6 +566,9 @@
         const form = document.getElementById('upload-form');
         if (evt.target !== form || !isBatchSubmit()) return;
         evt.preventDefault();
+        // The page's own submit listener may run after this one, when the input is already empty
+        batchTaken = true;
+        setTimeout(function() { batchTaken = false; }, 0);
         const input = document.getElementById('id_file');
         // Copy first: clearing the input empties its live FileList.
         const picked = Array.prototype.slice.call(input.files);
@@ -577,7 +586,7 @@
         // URL tab redirects immediately — no progress bar needed
         if (currentTab !== 'file') return;
         // Several files have their own rows in the queue
-        if (isBatchSubmit()) return;
+        if (batchTaken || isBatchSubmit()) return;
 
         uploadInProgress = true;
         const container = document.getElementById('progress-container');
@@ -695,10 +704,11 @@
             dragging: false,
             fileName: '',
             handleDrop(event) {
-                const files = event.dataTransfer.files;
+                // Folders are left out (with a notice); what remains are real files.
+                const files = droppedFiles(event.dataTransfer);
                 if (files.length > 0) {
                     const input = this.$el.querySelector('input[type="file"]');
-                    input.files = files;
+                    input.files = window.UploadQueue ? window.UploadQueue.toFileList(files) : event.dataTransfer.files;
                     this.fileName = selectedFilesLabel(files);
                 }
             }

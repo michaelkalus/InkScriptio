@@ -212,6 +212,7 @@ class QuickUploadMultiFileTest(TestCase):
         self.assertContains(response, 'js/upload_queue.')
         self.assertContains(response, f'data-upload-url="{reverse("core:upload")}"')
         self.assertContains(response, f'data-after-url="{reverse("core:dashboard")}"')
+        self.assertContains(response, f'data-processing-url="{reverse("core:dashboard_processing")}"')
 
     def test_full_form_fallback_has_no_queue(self):
         self.profile.default_strategy = Transcription.Strategy.CLOUD

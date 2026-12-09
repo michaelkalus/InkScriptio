@@ -140,6 +140,37 @@ class UploadBatchTest(BatchUploadBase):
         self.assertEqual(r.status_code, 200)
 
 
+    def test_dispatch_failure_leaves_no_record_and_can_be_retried(self):
+        headers = {**BATCH, 'HTTP_X_UPLOAD_KEY': 'key-7'}
+        self.delay.side_effect = RuntimeError('broker down')
+        r = self.post_upload(**headers)
+        self.assertEqual(r.status_code, 503)
+        self.assertEqual(r.json()['code'], 'unavailable')
+        self.assertNotIn('broker down', r.json()['error'])
+        self.assertFalse(Transcription.objects.exists())
+        self.assertFalse(MediaFile.objects.exists())
+        self.delay.side_effect = None
+        self.assertEqual(self.post_upload(**headers).status_code, 200)
+        self.assertEqual(Transcription.objects.count(), 1)
+
+    def test_dispatch_failure_in_the_htmx_path_shows_an_error(self):
+        self.delay.side_effect = RuntimeError('broker down')
+        r = self.post_upload(HTTP_HX_REQUEST='true')
+        self.assertNotIn('HX-Redirect', r)
+        self.assertContains(r, 'could not be queued')
+        self.assertFalse(Transcription.objects.exists())
+        self.assertFalse(MediaFile.objects.exists())
+
+    def test_several_files_in_one_request_are_refused(self):
+        data = {**self.data, 'file': [self.audio('a.mp3'), self.audio('b.mp3')]}
+        r = self.client.post(reverse('core:upload'), data, HTTP_HX_REQUEST='true')
+        self.assertContains(r, 'one file per request')
+        self.assertFalse(MediaFile.objects.exists())
+        data = {**self.data, 'file': [self.audio('a.mp3'), self.audio('b.mp3')]}
+        r = self.client.post(reverse('core:upload'), data, **BATCH)
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'invalid'))
+        self.assertFalse(MediaFile.objects.exists())
+
 class FileUploadBatchTest(BatchUploadBase):
     def test_file_upload_batch_success_returns_json(self):
         r = self.post_file(**BATCH)
@@ -172,6 +203,15 @@ class FileUploadBatchTest(BatchUploadBase):
         self.assertEqual(first.json(), second.json())
         self.assertEqual(MediaFile.objects.count(), 1)
 
+
+    def test_several_files_in_one_request_are_refused(self):
+        files = lambda: {'file': [self.audio('a.mp3'), self.audio('b.mp3')]}
+        r = self.client.post(reverse('core:file_upload'), files(), HTTP_HX_REQUEST='true')
+        self.assertEqual(r.status_code, 400)
+        self.assertContains(r, 'one file per request', status_code=400)
+        r = self.client.post(reverse('core:file_upload'), files(), **BATCH)
+        self.assertEqual((r.status_code, r.json()['code']), (400, 'invalid'))
+        self.assertFalse(MediaFile.objects.exists())
 
 class UploadRateLimitTest(BatchUploadBase):
     def test_upload_rate_default_is_30_per_hour(self):
@@ -219,6 +259,19 @@ class UploadQueuePartialTest(TestCase):
         self.assertIn('data-queue-list', html)
         self.assertIn('data-queue-continue', html)
 
+    def test_queue_partial_limits_and_accessibility(self):
+        html = self.render()
+        self.assertIn('data-max-bytes="524288000"', html)
+        self.assertIn('data-i18n-retry-all="Try all again"', html)
+        self.assertIn('data-queue-retry-all', html)
+        root = re.search(r'<div id="upload-queue"[^>]*>', html).group(0)
+        self.assertNotIn('aria-live', root)
+        self.assertRegex(html, r'<p data-queue-heading[^>]*tabindex="-1"[^>]*aria-live="polite"')
+
+    @override_settings(UPLOAD_MAX_FILE_MB=0)
+    def test_queue_partial_without_a_size_limit(self):
+        self.assertIn('data-max-bytes="0"', self.render())
+
     def test_queue_strings_are_translated_to_czech(self):
         from django.utils import translation
         with translation.override('cs'):
@@ -247,3 +300,17 @@ class MultiFilePagesTest(BatchUploadBase):
         self.assertIn('id="upload-queue"', html)
         self.assertIn(f'data-after-url="{reverse("core:files_list")}"', html)
         self.assertLess(html.index('id="upload-queue"'), html.index('id="file-upload-form"'))
+
+
+class MediaValidationMessageTest(TestCase):
+    def test_wrong_type_message_is_translated(self):
+        from django.utils import translation
+        from core.utils import validate_content_is_media
+        pdf = b'%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'
+        english = validate_content_is_media(pdf)
+        self.assertFalse(english['valid'])
+        self.assertIn('is not supported', str(english['error']))
+        with translation.override('cs'):
+            czech = str(validate_content_is_media(pdf)['error'])
+        self.assertNotIn('is not supported', czech)
+        self.assertIn('application/pdf', czech)

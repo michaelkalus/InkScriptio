@@ -27,8 +27,17 @@
     onBusy: function (busy) {
       form.inert = busy;
       form.setAttribute("aria-busy", busy ? "true" : "false");
+      // Idle with failed rows left: the page stays, so show the new jobs in place.
+      if (!busy) refreshProcessing();
     }
   }) : null;
+
+  // Reload only the "In progress" panel (the page itself must keep the queue rows).
+  function refreshProcessing() {
+    var url = form.getAttribute("data-processing-url");
+    if (!url || !window.htmx || !document.getElementById("dashboard-processing")) return;
+    window.htmx.ajax("GET", url, { target: "#dashboard-processing", swap: "outerHTML" });
+  }
 
   function queueBusy() { return !!queue && queue.busy(); }
 
@@ -108,10 +117,13 @@
       });
     });
     dropZone.addEventListener("drop", function (evt) {
-      var files = evt.dataTransfer && evt.dataTransfer.files;
-      if (!files || !files.length || uploading || queueBusy() || fileInput.disabled) return;
+      if (uploading || queueBusy() || fileInput.disabled) return;
+      // Folders are left out (with a notice); what remains are real files.
+      var files = window.UploadQueue ? window.UploadQueue.filesFromDrop(evt.dataTransfer)
+        : Array.prototype.slice.call((evt.dataTransfer && evt.dataTransfer.files) || []);
+      if (!files.length) return;
       if (handOver(files)) return;
-      fileInput.files = files;
+      fileInput.files = window.UploadQueue ? window.UploadQueue.toFileList(files) : evt.dataTransfer.files;
       submit();
     });
   }
@@ -145,7 +157,10 @@
   // the queue is sending or still shows failed files: a reload would lose them.
   document.body.addEventListener("htmx:beforeOnLoad", function (evt) {
     var xhr = evt.detail && evt.detail.xhr;
-    if (queue && queue.active() && xhr && xhr.getResponseHeader("HX-Refresh")) evt.preventDefault();
+    if (!queue || !queue.active() || !xhr || !xhr.getResponseHeader("HX-Refresh")) return;
+    evt.preventDefault();
+    // The jobs drained: show the empty panel instead of asking again every few seconds.
+    if (!queue.busy()) refreshProcessing();
   });
 
   // Validation error from the server: the error partial was swapped in.

@@ -3691,3 +3691,22 @@ msgstr ""
 
 msgid "You have been signed out. Reload the page, sign in and upload the files again."
 msgstr ""
+
+msgid "Try all again"
+msgstr ""
+
+msgid "Folders cannot be uploaded. Choose the files inside."
+msgstr ""
+
+msgid "File too small to detect type."
+msgstr ""
+
+#, python-format
+msgid "File type \"%(mime_type)s\" is not supported. Only audio/video files are allowed."
+msgstr ""
+
+msgid "Send one file per request. Uploading several files at once needs JavaScript in the browser."
+msgstr ""
+
+msgid "The transcription could not be queued. Try again in a moment."
+msgstr ""

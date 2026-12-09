@@ -153,12 +153,13 @@ def validate_content_is_media(content: bytes) -> dict:
     - error: str (if invalid)
     """
     import magic
+    from django.utils.translation import gettext
 
     if len(content) < 12:
         return {
             'valid': False,
             'mime_type': None,
-            'error': 'File too small to detect type.',
+            'error': gettext('File too small to detect type.'),
         }
 
     mime = magic.Magic(mime=True)
@@ -174,7 +175,9 @@ def validate_content_is_media(content: bytes) -> dict:
     return {
         'valid': False,
         'mime_type': detected_mime,
-        'error': f'File type "{detected_mime}" is not supported. Only audio/video files are allowed.',
+        'error': gettext('File type "%(mime_type)s" is not supported. Only audio/video files are allowed.') % {
+            'mime_type': detected_mime,
+        },
     }
 
 

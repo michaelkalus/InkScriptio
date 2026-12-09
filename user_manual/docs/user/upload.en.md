@@ -32,7 +32,8 @@ A downloaded file can be at most **500 MB**; the application refuses a larger on
 You can pick or drag **several files at the same time** (at most 10) — typically a few meetings from one day. The same settings apply to all of them (model, language, tags, delete after transcription, email notification) and each file becomes its own transcription.
 
 - The files are sent one after another. Each has its own row with progress and result.
-- When one file fails, the others continue. A failed row has a **Try again** button that sends only that file. It is not offered for a file that is not audio or video, or for a file that is too large.
+- When one file fails, the others continue. A failed row has a **Try again** button that sends only that file; with several failed files there is also **Try all again**. A retry is not offered for a file that is not audio or video, or for a file that is too large.
+- A file larger than **500 MB** is refused before it is sent. Folders cannot be uploaded — choose the files inside.
 - When everything is uploaded, the form takes you to the transcription list. If some files failed, you stay on the page and move on with **Continue**.
 - Do not close the page while files are uploading — the browser will warn you.
 - Only one download link (URL) can be entered at a time.

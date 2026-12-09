@@ -32,7 +32,8 @@ Stahovaný soubor může mít nejvýše **500 MB**; větší soubor aplikace odm
 Vybrat nebo přetáhnout můžete i **několik souborů současně** (nejvýše 10) — typicky několik schůzek z jednoho dne. Pro všechny se použije stejné nastavení (model, jazyk, štítky, smazání po přepisu, upozornění e-mailem) a z každého souboru vznikne samostatný přepis.
 
 - Soubory se odesílají postupně. Každý má vlastní řádek s průběhem a výsledkem.
-- Když se některý soubor nepodaří nahrát, ostatní pokračují. U neúspěšného řádku je tlačítko **Zkusit znovu**, které odešle jen tento soubor. Nenabídne se u souboru, který není audio ani video, a u příliš velkého souboru.
+- Když se některý soubor nepodaří nahrát, ostatní pokračují. U neúspěšného řádku je tlačítko **Zkusit znovu**, které odešle jen tento soubor; při více neúspěšných souborech je k dispozici i **Zkusit vše znovu**. Opakování se nenabídne u souboru, který není audio ani video, a u příliš velkého souboru.
+- Soubor větší než **500 MB** aplikace odmítne ještě před odesláním. Složky nahrát nelze — vyberte soubory, které jsou uvnitř.
 - Po dokončení vás formulář přesune na seznam přepisů. Pokud se část souborů nenahrála, zůstanete na stránce a dál pokračujete tlačítkem **Pokračovat**.
 - Během nahrávání stránku nezavírejte — prohlížeč vás na to upozorní.
 - Odkaz ke stažení (URL) lze zadat vždy jen jeden.

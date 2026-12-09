@@ -10,7 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Deployed version in the page footer and an **About** page (`/about/`), both for signed-in users only (nothing is shown on the login page), that shows whether the installation runs a released version or a development build ("3 changes after release v0.6.0"), with links to the manual, releases, source code and license, plus the full version string and the commit
 - The version comes from the `APP_VERSION` Docker build argument (`APP_VERSION=$(git describe --tags --always) docker compose up -d --build`), from the `VERSION` file in a downloaded release archive, from `git describe` in a clone, and otherwise from the latest release in `CHANGELOG.md` (shown as `v0.6.0+dev` when the changelog lists unreleased changes)
 
-- Several files at once: the dashboard, the upload form and the Files page accept up to 10 files in one go (pick or drag). They are sent one after another with the same settings (model, language, tags, delete after transcription, email notification), each with its own progress row; a failed file does not stop the others and has a **Try again** button. One download link at a time, as before
+- Several files at once: the dashboard, the upload form and the Files page accept up to 10 files in one go (pick or drag). They are sent one after another with the same settings (model, language, tags, delete after transcription, email notification), each with its own progress row; a failed file does not stop the others and has a **Try again** button. One download link at a time, as before. A file over the size limit (`UPLOAD_MAX_FILE_MB`, default 500, keep it in step with the reverse proxy) is refused in the browser before it is sent; dropped folders are left out with a notice; **Try all again** retries every failed file
 
 ### Changed
 
@@ -23,6 +23,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- The "file type is not supported" upload error was shown in English in the Czech interface
+- An upload whose transcription could not be queued (broker unreachable) ended in a server error and left the file and an orphaned transcription behind; it now shows an error and stores nothing
+- Several files sent in one request without JavaScript silently stored only the last one; the request is now refused with a message
 - A pending transcription whose file was deleted no longer breaks the server queue (and the dashboard) with an error
 - Processing step messages ("Transcribing locally...", "Transcribing chunk 2/4...") were shown in English to Czech users on the dashboard and the transcription detail. The task still stores the English text; it is translated when displayed (`core/steps.py`, `Transcription.current_step_display`), and a test fails for a step message without a pattern
 - Czech interface: missing translations of "Manual", "Provider" and two summary error messages, and the hardcoded "x speed" on the transcription detail

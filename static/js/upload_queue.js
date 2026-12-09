@@ -13,7 +13,11 @@
   var list = root.querySelector("[data-queue-list]");
   var message = root.querySelector("[data-queue-message]");
   var continueBtn = root.querySelector("[data-queue-continue]");
+  var retryAllBtn = root.querySelector("[data-queue-retry-all]");
   var maxFiles = parseInt(root.getAttribute("data-max-files"), 10) || 10;
+  // 0 = no size check here (the server and the proxy still have theirs).
+  var maxBytes = parseInt(root.getAttribute("data-max-bytes"), 10) || 0;
+  var noticeAt = 0;
 
   function text(key, vars) {
     var value = root.getAttribute("data-i18n-" + key) || "";
@@ -29,6 +33,42 @@
   function randomKey() {
     if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
     return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
+  }
+
+  function showMessage(value) {
+    message.textContent = value || "";
+    message.hidden = !value;
+  }
+
+  // Files of a drop without folders (a folder cannot be read as a file and
+  // would only fail as a network error). Says so when something was left out.
+  function filesFromDrop(dataTransfer) {
+    var files = Array.prototype.slice.call((dataTransfer && dataTransfer.files) || []);
+    var entries = Array.prototype.slice.call((dataTransfer && dataTransfer.items) || []);
+    var folders = 0;
+    if (entries.length && typeof entries[0].webkitGetAsEntry === "function") {
+      files = [];
+      entries.forEach(function (entry) {
+        if (entry.kind !== "file") return;
+        var fsEntry = entry.webkitGetAsEntry();
+        if (fsEntry && fsEntry.isDirectory) { folders += 1; return; }
+        var file = entry.getAsFile();
+        if (file) files.push(file);
+      });
+    }
+    if (folders) {
+      root.hidden = false;
+      showMessage(text("folders"));
+      noticeAt = Date.now();
+    }
+    return files;
+  }
+
+  // A FileList for <input type="file">.files from an array of files.
+  function toFileList(files) {
+    var transfer = new DataTransfer();
+    files.forEach(function (file) { transfer.items.add(file); });
+    return transfer.files;
   }
 
   function el(tag, className, content) {
@@ -53,17 +93,15 @@
       running = value;
       if (value) window.addEventListener("beforeunload", warnBeforeLeaving);
       else window.removeEventListener("beforeunload", warnBeforeLeaving);
+      // Retry buttons wait until the queue is idle again.
+      Array.prototype.forEach.call(list.querySelectorAll("button"), function (button) { button.disabled = value; });
+      if (value) retryAllBtn.hidden = true;
       if (options.onBusy) options.onBusy(value);
     }
 
     function leave() {
       window.removeEventListener("beforeunload", warnBeforeLeaving);
       window.location.assign(options.afterUrl);
-    }
-
-    function showMessage(value) {
-      message.textContent = value || "";
-      message.hidden = !value;
     }
 
     // Row: name on the left, state on the right, a thin bar while uploading.
@@ -103,9 +141,10 @@
         item.detail.appendChild(el("span", "min-w-0", item.error));
         if (item.retryable) {
           var retry = el("button",
-            "shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50",
+            "shrink-0 rounded-md bg-white px-2.5 py-1 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-50",
             text("retry"));
           retry.type = "button";
+          retry.disabled = running;
           retry.addEventListener("click", function () {
             if (running || item.state !== "failed") return;
             item.state = "waiting";
@@ -201,6 +240,10 @@
               fail(item, body.error, false);
             } else if (body.code === "in_progress") {
               fail(item, body.error, true);
+            } else if (body.code === "unavailable") {
+              // The server could not queue the job; the same awaits the other files.
+              fail(item, body.error, true);
+              failWaiting(body.error, true);
             } else {
               // Wrong settings (model, language...): the same for every file, and a
               // retry would send the same settings again.
@@ -254,13 +297,32 @@
       }
       setRunning(false);
       continueBtn.hidden = done === 0;
+      retryAllBtn.hidden = retryable().length < 2;
+    }
+
+    function retryable() {
+      return items.filter(function (item) { return item.state === "failed" && item.retryable; });
     }
 
     function run() {
       continueBtn.hidden = true;
       setRunning(true);
+      // The form is locked now: keep keyboard and screen reader users at the progress.
+      heading.focus({ preventScroll: true });
       next();
     }
+
+    retryAllBtn.textContent = text("retry-all");
+    retryAllBtn.addEventListener("click", function () {
+      if (running) return;
+      var again = retryable();
+      if (!again.length) return;
+      again.forEach(function (item) {
+        item.state = "waiting";
+        render(item);
+      });
+      run();
+    });
 
     continueBtn.addEventListener("click", function () {
       if (!running) leave();
@@ -273,15 +335,17 @@
         if (running || !picked.length) return false;
 
         root.hidden = false;
-        list.textContent = "";
-        heading.textContent = "";
-        continueBtn.hidden = true;
-        items = [];
         if (picked.length > maxFiles) {
+          // Rows of an earlier batch (failed files waiting for a retry) stay.
           showMessage(text("too-many", { max: maxFiles }));
           return false;
         }
-        showMessage("");
+        // A notice from the drop that started this batch (folders left out) stays.
+        if (Date.now() - noticeAt > 1000) showMessage("");
+        list.textContent = "";
+        heading.textContent = "";
+        continueBtn.hidden = true;
+        retryAllBtn.hidden = true;
 
         // Settings are read once: every file and every retry gets the same ones.
         fields = [];
@@ -292,6 +356,11 @@
 
         items = picked.map(function (file) {
           var item = { file: file, state: "waiting", retryable: false, error: "", key: randomKey() };
+          if (maxBytes && file.size > maxBytes) {
+            // Refused by the proxy anyway, after the whole file went over the wire.
+            item.state = "failed";
+            item.error = text("too-large");
+          }
           list.appendChild(buildRow(item));
           return item;
         });
@@ -304,5 +373,5 @@
     };
   }
 
-  window.UploadQueue = { create: create, text: text };
+  window.UploadQueue = { create: create, text: text, filesFromDrop: filesFromDrop, toFileList: toFileList };
 })();

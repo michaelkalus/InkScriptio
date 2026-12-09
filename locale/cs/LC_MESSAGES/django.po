@@ -3776,3 +3776,22 @@ msgstr "Přetáhněte soubory sem nebo klikněte pro výběr"
 
 msgid "You have been signed out. Reload the page, sign in and upload the files again."
 msgstr "Byli jste odhlášeni. Načtěte stránku znovu, přihlaste se a soubory nahrajte znovu."
+
+msgid "Try all again"
+msgstr "Zkusit vše znovu"
+
+msgid "Folders cannot be uploaded. Choose the files inside."
+msgstr "Složky nahrát nelze. Vyberte soubory, které jsou uvnitř."
+
+msgid "File too small to detect type."
+msgstr "Soubor je příliš malý, jeho typ nelze rozpoznat."
+
+#, python-format
+msgid "File type \"%(mime_type)s\" is not supported. Only audio/video files are allowed."
+msgstr "Typ souboru „%(mime_type)s“ není podporován. Nahrát lze jen audio a video."
+
+msgid "Send one file per request. Uploading several files at once needs JavaScript in the browser."
+msgstr "V jednom požadavku lze poslat jen jeden soubor. Nahrání více souborů najednou vyžaduje zapnutý JavaScript v prohlížeči."
+
+msgid "The transcription could not be queued. Try again in a moment."
+msgstr "Přepis se nepodařilo zařadit do fronty. Zkuste to za chvíli znovu."

@@ -16,6 +16,7 @@
           hx-post="{% url 'core:upload' %}" hx-encoding="multipart/form-data" hx-trigger="quick-upload"
           hx-target="#upload-error-container" hx-swap="innerHTML"
           data-upload-url="{% url 'core:upload' %}" data-after-url="{% url 'core:dashboard' %}"
+          data-processing-url="{% url 'core:dashboard_processing' %}"
           x-data="{ mode: 'file' }"
           class="flex flex-col gap-6 lg:flex-row lg:items-center">
         {% csrf_token %}

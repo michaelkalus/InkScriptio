@@ -229,6 +229,10 @@ def _transcription_language_error(model, language, site_settings):
     return None
 
 
+def _several_files_error():
+    return _('Send one file per request. Uploading several files at once needs JavaScript in the browser.')
+
+
 UPLOAD_KEY_TTL = 3600
 # A crashed request must not block retries of its file for the whole hour
 UPLOAD_KEY_PENDING_TTL = 300
@@ -322,6 +326,9 @@ def upload(request):
 
     if request.method == 'POST':
         form = UploadForm(request.POST, request.FILES, user=request.user)
+        if len(request.FILES.getlist('file')) > 1:
+            # Without the browser queue only the last file would be stored, silently
+            return render_upload_error(request, _several_files_error(), form, whisper_status)
         if form.is_valid():
             language = form.cleaned_data['language']
             whisper_model = form.cleaned_data['whisper_model']
@@ -430,18 +437,31 @@ def upload(request):
                         transcription.tags.add(tag)
 
             # Trigger Celery task
-            if url:
-                from .tasks import download_url_task
-                download_url_task.delay(
-                    str(media_file.id),
-                    str(transcription.id),
-                    microsoft_token=microsoft_token,
-                )
-            else:
-                from .tasks import transcribe_audio
-                task = transcribe_audio.delay(str(transcription.id))
-                transcription.celery_task_id = task.id
-                transcription.save(update_fields=['celery_task_id'])
+            try:
+                if url:
+                    from .tasks import download_url_task
+                    download_url_task.delay(
+                        str(media_file.id),
+                        str(transcription.id),
+                        microsoft_token=microsoft_token,
+                    )
+                else:
+                    from .tasks import transcribe_audio
+                    task = transcribe_audio.delay(str(transcription.id))
+                    transcription.celery_task_id = task.id
+                    transcription.save(update_fields=['celery_task_id'])
+            except Exception:
+                # The job never reached the queue (broker down...). Leave nothing behind:
+                # a retry would otherwise add a second, orphaned transcription.
+                logger.exception("Could not queue transcription %s", transcription.id)
+                transcription.delete()
+                if media_file.file:
+                    media_file.file.delete(save=False)
+                media_file.delete()
+                error_msg = _('The transcription could not be queued. Try again in a moment.')
+                if _is_batch_upload(request):
+                    return _batch_upload_error(error_msg, 'unavailable', 503)
+                return render_upload_error(request, error_msg, form, whisper_status)
 
             if not _is_batch_upload(request):
                 source = _('downloaded from URL') if url else _('uploaded')
@@ -1375,6 +1395,18 @@ def file_upload(request):
     """Upload a file without creating a transcription."""
     uploaded_file = request.FILES.get('file')
     url = request.POST.get('url', '').strip()
+
+    if len(request.FILES.getlist('file')) > 1:
+        # Without the browser queue only the last file would be stored, silently
+        if _is_batch_upload(request):
+            return _batch_upload_error(_several_files_error())
+        if request.headers.get('HX-Request'):
+            return HttpResponse(
+                '<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">' + escape(_several_files_error()) + '</div>',
+                status=400
+            )
+        messages.error(request, _several_files_error())
+        return redirect('core:files_list')
 
     if not uploaded_file and not url:
         if _is_batch_upload(request):

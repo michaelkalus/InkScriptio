@@ -24,6 +24,12 @@ def strategy_label(key):
 
 
 @register.simple_tag
+def upload_max_bytes():
+    """Largest file the upload queue sends, in bytes (0 = no check in the browser)."""
+    return max(int(getattr(settings, 'UPLOAD_MAX_FILE_MB', 500)), 0) * 1024 * 1024
+
+
+@register.simple_tag
 def static_exists(path):
     """Check if a file exists in the static directory."""
     return finders.find(path) is not None
