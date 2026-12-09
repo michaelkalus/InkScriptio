@@ -45,7 +45,7 @@ Lišta přehrávače zůstává při čtení přichycená nahoře. Obsahuje tla�
 
 ### Hledání v přepisu
 
-Pole **Hledat v přepisu** nad textem zvýrazní všechny věty, které hledaný výraz obsahují, a ukáže počet výskytů (např. *2/6*). Šipkami vedle pole nebo klávesou **Enter** (zpět **Shift+Enter**) přecházíte mezi výskyty; ostatní text zůstává vidět. Klávesa **Esc** hledání zruší.
+Pole **Hledat v přepisu** nad textem zvýrazní všechny věty, které hledaný výraz obsahují, a ukáže počet výskytů (např. *2/6*). Šipkami vedle pole nebo klávesou **Enter** (zpět **Shift+Enter**) přecházíte mezi výskyty; ostatní text zůstává vidět. Hledání prochází i jména řečníků: zadáte-li přesné jméno nebo označení řečníka (např. *SPEAKER_03*), zvýrazní se jen jeho věty. Klávesa **Esc** hledání zruší.
 
 Záložky **Přepis** a **Celý text** přepínají mezi větami s časy a souvislým textem (ten lze zkopírovat tlačítkem **Kopírovat do schránky**). Jakmile má přepis hotový souhrn, přibude záložka **Souhrn**.
 
