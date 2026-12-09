@@ -123,49 +123,68 @@ def ratelimit_error_view(request, exception):
     return redirect('core:dashboard')
 
 
+# Summary result statuses that mean "not a usable summary yet".
+_UNFINISHED_SUMMARY_STATUSES = ('queued', 'processing', 'failed', 'error')
+
+
+def _dashboard_processing_context(user):
+    """Active transcriptions and summaries for the dashboard 'In progress' section."""
+    from core.models import AIToolResult
+    from django.utils import timezone
+    from datetime import timedelta
+
+    processing = list(Transcription.objects.visible().filter(
+        owner=user,
+        status__in=['pending', 'processing', 'downloading']
+    ).select_related('media_file').order_by('created_at'))
+
+    # Only Ollama: cloud summaries run in the celery queue and rarely wait.
+    active_summaries = [
+        r for r in AIToolResult.objects.filter(
+            transcription__owner=user,
+            llm_provider='ollama',
+            created_at__gte=timezone.now() - timedelta(hours=1)
+        ).select_related('transcription', 'transcription__media_file', 'template')
+        if r.result.get('status') in ('queued', 'processing')
+    ]
+    return {'processing': processing, 'active_summaries': active_summaries}
+
+
+def _speaker_count(segments):
+    """Number of distinct speakers in a segments list (0 when not diarized)."""
+    return len({seg.get('speaker') for seg in (segments or []) if isinstance(seg, dict) and seg.get('speaker')})
+
+
 @login_required
 def dashboard(request):
-    """Main dashboard with processing queue, recent items, and stats."""
-    from django.db.models import Sum
-    from django.utils import timezone
+    """Dashboard: new transcription first, then work in progress and recent transcriptions."""
+    from django.db.models import Prefetch, Sum
+    from core.models import AIToolResult, TranscriptionLog
+    from .upload_defaults import resolve_quick_upload_defaults
 
-    user_transcriptions = Transcription.objects.visible().filter(
-        owner=request.user
-    ).select_related('media_file')
-
-    # Active processing (pending + processing + downloading)
-    processing = user_transcriptions.filter(
-        status__in=['pending', 'processing', 'downloading']
-    ).order_by('created_at')
-
-    # Recent completed/failed (last 5)
-    recent = user_transcriptions.filter(
+    recent = list(Transcription.objects.visible().filter(
+        owner=request.user,
         status__in=['completed', 'failed', 'cancelled']
-    ).order_by('-completed_at')[:5]
+    ).select_related('media_file').prefetch_related(
+        'tags',
+        Prefetch('ai_results',
+                 queryset=AIToolResult.objects.filter(tool_type=AIToolResult.ToolType.SUMMARY),
+                 to_attr='summary_results'),
+    ).order_by('-completed_at')[:8])
+    for t in recent:
+        t.speaker_count = _speaker_count(t.segments)
+        t.has_summary = any(
+            r.result.get('status') not in _UNFINISHED_SUMMARY_STATUSES for r in t.summary_results
+        )
 
     # Statistics (from TranscriptionLog - survives transcription deletion)
-    from core.models import TranscriptionLog
-    now = timezone.now()
-    this_month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-
     user_logs = TranscriptionLog.objects.filter(user=request.user, status='completed')
-    total_duration = user_logs.aggregate(
-        total=Sum('audio_duration_seconds')
-    )['total'] or 0
-
-    this_month_logs = user_logs.filter(created_at__gte=this_month_start)
-    this_month_duration = this_month_logs.aggregate(
-        total=Sum('audio_duration_seconds')
-    )['total'] or 0
-
+    total_duration = user_logs.aggregate(total=Sum('audio_duration_seconds'))['total'] or 0
     stats = {
         'total_count': user_logs.count(),
         'total_duration_minutes': int(total_duration) // 60,
-        'this_month_count': this_month_logs.count(),
-        'this_month_duration_minutes': int(this_month_duration) // 60,
     }
 
-    # Storage stats
     storage_stats = (MediaFile.objects.filter(owner=request.user)
                       .exclude(transcriptions__is_ephemeral=True)
                       .aggregate(
@@ -173,41 +192,36 @@ def dashboard(request):
                           total_size=Sum('file_size')
                       ))
 
-    return render(request, 'core/dashboard.html', {
-        'processing': processing,
+    context = {
         'recent': recent,
         'stats': stats,
         'queue_stats': get_queue_stats(),
         'storage_stats': storage_stats,
-    })
+        'quick_upload': resolve_quick_upload_defaults(request.user),
+        'quick_upload_i18n': {
+            'uploading': _('Uploading file...'),
+            'downloading': _('Downloading file...'),
+            'processing': _('Processing on server...'),
+            'failed': _('Upload failed. Please check file size and your connection.'),
+        },
+    }
+    context.update(_dashboard_processing_context(request.user))
+    return render(request, 'core/dashboard.html', context)
 
 
 @login_required
 def dashboard_processing(request):
-    """HTMX endpoint for processing queue on dashboard."""
-    processing = Transcription.objects.visible().filter(
-        owner=request.user,
-        status__in=['pending', 'processing', 'downloading']
-    ).select_related('media_file').order_by('created_at')
+    """HTMX poll for the dashboard 'In progress' section.
 
-    # Active summaries (queued or processing) for this user.
-    # Only Ollama — Anthropic goes to celery queue (concurrency=4, rarely queues).
-    from core.models import AIToolResult
-    from django.utils import timezone
-    from datetime import timedelta
-    active_summaries = [
-        r for r in AIToolResult.objects.filter(
-            transcription__owner=request.user,
-            llm_provider='ollama',
-            created_at__gte=timezone.now() - timedelta(hours=1)
-        ).select_related('transcription', 'transcription__media_file', 'template')
-        if r.result.get('status') in ('queued', 'processing')
-    ]
-
-    return render(request, 'core/partials/dashboard_processing.html', {
-        'processing': processing,
-        'active_summaries': active_summaries,
-    })
+    When the section had work (?had=1) and is now empty, the whole page is
+    refreshed once so the recent list and queue line show the finished items.
+    """
+    context = _dashboard_processing_context(request.user)
+    if request.GET.get('had') and not context['processing'] and not context['active_summaries']:
+        response = HttpResponse()
+        response['HX-Refresh'] = 'true'
+        return response
+    return render(request, 'core/partials/dashboard_processing.html', context)
 
 
 def _transcription_language_error(model, language, site_settings):

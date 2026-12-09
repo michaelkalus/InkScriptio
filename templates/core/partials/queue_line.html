@@ -1,0 +1,12 @@
+{% load i18n %}
+{# Server-wide queue as one line next to the upload action: users decide whether to upload now. #}
+{% with local=queue_stats.local cloud=queue_stats.cloud summary=queue_stats.summary %}
+<p class="mt-1 text-sm text-stone-600">
+    {% if local.count or cloud.count or summary.count %}
+        {% trans "Server queue:" %}
+        {% if local.count %}{% blocktrans with processing=local.processing waiting=local.queued %}local {{ processing }} processing, {{ waiting }} waiting{% endblocktrans %}{% if local.estimated_minutes %} ({% blocktrans with minutes=local.estimated_minutes %}about {{ minutes }} min{% endblocktrans %}){% endif %}{% endif %}{% if local.count and cloud.count %} · {% endif %}{% if cloud.count %}{% blocktrans with count=cloud.count %}cloud {{ count }}{% endblocktrans %}{% endif %}{% if summary.count %}{% if local.count or cloud.count %} · {% endif %}{% blocktrans with count=summary.count %}summaries {{ count }}{% endblocktrans %}{% endif %}
+    {% else %}
+        {% trans "Server queue is empty, a new transcription starts right away." %}
+    {% endif %}
+</p>
+{% endwith %}

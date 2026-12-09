@@ -200,3 +200,25 @@ def transcription_languages_enabled():
 def transcription_language_default():
     """Language preselected in forms: the interface language when it is offered."""
     return transcription_languages.default_code(preferred=get_language())
+
+
+@register.filter
+def relative_day(value):
+    """'today 22:01', 'yesterday 21:19', else '7. 12.' (with the year when not this year)."""
+    if not value:
+        return ''
+    from django.utils import timezone
+    from django.utils.formats import date_format
+
+    local = timezone.localtime(value) if timezone.is_aware(value) else value
+    today = timezone.localdate()
+    days = (today - local.date()).days
+    time_part = local.strftime('%H:%M')
+    if days == 0:
+        return _('today %(time)s') % {'time': time_part}
+    if days == 1:
+        return _('yesterday %(time)s') % {'time': time_part}
+    czech = (get_language() or '').startswith('cs')
+    if local.year == today.year:
+        return date_format(local, 'j. n.' if czech else 'M j')
+    return date_format(local, 'j. n. Y' if czech else 'M j, Y')
