@@ -3319,6 +3319,18 @@ msgstr ""
 msgid "%(minutes)d min %(seconds)02d s"
 msgstr ""
 
+#: templates/base.html
+msgid "Main navigation"
+msgstr ""
+
+#: templates/base.html
+msgid "Open menu"
+msgstr ""
+
+#: templates/base.html
+msgid "opens in a new tab"
+msgstr ""
+
 #: templates/core/transcription_detail.html
 msgid "Search text or speaker..."
 msgstr ""
