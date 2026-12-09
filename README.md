@@ -125,8 +125,8 @@ available in Czech and English.
 Requirements: a Linux host with Docker and Docker Compose v2, an NVIDIA GPU with
 the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
 and internet access for the first model download. See
-[Hardware and platforms](user_manual/docs/admin/hardware.en.md) for details and for running
-without a GPU.
+[Hardware and platforms](user_manual/docs/admin/hardware.en.md) for details, for running
+without a GPU and for macOS on Apple Silicon.
 
 ```bash
 git clone https://github.com/michaelkalus/InkScriptio.git inkscriptio
@@ -174,7 +174,7 @@ additional models.
 |---|---|
 | Linux + NVIDIA GPU (Docker) | Supported. Developed and operated on an RTX 3060 12 GB |
 | Linux, CPU only (Docker) | Works with the Whisper models using the CPU override file; slow, not smoke-tested for this release |
-| macOS / Apple Silicon | No GPU acceleration (no Metal/MLX backend). CPU only through Docker Desktop with the CPU override; not smoke-tested for this release |
+| macOS / Apple Silicon | Experimental. Docker for the web app plus a native worker that runs Whisper and Parakeet on the Apple GPU (MLX) and diarization on MPS; Canary and Qwen3-ASR are not available. Measured on an M2 Pro 16 GB, see [macOS](user_manual/docs/admin/hardware.en.md#macos) |
 | Windows | Not tested |
 
 Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:

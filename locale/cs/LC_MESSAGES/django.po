@@ -594,6 +594,9 @@ msgstr "Šablona \"%(name)s\" zduplikována do vaší sbírky."
 msgid "This chunk is not marked as failed."
 msgstr "Tento chunk není označen jako selhavší."
 
+msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
+msgstr "Opakování jedné části není na macOS workeru k dispozici. Přepište soubor znovu."
+
 #: core/views.py:1038
 #, python-format
 msgid "Retrying chunk %(number)s..."
@@ -3395,3 +3398,24 @@ msgstr "Otevřít menu"
 #: templates/base.html
 msgid "opens in a new tab"
 msgstr "otevře se v nové záložce"
+
+#: templates/core/transcription_detail.html
+msgid "Search text or speaker..."
+msgstr "Hledat v textu nebo řečníkovi..."
+
+#: templates/core/transcription_detail.html
+msgid "Searches segment text and speaker names"
+msgstr "Hledá v textu segmentů i ve jménech řečníků"
+
+#: templates/core/transcription_detail.html
+msgid "Clear search"
+msgstr "Zrušit hledání"
+
+#: templates/core/transcription_detail.html
+msgid "{shown} of {total} segments"
+msgstr "{shown} z {total} segmentů"
+
+#: templates/core/partials/speakers_list.html
+#, python-format
+msgid "Show only segments of %(name)s"
+msgstr "Zobrazit jen segmenty řečníka %(name)s"
