@@ -211,3 +211,20 @@ class UploadQueuePartialTest(TestCase):
         self.assertRegex(html, r'<script src="[^"]*js/upload_queue\.[^"]*" nonce="test-nonce" defer>')
         self.assertIn('data-queue-list', html)
         self.assertIn('data-queue-continue', html)
+
+
+class MultiFilePagesTest(BatchUploadBase):
+    def test_upload_form_accepts_several_files(self):
+        html = self.client.get(reverse('core:upload')).content.decode()
+        self.assertRegex(html, r'<input[^>]*id="id_file"[^>]*\bmultiple\b')
+        self.assertIn('id="upload-queue"', html)
+        self.assertIn(f'data-after-url="{reverse("core:transcription_list")}"', html)
+        # The queue (with its retry and continue buttons) must stay outside the locked form
+        self.assertLess(html.index('id="upload-queue"'), html.index('id="upload-form"'))
+
+    def test_files_page_accepts_several_files(self):
+        html = self.client.get(reverse('core:files_list')).content.decode()
+        self.assertRegex(html, r'<input[^>]*type="file"[^>]*name="file"[^>]*\bmultiple\b')
+        self.assertIn('id="upload-queue"', html)
+        self.assertIn(f'data-after-url="{reverse("core:files_list")}"', html)
+        self.assertLess(html.index('id="upload-queue"'), html.index('id="file-upload-form"'))

@@ -78,7 +78,12 @@
 
 <div class="bg-white shadow sm:rounded-lg">
     <div class="px-4 py-5 sm:p-6">
+        <!-- Several files at once: one row per file (outside the form, which is locked while sending) -->
+        <div class="has-[#upload-queue:not([hidden])]:mb-6">
+            {% include 'core/partials/upload_queue.html' %}
+        </div>
         <form id="upload-form"
+              data-after-url="{% url 'core:transcription_list' %}"
               method="POST"
               enctype="multipart/form-data"
               hx-post="{% url 'core:upload' %}"
@@ -125,8 +130,8 @@
                             </p>
                             <p class="text-xs text-stone-400 mt-1">MP3, WAV, FLAC, OGG, M4A, MP4, WebM, MOV, AVI</p>
                         </div>
-                        <input type="file" name="file" id="id_file" class="hidden" accept="audio/*,video/*"
-                               @change="fileName = $event.target.files[0]?.name || ''">
+                        <input type="file" name="file" id="id_file" class="hidden" accept="audio/*,video/*" multiple
+                               @change="fileName = selectedFilesLabel($event.target.files)">
                     </label>
                 </div>
             </div>
@@ -370,7 +375,7 @@
 
 <script nonce="{{ request.csp_nonce }}">
     const i18n = {
-        dropFileHere: "{% trans "Drop file here or click to browse" %}",
+        dropFileHere: "{% trans "Drop files here or click to browse" %}",
         helpTextLocal: "{% trans "Select a local Whisper model based on your speed/accuracy needs." %}",
         helpTextCloud: "{% trans "Select a cloud provider. Requires configured API keys." %}",
         uploadAndTranscribe: "{% trans "Upload & Transcribe" %}",
@@ -517,9 +522,62 @@
         return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
 
+
+    // Several files at once go through the shared queue (static/js/upload_queue.js),
+    // which is a deferred script: create it on first use, not at parse time.
+    let uploadQueue = null;
+    function getUploadQueue(form) {
+        if (!uploadQueue && window.UploadQueue) {
+            uploadQueue = window.UploadQueue.create({
+                form: form,
+                url: form.getAttribute('hx-post'),
+                afterUrl: form.getAttribute('data-after-url'),
+                onBusy: function(busy) {
+                    form.inert = busy;
+                    form.setAttribute('aria-busy', busy ? 'true' : 'false');
+                },
+            });
+        }
+        return uploadQueue;
+    }
+
+    // Label for the drop zone: the file name, or "3 files selected".
+    function selectedFilesLabel(files) {
+        if (!files || !files.length) return '';
+        if (files.length > 1 && window.UploadQueue) {
+            return window.UploadQueue.text('selected', { count: files.length });
+        }
+        return files[0].name;
+    }
+
+    function isBatchSubmit() {
+        const input = document.getElementById('id_file');
+        return currentTab === 'file' && !!window.UploadQueue && !!input && input.files.length > 1;
+    }
+
+    // htmx asks before every request: several files are taken over by the queue.
+    document.getElementById('upload-form').addEventListener('htmx:confirm', function(evt) {
+        const form = document.getElementById('upload-form');
+        if (evt.target !== form || !isBatchSubmit()) return;
+        evt.preventDefault();
+        const input = document.getElementById('id_file');
+        // Copy first: clearing the input empties its live FileList.
+        const picked = Array.prototype.slice.call(input.files);
+        document.getElementById('upload-error-container').innerHTML = '';
+        getUploadQueue(form).start(picked);
+        // Sent or refused, the selection is used up (a second submit must not repeat it).
+        input.value = '';
+        const fileSectionEl = document.getElementById('section-file');
+        if (fileSectionEl && fileSectionEl._x_dataStack && fileSectionEl._x_dataStack[0]) {
+            fileSectionEl._x_dataStack[0].fileName = '';
+        }
+    });
+
     document.getElementById('upload-form').addEventListener('submit', function() {
         // URL tab redirects immediately — no progress bar needed
         if (currentTab !== 'file') return;
+        // Several files have their own rows in the queue
+        if (isBatchSubmit()) return;
 
         uploadInProgress = true;
         const container = document.getElementById('progress-container');
@@ -641,7 +699,7 @@
                 if (files.length > 0) {
                     const input = this.$el.querySelector('input[type="file"]');
                     input.files = files;
-                    this.fileName = files[0].name;
+                    this.fileName = selectedFilesLabel(files);
                 }
             }
         };
