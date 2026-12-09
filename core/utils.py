@@ -823,6 +823,37 @@ def map_speakers_to_diarization(segments: list, diarization_df, chunk_start_seco
     return result
 
 
+def chunk_result_entry(chunk_index: int, chunk_start: float, segments: list) -> dict:
+    """One stored chunk result: the segments plus the chunk's place in the audio."""
+    return {'index': chunk_index, 'start': chunk_start, 'segments': segments}
+
+
+def ordered_chunk_segments(chunk_results: list) -> list:
+    """Segment lists of the stored chunk results, in audio order.
+
+    New results are stored with chunk_result_entry() and are ordered by the
+    chunk's start offset, so a chunk recovered by a later retry (stored last)
+    is merged at its place. Results stored before the entry format existed are
+    bare segment lists in processing order; a list made only of those keeps
+    its stored order (the behaviour before entries existed). In a mixed list a
+    bare list is placed by the start of its earliest segment.
+    """
+    def segments_of(item):
+        return item.get('segments') or [] if isinstance(item, dict) else (item or [])
+
+    if not any(isinstance(item, dict) for item in chunk_results):
+        return [segments_of(item) for item in chunk_results]
+
+    def position(pair):
+        order, item = pair
+        if isinstance(item, dict):
+            return (item.get('start') or 0, order)
+        starts = [seg.get('start', 0) for seg in item or []]
+        return (min(starts) if starts else 0, order)
+
+    return [segments_of(item) for _, item in sorted(enumerate(chunk_results), key=position)]
+
+
 def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     """
     Merge chunk results, de-duplicating overlapping segments.
@@ -835,7 +866,8 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     inside the overlap.
 
     Args:
-        chunk_results: List of segment lists from each chunk
+        chunk_results: Stored chunk results (chunk_result_entry dicts, or
+            bare segment lists from older data)
         overlap_seconds: Overlap duration used when splitting
 
     Returns:
@@ -847,12 +879,9 @@ def merge_chunk_results(chunk_results: list, overlap_seconds: int) -> tuple:
     tolerance = 0.5  # seconds
     all_segments = []
 
-    # Chunks must be merged in time order: a chunk recovered by a later retry
-    # is stored at the end of the list and would otherwise be dropped as
-    # "already covered" by the chunk that follows it in the audio.
-    ordered = sorted((c for c in chunk_results if c), key=lambda c: c[0]['start'])
-
-    for chunk_segments in ordered:
+    for chunk_segments in ordered_chunk_segments(chunk_results):
+        if not chunk_segments:
+            continue
         if not all_segments:
             all_segments.extend(chunk_segments)
             continue

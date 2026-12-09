@@ -528,6 +528,27 @@ class Transcription(models.Model):
         WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
     })
 
+    # A requested single-chunk retry is shown as running for this long; after
+    # that the Retry button is offered again (the task may have been lost).
+    CHUNK_RETRY_IN_FLIGHT_SECONDS = 3600
+
+    @staticmethod
+    def chunk_retry_in_flight(chunk):
+        """True when a retry of this failed-chunk entry was requested recently."""
+        from django.utils import timezone
+        from django.utils.dateparse import parse_datetime
+
+        if not isinstance(chunk, dict):
+            return False
+        try:
+            requested = parse_datetime(chunk.get('retry_requested_at') or '')
+        except (TypeError, ValueError):
+            return False
+        if requested is None or timezone.is_naive(requested):
+            return False
+        age = (timezone.now() - requested).total_seconds()
+        return 0 <= age < Transcription.CHUNK_RETRY_IN_FLIGHT_SECONDS
+
     @property
     def supports_chunk_retry(self):
         """False when a single failed chunk cannot be retried for this model."""

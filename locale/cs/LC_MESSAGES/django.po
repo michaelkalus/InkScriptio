@@ -599,6 +599,14 @@ msgid "The retry could not be started. Please try again later."
 msgstr "Opakování se nepodařilo spustit. Zkuste to prosím později."
 
 #: core/views.py
+msgid "This part is already being retried."
+msgstr "Tato část se už opakuje."
+
+#: templates/core/transcription_detail.html
+msgid "Retrying this part... Reload the page to see the result."
+msgstr "Tato část se opakuje... Výsledek uvidíte po obnovení stránky."
+
+#: core/views.py
 msgid ""
 "This part cannot be retried for this model. Start a new transcription of "
 "the file instead."

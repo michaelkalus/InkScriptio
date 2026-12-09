@@ -594,6 +594,14 @@ msgid "The retry could not be started. Please try again later."
 msgstr ""
 
 #: core/views.py
+msgid "This part is already being retried."
+msgstr ""
+
+#: templates/core/transcription_detail.html
+msgid "Retrying this part... Reload the page to see the result."
+msgstr ""
+
+#: core/views.py
 msgid ""
 "This part cannot be retried for this model. Start a new transcription of the "
 "file instead."

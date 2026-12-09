@@ -201,3 +201,10 @@ def chunk_error_text(value):
     if isinstance(value, str) and value == NEMO_EMPTY_CHUNK_ERROR:
         return _(value)
     return str(value)
+
+
+@register.filter
+def chunk_retry_in_flight(chunk):
+    """True when a retry of this failed-chunk entry was requested recently."""
+    from core.models import Transcription
+    return Transcription.chunk_retry_in_flight(chunk)

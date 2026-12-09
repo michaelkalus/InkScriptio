@@ -10,6 +10,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
+from django.db import transaction
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
@@ -1075,12 +1076,34 @@ def retry_failed_chunk(request, pk, chunk_index):
                                   "Start a new transcription of the file instead."))
         return redirect('core:transcription_detail', pk=pk)
 
-    # The failed entry stays until the worker has stored the recovered chunk
-    # (retry_single_chunk removes it), so a lost task never hides the gap.
+    if Transcription.chunk_retry_in_flight(chunk):
+        messages.info(request, _("This part is already being retried."))
+        return redirect('core:transcription_detail', pk=pk)
+
+    # The failed entry stays until the worker has published the recovered text
+    # (retry_single_chunk removes it), so a lost task never hides the gap. It
+    # is only marked as being retried, which also stops repeated clicks.
+    def mark(requested_at):
+        with transaction.atomic():
+            row = Transcription.objects.select_for_update().get(pk=transcription.pk)
+            entries = []
+            for entry in row.failed_chunks or []:
+                if entry.get('index') == chunk_index:
+                    entry = dict(entry)
+                    if requested_at:
+                        entry['retry_requested_at'] = requested_at
+                    else:
+                        entry.pop('retry_requested_at', None)
+                entries.append(entry)
+            row.failed_chunks = entries
+            row.save(update_fields=['failed_chunks'])
+
+    mark(timezone.now().isoformat())
     try:
         retry_single_chunk.delay(str(transcription.id), chunk_index)
     except Exception:
         logger.exception("retry_failed_chunk: could not queue the retry")
+        mark(None)
         messages.error(request, _("The retry could not be started. Please try again later."))
         return redirect('core:transcription_detail', pk=pk)
 
