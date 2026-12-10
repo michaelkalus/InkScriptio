@@ -139,7 +139,8 @@ class UserIsolationTest(TestCase):
     def test_lists_show_only_own_data(self):
         self.client.login(username='intruder', password='pw-intruder-1')
         for name in ('core:dashboard', 'core:transcription_list', 'core:files_list',
-                     'core:template_list', 'core:user_settings'):
+                     'core:template_list', 'core:user_settings', 'core:settings_transcription',
+                     'core:settings_privacy', 'core:settings_api_keys'):
             with self.subTest(view=name):
                 response = self.client.get(reverse(name))
                 self.assertEqual(response.status_code, 200)

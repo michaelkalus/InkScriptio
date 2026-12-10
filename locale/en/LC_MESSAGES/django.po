@@ -6273,3 +6273,45 @@ msgstr ""
 
 msgid "VTT (Web subtitles)"
 msgstr ""
+
+#: core/settings_nav.py
+msgid "Personal"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Tools"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Developers"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Privacy & data"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Summary templates"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "API keys"
+msgstr ""
+
+#: templates/core/settings/base.html
+msgid "Section:"
+msgstr ""
+
+#: templates/core/settings/base.html
+msgid "Settings sections"
+msgstr ""
+
+#: templates/core/settings/transcription.html
+#, python-format
+msgid "In use: %(value)s"
+msgstr ""
+
+#: templates/core/template_list.html
+#, python-format
+msgid "Delete template '%(name)s'?"
+msgstr ""

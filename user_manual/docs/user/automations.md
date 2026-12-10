@@ -15,7 +15,7 @@ Automatizace jsou vaše vlastní: pracují jen s vašimi přepisy a ostatní už
 
 ## Kde automatizace najdete
 
-Přejděte do **Nastavení**, najděte sekci **Automatizace** a klikněte na **Spravovat automatizace**.
+Přejděte do **Nastavení → Automatizace** (v bočním menu skupina *Nástroje*).
 
 ![Seznam automatizací](../assets/screenshots/automations.png)
 

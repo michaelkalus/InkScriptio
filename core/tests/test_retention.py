@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from core.forms import UserSettingsForm
+from core.forms import PrivacySettingsForm
 from core.models import MediaFile, SiteSettings, Transcription
 from core.tasks import cleanup_expired_files
 
@@ -22,7 +22,7 @@ class RetentionTestBase(TestCase):
         self.profile = self.user.profile
 
     def _form(self, **data):
-        return UserSettingsForm(data=data, instance=self.profile, site_settings=self.site)
+        return PrivacySettingsForm(data=data, instance=self.profile, site_settings=self.site)
 
 
 class RetentionCapTest(RetentionTestBase):
@@ -120,15 +120,15 @@ class RetentionSettingsPageTest(RetentionTestBase):
         self.client.login(username='retuser', password='password')
 
     def test_page_shows_applied_default_and_max(self):
-        response = self.client.get(reverse('core:user_settings'))
+        response = self.client.get(reverse('core:settings_privacy'))
         self.assertEqual(response.status_code, 200)
         content = response.content.decode()
         self.assertIn('max="60"', content)
         self.assertIn('max="730"', content)
 
     def test_post_above_cap_shows_error_and_does_not_save(self):
-        response = self.client.post(reverse('core:user_settings'), {
-            'language': '', 'retention_files_days': 90, 'retention_transcriptions_days': 30,
+        response = self.client.post(reverse('core:settings_privacy'), {
+            'retention_files_days': 90, 'retention_transcriptions_days': 30,
         })
         self.assertEqual(response.status_code, 200)
         self.assertIn('retention_files_days', response.context['form'].errors)

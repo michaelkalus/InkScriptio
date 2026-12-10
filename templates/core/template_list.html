@@ -1,14 +1,14 @@
-{% extends 'base.html' %}
-{% load i18n %}
+{% extends 'core/settings/base.html' %}
+{% load i18n static %}
 
 {% block title %}{% trans "Templates" %} - InkScriptio{% endblock %}
 
-{% block content %}
-<div class="md:flex md:items-center md:justify-between mb-8">
+{% block settings_content %}
+<div class="md:flex md:items-center md:justify-between mb-6">
     <div class="min-w-0 flex-1">
-        <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
+        <h2 class="text-lg font-display font-semibold text-stone-900">
             {% trans "Summary Templates" %}
-        </h1>
+        </h2>
         <p class="mt-1 text-sm text-stone-500">
             {% trans "Manage your custom templates for AI summarization." %}
         </p>
@@ -17,11 +17,11 @@
 
 <!-- My Templates -->
 <div class="rounded-lg border border-stone-200 bg-white mb-6">
-    <div class="px-4 py-5 sm:p-6">
+    <div class="px-4 py-5 sm:p-6" x-data="{ creating: false }">
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-lg font-display font-medium text-stone-900">{% trans "My Templates" %}</h3>
             <button id="show-create-form" type="button"
-                    onclick="document.getElementById('create-form').classList.toggle('hidden')"
+                    @click="creating = !creating" :aria-expanded="creating.toString()" aria-controls="create-form"
                     class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                 <svg class="w-4 h-4 mr-1.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -31,7 +31,7 @@
         </div>
 
         <!-- Create form (hidden by default) -->
-        <div id="create-form" class="hidden mb-6 bg-stone-50 rounded-lg p-4">
+        <div id="create-form" x-show="creating" x-cloak class="mb-6 bg-stone-50 rounded-lg p-4">
             <form method="POST" action="{% url 'core:template_create' %}">
                 {% csrf_token %}
                 <div class="space-y-4">
@@ -48,7 +48,7 @@
                                   class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6"></textarea>
                     </div>
                     <div class="flex justify-end gap-2">
-                        <button type="button" onclick="document.getElementById('create-form').classList.add('hidden')"
+                        <button type="button" @click="creating = false"
                                 class="rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
                             {% trans "Cancel" %}
                         </button>
@@ -79,7 +79,7 @@
                                 <button @click="editing = true"
                                         class="text-sm text-ink-600 hover:text-ink-800">{% trans "Edit" %}</button>
                                 <form method="POST" action="{% url 'core:template_delete' template.pk %}"
-                                      onsubmit="return confirm('Delete template \'{{ template.name|escapejs }}\'?')">
+                                      data-confirm="{% blocktrans with name=template.name %}Delete template '{{ name }}'?{% endblocktrans %}">
                                     {% csrf_token %}
                                     <button type="submit" class="text-sm text-red-600 hover:text-red-800">{% trans "Delete" %}</button>
                                 </form>
@@ -171,4 +171,5 @@
         {% endif %}
     </div>
 </div>
+<script src="{% static 'js/confirm_links.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 {% endblock %}

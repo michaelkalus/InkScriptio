@@ -26,9 +26,10 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
+from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
 from .summary_service import SummaryNotAllowed, start_summary
-from .forms import UploadForm, UserSettingsForm
+from .settings_nav import settings_context
+from .forms import GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
 from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
@@ -1183,45 +1184,76 @@ def about(request):
     return render(request, 'core/about.html')
 
 
-@login_required
-def user_settings(request):
-    """User settings page."""
+def _render_settings_section(request, section, form_class, template_name):
+    """GET shows a settings section form, POST saves only that section."""
     profile = request.user.profile
     site = SiteSettings.get()
 
     if request.method == 'POST':
-        form = UserSettingsForm(request.POST, instance=profile, site_settings=site)
+        form = form_class(request.POST, instance=profile, site_settings=site)
         if form.is_valid():
             form.save()
             messages.success(request, _('Settings saved successfully.'))
-            return redirect('core:user_settings')
+            url_name = 'core:' + request.resolver_match.url_name
+            if section == 'general' and profile.language:
+                # The URL prefix beats the saved preference, so redirect under the new language
+                with translation.override(profile.language):
+                    return redirect(url_name)
+            return redirect(url_name)
+        # A failed save copied the posted values onto profile; hints must show what is stored
+        profile = UserProfile.objects.get(pk=profile.pk)
     else:
-        form = UserSettingsForm(instance=profile, site_settings=site)
+        form = form_class(instance=profile, site_settings=site)
 
-    api_keys = request.user.api_keys.all()
-    new_api_key = request.session.pop('new_api_key', None)
+    context = {'form': form, 'profile': profile, 'site': site}
+    context.update(settings_context(request, section))
+    return render(request, template_name, context)
 
-    return render(request, 'core/user_settings.html', {
-        'form': form,
-        'profile': profile,
-        'site': site,
-        'api_keys': api_keys,
-        'new_api_key': new_api_key,
-    })
+
+@login_required
+def user_settings(request):
+    """Settings: general section (account, language, notifications)."""
+    return _render_settings_section(request, 'general', GeneralSettingsForm,
+                                    'core/settings/general.html')
+
+
+@login_required
+def settings_transcription(request):
+    """Settings: transcription defaults."""
+    return _render_settings_section(request, 'transcription', TranscriptionSettingsForm,
+                                    'core/settings/transcription.html')
+
+
+@login_required
+def settings_privacy(request):
+    """Settings: data retention and secure mode."""
+    return _render_settings_section(request, 'privacy', PrivacySettingsForm,
+                                    'core/settings/privacy.html')
+
+
+@login_required
+def settings_api_keys(request):
+    """Settings: API keys; a newly created key is shown once."""
+    context = {
+        'api_keys': request.user.api_keys.all(),
+        'new_api_key': request.session.pop('new_api_key', None),
+    }
+    context.update(settings_context(request, 'api_keys'))
+    return render(request, 'core/settings/api_keys.html', context)
 
 
 @login_required
 def api_key_create(request):
     """Create a new API key; plaintext is flashed once via session."""
     if request.method != 'POST':
-        return redirect('core:user_settings')
+        return redirect('core:settings_api_keys')
     name = request.POST.get('name', '').strip()[:100]
     if not name:
         messages.error(request, _('Please provide a name for the API key.'))
-        return redirect('core:user_settings')
+        return redirect('core:settings_api_keys')
 
     api_key, plaintext = ApiKey.create_key(request.user, name)
-    request.session['new_api_key'] = plaintext  # single-use, popped by user_settings
+    request.session['new_api_key'] = plaintext  # single-use, popped by settings_api_keys
 
     AuditEvent.log(
         AuditEvent.EventType.API_KEY_CREATED,
@@ -1229,14 +1261,14 @@ def api_key_create(request):
         details={'key_id': str(api_key.id), 'name': name,
                  'key_prefix': api_key.key_prefix},
     )
-    return redirect('core:user_settings')
+    return redirect('core:settings_api_keys')
 
 
 @login_required
 def api_key_revoke(request, pk):
     """Revoke (deactivate) an API key. No hard delete — audit trail preserved."""
     if request.method != 'POST':
-        return redirect('core:user_settings')
+        return redirect('core:settings_api_keys')
     api_key = get_object_or_404(ApiKey, pk=pk, owner=request.user)
     api_key.is_active = False
     api_key.save(update_fields=['is_active'])
@@ -1248,7 +1280,7 @@ def api_key_revoke(request, pk):
                  'key_prefix': api_key.key_prefix},
     )
     messages.success(request, _('API key revoked.'))
-    return redirect('core:user_settings')
+    return redirect('core:settings_api_keys')
 
 
 @login_required
@@ -1257,10 +1289,12 @@ def template_list(request):
     global_templates = SummaryTemplate.objects.filter(is_global=True)
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
 
-    return render(request, 'core/template_list.html', {
+    context = {
         'global_templates': global_templates,
         'user_templates': user_templates,
-    })
+    }
+    context.update(settings_context(request, 'templates'))
+    return render(request, 'core/template_list.html', context)
 
 
 @login_required

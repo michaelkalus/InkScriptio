@@ -40,7 +40,7 @@ A template tells the AI how to process the transcription. InkScriptio offers pre
 
 If the predefined templates do not suit you, create your own:
 
-1. Go to **Settings → Summary Templates**.
+1. Go to **Settings → Summary templates**.
 2. Click **New Template**.
 3. Enter a name and the instructions for the AI.
 4. Save.

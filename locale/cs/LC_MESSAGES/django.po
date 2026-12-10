@@ -6503,3 +6503,45 @@ msgstr "SRT (titulky)"
 
 msgid "VTT (Web subtitles)"
 msgstr "VTT (webové titulky)"
+
+#: core/settings_nav.py
+msgid "Personal"
+msgstr "Osobní"
+
+#: core/settings_nav.py
+msgid "Tools"
+msgstr "Nástroje"
+
+#: core/settings_nav.py
+msgid "Developers"
+msgstr "Pro vývojáře"
+
+#: core/settings_nav.py
+msgid "Privacy & data"
+msgstr "Soukromí a data"
+
+#: core/settings_nav.py
+msgid "Summary templates"
+msgstr "Šablony shrnutí"
+
+#: core/settings_nav.py
+msgid "API keys"
+msgstr "API klíče"
+
+#: templates/core/settings/base.html
+msgid "Section:"
+msgstr "Sekce:"
+
+#: templates/core/settings/base.html
+msgid "Settings sections"
+msgstr "Sekce nastavení"
+
+#: templates/core/settings/transcription.html
+#, python-format
+msgid "In use: %(value)s"
+msgstr "Používá se: %(value)s"
+
+#: templates/core/template_list.html
+#, python-format
+msgid "Delete template '%(name)s'?"
+msgstr "Smazat šablonu „%(name)s“?"

@@ -123,16 +123,16 @@ class InterfaceLanguageTests(TestCase):
         return self.client.get(url, HTTP_ACCEPT_LANGUAGE=language)
 
     def test_english_settings_page_has_english_secure_mode_labels(self):
-        response = self._get('core:user_settings', 'en')
+        response = self._get('core:settings_privacy', 'en')
         self.assertContains(response, 'Secure Mode (transcription + summarization)')
         self.assertContains(response, 'Cloud transcription will be disabled.')
-        self.assertContains(response, 'Secure mode summarization')
+        self.assertContains(response, 'Secure Mode summarization')
         html = response.content.decode()
         for czech_word in ('p\u0159epis', 'sumarizace', 'Zak\u00e1\u017ee', 'zak\u00e1z\u00e1n'):
             self.assertNotIn(czech_word, html)
 
     def test_czech_settings_page_keeps_czech_secure_mode_labels(self):
-        response = self._get('core:user_settings', 'cs')
+        response = self._get('core:settings_privacy', 'cs')
         self.assertContains(response, 'Bezpe\u010dn\u00fd re\u017eim (p\u0159epis + sumarizace)')
         self.assertContains(response, 'Cloud p\u0159epis bude zak\u00e1z\u00e1n.')
         self.assertNotContains(response, 'Cloud transcription will be disabled.')

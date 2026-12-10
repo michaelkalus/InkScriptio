@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{{ settings_section_label }} - {% trans "Settings" %} - InkScriptio{% endblock %}
+
+{% block content %}
+<h1 class="mb-6 text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
+    {% trans "Settings" %}
+</h1>
+
+<div class="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
+    {# Below lg: section picker without JS #}
+    <details class="group mb-6 rounded-lg border border-stone-200 bg-white lg:hidden">
+        <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm">
+            <span>
+                <span class="text-stone-500">{% trans "Section:" %}</span>
+                <span class="font-medium text-stone-900">{{ settings_section_label }}</span>
+            </span>
+            <svg class="h-4 w-4 text-stone-400 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+        </summary>
+        <div class="border-t border-stone-100 px-2 py-2">
+            {% include 'core/settings/_nav_items.html' %}
+        </div>
+    </details>
+
+    <nav class="hidden lg:block" aria-label="{% trans 'Settings sections' %}">
+        {% include 'core/settings/_nav_items.html' %}
+    </nav>
+
+    <div class="min-w-0">
+        {% block settings_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

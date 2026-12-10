@@ -20,7 +20,8 @@ class NavigationTest(TestCase):
 
     def test_account_menu_items_and_initials(self):
         response = self.client.get(reverse('core:dashboard'))
-        self.assertContains(response, reverse('core:template_list'))
+        # summary templates live inside Settings now, no separate menu item
+        self.assertNotContains(response, reverse('core:template_list'))
         self.assertContains(response, reverse('core:user_settings'))
         self.assertContains(response, reverse('accounts:logout'))
         self.assertContains(response, 'JN')
