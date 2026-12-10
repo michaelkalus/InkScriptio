@@ -6545,3 +6545,69 @@ msgstr "Používá se: %(value)s"
 #, python-format
 msgid "Delete template '%(name)s'?"
 msgstr "Smazat šablonu „%(name)s“?"
+
+msgid "Organization"
+msgstr "Organizace"
+
+msgid "Organizations"
+msgstr "Organizace"
+
+msgid "SSO Identity"
+msgstr "Identita SSO"
+
+msgid "SSO Identities"
+msgstr "Identity SSO"
+
+msgid "SSO Identity Linked"
+msgstr "Identita SSO navázána"
+
+msgid "SSO Link Refused"
+msgstr "Navázání SSO odmítnuto"
+
+msgid "Members"
+msgstr "Členové"
+
+msgid "Group identifiers from the last sign-in"
+msgstr "Identifikátory skupin z posledního přihlášení"
+
+msgid "Email address the provider sent when the identity was bound"
+msgstr "E-mailová adresa, kterou poskytovatel poslal při navázání identity"
+
+msgid "Organization of the account. SSO accounts get it at sign-in; empty = the account stays outside the organization"
+msgstr "Organizace účtu. Účty SSO ji dostanou při přihlášení; prázdné = účet zůstává mimo organizaci"
+
+msgid "Let the next SSO sign-in with the email address of this account bind to it. Switched off again once used"
+msgstr "Povolit, aby se příští přihlášení přes SSO s e-mailovou adresou tohoto účtu k němu navázalo. Po použití se samo vypne"
+
+msgid "organization"
+msgstr "organizace"
+
+msgid "sso link allowed"
+msgstr "navázání SSO povoleno"
+
+msgid "name"
+msgstr "název"
+
+msgid "provider"
+msgstr "poskytovatel"
+
+msgid "issuer"
+msgstr "vydavatel"
+
+msgid "subject"
+msgstr "subjekt"
+
+msgid "tenant id"
+msgstr "ID tenantu"
+
+msgid "groups"
+msgstr "skupiny"
+
+msgid "email at link"
+msgstr "e-mail při navázání"
+
+msgid "last login at"
+msgstr "poslední přihlášení"
+
+msgid "user"
+msgstr "uživatel"

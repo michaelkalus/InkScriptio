@@ -53,6 +53,8 @@ class AuditEvent(models.Model):
         AUTOMATION_DELETED = 'automation_deleted', _('Automation Deleted')
         AUTOMATION_RUN = 'automation_run', _('Automation Run')
         AUTOMATION_EXTERNAL_SEND = 'automation_external_send', _('Automation External Send')
+        SSO_IDENTITY_LINKED = 'sso_identity_linked', _('SSO Identity Linked')
+        SSO_LINK_REFUSED = 'sso_link_refused', _('SSO Link Refused')
 
     user = models.ForeignKey(
         User,
@@ -176,4 +178,68 @@ class ApiKey(models.Model):
         return instance, plaintext
 
 
+class Organization(models.Model):
+    """The organization users belong to. One per installation for now.
+
+    Sharing works only between users of the same organization; an account
+    without one (local, demo, test accounts) is outside of it.
+    """
+
+    DEFAULT_NAME = 'Organization'
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        verbose_name = _('Organization')
+        verbose_name_plural = _('Organizations')
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def get_default(cls):
+        """The organization SSO accounts are put into (the oldest one)."""
+        organization = cls.objects.order_by('created_at', 'pk').first()
+        if organization is None:
+            organization = cls.objects.create(name=cls.DEFAULT_NAME)
+        return organization
+
+
+class UserIdentity(models.Model):
+    """An identity at an identity provider, bound to one account.
+
+    The account is found by issuer + subject. The email address is never used
+    to find it: providers let it change and some let the user set it.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='identities')
+    provider = models.CharField(max_length=50, default='entra')
+    issuer = models.CharField(max_length=255)
+    subject = models.CharField(max_length=255)
+    tenant_id = models.CharField(max_length=100, blank=True)
+    groups = models.JSONField(
+        default=list, blank=True,
+        help_text=_('Group identifiers from the last sign-in'))
+    email_at_link = models.EmailField(
+        blank=True, help_text=_('Email address the provider sent when the identity was bound'))
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_login_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('SSO Identity')
+        verbose_name_plural = _('SSO Identities')
+        constraints = [
+            models.UniqueConstraint(fields=['issuer', 'subject'], name='unique_issuer_subject'),
+        ]
+
+    def __str__(self):
+        return f'{self.user.username} ({self.provider})'
+
+
 auditlog.register(ApiKey, exclude_fields=['last_used_at'])
+auditlog.register(Organization)
+auditlog.register(UserIdentity, exclude_fields=['last_login_at'])

@@ -178,10 +178,12 @@ Na co pamatovat:
 
 - **Prázdný seznam skupin povolí každý účet ve vašem tenantu**, včetně
   hostovských účtů. Pro produkční provoz nastavte aspoň jednu skupinu.
-- Při prvním přihlášení se uživatel spáruje s existujícím lokálním účtem
-  **podle e-mailové adresy**. Dbejte na to, aby lokální účty, zejména
-  administrátorské, nepoužívaly e-mailovou adresu, která by mohla být ve vašem
-  tenantu přidělena někomu jinému.
+- Účet je navázán na identitu u poskytovatele (vydavatel a subjekt
+  přihlašovacího tokenu), **ne na e-mailovou adresu**. Přihlášení s e-mailovou
+  adresou existujícího účtu, který na tuto identitu navázán není, je odmítnuto;
+  administrátor může navázání povolit pro jedno přihlášení, viz
+  [Navázání existujícího účtu na SSO](users.md#navazani-existujiciho-uctu-na-sso).
+- Tokeny vydané pro jiný tenant než `AZURE_SSO_TENANT_ID` jsou odmítnuty.
 - Uživatelé vytvoření přes SSO nemají lokální heslo.
 - Odebrání uživatele z tenantu nezruší API klíče, které si vytvořil. Při
   odchodu uživatele deaktivujte jeho účet v administračním rozhraní.
@@ -224,7 +226,8 @@ v auditu (**Audit Events**, typ `SSO Login Failed`) a v `inkscriptio.log`.
 | Na přihlašovací stránce chybí tlačítko SSO | Chybí některá proměnná `AZURE_SSO_*`, aplikace nebyla po jejich doplnění restartována, nebo je vypnuté **SSO enabled**. Při uložení Site Settings se zobrazí upozornění na chybějící proměnné |
 | „SSO sign-in failed due to a configuration error“ | Požadavek na Microsoft selhal: chybný nebo prošlý client secret, chybné ID tenantu |
 | Uživatel z povolené skupiny je odmítnut; v logu je `not in allowed groups` | Skupina není aplikaci přiřazená, nebo je claim nastavený jako „Security groups“ a uživatel je v příliš mnoha skupinách. Viz výše |
-| Nový uživatel je odmítnut, přestože skupiny sedí | `sso_auto_create_users` je vypnuté a daná osoba nemá účet s touto e-mailovou adresou |
+| Nový uživatel je odmítnut, přestože skupiny sedí | `sso_auto_create_users` je vypnuté a daná osoba nemá účet navázaný na svou identitu |
+| Osoba s existujícím účtem je odmítnuta; v auditním logu je `SSO Link Refused` | Účet s touto e-mailovou adresou není na tuto identitu navázán (`link_not_allowed`), adresu mají dva účty (`ambiguous_email`) nebo ji jiný účet používá jako uživatelské jméno (`username_taken`). Viz [Navázání existujícího účtu na SSO](users.md#navazani-existujiciho-uctu-na-sso) |
 | **SSO / Azure AD** v System Diagnostics hlásí nedostupný endpoint JWKS | Server potřebuje odchozí HTTPS na `login.microsoftonline.com` |
 
 ## Reverzní proxy a HTTPS

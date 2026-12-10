@@ -2,6 +2,8 @@
 Azure AD SSO via OpenID Connect.
 
 Custom backend for mozilla-django-oidc that:
+- Finds the account by issuer + subject of the ID token (accounts.UserIdentity),
+  never by the email address
 - Verifies Azure AD group membership against SiteSettings.sso_allowed_group_ids
 - Auto-creates Django users on first SSO login (if sso_auto_create_users=True)
 - Sets UserProfile.is_sso_user=True and set_unusable_password()
@@ -13,13 +15,19 @@ from urllib.parse import urlencode
 import requests
 from django.conf import settings
 from django.contrib import messages
+from django.core.exceptions import SuspiciousOperation
+from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 from mozilla_django_oidc.middleware import SessionRefresh
 
-from accounts.models import AuditEvent
+from accounts.models import AuditEvent, Organization, UserIdentity
 
 logger = logging.getLogger('inkscriptio')
+
+# Claims that identify the account: always taken from the verified ID token.
+IDENTITY_CLAIMS = ('iss', 'sub', 'tid')
 
 
 class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
@@ -37,19 +45,113 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         for key, value in payload.items():
             if key not in userinfo:
                 userinfo[key] = value
+        # The ID token is signature-checked, the userinfo response is not.
+        for key in IDENTITY_CLAIMS:
+            if key in payload:
+                userinfo[key] = payload[key]
         return userinfo
 
     def filter_users_by_claims(self, claims):
-        """Find existing user by email from OIDC claims."""
-        email = claims.get('email', '').strip().lower()
+        """Find the account bound to the issuer + subject of the claims."""
+        return self.UserModel.objects.filter(
+            identities__issuer=claims.get('iss', ''),
+            identities__subject=claims.get('sub', ''),
+        )
+
+    def get_or_create_user(self, access_token, id_token, payload):
+        """Return the account bound to the identity, binding or creating it when allowed."""
+        claims = self.get_userinfo(access_token, id_token, payload)
+        if not self.verify_claims(claims):
+            raise SuspiciousOperation('Claims verification failed')
+
+        with transaction.atomic():
+            identity = (UserIdentity.objects.select_related('user')
+                        .filter(issuer=claims['iss'], subject=claims['sub']).first())
+            if identity is not None:
+                user = identity.user
+            else:
+                user = self._bind_or_create(claims)
+                if user is None:
+                    return None
+                identity = UserIdentity.objects.create(
+                    user=user, issuer=claims['iss'], subject=claims['sub'],
+                    email_at_link=self._email(claims),
+                )
+            self._refresh_identity(identity, claims)
+            return self.update_user(user, claims)
+
+    @staticmethod
+    def _email(claims):
+        return (claims.get('email') or '').strip().lower()
+
+    def _refuse(self, reason, claims, user=None):
+        """Record why the identity was not bound. No email address in the details."""
+        logger.warning('SSO sign-in refused: %s (issuer=%s)', reason, claims.get('iss'))
+        details = {'reason': reason, 'issuer': claims.get('iss', '')}
+        if user is not None:
+            details['user_id'] = user.pk
+        AuditEvent.log(AuditEvent.EventType.SSO_LINK_REFUSED, request=getattr(self, 'request', None), details=details)
+
+    def _bind_or_create(self, claims):
+        """Account for an identity seen for the first time, or None.
+
+        An existing account with the same email address is used only when an
+        administrator allowed it (UserProfile.sso_link_allowed), and only once.
+        """
+        email = self._email(claims)
         if not email:
-            return self.UserModel.objects.none()
-        return self.UserModel.objects.filter(email__iexact=email)
+            self._refuse('no_email', claims)
+            return None
+
+        candidates = list(self.UserModel.objects.filter(email__iexact=email)[:2])
+        if len(candidates) > 1:
+            self._refuse('ambiguous_email', claims)
+            return None
+        if candidates:
+            user = candidates[0]
+            profile = getattr(user, 'profile', None)
+            if not user.is_active or profile is None or not profile.sso_link_allowed:
+                self._refuse('link_not_allowed', claims, user)
+                return None
+            profile.sso_link_allowed = False
+            profile.save(update_fields=['sso_link_allowed'])
+            AuditEvent.log(
+                AuditEvent.EventType.SSO_IDENTITY_LINKED, request=getattr(self, 'request', None), user=user,
+                details={'user_id': user.pk, 'issuer': claims['iss']},
+            )
+            return user
+
+        if self.UserModel.objects.filter(username__iexact=email).exists():
+            self._refuse('username_taken', claims)
+            return None
+        return self.create_user(claims)
+
+    def _refresh_identity(self, identity, claims):
+        """Keep tenant, groups and the organization of the account current."""
+        groups = claims.get('groups')
+        identity.tenant_id = claims.get('tid') or ''
+        identity.groups = list(groups) if isinstance(groups, (list, tuple)) else []
+        identity.last_login_at = timezone.now()
+        identity.save(update_fields=['tenant_id', 'groups', 'last_login_at'])
+
+        profile = getattr(identity.user, 'profile', None)
+        organization = Organization.get_default()
+        if profile is not None and profile.organization_id != organization.pk:
+            profile.organization = organization
+            profile.save(update_fields=['organization'])
 
     def verify_claims(self, claims):
-        """Verify user is in an allowed Azure AD group."""
+        """Verify the identity claims and membership in an allowed Azure AD group."""
         verified = super().verify_claims(claims)
         if not verified:
+            return False
+
+        if not claims.get('iss') or not claims.get('sub'):
+            logger.warning("SSO login denied: ID token without issuer or subject")
+            return False
+        expected_tenant = getattr(settings, 'OIDC_EXPECTED_TENANT_ID', '')
+        if expected_tenant and claims.get('tid') and claims['tid'] != expected_tenant:
+            logger.warning("SSO login denied: ID token of another tenant")
             return False
 
         from core.models import SiteSettings

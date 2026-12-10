@@ -697,7 +697,9 @@ class UserProfileInline(UnfoldStackedInline):
                 'secure_mode_summarization_enforced',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
+                'organization',
                 'is_sso_user',
+                'sso_link_allowed',
             ),
             'classes': ('collapse',),
             'description': _('Admin-only overrides (user cannot change these)')

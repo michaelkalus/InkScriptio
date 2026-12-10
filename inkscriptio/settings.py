@@ -199,6 +199,14 @@ UNFOLD = {
                         "title": _("Groups"),
                         "link": reverse_lazy("admin:auth_group_changelist"),
                     },
+                    {
+                        "title": _("Organizations"),
+                        "link": reverse_lazy("admin:accounts_organization_changelist"),
+                    },
+                    {
+                        "title": _("SSO Identities"),
+                        "link": reverse_lazy("admin:accounts_useridentity_changelist"),
+                    },
                 ],
             },
             {
@@ -404,6 +412,9 @@ else:
     OIDC_OP_TOKEN_ENDPOINT = ''
     OIDC_OP_JWKS_ENDPOINT = ''
     OIDC_OP_USER_ENDPOINT = ''
+
+# ID tokens of another tenant are refused (empty = not checked)
+OIDC_EXPECTED_TENANT_ID = _sso_tenant
 
 OIDC_RP_SIGN_ALGO = 'RS256'
 OIDC_RP_SCOPES = 'openid email profile'

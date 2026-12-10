@@ -1,7 +1,8 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
-from .models import AuditEvent, ApiKey
+from .models import AuditEvent, ApiKey, Organization, UserIdentity
 
 
 @admin.register(AuditEvent)
@@ -53,3 +54,35 @@ class ApiKeyAdmin(ModelAdmin):
         extra_context = extra_context or {}
         extra_context['new_api_key_admin'] = request.session.pop('new_api_key_admin', None)
         return super().changelist_view(request, extra_context)
+
+
+@admin.register(Organization)
+class OrganizationAdmin(ModelAdmin):
+    list_display = ('name', 'member_count', 'created_at')
+    search_fields = ('name',)
+    readonly_fields = ('created_at',)
+
+    @admin.display(description=_('Members'))
+    def member_count(self, obj):
+        return obj.profiles.count()
+
+
+@admin.register(UserIdentity)
+class UserIdentityAdmin(ModelAdmin):
+    """Read-only list of bound identities. Deleting one unbinds the account."""
+    list_display = ('user', 'provider', 'tenant_id', 'created_at', 'last_login_at')
+    list_filter = ('provider',)
+    search_fields = ('user__username', 'user__email', 'subject')
+    readonly_fields = (
+        'user', 'provider', 'issuer', 'subject', 'tenant_id', 'groups',
+        'email_at_link', 'created_at', 'last_login_at',
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser

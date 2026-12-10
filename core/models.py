@@ -1284,6 +1284,22 @@ class UserProfile(models.Model):
         help_text=_('SSO user (Azure AD, Google) — welcome email without password-reset link')
     )
 
+    # Organization and SSO binding
+    organization = models.ForeignKey(
+        'accounts.Organization',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='profiles',
+        help_text=_('Organization of the account. SSO accounts get it at sign-in; '
+                    'empty = the account stays outside the organization')
+    )
+    sso_link_allowed = models.BooleanField(
+        default=False,
+        help_text=_('Let the next SSO sign-in with the email address of this account '
+                    'bind to it. Switched off again once used')
+    )
+
     # Language preference
     language = models.CharField(
         max_length=10,

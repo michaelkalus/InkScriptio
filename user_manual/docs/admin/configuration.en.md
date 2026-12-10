@@ -178,9 +178,12 @@ Things to know:
 
 - An **empty group list allows every account in your tenant**, including guest
   accounts. Set at least one group for production use.
-- On first sign-in a user is matched to an existing local account **by email
-  address**. Make sure local accounts, especially administrators, do not use
-  an email address that another person in your tenant could be assigned.
+- An account is bound to the identity at the provider (issuer and subject of
+  the sign-in token), **not to the email address**. A sign-in with the email
+  address of an existing account that is not bound to that identity is
+  refused; an administrator can allow the binding for one sign-in, see
+  [Binding an existing account to SSO](users.md#binding-an-existing-account-to-sso).
+- Tokens issued for another tenant than `AZURE_SSO_TENANT_ID` are refused.
 - Users created through SSO have no local password.
 - Removing a user from the tenant does not revoke API keys they created.
   Deactivate the account in the admin interface as part of offboarding.
@@ -224,7 +227,8 @@ the audit log (**Audit Events**, type `SSO Login Failed`) and in
 | The SSO button is not on the sign-in page | An `AZURE_SSO_*` variable is missing, the application was not restarted after adding them, or **SSO enabled** is off. Saving Site Settings warns about missing variables |
 | "SSO sign-in failed due to a configuration error" | The request to Microsoft failed: wrong or expired client secret, wrong tenant ID |
 | A user in an allowed group is refused; the log says `not in allowed groups` | The group is not assigned to the application, or the claim is configured as "Security groups" and the user is in too many groups. See above |
-| A new user is refused although the groups are right | `sso_auto_create_users` is off and the person has no account with that email address |
+| A new user is refused although the groups are right | `sso_auto_create_users` is off and the person has no account bound to their identity |
+| A person with an existing account is refused; the audit log has `SSO Link Refused` | The account with that email address is not bound to this identity (`link_not_allowed`), two accounts share the address (`ambiguous_email`) or another account uses the address as its username (`username_taken`). See [Binding an existing account to SSO](users.md#binding-an-existing-account-to-sso) |
 | **SSO / Azure AD** in System Diagnostics reports the JWKS endpoint as unreachable | The server needs outbound HTTPS to `login.microsoftonline.com` |
 
 ## Reverse proxy and HTTPS
