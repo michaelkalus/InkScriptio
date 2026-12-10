@@ -1,0 +1,146 @@
+#!/bin/sh
+# Status of the optional Tailscale sidecar (docker compose --profile tailscale).
+#
+# Usage: scripts/tailscale_status.sh [env-file]      (default: .env)
+#
+# Prints the state, the real tailnet address and what to fix. The address is
+# read from the running sidecar, never built from the expected hostname.
+# The auth key is never read or printed.
+# Exit code: 0 = disabled or connected with HTTPS, 1 = anything else.
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+ENV_FILE="${1:-.env}"
+case "$ENV_FILE" in
+  /*) ;;
+  *) ENV_FILE="$(pwd)/$ENV_FILE" ;;
+esac
+cd "$ROOT" || exit 1
+
+compose() {
+  docker compose --profile tailscale "$@"
+}
+
+# Value of KEY=value from the env file (last occurrence, quotes stripped)
+env_value() {
+  [ -f "$ENV_FILE" ] || return 0
+  sed -n "s/^[[:space:]]*$1=//p" "$ENV_FILE" | tail -n 1 | tr -d "\"'\r"
+}
+
+WEB_PORT=$(env_value WEB_PORT)
+echo_local() {
+  echo "Local access:     http://localhost:${WEB_PORT:-8000}"
+}
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Tailscale status: Configuration error"
+  echo "docker was not found in PATH."
+  exit 1
+fi
+
+if [ -z "$(compose ps -a -q tailscale 2>/dev/null)" ]; then
+  echo "Tailscale status: Disabled"
+  echo_local
+  echo "Enable it with:   docker compose --profile tailscale up -d"
+  exit 0
+fi
+
+if [ -z "$(compose ps -q tailscale 2>/dev/null)" ]; then
+  echo "Tailscale status: Disconnected"
+  echo_local
+  echo "The tailscale container exists but is not running."
+  echo "Start it with:    docker compose --profile tailscale up -d"
+  echo "Logs:             docker compose --profile tailscale logs tailscale"
+  exit 1
+fi
+
+if ! STATUS=$(compose exec -T tailscale tailscale status --json 2>/dev/null) \
+    || [ -z "$STATUS" ]; then
+  echo "Tailscale status: Configuration error"
+  echo_local
+  echo "The sidecar is running but does not answer. Check:"
+  echo "  docker compose --profile tailscale logs tailscale"
+  exit 1
+fi
+
+# "tailscale status --json" is pretty-printed, one field per line; plain sed
+# is enough and keeps the host free of jq/python.
+json_string() {
+  printf '%s\n' "$STATUS" | sed -n "s/^[[:space:]]*\"$1\":[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -n 1
+}
+json_first_item() {
+  printf '%s\n' "$STATUS" | sed -n "/^[[:space:]]*\"$1\":[[:space:]]*\[/{n;s/^[[:space:]]*\"\([^\"]*\)\".*/\1/p;}" | head -n 1
+}
+
+STATE=$(json_string BackendState)
+AUTH_URL=$(json_string AuthURL)
+# The first DNSName belongs to this node ("Self" precedes the peers)
+FQDN=$(json_string DNSName | sed 's/\.$//')
+IP=$(json_first_item TailscaleIPs)
+CERT_DOMAIN=$(json_first_item CertDomains)
+
+case "$STATE" in
+  Running) ;;
+  NeedsLogin|NeedsMachineAuth)
+    echo "Tailscale status: Authentication required"
+    echo_local
+    if [ "$STATE" = "NeedsMachineAuth" ]; then
+      echo "The device waits for approval in the Tailscale admin console (Machines)."
+    else
+      echo "Set TAILSCALE_AUTHKEY in .env (admin console -> Settings -> Keys) and run:"
+      echo "  docker compose --profile tailscale up -d --force-recreate tailscale"
+      [ -n "$AUTH_URL" ] && echo "Or log in interactively: $AUTH_URL"
+    fi
+    exit 1
+    ;;
+  Starting|NoState|"")
+    echo "Tailscale status: Starting"
+    echo_local
+    echo "Run this script again in a few seconds."
+    exit 1
+    ;;
+  Stopped)
+    echo "Tailscale status: Disconnected"
+    echo_local
+    echo "Restart the sidecar: docker compose --profile tailscale restart tailscale"
+    exit 1
+    ;;
+  *)
+    echo "Tailscale status: Configuration error"
+    echo_local
+    echo "Unexpected backend state: $STATE"
+    echo "Check: docker compose --profile tailscale logs tailscale"
+    exit 1
+    ;;
+esac
+
+if [ -z "$CERT_DOMAIN" ]; then
+  echo "Tailscale status: Connected"
+  echo_local
+  echo "Tailscale name:   ${FQDN:-unknown}"
+  echo "Tailscale IP:     ${IP:-unknown}"
+  echo "HTTPS is not available: enable MagicDNS and HTTPS Certificates in the"
+  echo "Tailscale admin console (DNS page), then run:"
+  echo "  docker compose --profile tailscale restart tailscale"
+  exit 1
+fi
+
+echo "Tailscale status: Connected (HTTPS available)"
+echo_local
+echo "Tailscale access: https://$CERT_DOMAIN"
+echo "Tailscale IP:     ${IP:-unknown}"
+
+if [ -f "$ENV_FILE" ]; then
+  MISSING=0
+  case ",$(env_value ALLOWED_HOSTS)," in
+    *",$CERT_DOMAIN,"*) ;;
+    *) echo "Add to ALLOWED_HOSTS: $CERT_DOMAIN"; MISSING=1 ;;
+  esac
+  case ",$(env_value CSRF_TRUSTED_ORIGINS)," in
+    *",https://$CERT_DOMAIN,"*) ;;
+    *) echo "Add to CSRF_TRUSTED_ORIGINS: https://$CERT_DOMAIN"; MISSING=1 ;;
+  esac
+  if [ "$MISSING" = 1 ]; then
+    echo "Then apply it with: docker compose --profile tailscale up -d"
+  fi
+fi
+exit 0
