@@ -6477,6 +6477,33 @@ msgstr "Upravit větu"
 msgid "Audio and video."
 msgstr "Audio i video."
 
+msgid "Export formats offered to users. Nothing checked = all formats. SRT and VTT apply to transcriptions only."
+msgstr "Formáty exportu nabízené uživatelům. Nic nezaškrtnuto = všechny formáty. SRT a VTT platí jen pro přepisy."
+
+msgid "Allow only export formats that carry the AI notice as file metadata (PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and in the device API."
+msgstr "Povolit jen formáty exportu, které nesou upozornění na AI v metadatech souboru (PDF, DOCX, VTT). TXT a SRT pak nejsou dostupné ve webovém rozhraní ani v API pro zařízení."
+
+msgid "Enabled export formats"
+msgstr "Povolené formáty exportu"
+
+msgid "enabled export formats"
+msgstr "povolené formáty exportu"
+
+msgid "ai disclosure metadata formats only"
+msgstr "jen formáty s AI metadaty"
+
+msgid "Export Formats"
+msgstr "Formáty exportu"
+
+msgid "Formats offered in the Export menu of a transcription and its summaries. Disabled formats are also refused by the export URLs. The switch \"metadata formats only\" in the AI Disclosure section narrows this list further."
+msgstr "Formáty nabízené v nabídce Export u přepisu a jeho shrnutí. Vypnuté formáty odmítnou i exportní odkazy. Přepínač „jen formáty s AI metadaty“ v sekci Označení obsahu AI tento seznam dál zužuje."
+
+msgid "SRT (Subtitles)"
+msgstr "SRT (titulky)"
+
+msgid "VTT (Web subtitles)"
+msgstr "VTT (webové titulky)"
+
 #: core/settings_nav.py
 msgid "Personal"
 msgstr "Osobní"

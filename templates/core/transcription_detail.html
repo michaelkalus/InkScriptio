@@ -56,6 +56,7 @@
         {% if transcription.status == 'completed' %}
         <a href="{% url 'core:transcription_edit' pk=transcription.id %}"
            class="rounded-md bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Edit text" %}</a>
+        {% if export_formats %}
         <div class="relative" x-data="{ open: false, highlightFlags: true }" @keydown.escape.window="open = false">
             <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="true"
                     class="inline-flex items-center gap-1.5 rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">
@@ -71,11 +72,17 @@
                 </label>
                 <div class="my-1 border-t border-stone-100"></div>
                 {% endif %}
-                <a href="{% url 'core:export_transcription' pk=transcription.id format='txt' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% trans "TXT (Plain text)" %}</a>
-                <a :href="'{% url 'core:export_transcription' pk=transcription.id format='pdf' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')" href="{% url 'core:export_transcription' pk=transcription.id format='pdf' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% trans "PDF" %}</a>
-                <a :href="'{% url 'core:export_transcription' pk=transcription.id format='docx' %}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')" href="{% url 'core:export_transcription' pk=transcription.id format='docx' %}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% trans "DOCX (Word)" %}</a>
+                {% for fmt in export_formats %}
+                {% url 'core:export_transcription' pk=transcription.id format=fmt as export_url %}
+                {% if fmt == 'pdf' or fmt == 'docx' %}
+                <a :href="'{{ export_url }}' + (highlightFlags && {% if has_flagged %}true{% else %}false{% endif %} ? '?highlight_flags=1' : '')" href="{{ export_url }}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% if fmt == 'pdf' %}{% trans "PDF" %}{% else %}{% trans "DOCX (Word)" %}{% endif %}</a>
+                {% else %}
+                <a href="{{ export_url }}" class="block px-4 py-2 text-sm text-stone-700 hover:bg-stone-100">{% if fmt == 'txt' %}{% trans "TXT (Plain text)" %}{% elif fmt == 'srt' %}{% trans "SRT (Subtitles)" %}{% else %}{% trans "VTT (Web subtitles)" %}{% endif %}</a>
+                {% endif %}
+                {% endfor %}
             </div>
         </div>
+        {% endif %}
         {% endif %}
         <div class="relative" x-data="{ open: false }" @keydown.escape.window="open = false">
             <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="true"
@@ -275,14 +282,16 @@
                     </div>
                     <div class="flex items-center gap-1 text-sm">
                         <button type="button" data-copy-summary="{{ summary.id }}" class="rounded px-2 py-1 text-stone-700 hover:bg-stone-100">{% trans "Copy" %}</button>
+                        {% if summary_export_formats %}
                         <div class="relative" x-data="{ open: false }">
                             <button type="button" @click="open = !open" :aria-expanded="open" class="rounded px-2 py-1 text-stone-700 hover:bg-stone-100">{% trans "Export" %} &#9662;</button>
                             <div x-show="open" x-cloak @click.outside="open = false" class="absolute right-0 z-20 mt-1 w-28 rounded-md bg-white py-1 shadow-lg ring-1 ring-stone-200">
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='txt' %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">TXT</a>
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='pdf' %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">PDF</a>
-                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format='docx' %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">DOCX</a>
+                                {% for fmt in summary_export_formats %}
+                                <a href="{% url 'core:export_summary' pk=transcription.id summary_id=summary.id format=fmt %}" class="block px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-100">{{ fmt|upper }}</a>
+                                {% endfor %}
                             </div>
                         </div>
+                        {% endif %}
                         <button type="button" data-delete-summary="{{ summary.id }}" class="rounded px-2 py-1 text-red-700 hover:bg-red-50">{% trans "Delete" %}</button>
                     </div>
                 </div>

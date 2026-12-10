@@ -213,6 +213,14 @@ class SiteSettingsAdminForm(forms.ModelForm):
         label=_('Automation external channels'),
         help_text=_('Nothing checked = automations cannot send content anywhere'),
     )
+    # Closed list: only formats the export views can produce.
+    enabled_export_formats = forms.MultipleChoiceField(
+        choices=SiteSettings.EXPORT_FORMATS,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label=_('Enabled export formats'),
+        help_text=SiteSettings._meta.get_field('enabled_export_formats').help_text,
+    )
 
     class Meta:
         model = SiteSettings
@@ -261,6 +269,12 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'supports every language: a model that cannot transcribe the '
                            'chosen language is refused with a message. See the language '
                            'table in the documentation.')
+        }),
+        (_('Export Formats'), {
+            'fields': ('enabled_export_formats',),
+            'description': _('Formats offered in the Export menu of a transcription and its summaries. '
+                             'Disabled formats are also refused by the export URLs. The switch '
+                             '"metadata formats only" in the AI Disclosure section narrows this list further.')
         }),
         (_('Organization-wide Limits'), {
             'fields': (
@@ -325,6 +339,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'ai_disclosure_summary_text',
                 'ai_disclosure_transcription_enabled',
                 'ai_disclosure_transcription_text',
+                'ai_disclosure_metadata_formats_only',
             ),
             'description': _('Notice that the text was created by AI. Added as a visible line to '
                            'TXT/PDF/DOCX exports and clipboard copies, and written to file metadata '

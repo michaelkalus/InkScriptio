@@ -101,6 +101,8 @@ GET /api/device/recordings/{job_id}?format=segments
 
 The `summary` field (if a summary exists) is included in the response for all formats.
 
+When the administrator has the AI disclosure switched on (AI Act art. 50), a `status: done` response in every format also has an `ai_disclosure` field with the notice for the transcript and/or the summary, e.g. `"ai_disclosure": {"transcript": "Přepis vytvořila AI", "summary": "Shrnutí vytvořila AI"}`. With the notice off the field is absent. Keep it when you store the output in a file (e.g. as file metadata).
+
 **`format=segments`:**
 
 ```json
@@ -139,6 +141,12 @@ Each segment starts with a `[HH:MM:SS]` line (optionally with ` <speaker>:`), fo
 
 ```json
 {"error": "unsupported format", "supported": ["text", "segments", "txt", "srt", "vtt"]}
+```
+
+When the administrator turns on **metadata formats only**, `format=txt` and `format=srt` (formats without room for metadata) return `400`:
+
+```json
+{"error": "format disabled", "supported": ["text", "segments", "vtt"]}
 ```
 
 The `format` parameter works the same way for `GET /api/device/notes/{job_id}`. It has no effect on rate limits.

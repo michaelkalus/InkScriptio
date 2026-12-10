@@ -22,6 +22,15 @@ Formátovaný dokument vhodný pro archivaci nebo sdílení. Obsahuje název sou
 ### DOCX — Word dokument
 Editovatelný dokument pro Microsoft Word nebo LibreOffice. Vhodný pokud chcete přepis dále upravovat nebo doplnit.
 
+### SRT — titulky
+Titulky s časovými značkami pro přehrávače videa a střihové programy. Řečník je uveden na začátku titulku (`SPEAKER_00: text`).
+
+### VTT — webové titulky
+Titulky WebVTT pro webové přehrávače (HTML5 video). Řečník je zapsán jako `<v SPEAKER_00>`.
+
+!!! info "Nabídka formátů"
+    Které formáty se v nabídce zobrazí, určuje administrátor. Pokud některý formát nevidíte, je v nastavení webu vypnutý.
+
 ## Branding footer
 
 Exportované dokumenty obsahují na konci malou poznámku *Vygenerováno pomocí InkScriptio* s adresou vašeho serveru. Tuto poznámku nelze v základní konfiguraci vypnout.
@@ -31,13 +40,15 @@ Exportované dokumenty obsahují na konci malou poznámku *Vygenerováno pomocí
 
 ## Export shrnutí
 
-Shrnutí se exportují tlačítkem **Exportovat** u souhrnu v záložce **Souhrn** v detailu přepisu — dostupné formáty jsou stejné (TXT, PDF, DOCX).
+Shrnutí se exportují tlačítkem **Exportovat** u souhrnu v záložce **Souhrn** v detailu přepisu — dostupné jsou TXT, PDF a DOCX (titulkové formáty u shrnutí nedávají smysl), pokud je administrátor nevypnul.
 
 ## Označení textu vytvořeného AI
 
 Podle nařízení EU o umělé inteligenci (AI Act, čl. 50) má být text vytvořený AI označen viditelně i ve strojově čitelné podobě. InkScriptio proto do exportů doplňuje větu, kterou nastavuje administrátor — ve výchozím stavu „Shrnutí vytvořila AI" u shrnutí. Administrátor může stejné označení zapnout i pro přepisy.
 
 - **Viditelně:** věta je pod nadpisem dokumentu (TXT, PDF, DOCX) a na prvním řádku textu zkopírovaného tlačítkem **Kopírovat do schránky** (záložka **Celý text**), volbou **Kopírovat text** v nabídce **Další akce** (⋯) nebo tlačítkem **Kopírovat** u souhrnu.
-- **Strojově čitelně:** v PDF ve vlastnostech dokumentu (Předmět, Klíčová slova, XMP metadata), v DOCX ve vlastnostech souboru (Předmět, Klíčová slova, Komentáře a vlastní vlastnost `AIGenerated`). Soubor TXT metadata nemá, nese jen viditelnou větu.
+- **Strojově čitelně:** v PDF ve vlastnostech dokumentu (Předmět, Klíčová slova, XMP metadata), v DOCX ve vlastnostech souboru (Předmět, Klíčová slova, Komentáře a vlastní vlastnost `AIGenerated`). Ve VTT je věta v bloku `NOTE` za hlavičkou. Soubory TXT a SRT metadata nemají; TXT nese jen viditelnou větu, SRT ani tu.
+
+Administrátor může zapnout volbu **jen formáty s AI metadaty** — pak se TXT a SRT v nabídce exportu nezobrazí a nejdou stáhnout ani přes API.
 
 Označení se doplňuje při exportu, platí tedy i pro dříve vytvořená shrnutí. Pokud text dále upravujete nebo přebíráte do jiného dokumentu, označení zachovejte podle pravidel vaší organizace.

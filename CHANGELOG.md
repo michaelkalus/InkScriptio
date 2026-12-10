@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Export formats are configurable in Site settings → Export Formats (`SiteSettings.enabled_export_formats`, checkboxes; nothing checked = all). Switched-off formats disappear from the Export menus of transcriptions and summaries and their export URLs return 404
+- SRT and VTT export of a transcription in the web UI (same generators as the device API; VTT carries the AI notice in a `NOTE` block). Summaries keep TXT/PDF/DOCX
+- AI Disclosure switch "metadata formats only" (`ai_disclosure_metadata_formats_only`, off by default): only formats that carry the AI notice as metadata (PDF, DOCX, VTT) are offered; TXT and SRT are refused in the web UI (404) and by the device API (`format=txt|srt` → `400 {"error": "format disabled"}`)
+- Device API: `ai_disclosure` object (`transcript` / `summary` notice) in every `status: done` response while the AI notice is switched on
+
 ### Changed
 
 - Settings are split into sections with a side menu (on a phone a **Section** picker): General, Transcription, Privacy & data, Automations, Summary templates and API keys. Each section is its own page with its own **Save** and saves only its own values, so automations and API keys are no longer hidden at the bottom of one long page. The transcription section shows the model and strategy actually in use (also when Secure mode hides the strategy choice)
