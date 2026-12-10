@@ -67,6 +67,16 @@ class GetAccessTest(TestCase):
             with self.assertRaises(Http404):
                 get_transcription_or_404(self.other, pk, 'view')
 
+    def test_anonymous_and_unsaved_users_get_404_not_an_error(self):
+        from django.contrib.auth.models import AnonymousUser
+        ownerless = Transcription.objects.create(status='completed', text='x')
+        for user in (AnonymousUser(), User(username='unsaved'), None):
+            with self.subTest(user=user):
+                self.assertEqual(get_access(user, ownerless).role, Role.NONE)
+                for pk in (self.transcription.pk, ownerless.pk):
+                    with self.assertRaises(Http404):
+                        get_transcription_or_404(user, pk, 'view')
+
     def test_unknown_action_is_a_programming_error(self):
         with self.assertRaises(KeyError):
             get_transcription_or_404(self.owner, self.transcription.pk, 'no-such-action')
@@ -131,9 +141,15 @@ class NoAdHocOwnerFilterTest(SimpleTestCase):
         for node in ast.walk(ast.parse(source)):
             if not isinstance(node, ast.Call):
                 continue
-            if not any(k.arg and k.arg.endswith('owner') for k in node.keywords):
-                continue
             if isinstance(node.func, ast.Attribute) and node.func.attr == 'create':
+                continue
+            # owner= / owner_id= / ...__owner= on the call itself or inside a Q() argument
+            keywords = list(node.keywords)
+            for arg in node.args:
+                keywords += [k for call in ast.walk(arg) if isinstance(call, ast.Call)
+                             for k in call.keywords]
+            if not any(k.arg and (k.arg.endswith('owner') or k.arg.endswith('owner_id'))
+                       for k in keywords):
                 continue
             roots = [node.func] + node.args[:1]
             names = {n.id for root in roots for n in ast.walk(root) if isinstance(n, ast.Name)}
@@ -144,10 +160,33 @@ class NoAdHocOwnerFilterTest(SimpleTestCase):
     def test_detector_sees_the_old_pattern(self):
         old = ("t = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)\n"
                "q = Transcription.objects.filter(owner=user)\n"
-               "c = Transcription.objects.create(owner=user)\n")
-        self.assertEqual(self.offenders(old), [1, 2])
+               "c = Transcription.objects.create(owner=user)\n"
+               "i = Transcription.objects.filter(owner_id=user.pk)\n"
+               "f = Transcription.objects.filter(Q(owner=user) | Q(pk=pk))\n")
+        self.assertEqual(self.offenders(old), [1, 2, 4, 5])
 
     def test_no_ad_hoc_filter_in_the_web_layer(self):
         for name in self.FILES:
             with self.subTest(file=name):
                 self.assertEqual(self.offenders((CORE / name).read_text()), [])
+
+
+class SummaryRulesTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from core.models import AIToolResult
+        cls.owner = User.objects.create_user('owner', 'owner@example.com', 'pw-owner-1')
+        cls.transcription = Transcription.objects.create(
+            owner=cls.owner, status=Transcription.Status.COMPLETED, text='text')
+        cls.flashcards = AIToolResult.objects.create(
+            transcription=cls.transcription, tool_type=AIToolResult.ToolType.FLASHCARDS,
+            result={'status': 'completed'}, llm_provider='ollama')
+
+    def test_summary_delete_endpoint_deletes_summaries_only(self):
+        from django.urls import reverse
+        from core.models import AIToolResult
+        self.client.login(username='owner', password='pw-owner-1')
+        url = reverse('core:delete_summary', kwargs={
+            'pk': self.transcription.pk, 'summary_id': self.flashcards.pk})
+        self.assertEqual(self.client.delete(url).status_code, 404)
+        self.assertTrue(AIToolResult.objects.filter(pk=self.flashcards.pk).exists())
