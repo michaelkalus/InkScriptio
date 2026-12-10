@@ -2142,21 +2142,30 @@ def post_process_live_recording(self, transcription_id: str):
         # Run pyannote diarization
         diarize_df = run_diarization_only(audio_path)
 
-        segments = transcription.segments or []
+        # The transcription is already completed and editable: diarization took a
+        # while, so speakers go onto the sentences as they are now, under the lock.
+        from django.db import transaction
+        from core import revisions
+        with transaction.atomic():
+            transcription = (Transcription.objects.select_for_update()
+                             .select_related('media_file').get(id=transcription_id))
+            before_segments = transcription.segments or []
+            segments = before_segments
 
-        if diarize_df is not None and len(diarize_df) > 0:
-            segments = assign_speakers_to_segments(segments, diarize_df)
-            unique_speakers = diarize_df['speaker'].nunique()
-            logger.info(f'[InkScriptio] Live post-process: {unique_speakers} speakers found')
+            if diarize_df is not None and len(diarize_df) > 0:
+                segments = assign_speakers_to_segments(segments, diarize_df)
+                unique_speakers = diarize_df['speaker'].nunique()
+                logger.info(f'[InkScriptio] Live post-process: {unique_speakers} speakers found')
 
-            if unique_speakers > 1:
-                segments = _merge_speaker_segments(segments)
+                if unique_speakers > 1:
+                    segments = _merge_speaker_segments(segments)
 
-        # Update segments with speaker info (status already completed)
-        transcription.segments = segments
-        transcription.diarization_pending = False
-        transcription.current_step = ''
-        transcription.save(update_fields=['segments', 'diarization_pending', 'current_step'])
+            # Update segments with speaker info (status already completed)
+            transcription.segments = segments
+            transcription.diarization_pending = False
+            transcription.current_step = ''
+            transcription.save(update_fields=['segments', 'diarization_pending', 'current_step'])
+            revisions.record_system_rewrite(transcription, before_segments, transcription.text)
 
         # Update LiveSession
         try:
@@ -2725,6 +2734,7 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
             ] + [result]
             fields.append('chunk_results')
         full_text, merged_segments = merge_chunk_results(row.chunk_results, overlap_seconds)
+        before_segments, before_text = row.segments, row.text
         row.failed_chunks = others
         row.text = full_text
         row.segments = merged_segments
@@ -2741,6 +2751,10 @@ def _finish_chunk_retry(transcription_id, chunk_index, recovered, overlap_second
             row.completed_at = timezone.now()
             fields.append('completed_at')
         row.save(update_fields=fields)
+        # The sentences were rebuilt from the chunks: edits made meanwhile are kept
+        # in the history and open pages get a conflict instead of a wrong sentence.
+        from core import revisions
+        revisions.record_system_rewrite(row, before_segments, before_text)
         # A failed transcription that now has usable text is completed the
         # same way a first run with gaps is, so the triggers fire here too;
         # one run per automation and transcription keeps a later call (when

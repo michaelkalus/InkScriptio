@@ -387,7 +387,7 @@ class Transcription(models.Model):
     tags = models.ManyToManyField('Tag', blank=True, related_name='transcriptions')
 
     # Edit history (see core/revisions.py): counter of recorded edits and the last editor
-    revision = models.PositiveIntegerField(default=0)
+    revision = models.PositiveIntegerField(default=0, db_default=0)
     last_edited_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     last_edited_at = models.DateTimeField(null=True, blank=True)
@@ -724,6 +724,7 @@ class TranscriptionRevision(models.Model):
         TITLE = 'title', _('Title changed')
         FULL_TEXT = 'full_text', _('Whole text replaced')
         RESTORE = 'restore', _('Earlier version restored')
+        SYSTEM = 'system', _('Rebuilt by processing')
 
     transcription = models.ForeignKey(
         Transcription, on_delete=models.CASCADE, related_name='revisions')

@@ -6725,3 +6725,15 @@ msgstr[0] "Text před touto změnou měl %(n)s větu."
 msgstr[1] "Text před touto změnou měl %(n)s věty."
 msgstr[2] "Text před touto změnou měl %(n)s věty."
 msgstr[3] "Text před touto změnou měl %(n)s vět."
+
+msgid "Rebuilt by processing"
+msgstr "Přestavěno zpracováním"
+
+msgid "Invalid revision."
+msgstr "Neplatné číslo revize."
+
+msgid "Automatic processing"
+msgstr "Automatické zpracování"
+
+msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
+msgstr "Věty a mluvčí byly přestavěny zpracováním (rozpoznání mluvčích nebo opakovaná část)."

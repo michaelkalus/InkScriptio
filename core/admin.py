@@ -59,7 +59,8 @@ class TranscriptionAdmin(UnfoldModelAdmin):
     list_display = ['media_file', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     search_fields = ['media_file__original_filename', 'text']
-    readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at']
+    readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at',
+                       'revision', 'last_edited_by', 'last_edited_at']
 
     def has_add_permission(self, request):
         return False

@@ -23,12 +23,22 @@ SCOPE_TITLE = 'title'
 
 
 class EditConflict(Exception):
-    """The target changed after the caller loaded it."""
+    """The target changed after the caller loaded it.
+
+    `revision` is the newer revision that collides, or None when it cannot be
+    told any more (history pruned, unknown revision number).
+    """
 
     def __init__(self, transcription, revision):
         super().__init__('edit conflict')
         self.transcription = transcription
         self.revision = revision
+
+    @property
+    def needs_reload(self):
+        """The caller's view of the sentences is no longer valid: it has to reload."""
+        return (self.revision is None or 'before' in self.revision.changes
+                or self.revision.kind == TranscriptionRevision.Kind.SYSTEM)
 
 
 class RestoreNotPossible(Exception):
@@ -51,9 +61,14 @@ def _overlap(a, b):
 
 def _check(transcription, expected_revision, scope):
     """Raise EditConflict when a revision newer than the caller's touches the scope."""
-    if expected_revision is None or expected_revision >= transcription.revision:
+    if expected_revision is None or expected_revision == transcription.revision:
         return
-    newer = transcription.revisions.filter(number__gt=expected_revision).order_by('-number')
+    if expected_revision > transcription.revision:
+        raise EditConflict(transcription, None)
+    newer = list(transcription.revisions.filter(number__gt=expected_revision).order_by('-number'))
+    if len(newer) != transcription.revision - expected_revision:
+        # Part of the history since then is gone (pruned): nothing can be ruled out.
+        raise EditConflict(transcription, None)
     for revision in newer:
         if _overlap(revision.changes.get('scope'), scope):
             raise EditConflict(transcription, revision)
@@ -66,6 +81,7 @@ def author_label(user):
 
 
 def _record(transcription, user, kind, changes, fields, restored_from=None):
+    transcription.recorded = True  # tells the caller that this call wrote a revision
     transcription.revision += 1
     transcription.last_edited_by = user
     transcription.last_edited_at = timezone.now()
@@ -81,13 +97,28 @@ def _join_text(segments):
     return ' '.join(s.get('text', '') for s in segments)
 
 
+def _write_segments(transcription, items):
+    """Fields to save after the items were applied. The full text is rebuilt only
+    when a sentence text changed (a speaker change must not touch it)."""
+    if any(item['field'] == 'text' for item in items):
+        transcription.text = _join_text(transcription.segments)
+        return ['segments', 'text']
+    return ['segments']
+
+
+def _content(segments):
+    """Segments without what is not versioned (flags)."""
+    return [{k: v for k, v in s.items() if k != 'flagged'} for s in (segments or [])]
+
+
 def edit_segment(pk, user, index, *, text=None, speaker=None, expected_revision=None):
     """Change the text and / or the speaker of one segment. IndexError for a bad index."""
     with _locked(pk) as transcription:
         segments = transcription.segments or []
+        # Conflict first: after a whole-text replacement the index may not exist any more.
+        _check(transcription, expected_revision, [index])
         if not 0 <= index < len(segments):
             raise IndexError(index)
-        _check(transcription, expected_revision, [index])
 
         segment = segments[index]
         items = []
@@ -103,9 +134,8 @@ def edit_segment(pk, user, index, *, text=None, speaker=None, expected_revision=
 
         for item in items:
             segment[item['field']] = item['new']
-        transcription.text = _join_text(segments)
         _record(transcription, user, TranscriptionRevision.Kind.SEGMENT,
-                {'scope': [index], 'items': items}, ['segments', 'text'])
+                {'scope': [index], 'items': items}, _write_segments(transcription, items))
         return transcription
 
 
@@ -144,11 +174,15 @@ def replace_text(pk, user, new_text, *, expected_revision=None):
     with _locked(pk) as transcription:
         _check(transcription, expected_revision, SCOPE_ALL)
         new_text = new_text.strip()
-        if not new_text or new_text == transcription.text:
+        if not new_text:
+            return transcription
+        segments = transcription.segments or []
+        if new_text == transcription.text and len(segments) == 1 and segments[0].get('text') == new_text:
             return transcription
         changes = {
             'scope': SCOPE_ALL,
             'before': {'segments': transcription.segments, 'text': transcription.text},
+            'after_text': new_text,
         }
         duration = transcription.display_duration or 0
         transcription.text = new_text
@@ -171,7 +205,7 @@ def toggle_flag(pk, index):
 def restore(pk, user, number):
     """Undo one revision by writing its old values back as a new revision."""
     with _locked(pk) as transcription:
-        revision = transcription.revisions.get(number=number)
+        revision = transcription.revisions.get(number=number)  # DoesNotExist: caller answers 404
         changes = revision.changes
         kind = TranscriptionRevision.Kind.RESTORE
 
@@ -185,6 +219,10 @@ def restore(pk, user, number):
             return transcription
 
         if 'before' in changes:
+            before = changes['before']
+            if (_content(before['segments']) == _content(transcription.segments)
+                    and before['text'] == transcription.text):
+                return transcription
             new_changes = {
                 'scope': SCOPE_ALL,
                 'before': {'segments': transcription.segments, 'text': transcription.text},
@@ -209,8 +247,28 @@ def restore(pk, user, number):
             segments[index][field] = item['old']
         if not items:
             return transcription
-        transcription.text = _join_text(segments)
         scope = SCOPE_ALL if changes.get('scope') == SCOPE_ALL else sorted({i['index'] for i in items})
         _record(transcription, user, kind, {'scope': scope, 'items': items},
-                ['segments', 'text'], restored_from=number)
+                _write_segments(transcription, items), restored_from=number)
         return transcription
+
+
+def record_system_rewrite(transcription, before_segments, before_text):
+    """A background job rebuilt the sentences. Call under the row lock, after saving.
+
+    Recorded so that pages opened before it get a conflict instead of writing
+    into the wrong sentence. When people had edited the transcription, the
+    previous state is kept and can be restored.
+    """
+    if (_content(before_segments) == _content(transcription.segments)
+            and before_text == transcription.text):
+        return
+    changes = {'scope': SCOPE_ALL}
+    if transcription.revision:
+        changes['before'] = {'segments': before_segments, 'text': before_text}
+    transcription.revision += 1
+    transcription.save(update_fields=['revision'])
+    TranscriptionRevision.objects.create(
+        transcription=transcription, number=transcription.revision, author=None, author_name='',
+        kind=TranscriptionRevision.Kind.SYSTEM, changes=changes)
+    transcription.revisions.filter(number__lte=transcription.revision - MAX_REVISIONS).delete()

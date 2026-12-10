@@ -20,11 +20,14 @@
   }
   // The server answers a saved edit with the new revision number. The page as
   // a whole is current only when nobody else saved in between (number + 1).
-  function noteRevision(response) {
+  // (No header: the save changed nothing.) The title is tracked on its own, it
+  // only ever collides with another title change.
+  var titleRevision = config.revision;
+  function noteRevision(response, fallback) {
     var value = parseInt(response.headers.get("X-Transcription-Revision"), 10);
-    if (isNaN(value)) return String(config.revision);
-    if (value <= config.revision + 1) {
-      config.revision = Math.max(config.revision, value);
+    if (isNaN(value)) return fallback;
+    if (value === config.revision + 1) {
+      config.revision = value;
       var hidden = $("fulltext-revision");
       if (hidden) hidden.value = config.revision;
     }
@@ -84,11 +87,11 @@
       var value = titleInput.value.trim();
       var body = new URLSearchParams();
       body.append("title", value);
-      body.append("revision", config.revision);
+      body.append("revision", titleRevision);
       post(urls.save, body).then(function (r) {
         if (r.status === 409) { r.text().then(function (t) { toast("error", t); }); return; }
         if (!r.ok) { toast("error", i18n.saveFailed); return; }
-        noteRevision(r);
+        titleRevision = parseInt(noteRevision(r, String(titleRevision)), 10);
         var shown = value || config.fallbackTitle;
         titleText.textContent = shown;
         document.title = shown + " - InkScriptio";
@@ -430,6 +433,12 @@
     var old = box.querySelector(".segment-conflict");
     if (old) old.remove();
     var note = el("div", { class: "segment-conflict mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900", role: "alert" });
+    if (data.reload) {
+      // The sentences were replaced as a whole; this one no longer exists as it was.
+      note.appendChild(el("p", { class: "font-medium" }, i18n.conflictReload));
+      box.appendChild(note);
+      return;
+    }
     note.appendChild(el("p", { class: "font-medium" }, i18n.conflictChanged.replace("%s", data.author)));
     note.appendChild(el("p", { class: "mt-1 text-stone-800" }, data.text));
     var row = el("div", { class: "mt-2 flex flex-wrap gap-2" });
@@ -497,7 +506,7 @@
             });
           }
           if (!r.ok) throw new Error("save failed");
-          segment.dataset.revision = noteRevision(r);
+          segment.dataset.revision = noteRevision(r, segment.dataset.revision);
           text.textContent = area.value.trim();
           closeEditor(segment, true);
           // The full-text tab mirrors what the server now stores.
