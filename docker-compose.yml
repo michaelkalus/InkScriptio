@@ -212,3 +212,37 @@ services:
       - ${DATA_DIR:-./data}/static:/app/staticfiles:ro
     depends_on:
       - web
+
+  # Private remote access over the user's own tailnet (no host install, no
+  # public IP). The sidecar joins the network namespace of "web", so web keeps
+  # its ports and networks and works the same when the sidecar is down.
+  # Tailscale Serve terminates HTTPS and proxies to daphne on 127.0.0.1:8000.
+  # Userspace networking: no NET_ADMIN, no /dev/net/tun, no privileged mode.
+  tailscale:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    profiles:
+      - tailscale
+    network_mode: service:web
+    environment:
+      # Needed for the first login only; the identity then lives in the state dir
+      TS_AUTHKEY: "${TAILSCALE_AUTHKEY:-}"
+      TS_HOSTNAME: "${TAILSCALE_HOSTNAME:-inkscriptio}"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_ENABLE_HEALTH_CHECK: "true"
+      # Loopback only: the health endpoint is unauthenticated
+      TS_LOCAL_ADDR_PORT: "127.0.0.1:9002"
+    volumes:
+      - ${DATA_DIR:-./data}/tailscale:/var/lib/tailscale
+      - ./docker/tailscale:/config:ro
+    depends_on:
+      - web
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9002/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
