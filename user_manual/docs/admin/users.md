@@ -99,7 +99,8 @@ oprávnění v administraci.
 
 Při odchodu uživatele účet nemažte, ale **zrušte zaškrtnutí Active**:
 
-- uživatel se už nepřihlásí, heslem ani přes SSO;
+- uživatel se už nepřihlásí, heslem ani přes SSO, a dosud otevřená relace
+  přestane fungovat s dalším požadavkem;
 - API klíče účtu přestanou fungovat;
 - soubory a přepisy zůstanou na místě a dál je odstraňuje retence.
 

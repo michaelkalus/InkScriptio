@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Deactivating an account now also ends its running sessions when the user signed in through SSO. Until now such a session kept working (pages, uploads, new API keys) until it expired; new sign-ins were already refused
 - **New Template** on the summary templates page did nothing, and the confirmations for deleting a template and for sending a password reset in the administration never appeared: they used inline event handlers, which the Content Security Policy blocks. A test now rejects inline handlers in any template
 - Saving Settings no longer switches off the email notification preference when email notifications are disabled for the whole site
 - Changing the interface language in Settings now reloads the page in the new language

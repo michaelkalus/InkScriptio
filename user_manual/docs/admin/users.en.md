@@ -99,7 +99,8 @@ templates, whatever their admin permissions.
 
 For offboarding, **untick Active** rather than deleting the account:
 
-- the user can no longer sign in, with a password or through SSO;
+- the user can no longer sign in, with a password or through SSO, and a
+  session that is still open stops working with the next request;
 - API keys of the account stop working;
 - files and transcripts stay in place and are still removed by retention.
 
