@@ -1,0 +1,151 @@
+{% extends 'core/settings/base.html' %}
+{% load i18n %}
+
+{% block settings_content %}
+<form method="POST" class="space-y-6">
+    {% csrf_token %}
+<div class="rounded-lg border border-stone-200 bg-white px-4 py-5 sm:p-6">
+            <!-- Data Retention -->
+            <div>
+                <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Data Retention" %}</h3>
+                <p class="mt-1 text-sm text-stone-500">
+                    {% trans "Automatically delete old files and transcriptions. Leave empty to use the site default. You can only shorten the retention, not exceed the administrator's maximum." %}
+                </p>
+
+                <div class="mt-6 grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-6">
+                    <div class="sm:col-span-3">
+                        <label for="id_retention_files_days" class="block text-sm font-medium text-stone-700">
+                            {% trans "Keep files for (days)" %}
+                        </label>
+                        <div class="mt-1">
+                            {{ form.retention_files_days }}
+                        </div>
+                        {% for error in form.retention_files_days.errors %}
+                        <p class="mt-1 text-xs text-red-600">{{ error }}</p>
+                        {% endfor %}
+                        <p class="mt-1 text-xs text-stone-500">
+                            {% if profile.effective_retention_files_days %}
+                            {% blocktrans with days=profile.effective_retention_files_days %}Currently applied: {{ days }} days{% endblocktrans %}
+                            {% else %}
+                            {% trans "Currently applied: never delete" %}
+                            {% endif %}
+                            &middot;
+                            {% if profile.retention_files_cap %}
+                            {% blocktrans with days=profile.retention_files_cap %}Max allowed: {{ days }} days{% endblocktrans %}
+                            {% else %}
+                            {% trans "No limit set" %}
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    <div class="sm:col-span-3">
+                        <label for="id_retention_transcriptions_days" class="block text-sm font-medium text-stone-700">
+                            {% trans "Keep transcriptions for (days)" %}
+                        </label>
+                        <div class="mt-1">
+                            {{ form.retention_transcriptions_days }}
+                        </div>
+                        {% for error in form.retention_transcriptions_days.errors %}
+                        <p class="mt-1 text-xs text-red-600">{{ error }}</p>
+                        {% endfor %}
+                        <p class="mt-1 text-xs text-stone-500">
+                            {% if profile.effective_retention_transcriptions_days %}
+                            {% blocktrans with days=profile.effective_retention_transcriptions_days %}Currently applied: {{ days }} days{% endblocktrans %}
+                            {% else %}
+                            {% trans "Currently applied: never delete" %}
+                            {% endif %}
+                            &middot;
+                            {% if profile.retention_transcriptions_cap %}
+                            {% blocktrans with days=profile.retention_transcriptions_cap %}Max allowed: {{ days }} days{% endblocktrans %}
+                            {% else %}
+                            {% trans "No limit set" %}
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+</div>
+<div class="rounded-lg border border-stone-200 bg-white px-4 py-5 sm:p-6">
+            <!-- Security -->
+            <div>
+                <h3 class="text-lg font-display font-medium leading-6 text-stone-900">{% trans "Security" %}</h3>
+
+                <div x-data="{
+    transcription: {% if form.instance.secure_mode_transcription_user %}true{% else %}false{% endif %},
+    summarization: {% if form.instance.secure_mode_summarization_user %}true{% else %}false{% endif %},
+    get both() { return this.transcription && this.summarization; },
+    set both(val) { this.transcription = val; this.summarization = val; }
+}" class="space-y-4 mt-6">
+
+                    <!-- Secure Mode (oboje) -->
+                    <div class="flex items-start">
+                        <div class="flex h-6 items-center">
+                            <input type="checkbox" id="id_secure_mode_both"
+                                   :checked="both"
+                                   @change="both = $event.target.checked"
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600">
+                        </div>
+                        <div class="ml-3">
+                            <label for="id_secure_mode_both" class="text-sm font-medium text-stone-700">
+                                {% trans "Secure Mode (transcription + summarization)" %}
+                            </label>
+                            <p class="text-xs text-stone-500">{% trans "Disables all cloud options." %}</p>
+                        </div>
+                    </div>
+
+                    <!-- Secure Mode transcription -->
+                    <div class="flex items-start ml-6">
+                        <div class="flex h-6 items-center">
+                            <input type="checkbox" name="secure_mode_transcription_user" id="id_secure_mode_transcription_user"
+                                   x-model="transcription"
+                                   {% if form.secure_mode_transcription_user.field.disabled %}disabled{% endif %}
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.secure_mode_transcription_user.field.disabled %}opacity-50{% endif %}">
+                        </div>
+                        <div class="ml-3">
+                            <label for="id_secure_mode_transcription_user" class="text-sm font-medium text-stone-700">
+                                {% trans "Secure Mode transcription" %}
+                            </label>
+                            <p class="text-xs text-stone-500">
+                                {% if form.secure_mode_transcription_user.field.disabled %}
+                                    {{ form.secure_mode_transcription_user.help_text }}
+                                {% else %}
+                                    {% trans "Cloud transcription will be disabled." %}
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Secure Mode summarization -->
+                    <div class="flex items-start ml-6">
+                        <div class="flex h-6 items-center">
+                            <input type="checkbox" name="secure_mode_summarization_user" id="id_secure_mode_summarization_user"
+                                   x-model="summarization"
+                                   {% if form.secure_mode_summarization_user.field.disabled %}disabled{% endif %}
+                                   class="h-4 w-4 rounded border-stone-300 text-ink-600 focus:ring-ink-600 {% if form.secure_mode_summarization_user.field.disabled %}opacity-50{% endif %}">
+                        </div>
+                        <div class="ml-3">
+                            <label for="id_secure_mode_summarization_user" class="text-sm font-medium text-stone-700">
+                                {% trans "Secure Mode summarization" %}
+                            </label>
+                            <p class="text-xs text-stone-500">
+                                {% if form.secure_mode_summarization_user.field.disabled %}
+                                    {{ form.secure_mode_summarization_user.help_text }}
+                                {% else %}
+                                    {% trans "Cloud summarization will be disabled." %}
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+</div>
+    <div class="flex justify-end">
+        <button type="submit"
+                class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+            {% trans "Save" %}
+        </button>
+    </div>
+</form>
+{% endblock %}

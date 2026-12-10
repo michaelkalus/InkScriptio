@@ -20,7 +20,7 @@ class ApiKeySettingsUITest(TestCase):
         content = response.content.decode()
         self.assertIn('ink_', content)
         # ... but only once: reload does not show it again
-        response2 = self.client.get(reverse('core:user_settings'))
+        response2 = self.client.get(reverse('core:settings_api_keys'))
         # prefix in the table is fine; full key (longer than prefix) must be gone
         self.assertEqual(response2.content.decode().count(key.key_prefix), 1)
 
@@ -53,7 +53,7 @@ class ApiKeySettingsUITest(TestCase):
 
     def test_settings_page_lists_keys(self):
         key, _ = ApiKey.create_key(self.user, 'My Device')
-        response = self.client.get(reverse('core:user_settings'))
+        response = self.client.get(reverse('core:settings_api_keys'))
         content = response.content.decode()
         self.assertIn('My Device', content)
         self.assertIn(key.key_prefix, content)
