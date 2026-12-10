@@ -1285,10 +1285,12 @@ def template_list(request):
     global_templates = SummaryTemplate.objects.filter(is_global=True)
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
 
-    return render(request, 'core/template_list.html', {
+    context = {
         'global_templates': global_templates,
         'user_templates': user_templates,
-    })
+    }
+    context.update(settings_context(request, 'templates'))
+    return render(request, 'core/template_list.html', context)
 
 
 @login_required

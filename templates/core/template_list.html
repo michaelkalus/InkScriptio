@@ -1,14 +1,14 @@
-{% extends 'base.html' %}
+{% extends 'core/settings/base.html' %}
 {% load i18n static %}
 
 {% block title %}{% trans "Templates" %} - InkScriptio{% endblock %}
 
-{% block content %}
-<div class="md:flex md:items-center md:justify-between mb-8">
+{% block settings_content %}
+<div class="md:flex md:items-center md:justify-between mb-6">
     <div class="min-w-0 flex-1">
-        <h1 class="text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
+        <h2 class="text-lg font-display font-semibold text-stone-900">
             {% trans "Summary Templates" %}
-        </h1>
+        </h2>
         <p class="mt-1 text-sm text-stone-500">
             {% trans "Manage your custom templates for AI summarization." %}
         </p>

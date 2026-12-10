@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 from . import automation_views, views
 
 app_name = 'core'
@@ -38,11 +39,13 @@ urlpatterns = [
     path('settings/automations/<uuid:pk>/toggle/', automation_views.automation_toggle, name='automation_toggle'),
     path('settings/automations/<uuid:pk>/delete/', automation_views.automation_delete, name='automation_delete'),
     # Template management
-    path('templates/', views.template_list, name='template_list'),
-    path('templates/create/', views.template_create, name='template_create'),
-    path('templates/<uuid:pk>/edit/', views.template_edit, name='template_edit'),
-    path('templates/<uuid:pk>/delete/', views.template_delete, name='template_delete'),
-    path('templates/<uuid:pk>/duplicate/', views.template_duplicate, name='template_duplicate'),
+    # Old address of the templates page (bookmarks); the POST-only paths moved without a redirect
+    path('templates/', RedirectView.as_view(pattern_name='core:template_list', permanent=True)),
+    path('settings/templates/', views.template_list, name='template_list'),
+    path('settings/templates/create/', views.template_create, name='template_create'),
+    path('settings/templates/<uuid:pk>/edit/', views.template_edit, name='template_edit'),
+    path('settings/templates/<uuid:pk>/delete/', views.template_delete, name='template_delete'),
+    path('settings/templates/<uuid:pk>/duplicate/', views.template_duplicate, name='template_duplicate'),
     # Live recording
     path('record/', views.record, name='record'),
     path('record/upload/', views.record_upload, name='record_upload'),

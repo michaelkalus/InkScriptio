@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import translation
 
 from accounts.models import ApiKey
-from core.models import SiteSettings, Transcription, UserProfile
+from core.models import Automation, SiteSettings, Transcription, UserProfile
 
 SECTION_URLS = ('core:user_settings', 'core:settings_transcription',
                 'core:settings_privacy', 'core:settings_api_keys')
@@ -106,3 +106,45 @@ class ApiKeysPageTest(SettingsPagesTestBase):
         ApiKey.create_key(self.user, 'Mine')
         response = self.client.get(reverse('core:settings_api_keys'))
         self.assertEqual(response.context['settings_nav_counts']['api_keys'], 1)
+
+
+class SettingsToolsInFrameTest(SettingsPagesTestBase):
+    def setUp(self):
+        super().setUp()
+        self.site.automations_enabled = True
+        self.site.save()
+
+    def test_templates_moved(self):
+        self.assertTrue(reverse('core:template_list').endswith('/settings/templates/'))
+
+    def test_old_templates_url_redirects(self):
+        for lang in ('cs', 'en'):
+            with self.subTest(lang=lang):
+                response = self.client.get(f'/{lang}/templates/')
+                self.assertEqual(response.status_code, 301)
+                self.assertTrue(response['Location'].endswith(f'/{lang}/settings/templates/'),
+                                response['Location'])
+
+    def test_template_list_in_frame(self):
+        response = self.client.get(reverse('core:template_list'))
+        html = response.content.decode()
+        self.assertIn(f'href="{reverse("core:template_list")}" aria-current="page"', html)
+        self.assertIn(f'href="{reverse("core:settings_privacy")}"', html)
+        self.assertIn('id="create-form"', html)
+
+    def test_automation_edit_in_frame(self):
+        automation = Automation.objects.create(
+            owner=self.user, name='Meetings', trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        url = reverse('core:automation_edit', args=[automation.pk])
+        list_url = reverse('core:automation_list')
+        for response in (self.client.get(url), self.client.post(url, {'name': '', 'trigger_type': 'transcription_completed'})):
+            with self.subTest(method=response.request['REQUEST_METHOD']):
+                self.assertEqual(response.status_code, 200)
+                html = response.content.decode()
+                self.assertIn(f'href="{list_url}" aria-current="page"', html)
+                self.assertIn(f'href="{reverse("core:settings_privacy")}"', html)
+                self.assertIn('name="trigger_type"', html)
+
+    def test_automation_list_in_frame(self):
+        response = self.client.get(reverse('core:automation_list'))
+        self.assertContains(response, f'href="{reverse("core:automation_list")}" aria-current="page"')
