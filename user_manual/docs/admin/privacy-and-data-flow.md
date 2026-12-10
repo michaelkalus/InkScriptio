@@ -86,6 +86,9 @@ nahrávek si je ověřte.
   záloh a neprovádí bezpečné přepsání bloků na disku.
 - Záznamy auditního logu se mažou po nastavitelné době (výchozí 730 dní). Text
   přepisů a shrnutí se do auditního logu nikdy nekopíruje.
+- Historie úprav přepisu obsahuje dřívější i nové znění každé úpravy. Ukládá
+  se s přepisem, maže se s ním (i retencí) a není součástí auditního logu;
+  administrace vypisuje, kdo co a kdy upravil, bez textu.
 
 ## Síťové požadavky
 

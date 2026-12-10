@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Edit history of a transcription.** Every saved change of a sentence, a speaker or the title is recorded with its author, time and the wording before and after. The detail names the last editor and links to **Edit history**, where a change can be undone (**Restore the earlier wording**; the restore is itself an entry). The history is deleted with the transcription and stays out of the audit log
 - Organization of an account (`UserProfile.organization`, one organization per installation): set for SSO accounts at sign-in, empty for local accounts until an administrator chooses it. Groundwork for sharing transcriptions within the organization
 - Export formats are configurable in Site settings → Export Formats (`SiteSettings.enabled_export_formats`, checkboxes; nothing checked = all). Switched-off formats disappear from the Export menus of transcriptions and summaries and their export URLs return 404
 - SRT and VTT export of a transcription in the web UI (same generators as the device API; VTT carries the AI notice in a `NOTE` block). Summaries keep TXT/PDF/DOCX
@@ -15,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Saving an edit no longer overwrites a change somebody else (or another window) saved in the meantime. When the same sentence changed since the page was loaded, the editor shows the current wording and asks whether to keep it or save yours; renaming a speaker everywhere and replacing the whole text ask for a reload instead
 - **SSO accounts are bound to the identity at the provider (issuer + subject), no longer to the email address.** A sign-in through SSO with the email address of an existing account that is not bound to that identity is refused (audit event `SSO Link Refused`) instead of opening the account. An administrator allows the binding for one sign-in with the new profile switch `sso_link_allowed`. Accounts created through SSO earlier are bound automatically at their next sign-in; local accounts that were used through SSO by email need the switch ticked once. Bound identities are listed under **SSO Identities** in the administration
 - ID tokens issued for another tenant than `AZURE_SSO_TENANT_ID` are refused
 - Settings are split into sections with a side menu (on a phone a **Section** picker): General, Transcription, Privacy & data, Automations, Summary templates and API keys. Each section is its own page with its own **Save** and saves only its own values, so automations and API keys are no longer hidden at the bottom of one long page. The transcription section shows the model and strategy actually in use (also when Secure mode hides the strategy choice)
