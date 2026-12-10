@@ -146,6 +146,17 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
         return user
 
+    def get_user(self, user_id):
+        """Return the session user only while the account is active.
+
+        The library returns the user regardless of is_active, so a deactivated
+        account kept its running session. Django's ModelBackend refuses it.
+        """
+        user = super().get_user(user_id)
+        if user is None or not user.is_active:
+            return None
+        return user
+
     def authenticate(self, request, **kwargs):
         """Override to add audit logging."""
         try:
