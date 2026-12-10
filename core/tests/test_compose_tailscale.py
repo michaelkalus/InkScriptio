@@ -28,9 +28,13 @@ class TailscaleComposeProfileTests(SimpleTestCase):
     def test_tailscale_is_profile_only(self):
         self.assertEqual(self.svc['profiles'], ['tailscale'])
 
-    def test_sidecar_joins_web_namespace_without_privileges(self):
-        self.assertEqual(self.svc['network_mode'], 'service:web')
-        for key in ('cap_add', 'privileged', 'devices', 'ports', 'networks'):
+    def test_sidecar_has_its_own_namespace_and_no_privileges(self):
+        # Userspace tailscaled forwards every inbound tailnet port to the
+        # same port on its own loopback. Sharing a network namespace with
+        # web would expose daphne directly (plain HTTP, forwarded headers
+        # under the client's control), bypassing Serve.
+        for key in ('network_mode', 'cap_add', 'privileged', 'devices',
+                    'ports', 'networks', 'extra_hosts'):
             self.assertNotIn(key, self.svc)
         self.assertFalse(any('docker.sock' in v for v in self.svc['volumes']))
 
@@ -47,8 +51,11 @@ class TailscaleComposeProfileTests(SimpleTestCase):
         self.assertEqual(env['TS_STATE_DIR'], '/var/lib/tailscale')
         self.assertEqual(env['TS_USERSPACE'], 'true')
         self.assertEqual(env['TS_SERVE_CONFIG'], '/config/serve.json')
-        self.assertEqual(env['TS_LOCAL_ADDR_PORT'], '127.0.0.1:9002')
-        for forbidden in ('TS_EXTRA_ARGS', 'TS_ROUTES', 'TS_SOCKS5_SERVER'):
+        # No listener inside the sidecar: it would be reachable from the tailnet
+        for forbidden in ('TS_EXTRA_ARGS', 'TS_ROUTES', 'TS_SOCKS5_SERVER',
+                          'TS_ENABLE_HEALTH_CHECK', 'TS_LOCAL_ADDR_PORT',
+                          'TS_ENABLE_METRICS', 'TS_OUTBOUND_HTTP_PROXY_LISTEN',
+                          'TS_DEST_IP'):
             self.assertNotIn(forbidden, env)
 
     def test_state_is_persisted_under_data_dir(self):
@@ -61,13 +68,11 @@ class TailscaleComposeProfileTests(SimpleTestCase):
         # .env holds the app secrets; the sidecar gets only its own variables
         self.assertNotIn('env_file', self.svc)
 
-    def test_healthcheck_covers_tailscaled_and_the_web_backend(self):
-        # A sidecar left in the namespace of a recreated web container still
-        # has a tailnet IP; only the backend probe reveals it
+    def test_healthcheck_needs_no_listening_port(self):
         kind, command = self.svc['healthcheck']['test']
         self.assertEqual(kind, 'CMD-SHELL')
-        self.assertIn('http://127.0.0.1:9002/healthz', command)
-        self.assertIn('nc -z 127.0.0.1 8000', command)
+        self.assertIn('tailscale status', command)
+        self.assertNotIn('127.0.0.1', command)
 
     def test_web_does_not_depend_on_sidecar(self):
         self.assertNotIn('tailscale', self.web.get('depends_on', {}))
@@ -78,9 +83,9 @@ class TailscaleComposeProfileTests(SimpleTestCase):
         for name, service in self.services.items():
             self.assertNotIn('tailscale', service.get('depends_on', {}), name)
 
-    def test_serve_config_is_private_https_to_local_daphne(self):
+    def test_serve_config_is_private_https_to_the_web_service(self):
         self.assertEqual(self.serve['TCP'], {'443': {'HTTPS': True}})
         self.assertEqual(list(self.serve['Web']), ['${TS_CERT_DOMAIN}:443'])
         handlers = self.serve['Web']['${TS_CERT_DOMAIN}:443']['Handlers']
-        self.assertEqual(handlers, {'/': {'Proxy': 'http://127.0.0.1:8000'}})
+        self.assertEqual(handlers, {'/': {'Proxy': 'http://web:8000'}})
         self.assertFalse(any(self.serve.get('AllowFunnel', {}).values()))

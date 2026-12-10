@@ -6,7 +6,8 @@
 # Prints the state, the real tailnet address and what to fix. The address is
 # read from the running sidecar, never built from the expected hostname.
 # The auth key is never read or printed.
-# Exit code: 0 = disabled or connected with HTTPS, 1 = anything else.
+# Exit code: 0 = disabled, or connected with HTTPS and web reachable;
+#            1 = anything else.
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ENV_FILE="${1:-.env}"
@@ -113,19 +114,6 @@ case "$STATE" in
     ;;
 esac
 
-# The sidecar shares the network namespace of "web". When web is recreated
-# without the tailscale profile, the sidecar stays in the old namespace:
-# still online in the tailnet, but with nothing behind it.
-if ! compose exec -T tailscale nc -z 127.0.0.1 8000 >/dev/null 2>&1; then
-  echo "Tailscale status: Disconnected"
-  echo_local
-  echo "The sidecar is online but cannot reach the web container (web is still"
-  echo "starting, or it was recreated without the tailscale profile). Run:"
-  echo "  docker compose --profile tailscale up -d"
-  echo "Set COMPOSE_PROFILES=tailscale in .env to keep the profile always on."
-  exit 1
-fi
-
 if [ -z "$CERT_DOMAIN" ]; then
   echo "Tailscale status: Connected"
   echo_local
@@ -142,6 +130,15 @@ echo_local
 echo "Tailscale access: https://$CERT_DOMAIN"
 echo "Tailscale IP:     ${IP:-unknown}"
 
+RC=0
+# Serve proxies to http://web:8000 over the compose network
+if ! compose exec -T tailscale nc -z -w 3 web 8000 >/dev/null 2>&1; then
+  echo "Warning: the web container does not answer on web:8000 (still starting"
+  echo "or stopped). The Tailscale address returns 502 until it is up:"
+  echo "  docker compose ps web"
+  RC=1
+fi
+
 if [ -f "$ENV_FILE" ]; then
   MISSING=0
   case ",$(env_value ALLOWED_HOSTS)," in
@@ -153,7 +150,7 @@ if [ -f "$ENV_FILE" ]; then
     *) echo "Add to CSRF_TRUSTED_ORIGINS: https://$CERT_DOMAIN"; MISSING=1 ;;
   esac
   if [ "$MISSING" = 1 ]; then
-    echo "Then apply it with: docker compose --profile tailscale up -d"
+    echo "Then apply it with: docker compose up -d"
   fi
 fi
-exit 0
+exit "$RC"

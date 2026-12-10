@@ -166,16 +166,16 @@ class TailscaleStatusScriptTests(SimpleTestCase):
         self.assertEqual(rc, 1)
         self.assertIn('HTTPS Certificates', out)
 
-    def test_disconnected_when_sidecar_lost_the_web_container(self):
-        # web was recreated without the profile: the sidecar still runs in
-        # the old network namespace and cannot reach daphne
+    def test_warns_when_web_container_does_not_answer(self):
         rc, out = self.run_script(
             ps='abc123\n', json_text=status_json('Running'), nc_rc=1,
         )
-        self.assertEqual(self.first_line(out), 'Tailscale status: Disconnected')
+        self.assertEqual(
+            self.first_line(out), 'Tailscale status: Connected (HTTPS available)'
+        )
         self.assertEqual(rc, 1)
-        self.assertIn('docker compose --profile tailscale up -d', out)
-        self.assertNotIn('Tailscale access', out)
+        self.assertIn('web:8000', out)
+        self.assertIn('502', out)
 
     def test_configuration_error_when_exec_fails(self):
         rc, out = self.run_script(ps='abc123\n', exec_rc=1)
