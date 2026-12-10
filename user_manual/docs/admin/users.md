@@ -49,9 +49,30 @@ prvním přihlášení přes SSO:
   dostane oznámení o novém účtu (pokud není vypnuto
   `sso_admin_notification_enabled`).
 
-Kdo už má lokální účet se stejnou e-mailovou adresou, přihlásí se do něj.
-Důsledky popisuje oddíl
-[Jednotné přihlášení](configuration.md#jednotne-prihlaseni-microsoft-entra-id).
+Každý účet, který se přihlásí přes SSO, je navázán na jednu identitu
+u poskytovatele (**Identity SSO** v nabídce administrace). Účet se hledá podle
+této identity, takže změna e-mailové adresy nezaloží druhý účet a stejná
+e-mailová adresa u jiné identity účet neotevře. Účty přihlášené přes SSO jsou
+také zařazeny do **organizace** instalace.
+
+### Navázání existujícího účtu na SSO
+
+Kdo už má účet se stejnou e-mailovou adresou (lokální účet, nebo účet SSO,
+jehož identita se změnila, například po nové registraci aplikace), se do něj
+automaticky **nepřihlásí**. Přihlášení je odmítnuto a auditní log zaznamená
+`SSO Link Refused`. Jak ho pustit dovnitř:
+
+1. Otevřete stránku uživatele, **Profile & Settings → Admin Controls**.
+2. Zaškrtněte **`sso_link_allowed`** a uložte.
+3. Požádejte uživatele, aby se přihlásil přes SSO. Účet se naváže na jeho
+   identitu, přepínač se sám vypne a auditní log zaznamená
+   `SSO Identity Linked`.
+
+Přepínač zaškrtněte jen tehdy, když víte, že osoba u poskytovatele je
+majitelem účtu. Smazáním řádku v **Identity SSO** účet zase odvážete.
+
+Účtům vytvořeným přes SSO před touto verzí přepínač zaškrtne aktualizace,
+jejich příští přihlášení je tedy naváže bez dalšího zásahu.
 
 ## Profile & Settings
 
@@ -75,7 +96,9 @@ sbalená.
 | `secure_mode_summarization_enforced` | Totéž pro cloudová shrnutí. |
 | `max_retention_files_days` | Nejdelší retence souborů, jakou tento uživatel může mít. Prázdné znamená, že platí maximum organizace. |
 | `max_retention_transcriptions_days` | Totéž pro přepisy. |
+| `organization` | Organizace účtu. U účtů SSO se nastavuje sama při každém přihlášení. Lokální účty žádnou nemají, dokud ji nevyberete; účet bez organizace se nemůže účastnit sdílení. |
 | `is_sso_user` | Jen pro čtení: účet vznikl přes SSO. |
+| `sso_link_allowed` | Povolí, aby se příští přihlášení přes SSO s e-mailovou adresou tohoto účtu k němu navázalo; viz [Navázání existujícího účtu na SSO](#navazani-existujiciho-uctu-na-sso). |
 
 - Platí přísnější z maxima pro uživatele a maxima organizace. Viz
   [Jak se retence určuje](site-settings.md#jak-se-retence-urcuje).

@@ -6315,3 +6315,69 @@ msgstr ""
 #, python-format
 msgid "Delete template '%(name)s'?"
 msgstr ""
+
+msgid "Organization"
+msgstr ""
+
+msgid "Organizations"
+msgstr ""
+
+msgid "SSO Identity"
+msgstr ""
+
+msgid "SSO Identities"
+msgstr ""
+
+msgid "SSO Identity Linked"
+msgstr ""
+
+msgid "SSO Link Refused"
+msgstr ""
+
+msgid "Members"
+msgstr ""
+
+msgid "Group identifiers from the last sign-in"
+msgstr ""
+
+msgid "Email address the provider sent when the identity was bound"
+msgstr ""
+
+msgid "Organization of the account. SSO accounts get it at sign-in; empty = the account stays outside the organization"
+msgstr ""
+
+msgid "Let the next SSO sign-in with the email address of this account bind to it. Switched off again once used"
+msgstr ""
+
+msgid "organization"
+msgstr ""
+
+msgid "sso link allowed"
+msgstr ""
+
+msgid "name"
+msgstr ""
+
+msgid "provider"
+msgstr ""
+
+msgid "issuer"
+msgstr ""
+
+msgid "subject"
+msgstr ""
+
+msgid "tenant id"
+msgstr ""
+
+msgid "groups"
+msgstr ""
+
+msgid "email at link"
+msgstr ""
+
+msgid "last login at"
+msgstr ""
+
+msgid "user"
+msgstr ""

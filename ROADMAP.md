@@ -49,8 +49,9 @@ Near term:
   Security Policy)
 - Filter the language list by the selected model in the upload form
 - SRT, VTT and Markdown export in the web interface
-- Generic OpenID Connect SSO (Keycloak, Authentik and others), with accounts
-  bound to the provider's subject identifier instead of the email address
+- Generic OpenID Connect SSO (Keycloak, Authentik and others). Accounts are
+  already bound to the provider's subject identifier instead of the email
+  address
 - An explicit "cloud transcription enabled" switch that is off by default
 - Health-check endpoint and time limits for background jobs
 - Published container images and a reproducible benchmark script

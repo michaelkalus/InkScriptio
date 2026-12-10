@@ -7,6 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- Organization of an account (`UserProfile.organization`, one organization per installation): set for SSO accounts at sign-in, empty for local accounts until an administrator chooses it. Groundwork for sharing transcriptions within the organization
 - Export formats are configurable in Site settings → Export Formats (`SiteSettings.enabled_export_formats`, checkboxes; nothing checked = all). Switched-off formats disappear from the Export menus of transcriptions and summaries and their export URLs return 404
 - SRT and VTT export of a transcription in the web UI (same generators as the device API; VTT carries the AI notice in a `NOTE` block). Summaries keep TXT/PDF/DOCX
 - AI Disclosure switch "metadata formats only" (`ai_disclosure_metadata_formats_only`, off by default): only formats that carry the AI notice as metadata (PDF, DOCX, VTT) are offered; TXT and SRT are refused in the web UI (404) and by the device API (`format=txt|srt` → `400 {"error": "format disabled"}`)
@@ -14,6 +15,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **SSO accounts are bound to the identity at the provider (issuer + subject), no longer to the email address.** A sign-in through SSO with the email address of an existing account that is not bound to that identity is refused (audit event `SSO Link Refused`) instead of opening the account. An administrator allows the binding for one sign-in with the new profile switch `sso_link_allowed`. Accounts created through SSO earlier are bound automatically at their next sign-in; local accounts that were used through SSO by email need the switch ticked once. Bound identities are listed under **SSO Identities** in the administration
+- ID tokens issued for another tenant than `AZURE_SSO_TENANT_ID` are refused
 - Settings are split into sections with a side menu (on a phone a **Section** picker): General, Transcription, Privacy & data, Automations, Summary templates and API keys. Each section is its own page with its own **Save** and saves only its own values, so automations and API keys are no longer hidden at the bottom of one long page. The transcription section shows the model and strategy actually in use (also when Secure mode hides the strategy choice)
 - Summary templates moved under Settings (`/settings/templates/`); the old `/templates/` address redirects there and the separate **Templates** item left the account menu
 - Notification emails (transcription completed or failed, welcome, password reset, automation summary, SSO admin notice) use the new look of the application: the logo above a light card, IBM Plex type, a status chip with the file name as the heading, and dates in a monospace font. The completed email also links to the list of transcriptions

@@ -49,10 +49,31 @@ created the first time a person signs in through SSO:
   superuser gets a notice about the new account (unless
   `sso_admin_notification_enabled` is off).
 
-A person who already has a local account with the same email address is signed
-in to that account. See
-[Single sign-on](configuration.md#single-sign-on-microsoft-entra-id) for the
-consequences.
+Every account that signs in through SSO is bound to one identity at the
+provider (**SSO Identities** in the admin menu). The account is found by that
+identity, so a changed email address does not create a second account, and
+the same email address at another identity does not open the account.
+Accounts signed in through SSO are also put into the **organization** of the
+installation.
+
+### Binding an existing account to SSO
+
+A person who already has an account with the same email address (a local
+account, or an SSO account whose identity changed, for example after a new
+App registration) is **not** signed in to it automatically. The sign-in is
+refused and the audit log records `SSO Link Refused`. To let them in:
+
+1. Open the user's page, **Profile & Settings → Admin Controls**.
+2. Tick **`sso_link_allowed`** and save.
+3. Ask the person to sign in through SSO. The account is bound to their
+   identity, the switch turns itself off and the audit log records
+   `SSO Identity Linked`.
+
+Tick the switch only when you know the person at the provider is the owner of
+the account. Deleting a row in **SSO Identities** unbinds the account again.
+
+Accounts created through SSO before this version have the switch ticked by
+the upgrade, so their next sign-in binds them without any action.
 
 ## Profile & Settings
 
@@ -75,7 +96,9 @@ Values only an administrator can set. The group is collapsed by default.
 | `secure_mode_summarization_enforced` | The same for cloud summaries. |
 | `max_retention_files_days` | The longest file retention this user may have. Empty means the site maximum applies. |
 | `max_retention_transcriptions_days` | The same for transcripts. |
+| `organization` | Organization of the account. Set automatically for SSO accounts at every sign-in. Local accounts have none until you choose one; an account without an organization cannot take part in sharing. |
 | `is_sso_user` | Read-only: the account was created through SSO. |
+| `sso_link_allowed` | Lets the next SSO sign-in with this account's email address bind to it; see [Binding an existing account to SSO](#binding-an-existing-account-to-sso). |
 
 - The stricter of the per-user maximum and the site maximum applies. See
   [How retention is decided](site-settings.md#how-retention-is-decided).
