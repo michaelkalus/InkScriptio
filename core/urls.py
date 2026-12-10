@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 from . import automation_views, views
 
 app_name = 'core'
@@ -27,6 +28,9 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/summaries/<uuid:summary_id>/export/<str:format>/', views.export_summary, name='export_summary'),
     path('about/', views.about, name='about'),
     path('settings/', views.user_settings, name='user_settings'),
+    path('settings/transcription/', views.settings_transcription, name='settings_transcription'),
+    path('settings/privacy/', views.settings_privacy, name='settings_privacy'),
+    path('settings/api-keys/', views.settings_api_keys, name='settings_api_keys'),
     path('settings/api-keys/create/', views.api_key_create, name='api_key_create'),
     path('settings/api-keys/<uuid:pk>/revoke/', views.api_key_revoke, name='api_key_revoke'),
     path('settings/automations/', automation_views.automation_list, name='automation_list'),
@@ -35,11 +39,13 @@ urlpatterns = [
     path('settings/automations/<uuid:pk>/toggle/', automation_views.automation_toggle, name='automation_toggle'),
     path('settings/automations/<uuid:pk>/delete/', automation_views.automation_delete, name='automation_delete'),
     # Template management
-    path('templates/', views.template_list, name='template_list'),
-    path('templates/create/', views.template_create, name='template_create'),
-    path('templates/<uuid:pk>/edit/', views.template_edit, name='template_edit'),
-    path('templates/<uuid:pk>/delete/', views.template_delete, name='template_delete'),
-    path('templates/<uuid:pk>/duplicate/', views.template_duplicate, name='template_duplicate'),
+    # Old address of the templates page (bookmarks); the POST-only paths moved without a redirect
+    path('templates/', RedirectView.as_view(pattern_name='core:template_list', permanent=True)),
+    path('settings/templates/', views.template_list, name='template_list'),
+    path('settings/templates/create/', views.template_create, name='template_create'),
+    path('settings/templates/<uuid:pk>/edit/', views.template_edit, name='template_edit'),
+    path('settings/templates/<uuid:pk>/delete/', views.template_delete, name='template_delete'),
+    path('settings/templates/<uuid:pk>/duplicate/', views.template_duplicate, name='template_duplicate'),
     # Live recording
     path('record/', views.record, name='record'),
     path('record/upload/', views.record_upload, name='record_upload'),

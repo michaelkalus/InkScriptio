@@ -1,15 +1,15 @@
-{% extends 'base.html' %}
+{% extends 'core/settings/base.html' %}
 {% load i18n %}
 
 {% block title %}{% if automation %}{{ automation.name }}{% else %}{% trans "New automation" %}{% endif %} - InkScriptio{% endblock %}
 
-{% block content %}
-<div class="md:flex md:items-center md:justify-between mb-8">
+{% block settings_content %}
+<div class="md:flex md:items-center md:justify-between mb-6">
     <div class="min-w-0 flex-1">
         <a href="{% url 'core:automation_list' %}" class="text-sm text-stone-500 hover:text-stone-700">&larr; {% trans "Automations" %}</a>
-        <h1 class="mt-1 text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">
+        <h2 class="mt-1 text-lg font-display font-semibold text-stone-900">
             {% if automation %}{% trans "Edit automation" %}{% else %}{% trans "New automation" %}{% endif %}
-        </h1>
+        </h2>
         <p class="mt-1 text-sm text-stone-500">
             {% trans "Changes apply to future runs only." %}
         </p>

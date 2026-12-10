@@ -2,11 +2,22 @@
 
 V sekci **Nastavení** (kolečko s vašimi iniciálami vpravo v horní liště → **Nastavení**) si můžete přizpůsobit chování aplikace svým potřebám.
 
+Nastavení je rozdělené do sekcí, mezi kterými přepínáte v bočním menu (na telefonu v rozbalovacím výběru **Sekce** nad obsahem). Každá sekce má vlastní tlačítko **Uložit** a ukládá jen své hodnoty:
+
+| Skupina | Sekce | Co obsahuje |
+|---|---|---|
+| Osobní | **Obecné** | údaje o účtu, jazyk rozhraní, e-mailové notifikace |
+| Osobní | **Přepis** | výchozí strategie a model, mazání souboru po přepisu |
+| Osobní | **Soukromí a data** | automatické mazání (retence), Secure mode |
+| Nástroje | **Automatizace** | viz [Automatizace](automations.md) |
+| Nástroje | **Šablony shrnutí** | viz [AI shrnutí](summaries.md#sablony-shrnuti) |
+| Pro vývojáře | **API klíče** | klíče pro zařízení a aplikace |
+
 ![Nastavení profilu](../assets/screenshots/settings.png)
 
 ## Osobní preference
 
-Zde můžete nastavit výchozí hodnoty, které se vám budou automaticky předvyplňovat při nahrávání nových souborů:
+V sekcích **Obecné** a **Přepis** můžete nastavit výchozí hodnoty, které se vám budou automaticky předvyplňovat při nahrávání nových souborů:
 
 - **Výchozí jazyk**: Nastavte si češtinu nebo angličtinu jako preferovaný jazyk nahrávek.
 - **Výchozí model**: Pokud nejčastěji používáte například model **WhisperX**, uložte si jej zde jako výchozí.
@@ -32,7 +43,7 @@ Secure mode zakazuje odesílání dat cloudovým poskytovatelům. Lze nastavit *
 
 ## API klíče
 
-Sekce **API klíče** slouží k připojení externích zařízení a aplikací (např. hardwarového diktafonu) k vašemu účtu přes API.
+Sekce **API klíče** (skupina *Pro vývojáře*) slouží k připojení externích zařízení a aplikací (např. hardwarového diktafonu) k vašemu účtu přes API.
 
 - **Vytvořit klíč**: zadejte název a klikněte na tlačítko — klíč se zobrazí **pouze jednou**, hned si ho zkopírujte.
 - **Tabulka klíčů**: u každého klíče vidíte název, prefix, datum vytvoření a poslední použití.
@@ -42,7 +53,7 @@ Podrobnosti o samotném API (endpointy, limity, bezpečnost) najdete na stránce
 
 ## Automatické mazání (Retence)
 
-Pro ochranu soukromí a úsporu místa na serveru se data po určité době automaticky mažou. V sekci **Data Retention** nastavíte, po kolika dnech:
+Pro ochranu soukromí a úsporu místa na serveru se data po určité době automaticky mažou. V sekci **Soukromí a data** nastavíte, po kolika dnech:
 
 - **Keep files for (days)** — se smaže původní nahrávka (audio/video). Přepis zůstane zachován.
 - **Keep transcriptions for (days)** — se smaže samotný přepis.

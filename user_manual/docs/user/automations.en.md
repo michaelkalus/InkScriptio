@@ -15,7 +15,7 @@ Automations are your own: they work only with your transcriptions and other user
 
 ## Where to find automations
 
-Go to **Settings**, find the **Automations** section and click **Manage automations**.
+Go to **Settings → Automations** (*Tools* group in the side menu).
 
 ![List of automations](../assets/screenshots/automations.en.png)
 

@@ -1,0 +1,15 @@
+{% load i18n %}
+{% for group in settings_nav %}
+<p class="px-3 {% if not forloop.first %}mt-5{% endif %} mb-1 text-xs font-medium uppercase tracking-wide text-stone-500">{{ group.label }}</p>
+<ul class="space-y-0.5">
+    {% for item in group.items %}
+    <li>
+        <a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}
+           class="flex items-center justify-between rounded-md px-3 py-2 text-sm {% if item.current %}bg-ink-50 font-medium text-ink-700{% else %}text-stone-700 hover:bg-stone-50 hover:text-stone-900{% endif %}">
+            <span>{{ item.label }}</span>
+            {% if item.count %}<span class="ml-2 font-mono text-xs text-stone-400">{{ item.count }}</span>{% endif %}
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{% endfor %}

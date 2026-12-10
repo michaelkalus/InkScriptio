@@ -145,7 +145,7 @@ server and has no dependencies:
 python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-24k
 ```
 
-Summary templates are managed by users under **Templates**; global templates
+Summary templates are managed by users under **Settings → Summary templates**; global templates
 are managed in the admin interface. LLM output can be wrong or incomplete:
 treat summaries as drafts and check them against the transcript.
 

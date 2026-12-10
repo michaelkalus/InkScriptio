@@ -16,6 +16,7 @@ from .automations.validation import validate_automation
 from .models import (
     Automation, AutomationRun, AutomationStep, MediaFile, SiteSettings, SummaryTemplate, Tag,
 )
+from .settings_nav import settings_context
 
 RECENT_RUNS = 10
 
@@ -278,6 +279,7 @@ def _editor(request, instance):
                 automation = _save(request.user, instance, cleaned, state['enabled'])
         except ValidationError as exc:
             context = _editor_context(request, instance, state, exc.message_dict, site)
+            context.update(settings_context(request, 'automations'))
             return render(request, 'core/automation_edit.html', context)
 
         event = (AuditEvent.EventType.AUTOMATION_CREATED if instance is None
@@ -292,8 +294,9 @@ def _editor(request, instance):
         return redirect('core:automation_list')
 
     state = _state_from_instance(instance)
-    return render(request, 'core/automation_edit.html',
-                  _editor_context(request, instance, state, None, site))
+    context = _editor_context(request, instance, state, None, site)
+    context.update(settings_context(request, 'automations'))
+    return render(request, 'core/automation_edit.html', context)
 
 
 # -- views -------------------------------------------------------------------
@@ -317,12 +320,14 @@ def automation_list(request):
             'invalid_reason': automation.get_invalid_reason(),
             'last_run': automation.runs.first(),
         })
-    return render(request, 'core/automation_list.html', {
+    context = {
         'rows': rows,
         'site': site,
         'can_create': site.automations_enabled and len(rows) < Automation.MAX_PER_USER,
         'max_automations': Automation.MAX_PER_USER,
-    })
+    }
+    context.update(settings_context(request, 'automations'))
+    return render(request, 'core/automation_list.html', context)
 
 
 @login_required

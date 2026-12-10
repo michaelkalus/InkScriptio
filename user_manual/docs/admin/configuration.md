@@ -145,7 +145,7 @@ serveru Ollama a nemá žádné závislosti:
 python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-24k
 ```
 
-Šablony shrnutí si uživatelé spravují v sekci **Šablony**; globální šablony se
+Šablony shrnutí si uživatelé spravují v **Nastavení → Šablony shrnutí**; globální šablony se
 spravují v administračním rozhraní. Výstup LLM může být chybný nebo neúplný:
 berte shrnutí jako koncept a ověřujte ho proti přepisu.
 
