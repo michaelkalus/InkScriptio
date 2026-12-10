@@ -55,6 +55,13 @@ class AuditEvent(models.Model):
         AUTOMATION_EXTERNAL_SEND = 'automation_external_send', _('Automation External Send')
         SSO_IDENTITY_LINKED = 'sso_identity_linked', _('SSO Identity Linked')
         SSO_LINK_REFUSED = 'sso_link_refused', _('SSO Link Refused')
+        SHARE_CREATED = 'share_created', _('Share Created')
+        SHARE_UPDATED = 'share_updated', _('Share Updated')
+        SHARE_REVOKED = 'share_revoked', _('Share Revoked')
+        SHARE_LEFT = 'share_left', _('Share Removed by Recipient')
+        SHARED_OPEN = 'shared_open', _('Shared Transcription Opened')
+        SHARED_PLAY = 'shared_play', _('Shared Recording Played')
+        SHARED_EDIT = 'shared_edit', _('Shared Transcription Edited')
 
     user = models.ForeignKey(
         User,

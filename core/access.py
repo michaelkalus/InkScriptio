@@ -4,9 +4,8 @@ Views look a transcription up with get_transcription_or_404(user, pk, action);
 lists use Transcription.objects.owned_by(user) / accessible_to(user). No view
 filters on owner itself (core/tests/test_access.py checks that).
 
-Today the only role handed out is OWNER. The lower roles and the flags are
-the rules sharing will use; they are defined here so that every view already
-states which action it performs.
+The owner has every right. A user the transcription is shared with gets the
+role and the flags of the share (models.Share, rule in ShareQuerySet.usable_by).
 """
 from dataclasses import dataclass
 from enum import IntEnum
@@ -15,7 +14,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 
-from .models import Transcription
+from .models import Share, SiteSettings, Transcription
 
 
 class Role(IntEnum):
@@ -60,6 +59,7 @@ class Access:
     include_summary: bool = True
     include_audio: bool = True
     allow_export: bool = True
+    share: object = None  # the Share the access comes from; None for the owner
 
     def allows(self, action):
         if self.role < ACTIONS[action]:
@@ -71,6 +71,8 @@ class Access:
     def is_owner(self):
         return self.role == Role.OWNER
 
+
+SHARE_ROLES = {Share.ShareRole.VIEWER: Role.VIEWER, Share.ShareRole.EDITOR: Role.EDITOR}
 
 NO_ACCESS = Access(role=Role.NONE, include_summary=False, include_audio=False, allow_export=False)
 OWNER_ACCESS = Access(role=Role.OWNER)
@@ -91,7 +93,15 @@ def get_access(user, transcription):
         return NO_ACCESS
     if transcription.owner_id == user.pk:
         return OWNER_ACCESS
-    return NO_ACCESS
+    share = Share.objects.usable_by(user).filter(transcription=transcription).first()
+    if share is None:
+        return NO_ACCESS
+    role = SHARE_ROLES[share.role]
+    # The administrator may lower the highest role later; existing shares follow.
+    role = min(role, SHARE_ROLES.get(SiteSettings.get().sharing_max_role, Role.EDITOR))
+    return Access(
+        role=role, include_summary=share.include_summary, include_audio=share.include_audio,
+        allow_export=False, share=share)
 
 
 def require(access, action):
