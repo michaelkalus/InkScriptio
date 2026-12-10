@@ -381,6 +381,12 @@ class Transcription(models.Model):
     )
     tags = models.ManyToManyField('Tag', blank=True, related_name='transcriptions')
 
+    # Edit history (see core/revisions.py): counter of recorded edits and the last editor
+    revision = models.PositiveIntegerField(default=0, db_default=0)
+    last_edited_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -698,6 +704,45 @@ class Transcription(models.Model):
         if self.media_file:
             return self.media_file.mime_type
         return self.original_mime_type_snapshot
+
+
+class TranscriptionRevision(models.Model):
+    """One recorded edit of a transcription: who, when, old and new values.
+
+    Holds transcript text in `changes`. Deleted with the transcription, never
+    registered with auditlog.
+    """
+
+    class Kind(models.TextChoices):
+        SEGMENT = 'segment', _('Sentence edited')
+        RENAME_SPEAKER = 'rename_speaker', _('Speaker renamed')
+        TITLE = 'title', _('Title changed')
+        FULL_TEXT = 'full_text', _('Whole text replaced')
+        RESTORE = 'restore', _('Earlier version restored')
+        SYSTEM = 'system', _('Rebuilt by processing')
+
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='revisions')
+    number = models.PositiveIntegerField()
+    author = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    author_name = models.CharField(max_length=255, blank=True)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    changes = models.JSONField(default=dict)
+    restored_from = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-number']
+        verbose_name = _('Transcription Revision')
+        verbose_name_plural = _('Transcription Revisions')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transcription', 'number'], name='unique_transcription_revision'),
+        ]
+
+    def __str__(self):
+        return f'{self.transcription_id} #{self.number}'
 
 
 class AIToolResult(models.Model):
@@ -1697,6 +1742,8 @@ auditlog.register(
         'text',            # Transcript content - not audited (privacy + noise)
         'segments',        # Large transcript JSON - not audited
         'live_segments',   # Large live transcript JSON - not audited
+        'revision',        # Counter of edits, the edits are in TranscriptionRevision
+        'last_edited_at',  # Changes with every edit
     ]
 )
 

@@ -15,7 +15,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
+from .models import MediaFile, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import ModelListField
 from . import languages as transcription_languages
 
@@ -59,10 +59,30 @@ class TranscriptionAdmin(UnfoldModelAdmin):
     list_display = ['media_file', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     search_fields = ['media_file__original_filename', 'text']
-    readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at']
+    readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at',
+                       'revision', 'last_edited_by', 'last_edited_at']
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(TranscriptionRevision)
+class TranscriptionRevisionAdmin(UnfoldModelAdmin):
+    """Who edited which transcription and when. The changed text itself is not shown."""
+    list_display = ['transcription', 'number', 'author_name', 'kind', 'created_at']
+    list_filter = ['kind', 'created_at']
+    search_fields = ['author_name', 'author__username']
+    fields = ['transcription', 'number', 'author', 'author_name', 'kind', 'restored_from', 'created_at']
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
 
 
 @admin.register(TranscriptionLog)

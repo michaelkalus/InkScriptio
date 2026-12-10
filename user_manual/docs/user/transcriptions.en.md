@@ -62,6 +62,27 @@ The edit page looks like the detail: sentences are grouped by speaker, the time 
 
 ![Editing a sentence on the edit page](../assets/screenshots/transcription-edit.png)
 
+#### Edit history
+
+Every saved change of a sentence, a speaker or the title is recorded: who made
+it, when, and the wording before and after. Once a transcription has been
+edited, the detail shows below the title who edited it last and a link
+**Edit history** (the same link is on the edit page).
+
+- The history lists changes newest first. Each shows the earlier wording
+  struck through and the new one below it.
+- **Restore the earlier wording** writes the earlier text back. That is a new
+  entry in the history, so a restore can be undone as well.
+- An edit of one sentence can no longer be undone once the whole text was
+  replaced later on the **Full Text** tab; undo the replacement itself and
+  the sentences come back.
+- Flags are not recorded in the history.
+- The history is deleted together with the transcription.
+
+If somebody else (or you in another window) changed the same sentence in the
+meantime, your change is not saved silently over theirs. The editor shows the
+current wording and offers **Keep the current text** or **Save my version**.
+
 ### Working with speakers
 
 ![Sentences grouped by speaker](../assets/screenshots/transcription-segments.png)

@@ -85,6 +85,10 @@ before sending sensitive recordings.
   not reach into your backups, and it does not securely wipe disk blocks.
 - Audit log entries are deleted after a configurable period (default 730
   days). Transcript and summary text is never copied into the audit log.
+- The edit history of a transcription holds the earlier and the new wording of
+  every edit. It is stored with the transcription, deleted with it (also by
+  retention) and is not part of the audit log; the admin interface lists who
+  edited what and when, without the text.
 
 ## Network requirements
 

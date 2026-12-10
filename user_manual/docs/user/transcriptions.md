@@ -62,6 +62,26 @@ Stránka úprav vypadá stejně jako detail: věty jsou seskupené podle mluvč�
 
 ![Úprava věty na stránce úprav](../assets/screenshots/transcription-edit.png)
 
+#### Historie úprav
+
+Každá uložená změna věty, mluvčího nebo názvu se zaznamená: kdo ji udělal, kdy
+a jak text zněl před ní a po ní. Jakmile je přepis jednou upraven, detail pod
+názvem ukazuje, kdo ho upravil naposledy, a odkaz **Historie úprav** (stejný
+odkaz je na stránce úprav).
+
+- Historie vypisuje změny od nejnovější. U každé je původní znění přeškrtnuté
+  a pod ním nové.
+- **Obnovit dřívější znění** zapíše původní text zpět. Je to nová položka
+  historie, takže i obnovení lze vrátit.
+- Úpravu jedné věty už nelze vrátit, pokud byl později celý text nahrazen na
+  záložce **Celý text**; vrátit jde samotné nahrazení, tím se věty obnoví.
+- Vlaječky se do historie nezapisují.
+- Historie se maže spolu s přepisem.
+
+Pokud tutéž větu mezitím změnil někdo jiný (nebo vy v jiném okně), změna se
+neuloží potichu přes tu jeho. Editor ukáže aktuální znění a nabídne
+**Ponechat aktuální text** nebo **Uložit moji verzi**.
+
 ### Práce s mluvčími
 
 ![Věty seskupené podle mluvčích](../assets/screenshots/transcription-segments.png)

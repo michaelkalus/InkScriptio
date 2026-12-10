@@ -18,6 +18,29 @@
     Object.keys(extraHeaders || {}).forEach(function (k) { headers[k] = extraHeaders[k]; });
     return fetch(url, { method: "POST", body: body, headers: headers });
   }
+  // The server answers a saved edit with the new revision number. The page as
+  // a whole is current only when nobody else saved in between (number + 1).
+  // (No header: the save changed nothing.) The title is tracked on its own, it
+  // only ever collides with another title change.
+  var titleRevision = config.revision;
+  function noteRevision(response, fallback) {
+    var value = parseInt(response.headers.get("X-Transcription-Revision"), 10);
+    if (isNaN(value)) return fallback;
+    if (value === config.revision + 1) {
+      config.revision = value;
+      var hidden = $("fulltext-revision");
+      if (hidden) hidden.value = config.revision;
+    }
+    return String(value);
+  }
+  var fullTextForm = $("fulltext-form");
+  if (fullTextForm) {
+    fullTextForm.addEventListener("htmx:responseError", function (e) {
+      var xhr = e.detail.xhr;
+      if (xhr && xhr.status === 409) toast("error", xhr.responseText);
+    });
+  }
+
   function isTyping(el) {
     if (!el) return false;
     var tag = el.tagName;
@@ -64,8 +87,11 @@
       var value = titleInput.value.trim();
       var body = new URLSearchParams();
       body.append("title", value);
+      body.append("revision", titleRevision);
       post(urls.save, body).then(function (r) {
+        if (r.status === 409) { r.text().then(function (t) { toast("error", t); }); return; }
         if (!r.ok) { toast("error", i18n.saveFailed); return; }
+        titleRevision = parseInt(noteRevision(r, String(titleRevision)), 10);
         var shown = value || config.fallbackTitle;
         titleText.textContent = shown;
         document.title = shown + " - InkScriptio";
@@ -402,6 +428,38 @@
   // Edit page (config.editMode): a click on a sentence opens it for editing,
   // the time still plays from there.
   // ---------------------------------------------------------------------------
+  // Somebody else saved this sentence first: show their text and let the user choose.
+  function showConflict(segment, box, text, data, retry) {
+    var old = box.querySelector(".segment-conflict");
+    if (old) old.remove();
+    var note = el("div", { class: "segment-conflict mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900", role: "alert" });
+    if (data.reload) {
+      // The sentences were replaced as a whole; this one no longer exists as it was.
+      note.appendChild(el("p", { class: "font-medium" }, i18n.conflictReload));
+      box.appendChild(note);
+      return;
+    }
+    note.appendChild(el("p", { class: "font-medium" }, i18n.conflictChanged.replace("%s", data.author)));
+    note.appendChild(el("p", { class: "mt-1 text-stone-800" }, data.text));
+    var row = el("div", { class: "mt-2 flex flex-wrap gap-2" });
+    var useTheirs = el("button", { type: "button", class: "rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50" }, i18n.conflictUseCurrent);
+    var keepMine = el("button", { type: "button", class: "rounded-md px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100" }, i18n.conflictKeepMine);
+    row.appendChild(useTheirs);
+    row.appendChild(keepMine);
+    note.appendChild(row);
+    box.appendChild(note);
+    useTheirs.addEventListener("click", function () {
+      segment.dataset.revision = String(data.revision);
+      text.textContent = data.text;
+      closeEditor(segment, true);
+    });
+    keepMine.addEventListener("click", function () {
+      // Saving against the revision just seen is a deliberate overwrite.
+      segment.dataset.revision = String(data.revision);
+      retry();
+    });
+  }
+
   function closeEditor(segment, focus) {
     var box = segment.querySelector(".segment-editor");
     var text = segment.querySelector(".segment-text");
@@ -437,10 +495,18 @@
       var form = new FormData();
       form.append("segment_index", segment.dataset.index);
       form.append("text", area.value);
+      form.append("revision", segment.dataset.revision);
       save.disabled = true;
       post(urls.save, form, { "HX-Request": "true" })
         .then(function (r) {
+          if (r.status === 409) {
+            return r.json().then(function (data) {
+              save.disabled = false;
+              showConflict(segment, box, text, data, submit);
+            });
+          }
           if (!r.ok) throw new Error("save failed");
+          segment.dataset.revision = noteRevision(r, segment.dataset.revision);
           text.textContent = area.value.trim();
           closeEditor(segment, true);
           // The full-text tab mirrors what the server now stores.
@@ -565,14 +631,18 @@
       url = urls.renameSpeaker;
       form.append("old_name", oldName);
       form.append("new_name", newName);
+      form.append("revision", config.revision);
     } else {
       url = urls.save;
       form.append("segment_index", segmentIndex);
       form.append("speaker", newName);
+      var row = $("segment-row-" + segmentIndex);
+      if (row && row.dataset.revision) form.append("revision", row.dataset.revision);
     }
     post(url, form, { "HX-Request": "true" })
       .then(function (r) {
         if (r.ok) location.reload();
+        else if (r.status === 409) toast("error", i18n.conflictReload);
         else toast("error", i18n.failedRenameSpeaker);
       })
       .catch(function () { toast("error", i18n.failedRenameSpeaker); });

@@ -6611,3 +6611,129 @@ msgstr "poslední přihlášení"
 
 msgid "user"
 msgstr "uživatel"
+
+msgid "Transcription Revision"
+msgstr "Úprava přepisu"
+
+msgid "Transcription Revisions"
+msgstr "Úpravy přepisů"
+
+msgid "Sentence edited"
+msgstr "Upravená věta"
+
+msgid "Speaker renamed"
+msgstr "Přejmenovaný mluvčí"
+
+msgid "Title changed"
+msgstr "Změněný název"
+
+msgid "Whole text replaced"
+msgstr "Nahrazený celý text"
+
+msgid "Earlier version restored"
+msgstr "Obnovené dřívější znění"
+
+msgid "revision"
+msgstr "revize"
+
+msgid "last edited by"
+msgstr "naposledy upravil"
+
+msgid "last edited at"
+msgstr "naposledy upraveno"
+
+msgid "number"
+msgstr "číslo"
+
+msgid "author"
+msgstr "autor"
+
+msgid "author name"
+msgstr "jméno autora"
+
+msgid "kind"
+msgstr "druh"
+
+msgid "changes"
+msgstr "změny"
+
+msgid "restored from"
+msgstr "obnoveno z"
+
+msgid "%s changed this sentence in the meantime. It now reads:"
+msgstr "%s mezitím tuto větu změnil(a). Teď zní:"
+
+msgid "Keep the current text"
+msgstr "Ponechat aktuální text"
+
+msgid "Save my version"
+msgstr "Uložit moji verzi"
+
+msgid "Somebody else changed this transcription in the meantime. Reload the page."
+msgstr "Někdo jiný mezitím tento přepis změnil. Načtěte stránku znovu."
+
+msgid "Somebody else"
+msgstr "Někdo jiný"
+
+#, python-format
+msgid "%(name)s changed this transcription in the meantime. Reload the page to see the current version."
+msgstr "%(name)s mezitím tento přepis změnil(a). Načtěte stránku znovu, uvidíte aktuální verzi."
+
+msgid "a deleted account"
+msgstr "smazaný účet"
+
+msgid "The earlier version was restored."
+msgstr "Dřívější znění bylo obnoveno."
+
+msgid "This change cannot be undone: the whole text was replaced later."
+msgstr "Tuto změnu už nelze vrátit: celý text byl později nahrazen."
+
+msgid "Edit history"
+msgstr "Historie úprav"
+
+#, python-format
+msgid "Last edited by %(name)s, %(day)s"
+msgstr "Naposledy upravil(a) %(name)s, %(day)s"
+
+#, python-format
+msgid "Edit history: %(name)s"
+msgstr "Historie úprav: %(name)s"
+
+msgid "Every saved change of the text, the speakers and the title, newest first. Restoring a change writes the earlier wording back as a new entry, so nothing is lost."
+msgstr "Každá uložená změna textu, mluvčích a názvu, od nejnovější. Obnovení změny zapíše dřívější znění zpět jako nový záznam, takže se nic neztratí."
+
+#, python-format
+msgid "and %(n)s more"
+msgstr "a dalších %(n)s"
+
+msgid "Speaker"
+msgstr "Mluvčí"
+
+msgid "Write the earlier wording of this change back?"
+msgstr "Zapsat zpět dřívější znění této změny?"
+
+msgid "Restore the earlier wording"
+msgstr "Obnovit dřívější znění"
+
+msgid "Nothing has been edited yet."
+msgstr "Zatím nebylo nic upraveno."
+
+#, python-format
+msgid "The text before this change had %(n)s sentence."
+msgid_plural "The text before this change had %(n)s sentences."
+msgstr[0] "Text před touto změnou měl %(n)s větu."
+msgstr[1] "Text před touto změnou měl %(n)s věty."
+msgstr[2] "Text před touto změnou měl %(n)s věty."
+msgstr[3] "Text před touto změnou měl %(n)s vět."
+
+msgid "Rebuilt by processing"
+msgstr "Přestavěno zpracováním"
+
+msgid "Invalid revision."
+msgstr "Neplatné číslo revize."
+
+msgid "Automatic processing"
+msgstr "Automatické zpracování"
+
+msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
+msgstr "Věty a mluvčí byly přestavěny zpracováním (rozpoznání mluvčích nebo opakovaná část)."
