@@ -22,6 +22,9 @@ case " $* " in
       *) printf '%s' "$FAKE_PS" ;;
     esac
     ;;
+  *" nc "*)
+    exit "${FAKE_NC_RC:-0}"
+    ;;
   *" exec "*)
     [ -n "$FAKE_JSON" ] && cat "$FAKE_JSON"
     exit "${FAKE_EXEC_RC:-0}"
@@ -82,12 +85,14 @@ class TailscaleStatusScriptTests(SimpleTestCase):
             'TAILSCALE_AUTHKEY=tskey-auth-SECRETVALUE\n' % (FQDN, FQDN)
         )
 
-    def run_script(self, ps='', ps_all=None, json_text=None, exec_rc=0):
+    def run_script(self, ps='', ps_all=None, json_text=None, exec_rc=0,
+                   nc_rc=0):
         env = {
             'PATH': '%s:/usr/bin:/bin' % self.bindir,
             'FAKE_PS': ps,
             'FAKE_PS_ALL': ps if ps_all is None else ps_all,
             'FAKE_EXEC_RC': str(exec_rc),
+            'FAKE_NC_RC': str(nc_rc),
         }
         if json_text is not None:
             path = self.tmp / 'status.json'
@@ -160,6 +165,17 @@ class TailscaleStatusScriptTests(SimpleTestCase):
         self.assertEqual(self.first_line(out), 'Tailscale status: Connected')
         self.assertEqual(rc, 1)
         self.assertIn('HTTPS Certificates', out)
+
+    def test_disconnected_when_sidecar_lost_the_web_container(self):
+        # web was recreated without the profile: the sidecar still runs in
+        # the old network namespace and cannot reach daphne
+        rc, out = self.run_script(
+            ps='abc123\n', json_text=status_json('Running'), nc_rc=1,
+        )
+        self.assertEqual(self.first_line(out), 'Tailscale status: Disconnected')
+        self.assertEqual(rc, 1)
+        self.assertIn('docker compose --profile tailscale up -d', out)
+        self.assertNotIn('Tailscale access', out)
 
     def test_configuration_error_when_exec_fails(self):
         rc, out = self.run_script(ps='abc123\n', exec_rc=1)

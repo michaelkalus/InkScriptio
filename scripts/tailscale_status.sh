@@ -113,6 +113,19 @@ case "$STATE" in
     ;;
 esac
 
+# The sidecar shares the network namespace of "web". When web is recreated
+# without the tailscale profile, the sidecar stays in the old namespace:
+# still online in the tailnet, but with nothing behind it.
+if ! compose exec -T tailscale nc -z 127.0.0.1 8000 >/dev/null 2>&1; then
+  echo "Tailscale status: Disconnected"
+  echo_local
+  echo "The sidecar is online but cannot reach the web container (web is still"
+  echo "starting, or it was recreated without the tailscale profile). Run:"
+  echo "  docker compose --profile tailscale up -d"
+  echo "Set COMPOSE_PROFILES=tailscale in .env to keep the profile always on."
+  exit 1
+fi
+
 if [ -z "$CERT_DOMAIN" ]; then
   echo "Tailscale status: Connected"
   echo_local

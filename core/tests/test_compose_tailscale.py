@@ -61,6 +61,14 @@ class TailscaleComposeProfileTests(SimpleTestCase):
         # .env holds the app secrets; the sidecar gets only its own variables
         self.assertNotIn('env_file', self.svc)
 
+    def test_healthcheck_covers_tailscaled_and_the_web_backend(self):
+        # A sidecar left in the namespace of a recreated web container still
+        # has a tailnet IP; only the backend probe reveals it
+        kind, command = self.svc['healthcheck']['test']
+        self.assertEqual(kind, 'CMD-SHELL')
+        self.assertIn('http://127.0.0.1:9002/healthz', command)
+        self.assertIn('nc -z 127.0.0.1 8000', command)
+
     def test_web_does_not_depend_on_sidecar(self):
         self.assertNotIn('tailscale', self.web.get('depends_on', {}))
         self.assertIn('ports', self.web)

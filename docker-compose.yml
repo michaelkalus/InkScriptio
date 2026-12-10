@@ -241,7 +241,10 @@ services:
     depends_on:
       - web
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9002/healthz"]
+      # Tailnet IP assigned AND daphne reachable. The second probe fails when
+      # "web" was recreated without this profile (the sidecar then sits in the
+      # old network namespace); "docker compose --profile tailscale up -d" fixes it.
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9002/healthz && nc -z 127.0.0.1 8000"]
       interval: 30s
       timeout: 5s
       retries: 5
