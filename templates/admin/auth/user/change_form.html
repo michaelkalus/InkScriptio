@@ -1,5 +1,5 @@
 {% extends "admin/change_form.html" %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block field_sets %}
     {% with has_conditional_display=adminform.model_admin.conditional_fields %}
@@ -18,11 +18,12 @@
                         {% trans "Send password reset email to this user?" as reset_confirm %}
                         <a href="{{ password_reset_url }}"
                            class="inline-flex items-center gap-1 rounded-default border border-base-300 dark:border-base-600 bg-white dark:bg-base-800 px-3 py-1.5 text-sm font-medium text-base-700 dark:text-base-200 hover:bg-base-50 dark:hover:bg-base-700"
-                           onclick="return confirm('{{ reset_confirm|escapejs }}')">
+                           data-confirm="{{ reset_confirm }}">
                             <span class="material-symbols-outlined text-sm">mail</span> {% trans "Send Reset Email" %}
                         </a>
                     </div>
                 </div>
+                <script src="{% static 'js/confirm_links.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
             {% endif %}
         {% endfor %}
 
