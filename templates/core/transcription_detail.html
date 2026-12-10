@@ -6,7 +6,6 @@
 {% block title %}{{ transcription.title|default:transcription.display_filename }} - InkScriptio{% endblock %}
 
 {% block content %}
-{% with media=transcription.media_file %}
 {% if transcription.status == 'completed' and media and not media.is_true_video %}
 <script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
 {% endif %}
@@ -18,7 +17,7 @@
     <div class="min-w-0 flex-1">
         <div id="title-view" class="flex items-start gap-2">
             <h1 id="title-text" class="min-w-0 break-words text-2xl font-display font-semibold text-stone-900 sm:text-[1.75rem] sm:leading-9">{{ transcription.title|default:transcription.display_filename }}</h1>
-            {% if transcription.status == 'completed' %}
+            {% if transcription.status == 'completed' and not read_only %}
             <button type="button" id="title-edit-btn"
                     class="mt-1 shrink-0 rounded p-1.5 text-stone-500 hover:bg-stone-100 hover:text-ink-700"
                     aria-label="{% trans 'Rename' %}" title="{% trans 'Rename' %}">
@@ -26,7 +25,7 @@
             </button>
             {% endif %}
         </div>
-        {% if transcription.status == 'completed' %}
+        {% if transcription.status == 'completed' and not read_only %}
         <form id="title-form" class="flex items-center gap-2" hidden>
             <label for="title-input" class="sr-only">{% trans "Title" %}</label>
             <input id="title-input" name="title" type="text" maxlength="255"
@@ -43,6 +42,12 @@
             {% if transcription.processing_strategy == 'cloud_fast' or transcription.processing_strategy == 'cloud' %}{% trans "cloud" %}{% else %}<span class="whitespace-nowrap"><svg class="mr-1 inline-block h-3.5 w-3.5 -translate-y-px align-middle" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/></svg>{% trans "on this server" %}</span>{% endif %}
             · {{ transcription.completed_at|default:transcription.created_at|relative_day }}
         </p>
+        {% if shared_by %}
+        <p id="shared-by" class="mt-1 text-sm text-stone-700">
+            <span class="rounded bg-ink-50 px-1.5 py-0.5 text-xs font-medium text-ink-700">{{ share_role }}</span>
+            {% blocktrans with name=shared_by %}Shared with you by {{ name }}{% endblocktrans %}
+        </p>
+        {% endif %}
         {% if last_editor %}
         <p class="mt-1 text-sm text-stone-600">
             {% blocktrans with name=last_editor day=transcription.last_edited_at|relative_day %}Last edited by {{ name }}, {{ day }}{% endblocktrans %}
@@ -52,7 +57,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-        {% if transcription.status == 'pending' or transcription.status == 'processing' %}
+        {% if is_owner and transcription.status == 'pending' or is_owner and transcription.status == 'processing' %}
         <form method="post" action="{% url 'core:transcription_cancel' pk=transcription.id %}">
             {% csrf_token %}
             <button type="submit" id="cancel-btn"
@@ -60,8 +65,14 @@
         </form>
         {% endif %}
         {% if transcription.status == 'completed' %}
+        {% if not read_only %}
         <a href="{% url 'core:transcription_edit' pk=transcription.id %}"
            class="rounded-md bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Edit text" %}</a>
+        {% endif %}
+        {% if can_share %}
+        <a id="share-link" href="{% url 'core:transcription_shares' pk=transcription.id %}"
+           class="rounded-md bg-white px-3 py-2 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Share" context "verb" %}{% if share_count %} <span class="font-mono text-xs text-stone-600">{{ share_count }}</span>{% endif %}</a>
+        {% endif %}
         {% if export_formats %}
         <div class="relative" x-data="{ open: false, highlightFlags: true }" @keydown.escape.window="open = false">
             <button type="button" @click="open = !open" :aria-expanded="open" aria-haspopup="true"
@@ -101,6 +112,15 @@
                 <button type="button" data-copy-transcript @click="open = false" class="block w-full px-4 py-2 text-left text-sm text-stone-700 hover:bg-stone-100">{% trans "Copy text" %}</button>
                 <div class="my-1 border-t border-stone-100"></div>
                 {% endif %}
+                {% if not is_owner %}
+                <form method="post" action="{% url 'core:share_leave' pk=transcription.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="block w-full px-4 py-2 text-left text-sm text-stone-700 hover:bg-stone-100">
+                        {% trans "Remove from my list" %}
+                        <span class="block text-xs text-stone-500">{% trans "Ends the sharing for you. The owner keeps the transcription." %}</span>
+                    </button>
+                </form>
+                {% else %}
                 {% if media %}
                 <form method="post" action="{% url 'core:delete_media_file' pk=transcription.id %}">
                     {% csrf_token %}
@@ -114,6 +134,7 @@
                     {% trans "Delete transcription" %}
                     <span class="block text-xs text-red-600">{% if media %}{% trans "Also deletes media file" %}{% else %}{% trans "Permanent" %}{% endif %}</span>
                 </a>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -143,7 +164,7 @@
             <span class="text-xs text-stone-600">{% trans "Retry not available" %}</span>
             {% elif chunk|chunk_retry_in_flight %}
             <span class="text-xs text-stone-600">{% trans "Retrying this part... Reload the page to see the result." %}</span>
-            {% else %}
+            {% elif is_owner %}
             <form method="post" action="{% url 'core:retry_failed_chunk' pk=transcription.pk chunk_index=chunk.index %}">
                 {% csrf_token %}
                 <button type="submit" class="font-medium text-ink-700 hover:text-ink-900">{% trans "Retry" %}</button>
@@ -175,6 +196,8 @@
 
 {% if media %}
 {% include 'core/partials/player_bar.html' %}
+{% elif audio_withheld %}
+<p class="mt-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">{% trans "The recording is not part of this share." %}</p>
 {% else %}
 <!-- The recording is gone; the text stays -->
 <div class="mt-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">
@@ -209,7 +232,7 @@
                         class="tab-button -mb-px border-b-2 border-transparent py-2.5 text-stone-600 hover:text-ink-700">{% trans "Summary" %}{% if summaries|length > 1 %} <span class="font-mono text-xs">{{ summaries|length }}</span>{% endif %}</button>
                 {% endif %}
             </div>
-            {% if not summaries %}
+            {% if not summaries and is_owner %}
             <a href="#summary-panel" class="pb-2.5 text-sm text-ink-700 underline underline-offset-2 lg:hidden">{% trans "Summary" %} &darr;</a>
             {% endif %}
             {% if transcription.segments %}
@@ -279,7 +302,7 @@
                         {% if summary.automation_run.automation %}
                         <p class="text-xs text-stone-500">{% blocktrans with name=summary.automation_run.automation.name %}Created by automation: {{ name }}{% endblocktrans %}</p>
                         {% endif %}
-                        {% summary_retention_expiry summary transcription as sum_exp %}
+                        {% summary_retention_expiry summary transcription retention_owner as sum_exp %}
                         {% if sum_exp %}
                         <p class="text-xs {% if sum_exp.soon %}font-medium text-amber-800{% else %}text-stone-600{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">
                             {% blocktrans with date=sum_exp.date|date:"d.m.Y" %}Summary will be deleted on {{ date }}{% endblocktrans %}
@@ -298,7 +321,7 @@
                             </div>
                         </div>
                         {% endif %}
-                        <button type="button" data-delete-summary="{{ summary.id }}" class="rounded px-2 py-1 text-red-700 hover:bg-red-50">{% trans "Delete" %}</button>
+                        {% if is_owner %}<button type="button" data-delete-summary="{{ summary.id }}" class="rounded px-2 py-1 text-red-700 hover:bg-red-50">{% trans "Delete" %}</button>{% endif %}
                     </div>
                 </div>
                 {% if summary.result.truncated %}
@@ -315,6 +338,7 @@
 
     <!-- Side panel: about the transcript, not the transcript -->
     <aside class="space-y-8 text-sm lg:border-l lg:border-stone-200 lg:pl-8">
+        {% if is_owner or summaries %}
         <section id="summary-panel" aria-labelledby="summary-heading" class="scroll-mt-20">
             <h2 id="summary-heading" class="font-semibold text-stone-900">{% trans "Summary" %}</h2>
             {% if summaries %}
@@ -322,21 +346,23 @@
             <p class="mt-2 leading-6 text-stone-800">{{ latest.result.text|truncatewords:40 }}</p>
             <button type="button" data-open-tab="summary" class="mt-2 font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">{% trans "Full summary" %}</button>
             {% endwith %}
+            {% if is_owner %}
             <details class="mt-4 group" {% if processing_summary %}open{% endif %}>
                 <summary class="cursor-pointer text-stone-700 hover:text-ink-700">{% trans "Create another summary" %}</summary>
                 <div class="mt-3">{% include 'core/partials/summary_generate_form.html' %}</div>
             </details>
+            {% endif %}
             {% else %}
             <p class="mt-2 text-stone-600">{% trans "Not created yet. A language model prepares it from the transcript text." %}</p>
             <div class="mt-3">{% include 'core/partials/summary_generate_form.html' %}</div>
             {% endif %}
 
-            {% if summary_queue_processing > 0 or summary_queue_waiting > 0 %}{% if not processing_summary %}
+            {% if is_owner %}{% if summary_queue_processing > 0 or summary_queue_waiting > 0 %}{% if not processing_summary %}
             <p class="mt-3 text-xs text-stone-600">
                 {% trans "Summary queue:" %}
                 {% if summary_queue_processing > 0 %}{% blocktrans with count=summary_queue_processing %}{{ count }} processing{% endblocktrans %}{% endif %}{% if summary_queue_processing > 0 and summary_queue_waiting > 0 %}, {% endif %}{% if summary_queue_waiting > 0 %}{% blocktrans with count=summary_queue_waiting %}{{ count }} waiting{% endblocktrans %}{% endif %}
             </p>
-            {% endif %}{% endif %}
+            {% endif %}{% endif %}{% endif %}
 
             <div id="summary-progress-container" class="mt-4" hidden aria-live="polite">
                 <p id="summary-queue-message" class="text-sm text-stone-700" hidden>{% trans "Waiting in summary queue..." %}</p>
@@ -353,8 +379,11 @@
             </div>
         </section>
 
+        {% endif %}
+
         {% include 'core/partials/speakers_panel.html' %}
 
+        {% if is_owner %}
         <section id="tag-section" aria-labelledby="tags-heading">
             <h2 id="tags-heading" class="font-semibold text-stone-900">{% trans "Tags" %}</h2>
             <div class="mt-2 flex flex-wrap items-center gap-1.5">
@@ -367,6 +396,7 @@
                 <ul id="tag-suggestions" role="listbox" class="absolute z-20 mt-1 w-full rounded-md bg-white py-1 shadow-lg ring-1 ring-stone-200" hidden></ul>
             </form>
         </section>
+        {% endif %}
 
         <section aria-labelledby="processing-heading">
             <h2 id="processing-heading" class="font-semibold text-stone-900">{% trans "Processing details" %}</h2>
@@ -383,7 +413,7 @@
                 <dt class="text-stone-600">{% trans "File" %}</dt><dd class="text-right text-stone-900">{{ media.file_size|filesizeformat }}</dd>
                 {% endif %}
                 {% if media %}
-                {% retention_expiry media.created_at 'files' as file_exp %}
+                {% retention_expiry media.created_at 'files' retention_owner as file_exp %}
                 {% if file_exp %}
                 <dt class="text-stone-600">{% trans "Media file will be deleted" %}</dt>
                 <dd class="text-right {% if file_exp.soon %}font-medium text-amber-800{% else %}text-stone-900{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">
@@ -392,7 +422,7 @@
                 </dd>
                 {% endif %}
                 {% endif %}
-                {% retention_expiry transcription.created_at 'transcriptions' as trans_exp %}
+                {% retention_expiry transcription.created_at 'transcriptions' retention_owner as trans_exp %}
                 {% if trans_exp %}
                 <dt class="text-stone-600">{% trans "Transcription will be deleted" %}</dt>
                 <dd class="text-right {% if trans_exp.soon %}font-medium text-amber-800{% else %}text-stone-900{% endif %}" title="{% trans 'Automatic deletion under the data retention policy' %}">
@@ -422,7 +452,7 @@
 {% if media.mime_type|slice:":5" == "audio" or media.source == "recording" %}
 <!-- Listen while waiting -->
 <audio controls preload="metadata" class="mt-6 w-full">
-    <source src="{% url 'core:file_stream' media.pk %}" type="{{ media.mime_type }}">
+    <source src="{{ media_url }}" type="{{ media.mime_type }}">
     {% trans "Your browser does not support the audio element." %}
 </audio>
 {% endif %}
@@ -430,5 +460,4 @@
 
 {{ detail_config|json_script:"detail-config" }}
 <script src="{% static 'js/transcription_detail.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
-{% endwith %}
 {% endblock %}

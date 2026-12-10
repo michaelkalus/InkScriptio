@@ -70,6 +70,31 @@ The end-user manual has a per-provider summary of data handling
 ([Security and privacy](../user/privacy.md)). Provider terms change; check them
 before sending sensitive recordings.
 
+## Sharing between users
+
+An optional feature, off by default ([Site Settings → Sharing](site-settings.md#sharing)).
+
+- A transcription can only be shared with a signed-in, active account of the
+  same organization. There are no links without sign-in and sharing makes
+  nothing leave the server: no email, no external service, no copy of the
+  data. The recipient reads the same record.
+- One place in the code decides (`core/access.py`). Without a share the server
+  answers 404 for somebody else's transcription, with too low a role 403.
+- A recipient only plays the recording, through an address bound to that
+  transcription. File addresses (download, audio extraction, other
+  transcriptions of the same file) stay with the owner.
+- Export, summarization, tags and deletion stay with the owner. So the text of
+  a shared transcription reaches a language model or a cloud provider only as
+  the owner decided.
+- Retention follows the owner. Deleting a transcription deletes its shares; no
+  copy stays with the recipient.
+- A share record holds only who, to whom, which role and when. The audit log
+  records creation, change and end of a share and a recipient opening, playing
+  and editing (at most once per 30 minutes for a user and a transcription),
+  without any text.
+- Administrators and people with access to the administration or the database
+  can see content regardless of sharing, as before.
+
 ## Retention and deletion
 
 - Administrators set default and maximum retention for files and transcripts,

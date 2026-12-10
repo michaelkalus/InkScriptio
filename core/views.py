@@ -27,7 +27,7 @@ from django_ratelimit.exceptions import Ratelimited
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
-from . import revisions
+from . import revisions, sharing
 from .access import get_transcription_or_404, require
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
@@ -609,6 +609,7 @@ def transcription_list(request):
         'total_count': paginator.count,
         'user_tags': user_tags,
         'has_active': has_active,
+        'show_scope_tabs': sharing.can_share(request.user),
     })
 
 
@@ -783,11 +784,14 @@ def transcription_detail(request, pk):
         'transcription': site_settings.get_ai_disclosure('transcription'),
         'summary': site_settings.get_ai_disclosure('summary'),
     }
-    has_siblings = bool(transcription.media_file) and transcription.get_sibling_transcriptions().exists()
-    media_url = (
-        reverse('core:file_stream', args=[transcription.media_file.pk])
-        if transcription.media_file else ''
-    )
+    access = transcription.access
+    sharing.log_access(AuditEvent.EventType.SHARED_OPEN, request, transcription)
+    # A recipient gets the recording only when the share includes it, and other
+    # transcriptions of the same file are the owner's business.
+    media = transcription.media_file if access.allows('play_audio') else None
+    has_siblings = (access.is_owner and bool(transcription.media_file)
+                    and transcription.get_sibling_transcriptions().exists())
+    media_url = _media_url(transcription)
     # Everything static/js/transcription_detail.js needs, as one JSON blob.
     detail_config = {
         'urls': {
@@ -813,14 +817,26 @@ def transcription_detail(request, pk):
     last_revision = (transcription.revisions.exclude(kind=TranscriptionRevision.Kind.SYSTEM).first()
                      if transcription.revision else None)
 
+    can_share = access.is_owner and sharing.can_share(request.user, site_settings)
     return render(request, 'core/transcription_detail.html', {
+        'access': access,
+        'is_owner': access.is_owner,
+        'read_only': not access.allows('edit'),
+        'media': media,
+        'media_url': media_url,
+        'audio_withheld': media is None and bool(transcription.media_file),
+        'shared_by': '' if access.is_owner else sharing.display_name(transcription.owner),
+        'share_role': access.share.get_role_display() if access.share else '',
+        'can_share': can_share,
+        'share_count': transcription.shares.active().count() if can_share else 0,
+        'retention_owner': transcription.owner,
         'last_editor': (last_revision.author_name or _('a deleted account')) if last_revision else '',
         'can_view_history': transcription.access.allows('view_history'),
         'detail_config': detail_config,
         'has_siblings': has_siblings,
         'transcription': transcription,
         'ai_disclosure': ai_disclosure,
-        'tags': transcription.tags.all(),
+        'tags': transcription.tags.all() if access.is_owner else [],
         'global_templates': global_templates,
         'user_templates': user_templates,
         'summaries': usable_summaries,
@@ -835,9 +851,23 @@ def transcription_detail(request, pk):
         'anthropic_model_name': site_settings.anthropic_model,
         'summary_queue_processing': summary_queue_processing,
         'summary_queue_waiting': summary_queue_waiting,
-        'export_formats': site_settings.get_export_formats(),
-        'summary_export_formats': site_settings.get_summary_export_formats(),
+        'export_formats': site_settings.get_export_formats() if access.allows('export') else [],
+        'summary_export_formats': (
+            site_settings.get_summary_export_formats() if access.allows('export') else []),
     })
+
+
+def _media_url(transcription):
+    """Where the page plays the recording from ('' when there is none for this user).
+
+    The owner keeps the file URL; anybody else gets the URL bound to this
+    transcription, so a share never opens the file for other uses.
+    """
+    if not transcription.media_file or not transcription.access.allows('play_audio'):
+        return ''
+    if transcription.access.is_owner:
+        return reverse('core:file_stream', args=[transcription.media_file.pk])
+    return reverse('core:transcription_audio', args=[transcription.pk])
 
 
 @login_required
@@ -973,7 +1003,7 @@ def transcription_edit(request, pk):
          'dot_class': speaker_styles.get(sp['name'], ('', 'bg-stone-400'))[1]}
         for sp in transcription.get_unique_speakers()
     ]
-    media = transcription.media_file
+    media = transcription.media_file if transcription.access.allows('play_audio') else None
     # Same script as the detail page, switched to editing (see editMode in the script).
     detail_config = {
         'editMode': True,
@@ -981,7 +1011,7 @@ def transcription_edit(request, pk):
         'urls': {
             'save': reverse('core:transcription_save', args=[transcription.pk]),
             'renameSpeaker': reverse('core:transcription_rename_speaker', args=[transcription.pk]),
-            'media': reverse('core:file_stream', args=[media.pk]) if media else '',
+            'media': _media_url(transcription),
         },
         'flagged': [
             {'start': s.get('start', 0.0), 'text': s.get('text', '')[:60]}
@@ -992,6 +1022,8 @@ def transcription_edit(request, pk):
     }
 
     return render(request, 'core/transcription_edit.html', {
+        'media': media,
+        'media_url': _media_url(transcription),
         'transcription': transcription,
         'segment_groups': segment_groups,
         'speakers': speakers,
@@ -1005,7 +1037,13 @@ def transcription_edit(request, pk):
 def transcription_save(request, pk):
     """Save transcription changes (HTMX endpoint)."""
     transcription = get_transcription_or_404(request.user, pk, 'edit')
+    response = _save_transcription(request, pk, transcription)
+    if response.status_code == 200:
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
+    return response
 
+
+def _save_transcription(request, pk, transcription):
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
@@ -1132,7 +1170,13 @@ def transcription_toggle_flag(request, pk):
 def transcription_rename_speaker(request, pk):
     """Rename a speaker across all segments (HTMX endpoint)."""
     transcription = get_transcription_or_404(request.user, pk, 'edit')
+    response = _rename_speaker(request, pk, transcription)
+    if response.status_code == 200:
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
+    return response
 
+
+def _rename_speaker(request, pk, transcription):
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
@@ -1185,9 +1229,10 @@ def transcription_history(request, pk):
 @require_POST
 def transcription_restore(request, pk, number):
     """Undo one recorded edit (written as a new revision)."""
-    get_transcription_or_404(request.user, pk, 'restore')
+    transcription = get_transcription_or_404(request.user, pk, 'restore')
     try:
         revisions.restore(pk, request.user, number)
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
         messages.success(request, _('The earlier version was restored.'))
     except (TranscriptionRevision.DoesNotExist, Transcription.DoesNotExist):
         raise Http404
@@ -1788,7 +1833,29 @@ def file_stream(request, pk):
         pk=pk,
         owner=request.user
     )
+    return _stream_media(request, media_file)
 
+
+@login_required
+def transcription_audio(request, pk):
+    """Play the recording of a transcription (for people it is shared with).
+
+    Bound to the transcription, not to the file: the share decides. Inline
+    playback only, there is no download of the original for a recipient.
+    """
+    transcription = get_transcription_or_404(
+        request.user, pk, 'play_audio', queryset=Transcription.objects.select_related('media_file'))
+    if not transcription.media_file:
+        raise Http404
+    sharing.log_access(AuditEvent.EventType.SHARED_PLAY, request, transcription)
+    response = _stream_media(request, transcription.media_file)
+    response['Content-Disposition'] = 'inline'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def _stream_media(request, media_file):
+    """Serve a media file with HTTP Range support."""
     if not media_file.file:
         raise Http404("File not found")
 

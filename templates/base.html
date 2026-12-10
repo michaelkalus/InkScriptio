@@ -115,8 +115,8 @@
                                class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'dashboard' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Dashboard" %}
                             </a>
-                            <a href="{% url 'core:transcription_list' %}" {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}aria-current="page"{% endif %}
-                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
+                            <a href="{% url 'core:transcription_list' %}" {% if url_name == 'transcription_list' or url_name == 'transcription_detail' or url_name == 'shared_with_me' %}aria-current="page"{% endif %}
+                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'transcription_list' or url_name == 'transcription_detail' or url_name == 'shared_with_me' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Transcriptions" %}
                             </a>
                             <a href="{% url 'core:files_list' %}" {% if url_name == 'files_list' %}aria-current="page"{% endif %}

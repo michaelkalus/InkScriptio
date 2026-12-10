@@ -136,18 +136,25 @@ def duration_format(seconds):
 RETENTION_WARNING_DAYS = 7
 
 
-def _retention_days(request):
-    """Effective retention per kind for the current user, cached on the request."""
+def _retention_days(request, owner=None):
+    """Effective retention per kind, cached on the request.
+
+    Retention follows the owner of the data: for a transcription shared with
+    the current user pass its owner, otherwise the current user is used.
+    """
+    user = owner if owner is not None else request.user
     cache = getattr(request, '_retention_days', None)
     if cache is None:
+        cache = request._retention_days = {}
+    if user.pk not in cache:
         from core.models import SiteSettings
-        profile = request.user.profile
-        cache = request._retention_days = {
+        profile = user.profile
+        cache[user.pk] = {
             'files': profile.effective_retention_files_days,
             'transcriptions': profile.effective_retention_transcriptions_days,
             'summaries': SiteSettings.get().default_retention_summaries_days,
         }
-    return cache
+    return cache[user.pk]
 
 
 def _expiry(expires):
@@ -157,11 +164,11 @@ def _expiry(expires):
 
 
 @register.simple_tag(takes_context=True)
-def retention_expiry(context, created_at, kind):
+def retention_expiry(context, created_at, kind, owner=None):
     """When an item created at `created_at` will be removed by retention.
 
-    `kind` is 'files' or 'transcriptions'. Uses the current user's effective
-    retention (cached on the request). Returns None when nothing is deleted,
+    `kind` is 'files' or 'transcriptions'. Uses the effective retention of
+    `owner` (default: the current user; cached on the request). Returns None when nothing is deleted,
     else {'date', 'days_left', 'soon'}. Cleanup runs daily, so actual deletion
     happens on the first run after `date`.
     """
@@ -170,14 +177,14 @@ def retention_expiry(context, created_at, kind):
     request = context.get('request')
     if request is None or created_at is None or not request.user.is_authenticated:
         return None
-    days = _retention_days(request).get(kind)
+    days = _retention_days(request, owner).get(kind)
     if days is None:
         return None
     return _expiry(created_at + timedelta(days=days))
 
 
 @register.simple_tag(takes_context=True)
-def summary_retention_expiry(context, summary, transcription):
+def summary_retention_expiry(context, summary, transcription, owner=None):
     """Summary goes away by its own (global) retention or with its transcription (CASCADE),
     whichever comes first. Same return shape as retention_expiry."""
     from datetime import timedelta
@@ -185,7 +192,7 @@ def summary_retention_expiry(context, summary, transcription):
     request = context.get('request')
     if request is None or not request.user.is_authenticated:
         return None
-    days = _retention_days(request)
+    days = _retention_days(request, owner)
     candidates = []
     if days['summaries'] is not None:
         candidates.append(summary.created_at + timedelta(days=days['summaries']))

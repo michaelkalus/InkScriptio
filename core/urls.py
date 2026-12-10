@@ -1,6 +1,6 @@
 from django.urls import path
 from django.views.generic import RedirectView
-from . import automation_views, views
+from . import automation_views, share_views, views
 
 app_name = 'core'
 
@@ -9,7 +9,14 @@ urlpatterns = [
     path('dashboard/processing/', views.dashboard_processing, name='dashboard_processing'),
     path('upload/', views.upload, name='upload'),
     path('transcriptions/', views.transcription_list, name='transcription_list'),
+    path('transcriptions/shared/', share_views.shared_with_me, name='shared_with_me'),
     path('transcriptions/<uuid:pk>/', views.transcription_detail, name='transcription_detail'),
+    path('transcriptions/<uuid:pk>/audio/', views.transcription_audio, name='transcription_audio'),
+    path('transcriptions/<uuid:pk>/shares/', share_views.transcription_shares, name='transcription_shares'),
+    path('transcriptions/<uuid:pk>/shares/<uuid:share_id>/update/', share_views.share_update, name='share_update'),
+    path('transcriptions/<uuid:pk>/shares/<uuid:share_id>/revoke/', share_views.share_revoke, name='share_revoke'),
+    path('transcriptions/<uuid:pk>/leave/', share_views.share_leave, name='share_leave'),
+    path('api/share-recipients/', share_views.share_recipients, name='share_recipients'),
     path('transcriptions/<uuid:pk>/delete/', views.transcription_delete, name='transcription_delete'),
     path('transcriptions/<uuid:pk>/delete-media/', views.delete_media_file, name='delete_media_file'),
     path('transcriptions/<uuid:pk>/status/', views.transcription_status, name='transcription_status'),

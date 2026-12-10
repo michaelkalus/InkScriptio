@@ -6,7 +6,6 @@
 {% block title %}{% blocktrans with name=transcription.title|default:transcription.display_filename %}Edit: {{ name }}{% endblocktrans %} - InkScriptio{% endblock %}
 
 {% block content %}
-{% with media=transcription.media_file %}
 {% if media and not media.is_true_video %}
 <script src="https://unpkg.com/wavesurfer.js@7" nonce="{{ request.csp_nonce }}"></script>
 {% endif %}
@@ -89,5 +88,4 @@
 
 {{ detail_config|json_script:"detail-config" }}
 <script src="{% static 'js/transcription_detail.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
-{% endwith %}
 {% endblock %}

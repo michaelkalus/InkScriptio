@@ -6737,3 +6737,219 @@ msgstr "Automatické zpracování"
 
 msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
 msgstr "Věty a mluvčí byly přestavěny zpracováním (rozpoznání mluvčích nebo opakovaná část)."
+
+msgid "Share"
+msgstr "Sdílení"
+
+msgid "Shares"
+msgstr "Sdílení"
+
+msgid "Viewer"
+msgstr "Čtenář"
+
+msgid "Editor"
+msgstr "Editor"
+
+msgid "scope"
+msgstr "rozsah"
+
+msgid "recipient"
+msgstr "příjemce"
+
+msgid "role"
+msgstr "role"
+
+msgid "include summary"
+msgstr "včetně shrnutí"
+
+msgid "include audio"
+msgstr "včetně nahrávky"
+
+msgid "created by"
+msgstr "vytvořil"
+
+msgid "revoked at"
+msgstr "ukončeno"
+
+msgid "revoked by"
+msgstr "ukončil"
+
+msgid "sharing enabled"
+msgstr "sdílení povoleno"
+
+msgid "sharing max role"
+msgstr "nejvyšší role při sdílení"
+
+msgid "sharing recipient lookup"
+msgstr "hledání příjemce sdílení"
+
+msgid "Let users share their transcriptions with other users of the same organization"
+msgstr "Umožní uživatelům sdílet přepisy s dalšími uživateli stejné organizace"
+
+msgid "Viewer (read only)"
+msgstr "Čtenář (jen čtení)"
+
+msgid "Editor (may correct the text)"
+msgstr "Editor (může opravovat text)"
+
+msgid "Highest role a transcription can be shared with"
+msgstr "Nejvyšší role, se kterou lze přepis sdílet"
+
+msgid "Exact email address only"
+msgstr "Jen přesná e-mailová adresa"
+
+msgid "Suggest users of the organization while typing"
+msgstr "Při psaní napovídat uživatele organizace"
+
+msgid "How a user finds the person to share with"
+msgstr "Jak uživatel najde osobu, se kterou chce sdílet"
+
+msgid "Sharing"
+msgstr "Sdílení"
+
+msgid "Sharing of transcriptions between users of the same organization. An account takes part only when it has an organization in its profile (SSO accounts get it at sign-in); the demo account never does."
+msgstr "Sdílení přepisů mezi uživateli stejné organizace. Účet se ho účastní jen tehdy, má-li v profilu organizaci (účty SSO ji dostanou při přihlášení); demo účet nikdy."
+
+msgid "Owner"
+msgstr "Vlastník"
+
+msgid "End the selected shares"
+msgstr "Ukončit vybraná sdílení"
+
+#, python-format
+msgid "%(count)d shares ended."
+msgstr "Ukončeno sdílení: %(count)d."
+
+msgid "Share Created"
+msgstr "Sdílení vytvořeno"
+
+msgid "Share Updated"
+msgstr "Sdílení změněno"
+
+msgid "Share Revoked"
+msgstr "Sdílení ukončeno"
+
+msgid "Share Removed by Recipient"
+msgstr "Sdílení odebráno příjemcem"
+
+msgid "Shared Transcription Opened"
+msgstr "Sdílený přepis otevřen"
+
+msgid "Shared Recording Played"
+msgstr "Sdílená nahrávka přehrána"
+
+msgid "Shared Transcription Edited"
+msgstr "Sdílený přepis upraven"
+
+msgid "Unknown role."
+msgstr "Neznámá role."
+
+msgid "Sharing for editing is switched off by the administrator."
+msgstr "Sdílení pro úpravy vypnul správce."
+
+msgid "Only the owner can share a transcription."
+msgstr "Přepis může sdílet jen jeho vlastník."
+
+msgid "Sharing is not available for your account."
+msgstr "Sdílení není pro váš účet dostupné."
+
+msgid "Only a completed transcription can be shared."
+msgstr "Sdílet lze jen dokončený přepis."
+
+msgid "This person cannot be found in your organization."
+msgstr "Tuto osobu se ve vaší organizaci nepodařilo najít."
+
+#, python-format
+msgid "Shared with %(name)s."
+msgstr "Sdíleno s uživatelem %(name)s."
+
+msgid "Sharing was changed."
+msgstr "Sdílení bylo změněno."
+
+msgid "Sharing was ended."
+msgstr "Sdílení bylo ukončeno."
+
+msgid "The transcription was removed from your list."
+msgstr "Přepis byl odebrán z vašeho seznamu."
+
+#, python-format
+msgid "Sharing: %(name)s"
+msgstr "Sdílení: %(name)s"
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, export, tag and summarize it."
+msgstr "Lidé z vaší organizace, se kterými tento přepis sdílíte. Přihlašují se vlastním účtem; nic neopouští tento server. Vlastníkem zůstáváte vy: jen vy můžete přepis smazat, exportovat, štítkovat a nechat shrnout."
+
+msgid "Share with a colleague"
+msgstr "Sdílet s kolegou"
+
+msgid "Email address"
+msgstr "E-mailová adresa"
+
+msgid "Start typing a name or an address."
+msgstr "Začněte psát jméno nebo adresu."
+
+msgid "The whole address of the colleague's account."
+msgstr "Celá adresa účtu kolegy."
+
+msgid "Role"
+msgstr "Role"
+
+msgid "Including summaries"
+msgstr "Včetně shrnutí"
+
+msgid "Including the recording (playback only)"
+msgstr "Včetně nahrávky (jen přehrání)"
+
+msgid "Shared with"
+msgstr "Sdíleno s"
+
+msgid "This account cannot open the transcription right now (deactivated or outside your organization)."
+msgstr "Tento účet teď přepis otevřít nemůže (je deaktivovaný nebo mimo vaši organizaci)."
+
+msgid "End the sharing with this person?"
+msgstr "Ukončit sdílení s touto osobou?"
+
+msgid "Stop sharing"
+msgstr "Ukončit sdílení"
+
+msgid "Nobody yet. Only you can open this transcription."
+msgstr "Zatím s nikým. Přepis můžete otevřít jen vy."
+
+msgid "Transcription lists"
+msgstr "Seznamy přepisů"
+
+msgid "My transcriptions"
+msgstr "Moje přepisy"
+
+msgid "Shared with me"
+msgstr "Sdíleno se mnou"
+
+msgid "Transcriptions colleagues share with you. They belong to their owners, who decide how long they are kept."
+msgstr "Přepisy, které s vámi sdílejí kolegové. Patří svým vlastníkům, kteří rozhodují o tom, jak dlouho se uchovávají."
+
+#, python-format
+msgid "from %(name)s"
+msgstr "od: %(name)s"
+
+msgid "Pagination"
+msgstr "Stránkování"
+
+msgid "Nothing is shared with you yet."
+msgstr "Zatím s vámi nikdo nic nesdílí."
+
+#, python-format
+msgid "Shared with you by %(name)s"
+msgstr "Sdílí s vámi %(name)s"
+
+msgid "Remove from my list"
+msgstr "Odebrat z mého seznamu"
+
+msgid "Ends the sharing for you. The owner keeps the transcription."
+msgstr "Ukončí sdílení pro vás. Přepis zůstane vlastníkovi."
+
+msgid "The recording is not part of this share."
+msgstr "Nahrávka není součástí tohoto sdílení."
+
+msgctxt "verb"
+msgid "Share"
+msgstr "Sdílet"

@@ -11,6 +11,8 @@
     </h1>
 </div>
 
+{% if show_scope_tabs %}{% include 'core/partials/transcription_scope_tabs.html' with scope='mine' %}{% endif %}
+
 <!-- Filters -->
 {% include 'core/partials/transcription_filters.html' %}
 

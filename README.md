@@ -75,6 +75,9 @@ interface is included.
 - **Built for teams.** Multi-user from the start: per-user ownership of files
   and transcripts, Microsoft Entra ID single sign-on, shared processing queues,
   retention policies, an audit log and an admin interface.
+- **Sharing inside the organization.** A transcription can be shared with a
+  colleague as a viewer or an editor, with an edit history and no public
+  links; off until an administrator switches it on.
 - **Czech and English.** Both the interface and the transcription workflow
   support Czech and English.
 

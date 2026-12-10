@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% load static %}
+
+{% block title %}{% blocktrans with name=transcription.title|default:transcription.display_filename %}Sharing: {{ name }}{% endblocktrans %} - InkScriptio{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl">
+    <a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="text-sm text-stone-600 hover:text-ink-700">&larr; {% trans "Back to transcription" %}</a>
+    <p class="mt-2 text-sm font-medium text-ink-700">{% trans "Sharing" %}</p>
+    <h1 class="break-words text-2xl font-display font-semibold text-stone-900">{{ transcription.title|default:transcription.display_filename }}</h1>
+    <p class="mt-1 text-sm text-stone-600">{% trans "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, export, tag and summarize it." %}</p>
+
+    {% if shareable %}
+    <form method="post" id="share-form" class="mt-6 rounded-lg border border-stone-200 bg-white p-4" autocomplete="off"
+          {% if directory_lookup %}data-lookup-url="{% url 'core:share_recipients' %}"{% endif %}>
+        {% csrf_token %}
+        <h2 class="font-semibold text-stone-900">{% trans "Share with a colleague" %}</h2>
+        <div class="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+            <div>
+                <label for="share-email" class="block text-sm font-medium text-stone-900">{% trans "Email address" %}</label>
+                <input id="share-email" name="email" type="email" required maxlength="254" {% if directory_lookup %}list="share-suggestions"{% endif %}
+                       class="mt-1 block w-full rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+                {% if directory_lookup %}<datalist id="share-suggestions"></datalist>
+                <p class="mt-1 text-xs text-stone-600">{% trans "Start typing a name or an address." %}</p>
+                {% else %}
+                <p class="mt-1 text-xs text-stone-600">{% trans "The whole address of the colleague's account." %}</p>
+                {% endif %}
+            </div>
+            <div>
+                <label for="share-role" class="block text-sm font-medium text-stone-900">{% trans "Role" %}</label>
+                <select id="share-role" name="role" class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+                    <option value="viewer">{% trans "Viewer (read only)" %}</option>
+                    {% if editor_allowed %}<option value="editor">{% trans "Editor (may correct the text)" %}</option>{% endif %}
+                </select>
+            </div>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-stone-800">
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Including summaries" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Including the recording (playback only)" %}</label>
+        </div>
+        <button type="submit" class="mt-4 rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">{% trans "Share" context "verb" %}</button>
+    </form>
+    {% else %}
+    <p class="mt-6 rounded-md border border-stone-200 bg-white px-4 py-3 text-sm text-stone-700">{% trans "Only a completed transcription can be shared." %}</p>
+    {% endif %}
+
+    <h2 class="mt-8 font-semibold text-stone-900">{% trans "Shared with" %}</h2>
+    {% if rows %}
+    <ul class="mt-2 divide-y divide-stone-200 border-y border-stone-200">
+        {% for row in rows %}
+        <li class="py-4">
+            <p class="text-sm font-medium text-stone-900">{{ row.name }} <span class="font-normal text-stone-600">· {{ row.email }}</span></p>
+            {% if row.suspended %}
+            <p class="mt-1 text-xs font-medium text-amber-800">{% trans "This account cannot open the transcription right now (deactivated or outside your organization)." %}</p>
+            {% endif %}
+            <div class="mt-2 flex flex-wrap items-end gap-3">
+                <form method="post" action="{% url 'core:share_update' pk=transcription.id share_id=row.share.id %}" class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-800">
+                    {% csrf_token %}
+                    <label class="sr-only" for="role-{{ row.share.id }}">{% trans "Role" %}</label>
+                    <select id="role-{{ row.share.id }}" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+                        <option value="viewer" {% if row.share.role == 'viewer' %}selected{% endif %}>{% trans "Viewer (read only)" %}</option>
+                        {% if editor_allowed or row.share.role == 'editor' %}<option value="editor" {% if row.share.role == 'editor' %}selected{% endif %}>{% trans "Editor (may correct the text)" %}</option>{% endif %}
+                    </select>
+                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if row.share.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" %}</label>
+                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if row.share.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" %}</label>
+                    <button type="submit" class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Save" %}</button>
+                </form>
+                <form method="post" action="{% url 'core:share_revoke' pk=transcription.id share_id=row.share.id %}" class="ml-auto"
+                      data-confirm="{% trans 'End the sharing with this person?' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="rounded-md px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">{% trans "Stop sharing" %}</button>
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-sm text-stone-600">{% trans "Nobody yet. Only you can open this transcription." %}</p>
+    {% endif %}
+</div>
+<script src="{% static 'js/confirm_links.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% if directory_lookup %}<script src="{% static 'js/share_recipients.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
+{% endblock %}

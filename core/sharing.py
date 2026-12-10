@@ -53,6 +53,14 @@ def _eligible_recipients(user, site):
     return recipients
 
 
+def eligible_recipient_ids(user, ids):
+    """Which of these accounts can the user's shares reach right now."""
+    site = SiteSettings.get()
+    if not can_share(user, site):
+        return []
+    return list(_eligible_recipients(user, site).filter(pk__in=ids).values_list('pk', flat=True))
+
+
 def display_name(user):
     return user.get_full_name() or user.username
 
@@ -176,15 +184,15 @@ def revoke_received_shares(user):
 def log_access(event_type, request, transcription, **extra):
     """Audit that a non-owner opened / played / edited a shared transcription.
 
-    Opening and playing are logged at most once per ACCESS_LOG_INTERVAL for a
-    user and a transcription (status polling and range requests would flood the log).
+    Each kind is logged at most once per ACCESS_LOG_INTERVAL for a user and a
+    transcription (reloads, range requests and sentence-by-sentence edits would
+    flood the log; every edit is in the edit history anyway). Nothing for the owner.
     """
     access = getattr(transcription, 'access', None)
     share = getattr(access, 'share', None)
     if share is None:
         return
-    if event_type in (AuditEvent.EventType.SHARED_OPEN, AuditEvent.EventType.SHARED_PLAY):
-        key = f'share-log:{event_type}:{request.user.pk}:{transcription.pk}'
-        if not cache.add(key, 1, ACCESS_LOG_INTERVAL):
-            return
+    key = f'share-log:{event_type}:{request.user.pk}:{transcription.pk}'
+    if not cache.add(key, 1, ACCESS_LOG_INTERVAL):
+        return
     _log(event_type, request.user, share, request, **extra)
