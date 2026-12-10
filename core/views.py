@@ -27,7 +27,7 @@ from django_ratelimit.exceptions import Ratelimited
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
-from .access import get_transcription_or_404
+from .access import get_transcription_or_404, require
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
@@ -713,9 +713,11 @@ def transcription_detail(request, pk):
     # Summary-related context
     global_templates = SummaryTemplate.objects.filter(is_global=True)
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
-    summaries = list(transcription.ai_results.filter(
-        tool_type=AIToolResult.ToolType.SUMMARY
-    ).select_related('template', 'automation_run__automation').order_by('-created_at'))
+    summaries = []
+    if transcription.access.allows('view_summary'):
+        summaries = list(transcription.ai_results.filter(
+            tool_type=AIToolResult.ToolType.SUMMARY
+        ).select_related('template', 'automation_run__automation').order_by('-created_at'))
 
     # Detect if any summary is currently being generated
     processing_summary = next(
@@ -2106,7 +2108,8 @@ def delete_summary(request, pk, summary_id):
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
-        transcription=transcription
+        transcription=transcription,
+        tool_type=AIToolResult.ToolType.SUMMARY,
     )
 
     summary.delete()
@@ -2173,6 +2176,7 @@ def export_transcription(request, pk, format):
 def export_summary(request, pk, summary_id, format):
     """Export summary in TXT, PDF, or DOCX format."""
     transcription = get_transcription_or_404(request.user, pk, 'export')
+    require(transcription.access, 'view_summary')
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,

@@ -76,9 +76,15 @@ NO_ACCESS = Access(role=Role.NONE, include_summary=False, include_audio=False, a
 OWNER_ACCESS = Access(role=Role.OWNER)
 
 
+def is_valid_principal(user):
+    """A signed-in, active, saved account. Anything else never gets access."""
+    return bool(
+        user is not None and user.is_authenticated and user.is_active and user.pk is not None)
+
+
 def get_access(user, transcription):
     """Access of the user to the transcription (web UI rules)."""
-    if user is None or not user.is_authenticated or not user.is_active:
+    if not is_valid_principal(user):
         return NO_ACCESS
     if transcription.is_ephemeral:
         # Device notes are served by the device API only
@@ -102,8 +108,13 @@ def require(access, action):
 
 
 def get_transcription_or_404(user, pk, action, queryset=None):
-    """Return the transcription with its access attached as .access, or raise."""
+    """Return the transcription with its access attached as .access, or raise.
+
+    `queryset` is an unsliced Transcription queryset (for select_related and the like).
+    """
     ACTIONS[action]  # an unknown action is a programming error, not a 404
+    if not is_valid_principal(user):
+        raise Http404
     if queryset is None:
         queryset = Transcription.objects.all()
     transcription = get_object_or_404(queryset.visible().accessible_to(user), pk=pk)
