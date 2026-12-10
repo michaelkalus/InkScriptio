@@ -163,8 +163,7 @@ def recording_status(request, job_id):
     except (ValueError, AttributeError):
         return JsonResponse({'error': 'not found'}, status=404)
 
-    transcription = Transcription.objects.filter(
-        pk=job_uuid, owner=request.user).first()
+    transcription = Transcription.objects.owned_by(request.user).filter(pk=job_uuid).first()
     if transcription is None:
         return JsonResponse({'error': 'not found'}, status=404)
 
@@ -339,8 +338,8 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
 
     api_upload_key = _build_upload_key(device_id, recording_id, namespace=namespace)
     if api_upload_key:
-        existing = Transcription.objects.filter(
-            owner=request.user, api_upload_key=api_upload_key).first()
+        existing = Transcription.objects.owned_by(request.user).filter(
+            api_upload_key=api_upload_key).first()
         if existing is not None:
             return _existing_job_response(existing)
 
@@ -395,8 +394,8 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
     except IntegrityError:
         # Concurrent idempotent retry lost the race — return the winner's job.
         media_file.delete()
-        existing = Transcription.objects.filter(
-            owner=request.user, api_upload_key=api_upload_key).first()
+        existing = Transcription.objects.owned_by(request.user).filter(
+            api_upload_key=api_upload_key).first()
         if existing is not None:
             return _existing_job_response(existing)
         raise
