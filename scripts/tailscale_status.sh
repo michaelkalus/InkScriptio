@@ -10,21 +10,29 @@
 #            1 = anything else.
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-ENV_FILE="${1:-.env}"
-case "$ENV_FILE" in
-  /*) ;;
-  *) ENV_FILE="$(pwd)/$ENV_FILE" ;;
-esac
+# Default: the .env next to docker-compose.yml. An explicit argument is
+# resolved against the directory the script was called from.
+if [ -n "$1" ]; then
+  ENV_FILE="$1"
+  case "$ENV_FILE" in
+    /*) ;;
+    *) ENV_FILE="$(pwd)/$ENV_FILE" ;;
+  esac
+else
+  ENV_FILE="$ROOT/.env"
+fi
 cd "$ROOT" || exit 1
 
 compose() {
   docker compose --profile tailscale "$@"
 }
 
-# Value of KEY=value from the env file (last occurrence, quotes stripped)
+# Value of KEY=value from the env file: last occurrence, inline comment
+# (" # ...") and quotes stripped, like docker compose reads it
 env_value() {
   [ -f "$ENV_FILE" ] || return 0
-  sed -n "s/^[[:space:]]*$1=//p" "$ENV_FILE" | tail -n 1 | tr -d "\"'\r"
+  sed -n "s/^[[:space:]]*$1=//p" "$ENV_FILE" | tail -n 1 \
+    | sed 's/[[:space:]][[:space:]]*#.*$//; s/[[:space:]]*$//' | tr -d "\"'\r"
 }
 
 WEB_PORT=$(env_value WEB_PORT)
@@ -38,7 +46,16 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ -z "$(compose ps -a -q tailscale 2>/dev/null)" ]; then
+# A failing docker (daemon down, no permission, broken .env) must not look
+# like "Disabled"
+if ! ALL_IDS=$(compose ps -a -q tailscale 2>&1); then
+  echo "Tailscale status: Configuration error"
+  echo "docker compose failed:"
+  printf '%s\n' "$ALL_IDS" | sed 's/^/  /'
+  exit 1
+fi
+
+if [ -z "$ALL_IDS" ]; then
   echo "Tailscale status: Disabled"
   echo_local
   echo "Enable it with:   docker compose --profile tailscale up -d"
@@ -139,13 +156,17 @@ if ! compose exec -T tailscale nc -z -w 3 web 8000 >/dev/null 2>&1; then
   RC=1
 fi
 
-if [ -f "$ENV_FILE" ]; then
+if [ ! -f "$ENV_FILE" ]; then
+  echo "Note: $ENV_FILE not found, ALLOWED_HOSTS / CSRF_TRUSTED_ORIGINS not checked."
+  echo "Both must contain the address above."
+else
   MISSING=0
   case ",$(env_value ALLOWED_HOSTS)," in
     *",$CERT_DOMAIN,"*) ;;
     *) echo "Add to ALLOWED_HOSTS: $CERT_DOMAIN"; MISSING=1 ;;
   esac
-  case ",$(env_value CSRF_TRUSTED_ORIGINS)," in
+  # Django strips spaces around CSRF origins (not around ALLOWED_HOSTS)
+  case ",$(env_value CSRF_TRUSTED_ORIGINS | tr -d ' ')," in
     *",https://$CERT_DOMAIN,"*) ;;
     *) echo "Add to CSRF_TRUSTED_ORIGINS: https://$CERT_DOMAIN"; MISSING=1 ;;
   esac

@@ -15,6 +15,10 @@ FQDN = 'inkscriptio.tail1234.ts.net'
 
 FAKE_DOCKER = r'''#!/bin/sh
 # Fake "docker" for tests: answers "compose ... ps" and "compose ... exec".
+if [ -n "$FAKE_DOCKER_FAIL" ]; then
+  echo "permission denied while trying to connect to the Docker daemon socket" >&2
+  exit 1
+fi
 case " $* " in
   *" ps "*)
     case " $* " in
@@ -86,7 +90,7 @@ class TailscaleStatusScriptTests(SimpleTestCase):
         )
 
     def run_script(self, ps='', ps_all=None, json_text=None, exec_rc=0,
-                   nc_rc=0):
+                   nc_rc=0, docker_fail=False, args=None, cwd=None):
         env = {
             'PATH': '%s:/usr/bin:/bin' % self.bindir,
             'FAKE_PS': ps,
@@ -94,13 +98,15 @@ class TailscaleStatusScriptTests(SimpleTestCase):
             'FAKE_EXEC_RC': str(exec_rc),
             'FAKE_NC_RC': str(nc_rc),
         }
+        if docker_fail:
+            env['FAKE_DOCKER_FAIL'] = '1'
         if json_text is not None:
             path = self.tmp / 'status.json'
             path.write_text(json_text)
             env['FAKE_JSON'] = str(path)
         result = subprocess.run(
-            ['sh', str(SCRIPT), str(self.env_file)],
-            env=env, capture_output=True, text=True, timeout=30,
+            ['sh', str(SCRIPT)] + ([str(self.env_file)] if args is None else args),
+            env=env, capture_output=True, text=True, timeout=30, cwd=cwd,
         )
         return result.returncode, result.stdout + result.stderr
 
@@ -184,6 +190,55 @@ class TailscaleStatusScriptTests(SimpleTestCase):
         )
         self.assertEqual(rc, 1)
         self.assertIn('logs tailscale', out)
+
+    def test_docker_failure_is_not_reported_as_disabled(self):
+        rc, out = self.run_script(docker_fail=True)
+        self.assertEqual(
+            self.first_line(out), 'Tailscale status: Configuration error'
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn('permission denied', out)
+
+    def test_missing_env_file_is_reported(self):
+        rc, out = self.run_script(
+            ps='abc123\n', json_text=status_json('Running'),
+            args=[str(self.tmp / 'nope.env')],
+        )
+        self.assertIn('nope.env not found', out)
+        self.assertIn('ALLOWED_HOSTS', out)
+
+    def test_relative_env_file_argument_is_resolved_from_the_callers_cwd(self):
+        self.env_file.write_text('ALLOWED_HOSTS=localhost\n')
+        rc, out = self.run_script(
+            ps='abc123\n', json_text=status_json('Running'),
+            args=['test.env'], cwd=str(self.tmp),
+        )
+        self.assertIn('Add to ALLOWED_HOSTS: %s' % FQDN, out)
+
+    def test_default_env_file_is_the_one_next_to_the_compose_file(self):
+        # run from an unrelated directory without an argument
+        _, out = self.run_script(
+            ps='abc123\n', json_text=status_json('Running'),
+            args=[], cwd=str(self.tmp),
+        )
+        expected = Path(settings.BASE_DIR) / '.env'
+        if not expected.exists():
+            self.assertIn('%s not found' % expected, out)
+        else:
+            self.assertNotIn('not found', out)
+
+    def test_inline_comments_and_spaces_in_env_file(self):
+        self.env_file.write_text(
+            'ALLOWED_HOSTS=localhost,%s   # tailnet name\n'
+            'CSRF_TRUSTED_ORIGINS=https://a.example, https://%s\n'
+            'WEB_PORT=8888 # custom\n' % (FQDN, FQDN)
+        )
+        rc, out = self.run_script(
+            ps='abc123\n', json_text=status_json('Running'),
+        )
+        self.assertEqual(rc, 0)
+        self.assertNotIn('Add to', out)
+        self.assertIn('http://localhost:8888\n', out)
 
     def test_never_prints_the_auth_key(self):
         for state, certs in (('NeedsLogin', False), ('Running', True)):
