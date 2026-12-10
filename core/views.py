@@ -26,7 +26,7 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
+from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
@@ -1198,6 +1198,8 @@ def _render_settings_section(request, section, form_class, template_name):
                 with translation.override(profile.language):
                     return redirect(url_name)
             return redirect(url_name)
+        # A failed save copied the posted values onto profile; hints must show what is stored
+        profile = UserProfile.objects.get(pk=profile.pk)
     else:
         form = form_class(instance=profile, site_settings=site)
 

@@ -55,6 +55,16 @@ class SettingsSaveTest(SettingsPagesTestBase):
         self.assertContains(response, reverse('core:settings_api_keys'))
         self.assertIsNone(self._profile().retention_files_days)
 
+    def test_invalid_post_hints_show_saved_values(self):
+        self.site.max_retention_files_days = 60
+        self.site.default_retention_transcriptions_days = None
+        self.site.save()
+        response = self.client.post(reverse('core:settings_privacy'),
+                                    {'retention_files_days': 90, 'retention_transcriptions_days': 3})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, 'Currently applied: 3 days')
+        self.assertContains(response, 'Currently applied: never delete')
+
     def test_general_save_redirects_and_keeps_privacy(self):
         UserProfile.objects.filter(user=self.user).update(retention_files_days=7)
         response = self.client.post(reverse('core:user_settings'), {'language': ''})
