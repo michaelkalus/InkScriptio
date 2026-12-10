@@ -8,7 +8,7 @@ An API key is a long secret string starting with `ink_` that stands in for your 
 
 ### Creating a key
 
-1. Open **Settings** (the cog icon) and scroll down to the **API Keys** section.
+1. Open **Settings → API keys** (the circle with your initials in the top bar → **Settings**, *Developers* group in the side menu).
 2. Enter a name for the key (e.g. "AI Noter" or "internal application") and click **Create key**.
 3. The full key is shown with a yellow warning — **copy it straight away**. For security reasons the key is displayed only once; the application stores only its hash and the first 12 characters for identification.
 

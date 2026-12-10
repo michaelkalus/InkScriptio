@@ -8,7 +8,7 @@ API klíč je dlouhý tajný řetězec začínající `ink_`, který zastupuje v
 
 ### Vytvoření klíče
 
-1. Otevřete **Nastavení** (ikona ozubeného kola) a sjeďte na sekci **API klíče**.
+1. Otevřete **Nastavení → API klíče** (kolečko s iniciálami v horní liště → **Nastavení**, v bočním menu skupina *Pro vývojáře*).
 2. Zadejte název klíče (např. „AI Noter" nebo „interní aplikace") a klikněte na **Vytvořit klíč**.
 3. Zobrazí se celý klíč se žlutým upozorněním — **zkopírujte si ho hned**. Z bezpečnostních důvodů se klíč zobrazuje pouze jednou; v aplikaci se ukládá jen jeho otisk (hash) a prvních 12 znaků pro identifikaci.
 

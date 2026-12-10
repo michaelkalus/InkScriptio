@@ -148,3 +148,11 @@ class SettingsToolsInFrameTest(SettingsPagesTestBase):
     def test_automation_list_in_frame(self):
         response = self.client.get(reverse('core:automation_list'))
         self.assertContains(response, f'href="{reverse("core:automation_list")}" aria-current="page"')
+
+
+class SettingsCzechTest(SettingsPagesTestBase):
+    def test_czech_labels(self):
+        response = self.client.get('/cs/settings/transcription/', HTTP_ACCEPT_LANGUAGE='cs')
+        for text in ('Soukromí a data', 'API klíče', 'Šablony shrnutí', 'Pro vývojáře', 'Sekce:',
+                     'Používá se:'):
+            self.assertContains(response, text)

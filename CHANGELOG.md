@@ -7,7 +7,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Settings are split into sections with a side menu (on a phone a **Section** picker): General, Transcription, Privacy & data, Automations, Summary templates and API keys. Each section is its own page with its own **Save** and saves only its own values, so automations and API keys are no longer hidden at the bottom of one long page. The transcription section shows the model and strategy actually in use (also when Secure mode hides the strategy choice)
+- Summary templates moved under Settings (`/settings/templates/`); the old `/templates/` address redirects there and the separate **Templates** item left the account menu
 - Notification emails (transcription completed or failed, welcome, password reset, automation summary, SSO admin notice) use the new look of the application: the logo above a light card, IBM Plex type, a status chip with the file name as the heading, and dates in a monospace font. The completed email also links to the list of transcriptions
+
+### Fixed
+
+- **New Template** on the summary templates page did nothing, and the confirmations for deleting a template and for sending a password reset in the administration never appeared: they used inline event handlers, which the Content Security Policy blocks. A test now rejects inline handlers in any template
+- Saving Settings no longer switches off the email notification preference when email notifications are disabled for the whole site
+- Changing the interface language in Settings now reloads the page in the new language
 
 ## [0.7.0] - 2026-12-09
 
