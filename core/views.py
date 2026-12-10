@@ -27,6 +27,7 @@ from django_ratelimit.exceptions import Ratelimited
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
+from .access import get_transcription_or_404
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
@@ -137,8 +138,7 @@ def _dashboard_processing_context(user):
     from django.utils import timezone
     from datetime import timedelta
 
-    processing = list(Transcription.objects.visible().filter(
-        owner=user,
+    processing = list(Transcription.objects.visible().owned_by(user).filter(
         status__in=['pending', 'processing', 'downloading']
     ).select_related('media_file').order_by('created_at'))
 
@@ -190,8 +190,7 @@ def dashboard(request):
     from core.models import AIToolResult, TranscriptionLog
     from .upload_defaults import resolve_quick_upload_defaults
 
-    recent = list(Transcription.objects.visible().filter(
-        owner=request.user,
+    recent = list(Transcription.objects.visible().owned_by(request.user).filter(
         status__in=['completed', 'failed', 'cancelled']
     ).select_related('media_file').prefetch_related(
         'tags', _summary_prefetch(),
@@ -556,8 +555,8 @@ def upload(request):
 @login_required
 def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
-    transcriptions = Transcription.objects.visible().filter(
-        owner=request.user
+    transcriptions = Transcription.objects.visible().owned_by(
+        request.user
     ).select_related('media_file').prefetch_related('tags', _summary_prefetch())
 
     # Filter by status
@@ -709,11 +708,7 @@ def _detail_i18n():
 @login_required
 def transcription_detail(request, pk):
     """Show transcription detail."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible().select_related('media_file'),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'view', queryset=Transcription.objects.select_related('media_file'))
 
     # Summary-related context
     global_templates = SummaryTemplate.objects.filter(is_global=True)
@@ -834,11 +829,7 @@ def transcription_detail(request, pk):
 @login_required
 def transcription_delete(request, pk):
     """Delete a transcription."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'delete')
 
     if request.method == 'POST':
         filename = transcription.display_filename
@@ -882,11 +873,7 @@ def transcription_delete(request, pk):
 @require_POST
 def delete_media_file(request, pk):
     """Delete only the media file, keep the transcription."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user,
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'delete_media')
 
     # Check ownership via media_file
     if not transcription.media_file or transcription.media_file.owner != request.user:
@@ -927,11 +914,7 @@ def delete_media_file(request, pk):
 @login_required
 def transcription_status(request, pk):
     """Return transcription status (for HTMX polling)."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'view')
 
     context = {'transcription': transcription}
 
@@ -963,11 +946,7 @@ def transcription_status(request, pk):
 @login_required
 def transcription_edit(request, pk):
     """Edit transcription page."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible().select_related('media_file'),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'edit', queryset=Transcription.objects.select_related('media_file'))
 
     if transcription.status != 'completed':
         messages.error(request, _('Only completed transcriptions can be edited.'))
@@ -1010,11 +989,7 @@ def transcription_edit(request, pk):
 @require_POST
 def transcription_save(request, pk):
     """Save transcription changes (HTMX endpoint)."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'edit')
 
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
@@ -1086,7 +1061,7 @@ def transcription_save(request, pk):
 @require_POST
 def transcription_toggle_flag(request, pk):
     """Toggle flagged state on a single segment (HTMX endpoint)."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'flag')
 
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
@@ -1116,11 +1091,7 @@ def transcription_toggle_flag(request, pk):
 @require_POST
 def transcription_rename_speaker(request, pk):
     """Rename a speaker across all segments (HTMX endpoint)."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'edit')
 
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
@@ -1152,11 +1123,7 @@ def transcription_rename_speaker(request, pk):
 @require_POST
 def transcription_cancel(request, pk):
     """Cancel a pending or processing transcription."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'cancel')
 
     if transcription.status not in ['pending', 'processing', 'downloading']:
         messages.error(request, _('Only pending or processing transcriptions can be cancelled.'))
@@ -1403,11 +1370,7 @@ def retry_failed_chunk(request, pk, chunk_index):
     """Retry a specific failed chunk."""
     from core.tasks import retry_single_chunk
 
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'retry')
 
     detail = redirect('core:transcription_detail', pk=pk)
     token = uuid.uuid4().hex
@@ -1415,8 +1378,8 @@ def retry_failed_chunk(request, pk, chunk_index):
     def set_mark(requested_at):
         """Check the entry and set (or clear) this request's mark on the locked row."""
         with transaction.atomic():
-            row = Transcription.objects.select_for_update().filter(
-                pk=transcription.pk, owner=request.user).first()
+            row = Transcription.objects.select_for_update().owned_by(
+                request.user).filter(pk=transcription.pk).first()
             if row is None:
                 raise Http404
             entries = list(row.failed_chunks or [])
@@ -2019,7 +1982,7 @@ def generate_summary(request, pk):
             status=429
         )
 
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'generate_summary')
 
     template_id = request.POST.get('template_id')
     provider = request.POST.get('provider', 'ollama')
@@ -2084,7 +2047,7 @@ def get_summaries(request, pk):
 
     GET /transcriptions/<pk>/summaries/
     """
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'view_summary')
 
     summaries = transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
@@ -2139,7 +2102,7 @@ def delete_summary(request, pk, summary_id):
     if request.method != 'DELETE':
         return JsonResponse({"error": _("Method not allowed")}, status=405)
 
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'delete_summary')
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
@@ -2158,7 +2121,7 @@ def delete_summary(request, pk, summary_id):
 @login_required
 def export_transcription(request, pk, format):
     """Export transcription in one of the formats allowed by SiteSettings."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'export')
 
     # Validate format (only formats the admin allows)
     if format not in SiteSettings.get().get_export_formats():
@@ -2209,7 +2172,7 @@ def export_transcription(request, pk, format):
 @login_required
 def export_summary(request, pk, summary_id, format):
     """Export summary in TXT, PDF, or DOCX format."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'export')
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
@@ -2478,7 +2441,7 @@ def record_upload(request):
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def transcription_add_tag(request, pk):
     """Add a tag to a transcription. Creates the tag if it doesn't exist."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'manage_tags')
     name = request.POST.get('name', '').strip().lower()[:50]
     if not name:
         return HttpResponse(status=400)
@@ -2500,7 +2463,7 @@ def transcription_add_tag(request, pk):
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def transcription_remove_tag(request, pk):
     """Remove a tag from a transcription."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'manage_tags')
     tag_id = request.POST.get('tag_id')
     if not tag_id:
         return HttpResponse(status=400)

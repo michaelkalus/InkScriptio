@@ -148,6 +148,14 @@ class TranscriptionQuerySet(models.QuerySet):
         """Web-UI-visible transcriptions (excludes ephemeral device notes)."""
         return self.filter(is_ephemeral=False)
 
+    def owned_by(self, user):
+        """Transcriptions the user owns."""
+        return self.filter(owner=user)
+
+    def accessible_to(self, user):
+        """Transcriptions the user may open: the ones they own (sharing will add to this)."""
+        return self.owned_by(user)
+
 
 class Transcription(models.Model):
     """Transcription of a media file."""
