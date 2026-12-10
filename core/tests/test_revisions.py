@@ -280,3 +280,134 @@ class StorageRulesTest(RevisionBase):
         from auditlog.models import LogEntry
         revisions.edit_segment(self.t.pk, self.owner, 0, text='Strictly confidential.')
         self.assertFalse(LogEntry.objects.filter(changes__icontains='Strictly confidential').exists())
+
+
+class ReviewFindingsTest(RevisionBase):
+    """Cases found in review of the first version."""
+
+    def test_stale_client_is_refused_when_the_history_was_pruned(self):
+        revisions.edit_segment(self.t.pk, self.other, 0, text='Changed by someone else.')
+        with mock.patch.object(revisions, 'MAX_REVISIONS', 2):
+            for i in range(3):
+                revisions.set_title(self.t.pk, self.other, f'Title {i}')
+        response = self.client.post(self.save_url, {'segment_index': '0', 'text': 'Mine.', 'revision': '0'})
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(response.json()['reload'])
+        self.assertEqual(self.reload().segments[0]['text'], 'Changed by someone else.')
+
+    def test_future_and_malformed_revision_numbers(self):
+        response = self.client.post(self.save_url, {'segment_index': '0', 'text': 'Mine.', 'revision': '99'})
+        self.assertEqual(response.status_code, 409)
+        for bad in ('abc', '-1', ''):
+            response = self.client.post(self.save_url, {'segment_index': '0', 'text': 'Mine.', 'revision': bad})
+            self.assertEqual(response.status_code, 400, bad)
+        response = self.client.post(
+            reverse('core:transcription_rename_speaker', kwargs={'pk': self.t.pk}),
+            {'old_name': 'SPEAKER_00', 'new_name': 'Anna', 'revision': 'abc'})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.reload().revision, 0)
+
+    def test_sentence_editor_from_before_a_whole_text_replacement_must_reload(self):
+        revisions.replace_text(self.t.pk, self.other, 'All new.')
+        for index in ('0', '1'):
+            response = self.client.post(self.save_url, {'segment_index': index, 'text': 'Mine.', 'revision': '0'})
+            self.assertEqual(response.status_code, 409, index)
+            self.assertTrue(response.json()['reload'])
+        self.assertEqual(self.reload().text, 'All new.')
+
+    def test_ordinary_sentence_conflict_does_not_ask_for_a_reload(self):
+        revisions.edit_segment(self.t.pk, self.other, 1, text='Changed by someone else.')
+        response = self.client.post(self.save_url, {'segment_index': '1', 'text': 'Mine.', 'revision': '0'})
+        self.assertFalse(response.json()['reload'])
+
+    def test_no_op_save_does_not_report_a_revision(self):
+        revisions.edit_segment(self.t.pk, self.other, 0, text='Changed by someone else.')
+        response = self.client.post(self.save_url, {'segment_index': '1', 'text': 'Second.', 'revision': '0'})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('X-Transcription-Revision', response)
+
+    def test_speaker_change_leaves_the_full_text_alone(self):
+        Transcription.objects.filter(pk=self.t.pk).update(text='First.\nSecond.\nThird.')
+        revisions.edit_segment(self.t.pk, self.owner, 0, speaker='Anna')
+        self.assertEqual(self.reload().text, 'First.\nSecond.\nThird.')
+        revisions.restore(self.t.pk, self.owner, 1)
+        self.assertEqual(self.reload().text, 'First.\nSecond.\nThird.')
+        revisions.rename_speaker(self.t.pk, self.owner, 'SPEAKER_00', 'Anna')
+        self.assertEqual(self.reload().text, 'First.\nSecond.\nThird.')
+
+    def test_restoring_the_same_snapshot_twice_keeps_a_newer_flag(self):
+        revisions.replace_text(self.t.pk, self.owner, 'All new.')
+        revisions.restore(self.t.pk, self.owner, 1)
+        revisions.toggle_flag(self.t.pk, 1)
+        revisions.restore(self.t.pk, self.owner, 1)
+        t = self.reload()
+        self.assertTrue(t.segments[1]['flagged'])
+        self.assertEqual(t.revision, 2)
+
+    def test_whole_text_revision_keeps_the_new_text_and_history_shows_both(self):
+        revisions.replace_text(self.t.pk, self.owner, 'All new.')
+        self.assertEqual(self.t.revisions.get().changes['after_text'], 'All new.')
+        response = self.client.get(reverse('core:transcription_history', kwargs={'pk': self.t.pk}))
+        self.assertContains(response, 'All new.')
+        self.assertContains(response, 'First. Second. Third.')
+
+    def test_same_text_still_collapses_the_sentences(self):
+        response = self.client.post(self.save_url, {'text': 'First. Second. Third.'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(self.reload().segments), 1)
+
+    def test_restore_of_a_pruned_revision_is_404(self):
+        revisions.edit_segment(self.t.pk, self.owner, 0, text='Changed.')
+        self.t.revisions.all().delete()
+        restore = reverse('core:transcription_restore', kwargs={'pk': self.t.pk, 'number': 1})
+        self.assertEqual(self.client.post(restore).status_code, 404)
+
+    def test_admin_cannot_edit_the_revision_counter(self):
+        from django.contrib import admin
+        readonly = admin.site._registry[Transcription].readonly_fields
+        for field in ('revision', 'last_edited_by', 'last_edited_at'):
+            self.assertIn(field, readonly)
+
+
+class SystemRewriteTest(RevisionBase):
+    def rewrite(self):
+        """What a background job does: rebuild the sentences under the lock."""
+        from django.db import transaction
+        with transaction.atomic():
+            row = Transcription.objects.select_for_update().get(pk=self.t.pk)
+            before_segments, before_text = row.segments, row.text
+            row.segments = [{'start': 0.0, 'end': 3.0, 'text': 'First. Second. Third.', 'speaker': 'A'}]
+            row.save(update_fields=['segments'])
+            revisions.record_system_rewrite(row, before_segments, before_text)
+
+    def test_rewrite_makes_open_pages_reload(self):
+        self.rewrite()
+        t = self.reload()
+        self.assertEqual(t.revision, 1)
+        revision = t.revisions.get()
+        self.assertEqual(revision.kind, TranscriptionRevision.Kind.SYSTEM)
+        self.assertNotIn('before', revision.changes)  # nobody had edited: nothing to keep
+        response = self.client.post(self.save_url, {'segment_index': '1', 'text': 'Mine.', 'revision': '0'})
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(response.json()['reload'])
+
+    def test_rewrite_keeps_what_people_had_edited(self):
+        revisions.edit_segment(self.t.pk, self.owner, 1, text='Corrected by hand.')
+        self.rewrite()
+        revision = self.reload().revisions.first()
+        self.assertEqual(revision.changes['before']['segments'][1]['text'], 'Corrected by hand.')
+        revisions.restore(self.t.pk, self.owner, revision.number)
+        self.assertEqual(self.reload().segments[1]['text'], 'Corrected by hand.')
+
+    def test_rewrite_without_a_change_records_nothing(self):
+        from django.db import transaction
+        with transaction.atomic():
+            row = Transcription.objects.select_for_update().get(pk=self.t.pk)
+            revisions.record_system_rewrite(row, row.segments, row.text)
+        self.assertEqual(self.reload().revision, 0)
+
+    def test_last_editor_is_a_person_not_the_processing(self):
+        revisions.edit_segment(self.t.pk, self.owner, 1, text='Corrected by hand.')
+        self.rewrite()
+        detail = self.client.get(reverse('core:transcription_detail', kwargs={'pk': self.t.pk}))
+        self.assertContains(detail, 'Olga Owner')

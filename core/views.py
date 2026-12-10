@@ -26,7 +26,7 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
+from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
 from . import revisions
 from .access import get_transcription_or_404, require
 from .summary_service import SummaryNotAllowed, start_summary
@@ -809,7 +809,9 @@ def transcription_detail(request, pk):
         'i18n': _detail_i18n(),
     }
 
-    last_revision = transcription.revisions.first() if transcription.revision else None
+    # The last change made by a person (rebuilds by background jobs do not count)
+    last_revision = (transcription.revisions.exclude(kind=TranscriptionRevision.Kind.SYSTEM).first()
+                     if transcription.revision else None)
 
     return render(request, 'core/transcription_detail.html', {
         'last_editor': (last_revision.author_name or _('a deleted account')) if last_revision else '',
@@ -1010,7 +1012,10 @@ def transcription_save(request, pk):
     # Check if it's a title update, segment update or full text update
     title = request.POST.get('title')
     segment_index = request.POST.get('segment_index')
-    expected = _expected_revision(request)
+    try:
+        expected = _expected_revision(request)
+    except ValueError:
+        return HttpResponse(_('Invalid revision.'), status=400)
 
     try:
         if title is not None:
@@ -1049,20 +1054,31 @@ def transcription_save(request, pk):
 
 
 def _expected_revision(request):
-    """Revision the client loaded, or None when it did not say (no conflict check then)."""
-    try:
-        return int(request.POST['revision'])
-    except (KeyError, ValueError):
+    """Revision the client loaded. None when it did not say (an old page: no conflict
+    check then). ValueError for anything that is not a revision number."""
+    raw = request.POST.get('revision')
+    if raw is None:
         return None
+    value = int(raw)
+    if value < 0:
+        raise ValueError(raw)
+    return value
 
 
 def _with_revision(response, transcription):
-    response['X-Transcription-Revision'] = str(transcription.revision)
+    """Tell the client the number of the revision this request wrote (nothing for a no-op)."""
+    if getattr(transcription, 'recorded', False):
+        response['X-Transcription-Revision'] = str(transcription.revision)
     return response
 
 
 def _conflict_author(conflict):
-    return conflict.revision.author_name or _('Somebody else')
+    revision = conflict.revision
+    if revision is None:
+        return _('Somebody else')
+    if revision.kind == revision.Kind.SYSTEM:
+        return _('Automatic processing')
+    return revision.author_name or _('Somebody else')
 
 
 def _conflict_response(conflict):
@@ -1081,6 +1097,8 @@ def _segment_conflict_response(conflict, index):
         'speaker': current.get('speaker') or '',
         'author': str(_conflict_author(conflict)),
         'revision': conflict.transcription.revision,
+        # The sentences were replaced as a whole: the client's sentence is gone.
+        'reload': conflict.needs_reload,
     }, status=409)
 
 
@@ -1130,6 +1148,8 @@ def transcription_rename_speaker(request, pk):
     try:
         transcription, updated_count = revisions.rename_speaker(
             pk, request.user, old_name, new_name, expected_revision=_expected_revision(request))
+    except ValueError:
+        return HttpResponse(_('Invalid revision.'), status=400)
     except revisions.EditConflict as conflict:
         return _conflict_response(conflict)
 
@@ -1165,12 +1185,12 @@ def transcription_history(request, pk):
 @require_POST
 def transcription_restore(request, pk, number):
     """Undo one recorded edit (written as a new revision)."""
-    transcription = get_transcription_or_404(request.user, pk, 'restore')
-    if not transcription.revisions.filter(number=number).exists():
-        raise Http404
+    get_transcription_or_404(request.user, pk, 'restore')
     try:
         revisions.restore(pk, request.user, number)
         messages.success(request, _('The earlier version was restored.'))
+    except (TranscriptionRevision.DoesNotExist, Transcription.DoesNotExist):
+        raise Http404
     except revisions.RestoreNotPossible:
         messages.error(request, _('This change cannot be undone: the whole text was replaced later.'))
     return redirect('core:transcription_history', pk=pk)

@@ -6493,3 +6493,15 @@ msgid "The text before this change had %(n)s sentence."
 msgid_plural "The text before this change had %(n)s sentences."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Rebuilt by processing"
+msgstr ""
+
+msgid "Invalid revision."
+msgstr ""
+
+msgid "Automatic processing"
+msgstr ""
+
+msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
+msgstr ""

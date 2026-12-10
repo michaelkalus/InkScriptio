@@ -18,7 +18,7 @@
         <li class="py-4">
             <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p class="text-sm text-stone-900">
-                    <span class="font-semibold">{{ entry.author_name|default:_("a deleted account") }}</span>
+                    <span class="font-semibold">{% if entry.kind == 'system' %}InkScriptio{% else %}{{ entry.author_name|default:_("a deleted account") }}{% endif %}</span>
                     · {{ entry.get_kind_display }}{% if entry.restored_from %} (#{{ entry.restored_from }}){% endif %}
                 </p>
                 <p class="font-mono text-xs text-stone-500">#{{ entry.number }} · {{ entry.created_at|date:"j. n. Y H:i" }}</p>
@@ -28,6 +28,10 @@
             <p class="mt-2 text-sm"><del class="text-stone-500">{{ entry.changes.title.old|default:"—" }}</del> <span aria-hidden="true">→</span> <ins class="font-medium text-stone-900 no-underline">{{ entry.changes.title.new|default:"—" }}</ins></p>
             {% elif entry.changes.before %}
             <p class="mt-2 text-sm text-stone-700">{% blocktrans count n=entry.changes.before.segments|length %}The text before this change had {{ n }} sentence.{% plural %}The text before this change had {{ n }} sentences.{% endblocktrans %}</p>
+            <del class="mt-1 block text-sm leading-6 text-stone-500">{{ entry.changes.before.text|truncatechars:300 }}</del>
+            {% if entry.changes.after_text %}<ins class="block text-sm leading-6 text-stone-900 no-underline">{{ entry.changes.after_text|truncatechars:300 }}</ins>{% endif %}
+            {% elif entry.kind == 'system' %}
+            <p class="mt-2 text-sm text-stone-700">{% trans "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)." %}</p>
             {% else %}
             <ul class="mt-2 space-y-2">
                 {% for item in entry.changes.items|slice:":5" %}
