@@ -6381,3 +6381,115 @@ msgstr ""
 
 msgid "user"
 msgstr ""
+
+msgid "Transcription Revision"
+msgstr ""
+
+msgid "Transcription Revisions"
+msgstr ""
+
+msgid "Sentence edited"
+msgstr ""
+
+msgid "Speaker renamed"
+msgstr ""
+
+msgid "Title changed"
+msgstr ""
+
+msgid "Whole text replaced"
+msgstr ""
+
+msgid "Earlier version restored"
+msgstr ""
+
+msgid "revision"
+msgstr ""
+
+msgid "last edited by"
+msgstr ""
+
+msgid "last edited at"
+msgstr ""
+
+msgid "number"
+msgstr ""
+
+msgid "author"
+msgstr ""
+
+msgid "author name"
+msgstr ""
+
+msgid "kind"
+msgstr ""
+
+msgid "changes"
+msgstr ""
+
+msgid "restored from"
+msgstr ""
+
+msgid "%s changed this sentence in the meantime. It now reads:"
+msgstr ""
+
+msgid "Keep the current text"
+msgstr ""
+
+msgid "Save my version"
+msgstr ""
+
+msgid "Somebody else changed this transcription in the meantime. Reload the page."
+msgstr ""
+
+msgid "Somebody else"
+msgstr ""
+
+#, python-format
+msgid "%(name)s changed this transcription in the meantime. Reload the page to see the current version."
+msgstr ""
+
+msgid "a deleted account"
+msgstr ""
+
+msgid "The earlier version was restored."
+msgstr ""
+
+msgid "This change cannot be undone: the whole text was replaced later."
+msgstr ""
+
+msgid "Edit history"
+msgstr ""
+
+#, python-format
+msgid "Last edited by %(name)s, %(day)s"
+msgstr ""
+
+#, python-format
+msgid "Edit history: %(name)s"
+msgstr ""
+
+msgid "Every saved change of the text, the speakers and the title, newest first. Restoring a change writes the earlier wording back as a new entry, so nothing is lost."
+msgstr ""
+
+#, python-format
+msgid "and %(n)s more"
+msgstr ""
+
+msgid "Speaker"
+msgstr ""
+
+msgid "Write the earlier wording of this change back?"
+msgstr ""
+
+msgid "Restore the earlier wording"
+msgstr ""
+
+msgid "Nothing has been edited yet."
+msgstr ""
+
+#, python-format
+msgid "The text before this change had %(n)s sentence."
+msgid_plural "The text before this change had %(n)s sentences."
+msgstr[0] ""
+msgstr[1] ""

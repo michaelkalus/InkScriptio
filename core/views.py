@@ -27,6 +27,7 @@ from django_ratelimit.exceptions import Ratelimited
 from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
+from . import revisions
 from .access import get_transcription_or_404
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
@@ -668,6 +669,10 @@ def _detail_i18n():
     """Translated strings for static/js/transcription_detail.js (detail and edit page)."""
     return {
         'titleUpdated': _('Title updated'),
+        'conflictChanged': _('%s changed this sentence in the meantime. It now reads:'),
+        'conflictUseCurrent': _('Keep the current text'),
+        'conflictKeepMine': _('Save my version'),
+        'conflictReload': _('Somebody else changed this transcription in the meantime. Reload the page.'),
         'confirmCancel': _('Are you sure you want to cancel this transcription?'),
         'confirmDeleteMediaSiblings': _('Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them.'),
         'confirmDeleteMediaContinue': _('Continue?'),
@@ -792,6 +797,7 @@ def transcription_detail(request, pk):
             'addTag': reverse('core:transcription_add_tag', args=[transcription.pk]),
             'media': media_url,
         },
+        'revision': transcription.revision,
         'fallbackTitle': transcription.display_filename,
         'hasSiblings': has_siblings,
         'processingSummaryId': str(processing_summary.id) if processing_summary else None,
@@ -801,7 +807,11 @@ def transcription_detail(request, pk):
         'i18n': _detail_i18n(),
     }
 
+    last_revision = transcription.revisions.first() if transcription.revision else None
+
     return render(request, 'core/transcription_detail.html', {
+        'last_editor': (last_revision.author_name or _('a deleted account')) if last_revision else '',
+        'can_view_history': transcription.access.allows('view_history'),
         'detail_config': detail_config,
         'has_siblings': has_siblings,
         'transcription': transcription,
@@ -963,6 +973,7 @@ def transcription_edit(request, pk):
     # Same script as the detail page, switched to editing (see editMode in the script).
     detail_config = {
         'editMode': True,
+        'revision': transcription.revision,
         'urls': {
             'save': reverse('core:transcription_save', args=[transcription.pk]),
             'renameSpeaker': reverse('core:transcription_rename_speaker', args=[transcription.pk]),
@@ -997,63 +1008,78 @@ def transcription_save(request, pk):
     # Check if it's a title update, segment update or full text update
     title = request.POST.get('title')
     segment_index = request.POST.get('segment_index')
+    expected = _expected_revision(request)
 
-    if title is not None:
-        transcription.title = title.strip()
-        transcription.save(update_fields=['title'])
-        return HttpResponse(_('Title updated successfully.'), status=200)
+    try:
+        if title is not None:
+            transcription = revisions.set_title(pk, request.user, title, expected_revision=expected)
+            return _with_revision(HttpResponse(_('Title updated successfully.'), status=200), transcription)
 
-    if segment_index is not None:
-        # Update single segment
-        try:
-            idx = int(segment_index)
-            new_text = request.POST.get('text')
-            new_speaker = request.POST.get('speaker')
+        if segment_index is not None:
+            try:
+                idx = int(segment_index)
+                transcription = revisions.edit_segment(
+                    pk, request.user, idx,
+                    text=request.POST.get('text'), speaker=request.POST.get('speaker'),
+                    expected_revision=expected)
+            except (ValueError, IndexError):
+                return HttpResponse(_('Invalid segment index.'), status=400)
+            return _with_revision(render(request, 'core/partials/segment_item.html', {
+                'segment': transcription.segments[idx],
+                'index': idx,
+                'transcription': transcription,
+            }), transcription)
 
-            if 0 <= idx < len(transcription.segments):
-                # Update text if provided
-                if new_text is not None:
-                    transcription.segments[idx]['text'] = new_text.strip()
-                    # Update full text from all segments
-                    transcription.text = ' '.join(s['text'] for s in transcription.segments)
-
-                # Update speaker if provided
-                if new_speaker is not None:
-                    # Empty string means remove speaker, otherwise set it
-                    transcription.segments[idx]['speaker'] = new_speaker.strip() if new_speaker.strip() else None
-
-                transcription.save(update_fields=['segments', 'text'])
-
-                return render(request, 'core/partials/segment_item.html', {
-                    'segment': transcription.segments[idx],
-                    'index': idx,
-                    'transcription': transcription,
-                })
-        except (ValueError, IndexError):
-            return HttpResponse(_('Invalid segment index.'), status=400)
-    else:
-        # Update full text
         new_text = request.POST.get('text', '').strip()
         if new_text:
-            transcription.text = new_text
-            
-            # Reset segments to a single segment covering the whole duration 
-            # to avoid desynchronization between full text and segments.
-            duration = transcription.display_duration or 0
-            transcription.segments = [{
-                "start": 0.0,
-                "end": float(duration),
-                "text": new_text
-            }]
-            
-            transcription.save(update_fields=['text', 'segments'])
+            # Segments collapse into one to avoid desynchronization between full text and segments.
+            revisions.replace_text(pk, request.user, new_text, expected_revision=expected)
             messages.success(request, _('Transcription saved. Segments were updated to match the full text.'))
-            
             # Redirect back to the edit page, not the save endpoint
             edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
+    except revisions.EditConflict as conflict:
+        if segment_index is not None:
+            return _segment_conflict_response(conflict, int(segment_index))
+        return _conflict_response(conflict)
 
     return HttpResponse(_('No changes made.'), status=400)
+
+
+def _expected_revision(request):
+    """Revision the client loaded, or None when it did not say (no conflict check then)."""
+    try:
+        return int(request.POST['revision'])
+    except (KeyError, ValueError):
+        return None
+
+
+def _with_revision(response, transcription):
+    response['X-Transcription-Revision'] = str(transcription.revision)
+    return response
+
+
+def _conflict_author(conflict):
+    return conflict.revision.author_name or _('Somebody else')
+
+
+def _conflict_response(conflict):
+    return HttpResponse(
+        _('%(name)s changed this transcription in the meantime. Reload the page to see the current version.')
+        % {'name': _conflict_author(conflict)}, status=409)
+
+
+def _segment_conflict_response(conflict, index):
+    """What the segment looks like now, so the editor can offer both versions."""
+    segments = conflict.transcription.segments or []
+    current = segments[index] if 0 <= index < len(segments) else {}
+    return JsonResponse({
+        'conflict': True,
+        'text': current.get('text', ''),
+        'speaker': current.get('speaker') or '',
+        'author': str(_conflict_author(conflict)),
+        'revision': conflict.transcription.revision,
+    }, status=409)
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -1068,18 +1094,12 @@ def transcription_toggle_flag(request, pk):
 
     try:
         idx = int(request.POST.get('segment_index', ''))
-    except (ValueError, TypeError):
+        transcription = revisions.toggle_flag(pk, idx)
+    except (ValueError, TypeError, IndexError):
         return HttpResponse(_('Invalid segment index.'), status=400)
-
-    if not (0 <= idx < len(transcription.segments or [])):
-        return HttpResponse(_('Invalid segment index.'), status=400)
-
-    segment = transcription.segments[idx]
-    segment['flagged'] = not segment.get('flagged', False)
-    transcription.save(update_fields=['segments'])
 
     return render(request, 'core/partials/segment_row.html', {
-        'segment': segment,
+        'segment': transcription.segments[idx],
         'index': idx,
         'transcription': transcription,
         'editable': request.POST.get('editable') == '1',
@@ -1105,7 +1125,11 @@ def transcription_rename_speaker(request, pk):
     if old_name == new_name:
         return HttpResponse(_('Names are the same, no changes made.'), status=200)
 
-    updated_count = transcription.rename_speaker(old_name, new_name)
+    try:
+        transcription, updated_count = revisions.rename_speaker(
+            pk, request.user, old_name, new_name, expected_revision=_expected_revision(request))
+    except revisions.EditConflict as conflict:
+        return _conflict_response(conflict)
 
     if updated_count > 0:
         # Return updated speakers list partial
@@ -1116,6 +1140,38 @@ def transcription_rename_speaker(request, pk):
         })
     else:
         return HttpResponse(_('Speaker "%(name)s" not found.') % {'name': old_name}, status=404)
+
+
+@login_required
+def transcription_history(request, pk):
+    """Edit history: who changed what, newest first."""
+    transcription = get_transcription_or_404(request.user, pk, 'view_history')
+    entries = list(transcription.revisions.select_related('author')[:revisions.MAX_REVISIONS])
+    # A sentence edit cannot be undone once a later edit replaced all sentences.
+    replaced_after = max((r.number for r in entries if 'before' in r.changes), default=0)
+    for entry in entries:
+        entry.restorable = (
+            transcription.access.allows('restore')
+            and ('before' in entry.changes or 'title' in entry.changes or entry.number > replaced_after))
+    return render(request, 'core/transcription_history.html', {
+        'transcription': transcription,
+        'entries': entries,
+    })
+
+
+@login_required
+@require_POST
+def transcription_restore(request, pk, number):
+    """Undo one recorded edit (written as a new revision)."""
+    transcription = get_transcription_or_404(request.user, pk, 'restore')
+    if not transcription.revisions.filter(number=number).exists():
+        raise Http404
+    try:
+        revisions.restore(pk, request.user, number)
+        messages.success(request, _('The earlier version was restored.'))
+    except revisions.RestoreNotPossible:
+        messages.error(request, _('This change cannot be undone: the whole text was replaced later.'))
+    return redirect('core:transcription_history', pk=pk)
 
 
 @ratelimit(key='user', rate='10/m', method='POST', block=True)
