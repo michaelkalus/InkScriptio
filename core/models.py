@@ -867,6 +867,30 @@ class SiteSettings(models.Model):
         help_text=_('Cloud models available to users, e.g. ["google-stt", "elevenlabs-stt"]')
     )
 
+    # Export formats offered in the transcription detail and accepted by the
+    # export views. Empty = all formats.
+    EXPORT_FORMATS = (
+        ('txt', 'TXT'),
+        ('pdf', 'PDF'),
+        ('docx', 'DOCX'),
+        ('srt', 'SRT'),
+        ('vtt', 'VTT'),
+    )
+    # Summaries are plain documents, subtitles make no sense for them.
+    SUMMARY_EXPORT_FORMATS = ('txt', 'pdf', 'docx')
+    # Formats that carry the AI disclosure as machine-readable metadata
+    # (PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).
+    AI_METADATA_EXPORT_FORMATS = ('pdf', 'docx', 'vtt')
+    # Device API ?format= values whose output has no place for metadata.
+    # JSON responses (text, segments) carry it in the 'ai_disclosure' key.
+    API_FORMATS_WITHOUT_METADATA = ('txt', 'srt')
+    enabled_export_formats = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_('Export formats offered to users. Nothing checked = all formats. '
+                    'SRT and VTT apply to transcriptions only.')
+    )
+
     # Ollama configuration
     ollama_base_url = models.URLField(
         default='http://localhost:11434',
@@ -936,6 +960,12 @@ class SiteSettings(models.Model):
     ai_disclosure_transcription_text = models.CharField(
         max_length=200, blank=True, default='P\u0159epis vytvo\u0159ila AI',
         help_text=_('Notice shown in transcription exports. Empty = no notice.')
+    )
+    ai_disclosure_metadata_formats_only = models.BooleanField(
+        default=False,
+        help_text=_('Allow only export formats that carry the AI notice as file metadata '
+                    '(PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and '
+                    'in the device API.')
     )
 
     # SSO / Azure AD
@@ -1158,6 +1188,25 @@ class SiteSettings(models.Model):
     def get_transcription_language_choices(self):
         """Return (code, name) pairs of the languages offered to users."""
         return transcription_languages.enabled_choices(self)
+
+    def get_export_formats(self):
+        """Export format keys allowed for transcriptions, in canonical order."""
+        keys = [key for key, _label in self.EXPORT_FORMATS]
+        if self.enabled_export_formats:
+            enabled = set(self.enabled_export_formats)
+            keys = [key for key in keys if key in enabled]
+        if self.ai_disclosure_metadata_formats_only:
+            keys = [key for key in keys if key in self.AI_METADATA_EXPORT_FORMATS]
+        return keys
+
+    def get_summary_export_formats(self):
+        """Export format keys allowed for summaries (no subtitle formats)."""
+        return [key for key in self.get_export_formats() if key in self.SUMMARY_EXPORT_FORMATS]
+
+    def is_api_format_allowed(self, fmt):
+        """Device API ?format=: refuse metadata-less formats when the AI Act switch is on."""
+        return not (self.ai_disclosure_metadata_formats_only
+                    and fmt in self.API_FORMATS_WITHOUT_METADATA)
 
     def get_enabled_summary_providers(self):
         """Vrátí povolené providery nebo výchozí."""

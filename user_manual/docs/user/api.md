@@ -101,6 +101,8 @@ GET /api/device/recordings/{job_id}?format=segments
 
 Pole `summary` (pokud shrnutí existuje) je v odpovědi u všech formátů.
 
+Pokud administrátor zapnul označení obsahu AI (AI Act čl. 50), obsahuje odpověď při `status: done` u všech formátů navíc pole `ai_disclosure` s větou pro přepis a/nebo shrnutí, např. `"ai_disclosure": {"transcript": "Přepis vytvořila AI", "summary": "Shrnutí vytvořila AI"}`. Když je označení vypnuté, pole v odpovědi není. Při ukládání výstupu do souboru ho zachovejte (např. jako metadata souboru).
+
 **`format=segments`:**
 
 ```json
@@ -139,6 +141,12 @@ Každý segment začíná řádkem `[HH:MM:SS]` (případně s ` <řečník>:`),
 
 ```json
 {"error": "unsupported format", "supported": ["text", "segments", "txt", "srt", "vtt"]}
+```
+
+Když administrátor zapne volbu **jen formáty s AI metadaty**, vrátí `format=txt` a `format=srt` (formáty bez místa pro metadata) `400`:
+
+```json
+{"error": "format disabled", "supported": ["text", "segments", "vtt"]}
 ```
 
 Parametr `format` funguje stejně i pro `GET /api/device/notes/{job_id}`. Na limity dotazů nemá vliv.

@@ -6246,3 +6246,30 @@ msgstr ""
 #: templates/core/transcription_edit.html
 msgid "Audio and video."
 msgstr ""
+
+msgid "Export formats offered to users. Nothing checked = all formats. SRT and VTT apply to transcriptions only."
+msgstr ""
+
+msgid "Allow only export formats that carry the AI notice as file metadata (PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and in the device API."
+msgstr ""
+
+msgid "Enabled export formats"
+msgstr ""
+
+msgid "enabled export formats"
+msgstr ""
+
+msgid "ai disclosure metadata formats only"
+msgstr ""
+
+msgid "Export Formats"
+msgstr ""
+
+msgid "Formats offered in the Export menu of a transcription and its summaries. Disabled formats are also refused by the export URLs. The switch \"metadata formats only\" in the AI Disclosure section narrows this list further."
+msgstr ""
+
+msgid "SRT (Subtitles)"
+msgstr ""
+
+msgid "VTT (Web subtitles)"
+msgstr ""

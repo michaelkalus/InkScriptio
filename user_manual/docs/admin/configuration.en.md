@@ -396,14 +396,28 @@ vytvořila AI"); an empty text also turns the notice off.
 | PDF | line under the title | Info `Subject` and `Keywords`; XMP packet with `dc:description` and `Iptc4xmpExt:DigitalSourceType` = `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` |
 | DOCX | line under the title | core properties Subject, Keywords, Comments; custom properties `AIGenerated` and `DigitalSourceType` |
 | TXT (web and device API `format=txt`) | line under the header | none (plain text has no metadata) |
-| WebVTT (device API) | none | `NOTE` block after the header |
-| SRT | none | none (the format has no comments) |
+| WebVTT (web and device API) | none | `NOTE` block after the header |
+| SRT (web and device API) | none | none (the format has no comments) |
+| Device API JSON (any `format`) | none | `ai_disclosure` object next to `transcript` / `summary` |
 | Copy to clipboard | first line of the copied text | none |
 
 The notice is added at export time, so it also applies to existing summaries
 and transcriptions; the stored text is not changed. Whether a verbatim
 transcript needs the marking at all is a legal question for the deployer —
 that is why it is off by default.
+
+**Metadata formats only** (same section) narrows the export formats to those
+that carry the notice as metadata: PDF, DOCX and VTT. TXT and SRT disappear
+from the Export menus, their export URLs return 404 and the device API answers
+`format=txt` / `format=srt` with `400 {"error": "format disabled"}`.
+
+## Export formats
+
+Admin → Site Settings → **Export Formats** lists TXT, PDF, DOCX, SRT and VTT as
+checkboxes. Nothing checked means all formats. The Export menu of a
+transcription shows the checked formats; summaries use only TXT, PDF and DOCX.
+A switched-off format is also refused by its export URL (404). The device API
+`format` parameter is governed only by the AI Disclosure switch above.
 
 ## Data directories
 

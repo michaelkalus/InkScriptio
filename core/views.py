@@ -825,6 +825,8 @@ def transcription_detail(request, pk):
         'anthropic_model_name': site_settings.anthropic_model,
         'summary_queue_processing': summary_queue_processing,
         'summary_queue_waiting': summary_queue_waiting,
+        'export_formats': site_settings.get_export_formats(),
+        'summary_export_formats': site_settings.get_summary_export_formats(),
     })
 
 
@@ -2121,17 +2123,18 @@ def delete_summary(request, pk, summary_id):
 
 @login_required
 def export_transcription(request, pk, format):
-    """Export transcription in TXT, PDF, or DOCX format."""
+    """Export transcription in one of the formats allowed by SiteSettings."""
     transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
 
-    # Validate format
-    if format not in ('txt', 'pdf', 'docx'):
+    # Validate format (only formats the admin allows)
+    if format not in SiteSettings.get().get_export_formats():
         raise Http404("Invalid format")
 
     # Import export utils
     from .export_utils import (
         generate_transcription_txt, generate_transcription_pdf,
-        generate_transcription_docx, sanitize_filename
+        generate_transcription_docx, generate_transcription_srt,
+        generate_transcription_vtt, sanitize_filename
     )
 
     # Generate filename
@@ -2142,18 +2145,22 @@ def export_transcription(request, pk, format):
     if format == 'txt':
         content = generate_transcription_txt(transcription, request=request)
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
+    elif format == 'srt':
+        content = generate_transcription_srt(transcription)
+        response = HttpResponse(content, content_type='application/x-subrip; charset=utf-8')
+    elif format == 'vtt':
+        content = generate_transcription_vtt(transcription)
+        response = HttpResponse(content, content_type='text/vtt; charset=utf-8')
     elif format == 'pdf':
         content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
     else:  # docx
         content = generate_transcription_docx(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         )
-        response['Content-Disposition'] = f'attachment; filename="{base_name}.docx"'
+    response['Content-Disposition'] = f'attachment; filename="{base_name}.{format}"'
 
     # Audit log
     AuditEvent.log(
@@ -2177,7 +2184,7 @@ def export_summary(request, pk, summary_id, format):
     )
 
     # Validate format
-    if format not in ('txt', 'pdf', 'docx'):
+    if format not in SiteSettings.get().get_summary_export_formats():
         raise Http404("Invalid format")
 
     # Import export utils

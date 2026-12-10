@@ -5,6 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Export formats are configurable in Site settings → Export Formats (`SiteSettings.enabled_export_formats`, checkboxes; nothing checked = all). Switched-off formats disappear from the Export menus of transcriptions and summaries and their export URLs return 404
+- SRT and VTT export of a transcription in the web UI (same generators as the device API; VTT carries the AI notice in a `NOTE` block). Summaries keep TXT/PDF/DOCX
+- AI Disclosure switch "metadata formats only" (`ai_disclosure_metadata_formats_only`, off by default): only formats that carry the AI notice as metadata (PDF, DOCX, VTT) are offered; TXT and SRT are refused in the web UI (404) and by the device API (`format=txt|srt` → `400 {"error": "format disabled"}`)
+- Device API: `ai_disclosure` object (`transcript` / `summary` notice) in every `status: done` response while the AI notice is switched on
+
 ### Changed
 
 - Notification emails (transcription completed or failed, welcome, password reset, automation summary, SSO admin notice) use the new look of the application: the logo above a light card, IBM Plex type, a status chip with the file name as the heading, and dates in a monospace font. The completed email also links to the list of transcriptions

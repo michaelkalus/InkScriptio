@@ -21,7 +21,7 @@ from django_ratelimit.decorators import ratelimit
 from accounts.api_auth import api_key_required
 from accounts.models import AuditEvent
 from core import languages as transcription_languages
-from core.models import AIToolResult, MediaFile, Transcription
+from core.models import AIToolResult, MediaFile, SiteSettings, Transcription
 from core.tasks import transcribe_audio
 from core.utils import validate_content_is_media
 
@@ -110,6 +110,19 @@ def _job_status_payload(transcription) -> dict:
             if result.result.get('status') == 'completed':
                 payload['summary'] = result.result.get('text', '')
                 break
+        # AI Act art. 50: the notice travels as metadata next to the content.
+        # Only present when the admin has the notice switched on.
+        site_settings = SiteSettings.get()
+        disclosure = {}
+        transcript_notice = site_settings.get_ai_disclosure('transcription')
+        if transcript_notice:
+            disclosure['transcript'] = transcript_notice
+        if 'summary' in payload:
+            summary_notice = site_settings.get_ai_disclosure('summary')
+            if summary_notice:
+                disclosure['summary'] = summary_notice
+        if disclosure:
+            payload['ai_disclosure'] = disclosure
     elif api_status == 'error':
         payload['error'] = transcription.error_message or (
             'cancelled' if transcription.status == Transcription.Status.CANCELLED
@@ -136,6 +149,14 @@ def recording_status(request, job_id):
     if fmt not in SUPPORTED_FORMATS:
         return JsonResponse(
             {'error': 'unsupported format', 'supported': SUPPORTED_FORMATS},
+            status=400)
+    site_settings = SiteSettings.get()
+    if not site_settings.is_api_format_allowed(fmt):
+        # AI Act switch: formats without room for the AI notice as metadata are off.
+        return JsonResponse(
+            {'error': 'format disabled',
+             'supported': [f for f in SUPPORTED_FORMATS
+                           if site_settings.is_api_format_allowed(f)]},
             status=400)
     try:
         job_uuid = uuid_module.UUID(job_id)
