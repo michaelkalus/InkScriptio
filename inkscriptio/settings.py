@@ -211,6 +211,10 @@ UNFOLD = {
                         "title": _("Shares"),
                         "link": reverse_lazy("admin:core_share_changelist"),
                     },
+                    {
+                        "title": _("Sharing groups"),
+                        "link": reverse_lazy("admin:core_sharegroup_changelist"),
+                    },
                 ],
             },
             {

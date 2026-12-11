@@ -42,7 +42,7 @@ the account does not exist, is outside the organization, or is switched off.
 | correct sentences, speakers and the title, add flags | – | yes | yes | yes |
 | see the edit history and undo changes | – | yes | yes | yes |
 | share with more people, change and end their shares | – | – | yes | yes |
-| create a link for the organization | – | – | – | yes |
+| create a link for the organization, share with a group | – | – | – | yes |
 | create and delete summaries, manage tags | – | – | – | yes |
 | delete the transcription or the recording | – | – | – | yes |
 
@@ -85,7 +85,26 @@ A share also ends by itself:
 - when the recording is deleted – the text stays shared, playback does not;
 - when the recipient's account is deactivated – for good;
 - when your account is deactivated or removed from the organization –
-  temporarily, for as long as that lasts.
+  temporarily, for as long as that lasts. The administrator can transfer the
+  transcriptions of a colleague who leaves to another owner; the shares then
+  continue under the new owner.
+
+## Sharing with a group
+
+When the administrator allowed it, the **Share** page also offers **Share
+with a group**. Groups (a department, for example) come from your
+organization's directory and the administrator prepares their list.
+
+- Everyone who was in the group at their last sign-in can open the
+  transcription and finds it under **Shared with me**. Nothing is sent to
+  anybody.
+- Membership is not kept in the application, it comes from the directory:
+  for somebody who joins or leaves the group, access changes after their next
+  sign-in.
+- A group gets the Viewer role, or Editor when the administrator allowed
+  that. The extent and the end date are set as for a share with one person.
+- A member of the group cannot remove such a transcription from their list;
+  the owner ends a share with a group.
 
 ## Link for the organization
 

@@ -81,6 +81,9 @@ Volitelná funkce, ve výchozím stavu vypnutá ([Site Settings → Sdílení](s
 - Odkaz pro organizaci (volitelný, výchozí vypnuto) není veřejný odkaz: otevře
   ho jen přihlášený účet téže organizace. Token z adresy se neukládá, v databázi
   je jen jeho otisk.
+- Sdílení se skupinou (volitelné, výchozí vypnuto) používá jen identifikátory
+  skupin, které poskytovatel identity poslal při přihlášení. Aplikace se na
+  členství nikam nedotazuje a žádná data o přepisech poskytovateli neposílá.
 - E-mail o novém sdílení (volitelný, výchozí vypnuto) odchází přes váš SMTP
   server a obsahuje jen jméno sdílejícího a odkaz do aplikace – žádný název
   souboru ani text.

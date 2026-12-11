@@ -38,7 +38,7 @@ vypnutý.
 | opravovat věty, mluvčí a název, přidávat vlaječky | – | ano | ano | ano |
 | vidět historii úprav a vracet změny | – | ano | ano | ano |
 | sdílet s dalšími lidmi, měnit a ukončovat jejich sdílení | – | – | ano | ano |
-| vytvořit odkaz pro organizaci | – | – | – | ano |
+| vytvořit odkaz pro organizaci, sdílet se skupinou | – | – | – | ano |
 | vytvářet a mazat shrnutí, spravovat štítky | – | – | – | ano |
 | mazat přepis nebo nahrávku | – | – | – | ano |
 
@@ -79,6 +79,23 @@ Sdílení skončí také samo:
 - smazáním nahrávky – text zůstává sdílený, přehrávání ne;
 - deaktivací účtu příjemce – natrvalo;
 - deaktivací vašeho účtu nebo vyřazením z organizace – dočasně, dokud to trvá.
+  Správce může přepisy odcházejícího kolegy převést na jiného vlastníka;
+  sdílení pak pokračují pod ním.
+
+## Sdílení se skupinou
+
+Když to správce povolil, nabídne stránka **Sdílet** také **Sdílet se
+skupinou**. Skupiny (například oddělení) pocházejí z adresáře vaší organizace
+a jejich seznam připravuje správce.
+
+- Přepis otevře každý, kdo byl při svém posledním přihlášení členem skupiny,
+  a najde ho ve **Sdíleno se mnou**. Nikomu se nic neposílá.
+- Členství se nebere z aplikace, ale z adresáře: kdo do skupiny přibude nebo
+  z ní odejde, tomu se přístup změní po dalším přihlášení.
+- Skupina dostává roli Čtenář, případně Editor, pokud to správce dovolil.
+  Rozsah a datum konce nastavíte stejně jako u sdílení s jedním člověkem.
+- Člen skupiny si takový přepis ze seznamu odebrat nemůže; sdílení se skupinou
+  ukončuje vlastník.
 
 ## Odkaz pro organizaci
 

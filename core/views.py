@@ -890,41 +890,57 @@ def transcription_delete(request, pk):
     transcription = get_transcription_or_404(request.user, pk, 'delete')
 
     if request.method == 'POST':
-        filename = transcription.display_filename
-        transcription_id = str(transcription.id)
-
-        # Audit log (before deletion)
-        AuditEvent.log(
-            AuditEvent.EventType.TRANSCRIPTION_DELETE,
-            request=request,
-            details={
-                'filename': filename,
-                'transcription_id': transcription_id,
-                'status': transcription.status,
-            }
-        )
-
-        # Delete media file if it exists
-        if transcription.media_file:
-            # Snapshot metadata for sibling transcriptions before deleting the file
-            for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
-                t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
-            if transcription.media_file.file:
-                transcription.media_file.file.delete(save=False)
-            transcription.media_file.delete()
-        
-        # Explicitly delete the transcription record
-        transcription.delete()
-
-        logger.info(
-            f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
-        )
-        messages.success(request, _('Deleted: %(filename)s') % {'filename': filename})
-        return redirect('core:transcription_list')
+        with transaction.atomic():
+            return _delete_transcription(request, _locked_for(request.user, pk, 'delete'))
 
     return render(request, 'core/transcription_confirm_delete.html', {
         'transcription': transcription,
     })
+
+
+def _locked_for(user, pk, action):
+    """The transcription row, locked (call inside a transaction), with the right
+    to `action` decided again on it: the owner may have changed since the
+    request was let in (a transfer of ownership)."""
+    transcription = Transcription.objects.select_for_update(of=('self',)).filter(pk=pk).first()
+    if transcription is None:
+        raise Http404
+    still_allowed(user, action)(transcription)
+    return transcription
+
+
+def _delete_transcription(request, transcription):
+    filename = transcription.display_filename
+    transcription_id = str(transcription.id)
+
+    # Audit log (before deletion)
+    AuditEvent.log(
+        AuditEvent.EventType.TRANSCRIPTION_DELETE,
+        request=request,
+        details={
+            'filename': filename,
+            'transcription_id': transcription_id,
+            'status': transcription.status,
+        }
+    )
+
+    # Delete media file if it exists
+    if transcription.media_file:
+        # Snapshot metadata for sibling transcriptions before deleting the file
+        for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
+            t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
+        if transcription.media_file.file:
+            transcription.media_file.file.delete(save=False)
+        transcription.media_file.delete()
+    
+    # Explicitly delete the transcription record
+    transcription.delete()
+
+    logger.info(
+        f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
+    )
+    messages.success(request, _('Deleted: %(filename)s') % {'filename': filename})
+    return redirect('core:transcription_list')
 
 
 @login_required
@@ -2626,8 +2642,10 @@ def transcription_add_tag(request, pk):
     if not name:
         return HttpResponse(status=400)
 
-    tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
-    transcription.tags.add(tag)
+    with transaction.atomic():
+        _locked_for(request.user, pk, 'manage_tags')
+        tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+        transcription.tags.add(tag)
 
     AuditEvent.log(AuditEvent.EventType.TAG_ADD, request=request,
                    details={'tag': name, 'transcription_id': str(pk)})
@@ -2649,7 +2667,9 @@ def transcription_remove_tag(request, pk):
         return HttpResponse(status=400)
 
     tag = get_object_or_404(Tag, pk=tag_id, owner=request.user)
-    transcription.tags.remove(tag)
+    with transaction.atomic():
+        _locked_for(request.user, pk, 'manage_tags')
+        transcription.tags.remove(tag)
 
     AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
                    details={'tag': tag.name, 'transcription_id': str(pk)})

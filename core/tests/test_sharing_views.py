@@ -50,6 +50,7 @@ class SharingViewsBase(SharingTestCase):
              {'email': 'stranger@example.com', 'role': 'viewer'}),
             ('share', 'post', self.url('share_update', share_id=self.viewer_share.pk), {'role': 'viewer'}),
             ('share', 'post', self.url('share_revoke', share_id=self.editor_share.pk), {}),
+            ('org_link', 'post', self.url('share_group_add'), {'role': 'viewer'}),
             ('org_link', 'post', self.url('org_link_create'), {'role': 'viewer'}),
             ('org_link', 'post', self.url('org_link_update'), {'role': 'viewer'}),
             ('org_link', 'post', self.url('org_link_revoke'), {}),

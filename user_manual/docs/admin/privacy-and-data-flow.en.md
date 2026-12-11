@@ -81,6 +81,10 @@ An optional feature, off by default ([Site Settings → Sharing](site-settings.m
 - A link for the organization (optional, off by default) is not a public
   link: only a signed-in account of the same organization can open it. The
   token from the address is not stored, the database holds only its hash.
+- Sharing with a group (optional, off by default) uses only the group
+  identifiers the identity provider sent at sign-in. The application asks
+  nobody about membership and sends the provider no data about
+  transcriptions.
 - The email about a new share (optional, off by default) goes through your
   SMTP server and holds only the name of the person sharing and a link to the
   application – no file name and no text.

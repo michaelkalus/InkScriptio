@@ -64,6 +64,7 @@ class AuditEvent(models.Model):
         SHARED_EDIT = 'shared_edit', _('Shared Transcription Edited')
         SHARED_EXPORT = 'shared_export', _('Shared Transcription Exported')
         SHARE_JOINED = 'share_joined', _('Share Link Opened')
+        OWNERSHIP_TRANSFERRED = 'ownership_transferred', _('Transcription Ownership Transferred')
 
     user = models.ForeignKey(
         User,

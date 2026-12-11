@@ -16,6 +16,7 @@ urlpatterns = [
     path('transcriptions/<uuid:pk>/shares/<uuid:share_id>/update/', share_views.share_update, name='share_update'),
     path('transcriptions/<uuid:pk>/shares/<uuid:share_id>/revoke/', share_views.share_revoke, name='share_revoke'),
     path('transcriptions/<uuid:pk>/leave/', share_views.share_leave, name='share_leave'),
+    path('transcriptions/<uuid:pk>/shares/group/', share_views.share_group_add, name='share_group_add'),
     path('transcriptions/<uuid:pk>/shares/link/', share_views.org_link_create, name='org_link_create'),
     path('transcriptions/<uuid:pk>/shares/link/update/', share_views.org_link_update, name='org_link_update'),
     path('transcriptions/<uuid:pk>/shares/link/revoke/', share_views.org_link_revoke, name='org_link_revoke'),
