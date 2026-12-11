@@ -856,9 +856,8 @@ def transcription_detail(request, pk):
         'anthropic_model_name': site_settings.anthropic_model,
         'summary_queue_processing': summary_queue_processing,
         'summary_queue_waiting': summary_queue_waiting,
-        'export_formats': site_settings.get_export_formats() if access.allows('export') else [],
-        'summary_export_formats': (
-            site_settings.get_summary_export_formats() if access.allows('export') else []),
+        'export_formats': sharing.export_formats(access, site_settings),
+        'summary_export_formats': sharing.export_formats(access, site_settings, 'summary'),
     })
 
 
@@ -2295,7 +2294,7 @@ def export_transcription(request, pk, format):
     transcription = get_transcription_or_404(request.user, pk, 'export')
 
     # Validate format (only formats the admin allows)
-    if format not in SiteSettings.get().get_export_formats():
+    if format not in sharing.export_formats(transcription.access, SiteSettings.get()):
         raise Http404("Invalid format")
 
     # Import export utils
@@ -2360,7 +2359,7 @@ def export_summary(request, pk, summary_id, format):
         summary.template = None
 
     # Validate format
-    if format not in SiteSettings.get().get_summary_export_formats():
+    if format not in sharing.export_formats(transcription.access, SiteSettings.get(), 'summary'):
         raise Http404("Invalid format")
 
     # Import export utils

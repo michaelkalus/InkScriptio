@@ -202,6 +202,11 @@ def send_notification_email(self, notification_type, user_id, context=None):
             elif notification_type == 'transcription_failed':
                 _send_transcription_failed_email(user, ctx)
             elif notification_type == 'transcription_shared':
+                # The share may have ended, or the recipient opted out, since it was queued
+                from core.sharing import should_notify
+                if not should_notify(ctx.get('share_id')):
+                    logger.info('Email skipped: share notification no longer wanted')
+                    return
                 _send_transcription_shared_email(user, ctx)
             else:
                 logger.warning(f"Email skipped: unknown notification type '{notification_type}'")

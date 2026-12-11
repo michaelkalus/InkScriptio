@@ -18,7 +18,7 @@ from django.utils.translation import gettext as _
 
 from accounts.models import AuditEvent
 
-from .access import SHARE_ROLES, get_access, role_cap
+from .access import ACTIONS, SHARE_ROLES, effective_role, get_access, is_valid_principal, role_cap
 from .models import Share, ShareMember, SiteSettings, Transcription
 
 User = get_user_model()
@@ -183,16 +183,37 @@ def _lock(transcription_id):
     return Transcription.objects.select_for_update().get(pk=transcription_id)
 
 
+def _grant(actor, transcription, site):
+    """What lets the actor manage the shares of the (freshly read) transcription:
+    None for the owner, the actor's own personal share for a manager. Raises otherwise.
+
+    Only a personal share makes a manager, so what a manager may pass on is
+    measured by that share alone - not by a link or a group they also have.
+    """
+    refusal = ShareError(_('You cannot manage the sharing of this transcription.'), 'not_allowed')
+    access = get_access(actor, transcription)
+    if access.is_owner:
+        return None
+    if not access.allows('share'):
+        raise refusal
+    own = Share.objects.usable_by(actor).filter(
+        transcription=transcription, scope=Share.Scope.USER, recipient=actor).first()
+    if own is None or effective_role(own, site) < ACTIONS['share']:
+        raise refusal
+    return own
+
+
 def _authorize(actor, transcription, site, owner_only=False):
-    """The actor may manage the shares of the (freshly read) transcription right now."""
+    """The actor may manage the shares of the (freshly read) transcription right now.
+    Returns the manager's own share, None for the owner."""
     if not can_share(actor, site):
         raise ShareError(_('Sharing is not available for your account.'), 'sharing_unavailable')
     if transcription.is_ephemeral or transcription.status != Transcription.Status.COMPLETED:
         raise ShareError(_('Only a completed transcription can be shared.'), 'not_completed')
-    access = get_access(actor, transcription)
-    if not access.allows('share') or (owner_only and not access.is_owner):
+    grant = _grant(actor, transcription, site)
+    if owner_only and grant is not None:
         raise ShareError(_('You cannot manage the sharing of this transcription.'), 'not_allowed')
-    return access
+    return grant
 
 
 def _later(first, second):
@@ -202,37 +223,48 @@ def _later(first, second):
     return first is None or first > second
 
 
-def _within_own(access, wanted, current=None):
-    """A manager cannot give more than their own share has: no extent they lack
-    and no end later than their own. What a share already has may stay."""
-    if access.is_owner:
+FLAGS = ('include_summary', 'include_audio', 'allow_export')
+
+
+def _within_own(grant, wanted, role, current=None):
+    """A manager cannot give more than their own share has: no extent they lack,
+    and nothing they add or raise may outlast their own share. Narrowing a
+    share and leaving it as it is stay possible."""
+    if grant is None:
         return
-    have = {
-        'include_summary': access.include_summary,
-        'include_audio': access.include_audio,
-        'allow_export': access.allow_export,
-    }
-    for flag, allowed in have.items():
-        if wanted[flag] and not allowed and not (current is not None and getattr(current, flag)):
-            raise ShareError(_('You cannot give more than your own share has.'), 'beyond_own')
-    own_end = access.share.expires_at
-    unchanged = current is not None and current.expires_at == wanted['expires_at']
-    if not unchanged and _later(wanted['expires_at'], own_end):
+    raising = current is None or SHARE_ROLES.get(role, 0) > SHARE_ROLES[current.role]
+    for flag in FLAGS:
+        if wanted[flag] and not (current is not None and getattr(current, flag)):
+            raising = True
+            if not getattr(grant, flag):
+                raise ShareError(_('You cannot give more than your own share has.'), 'beyond_own')
+    extending = current is None or _later(wanted['expires_at'], current.expires_at)
+    if (raising or extending) and _later(wanted['expires_at'], grant.expires_at):
         raise ShareError(_('The share cannot last longer than your own.'), 'beyond_own')
+
+
+def should_notify(share_id):
+    """Is the email about this share still wanted? Checked again right before it is sent."""
+    site = SiteSettings.get()
+    if not (site.email_notifications_enabled and site.sharing_email_notifications):
+        return False
+    share = Share.objects.current().filter(pk=share_id, scope=Share.Scope.USER).select_related(
+        'recipient__profile').first()
+    if share is None or not Share.objects.usable_by(share.recipient).filter(pk=share.pk).exists():
+        return False
+    profile = getattr(share.recipient, 'profile', None)
+    return bool(share.recipient.email and profile is not None and profile.email_notifications)
 
 
 def _notify(share, actor):
     """Email the recipient about a new share, when the administrator and the
     recipient both want such messages. No title and no text in it."""
-    site = SiteSettings.get()
-    if not (site.email_notifications_enabled and site.sharing_email_notifications):
+    if not should_notify(share.pk):
         return
     recipient = share.recipient
-    profile = getattr(recipient, 'profile', None)
-    if not recipient.email or profile is None or not profile.email_notifications:
-        return
     from .notifications import send_notification_email
-    context = {'transcription_id': str(share.transcription_id), 'sharer_name': display_name(actor)}
+    context = {'transcription_id': str(share.transcription_id), 'share_id': str(share.pk),
+               'sharer_name': display_name(actor)}
     transaction.on_commit(
         lambda: send_notification_email.delay('transcription_shared', recipient.pk, context))
 
@@ -245,28 +277,31 @@ def share_with(transcription, actor, recipient, role, *, include_summary=True, i
     """
     site = SiteSettings.get()
     with transaction.atomic():
+        # Lock order everywhere: the user's row, then the transcription (a
+        # deactivation holds the user's row while its signal ends the shares).
+        # Holding the recipient's row makes a deactivation wait for us; its
+        # signal then finds the new share and ends it.
+        if recipient is not None:
+            list(User.objects.select_for_update().filter(pk=recipient.pk).values_list('pk', flat=True))
         transcription = _lock(transcription.pk)
-        access = _authorize(actor, transcription, site)
+        grant = _authorize(actor, transcription, site)
         wanted = {'include_summary': include_summary, 'include_audio': include_audio,
                   'allow_export': allow_export, 'expires_at': expires_at}
         # The role is checked before the recipient: the answer to a bad role must
         # not tell whether the address belongs to a colleague.
         _check_role(role, Share.Scope.USER, site)
-        # Locking the recipient's row makes a deactivation wait for us; its
-        # signal then finds the new share and ends it.
-        eligible = recipient is not None and recipient.pk != actor.pk and list(
-            _eligible_recipients(transcription.owner, site).select_for_update(of=('self',))
-            .filter(pk=recipient.pk).values_list('pk', flat=True))
+        eligible = recipient is not None and recipient.pk != actor.pk and (
+            _eligible_recipients(transcription.owner, site).filter(pk=recipient.pk).exists())
         if not eligible:
             raise ShareError(
                 _('This person cannot be found in your organization.'), 'recipient_not_found')
         share = Share.objects.active().filter(
             transcription=transcription, scope=Share.Scope.USER, recipient=recipient).first()
         if share is not None:
-            _within_own(access, wanted, share)
+            _within_own(grant, wanted, role, share)
             return _apply_changes(
                 share, actor, site, role, include_summary, include_audio, allow_export, expires_at, request)
-        _within_own(access, wanted)
+        _within_own(grant, wanted, role)
         _check_expiry(expires_at, site)
         share = Share.objects.create(
             transcription=transcription, recipient=recipient, role=role,
@@ -298,9 +333,9 @@ def _apply_changes(share, actor, site, role, include_summary, include_audio, all
     return share
 
 
-def _own(share, actor, access):
+def _own(share, actor, grant):
     """Rules of a manager: not the own share, and nothing about the link."""
-    if access.is_owner:
+    if grant is None:
         return
     if share.scope != Share.Scope.USER or share.recipient_id == actor.pk:
         raise ShareError(_('You cannot manage the sharing of this transcription.'), 'not_allowed')
@@ -312,11 +347,11 @@ def update_share(share, actor, role, *, include_summary, include_audio, allow_ex
     site = SiteSettings.get()
     with transaction.atomic():
         transcription = _lock(share.transcription_id)
-        access = _authorize(actor, transcription, site)
+        grant = _authorize(actor, transcription, site)
         share = Share.objects.active().select_related('transcription').get(pk=share.pk)
-        _own(share, actor, access)
-        _within_own(access, {'include_summary': include_summary, 'include_audio': include_audio,
-                             'allow_export': allow_export, 'expires_at': expires_at}, share)
+        _own(share, actor, grant)
+        _within_own(grant, {'include_summary': include_summary, 'include_audio': include_audio,
+                            'allow_export': allow_export, 'expires_at': expires_at}, role, share)
         return _apply_changes(
             share, actor, site, role, include_summary, include_audio, allow_export, expires_at, request)
 
@@ -337,10 +372,10 @@ def revoke_as(share, actor, *, request=None):
     """End a share on behalf of the owner or a manager (checked under the lock)."""
     with transaction.atomic():
         transcription = _lock(share.transcription_id)
-        access = get_access(actor, transcription)
-        if not can_share(actor) or not access.allows('share'):
-            raise ShareError(_('You cannot manage the sharing of this transcription.'), 'not_allowed')
-        _own(share, actor, access)
+        site = SiteSettings.get()
+        if not can_share(actor, site):
+            raise ShareError(_('Sharing is not available for your account.'), 'sharing_unavailable')
+        _own(share, actor, _grant(actor, transcription, site))
         return revoke(share, actor, request=request)
 
 
@@ -440,35 +475,44 @@ def join_org_link(user, token, *, request=None):
 
     None for every reason alike (unknown, ended or expired link, another
     organization, links switched off): the answer must not tell which.
+    Everything is decided on fresh rows under the locks, so a link that ended,
+    a switch or an organization that changed while we waited count.
     """
-    site = SiteSettings.get()
-    if not token or len(token) > TOKEN_MAX_LENGTH or not org_links_available(user, site):
+    if not token or len(token) > TOKEN_MAX_LENGTH or not is_valid_principal(user):
         return None
-    share = (Share.objects.current().filter(scope=Share.Scope.ORG, token_hash=hash_token(token))
-             .select_related('transcription', 'transcription__owner__profile').first())
-    if share is None:
+    found = Share.objects.filter(scope=Share.Scope.ORG, token_hash=hash_token(token)).values_list(
+        'pk', 'transcription_id').first()
+    if found is None:
         return None
-    transcription = share.transcription
-    owner = transcription.owner
-    if transcription.owner_id == user.pk:
-        return transcription
-    organization_id = organization_id_of(user)
-    if (transcription.is_ephemeral or not owner.is_active or site.demo_user_id == owner.pk
-            or share.organization_id != organization_id
-            or organization_id_of(owner) != organization_id):
+    share_id, transcription_id = found
+    try:
+        with transaction.atomic():
+            # The user's row first, then the transcription (see share_with)
+            member_user = User.objects.select_for_update(of=('self',)).filter(
+                pk=user.pk, is_active=True).select_related('profile').first()
+            if member_user is None:
+                return None
+            transcription = _lock(transcription_id)
+            site = SiteSettings.get()
+            share = Share.objects.current().filter(pk=share_id).first()
+            if share is None or not org_links_available(member_user, site):
+                return None
+            if transcription.owner_id == member_user.pk:
+                return transcription
+            owner = User.objects.select_related('profile').get(pk=transcription.owner_id)
+            organization_id = organization_id_of(member_user)
+            if (transcription.is_ephemeral or not owner.is_active or site.demo_user_id == owner.pk
+                    or share.organization_id != organization_id
+                    or organization_id_of(owner) != organization_id):
+                return None
+            share.transcription = transcription
+            _member, created = ShareMember.objects.get_or_create(share=share, user=member_user)
+            if created:
+                _log(AuditEvent.EventType.SHARE_JOINED, member_user, share, request,
+                     member_id=member_user.pk)
+            return transcription
+    except (Transcription.DoesNotExist, User.DoesNotExist):
         return None
-    with transaction.atomic():
-        _lock(transcription.pk)
-        # Locking the user's row makes a deactivation wait; it then removes the membership.
-        if not list(User.objects.select_for_update().filter(
-                pk=user.pk, is_active=True).values_list('pk', flat=True)):
-            return None
-        if not Share.objects.current().filter(pk=share.pk).exists():
-            return None
-        member, created = ShareMember.objects.get_or_create(share=share, user=user)
-        if created:
-            _log(AuditEvent.EventType.SHARE_JOINED, user, share, request, member_id=user.pk)
-    return transcription
 
 
 def log_access(event_type, request, transcription, **extra):
@@ -508,3 +552,15 @@ def role_name(access):
     names = {role: label for value, label in Share.ShareRole.choices
              for role in [SHARE_ROLES[value]]}
     return names.get(access.role, '') if access.share is not None else ''
+
+
+def export_formats(access, site, kind='transcription'):
+    """Export formats the access may use. A recipient never gets a format that
+    cannot carry the AI notice while the notice is switched on (SRT has no
+    place for it), so a shared export always has it."""
+    if not access.allows('export'):
+        return []
+    formats = site.get_summary_export_formats() if kind == 'summary' else site.get_export_formats()
+    if not access.is_owner and site.get_ai_disclosure(kind):
+        formats = [fmt for fmt in formats if fmt != 'srt']
+    return formats

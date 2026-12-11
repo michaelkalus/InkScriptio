@@ -7158,3 +7158,15 @@ msgstr "Nemůžete udělit víc, než má vaše vlastní sdílení."
 
 msgid "The share cannot last longer than your own."
 msgstr "Sdílení nemůže trvat déle než vaše vlastní."
+
+msgid "Shared transcription"
+msgstr "Sdílený přepis"
+
+msgid "This address holds no link. Open the whole link you were given."
+msgstr "Tato adresa neobsahuje odkaz. Otevřete celý odkaz, který jste dostali."
+
+msgid "A colleague gave you a link to a transcription. Opening it adds the transcription to Shared with me; its owner sees that you opened it."
+msgstr "Kolega vám poslal odkaz na přepis. Otevřením se přepis přidá do Sdíleno se mnou; jeho vlastník uvidí, že jste ho otevřeli."
+
+msgid "Sign in with your own account to open the link."
+msgstr "Pro otevření odkazu se přihlaste vlastním účtem."

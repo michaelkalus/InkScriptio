@@ -205,16 +205,20 @@ own transcriptions.
 | `sharing_email_notifications` | The recipient of a new share gets an email (name of the person sharing and a link to the application, no title and no text). Needs email notifications to be on and goes only to users who have them on in their settings. Default: off |
 
 Link for the organization: the address holds a random token (256 bits), the
-database only its SHA-256 hash, and the owner sees the address once. The link
-by itself opens nothing – signing in with an account of the same organization
-is required; every first opening goes to the audit log (`Share Link Opened`)
+database only its SHA-256 hash, and the owner sees the address once. The token
+is in the part of the address after `#`, which a browser does not send to the
+server, so it is not in the access log, the Referer header or the address of
+the sign-in page. The link by itself opens nothing – signing in with an
+account of the same organization and confirming with a button is required;
+every first opening goes to the audit log (`Share Link Opened`)
 and the share in the administration shows who opened the link. A
 transcription has at most one valid link. An invalid, expired and foreign
 link all get the same answer (404).
 
 Export by a recipient (when the share allows it) uses the same generators as
 the owner's export, so it carries the same AI notice and follows the same list
-of enabled formats. Every such export is in the audit log (`Shared
+of enabled formats. While the notice for transcriptions is on, a recipient
+does not get the SRT format, which cannot carry it. Every such export is in the audit log (`Shared
 Transcription Exported`).
 
 Who takes part in sharing:

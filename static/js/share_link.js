@@ -3,7 +3,14 @@
   "use strict";
   var input = document.getElementById("link-url");
   var button = document.getElementById("link-copy");
+  var box = document.getElementById("link-once");
   if (!input || !button) return;
+  // This page answered the form that made the link. Point the address bar at
+  // the sharing page, so a reload does not send the form again (and replace
+  // the link that was just copied).
+  if (box && box.dataset.pageUrl && window.history.replaceState) {
+    window.history.replaceState(null, "", box.dataset.pageUrl);
+  }
   input.addEventListener("focus", function () { input.select(); });
   button.addEventListener("click", function () {
     var done = function () { button.textContent = button.dataset.done; };

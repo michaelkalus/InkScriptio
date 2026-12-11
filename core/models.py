@@ -775,7 +775,9 @@ class ShareQuerySet(models.QuerySet):
         site = SiteSettings.get()
         if not site.sharing_enabled or site.demo_user_id == user.pk:
             return self.none()
-        organization_id = UserProfile.objects.filter(user=user).values_list(
+        # Read from the database, not from the user object: a request that waited
+        # for a lock must see a deactivation that was committed meanwhile.
+        organization_id = UserProfile.objects.filter(user=user, user__is_active=True).values_list(
             'organization_id', flat=True).first()
         if organization_id is None:
             return self.none()

@@ -3,6 +3,7 @@ import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -10,8 +11,9 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_ratelimit.decorators import ratelimit
 
 from . import sharing
@@ -52,7 +54,11 @@ def _expiry_date(share):
     return timezone.localtime(last_moment).date().isoformat()
 
 
-LINK_SESSION_KEY = 'share_link_once'
+def _link_address(request, token):
+    """Address of a link. The token is in the fragment: browsers do not send it
+    to the server, so it stays out of access logs, the Referer header and the
+    address the sign-in page returns to."""
+    return request.build_absolute_uri(reverse('core:share_join')) + '#' + token
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -75,7 +81,13 @@ def transcription_shares(request, pk):
         except sharing.ShareError as error:
             messages.error(request, error.message)
         return redirect('core:transcription_shares', pk=pk)
+    return _shares_page(request, transcription)
 
+
+def _shares_page(request, transcription, link_url=''):
+    site = SiteSettings.get()
+    is_owner = transcription.access.is_owner
+    pk = transcription.pk
     shares = (Share.objects.active().filter(transcription=transcription, scope=Share.Scope.USER)
               .exclude(recipient=request.user)
               .select_related('recipient', 'recipient__profile'))
@@ -94,10 +106,14 @@ def transcription_shares(request, pk):
     link = sharing.org_link(transcription) if is_owner else None
     links_enabled = is_owner and site.sharing_org_links_enabled
     link_roles = _role_options(role_cap(Share.Scope.ORG, site))
-    link_once = request.session.pop(LINK_SESSION_KEY, None)
     default_expiry = sharing.default_expiry_date(site)
     latest = sharing.latest_expiry(site)
-    own_end = None if is_owner else transcription.access.share.expires_at
+    # A manager passes on no more than their own personal share has
+    grant = transcription.access if is_owner else Share.objects.usable_by(request.user).filter(
+        transcription=transcription, scope=Share.Scope.USER, recipient=request.user).first()
+    if grant is None:
+        raise PermissionDenied
+    own_end = None if is_owner else grant.expires_at
     if own_end is not None:
         latest = min(latest, own_end) if latest else own_end
         own_day = timezone.localtime(own_end - datetime.timedelta(seconds=1)).date()
@@ -110,8 +126,7 @@ def transcription_shares(request, pk):
         'directory_lookup': site.sharing_recipient_lookup == 'directory',
         'shareable': transcription.status == Transcription.Status.COMPLETED,
         'default_allow_export': site.sharing_default_allow_export,
-        # A manager cannot give more than the own share has
-        'grant': transcription.access,
+        'grant': grant,
         'default_expiry': default_expiry.isoformat() if default_expiry else '',
         'today': timezone.localdate().isoformat(),
         'latest_expiry': _expiry_date_of(latest),
@@ -121,7 +136,7 @@ def transcription_shares(request, pk):
         'link_expires': _expiry_date(link),
         'link_roles': _with_current(link_roles, link) if link else link_roles,
         'link_users': link.members.count() if link else 0,
-        'link_url': link_once['url'] if link_once and link_once.get('pk') == str(pk) and link else '',
+        'link_url': link_url if link else '',
     })
 
 
@@ -188,20 +203,22 @@ def _own_transcription(request, pk):
 @login_required
 @require_POST
 def org_link_create(request, pk):
-    """Make the link (a new one replaces the previous one). Its address is shown once."""
+    """Make the link (a new one replaces the previous one).
+
+    Its address is shown once, in this very answer: it is not kept anywhere
+    (no session, no message), so the page is not redirected.
+    """
     transcription = _own_transcription(request, pk)
     try:
         _share, token = sharing.create_org_link(
             transcription, request.user, request.POST.get('role', ''),
             request=request, **_extent(request))
-        request.session[LINK_SESSION_KEY] = {
-            'pk': str(pk),
-            'url': request.build_absolute_uri(reverse('core:share_join', kwargs={'token': token})),
-        }
-        messages.success(request, _('The link was created. Copy it now, it will not be shown again.'))
     except sharing.ShareError as error:
         messages.error(request, error.message)
-    return redirect('core:transcription_shares', pk=pk)
+        return redirect('core:transcription_shares', pk=pk)
+    response = _shares_page(request, transcription, link_url=_link_address(request, token))
+    response['Cache-Control'] = 'no-store'
+    return response
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -234,18 +251,32 @@ def org_link_revoke(request, pk):
     return redirect('core:transcription_shares', pk=pk)
 
 
-@ratelimit(key='user', rate='30/m', method=ratelimit.ALL, block=True)
-@login_required
-@require_GET
-def share_join(request, token):
-    """A user of the organization opens a link: from now on the transcription is
-    in their "Shared with me". Any reason it cannot be opened is the same 404."""
-    transcription = sharing.join_org_link(request.user, token, request=request)
-    if transcription is None:
-        raise Http404
-    response = redirect('core:transcription_detail', pk=transcription.pk)
+@ratelimit(key='user_or_ip', rate='30/m', method=ratelimit.ALL, block=True)
+@require_http_methods(['GET', 'POST'])
+def share_join(request):
+    """Opening a link for the organization.
+
+    The address carries the token in its fragment, which never reaches the
+    server. GET is a page that says nothing about any transcription; its
+    script hands the token back in a POST once the signed-in user confirms.
+    Any reason the link cannot be opened is the same 404.
+    """
+    if request.method == 'GET':
+        response = render(request, 'core/share_join.html', {
+            'login_url': f"{reverse('accounts:login')}?{urlencode({'next': request.path})}",
+        })
+    elif not request.user.is_authenticated:
+        return redirect_to_login(request.path)
+    else:
+        transcription = sharing.join_org_link(request.user, request.POST.get('token', ''), request=request)
+        if transcription is None:
+            raise Http404
+        response = redirect('core:transcription_detail', pk=transcription.pk)
     response['Cache-Control'] = 'no-store'
-    response['Referrer-Policy'] = 'no-referrer'
+    # Not 'no-referrer': the browser would then send "Origin: null" with the
+    # form and the CSRF check would refuse it. The token is in the fragment,
+    # which is never part of a referrer.
+    response['Referrer-Policy'] = 'same-origin'
     return response
 
 

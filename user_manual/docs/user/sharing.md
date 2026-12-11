@@ -44,12 +44,14 @@ vypnutý.
 
 Roli **Správce** nabízí aplikace jen tehdy, když ji povolil správce systému.
 Správce přepisu nemůže měnit své vlastní sdílení (může se ho jen vzdát),
-sdílí jen s lidmi z organizace vlastníka a nemůže dát víc, než sám má: když
-jeho sdílení nezahrnuje nahrávku nebo export, nemůže je udělit ani ostatním,
-a jím vytvořené sdílení neskončí později než jeho vlastní.
+sdílí jen s lidmi z organizace vlastníka a nemůže dát víc, než má jeho vlastní
+osobní sdílení: když nezahrnuje nahrávku nebo export, nemůže je udělit ani
+ostatním, a co vytvoří nebo rozšíří, neskončí později než jeho vlastní sdílení.
+Co má jen díky odkazu pro organizaci, dál předat nemůže.
 
 - Export příjemce je stejný jako váš, včetně upozornění, že text vytvořila
-  umělá inteligence. Exportovaný soubor už aplikace nemá pod kontrolou; export
+  umělá inteligence. Formát SRT, do kterého upozornění vložit nelze, příjemce
+  při zapnutém upozornění nedostane. Exportovaný soubor už aplikace nemá pod kontrolou; export
   povolujte jen tam, kde to nevadí.
 
 - Nahrávku lze příjemci jen přehrát. Stažení původního souboru nabízeno není.
@@ -89,8 +91,9 @@ Bez přihlášení a pro lidi mimo organizaci odkaz nefunguje.
 - Odkaz dává roli Čtenář, případně Editor, pokud to správce dovolil. Rozsah
   (shrnutí, nahrávka, export, datum konce) můžete kdykoli změnit, odkaz přitom
   zůstává stejný.
-- Kdo odkaz otevře, má přepis ve **Sdíleno se mnou**. U odkazu vidíte, kolik
-  lidí ho otevřelo.
+- Kdo odkaz otevře, přihlásí se a potvrdí tlačítkem **Otevřít přepis**. Od té
+  chvíle má přepis ve **Sdíleno se mnou**. U odkazu vidíte, kolik lidí ho
+  otevřelo.
 - **Vypnout odkaz** ukončí přístup všem, kdo ho otevřeli. Totéž udělá
   vytvoření nového odkazu: přepis může mít jen jeden platný odkaz.
 - Odkaz posílejte jen lidem, kterým je přepis určen. Kdokoli z organizace, ke
