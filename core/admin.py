@@ -88,11 +88,13 @@ class TranscriptionRevisionAdmin(UnfoldModelAdmin):
 @admin.register(Share)
 class ShareAdmin(UnfoldModelAdmin):
     """Who shares which transcription with whom. Shares are made by owners; here they can only be ended."""
-    list_display = ['transcription', 'owner_name', 'recipient', 'role', 'created_at', 'revoked_at']
-    list_filter = ['role', 'created_at', 'revoked_at']
+    list_display = ['transcription', 'owner_name', 'scope', 'recipient', 'role', 'created_at',
+                    'expires_at', 'revoked_at']
+    list_filter = ['scope', 'role', 'created_at', 'revoked_at']
     search_fields = ['recipient__username', 'recipient__email', 'transcription__owner__username']
-    fields = ['transcription', 'recipient', 'role', 'include_summary', 'include_audio',
-              'created_by', 'created_at', 'revoked_at', 'revoked_by']
+    fields = ['transcription', 'scope', 'recipient', 'organization', 'role', 'include_summary',
+              'include_audio', 'allow_export', 'expires_at', 'opened_by', 'created_by', 'created_at',
+              'revoked_at', 'revoked_by']
     readonly_fields = fields
     actions = ['revoke_selected']
 
@@ -103,6 +105,12 @@ class ShareAdmin(UnfoldModelAdmin):
     @admin.display(description=_('Owner'))
     def owner_name(self, obj):
         return obj.transcription.owner
+
+    @admin.display(description=_('Opened by'))
+    def opened_by(self, obj):
+        if obj.scope != Share.Scope.ORG:
+            return '-'
+        return ', '.join(str(member.user) for member in obj.members.select_related('user')) or '-'
 
     def has_revoke_permission(self, request):
         return request.user.is_active and request.user.is_superuser
@@ -420,6 +428,12 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'sharing_enabled',
                 'sharing_max_role',
                 'sharing_recipient_lookup',
+                'sharing_org_links_enabled',
+                'sharing_org_link_max_role',
+                'sharing_default_expiry_days',
+                'sharing_max_expiry_days',
+                'sharing_default_allow_export',
+                'sharing_email_notifications',
             ),
             'description': _('Sharing of transcriptions between users of the same organization. '
                            'An account takes part only when it has an organization in its profile '

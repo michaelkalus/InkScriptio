@@ -9,7 +9,7 @@
     <a href="{% url 'core:transcription_detail' pk=transcription.id %}" class="text-sm text-stone-600 hover:text-ink-700">&larr; {% trans "Back to transcription" %}</a>
     <p class="mt-2 text-sm font-medium text-ink-700">{% trans "Sharing" %}</p>
     <h1 class="break-words text-2xl font-display font-semibold text-stone-900">{{ transcription.title|default:transcription.display_filename }}</h1>
-    <p class="mt-1 text-sm text-stone-600">{% trans "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, export, tag and summarize it." %}</p>
+    <p class="mt-1 text-sm text-stone-600">{% if is_owner %}{% trans "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, tag and summarize it." %}{% else %}{% trans "You manage the sharing of this transcription for its owner. You can share it with people from the organization, change their shares and end them." %}{% endif %}</p>
 
     {% if shareable %}
     <form method="post" id="share-form" class="mt-6 rounded-lg border border-stone-200 bg-white p-4" autocomplete="off"
@@ -30,14 +30,20 @@
             <div>
                 <label for="share-role" class="block text-sm font-medium text-stone-900">{% trans "Role" %}</label>
                 <select id="share-role" name="role" class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
-                    <option value="viewer">{% trans "Viewer (read only)" %}</option>
-                    {% if editor_allowed %}<option value="editor">{% trans "Editor (may correct the text)" %}</option>{% endif %}
+                    {% for value, label in user_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
                 </select>
             </div>
         </div>
         <div class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-stone-800">
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Including summaries" %}</label>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Including the recording (playback only)" %}</label>
+            {% if grant.include_summary %}<label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Including summaries" %}</label>{% endif %}
+            {% if grant.include_audio %}<label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Including the recording (playback only)" %}</label>{% endif %}
+            {% if grant.allow_export %}<label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "May export" %}</label>{% endif %}
+        </div>
+        <div class="mt-3">
+            <label for="share-expires" class="block text-sm font-medium text-stone-900">{% trans "Share until" %}</label>
+            <input id="share-expires" name="expires" type="date" value="{{ default_expiry }}" min="{{ today }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %}
+                   class="mt-1 block rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+            <p class="mt-1 text-xs text-stone-600">{% if max_expiry_days %}{% blocktrans with days=max_expiry_days %}At most {{ days }} days. Empty = the longest time allowed.{% endblocktrans %}{% else %}{% trans "Empty = until you end the sharing." %}{% endif %}</p>
         </div>
         <button type="submit" class="mt-4 rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">{% trans "Share" context "verb" %}</button>
     </form>
@@ -51,6 +57,9 @@
         {% for row in rows %}
         <li class="py-4">
             <p class="text-sm font-medium text-stone-900">{{ row.name }}{% if not row.suspended %} <span class="font-normal text-stone-600">· {{ row.email }}</span>{% endif %}</p>
+            {% if row.share.is_expired %}
+            <p class="mt-1 text-xs font-medium text-amber-800">{% trans "This share has expired. Set a new end date to renew it, or end it." %}</p>
+            {% endif %}
             {% if row.suspended %}
             <p class="mt-1 text-xs font-medium text-amber-800">{% trans "This account cannot open the transcription right now (deactivated or outside your organization)." %}</p>
             {% endif %}
@@ -59,11 +68,12 @@
                     {% csrf_token %}
                     <label class="sr-only" for="role-{{ row.share.id }}">{% trans "Role" %}</label>
                     <select id="role-{{ row.share.id }}" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
-                        <option value="viewer" {% if row.share.role == 'viewer' %}selected{% endif %}>{% trans "Viewer (read only)" %}</option>
-                        {% if editor_allowed or row.share.role == 'editor' %}<option value="editor" {% if row.share.role == 'editor' %}selected{% endif %}>{% trans "Editor (may correct the text)" %}</option>{% endif %}
+                        {% for value, label in row.roles %}<option value="{{ value }}" {% if row.share.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
                     </select>
                     <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if row.share.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" %}</label>
                     <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if row.share.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" %}</label>
+                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if row.share.allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+                    <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ row.expires }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
                     <button type="submit" class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Save" %}</button>
                 </form>
                 <form method="post" action="{% url 'core:share_revoke' pk=transcription.id share_id=row.share.id %}" class="ml-auto"
@@ -76,9 +86,73 @@
         {% endfor %}
     </ul>
     {% else %}
-    <p class="mt-2 text-sm text-stone-600">{% trans "Nobody yet. Only you can open this transcription." %}</p>
+    <p class="mt-2 text-sm text-stone-600">{% if is_owner %}{% trans "Nobody yet. Only you can open this transcription." %}{% else %}{% trans "Nobody else yet." %}{% endif %}</p>
+    {% endif %}
+
+    {% if links_enabled or link %}
+    <h2 class="mt-8 font-semibold text-stone-900">{% trans "Link for the organization" %}</h2>
+    <p class="mt-1 text-sm text-stone-600">{% trans "Anyone from your organization who has the link and signs in with their own account can open the transcription. It does not work without signing in or for people outside the organization." %}</p>
+    {% if link_url %}
+    <div id="link-once" data-page-url="{% url 'core:transcription_shares' pk=transcription.id %}" class="mt-3 rounded-md border border-ink-200 bg-ink-50 p-3">
+        <p class="text-sm font-medium text-stone-900">{% trans "Copy the link now. It is not stored and cannot be shown again." %}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+            <input id="link-url" type="text" readonly value="{{ link_url }}" class="min-w-0 flex-1 font-mono text-xs rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+            <button type="button" id="link-copy" data-done="{% trans 'Copied' %}" class="rounded-md bg-ink-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-ink-500">{% trans "Copy" %}</button>
+        </div>
+    </div>
+    {% endif %}
+    {% if link %}
+    <div class="mt-3 rounded-lg border border-stone-200 bg-white p-4">
+        <p class="text-sm text-stone-800">
+            {% if link.is_expired %}<span class="font-medium text-amber-800">{% trans "The link has expired." %}</span>
+            {% elif not links_enabled %}<span class="font-medium text-amber-800">{% trans "Links are switched off by the administrator; this one does not work now." %}</span>
+            {% else %}<span class="font-medium text-stone-900">{% trans "The link is active." %}</span>{% endif %}
+            {% blocktrans count counter=link_users %}Opened by {{ counter }} person.{% plural %}Opened by {{ counter }} people.{% endblocktrans %}
+        </p>
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+            {% if links_enabled %}
+            <form method="post" action="{% url 'core:org_link_update' pk=transcription.id %}" class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-800">
+                {% csrf_token %}
+                <label class="sr-only" for="link-role">{% trans "Role" %}</label>
+                <select id="link-role" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+                    {% for value, label in link_roles %}<option value="{{ value }}" {% if link.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if link.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" %}</label>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if link.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" %}</label>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if link.allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+                <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ link_expires }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
+                <button type="submit" class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Save" %}</button>
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'core:org_link_revoke' pk=transcription.id %}" class="ml-auto"
+                  data-confirm="{% trans 'Switch the link off? Everyone who opened it loses access.' %}">
+                {% csrf_token %}
+                <button type="submit" class="rounded-md px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">{% trans "Switch the link off" %}</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    {% if links_enabled and shareable %}
+    <form method="post" id="link-form" action="{% url 'core:org_link_create' pk=transcription.id %}" class="mt-3 rounded-lg border border-stone-200 bg-white p-4"
+          {% if link %}data-confirm="{% trans 'Create a new link? The current one stops working and everyone who opened it loses access.' %}"{% endif %}>
+        {% csrf_token %}
+        <h3 class="text-sm font-semibold text-stone-900">{% if link %}{% trans "Replace with a new link" %}{% else %}{% trans "Create a link" %}{% endif %}</h3>
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-800">
+            <label class="sr-only" for="new-link-role">{% trans "Role" %}</label>
+            <select id="new-link-role" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
+                {% for value, label in link_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Summaries" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Recording" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+            <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ default_expiry }}" min="{{ today }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
+        </div>
+        <button type="submit" class="mt-3 rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% if link %}{% trans "Create a new link" %}{% else %}{% trans "Create a link" %}{% endif %}</button>
+    </form>
+    {% endif %}
     {% endif %}
 </div>
 <script src="{% static 'js/confirm_links.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% if link_url %}<script src="{% static 'js/share_link.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
 {% if directory_lookup %}<script src="{% static 'js/share_recipients.js' %}" nonce="{{ request.csp_nonce }}" defer></script>{% endif %}
 {% endblock %}

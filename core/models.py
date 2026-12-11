@@ -752,49 +752,69 @@ class TranscriptionRevision(models.Model):
 
 class ShareQuerySet(models.QuerySet):
     def active(self):
+        """Not revoked (may have expired; the owner can still extend it)."""
         return self.filter(revoked_at__isnull=True)
+
+    def current(self):
+        """Not revoked and not expired."""
+        return self.active().filter(
+            models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now()))
 
     def usable_by(self, user):
         """Shares that give the user access right now. The one rule for it:
 
-        sharing is switched on, the share is not revoked, the recipient is an
-        active account inside an organization, the owner is active and in the
-        same organization, and neither of them is the demo account.
+        sharing is switched on, the share is neither revoked nor expired, the
+        user is an active account inside an organization, the owner is active
+        and in the same organization, and neither of them is the demo account.
+        A share for one person names the user as its recipient; a link for the
+        organization counts once the user opened it (ShareMember) and only
+        while such links are switched on.
         """
         if user is None or not getattr(user, 'is_authenticated', False) or not user.is_active:
             return self.none()
         site = SiteSettings.get()
         if not site.sharing_enabled or site.demo_user_id == user.pk:
             return self.none()
-        organization_id = UserProfile.objects.filter(user=user).values_list(
+        # Read from the database, not from the user object: a request that waited
+        # for a lock must see a deactivation that was committed meanwhile.
+        organization_id = UserProfile.objects.filter(user=user, user__is_active=True).values_list(
             'organization_id', flat=True).first()
         if organization_id is None:
             return self.none()
-        usable = self.active().filter(
-            scope=Share.Scope.USER,
-            recipient=user,
+        reach = models.Q(scope=Share.Scope.USER, recipient=user)
+        if site.sharing_org_links_enabled:
+            reach |= models.Q(
+                scope=Share.Scope.ORG, organization_id=organization_id,
+                pk__in=ShareMember.objects.filter(user=user).values('share_id'))
+        usable = self.current().filter(
+            reach,
             transcription__is_ephemeral=False,
             transcription__owner__is_active=True,
             transcription__owner__profile__organization_id=organization_id,
         )
         if site.demo_user_id:
             usable = usable.exclude(transcription__owner_id=site.demo_user_id)
-        return usable
+        # The owner needs no share (and must not appear as a recipient of the own link)
+        return usable.exclude(transcription__owner=user)
 
 
 class Share(models.Model):
     """A transcription shared with another user of the same organization.
 
+    scope 'user': with one person (recipient). scope 'org': a link that any
+    signed-in user of the organization can open; who opened it is in ShareMember.
     Holds no transcript content. Revoking keeps the row (for the audit trail);
     deleting the transcription deletes its shares.
     """
 
     class Scope(models.TextChoices):
         USER = 'user', _('User')
+        ORG = 'org', _('Link for the organization')
 
     class ShareRole(models.TextChoices):
         VIEWER = 'viewer', _('Viewer')
         EDITOR = 'editor', _('Editor')
+        MANAGER = 'manager', _('Manager')
 
     objects = ShareQuerySet.as_manager()
 
@@ -806,6 +826,13 @@ class Share(models.Model):
     role = models.CharField(max_length=10, choices=ShareRole.choices, default=ShareRole.VIEWER)
     include_summary = models.BooleanField(default=True)
     include_audio = models.BooleanField(default=True)
+    allow_export = models.BooleanField(default=False)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    # Link for the organization only
+    organization = models.ForeignKey(
+        'accounts.Organization', on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    # SHA-256 of the link token; the token itself is shown once and never stored
+    token_hash = models.CharField(max_length=64, null=True, blank=True, unique=True, editable=False)
     created_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -821,10 +848,38 @@ class Share(models.Model):
             models.UniqueConstraint(
                 fields=['transcription', 'recipient'], condition=models.Q(revoked_at__isnull=True),
                 name='unique_active_share_per_recipient'),
+            models.UniqueConstraint(
+                fields=['transcription'],
+                condition=models.Q(revoked_at__isnull=True, scope='org'),
+                name='unique_active_org_link'),
         ]
 
     def __str__(self):
-        return f'{self.transcription_id} -> {self.recipient_id} ({self.role})'
+        target = 'org' if self.scope == self.Scope.ORG else self.recipient_id
+        return f'{self.transcription_id} -> {target} ({self.role})'
+
+    @property
+    def is_expired(self):
+        return self.expires_at is not None and self.expires_at <= timezone.now()
+
+
+class ShareMember(models.Model):
+    """A user who opened a link for the organization (Share with scope 'org')."""
+
+    share = models.ForeignKey(Share, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='share_memberships')
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['joined_at']
+        verbose_name = _('Share link user')
+        verbose_name_plural = _('Share link users')
+        constraints = [
+            models.UniqueConstraint(fields=['share', 'user'], name='unique_share_member'),
+        ]
+
+    def __str__(self):
+        return f'{self.share_id} / {self.user_id}'
 
 
 class AIToolResult(models.Model):
@@ -1110,7 +1165,8 @@ class SiteSettings(models.Model):
     )
     sharing_max_role = models.CharField(
         max_length=10, default='editor',
-        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)')),
+                 ('manager', _('Manager (may also share it further)'))],
         help_text=_('Highest role a transcription can be shared with')
     )
     sharing_recipient_lookup = models.CharField(
@@ -1118,6 +1174,33 @@ class SiteSettings(models.Model):
         choices=[('exact', _('Exact email address only')),
                  ('directory', _('Suggest users of the organization while typing'))],
         help_text=_('How a user finds the person to share with')
+    )
+    sharing_org_links_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Let an owner create a link that any signed-in user of the organization can open')
+    )
+    sharing_org_link_max_role = models.CharField(
+        max_length=10, default='viewer',
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
+        help_text=_('Highest role a link for the organization can give')
+    )
+    sharing_default_expiry_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text=_('End date offered for a new share, in days from today (empty = no end date offered)')
+    )
+    sharing_max_expiry_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text=_('Longest time a share may last, in days (empty = no limit). '
+                    'Applies when a share is created or changed')
+    )
+    sharing_default_allow_export = models.BooleanField(
+        default=False,
+        help_text=_('Offer "may export" checked for a new share. Exports of a recipient carry the same AI notice')
+    )
+    sharing_email_notifications = models.BooleanField(
+        default=False,
+        help_text=_('Email a user when a transcription is shared with them. The message names the person '
+                    'sharing and links to the application; it holds no title and no text')
     )
 
     # SSO / Azure AD
@@ -1847,7 +1930,8 @@ auditlog.register(
 )
 
 # Share: who shares what with whom (no content in it)
-auditlog.register(Share)
+auditlog.register(Share, exclude_fields=['token_hash'])
+auditlog.register(ShareMember)
 
 # AIToolResult: track metadata changes, not the summary content
 auditlog.register(

@@ -6953,3 +6953,220 @@ msgstr "Nahrávka není součástí tohoto sdílení."
 msgctxt "verb"
 msgid "Share"
 msgstr "Sdílet"
+
+msgid "Shared Transcription Exported"
+msgstr "Export sdíleného přepisu"
+
+msgid "Share Link Opened"
+msgstr "Otevření odkazu pro organizaci"
+
+msgid "Opened by"
+msgstr "Otevřeli"
+
+msgid "Link for the organization"
+msgstr "Odkaz pro organizaci"
+
+msgid "Manager"
+msgstr "Správce"
+
+msgid "Share link user"
+msgstr "Uživatel odkazu"
+
+msgid "Share link users"
+msgstr "Uživatelé odkazů"
+
+msgid "Manager (may also share it further)"
+msgstr "Správce (smí přepis i dál sdílet)"
+
+msgid "Let an owner create a link that any signed-in user of the organization can open"
+msgstr "Povolit vlastníkovi vytvořit odkaz, který otevře každý přihlášený uživatel organizace"
+
+msgid "Highest role a link for the organization can give"
+msgstr "Nejvyšší role, kterou může dát odkaz pro organizaci"
+
+msgid "End date offered for a new share, in days from today (empty = no end date offered)"
+msgstr "Datum konce nabízené u nového sdílení, ve dnech ode dneška (prázdné = žádné datum se nenabízí)"
+
+msgid "Longest time a share may last, in days (empty = no limit). Applies when a share is created or changed"
+msgstr "Nejdelší doba, po kterou smí sdílení trvat, ve dnech (prázdné = bez omezení). Uplatní se při vytvoření nebo změně sdílení"
+
+msgid "Offer \"may export\" checked for a new share. Exports of a recipient carry the same AI notice"
+msgstr "U nového sdílení nabízet zaškrtnuté „smí exportovat“. Exporty příjemce nesou stejné označení AI"
+
+msgid "Email a user when a transcription is shared with them. The message names the person sharing and links to the application; it holds no title and no text"
+msgstr "Poslat uživateli e-mail, když s ním někdo sdílí přepis. Zpráva uvádí jméno sdílejícího a odkaz do aplikace; neobsahuje název ani text"
+
+#, python-format
+msgid "%(name)s shares a transcription with you"
+msgstr "%(name)s s vámi sdílí přepis"
+
+msgid "The link was created. Copy it now, it will not be shown again."
+msgstr "Odkaz byl vytvořen. Zkopírujte si ho hned, znovu se nezobrazí."
+
+msgid "The link was changed."
+msgstr "Odkaz byl změněn."
+
+msgid "The link was switched off."
+msgstr "Odkaz byl vypnut."
+
+msgid "This role is switched off by the administrator."
+msgstr "Tuto roli správce systému vypnul."
+
+msgid "The end date is not a valid date."
+msgstr "Datum konce není platné datum."
+
+msgid "The end date is in the past."
+msgstr "Datum konce je v minulosti."
+
+#, python-format
+msgid "A share may last at most %(days)d days."
+msgstr "Sdílení smí trvat nejvýše %(days)d dní."
+
+msgid "You cannot manage the sharing of this transcription."
+msgstr "Sdílení tohoto přepisu nemůžete spravovat."
+
+msgid "Links for the organization are switched off by the administrator."
+msgstr "Odkazy pro organizaci správce systému vypnul."
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, tag and summarize it."
+msgstr "Lidé z vaší organizace, se kterými tento přepis sdílíte. Přihlašují se vlastním účtem; nic neopouští tento server. Vlastníkem zůstáváte vy: jen vy ho můžete smazat, štítkovat a vytvářet z něj shrnutí."
+
+msgid "You manage the sharing of this transcription for its owner. You can share it with people from the organization, change their shares and end them."
+msgstr "Spravujete sdílení tohoto přepisu za jeho vlastníka. Můžete ho sdílet s lidmi z organizace, jejich sdílení měnit a ukončovat."
+
+msgid "May export"
+msgstr "Smí exportovat"
+
+msgid "Share until"
+msgstr "Sdílet do"
+
+msgid "Empty = until you end the sharing."
+msgstr "Prázdné = dokud sdílení neukončíte."
+
+msgid "This share has expired. Set a new end date to renew it, or end it."
+msgstr "Toto sdílení vypršelo. Nastavte nové datum konce, nebo ho ukončete."
+
+msgid "Until"
+msgstr "Do"
+
+msgid "Nobody else yet."
+msgstr "Zatím nikdo další."
+
+msgid "Anyone from your organization who has the link and signs in with their own account can open the transcription. It does not work without signing in or for people outside the organization."
+msgstr "Přepis otevře každý z vaší organizace, kdo má odkaz a přihlásí se vlastním účtem. Bez přihlášení ani pro lidi mimo organizaci odkaz nefunguje."
+
+msgid "Copy the link now. It is not stored and cannot be shown again."
+msgstr "Zkopírujte si odkaz hned. Neukládá se a znovu ho zobrazit nelze."
+
+msgid "Copied"
+msgstr "Zkopírováno"
+
+msgid "The link has expired."
+msgstr "Odkaz vypršel."
+
+msgid "Links are switched off by the administrator; this one does not work now."
+msgstr "Odkazy správce systému vypnul; tento teď nefunguje."
+
+msgid "The link is active."
+msgstr "Odkaz je aktivní."
+
+msgid "Switch the link off? Everyone who opened it loses access."
+msgstr "Vypnout odkaz? Každý, kdo ho otevřel, ztratí přístup."
+
+msgid "Switch the link off"
+msgstr "Vypnout odkaz"
+
+msgid "Create a new link? The current one stops working and everyone who opened it loses access."
+msgstr "Vytvořit nový odkaz? Ten současný přestane fungovat a každý, kdo ho otevřel, ztratí přístup."
+
+msgid "Replace with a new link"
+msgstr "Nahradit novým odkazem"
+
+msgid "Create a link"
+msgstr "Vytvořit odkaz"
+
+msgid "Create a new link"
+msgstr "Vytvořit nový odkaz"
+
+msgid "A transcription was shared with you"
+msgstr "Někdo s vámi sdílí přepis"
+
+msgid "Open the transcription"
+msgstr "Otevřít přepis"
+
+msgid "You sign in with your own account."
+msgstr "Přihlásíte se vlastním účtem."
+
+msgid "Open it (you sign in with your own account):"
+msgstr "Otevřete ho (přihlásíte se vlastním účtem):"
+
+#, python-format
+msgid "At most %(days)s days. Empty = the longest time allowed."
+msgstr "Nejvýše %(days)s dní. Prázdné = nejdelší povolená doba."
+
+#, python-format
+msgid "<strong>%(sharer_name)s</strong> shares a transcription with you in InkScriptio."
+msgstr "<strong>%(sharer_name)s</strong> s vámi sdílí přepis v InkScriptio."
+
+#, python-format
+msgid "%(sharer_name)s shares a transcription with you in InkScriptio."
+msgstr "%(sharer_name)s s vámi sdílí přepis v InkScriptio."
+
+msgid "allow export"
+msgstr "povolit export"
+
+msgid "expires at"
+msgstr "platí do"
+
+msgid "token hash"
+msgstr "otisk tokenu"
+
+msgid "joined at"
+msgstr "otevřeno"
+
+msgid "share"
+msgstr "sdílení"
+
+msgid "sharing org links enabled"
+msgstr "odkazy pro organizaci povoleny"
+
+msgid "sharing org link max role"
+msgstr "nejvyšší role odkazu pro organizaci"
+
+msgid "sharing default expiry days"
+msgstr "výchozí doba sdílení (dny)"
+
+msgid "sharing max expiry days"
+msgstr "nejdelší doba sdílení (dny)"
+
+msgid "sharing default allow export"
+msgstr "export ve výchozím stavu povolen"
+
+msgid "sharing email notifications"
+msgstr "e-mail o novém sdílení"
+
+#, python-format
+msgid "Opened by %(counter)s person."
+msgid_plural "Opened by %(counter)s people."
+msgstr[0] "Otevřel ho %(counter)s člověk."
+msgstr[1] "Otevřeli ho %(counter)s lidé."
+msgstr[2] "Otevřelo ho %(counter)s člověka."
+msgstr[3] "Otevřelo ho %(counter)s lidí."
+
+msgid "You cannot give more than your own share has."
+msgstr "Nemůžete udělit víc, než má vaše vlastní sdílení."
+
+msgid "The share cannot last longer than your own."
+msgstr "Sdílení nemůže trvat déle než vaše vlastní."
+
+msgid "Shared transcription"
+msgstr "Sdílený přepis"
+
+msgid "This address holds no link. Open the whole link you were given."
+msgstr "Tato adresa neobsahuje odkaz. Otevřete celý odkaz, který jste dostali."
+
+msgid "A colleague gave you a link to a transcription. Opening it adds the transcription to Shared with me; its owner sees that you opened it."
+msgstr "Kolega vám poslal odkaz na přepis. Otevřením se přepis přidá do Sdíleno se mnou; jeho vlastník uvidí, že jste ho otevřeli."
+
+msgid "Sign in with your own account to open the link."
+msgstr "Pro otevření odkazu se přihlaste vlastním účtem."

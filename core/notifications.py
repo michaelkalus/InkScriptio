@@ -201,6 +201,13 @@ def send_notification_email(self, notification_type, user_id, context=None):
                 _send_transcription_completed_email(user, ctx)
             elif notification_type == 'transcription_failed':
                 _send_transcription_failed_email(user, ctx)
+            elif notification_type == 'transcription_shared':
+                # The share may have ended, or the recipient opted out, since it was queued
+                from core.sharing import should_notify
+                if not should_notify(ctx.get('share_id')):
+                    logger.info('Email skipped: share notification no longer wanted')
+                    return
+                _send_transcription_shared_email(user, ctx)
             else:
                 logger.warning(f"Email skipped: unknown notification type '{notification_type}'")
                 return
@@ -305,6 +312,20 @@ def _send_transcription_completed_email(user, ctx):
     _send_email(
         subject=_('Transcription Complete: %(filename)s') % {'filename': filename},
         template_name='transcription_completed',
+        context=ctx,
+        recipient_email=user.email,
+    )
+
+
+def _send_transcription_shared_email(user, ctx):
+    """Tell a user that a colleague shares a transcription with them.
+
+    Only the name of the person sharing and a link: no title, no text.
+    """
+    ctx['detail_url'] = _build_absolute_url(f"/transcriptions/{ctx.get('transcription_id')}/")
+    _send_email(
+        subject=_('%(name)s shares a transcription with you') % {'name': ctx.get('sharer_name', '')},
+        template_name='transcription_shared',
         context=ctx,
         recipient_email=user.email,
     )

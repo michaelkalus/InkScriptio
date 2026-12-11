@@ -76,8 +76,14 @@ nahrávek si je ověřte.
 Volitelná funkce, ve výchozím stavu vypnutá ([Site Settings → Sdílení](site-settings.md#sharing)).
 
 - Sdílet lze jen s přihlášeným, aktivním účtem ze stejné organizace. Odkazy bez
-  přihlášení neexistují a sdílením nic neopouští server: žádný e-mail, žádná
-  externí služba, žádná kopie dat. Příjemce čte tentýž záznam.
+  přihlášení neexistují a sdílením nic neopouští server: žádná externí služba,
+  žádná kopie dat. Příjemce čte tentýž záznam.
+- Odkaz pro organizaci (volitelný, výchozí vypnuto) není veřejný odkaz: otevře
+  ho jen přihlášený účet téže organizace. Token z adresy se neukládá, v databázi
+  je jen jeho otisk.
+- E-mail o novém sdílení (volitelný, výchozí vypnuto) odchází přes váš SMTP
+  server a obsahuje jen jméno sdílejícího a odkaz do aplikace – žádný název
+  souboru ani text.
 - Rozhoduje jediné místo v kódu (`core/access.py`). Bez sdílení odpovídá
   server na cizí přepis 404, s nedostatečnou rolí 403.
 - Příjemce nahrávku jen přehrává, a to přes adresu vázanou na daný přepis.
@@ -85,14 +91,19 @@ Volitelná funkce, ve výchozím stavu vypnutá ([Site Settings → Sdílení](s
   zůstávají jen vlastníkovi. Přehrávání přenáší data nahrávky do prohlížeče
   příjemce; technicky zdatný příjemce si je může uložit. „Jen přehrání" tedy
   znamená, že aplikace stažení nenabízí, ne že mu dokáže zabránit.
-- Export, shrnování, štítky a mazání zůstávají vlastníkovi. Text příjemcem
+- Shrnování, štítky a mazání zůstávají vlastníkovi. Text příjemcem
   sdíleného přepisu se tedy nedostane k jazykovému modelu ani do cloudu jinak,
   než jak rozhodl vlastník.
+- Export je příjemci dostupný jen tehdy, když ho vlastník u sdílení povolil
+  (výchozí: nepovoleno). Exportovaný soubor je kopie mimo kontrolu aplikace;
+  nese stejné označení AI jako export vlastníka a každý export příjemce je
+  v auditním logu.
 - Retence se řídí vlastníkem. Smazání přepisu smaže i jeho sdílení; příjemci
   nezůstává žádná kopie.
 - Záznam o sdílení obsahuje jen kdo, komu, jakou roli a kdy. Auditní log
-  zaznamenává vytvoření, změnu a ukončení sdílení a otevření, přehrání a úpravu
-  příjemcem (nejvýše jednou za 30 minut na uživatele a přepis), bez textu.
+  zaznamenává vytvoření, změnu a ukončení sdílení, otevření odkazu a otevření,
+  přehrání a úpravu příjemcem (nejvýše jednou za 30 minut na uživatele
+  a přepis) a každý export příjemcem, bez textu.
 - Správci a uživatelé s přístupem do administrace nebo k databázi mohou obsah
   vidět nezávisle na sdílení, stejně jako dosud.
 

@@ -822,7 +822,7 @@ def transcription_detail(request, pk):
     last_revision = (transcription.revisions.exclude(kind=TranscriptionRevision.Kind.SYSTEM).first()
                      if transcription.revision else None)
 
-    can_share = access.is_owner and sharing.can_share(request.user, site_settings)
+    can_share = access.allows('share') and sharing.can_share(request.user, site_settings)
     return render(request, 'core/transcription_detail.html', {
         'access': access,
         'is_owner': access.is_owner,
@@ -831,9 +831,9 @@ def transcription_detail(request, pk):
         'media_url': media_url,
         'audio_withheld': media is None and bool(transcription.media_file),
         'shared_by': '' if access.is_owner else sharing.display_name(transcription.owner),
-        'share_role': access.share.get_role_display() if access.share else '',
+        'share_role': sharing.role_name(access),
         'can_share': can_share,
-        'share_count': transcription.shares.active().count() if can_share else 0,
+        'share_count': transcription.shares.current().count() if can_share and access.is_owner else 0,
         'retention_owner': transcription.owner,
         'last_editor': (last_revision.author_name or _('a deleted account')) if last_revision else '',
         'can_view_history': transcription.access.allows('view_history'),
@@ -856,9 +856,8 @@ def transcription_detail(request, pk):
         'anthropic_model_name': site_settings.anthropic_model,
         'summary_queue_processing': summary_queue_processing,
         'summary_queue_waiting': summary_queue_waiting,
-        'export_formats': site_settings.get_export_formats() if access.allows('export') else [],
-        'summary_export_formats': (
-            site_settings.get_summary_export_formats() if access.allows('export') else []),
+        'export_formats': sharing.export_formats(access, site_settings),
+        'summary_export_formats': sharing.export_formats(access, site_settings, 'summary'),
     })
 
 
@@ -2295,7 +2294,7 @@ def export_transcription(request, pk, format):
     transcription = get_transcription_or_404(request.user, pk, 'export')
 
     # Validate format (only formats the admin allows)
-    if format not in SiteSettings.get().get_export_formats():
+    if format not in sharing.export_formats(transcription.access, SiteSettings.get()):
         raise Http404("Invalid format")
 
     # Import export utils
@@ -2334,8 +2333,10 @@ def export_transcription(request, pk, format):
     AuditEvent.log(
         AuditEvent.EventType.EXPORT_TRANSCRIPTION,
         request=request,
-        details={'transcription_id': str(pk), 'format': format}
+        details={'transcription_id': str(pk), 'format': format,
+                 **sharing.shared_details(transcription)}
     )
+    sharing.log_export(request, transcription, format=format)
 
     return response
 
@@ -2351,9 +2352,14 @@ def export_summary(request, pk, summary_id, format):
         transcription=transcription,
         tool_type=AIToolResult.ToolType.SUMMARY
     )
+    if not transcription.access.is_owner and not is_usable_summary(summary):
+        raise Http404  # a recipient gets finished summaries only
+    if not transcription.access.is_owner:
+        # The name of the owner's template stays with the owner (not saved)
+        summary.template = None
 
     # Validate format
-    if format not in SiteSettings.get().get_summary_export_formats():
+    if format not in sharing.export_formats(transcription.access, SiteSettings.get(), 'summary'):
         raise Http404("Invalid format")
 
     # Import export utils
@@ -2389,9 +2395,11 @@ def export_summary(request, pk, summary_id, format):
         details={
             'transcription_id': str(pk),
             'summary_id': str(summary_id),
-            'format': format
+            'format': format,
+            **sharing.shared_details(transcription),
         }
     )
+    sharing.log_export(request, transcription, format=format, summary_id=str(summary_id))
 
     return response
 

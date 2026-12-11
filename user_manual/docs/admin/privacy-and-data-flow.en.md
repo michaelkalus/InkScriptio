@@ -76,8 +76,14 @@ An optional feature, off by default ([Site Settings → Sharing](site-settings.m
 
 - A transcription can only be shared with a signed-in, active account of the
   same organization. There are no links without sign-in and sharing makes
-  nothing leave the server: no email, no external service, no copy of the
-  data. The recipient reads the same record.
+  nothing leave the server: no external service, no copy of the data. The
+  recipient reads the same record.
+- A link for the organization (optional, off by default) is not a public
+  link: only a signed-in account of the same organization can open it. The
+  token from the address is not stored, the database holds only its hash.
+- The email about a new share (optional, off by default) goes through your
+  SMTP server and holds only the name of the person sharing and a link to the
+  application – no file name and no text.
 - One place in the code decides (`core/access.py`). Without a share the server
   answers 404 for somebody else's transcription, with too low a role 403.
 - A recipient only plays the recording, through an address bound to that
@@ -86,15 +92,19 @@ An optional feature, off by default ([Site Settings → Sharing](site-settings.m
   the recording's data to the recipient's browser; a technically skilled
   recipient can save it. "Playback only" means the application offers no
   download, not that it can prevent one.
-- Export, summarization, tags and deletion stay with the owner. So the text of
+- Summarization, tags and deletion stay with the owner. So the text of
   a shared transcription reaches a language model or a cloud provider only as
   the owner decided.
+- A recipient can export only when the owner allowed it for the share
+  (default: not allowed). An exported file is a copy outside the control of
+  the application; it carries the same AI notice as the owner's export and
+  every export by a recipient is in the audit log.
 - Retention follows the owner. Deleting a transcription deletes its shares; no
   copy stays with the recipient.
 - A share record holds only who, to whom, which role and when. The audit log
-  records creation, change and end of a share and a recipient opening, playing
-  and editing (at most once per 30 minutes for a user and a transcription),
-  without any text.
+  records creation, change and end of a share, opening of a link, a recipient
+  opening, playing and editing (at most once per 30 minutes for a user and
+  a transcription) and every export by a recipient, without any text.
 - Administrators and people with access to the administration or the database
   can see content regardless of sharing, as before.
 
