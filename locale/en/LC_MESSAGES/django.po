@@ -6924,3 +6924,15 @@ msgstr ""
 
 msgid "The share cannot last longer than your own."
 msgstr ""
+
+msgid "Shared transcription"
+msgstr ""
+
+msgid "This address holds no link. Open the whole link you were given."
+msgstr ""
+
+msgid "A colleague gave you a link to a transcription. Opening it adds the transcription to Shared with me; its owner sees that you opened it."
+msgstr ""
+
+msgid "Sign in with your own account to open the link."
+msgstr ""

@@ -49,12 +49,14 @@ the account does not exist, is outside the organization, or is switched off.
 The **Manager** role is offered only when the administrator of the system
 allowed it. A manager cannot change their own share (only give it up),
 shares only with people from the owner's organization and cannot give more
-than they have: when their share comes without the recording or export, they
-cannot grant these to others, and a share they create does not end later than
-their own.
+than their own personal share has: when it comes without the recording or
+export, they cannot grant these to others, and what they create or extend
+does not end later than their own share. What they have only through a link
+for the organization cannot be passed on.
 
 - A recipient's export is the same as yours, including the notice that the
-  text was created by AI. The application has no control over an exported
+  text was created by AI. While the notice is on, a recipient does not get the
+  SRT format, which has no place for it. The application has no control over an exported
   file; allow export only where that is fine.
 
 - A recipient can only play the recording. Download of the original file is
@@ -98,7 +100,8 @@ or for people outside the organization.
 - The link gives the Viewer role, or Editor when the administrator allowed
   that. You can change its extent (summaries, recording, export, end date) at
   any time; the link stays the same.
-- Whoever opens the link has the transcription under **Shared with me**. The
+- Whoever opens the link signs in and confirms with **Open the
+  transcription**. From then on they have it under **Shared with me**. The
   page shows how many people opened it.
 - **Switch the link off** ends the access of everyone who opened it. So does
   creating a new link: a transcription has one valid link at a time.

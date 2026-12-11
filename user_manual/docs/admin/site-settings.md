@@ -207,15 +207,18 @@ a aplikace se chová jako dosud: každý vidí jen své přepisy.
 | `sharing_email_notifications` | Příjemci nového sdílení se pošle e-mail (jméno sdílejícího a odkaz do aplikace, bez názvu a textu). Vyžaduje zapnutá e-mailová oznámení a posílá se jen uživatelům, kteří je mají zapnutá ve svém nastavení. Výchozí: vypnuto |
 
 Odkaz pro organizaci: adresa obsahuje náhodný token (256 bitů), v databázi je
-jen jeho otisk SHA-256 a vlastníkovi se adresa zobrazí jednou. Odkaz sám nic
-nezpřístupní – je potřeba přihlášení účtem téže organizace; každé první
-otevření se zapíše do auditního logu (`Share Link Opened`) a u sdílení
+jen jeho otisk SHA-256 a vlastníkovi se adresa zobrazí jednou. Token je v části
+adresy za znakem `#`, kterou prohlížeč serveru neposílá; neobjeví se proto
+v logu přístupů, v hlavičce Referer ani v adrese přihlašovací stránky. Odkaz sám
+nic nezpřístupní – je potřeba přihlášení účtem téže organizace a potvrzení
+tlačítkem; každé první otevření se zapíše do auditního logu (`Share Link Opened`) a u sdílení
 v administraci je vidět, kdo odkaz otevřel. Přepis má nejvýše jeden platný
 odkaz. Odpověď na neplatný, vypršelý i cizí odkaz je stejná (404).
 
 Export příjemcem (je-li u sdílení povolen) používá stejné generátory jako
 export vlastníka, takže nese stejné označení AI a řídí se stejným seznamem
-povolených formátů. Každý takový export je v auditním logu (`Shared
+povolených formátů. Je-li označení přepisu zapnuté, příjemce nedostane formát
+SRT, který ho nést nemůže. Každý takový export je v auditním logu (`Shared
 Transcription Exported`).
 
 Kdo se sdílení účastní:

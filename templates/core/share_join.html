@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load i18n %}
+{% load static %}
+
+{% block title %}{% trans "Shared transcription" %} - InkScriptio{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-lg py-10" id="share-join" data-missing="{% trans 'This address holds no link. Open the whole link you were given.' %}">
+    <h1 class="text-2xl font-display font-semibold text-stone-900">{% trans "Shared transcription" %}</h1>
+    {% if user.is_authenticated %}
+    <p class="mt-2 text-sm text-stone-700">{% trans "A colleague gave you a link to a transcription. Opening it adds the transcription to Shared with me; its owner sees that you opened it." %}</p>
+    <form method="post" id="join-form" class="mt-6">
+        {% csrf_token %}
+        <input type="hidden" name="token" id="join-token">
+        <button type="submit" id="join-submit" disabled class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500 disabled:opacity-50">{% trans "Open the transcription" %}</button>
+    </form>
+    {% else %}
+    <p class="mt-2 text-sm text-stone-700">{% trans "Sign in with your own account to open the link." %}</p>
+    <a href="{{ login_url }}" class="mt-6 inline-block rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">{% trans "Sign in" %}</a>
+    {% endif %}
+    <p id="join-note" class="mt-4 text-sm text-amber-800" hidden></p>
+</div>
+<script src="{% static 'js/share_join.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% endblock %}

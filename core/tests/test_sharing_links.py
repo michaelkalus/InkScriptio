@@ -107,6 +107,26 @@ class ExpiryTest(SharingViewsBase):
         self.assertEqual(Transcription.objects.get(pk=self.t.pk).segments[0]['text'], SECRET)
 
 
+class StaleAccountTest(SharingViewsBase):
+    def test_write_waiting_for_the_lock_is_refused_once_the_account_was_deactivated(self):
+        """The request still holds the user object it loaded while the account was active."""
+        from django.contrib.auth.models import User
+        from django.core.exceptions import PermissionDenied
+        from django.http import Http404
+        from core import revisions
+        from core.access import still_allowed
+        stale = User.objects.get(pk=self.editor.pk)
+        self.assertTrue(stale.is_active)
+        # A bulk update: no signal, the share row stays
+        User.objects.filter(pk=self.editor.pk).update(is_active=False)
+        self.assertTrue(Share.objects.active().filter(pk=self.editor_share.pk).exists())
+        with self.assertRaises((Http404, PermissionDenied)):
+            revisions.edit_segment(self.t.pk, stale, 0, text='Late.',
+                                   authorize=still_allowed(stale, 'edit'))
+        self.assertEqual(Transcription.objects.get(pk=self.t.pk).segments[0]['text'], SECRET)
+        self.assertEqual(get_access(stale, self.t).role, Role.NONE)
+
+
 class RecipientExportTest(SharingViewsBase):
     def setUp(self):
         super().setUp()
@@ -129,7 +149,7 @@ class RecipientExportTest(SharingViewsBase):
         self.allow(self.viewer_share)
         self.login(self.viewer)
         self.assertContains(self.client.get(self.url('transcription_detail')), 'export/txt')
-        for fmt in ('txt', 'pdf', 'docx', 'srt', 'vtt'):
+        for fmt in ('txt', 'pdf', 'docx', 'vtt'):
             response = self.client.get(self.url('export_transcription', format=fmt))
             self.assertEqual(response.status_code, 200, fmt)
         text = self.client.get(self.url('export_transcription', format='txt')).content.decode()
@@ -146,6 +166,21 @@ class RecipientExportTest(SharingViewsBase):
         self.login(self.viewer)
         self.assertEqual(self.client.get(self.url('export_transcription', format='txt')).status_code, 404)
         self.assertEqual(self.client.get(self.url('export_transcription', format='pdf')).status_code, 200)
+
+    def test_recipient_gets_no_format_without_a_place_for_the_notice(self):
+        """SRT cannot carry the AI notice, so a recipient does not get it while the notice is on."""
+        self.allow(self.viewer_share)
+        self.login(self.viewer)
+        self.assertEqual(self.client.get(self.url('export_transcription', format='srt')).status_code, 404)
+        self.assertNotContains(self.client.get(self.url('transcription_detail')), 'export/srt')
+        vtt = self.client.get(self.url('export_transcription', format='vtt')).content.decode()
+        self.assertIn('Created by AI - check it.', vtt)
+        self.login(self.owner)  # the owner's own choice is as before
+        self.assertEqual(self.client.get(self.url('export_transcription', format='srt')).status_code, 200)
+        self.site.ai_disclosure_transcription_enabled = False
+        self.site.save()
+        self.login(self.viewer)
+        self.assertEqual(self.client.get(self.url('export_transcription', format='srt')).status_code, 200)
 
     def test_summary_export_needs_summaries_in_the_share(self):
         self.allow(self.viewer_share)
@@ -347,21 +382,46 @@ class ManagerTest(SharingViewsBase):
         share = sharing.share_with(self.t, self.manager, self.stranger, 'manager',
                                    include_audio=False, expires_at=in_days(5))
         self.assertEqual(share.role, 'manager')
-        # What the owner gave somebody else may stay when the manager changes the rest
+        # What the owner gave somebody else may stay when the manager narrows the rest
         self.assertTrue(self.viewer_share.include_audio)
-        sharing.update_share(self.viewer_share, self.manager, 'editor', include_summary=True,
+        sharing.update_share(self.viewer_share, self.manager, 'viewer', include_summary=False,
                              include_audio=True, expires_at=None)
         self.viewer_share.refresh_from_db()
-        self.assertEqual((self.viewer_share.role, self.viewer_share.include_audio), ('editor', True))
+        self.assertEqual((self.viewer_share.include_summary, self.viewer_share.include_audio), (False, True))
         with self.assertRaises(ShareError):
-            sharing.update_share(self.viewer_share, self.manager, 'editor', include_summary=True,
+            sharing.update_share(self.viewer_share, self.manager, 'viewer', include_summary=False,
                                  include_audio=True, allow_export=True, expires_at=None)
+        # A share that outlasts the manager's own cannot be raised by the manager
+        with self.assertRaises(ShareError):
+            sharing.update_share(self.viewer_share, self.manager, 'manager', include_summary=False,
+                                 include_audio=True, expires_at=None)
+        with self.assertRaises(ShareError):
+            sharing.update_share(self.viewer_share, self.manager, 'viewer', include_summary=True,
+                                 include_audio=True, expires_at=None)
+        sharing.update_share(self.viewer_share, self.manager, 'editor', include_summary=True,
+                             include_audio=True, expires_at=in_days(10) - datetime.timedelta(hours=1))
+        self.viewer_share.refresh_from_db()
+        self.assertEqual(self.viewer_share.role, 'editor')
+
         # The page does not offer what the manager cannot give
         self.login(self.manager)
         form = self.client.get(self.url('transcription_shares')).content.decode().split('id="share-form"')[1].split('</form>')[0]
         self.assertIn('name="include_summary"', form)
         self.assertNotIn('name="include_audio"', form)
         self.assertNotIn('name="allow_export"', form)
+
+    def test_link_or_group_of_a_manager_adds_nothing_to_what_they_may_give(self):
+        """Export that reaches a manager through a short-lived link is not theirs to pass on."""
+        self.site.sharing_org_links_enabled = True
+        self.site.save()
+        _share, token = sharing.create_org_link(
+            self.t, self.owner, 'viewer', allow_export=True, expires_at=in_days(1))
+        sharing.join_org_link(self.manager, token)
+        self.assertTrue(get_access(self.manager, self.t).allow_export)
+        with self.assertRaises(ShareError) as caught:
+            sharing.share_with(self.t, self.manager, self.stranger, 'viewer', allow_export=True)
+        self.assertEqual(caught.exception.code, 'beyond_own')
+        self.assertFalse(Share.objects.filter(recipient=self.stranger).exists())
 
     def test_manager_does_not_export_without_the_flag(self):
         self.login(self.manager)
@@ -379,7 +439,7 @@ class OrgLinkBase(SharingViewsBase):
 
     def join(self, user, token):
         self.login(user)
-        return self.client.get(reverse('core:share_join', kwargs={'token': token}))
+        return self.client.post(reverse('core:share_join'), {'token': token})
 
 
 class OrgLinkTest(OrgLinkBase):
@@ -396,13 +456,16 @@ class OrgLinkTest(OrgLinkBase):
 
     def test_token_is_shown_once_and_only_its_hash_is_stored(self):
         self.login(self.owner)
-        response = self.client.post(self.url('org_link_create'), {'role': 'viewer', 'include_summary': '1'})
-        self.assertRedirects(response, self.url('transcription_shares'), fetch_redirect_response=False)
-        page = self.client.get(self.url('transcription_shares'))
+        page = self.client.post(self.url('org_link_create'), {'role': 'viewer', 'include_summary': '1'})
         self.assertContains(page, 'id="link-url"')
+        self.assertEqual(page['Cache-Control'], 'no-store')
         url = page.content.decode().split('id="link-url" type="text" readonly value="')[1].split('"')[0]
-        token = url.rstrip('/').rsplit('/', 1)[1]
+        address, token = url.split('#')
+        self.assertTrue(address.endswith(reverse('core:share_join')))
         self.assertGreaterEqual(len(token), 40)
+        # Kept nowhere on the server: not in the session, not in a message
+        self.assertNotIn(token, str(dict(self.client.session)))
+        self.assertNotIn(token, str(self.client.cookies))
         share = Share.objects.get(scope='org')
         self.assertEqual(share.token_hash, sharing.hash_token(token))
         self.assertEqual(share.organization, self.org)
@@ -421,7 +484,7 @@ class OrgLinkTest(OrgLinkBase):
     def test_colleague_opens_the_link(self):
         _share, token = self.make_link()
         response = self.join(self.stranger, token)
-        self.assertRedirects(response, self.url('transcription_detail'))
+        self.assertRedirects(response, self.url('transcription_detail'), fetch_redirect_response=False)
         self.assertEqual(response['Cache-Control'], 'no-store')
         access = get_access(self.stranger, self.t)
         self.assertEqual(access.role, Role.VIEWER)
@@ -444,10 +507,68 @@ class OrgLinkTest(OrgLinkBase):
     def test_anonymous_visitor_is_sent_to_login(self):
         _share, token = self.make_link()
         self.client.logout()
-        response = self.client.get(reverse('core:share_join', kwargs={'token': token}))
+        response = self.client.post(reverse('core:share_join'), {'token': token})
         self.assertEqual(response.status_code, 302)
         self.assertIn('/login', response['Location'])
+        self.assertNotIn(token, response['Location'])
         self.assertFalse(ShareMember.objects.exists())
+
+    def test_landing_page_tells_nothing_and_changes_nothing(self):
+        """The token is in the fragment of the address: the server never sees it on GET."""
+        _share, token = self.make_link()
+        url = reverse('core:share_join')
+        self.client.logout()
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Sign in')
+        self.assertNotContains(page, 'Board meeting')
+        self.assertNotContains(page, 'Olga')
+        self.assertEqual(page['Referrer-Policy'], 'same-origin')  # the form must keep its Origin
+        self.login(self.stranger)
+        page = self.client.get(url)
+        self.assertContains(page, 'id="join-form"')
+        self.assertContains(page, 'js/share_join.')
+        self.assertNotContains(page, 'Board meeting')
+        self.assertFalse(ShareMember.objects.exists())  # opening the page is not joining
+        self.assertEqual(self.client.get(f'{url}{token}/').status_code, 404)  # no token in a path
+
+    def test_joining_needs_the_csrf_token(self):
+        from django.test import Client
+        _share, token = self.make_link()
+        client = Client(enforce_csrf_checks=True)
+        client.login(username='stranger', password='pw-stranger-123')
+        self.assertEqual(client.post(reverse('core:share_join'), {'token': token}).status_code, 403)
+        self.assertFalse(ShareMember.objects.exists())
+
+    def test_anonymous_requests_do_not_share_one_rate_limit(self):
+        from django.core.cache import cache
+        from django.test import Client
+        cache.clear()
+        url = reverse('core:share_join')
+        noisy = Client(REMOTE_ADDR='203.0.113.5')
+        for _ in range(31):
+            last = noisy.get(url)
+        self.assertEqual(last.status_code, 429)
+        self.assertEqual(Client(REMOTE_ADDR='203.0.113.6').get(url).status_code, 200)
+        cache.clear()
+
+    def test_join_decides_on_fresh_rows(self):
+        """A join that waited for the lock sees what changed meanwhile."""
+        from django.contrib.auth.models import User
+        _share, token = self.make_link()
+        stale = User.objects.get(pk=self.stranger.pk)
+        _ = stale.profile  # loaded before the changes below
+        User.objects.filter(pk=self.stranger.pk).update(is_active=False)
+        self.assertIsNone(sharing.join_org_link(stale, token))
+        User.objects.filter(pk=self.stranger.pk).update(is_active=True)
+        type(stale.profile).objects.filter(user=stale).update(organization=None)
+        self.assertIsNone(sharing.join_org_link(stale, token))
+        self.assertFalse(ShareMember.objects.exists())
+
+    def test_link_of_a_deleted_transcription_is_the_same_404(self):
+        share, token = self.make_link()
+        with patch('core.sharing._lock', side_effect=Transcription.DoesNotExist):
+            self.assertEqual(self.join(self.stranger, token).status_code, 404)
 
     def test_every_refusal_is_the_same_404(self):
         share, token = self.make_link()
@@ -667,9 +788,10 @@ class ShareEmailTest(SharingViewsBase):
 
     def test_new_share_is_announced_once(self):
         delay = self.share()
+        share = Share.objects.get(recipient=self.stranger)
         delay.assert_called_once_with(
             'transcription_shared', self.stranger.pk,
-            {'transcription_id': str(self.t.pk), 'sharer_name': 'Olga Owner'})
+            {'transcription_id': str(self.t.pk), 'share_id': str(share.pk), 'sharer_name': 'Olga Owner'})
         self.assertFalse(self.share(include_audio=False).called)  # a change is not announced
 
     def test_switches_and_the_recipients_preference(self):
@@ -701,10 +823,30 @@ class ShareEmailTest(SharingViewsBase):
                 sharing.join_org_link(self.stranger, token)
         self.assertFalse(delay.called)
 
+    def test_queued_message_is_dropped_when_no_longer_wanted(self):
+        share = sharing.share_with(self.t, self.owner, self.stranger, 'viewer')
+        context = {'transcription_id': str(self.t.pk), 'share_id': str(share.pk), 'sharer_name': 'Olga Owner'}
+        self.stranger.profile.email_notifications = False
+        self.stranger.profile.save()
+        send_notification_email.run('transcription_shared', self.stranger.pk, dict(context))
+        self.stranger.profile.email_notifications = True
+        self.stranger.profile.save()
+        self.stranger.profile.organization = None
+        self.stranger.profile.save()
+        send_notification_email.run('transcription_shared', self.stranger.pk, dict(context))
+        self.stranger.profile.organization = self.org
+        self.stranger.profile.save()
+        sharing.revoke(share, self.owner)
+        send_notification_email.run('transcription_shared', self.stranger.pk, dict(context))
+        send_notification_email.run('transcription_shared', self.stranger.pk,
+                                    {'transcription_id': str(self.t.pk), 'sharer_name': 'x'})
+        self.assertEqual(mail.outbox, [])
+
     def test_message_names_the_sharer_and_nothing_of_the_content(self):
+        share = sharing.share_with(self.t, self.owner, self.stranger, 'viewer')
         send_notification_email.run(
             'transcription_shared', self.stranger.pk,
-            {'transcription_id': str(self.t.pk), 'sharer_name': 'Olga Owner'})
+            {'transcription_id': str(self.t.pk), 'share_id': str(share.pk), 'sharer_name': 'Olga Owner'})
         message = mail.outbox[0]
         self.assertEqual(message.to, ['stranger@example.com'])
         html = message.alternatives[0][0]
