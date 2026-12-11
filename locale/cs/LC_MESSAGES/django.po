@@ -7170,3 +7170,133 @@ msgstr "Kolega vám poslal odkaz na přepis. Otevřením se přepis přidá do S
 
 msgid "Sign in with your own account to open the link."
 msgstr "Pro otevření odkazu se přihlaste vlastním účtem."
+
+msgid "external id"
+msgstr "identifikátor skupiny"
+
+msgid "Sharing group"
+msgstr "Skupina pro sdílení"
+
+msgid "Sharing groups"
+msgstr "Skupiny pro sdílení"
+
+msgid "Group"
+msgstr "Skupina"
+
+msgid "group"
+msgstr "skupina"
+
+msgid "Identifier of the group at the identity provider (Entra ID: Object ID of the group)"
+msgstr "Identifikátor skupiny u poskytovatele identity (Entra ID: Object ID skupiny)"
+
+msgid "Name shown to users"
+msgstr "Název zobrazený uživatelům"
+
+msgid "Let an owner share a transcription with a group of the identity provider (the groups are listed under Sharing groups)"
+msgstr "Povolit vlastníkovi sdílet přepis se skupinou poskytovatele identity (skupiny se zapisují do Skupin pro sdílení)"
+
+msgid "Highest role a share for a group can give"
+msgstr "Nejvyšší role, kterou může dát sdílení se skupinou"
+
+msgid "sharing groups enabled"
+msgstr "sdílení se skupinami povoleno"
+
+msgid "sharing group max role"
+msgstr "nejvyšší role sdílení se skupinou"
+
+msgid "Sharing with groups is switched off by the administrator."
+msgstr "Sdílení se skupinami správce systému vypnul."
+
+msgid "This group cannot be shared with."
+msgstr "S touto skupinou sdílet nelze."
+
+#, python-format
+msgid "Shared with the group %(name)s."
+msgstr "Sdíleno se skupinou %(name)s."
+
+msgid "The transcription is shared with a group you belong to, so it stays in your list."
+msgstr "Přepis je sdílen se skupinou, do které patříte, takže ve vašem seznamu zůstává."
+
+msgid "Sharing with groups is switched off by the administrator; this share does not work now."
+msgstr "Sdílení se skupinami správce systému vypnul; toto sdílení teď nefunguje."
+
+msgid "Share with a group"
+msgstr "Sdílet se skupinou"
+
+msgid "Everyone who is in the group when they sign in can open the transcription. Membership comes from your organization's directory; a change there shows after the person signs in again."
+msgstr "Přepis otevře každý, kdo je při přihlášení členem skupiny. Členství se bere z adresáře vaší organizace; změna se projeví po dalším přihlášení dotyčného."
+
+msgid "Choose a group"
+msgstr "Vyberte skupinu"
+
+msgid "Share with the group"
+msgstr "Sdílet se skupinou"
+
+msgid "End the sharing with this group?"
+msgstr "Ukončit sdílení s touto skupinou?"
+
+msgid "Transcription Ownership Transferred"
+msgstr "Převod vlastnictví přepisu"
+
+msgid "The new owner must be an active account."
+msgstr "Nový vlastník musí být aktivní účet."
+
+msgid "The demo account cannot own transcriptions."
+msgstr "Demo účet nemůže vlastnit přepisy."
+
+msgid "Choose a different account as the new owner."
+msgstr "Jako nového vlastníka zvolte jiný účet."
+
+#, python-format
+msgid "%(moved)d transcriptions and %(files)d recordings moved to %(owner)s; %(shares)d shares ended."
+msgstr "Převedeno přepisů: %(moved)d, nahrávek: %(files)d, nový vlastník: %(owner)s; ukončeno sdílení: %(shares)d."
+
+#, python-format
+msgid "%(count)d transcriptions stayed with their owner (still being processed, run by an automation, sharing a recording with such a transcription, or device notes)."
+msgstr "Přepisů ponechaných původnímu vlastníkovi: %(count)d (právě se zpracovávají, běží nad nimi automatizace, sdílejí nahrávku s takovým přepisem, nebo jde o poznámky ze zařízení)."
+
+msgid "Transfer ownership"
+msgstr "Převod vlastnictví"
+
+msgid "Transfer the selected transcriptions to another owner"
+msgstr "Převést vybrané přepisy na jiného vlastníka"
+
+msgid "Transfer all transcriptions of the selected user to another owner"
+msgstr "Převést všechny přepisy vybraného uživatele na jiného vlastníka"
+
+msgid "Select exactly one user."
+msgstr "Vyberte právě jednoho uživatele."
+
+msgid "A transcription moves together with its recording and with the other transcriptions of that recording."
+msgstr "Přepis se převádí spolu se svou nahrávkou a s ostatními přepisy téže nahrávky."
+
+msgid "Summaries, the edit history and tags (by name) move with it. The retention settings of the new owner apply from now on, so old transcriptions may be deleted at the next cleanup."
+msgstr "Shrnutí, historie úprav a štítky (podle názvu) se převádějí s ním. Od této chvíle platí nastavení uchování dat nového vlastníka, takže staré přepisy mohou být při příštím úklidu smazány."
+
+msgid "Shares stay when both owners are in the same organization; otherwise they end. A share for the new owner ends."
+msgstr "Sdílení zůstávají, pokud jsou oba vlastníci ve stejné organizaci; jinak končí. Sdílení pro nového vlastníka končí."
+
+msgid "Transcriptions that are being processed, device notes and files without a transcription stay where they are."
+msgstr "Přepisy, které se právě zpracovávají, poznámky ze zařízení a soubory bez přepisu zůstávají na místě."
+
+msgid "New owner"
+msgstr "Nový vlastník"
+
+msgid "Transfer"
+msgstr "Převést"
+
+#, python-format
+msgid "%(counter)s transcription of %(name)s will get a new owner."
+msgid_plural "%(counter)s transcriptions of %(name)s will get a new owner."
+msgstr[0] "%(counter)s přepis uživatele %(name)s dostane nového vlastníka."
+msgstr[1] "%(counter)s přepisy uživatele %(name)s dostanou nového vlastníka."
+msgstr[2] "%(counter)s přepisu uživatele %(name)s dostane nového vlastníka."
+msgstr[3] "%(counter)s přepisů uživatele %(name)s dostane nového vlastníka."
+
+#, python-format
+msgid "%(counter)s selected transcription will get a new owner."
+msgid_plural "%(counter)s selected transcriptions will get a new owner."
+msgstr[0] "%(counter)s vybraný přepis dostane nového vlastníka."
+msgstr[1] "%(counter)s vybrané přepisy dostanou nového vlastníka."
+msgstr[2] "%(counter)s vybraného přepisu dostane nového vlastníka."
+msgstr[3] "%(counter)s vybraných přepisů dostane nového vlastníka."

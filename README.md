@@ -76,8 +76,8 @@ interface is included.
   and transcripts, Microsoft Entra ID single sign-on, shared processing queues,
   retention policies, an audit log and an admin interface.
 - **Sharing inside the organization.** A transcription can be shared with a
-  colleague as a viewer, an editor or a manager, or through a link for
-  signed-in users of the organization, with an end date, optional export and
+  colleague as a viewer, an editor or a manager, with a directory group, or
+  through a link for signed-in users of the organization, with an end date, optional export and
   an edit history. No public links; off until an administrator switches it on.
 - **Czech and English.** Both the interface and the transcription workflow
   support Czech and English.

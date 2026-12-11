@@ -201,6 +201,8 @@ a aplikace se chová jako dosud: každý vidí jen své přepisy.
 
 | `sharing_org_links_enabled` | Vlastník smí vytvořit **odkaz pro organizaci**: přepis otevře každý přihlášený uživatel téže organizace, který odkaz má. Výchozí: vypnuto. Po vypnutí přestanou fungovat i existující odkazy |
 | `sharing_org_link_max_role` | Nejvyšší role, kterou odkaz dává: *Čtenář* (výchozí) nebo *Editor*. Roli Správce odkaz nedává nikdy |
+| `sharing_groups_enabled` | Vlastník smí sdílet se **skupinou** z adresáře (viz níže). Výchozí: vypnuto. Po vypnutí přestanou platit i existující sdílení se skupinami |
+| `sharing_group_max_role` | Nejvyšší role sdílení se skupinou: *Čtenář* (výchozí) nebo *Editor* |
 | `sharing_default_expiry_days` | Datum konce předvyplněné u nového sdílení (dny ode dneška). Prázdné = nic se nepředvyplňuje |
 | `sharing_max_expiry_days` | Nejdelší doba sdílení. Uplatní se při vytvoření a změně sdílení; dříve vytvořená sdílení nezkracuje |
 | `sharing_default_allow_export` | U nového sdílení je předem zaškrtnuto „Smí exportovat“. Výchozí: vypnuto |
@@ -221,6 +223,48 @@ povolených formátů. Je-li označení přepisu zapnuté, příjemce nedostane 
 SRT, který ho nést nemůže. Každý takový export je v auditním logu (`Shared
 Transcription Exported`).
 
+### Skupiny pro sdílení
+
+Skupiny, se kterými lze sdílet, zapisuje správce v administraci pod **Skupiny
+pro sdílení**: organizace, název zobrazený uživatelům a identifikátor skupiny
+u poskytovatele identity (u Entra ID *Object ID* skupiny). Uživatelům se
+nabízejí jen skupiny jejich organizace.
+
+- Členství aplikace nespravuje. Bere ho z claimu `groups`, který poskytovatel
+  pošle při přihlášení přes SSO, a ukládá u SSO identity účtu. Změna členství
+  se proto projeví až po dalším přihlášení uživatele; lokální účty ve
+  skupinách nejsou.
+- Entra ID claim `groups` neposílá, pokud je uživatel členem příliš mnoha
+  skupin (přibližně nad 200). Takový uživatel pak pro aplikaci není v žádné
+  skupině. V registraci aplikace proto nastavte vydávání jen skupin
+  přiřazených aplikaci.
+- Smazáním skupiny v administraci zanikají sdílení s ní.
+
+### Převod vlastnictví
+
+Když vlastník odchází, jeho sdílení jsou po deaktivaci účtu pozastavena.
+Superuživatel může přepisy převést na jiný aktivní účet:
+
+- **Uživatelé** → zaškrtnout jednoho uživatele → akce *Převést všechny přepisy
+  vybraného uživatele na jiného vlastníka*, nebo
+- **Přepisy** → zaškrtnout přepisy → akce *Převést vybrané přepisy na jiného
+  vlastníka*.
+
+V dalším kroku zvolíte nového vlastníka. Platí:
+
+- Přepis se převádí spolu s nahrávkou a s ostatními přepisy téže nahrávky.
+  Shrnutí a historie úprav zůstávají u přepisu, štítky dostane nový vlastník
+  podle názvu.
+- Od převodu platí **uchování dat nového vlastníka**. Má-li kratší dobu,
+  mohou být starší přepisy při příštím úklidu smazány.
+- Sdílení zůstávají, pokud jsou oba vlastníci ve stejné organizaci; jinak
+  končí. Sdílení, které měl nový vlastník, končí (je teď vlastníkem).
+- Na místě zůstávají přepisy, které se právě zpracovávají nebo nad kterými
+  běží automatizace (a s nimi celá jejich nahrávka), poznámky ze zařízení
+  a soubory bez přepisu. Statistiky využití zůstávají u původního účtu.
+- Každý převedený přepis je v auditním logu (`Transcription Ownership
+  Transferred`: kdo, od koho, komu).
+
 Kdo se sdílení účastní:
 
 - Jen účty, které mají v profilu **organizaci** (Uživatelé → profil). Účty SSO
@@ -228,7 +272,8 @@ Kdo se sdílení účastní:
   i příjemce musí být ve stejné organizaci.
 - **Demo účet** (Demo Access) se sdílení neúčastní nikdy, ani jako příjemce.
 - Deaktivace účtu příjemce jeho přijatá sdílení natrvalo ukončí. Sdílení
-  deaktivovaného vlastníka jsou pozastavena, dokud není účet znovu aktivní.
+  deaktivovaného vlastníka jsou pozastavena, dokud není účet znovu aktivní
+  nebo dokud přepisy nepřevedete na jiného vlastníka.
 
 Přehled všech sdílení je v administraci pod **Sdílení** (jen pro čtení, akce
 *Ukončit vybraná sdílení*). Události sdílení a přístupy příjemců jsou

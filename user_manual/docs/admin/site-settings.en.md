@@ -199,6 +199,8 @@ own transcriptions.
 
 | `sharing_org_links_enabled` | An owner may create a **link for the organization**: any signed-in user of the same organization who has the link can open the transcription. Default: off. Switching it off stops existing links as well |
 | `sharing_org_link_max_role` | Highest role a link gives: *Viewer* (default) or *Editor*. A link never gives the Manager role |
+| `sharing_groups_enabled` | An owner may share with a **group** from the directory (see below). Default: off. Switching it off stops existing shares with groups as well |
+| `sharing_group_max_role` | Highest role of a share with a group: *Viewer* (default) or *Editor* |
 | `sharing_default_expiry_days` | End date pre-filled for a new share (days from today). Empty = nothing is pre-filled |
 | `sharing_max_expiry_days` | Longest time a share may last. Applies when a share is created or changed; it does not shorten shares made earlier |
 | `sharing_default_allow_export` | "May export" is pre-checked for a new share. Default: off |
@@ -221,6 +223,51 @@ of enabled formats. While the notice for transcriptions is on, a recipient
 does not get the SRT format, which cannot carry it. Every such export is in the audit log (`Shared
 Transcription Exported`).
 
+### Sharing groups
+
+The groups that can be shared with are listed by the administrator in the
+administration under **Sharing groups**: the organization, the name shown to
+users and the identifier of the group at the identity provider (for Entra ID
+the *Object ID* of the group). Users are offered only the groups of their
+organization.
+
+- The application does not manage membership. It takes it from the `groups`
+  claim the provider sends at SSO sign-in and keeps it with the SSO identity
+  of the account. A change of membership therefore shows after the user's
+  next sign-in; local accounts are in no group.
+- Entra ID leaves the `groups` claim out when a user is in too many groups
+  (roughly above 200). For the application such a user is then in no group.
+  Configure the app registration to emit only the groups assigned to the
+  application.
+- Deleting a group in the administration ends the shares with it.
+
+### Transfer of ownership
+
+When an owner leaves, their shares are suspended once the account is
+deactivated. A superuser can transfer the transcriptions to another active
+account:
+
+- **Users** → tick one user → action *Transfer all transcriptions of the
+  selected user to another owner*, or
+- **Transcriptions** → tick transcriptions → action *Transfer the selected
+  transcriptions to another owner*.
+
+The next step asks for the new owner. What applies:
+
+- A transcription moves together with its recording and with the other
+  transcriptions of that recording. Summaries and the edit history stay with
+  the transcription, tags are given to the new owner by name.
+- From the transfer on, the **retention of the new owner** applies. If it is
+  shorter, older transcriptions may be deleted at the next cleanup.
+- Shares stay when both owners are in the same organization; otherwise they
+  end. A share the new owner had ends (they are the owner now).
+- Transcriptions that are being processed or have an automation running
+  (and their whole recording with them), device notes and files without
+  a transcription stay where they are. Usage statistics stay with the
+  original account.
+- Every transferred transcription is in the audit log (`Transcription
+  Ownership Transferred`: who, from whom, to whom).
+
 Who takes part in sharing:
 
 - Only accounts with an **organization** in their profile (Users → profile).
@@ -228,7 +275,8 @@ Who takes part in sharing:
   The owner and the recipient must be in the same organization.
 - The **demo account** (Demo Access) never takes part, not even as a recipient.
 - Deactivating a recipient's account ends the shares it received for good.
-  Shares of a deactivated owner are suspended until the account is active again.
+  Shares of a deactivated owner are suspended until the account is active
+  again or until you transfer the transcriptions to another owner.
 
 All shares are listed in the administration under **Shares** (read-only, with
 the action *End the selected shares*). Sharing events and recipients' accesses

@@ -6936,3 +6936,129 @@ msgstr ""
 
 msgid "Sign in with your own account to open the link."
 msgstr ""
+
+msgid "external id"
+msgstr ""
+
+msgid "Sharing group"
+msgstr ""
+
+msgid "Sharing groups"
+msgstr ""
+
+msgid "Group"
+msgstr ""
+
+msgid "group"
+msgstr ""
+
+msgid "Identifier of the group at the identity provider (Entra ID: Object ID of the group)"
+msgstr ""
+
+msgid "Name shown to users"
+msgstr ""
+
+msgid "Let an owner share a transcription with a group of the identity provider (the groups are listed under Sharing groups)"
+msgstr ""
+
+msgid "Highest role a share for a group can give"
+msgstr ""
+
+msgid "sharing groups enabled"
+msgstr ""
+
+msgid "sharing group max role"
+msgstr ""
+
+msgid "Sharing with groups is switched off by the administrator."
+msgstr ""
+
+msgid "This group cannot be shared with."
+msgstr ""
+
+#, python-format
+msgid "Shared with the group %(name)s."
+msgstr ""
+
+msgid "The transcription is shared with a group you belong to, so it stays in your list."
+msgstr ""
+
+msgid "Sharing with groups is switched off by the administrator; this share does not work now."
+msgstr ""
+
+msgid "Share with a group"
+msgstr ""
+
+msgid "Everyone who is in the group when they sign in can open the transcription. Membership comes from your organization's directory; a change there shows after the person signs in again."
+msgstr ""
+
+msgid "Choose a group"
+msgstr ""
+
+msgid "Share with the group"
+msgstr ""
+
+msgid "End the sharing with this group?"
+msgstr ""
+
+msgid "Transcription Ownership Transferred"
+msgstr ""
+
+msgid "The new owner must be an active account."
+msgstr ""
+
+msgid "The demo account cannot own transcriptions."
+msgstr ""
+
+msgid "Choose a different account as the new owner."
+msgstr ""
+
+#, python-format
+msgid "%(moved)d transcriptions and %(files)d recordings moved to %(owner)s; %(shares)d shares ended."
+msgstr ""
+
+#, python-format
+msgid "%(count)d transcriptions stayed with their owner (still being processed, run by an automation, sharing a recording with such a transcription, or device notes)."
+msgstr ""
+
+msgid "Transfer ownership"
+msgstr ""
+
+msgid "Transfer the selected transcriptions to another owner"
+msgstr ""
+
+msgid "Transfer all transcriptions of the selected user to another owner"
+msgstr ""
+
+msgid "Select exactly one user."
+msgstr ""
+
+msgid "A transcription moves together with its recording and with the other transcriptions of that recording."
+msgstr ""
+
+msgid "Summaries, the edit history and tags (by name) move with it. The retention settings of the new owner apply from now on, so old transcriptions may be deleted at the next cleanup."
+msgstr ""
+
+msgid "Shares stay when both owners are in the same organization; otherwise they end. A share for the new owner ends."
+msgstr ""
+
+msgid "Transcriptions that are being processed, device notes and files without a transcription stay where they are."
+msgstr ""
+
+msgid "New owner"
+msgstr ""
+
+msgid "Transfer"
+msgstr ""
+
+#, python-format
+msgid "%(counter)s transcription of %(name)s will get a new owner."
+msgid_plural "%(counter)s transcriptions of %(name)s will get a new owner."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(counter)s selected transcription will get a new owner."
+msgid_plural "%(counter)s selected transcriptions will get a new owner."
+msgstr[0] ""
+msgstr[1] ""
