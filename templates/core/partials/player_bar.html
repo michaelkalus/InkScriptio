@@ -2,7 +2,7 @@
 {# Video element (video files) and the pinned player bar. Needs media; driven by static/js/transcription_detail.js. #}
 {% if media and media.is_true_video %}
 <video id="media-player" controls playsinline preload="metadata" class="mt-6 max-h-[28rem] w-full rounded-lg bg-black">
-    <source src="{% url 'core:file_stream' media.pk %}" type="{{ media.mime_type }}">
+    <source src="{{ media_url }}" type="{{ media.mime_type }}">
     {% trans "Your browser does not support the video element." %}
 </video>
 {% endif %}

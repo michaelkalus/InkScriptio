@@ -6505,3 +6505,219 @@ msgstr ""
 
 msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
 msgstr ""
+
+msgid "Share"
+msgstr ""
+
+msgid "Shares"
+msgstr ""
+
+msgid "Viewer"
+msgstr ""
+
+msgid "Editor"
+msgstr ""
+
+msgid "scope"
+msgstr ""
+
+msgid "recipient"
+msgstr ""
+
+msgid "role"
+msgstr ""
+
+msgid "include summary"
+msgstr ""
+
+msgid "include audio"
+msgstr ""
+
+msgid "created by"
+msgstr ""
+
+msgid "revoked at"
+msgstr ""
+
+msgid "revoked by"
+msgstr ""
+
+msgid "sharing enabled"
+msgstr ""
+
+msgid "sharing max role"
+msgstr ""
+
+msgid "sharing recipient lookup"
+msgstr ""
+
+msgid "Let users share their transcriptions with other users of the same organization"
+msgstr ""
+
+msgid "Viewer (read only)"
+msgstr ""
+
+msgid "Editor (may correct the text)"
+msgstr ""
+
+msgid "Highest role a transcription can be shared with"
+msgstr ""
+
+msgid "Exact email address only"
+msgstr ""
+
+msgid "Suggest users of the organization while typing"
+msgstr ""
+
+msgid "How a user finds the person to share with"
+msgstr ""
+
+msgid "Sharing"
+msgstr ""
+
+msgid "Sharing of transcriptions between users of the same organization. An account takes part only when it has an organization in its profile (SSO accounts get it at sign-in); the demo account never does."
+msgstr ""
+
+msgid "Owner"
+msgstr ""
+
+msgid "End the selected shares"
+msgstr ""
+
+#, python-format
+msgid "%(count)d shares ended."
+msgstr ""
+
+msgid "Share Created"
+msgstr ""
+
+msgid "Share Updated"
+msgstr ""
+
+msgid "Share Revoked"
+msgstr ""
+
+msgid "Share Removed by Recipient"
+msgstr ""
+
+msgid "Shared Transcription Opened"
+msgstr ""
+
+msgid "Shared Recording Played"
+msgstr ""
+
+msgid "Shared Transcription Edited"
+msgstr ""
+
+msgid "Unknown role."
+msgstr ""
+
+msgid "Sharing for editing is switched off by the administrator."
+msgstr ""
+
+msgid "Only the owner can share a transcription."
+msgstr ""
+
+msgid "Sharing is not available for your account."
+msgstr ""
+
+msgid "Only a completed transcription can be shared."
+msgstr ""
+
+msgid "This person cannot be found in your organization."
+msgstr ""
+
+#, python-format
+msgid "Shared with %(name)s."
+msgstr ""
+
+msgid "Sharing was changed."
+msgstr ""
+
+msgid "Sharing was ended."
+msgstr ""
+
+msgid "The transcription was removed from your list."
+msgstr ""
+
+#, python-format
+msgid "Sharing: %(name)s"
+msgstr ""
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, export, tag and summarize it."
+msgstr ""
+
+msgid "Share with a colleague"
+msgstr ""
+
+msgid "Email address"
+msgstr ""
+
+msgid "Start typing a name or an address."
+msgstr ""
+
+msgid "The whole address of the colleague's account."
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "Including summaries"
+msgstr ""
+
+msgid "Including the recording (playback only)"
+msgstr ""
+
+msgid "Shared with"
+msgstr ""
+
+msgid "This account cannot open the transcription right now (deactivated or outside your organization)."
+msgstr ""
+
+msgid "End the sharing with this person?"
+msgstr ""
+
+msgid "Stop sharing"
+msgstr ""
+
+msgid "Nobody yet. Only you can open this transcription."
+msgstr ""
+
+msgid "Transcription lists"
+msgstr ""
+
+msgid "My transcriptions"
+msgstr ""
+
+msgid "Shared with me"
+msgstr ""
+
+msgid "Transcriptions colleagues share with you. They belong to their owners, who decide how long they are kept."
+msgstr ""
+
+#, python-format
+msgid "from %(name)s"
+msgstr ""
+
+msgid "Pagination"
+msgstr ""
+
+msgid "Nothing is shared with you yet."
+msgstr ""
+
+#, python-format
+msgid "Shared with you by %(name)s"
+msgstr ""
+
+msgid "Remove from my list"
+msgstr ""
+
+msgid "Ends the sharing for you. The owner keeps the transcription."
+msgstr ""
+
+msgid "The recording is not part of this share."
+msgstr ""
+
+msgctxt "verb"
+msgid "Share"
+msgstr ""

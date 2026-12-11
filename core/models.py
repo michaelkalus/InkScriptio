@@ -152,9 +152,14 @@ class TranscriptionQuerySet(models.QuerySet):
         """Transcriptions the user owns."""
         return self.filter(owner=user)
 
+    def shared_with(self, user):
+        """Transcriptions other people share with the user (see Share.objects.usable_by)."""
+        return self.filter(shares__in=Share.objects.usable_by(user)).distinct()
+
     def accessible_to(self, user):
-        """Transcriptions the user may open: the ones they own (sharing will add to this)."""
-        return self.owned_by(user)
+        """Transcriptions the user may open: their own and the ones shared with them."""
+        shared = Share.objects.usable_by(user).values('transcription_id')
+        return self.filter(models.Q(owner=user) | models.Q(pk__in=shared))
 
 
 class Transcription(models.Model):
@@ -745,6 +750,83 @@ class TranscriptionRevision(models.Model):
         return f'{self.transcription_id} #{self.number}'
 
 
+class ShareQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(revoked_at__isnull=True)
+
+    def usable_by(self, user):
+        """Shares that give the user access right now. The one rule for it:
+
+        sharing is switched on, the share is not revoked, the recipient is an
+        active account inside an organization, the owner is active and in the
+        same organization, and neither of them is the demo account.
+        """
+        if user is None or not getattr(user, 'is_authenticated', False) or not user.is_active:
+            return self.none()
+        site = SiteSettings.get()
+        if not site.sharing_enabled or site.demo_user_id == user.pk:
+            return self.none()
+        organization_id = UserProfile.objects.filter(user=user).values_list(
+            'organization_id', flat=True).first()
+        if organization_id is None:
+            return self.none()
+        usable = self.active().filter(
+            scope=Share.Scope.USER,
+            recipient=user,
+            transcription__is_ephemeral=False,
+            transcription__owner__is_active=True,
+            transcription__owner__profile__organization_id=organization_id,
+        )
+        if site.demo_user_id:
+            usable = usable.exclude(transcription__owner_id=site.demo_user_id)
+        return usable
+
+
+class Share(models.Model):
+    """A transcription shared with another user of the same organization.
+
+    Holds no transcript content. Revoking keeps the row (for the audit trail);
+    deleting the transcription deletes its shares.
+    """
+
+    class Scope(models.TextChoices):
+        USER = 'user', _('User')
+
+    class ShareRole(models.TextChoices):
+        VIEWER = 'viewer', _('Viewer')
+        EDITOR = 'editor', _('Editor')
+
+    objects = ShareQuerySet.as_manager()
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    transcription = models.ForeignKey(Transcription, on_delete=models.CASCADE, related_name='shares')
+    scope = models.CharField(max_length=10, choices=Scope.choices, default=Scope.USER)
+    recipient = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, blank=True, related_name='received_shares')
+    role = models.CharField(max_length=10, choices=ShareRole.choices, default=ShareRole.VIEWER)
+    include_summary = models.BooleanField(default=True)
+    include_audio = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['created_at']
+        verbose_name = _('Share')
+        verbose_name_plural = _('Shares')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transcription', 'recipient'], condition=models.Q(revoked_at__isnull=True),
+                name='unique_active_share_per_recipient'),
+        ]
+
+    def __str__(self):
+        return f'{self.transcription_id} -> {self.recipient_id} ({self.role})'
+
+
 class AIToolResult(models.Model):
     """Result from AI tools (summary, flashcards, etc.)."""
 
@@ -1019,6 +1101,23 @@ class SiteSettings(models.Model):
         help_text=_('Allow only export formats that carry the AI notice as file metadata '
                     '(PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and '
                     'in the device API.')
+    )
+
+    # Sharing transcriptions inside the organization
+    sharing_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Let users share their transcriptions with other users of the same organization')
+    )
+    sharing_max_role = models.CharField(
+        max_length=10, default='editor',
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
+        help_text=_('Highest role a transcription can be shared with')
+    )
+    sharing_recipient_lookup = models.CharField(
+        max_length=10, default='exact',
+        choices=[('exact', _('Exact email address only')),
+                 ('directory', _('Suggest users of the organization while typing'))],
+        help_text=_('How a user finds the person to share with')
     )
 
     # SSO / Azure AD
@@ -1746,6 +1845,9 @@ auditlog.register(
         'last_edited_at',  # Changes with every edit
     ]
 )
+
+# Share: who shares what with whom (no content in it)
+auditlog.register(Share)
 
 # AIToolResult: track metadata changes, not the summary content
 auditlog.register(

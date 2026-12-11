@@ -81,3 +81,12 @@ def disable_automations_on_tag_delete(sender, instance, **kwargs):
     """A tag condition must never shrink silently: disable automations that use the tag."""
     Automation.objects.filter(enabled=True, condition_tags=instance).update(enabled=False)
 
+
+
+@receiver(post_save, sender=User)
+def revoke_shares_of_deactivated_user(sender, instance, created, **kwargs):
+    """What was shared with an account ends for good when the account is deactivated."""
+    if created or instance.is_active:
+        return
+    from .sharing import revoke_received_shares
+    revoke_received_shares(instance)

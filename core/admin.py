@@ -15,7 +15,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
+from .models import MediaFile, Share, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import ModelListField
 from . import languages as transcription_languages
 
@@ -83,6 +83,45 @@ class TranscriptionRevisionAdmin(UnfoldModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(Share)
+class ShareAdmin(UnfoldModelAdmin):
+    """Who shares which transcription with whom. Shares are made by owners; here they can only be ended."""
+    list_display = ['transcription', 'owner_name', 'recipient', 'role', 'created_at', 'revoked_at']
+    list_filter = ['role', 'created_at', 'revoked_at']
+    search_fields = ['recipient__username', 'recipient__email', 'transcription__owner__username']
+    fields = ['transcription', 'recipient', 'role', 'include_summary', 'include_audio',
+              'created_by', 'created_at', 'revoked_at', 'revoked_by']
+    readonly_fields = fields
+    actions = ['revoke_selected']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            'transcription', 'transcription__owner', 'recipient')
+
+    @admin.display(description=_('Owner'))
+    def owner_name(self, obj):
+        return obj.transcription.owner
+
+    def has_revoke_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('End the selected shares'), permissions=['revoke'])
+    def revoke_selected(self, request, queryset):
+        from .sharing import revoke
+        ended = sum(revoke(share, request.user, request=request, reason='admin')
+                    for share in queryset.select_related('transcription'))
+        self.message_user(request, gettext('%(count)d shares ended.') % {'count': ended})
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TranscriptionLog)
@@ -375,6 +414,16 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
             'description': _('Single Sign-On via Azure AD (OpenID Connect). '
                            'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
                            'and AZURE_SSO_TENANT_ID to be set in .env')
+        }),
+        (_('Sharing'), {
+            'fields': (
+                'sharing_enabled',
+                'sharing_max_role',
+                'sharing_recipient_lookup',
+            ),
+            'description': _('Sharing of transcriptions between users of the same organization. '
+                           'An account takes part only when it has an organization in its profile '
+                           '(SSO accounts get it at sign-in); the demo account never does.')
         }),
         (_('Demo Access'), {
             'fields': (

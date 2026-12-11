@@ -188,6 +188,32 @@ mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslá
 vzniká ještě před samotným odesláním. Audit obsahuje jen identifikátory a názvy,
 nikdy text přepisu nebo souhrnu.
 
+## Sdílení (Sharing) { #sharing }
+
+Sdílení přepisů mezi uživateli stejné organizace. Ve výchozím stavu je vypnuté
+a aplikace se chová jako dosud: každý vidí jen své přepisy.
+
+| Pole | Význam |
+|------|--------|
+| `sharing_enabled` | Zapíná sdílení. Po vypnutí přestanou platit i existující sdílení (záznamy zůstávají a po zapnutí platí znovu) |
+| `sharing_max_role` | Nejvyšší role, kterou lze udělit: *Čtenář* nebo *Editor*. Snížení platí i pro už existující sdílení |
+| `sharing_recipient_lookup` | *Jen přesná e-mailová adresa* (výchozí): uživatel musí znát celou adresu a aplikace neprozradí, kdo v ní má účet. *Napovídat při psaní*: nabídka aktivních účtů organizace podle jména nebo adresy |
+
+Kdo se sdílení účastní:
+
+- Jen účty, které mají v profilu **organizaci** (Uživatelé → profil). Účty SSO
+  ji dostávají při přihlášení, lokálním ji nastavuje správce. Vlastník
+  i příjemce musí být ve stejné organizaci.
+- **Demo účet** (Demo Access) se sdílení neúčastní nikdy, ani jako příjemce.
+- Deaktivace účtu příjemce jeho přijatá sdílení natrvalo ukončí. Sdílení
+  deaktivovaného vlastníka jsou pozastavena, dokud není účet znovu aktivní.
+
+Přehled všech sdílení je v administraci pod **Sdílení** (jen pro čtení, akce
+*Ukončit vybraná sdílení*). Události sdílení a přístupy příjemců jsou
+v auditním logu (`Share Created`, `Share Revoked`, `Shared Transcription
+Opened`…), vždy bez textu přepisu. Role a co která smí popisuje
+[uživatelská příručka](../user/sharing.md).
+
 ## SSO / Azure AD
 
 | Pole | Výchozí | Význam |

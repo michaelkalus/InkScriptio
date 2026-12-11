@@ -6,8 +6,8 @@
                 <li class="segment-group pt-4">
                     {% if group.speaker %}
                     <h3 class="mb-0.5">
-                        <button type="button" class="speaker-badge inline-flex items-center gap-2 rounded text-sm font-semibold {{ group.text_class }} hover:underline underline-offset-2"
-                                data-speaker="{{ group.speaker }}" title="{% trans 'Rename speaker in all segments' %}">
+                        <button type="button"{% if read_only %} disabled{% endif %} class="speaker-badge inline-flex items-center gap-2 rounded text-sm font-semibold {{ group.text_class }} hover:underline underline-offset-2"
+                                data-speaker="{{ group.speaker }}"{% if not read_only %} title="{% trans 'Rename speaker in all segments' %}"{% endif %}>
                             <span class="h-2 w-2 rounded-sm {{ group.dot_class }}" aria-hidden="true"></span>{{ group.speaker }}
                         </button>
                     </h3>

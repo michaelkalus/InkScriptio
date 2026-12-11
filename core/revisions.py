@@ -46,9 +46,15 @@ class RestoreNotPossible(Exception):
 
 
 @contextmanager
-def _locked(pk):
+def _locked(pk, authorize=None):
+    """The transcription row, locked. `authorize(transcription)` runs under the
+    lock and raises when the caller may no longer write (a share ended while
+    the request was waiting for the lock)."""
     with transaction.atomic():
-        yield Transcription.objects.select_for_update().get(pk=pk)
+        transcription = Transcription.objects.select_for_update().get(pk=pk)
+        if authorize is not None:
+            authorize(transcription)
+        yield transcription
 
 
 def _overlap(a, b):
@@ -111,9 +117,9 @@ def _content(segments):
     return [{k: v for k, v in s.items() if k != 'flagged'} for s in (segments or [])]
 
 
-def edit_segment(pk, user, index, *, text=None, speaker=None, expected_revision=None):
+def edit_segment(pk, user, index, *, text=None, speaker=None, expected_revision=None, authorize=None):
     """Change the text and / or the speaker of one segment. IndexError for a bad index."""
-    with _locked(pk) as transcription:
+    with _locked(pk, authorize) as transcription:
         segments = transcription.segments or []
         # Conflict first: after a whole-text replacement the index may not exist any more.
         _check(transcription, expected_revision, [index])
@@ -139,8 +145,8 @@ def edit_segment(pk, user, index, *, text=None, speaker=None, expected_revision=
         return transcription
 
 
-def set_title(pk, user, title, *, expected_revision=None):
-    with _locked(pk) as transcription:
+def set_title(pk, user, title, *, expected_revision=None, authorize=None):
+    with _locked(pk, authorize) as transcription:
         _check(transcription, expected_revision, SCOPE_TITLE)
         title = title.strip()
         if title == transcription.title:
@@ -151,9 +157,9 @@ def set_title(pk, user, title, *, expected_revision=None):
         return transcription
 
 
-def rename_speaker(pk, user, old_name, new_name, *, expected_revision=None):
+def rename_speaker(pk, user, old_name, new_name, *, expected_revision=None, authorize=None):
     """Rename a speaker in every segment. Returns (transcription, number of segments)."""
-    with _locked(pk) as transcription:
+    with _locked(pk, authorize) as transcription:
         _check(transcription, expected_revision, SCOPE_ALL)
         segments = transcription.segments or []
         items = [
@@ -169,9 +175,9 @@ def rename_speaker(pk, user, old_name, new_name, *, expected_revision=None):
         return transcription, len(items)
 
 
-def replace_text(pk, user, new_text, *, expected_revision=None):
+def replace_text(pk, user, new_text, *, expected_revision=None, authorize=None):
     """Replace the whole text: the segments collapse into one covering the duration."""
-    with _locked(pk) as transcription:
+    with _locked(pk, authorize) as transcription:
         _check(transcription, expected_revision, SCOPE_ALL)
         new_text = new_text.strip()
         if not new_text:
@@ -191,9 +197,9 @@ def replace_text(pk, user, new_text, *, expected_revision=None):
         return transcription
 
 
-def toggle_flag(pk, index):
+def toggle_flag(pk, index, *, authorize=None):
     """Flip the flag of a segment under the lock. Flags are not versioned."""
-    with _locked(pk) as transcription:
+    with _locked(pk, authorize) as transcription:
         segments = transcription.segments or []
         if not 0 <= index < len(segments):
             raise IndexError(index)
@@ -202,9 +208,9 @@ def toggle_flag(pk, index):
         return transcription
 
 
-def restore(pk, user, number):
+def restore(pk, user, number, *, authorize=None):
     """Undo one revision by writing its old values back as a new revision."""
-    with _locked(pk) as transcription:
+    with _locked(pk, authorize) as transcription:
         revision = transcription.revisions.get(number=number)  # DoesNotExist: caller answers 404
         changes = revision.changes
         kind = TranscriptionRevision.Kind.RESTORE

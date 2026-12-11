@@ -207,6 +207,10 @@ UNFOLD = {
                         "title": _("SSO Identities"),
                         "link": reverse_lazy("admin:accounts_useridentity_changelist"),
                     },
+                    {
+                        "title": _("Shares"),
+                        "link": reverse_lazy("admin:core_share_changelist"),
+                    },
                 ],
             },
             {

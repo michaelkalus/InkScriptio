@@ -55,6 +55,7 @@ nav:
           - Správa souborů: user/files.md
           - Živé nahrávání: user/record.md
           - Správa přepisů: user/transcriptions.md
+          - Sdílení: user/sharing.md
           - Štítky: user/tags.md
           - AI Shrnutí: user/summaries.md
           - Automatizace: user/automations.md
@@ -146,6 +147,7 @@ plugins:
             Správa souborů: Managing files
             Živé nahrávání: Live recording
             Správa přepisů: Managing transcriptions
+            Sdílení: Sharing
             Štítky: Tags
             AI Shrnutí: AI summaries
             Automatizace: Automations

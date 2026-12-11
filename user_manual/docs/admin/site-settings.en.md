@@ -185,6 +185,33 @@ the system is written to the audit log (`AUTOMATION_*` events); the record of a
 send is written before the send itself. The audit log holds identifiers and
 names only, never transcript or summary text.
 
+## Sharing { #sharing }
+
+Sharing of transcriptions between users of the same organization. Off by
+default, and then the application behaves as before: everybody sees only their
+own transcriptions.
+
+| Field | Meaning |
+|-------|---------|
+| `sharing_enabled` | Switches sharing on. When switched off, existing shares stop working too (the records stay and work again once it is switched back on) |
+| `sharing_max_role` | Highest role that can be granted: *Viewer* or *Editor*. Lowering it applies to existing shares as well |
+| `sharing_recipient_lookup` | *Exact email address only* (default): the user has to know the whole address and the application does not reveal who has an account. *Suggest while typing*: active accounts of the organization are offered by name or address |
+
+Who takes part in sharing:
+
+- Only accounts with an **organization** in their profile (Users → profile).
+  SSO accounts get it at sign-in, local accounts get it from the administrator.
+  The owner and the recipient must be in the same organization.
+- The **demo account** (Demo Access) never takes part, not even as a recipient.
+- Deactivating a recipient's account ends the shares it received for good.
+  Shares of a deactivated owner are suspended until the account is active again.
+
+All shares are listed in the administration under **Shares** (read-only, with
+the action *End the selected shares*). Sharing events and recipients' accesses
+are in the audit log (`Share Created`, `Share Revoked`, `Shared Transcription
+Opened`…), never with transcript text. The roles and what each may do are
+described in the [user guide](../user/sharing.md).
+
 ## SSO / Azure AD
 
 | Field | Default | Meaning |
