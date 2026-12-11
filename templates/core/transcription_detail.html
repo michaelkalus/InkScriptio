@@ -286,7 +286,7 @@
                 <button type="button" @click="activeTab = {{ forloop.counter0 }}" :aria-pressed="activeTab === {{ forloop.counter0 }}"
                         :class="activeTab === {{ forloop.counter0 }} ? 'bg-ink-600 text-white' : 'bg-white text-stone-700 ring-1 ring-inset ring-stone-300 hover:bg-stone-50'"
                         class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium">
-                    {{ summary.template.name|default:_("Summary")|truncatechars:24 }} · {{ summary.created_at|date:"j. n." }}
+                    {% if is_owner %}{{ summary.template.name|default:_("Summary")|truncatechars:24 }}{% else %}{% trans "Summary" %}{% endif %} · {{ summary.created_at|date:"j. n." }}
                 </button>
                 {% endfor %}
             </div>
@@ -295,11 +295,11 @@
             <article x-show="activeTab === {{ forloop.counter0 }}" {% if not forloop.first %}x-cloak{% endif %} class="pt-4">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <h3 class="font-medium text-stone-900">{{ summary.template.name|default:_("Summary") }}</h3>
+                        <h3 class="font-medium text-stone-900">{% if is_owner %}{{ summary.template.name|default:_("Summary") }}{% else %}{% trans "Summary" %}{% endif %}</h3>
                         <p class="text-xs text-stone-600">
                             {{ summary.created_at|date:"d.m.Y H:i" }}{% if summary.model_name %} · {{ summary.model_name }}{% endif %}{% if summary.tokens_used %} · {% blocktrans with count=summary.tokens_used %}{{ count }} tokens{% endblocktrans %}{% endif %}{% if summary.result.input_tokens %} · {% blocktrans with inp=summary.result.input_tokens out=summary.result.output_tokens %}{{ inp }} in / {{ out }} out{% endblocktrans %}{% endif %}{% if summary.generation_time_seconds %} · {{ summary.generation_time_seconds|floatformat:1 }} s{% endif %}
                         </p>
-                        {% if summary.automation_run.automation %}
+                        {% if is_owner and summary.automation_run.automation %}
                         <p class="text-xs text-stone-500">{% blocktrans with name=summary.automation_run.automation.name %}Created by automation: {{ name }}{% endblocktrans %}</p>
                         {% endif %}
                         {% summary_retention_expiry summary transcription retention_owner as sum_exp %}

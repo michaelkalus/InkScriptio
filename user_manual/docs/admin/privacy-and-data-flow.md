@@ -82,7 +82,9 @@ Volitelná funkce, ve výchozím stavu vypnutá ([Site Settings → Sdílení](s
   server na cizí přepis 404, s nedostatečnou rolí 403.
 - Příjemce nahrávku jen přehrává, a to přes adresu vázanou na daný přepis.
   Adresy souborů (stažení, extrakce zvuku, další přepisy téhož souboru)
-  zůstávají jen vlastníkovi.
+  zůstávají jen vlastníkovi. Přehrávání přenáší data nahrávky do prohlížeče
+  příjemce; technicky zdatný příjemce si je může uložit. „Jen přehrání" tedy
+  znamená, že aplikace stažení nenabízí, ne že mu dokáže zabránit.
 - Export, shrnování, štítky a mazání zůstávají vlastníkovi. Text příjemcem
   sdíleného přepisu se tedy nedostane k jazykovému modelu ani do cloudu jinak,
   než jak rozhodl vlastník.

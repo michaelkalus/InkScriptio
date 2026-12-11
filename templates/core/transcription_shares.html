@@ -50,7 +50,7 @@
     <ul class="mt-2 divide-y divide-stone-200 border-y border-stone-200">
         {% for row in rows %}
         <li class="py-4">
-            <p class="text-sm font-medium text-stone-900">{{ row.name }} <span class="font-normal text-stone-600">· {{ row.email }}</span></p>
+            <p class="text-sm font-medium text-stone-900">{{ row.name }}{% if not row.suspended %} <span class="font-normal text-stone-600">· {{ row.email }}</span>{% endif %}</p>
             {% if row.suspended %}
             <p class="mt-1 text-xs font-medium text-amber-800">{% trans "This account cannot open the transcription right now (deactivated or outside your organization)." %}</p>
             {% endif %}

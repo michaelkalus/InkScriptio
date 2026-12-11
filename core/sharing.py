@@ -112,6 +112,12 @@ def _check_role(role, site):
         raise ShareError(_('Sharing for editing is switched off by the administrator.'), 'role_not_allowed')
 
 
+def _lock(transcription_id):
+    """Serialize everything that changes the shares of one transcription (and the
+    edits that depend on them, see revisions._locked). Call inside a transaction."""
+    return Transcription.objects.select_for_update().get(pk=transcription_id)
+
+
 def share_with(transcription, owner, recipient, role, *, include_summary=True, include_audio=True,
                request=None):
     """Share the owner's transcription with the recipient (or change the existing share)."""
@@ -122,14 +128,21 @@ def share_with(transcription, owner, recipient, role, *, include_summary=True, i
         raise ShareError(_('Sharing is not available for your account.'), 'sharing_unavailable')
     if transcription.is_ephemeral or transcription.status != Transcription.Status.COMPLETED:
         raise ShareError(_('Only a completed transcription can be shared.'), 'not_completed')
-    if recipient is None or not _eligible_recipients(owner, site).filter(pk=recipient.pk).exists():
-        raise ShareError(
-            _('This person cannot be found in your organization.'), 'recipient_not_found')
+    # The role is checked before the recipient: the answer to a bad role must
+    # not tell whether the address belongs to a colleague.
     _check_role(role, site)
 
     with transaction.atomic():
-        share = (Share.objects.select_for_update().active()
-                 .filter(transcription=transcription, recipient=recipient).first())
+        _lock(transcription.pk)
+        # Locking the recipient's row makes a deactivation wait for us; its
+        # signal then finds the new share and ends it.
+        eligible = recipient is not None and list(
+            _eligible_recipients(owner, site).select_for_update(of=('self',))
+            .filter(pk=recipient.pk).values_list('pk', flat=True))
+        if not eligible:
+            raise ShareError(
+                _('This person cannot be found in your organization.'), 'recipient_not_found')
+        share = Share.objects.active().filter(transcription=transcription, recipient=recipient).first()
         if share is not None:
             return _apply_changes(share, owner, role, include_summary, include_audio, request)
         share = Share.objects.create(
@@ -154,19 +167,26 @@ def _apply_changes(share, actor, role, include_summary, include_audio, request):
 
 
 def update_share(share, owner, role, *, include_summary, include_audio, request=None):
-    _check_role(role, SiteSettings.get())
+    """Change the role and the extent of a share. Raises Share.DoesNotExist when it ended meanwhile."""
     with transaction.atomic():
-        share = Share.objects.select_for_update().active().get(pk=share.pk)
+        _lock(share.transcription_id)
+        share = Share.objects.active().get(pk=share.pk)
+        if role != share.role:
+            # Keeping a role the administrator no longer offers is fine (it is
+            # capped anyway); the owner must still be able to change the rest.
+            _check_role(role, SiteSettings.get())
         return _apply_changes(share, owner, role, include_summary, include_audio, request)
 
 
 def revoke(share, actor, *, request=None, event=None, reason=''):
-    """End a share. The row stays, marked as revoked."""
-    updated = Share.objects.active().filter(pk=share.pk).update(
-        revoked_at=timezone.now(), revoked_by=actor)
-    if updated:
-        extra = {'reason': reason} if reason else {}
-        _log(event or AuditEvent.EventType.SHARE_REVOKED, actor, share, request, **extra)
+    """End a share. The row stays, marked as revoked. The audit event is part of the same transaction."""
+    with transaction.atomic():
+        _lock(share.transcription_id)
+        updated = Share.objects.active().filter(pk=share.pk).update(
+            revoked_at=timezone.now(), revoked_by=actor)
+        if updated:
+            extra = {'reason': reason} if reason else {}
+            _log(event or AuditEvent.EventType.SHARE_REVOKED, actor, share, request, **extra)
     return bool(updated)
 
 

@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.decorators import ratelimit
 
 from . import sharing
@@ -112,8 +112,9 @@ def share_leave(request, pk):
     return redirect('core:shared_with_me')
 
 
-@ratelimit(key='user', rate='60/m', method='GET', block=True)
+@ratelimit(key='user', rate='30/m', method=ratelimit.ALL, block=True)
 @login_required
+@require_GET
 def share_recipients(request):
     """Suggestions for the recipient field (empty unless the administrator allows the directory)."""
     return JsonResponse({'results': sharing.find_recipients(request.user, request.GET.get('q', ''))})

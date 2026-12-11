@@ -35,6 +35,8 @@ vypnutý.
 | sdílet dál, mazat přepis nebo nahrávku | – | – | ano |
 
 - Nahrávku lze příjemci jen přehrát. Stažení původního souboru nabízeno není.
+  Počítejte ale s tím, že kdo může nahrávku přehrát, může si ji technicky
+  i uložit nebo nahrát; pokud to nechcete, sdílejte bez nahrávky.
 - Vaše štítky příjemce nevidí. Jiné přepisy téže nahrávky se nesdílejí.
 - Úpravy editora jsou podepsané jeho jménem v [historii úprav](transcriptions.md#historie-uprav)
   a lze je vrátit. Když dva lidé změní tutéž větu, druhý dostane upozornění

@@ -38,7 +38,8 @@ the account does not exist, is outside the organization, or is switched off.
 | share further, delete the transcription or the recording | – | – | yes |
 
 - A recipient can only play the recording. Download of the original file is
-  not offered.
+  not offered. Keep in mind that whoever can play a recording is technically
+  able to save or record it; share without the recording if that matters.
 - The recipient does not see your tags. Other transcriptions of the same
   recording are not shared.
 - An editor's changes carry their name in the [edit history](transcriptions.md#edit-history)

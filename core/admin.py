@@ -104,7 +104,10 @@ class ShareAdmin(UnfoldModelAdmin):
     def owner_name(self, obj):
         return obj.transcription.owner
 
-    @admin.action(description=_('End the selected shares'))
+    def has_revoke_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('End the selected shares'), permissions=['revoke'])
     def revoke_selected(self, request, queryset):
         from .sharing import revoke
         ended = sum(revoke(share, request.user, request=request, reason='admin')

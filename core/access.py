@@ -117,6 +117,14 @@ def require(access, action):
     raise PermissionDenied
 
 
+def still_allowed(user, action):
+    """Check for code that writes under the row lock: raises unless the user may
+    perform the action on the (freshly read) transcription right now."""
+    def authorize(transcription):
+        require(get_access(user, transcription), action)
+    return authorize
+
+
 def get_transcription_or_404(user, pk, action, queryset=None):
     """Return the transcription with its access attached as .access, or raise.
 

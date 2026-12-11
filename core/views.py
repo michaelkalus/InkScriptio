@@ -28,7 +28,7 @@ from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
 from . import revisions, sharing
-from .access import get_transcription_or_404, require
+from .access import get_transcription_or_404, require, still_allowed
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
@@ -725,6 +725,10 @@ def transcription_detail(request, pk):
             tool_type=AIToolResult.ToolType.SUMMARY
         ).select_related('template', 'automation_run__automation').order_by('-created_at'))
 
+    if not transcription.access.is_owner:
+        # A recipient gets finished summaries only: no queue, no failures
+        summaries = [s for s in summaries if is_usable_summary(s)]
+
     # Detect if any summary is currently being generated
     processing_summary = next(
         (s for s in summaries if s.result.get('status') in ('processing', 'queued')),
@@ -788,7 +792,8 @@ def transcription_detail(request, pk):
     sharing.log_access(AuditEvent.EventType.SHARED_OPEN, request, transcription)
     # A recipient gets the recording only when the share includes it, and other
     # transcriptions of the same file are the owner's business.
-    media = transcription.media_file if access.allows('play_audio') else None
+    media = transcription.media_file if access.is_owner else (
+        _own_media(transcription) if access.allows('play_audio') else None)
     has_siblings = (access.is_owner and bool(transcription.media_file)
                     and transcription.get_sibling_transcriptions().exists())
     media_url = _media_url(transcription)
@@ -857,13 +862,23 @@ def transcription_detail(request, pk):
     })
 
 
+def _own_media(transcription):
+    """The media file of the transcription, if it belongs to the same owner.
+
+    A file linked from somebody else's transcription (possible only through the
+    administration or an import) is never played through the transcription.
+    """
+    media = transcription.media_file
+    return media if media is not None and media.owner_id == transcription.owner_id else None
+
+
 def _media_url(transcription):
     """Where the page plays the recording from ('' when there is none for this user).
 
     The owner keeps the file URL; anybody else gets the URL bound to this
     transcription, so a share never opens the file for other uses.
     """
-    if not transcription.media_file or not transcription.access.allows('play_audio'):
+    if not _own_media(transcription) or not transcription.access.allows('play_audio'):
         return ''
     if transcription.access.is_owner:
         return reverse('core:file_stream', args=[transcription.media_file.pk])
@@ -1003,7 +1018,8 @@ def transcription_edit(request, pk):
          'dot_class': speaker_styles.get(sp['name'], ('', 'bg-stone-400'))[1]}
         for sp in transcription.get_unique_speakers()
     ]
-    media = transcription.media_file if transcription.access.allows('play_audio') else None
+    media = transcription.media_file if transcription.access.is_owner else (
+        _own_media(transcription) if transcription.access.allows('play_audio') else None)
     # Same script as the detail page, switched to editing (see editMode in the script).
     detail_config = {
         'editMode': True,
@@ -1054,10 +1070,12 @@ def _save_transcription(request, pk, transcription):
         expected = _expected_revision(request)
     except ValueError:
         return HttpResponse(_('Invalid revision.'), status=400)
+    authorize = still_allowed(request.user, 'edit')
 
     try:
         if title is not None:
-            transcription = revisions.set_title(pk, request.user, title, expected_revision=expected)
+            transcription = revisions.set_title(
+                pk, request.user, title, expected_revision=expected, authorize=authorize)
             return _with_revision(HttpResponse(_('Title updated successfully.'), status=200), transcription)
 
         if segment_index is not None:
@@ -1066,7 +1084,7 @@ def _save_transcription(request, pk, transcription):
                 transcription = revisions.edit_segment(
                     pk, request.user, idx,
                     text=request.POST.get('text'), speaker=request.POST.get('speaker'),
-                    expected_revision=expected)
+                    expected_revision=expected, authorize=authorize)
             except (ValueError, IndexError):
                 return HttpResponse(_('Invalid segment index.'), status=400)
             return _with_revision(render(request, 'core/partials/segment_item.html', {
@@ -1078,7 +1096,8 @@ def _save_transcription(request, pk, transcription):
         new_text = request.POST.get('text', '').strip()
         if new_text:
             # Segments collapse into one to avoid desynchronization between full text and segments.
-            revisions.replace_text(pk, request.user, new_text, expected_revision=expected)
+            revisions.replace_text(
+                pk, request.user, new_text, expected_revision=expected, authorize=authorize)
             messages.success(request, _('Transcription saved. Segments were updated to match the full text.'))
             # Redirect back to the edit page, not the save endpoint
             edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
@@ -1145,14 +1164,15 @@ def _segment_conflict_response(conflict, index):
 @require_POST
 def transcription_toggle_flag(request, pk):
     """Toggle flagged state on a single segment (HTMX endpoint)."""
-    transcription = get_transcription_or_404(request.user, pk, 'flag')
+    shared = get_transcription_or_404(request.user, pk, 'flag')
 
-    if transcription.status != 'completed':
+    if shared.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
     try:
         idx = int(request.POST.get('segment_index', ''))
-        transcription = revisions.toggle_flag(pk, idx)
+        transcription = revisions.toggle_flag(pk, idx, authorize=still_allowed(request.user, 'flag'))
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, shared)
     except (ValueError, TypeError, IndexError):
         return HttpResponse(_('Invalid segment index.'), status=400)
 
@@ -1191,7 +1211,8 @@ def _rename_speaker(request, pk, transcription):
 
     try:
         transcription, updated_count = revisions.rename_speaker(
-            pk, request.user, old_name, new_name, expected_revision=_expected_revision(request))
+            pk, request.user, old_name, new_name, expected_revision=_expected_revision(request),
+            authorize=still_allowed(request.user, 'edit'))
     except ValueError:
         return HttpResponse(_('Invalid revision.'), status=400)
     except revisions.EditConflict as conflict:
@@ -1231,7 +1252,7 @@ def transcription_restore(request, pk, number):
     """Undo one recorded edit (written as a new revision)."""
     transcription = get_transcription_or_404(request.user, pk, 'restore')
     try:
-        revisions.restore(pk, request.user, number)
+        revisions.restore(pk, request.user, number, authorize=still_allowed(request.user, 'restore'))
         sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
         messages.success(request, _('The earlier version was restored.'))
     except (TranscriptionRevision.DoesNotExist, Transcription.DoesNotExist):
@@ -1845,7 +1866,7 @@ def transcription_audio(request, pk):
     """
     transcription = get_transcription_or_404(
         request.user, pk, 'play_audio', queryset=Transcription.objects.select_related('media_file'))
-    if not transcription.media_file:
+    if not _own_media(transcription):
         raise Http404
     sharing.log_access(AuditEvent.EventType.SHARED_PLAY, request, transcription)
     response = _stream_media(request, transcription.media_file)
@@ -2193,17 +2214,21 @@ def get_summaries(request, pk):
     GET /transcriptions/<pk>/summaries/
     """
     transcription = get_transcription_or_404(request.user, pk, 'view_summary')
+    is_owner = transcription.access.is_owner
 
     summaries = transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
     ).select_related('template').order_by('-created_at')
+    if not is_owner:
+        # A recipient gets finished summaries only, without the owner's template names
+        summaries = [s for s in summaries if is_usable_summary(s)]
 
     data = []
     progress = None
     for summary in summaries:
         summary_data = {
             'id': str(summary.id),
-            'template_name': summary.template.name if summary.template else 'Unknown',
+            'template_name': summary.template.name if summary.template and is_owner else 'Unknown',
             'provider': summary.llm_provider,
             'model': summary.model_name,
             'tokens': summary.tokens_used,

@@ -434,3 +434,118 @@ class SharedAuditTest(SharingViewsBase):
         self.login(self.viewer)
         self.client.post(self.url('transcription_save'), {'segment_index': '1', 'text': 'Edit.'})
         self.assertEqual(self.count(AuditEvent.EventType.SHARED_EDIT), 0)
+
+
+class ReviewFindingsTest(SharingViewsBase):
+    """Cases found in review of the first version."""
+
+    def test_edit_waiting_for_the_lock_is_refused_once_the_share_ended(self):
+        from django.core.exceptions import PermissionDenied
+        from django.http import Http404
+        from core.access import still_allowed
+        authorize = still_allowed(self.editor, 'edit')
+        revisions.edit_segment(self.t.pk, self.editor, 0, text='While shared.', authorize=authorize)
+        self.editor_share.role = 'viewer'
+        self.editor_share.save()
+        with self.assertRaises(PermissionDenied):
+            revisions.edit_segment(self.t.pk, self.editor, 0, text='Too late.', authorize=authorize)
+        sharing.revoke(self.editor_share, self.owner)
+        with self.assertRaises(Http404):
+            revisions.toggle_flag(self.t.pk, 0, authorize=still_allowed(self.editor, 'flag'))
+        t = Transcription.objects.get(pk=self.t.pk)
+        self.assertEqual(t.segments[0]['text'], 'While shared.')
+        self.assertFalse(t.segments[0].get('flagged'))
+
+    def test_owner_and_editor_changing_one_sentence_conflict(self):
+        self.login(self.editor)
+        revisions.edit_segment(self.t.pk, self.owner, 1, text='By the owner.')
+        response = self.client.post(
+            self.url('transcription_save'), {'segment_index': '1', 'text': 'By the editor.', 'revision': '0'})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()['author'], 'Olga Owner')
+        self.assertEqual(Transcription.objects.get(pk=self.t.pk).segments[1]['text'], 'By the owner.')
+
+    def test_recording_of_another_owner_is_never_played_through_a_transcription(self):
+        foreign = MediaFile.objects.create(
+            owner=self.stranger, file='uploads/foreign.mp3', original_filename='foreign.mp3',
+            mime_type='audio/mpeg', file_size=10)
+        Transcription.objects.filter(pk=self.t.pk).update(media_file=foreign)
+        for user in (self.owner, self.viewer):
+            self.login(user)
+            self.assertEqual(self.client.get(self.url('transcription_audio')).status_code, 404)
+            self.assertNotContains(self.client.get(self.url('transcription_detail')),
+                                   self.url('transcription_audio'))
+
+    def test_recipient_gets_finished_summaries_without_the_owners_names(self):
+        template = SummaryTemplate.objects.create(owner=self.owner, name='Client Novak', prompt='x {text}')
+        self.summary.template = template
+        self.summary.save()
+        AIToolResult.objects.create(
+            transcription=self.t, tool_type=AIToolResult.ToolType.SUMMARY, template=template,
+            result={'status': 'failed', 'error': 'Model crashed on Client Novak'})
+        self.login(self.viewer)
+        detail = self.client.get(self.url('transcription_detail'))
+        self.assertContains(detail, SUMMARY_SECRET)
+        self.assertNotContains(detail, 'Client Novak')
+        data = self.client.get(self.url('get_summaries')).json()
+        self.assertEqual(len(data['summaries']), 1)
+        self.assertNotIn('Client Novak', str(data))
+        self.login(self.owner)
+        self.assertContains(self.client.get(self.url('transcription_detail')), 'Client Novak')
+        self.assertEqual(len(self.client.get(self.url('get_summaries')).json()['summaries']), 2)
+
+    def test_lookup_is_get_only(self):
+        self.site.sharing_recipient_lookup = 'directory'
+        self.site.save()
+        self.login(self.owner)
+        self.assertEqual(self.client.post(reverse('core:share_recipients') + '?q=stan').status_code, 405)
+
+    def test_bad_role_answers_the_same_for_a_colleague_and_a_stranger_address(self):
+        self.login(self.owner)
+        answers = []
+        for email in ('stranger@example.com', 'nobody@example.com'):
+            response = self.client.post(self.url('transcription_shares'),
+                                        {'email': email, 'role': 'owner'}, follow=True)
+            answers.append([str(m) for m in response.context['messages']])
+        self.assertEqual(answers[0], answers[1])
+
+    def test_owner_can_narrow_a_share_after_the_editor_role_was_switched_off(self):
+        self.site.sharing_max_role = 'viewer'
+        self.site.save()
+        self.login(self.owner)
+        self.client.post(self.url('share_update', share_id=self.editor_share.pk),
+                         {'role': 'editor', 'include_summary': '1'})
+        self.editor_share.refresh_from_db()
+        self.assertFalse(self.editor_share.include_audio)
+        self.client.post(self.url('share_update', share_id=self.viewer_share.pk), {'role': 'editor'})
+        self.viewer_share.refresh_from_db()
+        self.assertEqual(self.viewer_share.role, 'viewer')
+
+    def test_suspended_recipient_address_is_not_shown(self):
+        self.viewer.profile.organization = None
+        self.viewer.profile.save()
+        self.login(self.owner)
+        page = self.client.get(self.url('transcription_shares'))
+        self.assertNotContains(page, 'viewer@example.com')
+        self.assertContains(page, 'editor@example.com')
+
+    def test_account_without_a_profile_row_has_no_access(self):
+        from core.models import UserProfile
+        UserProfile.objects.filter(user=self.viewer).delete()
+        self.login(self.viewer)
+        self.assertEqual(self.client.get(self.url('transcription_detail')).status_code, 404)
+
+    def test_flag_by_an_editor_is_audited(self):
+        self.login(self.editor)
+        self.client.post(self.url('transcription_toggle_flag'), {'segment_index': '0'})
+        self.assertEqual(AuditEvent.objects.filter(event_type=AuditEvent.EventType.SHARED_EDIT).count(), 1)
+
+    def test_admin_action_needs_a_superuser(self):
+        from django.contrib import admin
+        from django.test import RequestFactory
+        model_admin = admin.site._registry[Share]
+        request = RequestFactory().get('/')
+        request.user = self.make_user('staff', is_staff=True)
+        self.assertNotIn('revoke_selected', model_admin.get_actions(request))
+        request.user = self.make_user('root', is_staff=True, is_superuser=True)
+        self.assertIn('revoke_selected', model_admin.get_actions(request))

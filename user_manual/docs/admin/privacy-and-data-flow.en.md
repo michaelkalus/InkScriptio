@@ -82,7 +82,10 @@ An optional feature, off by default ([Site Settings → Sharing](site-settings.m
   answers 404 for somebody else's transcription, with too low a role 403.
 - A recipient only plays the recording, through an address bound to that
   transcription. File addresses (download, audio extraction, other
-  transcriptions of the same file) stay with the owner.
+  transcriptions of the same file) stay with the owner. Playback transfers
+  the recording's data to the recipient's browser; a technically skilled
+  recipient can save it. "Playback only" means the application offers no
+  download, not that it can prevent one.
 - Export, summarization, tags and deletion stay with the owner. So the text of
   a shared transcription reaches a language model or a cloud provider only as
   the owner decided.
