@@ -140,7 +140,7 @@ class ShareLifecycleTest(SharingTestCase):
         self.assertEqual(Share.objects.filter(recipient=self.viewer).count(), 2)
 
     def refused(self, code, **kwargs):
-        params = {'transcription': self.t, 'owner': self.owner, 'recipient': self.stranger,
+        params = {'transcription': self.t, 'actor': self.owner, 'recipient': self.stranger,
                   'role': 'viewer'}
         params.update(kwargs)
         with self.assertRaises(ShareError) as caught:
@@ -148,10 +148,10 @@ class ShareLifecycleTest(SharingTestCase):
         self.assertEqual(caught.exception.code, code)
 
     def test_refusals(self):
-        self.refused('not_owner', owner=self.editor)
+        self.refused('not_allowed', actor=self.editor)
         self.refused('recipient_not_found', recipient=self.owner)
         self.refused('recipient_not_found', recipient=None)
-        self.refused('bad_role', role='manager')
+        self.refused('role_not_allowed', role='manager')
         self.refused('bad_role', role='owner')
         outsider = self.make_user('outsider', organization=None)
         self.refused('recipient_not_found', recipient=outsider)

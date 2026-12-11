@@ -5,7 +5,8 @@ lists use Transcription.objects.owned_by(user) / accessible_to(user). No view
 filters on owner itself (core/tests/test_access.py checks that).
 
 The owner has every right. A user the transcription is shared with gets the
-role and the flags of the share (models.Share, rule in ShareQuerySet.usable_by).
+role and the flags of the shares that reach them (models.Share, rule in
+ShareQuerySet.usable_by).
 """
 from dataclasses import dataclass
 from enum import IntEnum
@@ -72,7 +73,11 @@ class Access:
         return self.role == Role.OWNER
 
 
-SHARE_ROLES = {Share.ShareRole.VIEWER: Role.VIEWER, Share.ShareRole.EDITOR: Role.EDITOR}
+SHARE_ROLES = {
+    Share.ShareRole.VIEWER: Role.VIEWER,
+    Share.ShareRole.EDITOR: Role.EDITOR,
+    Share.ShareRole.MANAGER: Role.MANAGER,
+}
 
 NO_ACCESS = Access(role=Role.NONE, include_summary=False, include_audio=False, allow_export=False)
 OWNER_ACCESS = Access(role=Role.OWNER)
@@ -84,6 +89,35 @@ def is_valid_principal(user):
         user is not None and user.is_authenticated and user.is_active and user.pk is not None)
 
 
+def role_cap(scope, site):
+    """Highest role a share of this scope may give right now."""
+    cap = SHARE_ROLES.get(site.sharing_max_role, Role.EDITOR)
+    if scope == Share.Scope.ORG:
+        cap = min(cap, SHARE_ROLES.get(site.sharing_org_link_max_role, Role.VIEWER), Role.EDITOR)
+    return cap
+
+
+def effective_role(share, site):
+    """Role of the share after the limits of the administrator, who may lower
+    them later; existing shares follow."""
+    return min(SHARE_ROLES[share.role], role_cap(share.scope, site))
+
+
+def combine(shares, site):
+    """Access from all usable shares of one user to one transcription: the
+    highest role, the flags added up. `share` is the one with the highest role."""
+    shares = list(shares)
+    if not shares:
+        return NO_ACCESS
+    best = max(shares, key=lambda share: (effective_role(share, site), share.scope == Share.Scope.USER))
+    return Access(
+        role=effective_role(best, site),
+        include_summary=any(share.include_summary for share in shares),
+        include_audio=any(share.include_audio for share in shares),
+        allow_export=any(share.allow_export for share in shares),
+        share=best)
+
+
 def get_access(user, transcription):
     """Access of the user to the transcription (web UI rules)."""
     if not is_valid_principal(user):
@@ -93,15 +127,8 @@ def get_access(user, transcription):
         return NO_ACCESS
     if transcription.owner_id == user.pk:
         return OWNER_ACCESS
-    share = Share.objects.usable_by(user).filter(transcription=transcription).first()
-    if share is None:
-        return NO_ACCESS
-    role = SHARE_ROLES[share.role]
-    # The administrator may lower the highest role later; existing shares follow.
-    role = min(role, SHARE_ROLES.get(SiteSettings.get().sharing_max_role, Role.EDITOR))
-    return Access(
-        role=role, include_summary=share.include_summary, include_audio=share.include_audio,
-        allow_export=False, share=share)
+    shares = Share.objects.usable_by(user).filter(transcription=transcription)
+    return combine(shares, SiteSettings.get())
 
 
 def require(access, action):

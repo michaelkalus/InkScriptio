@@ -62,6 +62,8 @@ class AuditEvent(models.Model):
         SHARED_OPEN = 'shared_open', _('Shared Transcription Opened')
         SHARED_PLAY = 'shared_play', _('Shared Recording Played')
         SHARED_EDIT = 'shared_edit', _('Shared Transcription Edited')
+        SHARED_EXPORT = 'shared_export', _('Shared Transcription Exported')
+        SHARE_JOINED = 'share_joined', _('Share Link Opened')
 
     user = models.ForeignKey(
         User,

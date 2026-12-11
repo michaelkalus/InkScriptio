@@ -6721,3 +6721,206 @@ msgstr ""
 msgctxt "verb"
 msgid "Share"
 msgstr ""
+
+msgid "Shared Transcription Exported"
+msgstr ""
+
+msgid "Share Link Opened"
+msgstr ""
+
+msgid "Opened by"
+msgstr ""
+
+msgid "Link for the organization"
+msgstr ""
+
+msgid "Manager"
+msgstr ""
+
+msgid "Share link user"
+msgstr ""
+
+msgid "Share link users"
+msgstr ""
+
+msgid "Manager (may also share it further)"
+msgstr ""
+
+msgid "Let an owner create a link that any signed-in user of the organization can open"
+msgstr ""
+
+msgid "Highest role a link for the organization can give"
+msgstr ""
+
+msgid "End date offered for a new share, in days from today (empty = no end date offered)"
+msgstr ""
+
+msgid "Longest time a share may last, in days (empty = no limit). Applies when a share is created or changed"
+msgstr ""
+
+msgid "Offer \"may export\" checked for a new share. Exports of a recipient carry the same AI notice"
+msgstr ""
+
+msgid "Email a user when a transcription is shared with them. The message names the person sharing and links to the application; it holds no title and no text"
+msgstr ""
+
+#, python-format
+msgid "%(name)s shares a transcription with you"
+msgstr ""
+
+msgid "The link was created. Copy it now, it will not be shown again."
+msgstr ""
+
+msgid "The link was changed."
+msgstr ""
+
+msgid "The link was switched off."
+msgstr ""
+
+msgid "This role is switched off by the administrator."
+msgstr ""
+
+msgid "The end date is not a valid date."
+msgstr ""
+
+msgid "The end date is in the past."
+msgstr ""
+
+#, python-format
+msgid "A share may last at most %(days)d days."
+msgstr ""
+
+msgid "You cannot manage the sharing of this transcription."
+msgstr ""
+
+msgid "Links for the organization are switched off by the administrator."
+msgstr ""
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, tag and summarize it."
+msgstr ""
+
+msgid "You manage the sharing of this transcription for its owner. You can share it with people from the organization, change their shares and end them."
+msgstr ""
+
+msgid "May export"
+msgstr ""
+
+msgid "Share until"
+msgstr ""
+
+msgid "Empty = until you end the sharing."
+msgstr ""
+
+msgid "This share has expired. Set a new end date to renew it, or end it."
+msgstr ""
+
+msgid "Until"
+msgstr ""
+
+msgid "Nobody else yet."
+msgstr ""
+
+msgid "Anyone from your organization who has the link and signs in with their own account can open the transcription. It does not work without signing in or for people outside the organization."
+msgstr ""
+
+msgid "Copy the link now. It is not stored and cannot be shown again."
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "The link has expired."
+msgstr ""
+
+msgid "Links are switched off by the administrator; this one does not work now."
+msgstr ""
+
+msgid "The link is active."
+msgstr ""
+
+msgid "Switch the link off? Everyone who opened it loses access."
+msgstr ""
+
+msgid "Switch the link off"
+msgstr ""
+
+msgid "Create a new link? The current one stops working and everyone who opened it loses access."
+msgstr ""
+
+msgid "Replace with a new link"
+msgstr ""
+
+msgid "Create a link"
+msgstr ""
+
+msgid "Create a new link"
+msgstr ""
+
+msgid "A transcription was shared with you"
+msgstr ""
+
+msgid "Open the transcription"
+msgstr ""
+
+msgid "You sign in with your own account."
+msgstr ""
+
+msgid "Open it (you sign in with your own account):"
+msgstr ""
+
+#, python-format
+msgid "At most %(days)s days. Empty = the longest time allowed."
+msgstr ""
+
+#, python-format
+msgid "<strong>%(sharer_name)s</strong> shares a transcription with you in InkScriptio."
+msgstr ""
+
+#, python-format
+msgid "%(sharer_name)s shares a transcription with you in InkScriptio."
+msgstr ""
+
+msgid "allow export"
+msgstr ""
+
+msgid "expires at"
+msgstr ""
+
+msgid "token hash"
+msgstr ""
+
+msgid "joined at"
+msgstr ""
+
+msgid "share"
+msgstr ""
+
+msgid "sharing org links enabled"
+msgstr ""
+
+msgid "sharing org link max role"
+msgstr ""
+
+msgid "sharing default expiry days"
+msgstr ""
+
+msgid "sharing max expiry days"
+msgstr ""
+
+msgid "sharing default allow export"
+msgstr ""
+
+msgid "sharing email notifications"
+msgstr ""
+
+#, python-format
+msgid "Opened by %(counter)s person."
+msgid_plural "Opened by %(counter)s people."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "You cannot give more than your own share has."
+msgstr ""
+
+msgid "The share cannot last longer than your own."
+msgstr ""
