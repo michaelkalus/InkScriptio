@@ -194,8 +194,28 @@ own transcriptions.
 | Field | Meaning |
 |-------|---------|
 | `sharing_enabled` | Switches sharing on. When switched off, existing shares stop working too (the records stay and work again once it is switched back on) |
-| `sharing_max_role` | Highest role that can be granted: *Viewer* or *Editor*. Lowering it applies to existing shares as well |
+| `sharing_max_role` | Highest role that can be granted: *Viewer*, *Editor* (default) or *Manager* (may share the transcription further and manage other people's shares). Lowering it applies to existing shares as well |
 | `sharing_recipient_lookup` | *Exact email address only* (default): the user has to know the whole address and the application does not reveal who has an account. *Suggest while typing*: active accounts of the organization are offered by name or address |
+
+| `sharing_org_links_enabled` | An owner may create a **link for the organization**: any signed-in user of the same organization who has the link can open the transcription. Default: off. Switching it off stops existing links as well |
+| `sharing_org_link_max_role` | Highest role a link gives: *Viewer* (default) or *Editor*. A link never gives the Manager role |
+| `sharing_default_expiry_days` | End date pre-filled for a new share (days from today). Empty = nothing is pre-filled |
+| `sharing_max_expiry_days` | Longest time a share may last. Applies when a share is created or changed; it does not shorten shares made earlier |
+| `sharing_default_allow_export` | "May export" is pre-checked for a new share. Default: off |
+| `sharing_email_notifications` | The recipient of a new share gets an email (name of the person sharing and a link to the application, no title and no text). Needs email notifications to be on and goes only to users who have them on in their settings. Default: off |
+
+Link for the organization: the address holds a random token (256 bits), the
+database only its SHA-256 hash, and the owner sees the address once. The link
+by itself opens nothing – signing in with an account of the same organization
+is required; every first opening goes to the audit log (`Share Link Opened`)
+and the share in the administration shows who opened the link. A
+transcription has at most one valid link. An invalid, expired and foreign
+link all get the same answer (404).
+
+Export by a recipient (when the share allows it) uses the same generators as
+the owner's export, so it carries the same AI notice and follows the same list
+of enabled formats. Every such export is in the audit log (`Shared
+Transcription Exported`).
 
 Who takes part in sharing:
 

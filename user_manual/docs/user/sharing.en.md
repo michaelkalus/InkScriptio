@@ -1,8 +1,8 @@
 # Sharing transcriptions
 
 You can open a transcription to colleagues from the same organization. Everyone
-signs in with their own account, nothing is sent anywhere and nothing leaves
-the server. There are no public links without sign-in.
+signs in with their own account and nothing leaves the server. There are no
+public links without sign-in.
 
 !!! note "Sharing is switched on by the administrator"
     The **Share** button and the **Shared with me** tab appear only when the
@@ -17,8 +17,15 @@ the server. There are no public links without sign-in.
    setting, either the whole address, or start typing a name and pick from the
    suggestions.
 3. Choose the role and decide whether the share includes summaries and the
-   recording.
-4. Confirm with **Share**.
+   recording and whether the recipient may export.
+4. Optionally set **Share until** – the date after which the share ends by
+   itself.
+5. Confirm with **Share**.
+
+When the administrator switched it on, the recipient gets an email with the
+name of the person sharing and a link to the application (no title and no
+text of the transcription). It is sent only to people who have email
+notifications switched on in their settings.
 
 When the address does not belong to an active account in your organization,
 the application only says the person was not found. It does not tell whether
@@ -26,16 +33,29 @@ the account does not exist, is outside the organization, or is switched off.
 
 ## Roles
 
-| May | Viewer | Editor | Owner |
-|-----|:------:|:------:|:-----:|
-| read the transcript, search it, copy the text | yes | yes | yes |
-| read summaries (when part of the share) | yes | yes | yes |
-| play the recording (when part of the share) | yes | yes | yes |
-| correct sentences, speakers and the title, add flags | – | yes | yes |
-| see the edit history and undo changes | – | yes | yes |
-| export (TXT, PDF, DOCX, SRT, VTT) | – | – | yes |
-| create and delete summaries, manage tags | – | – | yes |
-| share further, delete the transcription or the recording | – | – | yes |
+| May | Viewer | Editor | Manager | Owner |
+|-----|:------:|:------:|:-------:|:-----:|
+| read the transcript, search it, copy the text | yes | yes | yes | yes |
+| read summaries (when part of the share) | yes | yes | yes | yes |
+| play the recording (when part of the share) | yes | yes | yes | yes |
+| export (when the share allows it) | yes | yes | yes | yes |
+| correct sentences, speakers and the title, add flags | – | yes | yes | yes |
+| see the edit history and undo changes | – | yes | yes | yes |
+| share with more people, change and end their shares | – | – | yes | yes |
+| create a link for the organization | – | – | – | yes |
+| create and delete summaries, manage tags | – | – | – | yes |
+| delete the transcription or the recording | – | – | – | yes |
+
+The **Manager** role is offered only when the administrator of the system
+allowed it. A manager cannot change their own share (only give it up),
+shares only with people from the owner's organization and cannot give more
+than they have: when their share comes without the recording or export, they
+cannot grant these to others, and a share they create does not end later than
+their own.
+
+- A recipient's export is the same as yours, including the notice that the
+  text was created by AI. The application has no control over an exported
+  file; allow export only where that is fine.
 
 - A recipient can only play the recording. Download of the original file is
   not offered. Keep in mind that whoever can play a recording is technically
@@ -56,12 +76,34 @@ recipient has open.
 
 A share also ends by itself:
 
+- when the **Share until** date passes – the record stays in the list marked
+  as expired and a new date renews it;
 - when the transcription is deleted (by hand or by data retention) – the
   recipient loses it at the same moment you do;
 - when the recording is deleted – the text stays shared, playback does not;
 - when the recipient's account is deactivated – for good;
 - when your account is deactivated or removed from the organization –
   temporarily, for as long as that lasts.
+
+## Link for the organization
+
+When the administrator allowed it, you can create a link on the **Share**
+page. Anyone from your organization who has the link and signs in with their
+own account can then open the transcription. It does not work without sign-in
+or for people outside the organization.
+
+- The address of the link is shown **only once**, right after it is created.
+  Copy it; the application does not store it. If you lose it, create a new
+  link.
+- The link gives the Viewer role, or Editor when the administrator allowed
+  that. You can change its extent (summaries, recording, export, end date) at
+  any time; the link stays the same.
+- Whoever opens the link has the transcription under **Shared with me**. The
+  page shows how many people opened it.
+- **Switch the link off** ends the access of everyone who opened it. So does
+  creating a new link: a transcription has one valid link at a time.
+- Send the link only to the people the transcription is meant for. Anyone
+  from the organization who gets hold of it can open the transcription.
 
 ## Shared with me
 
@@ -76,6 +118,7 @@ shared transcription, choose **Remove from my list** in **More actions**.
 ## What is recorded
 
 In the audit log the administrator sees who shared what with whom, changes
-and ends of shares, and that a recipient opened a shared transcription, played
-its recording or edited the text. The text of transcripts and summaries is
+and ends of shares, who opened a link for the organization, and that a
+recipient opened a shared transcription, played its recording, edited the text
+or exported it. The text of transcripts and summaries is
 never written to the audit log.

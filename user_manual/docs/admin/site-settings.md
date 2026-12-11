@@ -196,8 +196,27 @@ a aplikace se chová jako dosud: každý vidí jen své přepisy.
 | Pole | Význam |
 |------|--------|
 | `sharing_enabled` | Zapíná sdílení. Po vypnutí přestanou platit i existující sdílení (záznamy zůstávají a po zapnutí platí znovu) |
-| `sharing_max_role` | Nejvyšší role, kterou lze udělit: *Čtenář* nebo *Editor*. Snížení platí i pro už existující sdílení |
+| `sharing_max_role` | Nejvyšší role, kterou lze udělit: *Čtenář*, *Editor* (výchozí) nebo *Správce* (smí přepis sdílet dál a spravovat sdílení ostatních). Snížení platí i pro už existující sdílení |
 | `sharing_recipient_lookup` | *Jen přesná e-mailová adresa* (výchozí): uživatel musí znát celou adresu a aplikace neprozradí, kdo v ní má účet. *Napovídat při psaní*: nabídka aktivních účtů organizace podle jména nebo adresy |
+
+| `sharing_org_links_enabled` | Vlastník smí vytvořit **odkaz pro organizaci**: přepis otevře každý přihlášený uživatel téže organizace, který odkaz má. Výchozí: vypnuto. Po vypnutí přestanou fungovat i existující odkazy |
+| `sharing_org_link_max_role` | Nejvyšší role, kterou odkaz dává: *Čtenář* (výchozí) nebo *Editor*. Roli Správce odkaz nedává nikdy |
+| `sharing_default_expiry_days` | Datum konce předvyplněné u nového sdílení (dny ode dneška). Prázdné = nic se nepředvyplňuje |
+| `sharing_max_expiry_days` | Nejdelší doba sdílení. Uplatní se při vytvoření a změně sdílení; dříve vytvořená sdílení nezkracuje |
+| `sharing_default_allow_export` | U nového sdílení je předem zaškrtnuto „Smí exportovat“. Výchozí: vypnuto |
+| `sharing_email_notifications` | Příjemci nového sdílení se pošle e-mail (jméno sdílejícího a odkaz do aplikace, bez názvu a textu). Vyžaduje zapnutá e-mailová oznámení a posílá se jen uživatelům, kteří je mají zapnutá ve svém nastavení. Výchozí: vypnuto |
+
+Odkaz pro organizaci: adresa obsahuje náhodný token (256 bitů), v databázi je
+jen jeho otisk SHA-256 a vlastníkovi se adresa zobrazí jednou. Odkaz sám nic
+nezpřístupní – je potřeba přihlášení účtem téže organizace; každé první
+otevření se zapíše do auditního logu (`Share Link Opened`) a u sdílení
+v administraci je vidět, kdo odkaz otevřel. Přepis má nejvýše jeden platný
+odkaz. Odpověď na neplatný, vypršelý i cizí odkaz je stejná (404).
+
+Export příjemcem (je-li u sdílení povolen) používá stejné generátory jako
+export vlastníka, takže nese stejné označení AI a řídí se stejným seznamem
+povolených formátů. Každý takový export je v auditním logu (`Shared
+Transcription Exported`).
 
 Kdo se sdílení účastní:
 

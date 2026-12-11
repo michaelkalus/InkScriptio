@@ -1,8 +1,8 @@
 # Sdílení přepisů
 
 Přepis můžete zpřístupnit kolegům ze stejné organizace. Každý se přihlašuje
-vlastním účtem, nic se nikam neposílá a nic neopouští server. Veřejné odkazy
-bez přihlášení neexistují.
+vlastním účtem a nic neopouští server. Veřejné odkazy bez přihlášení
+neexistují.
 
 !!! note "Sdílení zapíná správce"
     Tlačítko **Sdílet** a záložka **Sdíleno se mnou** se zobrazí jen tehdy,
@@ -14,8 +14,14 @@ bez přihlášení neexistují.
 1. Otevřete dokončený přepis a klikněte na **Sdílet**.
 2. Zadejte e-mailovou adresu kolegy. Podle nastavení správce buď celou adresu,
    nebo začněte psát jméno a vyberte z nabídky.
-3. Zvolte roli a rozhodněte, zda sdílení zahrnuje shrnutí a nahrávku.
-4. Potvrďte tlačítkem **Sdílet**.
+3. Zvolte roli a rozhodněte, zda sdílení zahrnuje shrnutí a nahrávku a zda
+   smí příjemce exportovat.
+4. Volitelně nastavte **Sdílet do** – datum, po kterém sdílení samo skončí.
+5. Potvrďte tlačítkem **Sdílet**.
+
+Pokud to správce zapnul, dostane příjemce e-mail se jménem sdílejícího
+a odkazem do aplikace (bez názvu a textu přepisu). Posílá se jen těm, kdo mají
+ve svém nastavení zapnutá e-mailová oznámení.
 
 Když adresa nepatří aktivnímu účtu ve vaší organizaci, aplikace jen oznámí, že
 osobu nenašla. Nerozlišuje, zda účet neexistuje, je mimo organizaci, nebo je
@@ -23,16 +29,28 @@ vypnutý.
 
 ## Role
 
-| Může | Čtenář | Editor | Vlastník |
-|------|:------:|:------:|:--------:|
-| číst přepis, hledat v něm, kopírovat text | ano | ano | ano |
-| číst shrnutí (pokud je součástí sdílení) | ano | ano | ano |
-| přehrát nahrávku (pokud je součástí sdílení) | ano | ano | ano |
-| opravovat věty, mluvčí a název, přidávat vlaječky | – | ano | ano |
-| vidět historii úprav a vracet změny | – | ano | ano |
-| exportovat (TXT, PDF, DOCX, SRT, VTT) | – | – | ano |
-| vytvářet a mazat shrnutí, spravovat štítky | – | – | ano |
-| sdílet dál, mazat přepis nebo nahrávku | – | – | ano |
+| Může | Čtenář | Editor | Správce | Vlastník |
+|------|:------:|:------:|:-------:|:--------:|
+| číst přepis, hledat v něm, kopírovat text | ano | ano | ano | ano |
+| číst shrnutí (pokud je součástí sdílení) | ano | ano | ano | ano |
+| přehrát nahrávku (pokud je součástí sdílení) | ano | ano | ano | ano |
+| exportovat (pokud to sdílení povoluje) | ano | ano | ano | ano |
+| opravovat věty, mluvčí a název, přidávat vlaječky | – | ano | ano | ano |
+| vidět historii úprav a vracet změny | – | ano | ano | ano |
+| sdílet s dalšími lidmi, měnit a ukončovat jejich sdílení | – | – | ano | ano |
+| vytvořit odkaz pro organizaci | – | – | – | ano |
+| vytvářet a mazat shrnutí, spravovat štítky | – | – | – | ano |
+| mazat přepis nebo nahrávku | – | – | – | ano |
+
+Roli **Správce** nabízí aplikace jen tehdy, když ji povolil správce systému.
+Správce přepisu nemůže měnit své vlastní sdílení (může se ho jen vzdát),
+sdílí jen s lidmi z organizace vlastníka a nemůže dát víc, než sám má: když
+jeho sdílení nezahrnuje nahrávku nebo export, nemůže je udělit ani ostatním,
+a jím vytvořené sdílení neskončí později než jeho vlastní.
+
+- Export příjemce je stejný jako váš, včetně upozornění, že text vytvořila
+  umělá inteligence. Exportovaný soubor už aplikace nemá pod kontrolou; export
+  povolujte jen tam, kde to nevadí.
 
 - Nahrávku lze příjemci jen přehrát. Stažení původního souboru nabízeno není.
   Počítejte ale s tím, že kdo může nahrávku přehrát, může si ji technicky
@@ -52,11 +70,31 @@ otevřenou.
 
 Sdílení skončí také samo:
 
+- uplynutím data **Sdílet do** – záznam zůstane v seznamu označený jako
+  vypršelý a novým datem ho obnovíte;
 - smazáním přepisu (ručně i podle pravidel uchování dat) – příjemce o přepis
   přijde ve stejný okamžik jako vy;
 - smazáním nahrávky – text zůstává sdílený, přehrávání ne;
 - deaktivací účtu příjemce – natrvalo;
 - deaktivací vašeho účtu nebo vyřazením z organizace – dočasně, dokud to trvá.
+
+## Odkaz pro organizaci
+
+Když to správce povolil, můžete na stránce **Sdílet** vytvořit odkaz. Přepis
+pak otevře každý z vaší organizace, kdo odkaz má a přihlásí se vlastním účtem.
+Bez přihlášení a pro lidi mimo organizaci odkaz nefunguje.
+
+- Adresa odkazu se zobrazí **jen jednou**, hned po vytvoření. Zkopírujte si ji;
+  aplikace ji neukládá. Když ji ztratíte, vytvořte nový odkaz.
+- Odkaz dává roli Čtenář, případně Editor, pokud to správce dovolil. Rozsah
+  (shrnutí, nahrávka, export, datum konce) můžete kdykoli změnit, odkaz přitom
+  zůstává stejný.
+- Kdo odkaz otevře, má přepis ve **Sdíleno se mnou**. U odkazu vidíte, kolik
+  lidí ho otevřelo.
+- **Vypnout odkaz** ukončí přístup všem, kdo ho otevřeli. Totéž udělá
+  vytvoření nového odkazu: přepis může mít jen jeden platný odkaz.
+- Odkaz posílejte jen lidem, kterým je přepis určen. Kdokoli z organizace, ke
+  komu se dostane, přepis otevře.
 
 ## Sdíleno se mnou
 
@@ -70,6 +108,7 @@ smazání zobrazené u přepisu je jeho. Pokud o sdílený přepis nestojíte, v
 
 ## Co se zaznamenává
 
-Správce v auditním logu vidí, kdo s kým co sdílel, změny a ukončení sdílení
-a to, že příjemce sdílený přepis otevřel, přehrál nahrávku nebo text upravil.
+Správce v auditním logu vidí, kdo s kým co sdílel, změny a ukončení sdílení,
+kdo otevřel odkaz pro organizaci a to, že příjemce sdílený přepis otevřel,
+přehrál nahrávku, text upravil nebo exportoval.
 Text přepisu ani shrnutí se do auditního logu nezapisuje.
