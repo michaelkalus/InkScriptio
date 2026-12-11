@@ -751,13 +751,17 @@ class TranscriptionRevision(models.Model):
 
 
 def directory_group_ids(user):
-    """Identifiers of the identity provider's groups the user was in at the last sign-in."""
+    """Identifiers of the identity provider's groups the user was in at the last sign-in.
+
+    Only the identity the account signed in with last counts: what an older
+    linked identity once listed must not keep giving access.
+    """
     from accounts.models import UserIdentity
-    ids = set()
-    for groups in UserIdentity.objects.filter(user=user).values_list('groups', flat=True):
-        if isinstance(groups, list):
-            ids.update(str(group) for group in groups if group)
-    return ids
+    groups = (UserIdentity.objects.filter(user=user, last_login_at__isnull=False)
+              .order_by('-last_login_at', '-pk').values_list('groups', flat=True).first())
+    if not isinstance(groups, list):
+        return set()
+    return {str(group) for group in groups if group}
 
 
 class ShareGroup(models.Model):

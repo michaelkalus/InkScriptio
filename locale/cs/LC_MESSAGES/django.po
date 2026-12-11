@@ -7300,3 +7300,6 @@ msgstr[0] "%(counter)s vybraný přepis dostane nového vlastníka."
 msgstr[1] "%(counter)s vybrané přepisy dostanou nového vlastníka."
 msgstr[2] "%(counter)s vybraného přepisu dostane nového vlastníka."
 msgstr[3] "%(counter)s vybraných přepisů dostane nového vlastníka."
+
+msgid "Only a superuser can transfer ownership."
+msgstr "Vlastnictví může převést jen superuživatel."

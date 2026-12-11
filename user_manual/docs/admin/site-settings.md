@@ -238,6 +238,10 @@ nabízejí jen skupiny jejich organizace.
   skupin (přibližně nad 200). Takový uživatel pak pro aplikaci není v žádné
   skupině. V registraci aplikace proto nastavte vydávání jen skupin
   přiřazených aplikaci.
+- Má-li účet víc SSO identit, platí skupiny té, kterou se přihlásil naposledy.
+- Identifikátor skupiny a organizaci nelze po založení měnit – existující
+  sdílení by se tím otevřela jiným lidem. Pro jinou skupinu založte nový
+  záznam.
 - Smazáním skupiny v administraci zanikají sdílení s ní.
 
 ### Převod vlastnictví
@@ -259,9 +263,11 @@ V dalším kroku zvolíte nového vlastníka. Platí:
   mohou být starší přepisy při příštím úklidu smazány.
 - Sdílení zůstávají, pokud jsou oba vlastníci ve stejné organizaci; jinak
   končí. Sdílení, které měl nový vlastník, končí (je teď vlastníkem).
-- Na místě zůstávají přepisy, které se právě zpracovávají nebo nad kterými
-  běží automatizace (a s nimi celá jejich nahrávka), poznámky ze zařízení
-  a soubory bez přepisu. Statistiky využití zůstávají u původního účtu.
+- Na místě zůstávají přepisy, které se právě zpracovávají (včetně stahování
+  z adresy a opakování části přepisu) nebo nad kterými běží automatizace
+  (a s nimi celá jejich nahrávka), poznámky ze zařízení a soubory bez přepisu.
+  Zůstává i nahrávka, ke které má přepis ještě někdo třetí, a s ní její
+  přepisy. Statistiky využití zůstávají u původního účtu.
 - Každý převedený přepis je v auditním logu (`Transcription Ownership
   Transferred`: kdo, od koho, komu).
 

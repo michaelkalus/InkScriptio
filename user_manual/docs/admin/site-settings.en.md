@@ -239,6 +239,11 @@ organization.
   (roughly above 200). For the application such a user is then in no group.
   Configure the app registration to emit only the groups assigned to the
   application.
+- When an account has several SSO identities, the groups of the one it
+  signed in with last apply.
+- The identifier of a group and its organization cannot be changed once the
+  group exists – that would open the existing shares to other people. For
+  another group, add a new row.
 - Deleting a group in the administration ends the shares with it.
 
 ### Transfer of ownership
@@ -261,9 +266,11 @@ The next step asks for the new owner. What applies:
   shorter, older transcriptions may be deleted at the next cleanup.
 - Shares stay when both owners are in the same organization; otherwise they
   end. A share the new owner had ends (they are the owner now).
-- Transcriptions that are being processed or have an automation running
-  (and their whole recording with them), device notes and files without
-  a transcription stay where they are. Usage statistics stay with the
+- Transcriptions that are being processed (including a download from an
+  address and a retry of a part) or have an automation running (and their
+  whole recording with them), device notes and files without a transcription
+  stay where they are. So does a recording that a third person also has
+  a transcription of, with its transcriptions. Usage statistics stay with the
   original account.
 - Every transferred transcription is in the audit log (`Transcription
   Ownership Transferred`: who, from whom, to whom).

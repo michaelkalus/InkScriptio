@@ -1,6 +1,9 @@
 """Sharing with a group of the identity provider."""
+import datetime
+
 from django.db import IntegrityError, transaction
 from django.urls import reverse
+from django.utils import timezone
 
 from accounts.models import AuditEvent, Organization, UserIdentity
 from core import sharing
@@ -27,7 +30,7 @@ class GroupBase(SharingViewsBase):
         """What a sign-in through the provider leaves behind."""
         identity, _created = UserIdentity.objects.update_or_create(
             user=user, defaults={'issuer': 'https://idp.example.com', 'subject': f'sub-{user.pk}',
-                                 'groups': groups})
+                                 'groups': groups, 'last_login_at': timezone.now()})
         return identity
 
     def share(self, role='viewer', **kwargs):
@@ -69,6 +72,22 @@ class GroupShareTest(GroupBase):
         self.assertEqual(get_access(self.member, self.t).role, Role.NONE)
         self.sign_in(self.member, [LEGAL])
         self.assertEqual(get_access(self.member, self.t).role, Role.VIEWER)
+
+    def test_only_the_identity_of_the_last_sign_in_counts(self):
+        """An older linked identity that once listed the group gives nothing."""
+        self.share()
+        self.identity.last_login_at = timezone.now() - datetime.timedelta(days=30)
+        self.identity.save()
+        newer = UserIdentity.objects.create(
+            user=self.member, issuer='https://other-idp.example.com', subject='second',
+            groups=[SALES], last_login_at=timezone.now())
+        self.assertEqual(get_access(self.member, self.t).role, Role.NONE)
+        newer.groups = [LEGAL]
+        newer.save()
+        self.assertEqual(get_access(self.member, self.t).role, Role.VIEWER)
+        # An identity that never signed in (linked by the administrator) counts for nothing
+        UserIdentity.objects.filter(user=self.member).update(last_login_at=None)
+        self.assertEqual(get_access(self.member, self.t).role, Role.NONE)
 
     def test_account_without_an_identity_is_in_no_group(self):
         self.share()
@@ -196,6 +215,14 @@ class GroupShareTest(GroupBase):
 
 
 class GroupPageTest(GroupBase):
+    def test_identifier_of_a_group_is_fixed_once_it_exists(self):
+        """Changing it would hand the existing shares to other people."""
+        from django.contrib import admin
+        from core.admin import ShareGroupAdmin
+        model_admin = ShareGroupAdmin(ShareGroup, admin.site)
+        self.assertEqual(model_admin.get_readonly_fields(None), [])
+        self.assertEqual(model_admin.get_readonly_fields(None, self.legal), ['organization', 'external_id'])
+
     def test_owner_shares_changes_and_ends_on_the_page(self):
         other = Organization.objects.create(name='Other')
         ShareGroup.objects.create(organization=other, external_id=SALES, name='Foreign sales')
@@ -237,8 +264,10 @@ class GroupPageTest(GroupBase):
         self.assertNotContains(page, 'Legal')
         self.assertEqual(self.client.post(self.url('share_group_add'),
                                           {'group': str(self.legal.pk), 'role': 'viewer'}).status_code, 403)
-        self.client.post(self.url('share_update', share_id=share.pk), {'role': 'viewer', 'allow_export': '1'})
-        self.client.post(self.url('share_revoke', share_id=share.pk))
+        # As absent for a manager as an unknown id
+        self.assertEqual(self.client.post(self.url('share_update', share_id=share.pk),
+                                          {'role': 'viewer', 'allow_export': '1'}).status_code, 404)
+        self.assertEqual(self.client.post(self.url('share_revoke', share_id=share.pk)).status_code, 404)
         share.refresh_from_db()
         self.assertFalse(share.allow_export)
         self.assertIsNone(share.revoked_at)

@@ -176,9 +176,12 @@ def _with_current(options, share):
 def _managed_share(request, pk, share_id):
     transcription = get_transcription_or_404(request.user, pk, 'share')
     _require_sharing(request.user)
+    # A manager works with personal shares only; a group share is as absent for
+    # them as an unknown id
+    scopes = [Share.Scope.USER, Share.Scope.GROUP] if transcription.access.is_owner else [Share.Scope.USER]
     return get_object_or_404(
         Share.objects.active().select_related('transcription'), pk=share_id,
-        transcription=transcription, scope__in=[Share.Scope.USER, Share.Scope.GROUP])
+        transcription=transcription, scope__in=scopes)
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)

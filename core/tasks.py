@@ -2408,6 +2408,7 @@ def cleanup_expired_files(dry_run=False, report=None):
     """
     from django.utils import timezone
     from datetime import timedelta
+    from django.db import transaction
     from django.db.models import Q
     from accounts.models import AuditEvent
     from core.models import MediaFile, Transcription, UserProfile
@@ -2443,10 +2444,21 @@ def cleanup_expired_files(dry_run=False, report=None):
                     for pk, name in expired.values_list('pk', 'original_filename')[:RETENTION_AUDIT_MAX_ITEMS]
                 ]
                 if not dry_run:
-                    # Transcriptions survive (SET_NULL) - keep file metadata on them first
-                    for t in Transcription.objects.filter(media_file__in=expired):
-                        t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
-                    expired.delete()
+                    # One file at a time, decided again on the locked row: a file
+                    # that got another owner meanwhile (transfer of ownership)
+                    # follows that owner's retention, not this one
+                    files_count = 0
+                    for file_id in list(expired.values_list('pk', flat=True)):
+                        with transaction.atomic():
+                            media = MediaFile.objects.select_for_update().filter(
+                                pk=file_id, owner=user, created_at__lt=cutoff).first()
+                            if media is None:
+                                continue
+                            # Transcriptions survive (SET_NULL) - keep file metadata on them first
+                            for t in Transcription.objects.filter(media_file=media):
+                                t.snapshot_media_metadata(Transcription.MediaDeletedReason.RETENTION)
+                            media.delete()
+                            files_count += 1
                 deleted_files += files_count
 
         # Delete expired transcriptions (keeps file, deletes transcription record)
@@ -2466,9 +2478,22 @@ def cleanup_expired_files(dry_run=False, report=None):
                     {'id': str(t.pk), 'filename': str(t.display_filename)}
                     for t in expired[:RETENTION_AUDIT_MAX_ITEMS]
                 ]
-                report['transcription_ids'].update(expired.values_list('pk', flat=True))
+                expired_ids = list(expired.values_list('pk', flat=True))
                 if not dry_run:
-                    expired.delete()
+                    # As with files: each row decided again under its lock
+                    remaining = []
+                    for transcription_id in expired_ids:
+                        with transaction.atomic():
+                            row = Transcription.objects.select_for_update(of=('self',)).filter(
+                                Q(owner=user) | Q(owner__isnull=True, media_file__owner=user),
+                                pk=transcription_id, created_at__lt=cutoff).first()
+                            if row is None:
+                                continue
+                            row.delete()
+                            remaining.append(transcription_id)
+                    expired_ids = remaining
+                    trans_count = len(expired_ids)
+                report['transcription_ids'].update(expired_ids)
                 deleted_transcriptions += trans_count
 
         if files_count or trans_count:

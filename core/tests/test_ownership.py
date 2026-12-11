@@ -32,6 +32,114 @@ class TransferTest(SharingTestCase):
         self.assertEqual(get_access(self.owner, t).role, Role.NONE)
         self.assertFalse(Transcription.objects.accessible_to(self.owner).exists())
 
+    def test_only_a_superuser_moves_anything_even_called_directly(self):
+        for actor in (self.owner, self.make_user('staff', is_staff=True), None):
+            with self.assertRaises(TransferError) as caught:
+                ownership.transfer([self.t.pk], self.stranger, actor)
+            self.assertEqual(caught.exception.code, 'not_allowed')
+        self.assertEqual(Transcription.objects.get(pk=self.t.pk).owner, self.owner)
+
+    def test_recording_with_a_transcription_of_a_third_owner_stays(self):
+        """Nothing of another owner is left pointing at a recording that moved."""
+        foreign = Transcription.objects.create(
+            owner=self.editor, media_file=self.media, status='completed', text='x', segments=[])
+        result = self.move(self.stranger)
+        self.assertEqual((result['moved'], result['files']), (0, 0))
+        self.assertEqual(result['skipped'], {'recording_in_use': 1})
+        self.assertEqual(Transcription.objects.get(pk=self.t.pk).owner, self.owner)
+        self.assertEqual(MediaFile.objects.get(pk=self.media.pk).owner, self.owner)
+        self.assertEqual(Transcription.objects.get(pk=foreign.pk).owner, self.editor)
+        # The new owner's own transcription of that recording is no obstacle
+        foreign.owner = self.stranger
+        foreign.save()
+        result = self.move(self.stranger)
+        self.assertEqual((result['moved'], result['files']), (1, 1))
+
+    def test_transfer_all_leaves_what_was_moved_elsewhere_meanwhile(self):
+        """Another transfer won the race: the transcription is no longer the source's."""
+        ids = [self.t.pk]
+        Transcription.objects.filter(pk=self.t.pk).update(owner=self.editor)
+        result = ownership.transfer(ids, self.stranger, self.admin, expected_owner=self.owner)
+        self.assertEqual(result['moved'], 0)
+        self.assertEqual(result['skipped'], {'changed': 1})
+        self.assertEqual(Transcription.objects.get(pk=self.t.pk).owner, self.editor)
+
+    def test_downloading_and_chunk_retry_keep_a_transcription_in_place(self):
+        from django.utils import timezone
+        Transcription.objects.filter(pk=self.t.pk).update(status=Transcription.Status.DOWNLOADING)
+        self.assertEqual(self.move(self.stranger)['skipped'], {'in_progress': 1})
+        Transcription.objects.filter(pk=self.t.pk).update(
+            status='completed',
+            failed_chunks=[{'index': 1, 'retry_requested_at': timezone.now().isoformat()}])
+        self.assertEqual(self.move(self.stranger)['skipped'], {'in_progress': 1})
+        Transcription.objects.filter(pk=self.t.pk).update(failed_chunks=[{'index': 1}])
+        self.assertEqual(self.move(self.stranger)['moved'], 1)
+
+    def test_ownerless_row_is_skipped_and_the_rest_moves(self):
+        lost = Transcription.objects.create(owner=None, status='completed', text='x', segments=[])
+        result = self.move(self.stranger, ids=[self.t.pk, lost.pk])
+        self.assertEqual((result['moved'], result['skipped']), (1, {'no_owner': 1}))
+
+    def test_device_upload_key_the_new_owner_already_uses_is_dropped(self):
+        Transcription.objects.create(owner=self.stranger, status='completed', text='x', segments=[],
+                                     api_upload_key='dev-1:rec-1')
+        Transcription.objects.filter(pk=self.t.pk).update(api_upload_key='dev-1:rec-1')
+        self.assertEqual(self.move(self.stranger)['moved'], 1)
+        self.assertEqual(Transcription.objects.get(pk=self.t.pk).api_upload_key, '')
+
+    def test_transfer_writes_no_model_change_entry_with_the_title(self):
+        from auditlog.models import LogEntry
+        before = LogEntry.objects.count()
+        self.move(self.stranger)
+        fresh = LogEntry.objects.order_by('-pk')[:LogEntry.objects.count() - before]
+        self.assertFalse([entry for entry in fresh
+                          if entry.content_type.model in ('transcription', 'mediafile')])
+
+    def test_new_owner_deactivated_meanwhile_is_refused(self):
+        """The check runs on the row read under the lock, not on the object passed in."""
+        from django.contrib.auth.models import User
+        stale = User.objects.get(pk=self.stranger.pk)
+        User.objects.filter(pk=self.stranger.pk).update(is_active=False)
+        with self.assertRaises(TransferError) as caught:
+            ownership.transfer([self.t.pk], stale, self.admin)
+        self.assertEqual(caught.exception.code, 'inactive')
+
+    def test_former_owner_cannot_delete_or_tag_after_the_transfer(self):
+        self.move(self.stranger)
+        self.client.force_login(self.owner)
+        url = reverse('core:transcription_delete', kwargs={'pk': self.t.pk})
+        self.assertEqual(self.client.post(url).status_code, 404)
+        from django.http import Http404
+        from core.views import _locked_for
+        with self.assertRaises(Http404):  # what a request let in before the transfer meets
+            _locked_for(self.owner, self.t.pk, 'delete')
+        with self.assertRaises(Http404):
+            _locked_for(self.owner, self.t.pk, 'manage_tags')
+        self.assertTrue(Transcription.objects.filter(pk=self.t.pk).exists())
+
+    def test_retention_cleanup_leaves_what_no_longer_belongs_to_the_account(self):
+        """The cleanup decides each row again: a moved transcription follows its new owner."""
+        import datetime
+        from django.utils import timezone
+        from core.tasks import cleanup_expired_files
+        old = timezone.now() - datetime.timedelta(days=400)
+        Transcription.objects.filter(pk=self.t.pk).update(created_at=old)
+        MediaFile.objects.filter(pk=self.media.pk).update(created_at=old)
+        self.owner.profile.retention_files_days = 30
+        self.owner.profile.retention_transcriptions_days = 30
+        self.owner.profile.save()
+        self.move(self.stranger)  # the new owner keeps things for the default period
+        self.site.default_retention_files_days = None
+        self.site.default_retention_transcriptions_days = None
+        self.site.save()
+        cleanup_expired_files()
+        self.assertTrue(Transcription.objects.filter(pk=self.t.pk).exists())
+        self.assertTrue(MediaFile.objects.filter(pk=self.media.pk).exists())
+        ownership.transfer([self.t.pk], self.owner, self.admin)
+        cleanup_expired_files()
+        self.assertFalse(Transcription.objects.filter(pk=self.t.pk).exists())
+        self.assertFalse(MediaFile.objects.filter(pk=self.media.pk).exists())
+
     def test_tags_follow_by_name(self):
         existing = Tag.objects.create(name='owner-tag', owner=self.stranger)
         other = Transcription.objects.create(

@@ -7062,3 +7062,6 @@ msgid "%(counter)s selected transcription will get a new owner."
 msgid_plural "%(counter)s selected transcriptions will get a new owner."
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "Only a superuser can transfer ownership."
+msgstr ""

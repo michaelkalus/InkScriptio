@@ -71,7 +71,8 @@ def _transfer_page(model_admin, request, queryset, action, source=None):
         count = queryset.count()
 
     if request.POST.get('apply'):
-        new_owner = candidates.filter(pk=request.POST.get('new_owner') or 0).first()
+        chosen = request.POST.get('new_owner') or ''
+        new_owner = candidates.filter(pk=int(chosen)).first() if chosen.isdigit() else None
         try:
             if source is not None:
                 result = ownership.transfer_all(source, new_owner, request.user, request=request)
@@ -200,6 +201,12 @@ class ShareGroupAdmin(UnfoldModelAdmin):
     search_fields = ['name', 'external_id']
     list_filter = ['organization']
     fields = ['organization', 'name', 'external_id']
+
+    def get_readonly_fields(self, request, obj=None):
+        # Which directory group a row stands for is fixed once it exists:
+        # changing it would hand the existing shares to other people. For
+        # another group, add a new row (and delete this one, which ends its shares).
+        return ['organization', 'external_id'] if obj is not None else []
 
 
 @admin.register(TranscriptionLog)
