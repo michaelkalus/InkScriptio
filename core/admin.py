@@ -15,7 +15,7 @@ logger = logging.getLogger('inkscriptio')
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Share, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
+from .models import MediaFile, Share, ShareGroup, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import ModelListField
 from . import languages as transcription_languages
 
@@ -54,16 +54,77 @@ class MediaFileAdmin(UnfoldModelAdmin):
         return False
 
 
+def _transfer_page(model_admin, request, queryset, action, source=None):
+    """Second step of the two transfer actions: choose the new owner, then move.
+
+    `queryset` is what was ticked in the list (transcriptions, or one user as `source`).
+    """
+    from . import ownership
+    candidates = User.objects.filter(is_active=True).order_by('username')
+    site = SiteSettings.get()
+    if site.demo_user_id:
+        candidates = candidates.exclude(pk=site.demo_user_id)
+    if source is not None:
+        candidates = candidates.exclude(pk=source.pk)
+        count = Transcription.objects.filter(owner=source, is_ephemeral=False).count()
+    else:
+        count = queryset.count()
+
+    if request.POST.get('apply'):
+        new_owner = candidates.filter(pk=request.POST.get('new_owner') or 0).first()
+        try:
+            if source is not None:
+                result = ownership.transfer_all(source, new_owner, request.user, request=request)
+            else:
+                result = ownership.transfer(
+                    list(queryset.values_list('pk', flat=True)), new_owner, request.user, request=request)
+        except ownership.TransferError as error:
+            model_admin.message_user(request, error.message, level=messages.ERROR)
+            return None
+        model_admin.message_user(request, gettext(
+            '%(moved)d transcriptions and %(files)d recordings moved to %(owner)s; '
+            '%(shares)d shares ended.') % {
+                'moved': result['moved'], 'files': result['files'], 'owner': new_owner.username,
+                'shares': result['shares_ended']})
+        skipped = sum(result['skipped'].values())
+        if skipped:
+            model_admin.message_user(request, gettext(
+                '%(count)d transcriptions stayed with their owner (still being processed, '
+                'run by an automation, sharing a recording with such a transcription, or device notes).'
+            ) % {'count': skipped}, level=messages.WARNING)
+        return None
+
+    return render(request, 'admin/core/transfer_ownership.html', {
+        **model_admin.admin_site.each_context(request),
+        'title': gettext('Transfer ownership'),
+        'opts': model_admin.model._meta,
+        'action': action,
+        'selected': [str(pk) for pk in queryset.values_list('pk', flat=True)],
+        'source': source,
+        'count': count,
+        'candidates': candidates,
+    })
+
+
 @admin.register(Transcription)
 class TranscriptionAdmin(UnfoldModelAdmin):
-    list_display = ['media_file', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
+    list_display = ['media_file', 'owner', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
-    search_fields = ['media_file__original_filename', 'text']
+    search_fields = ['media_file__original_filename', 'text', 'owner__username']
     readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at',
                        'revision', 'last_edited_by', 'last_edited_at']
+    actions = ['transfer_ownership']
 
     def has_add_permission(self, request):
         return False
+
+    def has_transfer_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('Transfer the selected transcriptions to another owner'),
+                  permissions=['transfer'])
+    def transfer_ownership(self, request, queryset):
+        return _transfer_page(self, request, queryset, 'transfer_ownership')
 
 
 @admin.register(TranscriptionRevision)
@@ -92,7 +153,7 @@ class ShareAdmin(UnfoldModelAdmin):
                     'expires_at', 'revoked_at']
     list_filter = ['scope', 'role', 'created_at', 'revoked_at']
     search_fields = ['recipient__username', 'recipient__email', 'transcription__owner__username']
-    fields = ['transcription', 'scope', 'recipient', 'organization', 'role', 'include_summary',
+    fields = ['transcription', 'scope', 'recipient', 'group', 'organization', 'role', 'include_summary',
               'include_audio', 'allow_export', 'expires_at', 'opened_by', 'created_by', 'created_at',
               'revoked_at', 'revoked_by']
     readonly_fields = fields
@@ -100,7 +161,7 @@ class ShareAdmin(UnfoldModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related(
-            'transcription', 'transcription__owner', 'recipient')
+            'transcription', 'transcription__owner', 'recipient', 'group')
 
     @admin.display(description=_('Owner'))
     def owner_name(self, obj):
@@ -130,6 +191,15 @@ class ShareAdmin(UnfoldModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(ShareGroup)
+class ShareGroupAdmin(UnfoldModelAdmin):
+    """Groups of the identity provider that owners may share transcriptions with."""
+    list_display = ['name', 'external_id', 'organization', 'created_at']
+    search_fields = ['name', 'external_id']
+    list_filter = ['organization']
+    fields = ['organization', 'name', 'external_id']
 
 
 @admin.register(TranscriptionLog)
@@ -430,6 +500,8 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'sharing_recipient_lookup',
                 'sharing_org_links_enabled',
                 'sharing_org_link_max_role',
+                'sharing_groups_enabled',
+                'sharing_group_max_role',
                 'sharing_default_expiry_days',
                 'sharing_max_expiry_days',
                 'sharing_default_allow_export',
@@ -799,6 +871,18 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     list_display = ['username', 'email', 'first_name', 'last_name', 'auth_method', 'is_staff']
     list_filter = ['is_staff', 'is_superuser', 'is_active', 'profile__is_sso_user']
     inlines = [UserProfileInline]
+    actions = ['transfer_transcriptions']
+
+    def has_transfer_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('Transfer all transcriptions of the selected user to another owner'),
+                  permissions=['transfer'])
+    def transfer_transcriptions(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(request, gettext('Select exactly one user.'), level=messages.ERROR)
+            return None
+        return _transfer_page(self, request, queryset, 'transfer_transcriptions', source=queryset.get())
 
     @admin.display(description=_('Auth'), ordering='profile__is_sso_user')
     def auth_method(self, obj):

@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block content_title %}<h1>{{ title }}</h1>{% endblock %}
+
+{% block content %}
+<div style="max-width: 720px;">
+    <p style="margin-bottom: 12px;">
+        {% if source %}
+        {% blocktrans with name=source.username count counter=count %}{{ counter }} transcription of {{ name }} will get a new owner.{% plural %}{{ counter }} transcriptions of {{ name }} will get a new owner.{% endblocktrans %}
+        {% else %}
+        {% blocktrans count counter=count %}{{ counter }} selected transcription will get a new owner.{% plural %}{{ counter }} selected transcriptions will get a new owner.{% endblocktrans %}
+        {% endif %}
+    </p>
+    <ul style="margin: 0 0 16px 20px; list-style: disc;">
+        <li>{% trans "A transcription moves together with its recording and with the other transcriptions of that recording." %}</li>
+        <li>{% trans "Summaries, the edit history and tags (by name) move with it. The retention settings of the new owner apply from now on, so old transcriptions may be deleted at the next cleanup." %}</li>
+        <li>{% trans "Shares stay when both owners are in the same organization; otherwise they end. A share for the new owner ends." %}</li>
+        <li>{% trans "Transcriptions that are being processed, device notes and files without a transcription stay where they are." %}</li>
+    </ul>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="apply" value="1">
+        {% for pk in selected %}<input type="hidden" name="_selected_action" value="{{ pk }}">{% endfor %}
+        <label for="id_new_owner" style="display: block; font-weight: 600; margin-bottom: 4px;">{% trans "New owner" %}</label>
+        <select name="new_owner" id="id_new_owner" required style="min-width: 320px; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 6px;">
+            <option value="">---------</option>
+            {% for user in candidates %}<option value="{{ user.pk }}">{{ user.username }}{% if user.get_full_name %} ({{ user.get_full_name }}){% endif %}{% if user.email %} - {{ user.email }}{% endif %}</option>{% endfor %}
+        </select>
+        <div style="margin-top: 16px; display: flex; gap: 8px;">
+            <button type="submit" style="padding: 8px 16px; border-radius: 6px; background: #093c5b; color: white; font-weight: 600;">{% trans "Transfer" %}</button>
+            <a href="{% url opts|admin_urlname:'changelist' %}" style="padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 6px; text-decoration: none; color: inherit;">{% trans "Cancel" %}</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -750,6 +750,49 @@ class TranscriptionRevision(models.Model):
         return f'{self.transcription_id} #{self.number}'
 
 
+def directory_group_ids(user):
+    """Identifiers of the identity provider's groups the user was in at the last sign-in."""
+    from accounts.models import UserIdentity
+    ids = set()
+    for groups in UserIdentity.objects.filter(user=user).values_list('groups', flat=True):
+        if isinstance(groups, list):
+            ids.update(str(group) for group in groups if group)
+    return ids
+
+
+class ShareGroup(models.Model):
+    """A group of the identity provider that transcriptions can be shared with.
+
+    Listed by the administrator; membership comes from the provider (the
+    groups claim of the last sign-in), never from this application.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        'accounts.Organization', on_delete=models.CASCADE, related_name='share_groups')
+    external_id = models.CharField(
+        max_length=100,
+        help_text=_('Identifier of the group at the identity provider (Entra ID: Object ID of the group)'))
+    name = models.CharField(max_length=100, help_text=_('Name shown to users'))
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Sharing group')
+        verbose_name_plural = _('Sharing groups')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organization', 'external_id'], name='unique_share_group_per_organization'),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.external_id = (self.external_id or '').strip()
+        super().save(*args, **kwargs)
+
+
 class ShareQuerySet(models.QuerySet):
     def active(self):
         """Not revoked (may have expired; the owner can still extend it)."""
@@ -768,7 +811,8 @@ class ShareQuerySet(models.QuerySet):
         and in the same organization, and neither of them is the demo account.
         A share for one person names the user as its recipient; a link for the
         organization counts once the user opened it (ShareMember) and only
-        while such links are switched on.
+        while such links are switched on; a share for a group counts while
+        the user's last sign-in listed that group.
         """
         if user is None or not getattr(user, 'is_authenticated', False) or not user.is_active:
             return self.none()
@@ -784,6 +828,12 @@ class ShareQuerySet(models.QuerySet):
             reach |= models.Q(
                 scope=Share.Scope.ORG, organization_id=organization_id,
                 pk__in=ShareMember.objects.filter(user=user).values('share_id'))
+        if site.sharing_groups_enabled:
+            group_ids = directory_group_ids(user)
+            if group_ids:
+                reach |= models.Q(
+                    scope=Share.Scope.GROUP, group__organization_id=organization_id,
+                    group__external_id__in=group_ids)
         usable = self.current().filter(
             reach,
             transcription__is_ephemeral=False,
@@ -801,6 +851,7 @@ class Share(models.Model):
 
     scope 'user': with one person (recipient). scope 'org': a link that any
     signed-in user of the organization can open; who opened it is in ShareMember.
+    scope 'group': with the members of a group of the identity provider.
     Holds no transcript content. Revoking keeps the row (for the audit trail);
     deleting the transcription deletes its shares.
     """
@@ -808,6 +859,7 @@ class Share(models.Model):
     class Scope(models.TextChoices):
         USER = 'user', _('User')
         ORG = 'org', _('Link for the organization')
+        GROUP = 'group', _('Group')
 
     class ShareRole(models.TextChoices):
         VIEWER = 'viewer', _('Viewer')
@@ -829,6 +881,9 @@ class Share(models.Model):
     # Link for the organization only
     organization = models.ForeignKey(
         'accounts.Organization', on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    # Share for a group only
+    group = models.ForeignKey(
+        ShareGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='shares')
     # SHA-256 of the link token; the token itself is shown once and never stored
     token_hash = models.CharField(max_length=64, null=True, blank=True, unique=True, editable=False)
     created_by = models.ForeignKey(
@@ -850,10 +905,15 @@ class Share(models.Model):
                 fields=['transcription'],
                 condition=models.Q(revoked_at__isnull=True, scope='org'),
                 name='unique_active_org_link'),
+            models.UniqueConstraint(
+                fields=['transcription', 'group'],
+                condition=models.Q(revoked_at__isnull=True, scope='group'),
+                name='unique_active_share_per_group'),
         ]
 
     def __str__(self):
-        target = 'org' if self.scope == self.Scope.ORG else self.recipient_id
+        target = {self.Scope.ORG: 'org', self.Scope.GROUP: f'group {self.group_id}'}.get(
+            self.scope, self.recipient_id)
         return f'{self.transcription_id} -> {target} ({self.role})'
 
     @property
@@ -1181,6 +1241,16 @@ class SiteSettings(models.Model):
         max_length=10, default='viewer',
         choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
         help_text=_('Highest role a link for the organization can give')
+    )
+    sharing_groups_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Let an owner share a transcription with a group of the identity provider '
+                    '(the groups are listed under Sharing groups)')
+    )
+    sharing_group_max_role = models.CharField(
+        max_length=10, default='viewer',
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
+        help_text=_('Highest role a share for a group can give')
     )
     sharing_default_expiry_days = models.PositiveIntegerField(
         null=True, blank=True,
@@ -1930,6 +2000,7 @@ auditlog.register(
 # Share: who shares what with whom (no content in it)
 auditlog.register(Share, exclude_fields=['token_hash'])
 auditlog.register(ShareMember)
+auditlog.register(ShareGroup)
 
 # AIToolResult: track metadata changes, not the summary content
 auditlog.register(

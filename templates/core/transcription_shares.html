@@ -56,11 +56,16 @@
     <ul class="mt-2 divide-y divide-stone-200 border-y border-stone-200">
         {% for row in rows %}
         <li class="py-4">
+            {% if row.is_group %}
+            <p class="text-sm font-medium text-stone-900"><span class="rounded bg-ink-50 px-1.5 py-0.5 text-xs font-medium text-ink-700">{% trans "Group" %}</span> {{ row.name }}</p>
+            {% if row.suspended %}<p class="mt-1 text-xs font-medium text-amber-800">{% trans "Sharing with groups is switched off by the administrator; this share does not work now." %}</p>{% endif %}
+            {% else %}
             <p class="text-sm font-medium text-stone-900">{{ row.name }}{% if not row.suspended %} <span class="font-normal text-stone-600">· {{ row.email }}</span>{% endif %}</p>
+            {% endif %}
             {% if row.share.is_expired %}
             <p class="mt-1 text-xs font-medium text-amber-800">{% trans "This share has expired. Set a new end date to renew it, or end it." %}</p>
             {% endif %}
-            {% if row.suspended %}
+            {% if row.suspended and not row.is_group %}
             <p class="mt-1 text-xs font-medium text-amber-800">{% trans "This account cannot open the transcription right now (deactivated or outside your organization)." %}</p>
             {% endif %}
             <div class="mt-2 flex flex-wrap items-end gap-3">
@@ -77,7 +82,7 @@
                     <button type="submit" class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Save" %}</button>
                 </form>
                 <form method="post" action="{% url 'core:share_revoke' pk=transcription.id share_id=row.share.id %}" class="ml-auto"
-                      data-confirm="{% trans 'End the sharing with this person?' %}">
+                      data-confirm="{% if row.is_group %}{% trans 'End the sharing with this group?' %}{% else %}{% trans 'End the sharing with this person?' %}{% endif %}">
                     {% csrf_token %}
                     <button type="submit" class="rounded-md px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">{% trans "Stop sharing" %}</button>
                 </form>
@@ -87,6 +92,30 @@
     </ul>
     {% else %}
     <p class="mt-2 text-sm text-stone-600">{% if is_owner %}{% trans "Nobody yet. Only you can open this transcription." %}{% else %}{% trans "Nobody else yet." %}{% endif %}</p>
+    {% endif %}
+
+    {% if groups and shareable %}
+    <form method="post" id="group-form" action="{% url 'core:share_group_add' pk=transcription.id %}" class="mt-8 rounded-lg border border-stone-200 bg-white p-4">
+        {% csrf_token %}
+        <h2 class="font-semibold text-stone-900">{% trans "Share with a group" %}</h2>
+        <p class="mt-1 text-sm text-stone-600">{% trans "Everyone who is in the group when they sign in can open the transcription. Membership comes from your organization's directory; a change there shows after the person signs in again." %}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-800">
+            <label class="sr-only" for="share-group">{% trans "Group" %}</label>
+            <select id="share-group" name="group" required class="'''+SELECT+'''">
+                <option value="">{% trans "Choose a group" %}</option>
+                {% for group in groups %}<option value="{{ group.id }}">{{ group.name }}</option>{% endfor %}
+            </select>
+            <label class="sr-only" for="group-role">{% trans "Role" %}</label>
+            <select id="group-role" name="role" class="'''+SELECT+'''">
+                {% for value, label in group_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Summaries" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Recording" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+            <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ default_expiry }}" min="{{ today }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="'''+INPUT+'''"></label>
+        </div>
+        <button type="submit" class="mt-3 rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Share with the group" %}</button>
+    </form>
     {% endif %}
 
     {% if links_enabled or link %}

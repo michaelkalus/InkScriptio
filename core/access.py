@@ -94,6 +94,8 @@ def role_cap(scope, site):
     cap = SHARE_ROLES.get(site.sharing_max_role, Role.EDITOR)
     if scope == Share.Scope.ORG:
         cap = min(cap, SHARE_ROLES.get(site.sharing_org_link_max_role, Role.VIEWER), Role.EDITOR)
+    elif scope == Share.Scope.GROUP:
+        cap = min(cap, SHARE_ROLES.get(site.sharing_group_max_role, Role.VIEWER), Role.EDITOR)
     return cap
 
 

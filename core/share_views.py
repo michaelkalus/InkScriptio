@@ -1,5 +1,6 @@
 """Pages of sharing: the owner's sharing page, the recipient's list and leaving."""
 import datetime
+import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -91,6 +92,22 @@ def transcription_shares(request, pk):
         'roles': _with_current(user_roles, share),
     } for share in shares]
 
+    # Shares for groups are the owner's business, like the link
+    groups_enabled = is_owner and site.sharing_groups_enabled
+    group_roles = _role_options(role_cap(Share.Scope.GROUP, site))
+    if is_owner:
+        for share in (Share.objects.active().filter(transcription=transcription, scope=Share.Scope.GROUP)
+                      .select_related('group')):
+            rows.append({
+                'share': share,
+                'name': share.group.name,
+                'is_group': True,
+                'suspended': not groups_enabled,
+                'expires': _expiry_date(share),
+                'roles': _with_current(group_roles, share),
+            })
+    groups = list(sharing.shareable_groups(request.user, site)) if groups_enabled else []
+
     link = sharing.org_link(transcription) if is_owner else None
     links_enabled = is_owner and site.sharing_org_links_enabled
     link_roles = _role_options(role_cap(Share.Scope.ORG, site))
@@ -116,6 +133,8 @@ def transcription_shares(request, pk):
         'today': timezone.localdate().isoformat(),
         'latest_expiry': _expiry_date_of(latest),
         'max_expiry_days': site.sharing_max_expiry_days,
+        'groups': groups,
+        'group_roles': group_roles,
         'links_enabled': links_enabled,
         'link': link,
         'link_expires': _expiry_date(link),
@@ -143,7 +162,8 @@ def _managed_share(request, pk, share_id):
     transcription = get_transcription_or_404(request.user, pk, 'share')
     _require_sharing(request.user)
     return get_object_or_404(
-        Share.objects.active(), pk=share_id, transcription=transcription, scope=Share.Scope.USER)
+        Share.objects.active().select_related('transcription'), pk=share_id,
+        transcription=transcription, scope__in=[Share.Scope.USER, Share.Scope.GROUP])
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -182,6 +202,30 @@ def _own_transcription(request, pk):
     if not transcription.access.is_owner:
         raise PermissionDenied
     return transcription
+
+
+@ratelimit(key='user', rate='30/m', method='POST', block=True)
+@login_required
+@require_POST
+def share_group_add(request, pk):
+    """Share with the members of a group the administrator listed."""
+    transcription = _own_transcription(request, pk)
+    group = sharing.shareable_groups(request.user).filter(pk=_uuid(request.POST.get('group'))).first()
+    try:
+        sharing.share_with_group(
+            transcription, request.user, group, request.POST.get('role', ''),
+            request=request, **_extent(request))
+        messages.success(request, _('Shared with the group %(name)s.') % {'name': group.name})
+    except sharing.ShareError as error:
+        messages.error(request, error.message)
+    return redirect('core:transcription_shares', pk=pk)
+
+
+def _uuid(value):
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -258,7 +302,12 @@ def share_leave(request, pk):
     if transcription.access.share is None:
         raise Http404  # the owner has nothing to leave
     sharing.leave(request.user, transcription, request=request)
-    messages.success(request, _('The transcription was removed from your list.'))
+    if Share.objects.usable_by(request.user).filter(transcription=transcription).exists():
+        # Shared with a group the user is in: only the owner can end that
+        messages.info(request, _(
+            'The transcription is shared with a group you belong to, so it stays in your list.'))
+    else:
+        messages.success(request, _('The transcription was removed from your list.'))
     return redirect('core:shared_with_me')
 
 

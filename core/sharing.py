@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 from accounts.models import AuditEvent
 
 from .access import SHARE_ROLES, get_access, role_cap
-from .models import Share, ShareMember, SiteSettings, Transcription
+from .models import Share, ShareGroup, ShareMember, SiteSettings, Transcription
 
 User = get_user_model()
 
@@ -107,6 +107,7 @@ def _log(event_type, actor, share, request=None, **extra):
         'share_id': str(share.pk),
         'owner_id': share.transcription.owner_id,
         'recipient_id': share.recipient_id,
+        'group_id': str(share.group_id) if share.group_id else None,
         'scope': share.scope,
         'role': share.role,
     }
@@ -366,6 +367,47 @@ def revoke_received_shares(user):
     for share in Share.objects.active().filter(recipient=user).select_related('transcription'):
         revoke(share, None, reason='recipient_deactivated')
     ShareMember.objects.filter(user=user).delete()
+
+
+# --- Share for a group --------------------------------------------------------
+
+def groups_available(user, site=None):
+    site = site or SiteSettings.get()
+    return bool(site.sharing_groups_enabled and can_share(user, site))
+
+
+def shareable_groups(owner, site=None):
+    """Groups the owner can share with: the ones the administrator listed for the organization."""
+    if not groups_available(owner, site):
+        return ShareGroup.objects.none()
+    return ShareGroup.objects.filter(organization_id=organization_id_of(owner))
+
+
+def share_with_group(transcription, owner, group, role, *, include_summary=True, include_audio=True,
+                     allow_export=False, expires_at=None, request=None):
+    """Share the transcription with the members of a group (or change the existing share)."""
+    site = SiteSettings.get()
+    with transaction.atomic():
+        transcription = _lock(transcription.pk)
+        _authorize(owner, transcription, site, owner_only=True)
+        if not site.sharing_groups_enabled:
+            raise ShareError(
+                _('Sharing with groups is switched off by the administrator.'), 'groups_off')
+        _check_role(role, Share.Scope.GROUP, site)
+        if group is None or not shareable_groups(owner, site).filter(pk=group.pk).exists():
+            raise ShareError(_('This group cannot be shared with.'), 'group_not_found')
+        share = Share.objects.active().filter(
+            transcription=transcription, scope=Share.Scope.GROUP, group=group).first()
+        if share is not None:
+            return _apply_changes(
+                share, owner, site, role, include_summary, include_audio, allow_export, expires_at, request)
+        _check_expiry(expires_at, site)
+        share = Share.objects.create(
+            transcription=transcription, scope=Share.Scope.GROUP, group=group, role=role,
+            include_summary=include_summary, include_audio=include_audio,
+            allow_export=allow_export, expires_at=expires_at, created_by=owner)
+        _log(AuditEvent.EventType.SHARE_CREATED, owner, share, request, **_extent(share))
+        return share
 
 
 # --- Link for the organization ------------------------------------------------
