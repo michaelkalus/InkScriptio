@@ -71,6 +71,15 @@ for the organization cannot be passed on.
   gets a warning instead of a silent overwrite.
 - The notice that the text was created by AI is shown to the recipient too.
 
+## Overview of what you share
+
+In **Transcriptions → My transcriptions** and on the dashboard a shared
+transcription carries the **shared** badge; hovering over it tells with whom
+(number of people, groups, a link for the organization). The **Sharing**
+filter above the list keeps only the transcriptions you share with somebody
+right now – all of them, or only those shared with a colleague, with a group
+or by a link. Shares that ended or expired do not count.
+
 ## Changing and ending a share
 
 The **Share** page lists the people you share the transcription with. For each

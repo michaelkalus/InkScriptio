@@ -177,11 +177,45 @@ def _summary_prefetch():
                     to_attr='summary_results')
 
 
-def _prepare_rows(transcriptions):
-    """Set speaker_count and has_summary on rows of partials/transcription_table.html."""
+# ?shared= on the list of own transcriptions: which kind of share to look for
+SHARED_FILTERS = {'any': None, 'person': 'user', 'group': 'group', 'link': 'org'}
+
+
+def _share_notes(transcriptions, user):
+    """{transcription id: "2 people, 1 group, link for the organization"} for the
+    owner's rows that are shared right now (empty where sharing is not available)."""
+    from django.utils.translation import ngettext
+    from .models import Share
+    if not sharing.can_share(user):
+        return {}
+    counts = {}
+    for transcription_id, scope in Share.objects.current().filter(
+            transcription__in=[t.pk for t in transcriptions],
+            transcription__owner=user).values_list('transcription_id', 'scope'):
+        per_scope = counts.setdefault(transcription_id, {})
+        per_scope[scope] = per_scope.get(scope, 0) + 1
+    notes = {}
+    for transcription_id, per_scope in counts.items():
+        parts = []
+        people, groups = per_scope.get('user', 0), per_scope.get('group', 0)
+        if people:
+            parts.append(ngettext('%(count)d person', '%(count)d people', people) % {'count': people})
+        if groups:
+            parts.append(ngettext('%(count)d group', '%(count)d groups', groups) % {'count': groups})
+        if per_scope.get('org'):
+            parts.append(_('link for the organization'))
+        notes[transcription_id] = ', '.join(parts)
+    return notes
+
+
+def _prepare_rows(transcriptions, user=None):
+    """Set speaker_count, has_summary and shared_with on rows of
+    partials/transcription_table.html (shared_with only for the owner `user`)."""
+    notes = _share_notes(transcriptions, user) if user is not None else {}
     for t in transcriptions:
         t.speaker_count = _speaker_count(t.segments)
         t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
+        t.shared_with = notes.get(t.pk, '')
 
 
 @login_required
@@ -196,7 +230,7 @@ def dashboard(request):
     ).select_related('media_file').prefetch_related(
         'tags', _summary_prefetch(),
     ).order_by('-completed_at')[:8])
-    _prepare_rows(recent)
+    _prepare_rows(recent, request.user)
 
     # This month's usage (from TranscriptionLog - survives transcription deletion)
     month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -570,6 +604,16 @@ def transcription_list(request):
     if tag_filter:
         transcriptions = transcriptions.filter(tags__name=tag_filter).distinct()
 
+    # Filter by sharing: what the user shares with somebody right now
+    can_share = sharing.can_share(request.user)
+    shared = request.GET.get('shared')
+    if can_share and shared in SHARED_FILTERS:
+        from .models import Share
+        current = Share.objects.current()
+        if SHARED_FILTERS[shared]:
+            current = current.filter(scope=SHARED_FILTERS[shared])
+        transcriptions = transcriptions.filter(pk__in=current.values('transcription_id'))
+
     # Search by filename or transcription text
     search = request.GET.get('search')
     if search:
@@ -590,7 +634,7 @@ def transcription_list(request):
 
     # Rows still working keep the list polling (see transcription_list_items.html)
     has_active = any(t.status in ACTIVE_TRANSCRIPTION_STATUSES for t in page_obj)
-    _prepare_rows(page_obj)
+    _prepare_rows(page_obj, request.user)
 
     # HTMX poll from the list itself: re-render only the rows
     if (request.headers.get('HX-Request') == 'true'
@@ -609,7 +653,7 @@ def transcription_list(request):
         'total_count': paginator.count,
         'user_tags': user_tags,
         'has_active': has_active,
-        'show_scope_tabs': sharing.can_share(request.user),
+        'show_scope_tabs': can_share,
     })
 
 

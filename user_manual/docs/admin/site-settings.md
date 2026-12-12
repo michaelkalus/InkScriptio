@@ -223,6 +223,14 @@ povolených formátů. Je-li označení přepisu zapnuté, příjemce nedostane 
 SRT, který ho nést nemůže. Každý takový export je v auditním logu (`Shared
 Transcription Exported`).
 
+### Přehled sdílení
+
+Všechna sdílení na instalaci jsou v administraci pod **Sdílení**: přepis,
+vlastník, s kým (kolega, skupina, odkaz), role, konec platnosti. Filtr **Stav**
+zobrazí jen platná, vypršelá nebo ukončená sdílení; sdílení zde lze ukončit,
+ne vytvořit. Vlastník má vlastní přehled v seznamu svých přepisů (štítek
+*sdíleno* a filtr *Sdílení*).
+
 ### Skupiny pro sdílení
 
 ![Skupiny pro sdílení v administraci](../assets/screenshots/admin-sharing-groups.png)

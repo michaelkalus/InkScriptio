@@ -223,6 +223,15 @@ of enabled formats. While the notice for transcriptions is on, a recipient
 does not get the SRT format, which cannot carry it. Every such export is in the audit log (`Shared
 Transcription Exported`).
 
+### Overview of shares
+
+All shares of the installation are in the administration under **Shares**:
+the transcription, its owner, with whom (a colleague, a group, a link), the
+role and the end date. The **State** filter keeps only the shares in effect,
+the expired or the ended ones; a share can be ended here, not created. An
+owner has their own overview in the list of their transcriptions (the
+*shared* badge and the *Sharing* filter).
+
 ### Sharing groups
 
 ![Sharing groups in the administration](../assets/screenshots/admin-sharing-groups.en.png)

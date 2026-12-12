@@ -147,13 +147,34 @@ class TranscriptionRevisionAdmin(UnfoldModelAdmin):
         return request.user.is_superuser
 
 
+class ShareStateFilter(admin.SimpleListFilter):
+    """Shares that work now, apart from the ended and the expired ones."""
+    title = _('State')
+    parameter_name = 'state'
+
+    def lookups(self, request, model_admin):
+        return [('current', _('In effect')), ('expired', _('Expired')), ('ended', _('Ended'))]
+
+    def queryset(self, request, queryset):
+        from django.utils import timezone
+        now = timezone.now()
+        if self.value() == 'current':
+            return queryset.current()
+        if self.value() == 'expired':
+            return queryset.active().filter(expires_at__lte=now)
+        if self.value() == 'ended':
+            return queryset.filter(revoked_at__isnull=False)
+        return queryset
+
+
 @admin.register(Share)
 class ShareAdmin(UnfoldModelAdmin):
     """Who shares which transcription with whom. Shares are made by owners; here they can only be ended."""
     list_display = ['transcription', 'owner_name', 'scope', 'recipient', 'role', 'created_at',
                     'expires_at', 'revoked_at']
-    list_filter = ['scope', 'role', 'created_at', 'revoked_at']
-    search_fields = ['recipient__username', 'recipient__email', 'transcription__owner__username']
+    list_filter = [ShareStateFilter, 'scope', 'role', 'created_at', 'revoked_at']
+    search_fields = ['recipient__username', 'recipient__email', 'transcription__owner__username',
+                     'group__name']
     fields = ['transcription', 'scope', 'recipient', 'group', 'organization', 'role', 'include_summary',
               'include_audio', 'allow_export', 'expires_at', 'opened_by', 'created_by', 'created_at',
               'revoked_at', 'revoked_by']

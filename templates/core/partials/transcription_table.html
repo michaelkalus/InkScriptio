@@ -22,6 +22,7 @@
                     {% if t.title %}<span class="truncate">{{ t.display_filename }}</span>{% endif %}
                     {% for tag in t.tags.all %}<span class="rounded bg-ink-50 px-1.5 py-0.5 text-ink-700">{{ tag.name }}</span>{% endfor %}
                     {% if t.has_summary %}<span class="rounded px-1.5 py-0.5 ring-1 ring-inset ring-stone-300 text-stone-600">{% trans "summary" %}</span>{% endif %}
+                    {% if t.shared_with %}<span class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800 ring-1 ring-inset ring-amber-200" title="{% trans 'Shared with' %}: {{ t.shared_with }}">{% trans "shared" %}<span class="sr-only">: {{ t.shared_with }}</span></span>{% endif %}
                     {% if show_model %}<span>{{ t.get_whisper_model_display }}{% if t.language %} · {{ t.get_language_display }}{% endif %}</span>{% endif %}
                     {% retention_expiry t.created_at 'transcriptions' as trans_exp %}
                     {% if trans_exp.soon %}<span class="font-medium text-amber-700" title="{% trans 'Automatic deletion under the data retention policy' %}">{% blocktrans with date=trans_exp.date|date:"j. n. Y" %}Will be deleted on {{ date }}{% endblocktrans %}</span>{% endif %}
