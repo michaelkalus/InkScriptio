@@ -15,7 +15,23 @@ Often-requested features that exist today:
   wait estimate
 - Retention policies with automatic deletion, and an audit log
 - Summary templates (global and per user)
-- Export to TXT, PDF and DOCX
+- Export to TXT, PDF, DOCX, SRT and VTT in the web interface; the
+  administrator chooses which formats are offered
+- A notice that a text was created by AI (AI Act, article 50) in exports,
+  set by the administrator
+- Sharing transcripts inside the organization (off by default): with
+  a colleague as a viewer, an editor or a manager, with a directory group,
+  or through a link for signed-in users of the organization; optional end
+  date, export and playback of the recording. No public links
+- Edit history of a transcript, with restore of an earlier version
+- Transfer of a user's transcripts to another owner by the administrator
+- User automations: when a transcription with given tags is completed,
+  create a summary with a chosen template and optionally email it to the
+  user; administrators decide whether automations and outgoing channels are
+  available, and every delivery is audited
+- Upload of several files at once
+- Local transcription on the Apple GPU on macOS (native worker next to the
+  Docker stack)
 - HTTP API with per-user API keys: upload a recording, follow the job and
   fetch the transcript as text, segments, TXT, SRT or VTT. It is used by
   scripts and by recording devices (for example ESP32-based recorders)
@@ -28,16 +44,17 @@ Often-requested features that exist today:
   languages (see [Transcription languages](user_manual/docs/admin/languages.en.md)); the
   form reports an unsupported combination only after it is submitted.
 - SSO supports Microsoft Entra ID only.
-- No sharing of transcripts between users.
+- Sharing works inside one organization per installation; there are no
+  sub-organizations, and group membership is read at SSO sign-in only.
 - The API covers uploading recordings and fetching transcripts. Listing and
   managing existing transcripts, summaries and tags through the API, and
   webhooks, are not available yet.
-- SRT and VTT export is available through the API only, not in the web
-  interface. No Markdown export.
+- No Markdown export.
 - Recording in the browser depends on what the browser allows (the tab must
   stay open, and background recording on phones is unreliable).
 - Front-end libraries are loaded from public CDNs.
-- No GPU acceleration on macOS; CPU-only operation is experimental.
+- On macOS the GPU is used only by the native worker, not inside Docker;
+  CPU-only operation is experimental.
 - No published accuracy (WER) or load benchmarks.
 - Data is not encrypted at rest by the application.
 
@@ -48,17 +65,13 @@ Near term:
 - Bundle front-end assets with the application (no CDN, stricter Content
   Security Policy)
 - Filter the language list by the selected model in the upload form
-- SRT, VTT and Markdown export in the web interface
+- Markdown export
 - Generic OpenID Connect SSO (Keycloak, Authentik and others). Accounts are
   already bound to the provider's subject identifier instead of the email
   address
 - An explicit "cloud transcription enabled" switch that is off by default
 - Health-check endpoint and time limits for background jobs
 - Published container images and a reproducible benchmark script
-- User automations: when a transcription with a given tag is completed,
-  create a summary with a chosen template and optionally email it to the
-  user; administrators decide whether automations and outgoing channels are
-  available, and every delivery is audited
 
 Later:
 
@@ -68,7 +81,8 @@ Later:
 - Native recording clients for desktop (Windows, macOS), mobile and watches,
   to get past the limits of recording in a browser
 - Custom vocabulary (names, technical terms, abbreviations)
-- Sharing transcripts within a team
+- Sharing across several organizations and sub-organizations on one
+  installation, and an API for sharing
 - Chat over transcripts
 - Progressive web app
 - Non-root containers
