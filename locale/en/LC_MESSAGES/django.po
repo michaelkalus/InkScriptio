@@ -7065,3 +7065,15 @@ msgstr[1] ""
 
 msgid "Only a superuser can transfer ownership."
 msgstr ""
+
+msgctxt "share extent"
+msgid "Summaries"
+msgstr ""
+
+msgctxt "share extent"
+msgid "Recording"
+msgstr ""
+
+msgctxt "share extent"
+msgid "Export"
+msgstr ""

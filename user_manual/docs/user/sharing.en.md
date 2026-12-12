@@ -12,6 +12,8 @@ public links without sign-in.
 
 ## Sharing a transcription
 
+![The Share page of a transcription](../assets/screenshots/sharing-page.en.png)
+
 1. Open a completed transcription and click **Share**.
 2. Enter the colleague's email address. Depending on the administrator's
    setting, either the whole address, or start typing a name and pick from the
@@ -108,6 +110,8 @@ organization's directory and the administrator prepares their list.
 
 ## Link for the organization
 
+![The page a link for the organization opens](../assets/screenshots/sharing-join.en.png)
+
 When the administrator allowed it, you can create a link on the **Share**
 page. Anyone from your organization who has the link and signs in with their
 own account can then open the transcription. It does not work without sign-in
@@ -128,6 +132,10 @@ or for people outside the organization.
   from the organization who gets hold of it can open the transcription.
 
 ## Shared with me
+
+![The Shared with me list](../assets/screenshots/shared-with-me.en.png)
+
+![The transcription as its recipient sees it](../assets/screenshots/shared-detail.en.png)
 
 Transcriptions somebody shares with you are under **Transcriptions → Shared
 with me**. They do not appear in the regular list, on the dashboard or among
