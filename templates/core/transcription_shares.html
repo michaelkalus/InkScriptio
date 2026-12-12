@@ -75,9 +75,9 @@
                     <select id="role-{{ row.share.id }}" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
                         {% for value, label in row.roles %}<option value="{{ value }}" {% if row.share.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
                     </select>
-                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if row.share.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" %}</label>
-                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if row.share.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" %}</label>
-                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if row.share.allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if row.share.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" context "share extent" %}</label>
+                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if row.share.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" context "share extent" %}</label>
+                    <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if row.share.allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" context "share extent" %}</label>
                     <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ row.expires }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
                     <button type="submit" class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Save" %}</button>
                 </form>
@@ -101,18 +101,18 @@
         <p class="mt-1 text-sm text-stone-600">{% trans "Everyone who is in the group when they sign in can open the transcription. Membership comes from your organization's directory; a change there shows after the person signs in again." %}</p>
         <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-800">
             <label class="sr-only" for="share-group">{% trans "Group" %}</label>
-            <select id="share-group" name="group" required class="'''+SELECT+'''">
+            <select id="share-group" name="group" required class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
                 <option value="">{% trans "Choose a group" %}</option>
                 {% for group in groups %}<option value="{{ group.id }}">{{ group.name }}</option>{% endfor %}
             </select>
             <label class="sr-only" for="group-role">{% trans "Role" %}</label>
-            <select id="group-role" name="role" class="'''+SELECT+'''">
+            <select id="group-role" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
                 {% for value, label in group_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
             </select>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Summaries" %}</label>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Recording" %}</label>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
-            <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ default_expiry }}" min="{{ today }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="'''+INPUT+'''"></label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Summaries" context "share extent" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Recording" context "share extent" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" context "share extent" %}</label>
+            <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ default_expiry }}" min="{{ today }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
         </div>
         <button type="submit" class="mt-3 rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Share with the group" %}</button>
     </form>
@@ -146,9 +146,9 @@
                 <select id="link-role" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
                     {% for value, label in link_roles %}<option value="{{ value }}" {% if link.role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
                 </select>
-                <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if link.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" %}</label>
-                <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if link.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" %}</label>
-                <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if link.allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" {% if link.include_summary %}checked{% endif %} class="rounded text-ink-600"> {% trans "Summaries" context "share extent" %}</label>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" {% if link.include_audio %}checked{% endif %} class="rounded text-ink-600"> {% trans "Recording" context "share extent" %}</label>
+                <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if link.allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" context "share extent" %}</label>
                 <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ link_expires }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
                 <button type="submit" class="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% trans "Save" %}</button>
             </form>
@@ -171,9 +171,9 @@
             <select id="new-link-role" name="role" class="rounded-md border-0 py-1.5 pl-3 pr-8 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600">
                 {% for value, label in link_roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
             </select>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Summaries" %}</label>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Recording" %}</label>
-            <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_summary" value="1" checked class="rounded text-ink-600"> {% trans "Summaries" context "share extent" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="include_audio" value="1" checked class="rounded text-ink-600"> {% trans "Recording" context "share extent" %}</label>
+            <label class="inline-flex items-center gap-2"><input type="checkbox" name="allow_export" value="1" {% if default_allow_export %}checked{% endif %} class="rounded text-ink-600"> {% trans "Export" context "share extent" %}</label>
             <label class="inline-flex items-center gap-2">{% trans "Until" %} <input type="date" name="expires" value="{{ default_expiry }}" min="{{ today }}" {% if latest_expiry %}max="{{ latest_expiry }}"{% endif %} class="rounded-md border-0 px-3 py-1.5 text-sm text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600"></label>
         </div>
         <button type="submit" class="mt-3 rounded-md bg-white px-3 py-1.5 text-sm font-medium text-stone-800 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">{% if link %}{% trans "Create a new link" %}{% else %}{% trans "Create a link" %}{% endif %}</button>

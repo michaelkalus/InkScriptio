@@ -7303,3 +7303,15 @@ msgstr[3] "%(counter)s vybraných přepisů dostane nového vlastníka."
 
 msgid "Only a superuser can transfer ownership."
 msgstr "Vlastnictví může převést jen superuživatel."
+
+msgctxt "share extent"
+msgid "Summaries"
+msgstr "Shrnutí"
+
+msgctxt "share extent"
+msgid "Recording"
+msgstr "Nahrávka"
+
+msgctxt "share extent"
+msgid "Export"
+msgstr "Export"

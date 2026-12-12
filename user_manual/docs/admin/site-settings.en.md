@@ -225,6 +225,8 @@ Transcription Exported`).
 
 ### Sharing groups
 
+![Sharing groups in the administration](../assets/screenshots/admin-sharing-groups.en.png)
+
 The groups that can be shared with are listed by the administrator in the
 administration under **Sharing groups**: the organization, the name shown to
 users and the identifier of the group at the identity provider (for Entra ID
@@ -247,6 +249,8 @@ organization.
 - Deleting a group in the administration ends the shares with it.
 
 ### Transfer of ownership
+
+![Confirmation of a transfer of ownership](../assets/screenshots/admin-transfer-ownership.en.png)
 
 When an owner leaves, their shares are suspended once the account is
 deactivated. A superuser can transfer the transcriptions to another active

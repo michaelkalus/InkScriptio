@@ -225,6 +225,8 @@ Transcription Exported`).
 
 ### Skupiny pro sdílení
 
+![Skupiny pro sdílení v administraci](../assets/screenshots/admin-sharing-groups.png)
+
 Skupiny, se kterými lze sdílet, zapisuje správce v administraci pod **Skupiny
 pro sdílení**: organizace, název zobrazený uživatelům a identifikátor skupiny
 u poskytovatele identity (u Entra ID *Object ID* skupiny). Uživatelům se
@@ -245,6 +247,8 @@ nabízejí jen skupiny jejich organizace.
 - Smazáním skupiny v administraci zanikají sdílení s ní.
 
 ### Převod vlastnictví
+
+![Potvrzení převodu vlastnictví](../assets/screenshots/admin-transfer-ownership.png)
 
 Když vlastník odchází, jeho sdílení jsou po deaktivaci účtu pozastavena.
 Superuživatel může přepisy převést na jiný aktivní účet:

@@ -11,6 +11,8 @@ neexistují.
 
 ## Sdílení přepisu
 
+![Stránka Sdílet u přepisu](../assets/screenshots/sharing-page.png)
+
 1. Otevřete dokončený přepis a klikněte na **Sdílet**.
 2. Zadejte e-mailovou adresu kolegy. Podle nastavení správce buď celou adresu,
    nebo začněte psát jméno a vyberte z nabídky.
@@ -99,6 +101,8 @@ a jejich seznam připravuje správce.
 
 ## Odkaz pro organizaci
 
+![Stránka, kterou otevře odkaz pro organizaci](../assets/screenshots/sharing-join.png)
+
 Když to správce povolil, můžete na stránce **Sdílet** vytvořit odkaz. Přepis
 pak otevře každý z vaší organizace, kdo odkaz má a přihlásí se vlastním účtem.
 Bez přihlášení a pro lidi mimo organizaci odkaz nefunguje.
@@ -117,6 +121,10 @@ Bez přihlášení a pro lidi mimo organizaci odkaz nefunguje.
   komu se dostane, přepis otevře.
 
 ## Sdíleno se mnou
+
+![Seznam Sdíleno se mnou](../assets/screenshots/shared-with-me.png)
+
+![Detail přepisu, jak ho vidí příjemce](../assets/screenshots/shared-detail.png)
 
 Přepisy, které s vámi někdo sdílí, najdete v **Přepisy → Sdíleno se mnou**.
 V běžném seznamu, na přehledu ani mezi soubory se neobjevují. U každého je
