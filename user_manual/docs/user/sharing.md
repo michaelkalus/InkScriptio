@@ -65,6 +65,14 @@ Co má jen díky odkazu pro organizaci, dál předat nemůže.
   místo tichého přepsání.
 - Upozornění, že text vytvořila umělá inteligence, vidí i příjemce.
 
+## Přehled toho, co sdílíte
+
+V seznamu **Přepisy → Moje přepisy** a na nástěnce má sdílený přepis štítek
+**sdíleno**; po najetí myší ukáže, s kým (počet lidí, skupin, odkaz pro
+organizaci). Filtr **Sdílení** nad seznamem zobrazí jen přepisy, které právě
+s někým sdílíte – všechny, nebo jen sdílené s kolegou, se skupinou či odkazem.
+Ukončená a vypršelá sdílení se nepočítají.
+
 ## Změna a ukončení sdílení
 
 Na stránce **Sdílet** je seznam lidí, se kterými přepis sdílíte. U každého

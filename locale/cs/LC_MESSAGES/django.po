@@ -7315,3 +7315,54 @@ msgstr "Nahrávka"
 msgctxt "share extent"
 msgid "Export"
 msgstr "Export"
+
+msgid "link for the organization"
+msgstr "odkaz pro organizaci"
+
+msgid "shared"
+msgstr "sdíleno"
+
+msgid "Shared with somebody"
+msgstr "Sdílené s někým"
+
+msgid "With a colleague"
+msgstr "S kolegou"
+
+msgid "With a group"
+msgstr "Se skupinou"
+
+msgid "By a link"
+msgstr "Odkazem"
+
+msgctxt "sharing filter"
+msgid "All"
+msgstr "Vše"
+
+#, python-format
+msgid "%(count)d person"
+msgid_plural "%(count)d people"
+msgstr[0] "%(count)d člověk"
+msgstr[1] "%(count)d lidé"
+msgstr[2] "%(count)d člověka"
+msgstr[3] "%(count)d lidí"
+
+#, python-format
+msgid "%(count)d group"
+msgid_plural "%(count)d groups"
+msgstr[0] "%(count)d skupina"
+msgstr[1] "%(count)d skupiny"
+msgstr[2] "%(count)d skupiny"
+msgstr[3] "%(count)d skupin"
+
+msgid "State"
+msgstr "Stav"
+
+msgid "Expired"
+msgstr "Vypršelé"
+
+msgid "Ended"
+msgstr "Ukončené"
+
+msgctxt "share state"
+msgid "Running"
+msgstr "Trvající"

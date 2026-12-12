@@ -7077,3 +7077,50 @@ msgstr ""
 msgctxt "share extent"
 msgid "Export"
 msgstr ""
+
+msgid "link for the organization"
+msgstr ""
+
+msgid "shared"
+msgstr ""
+
+msgid "Shared with somebody"
+msgstr ""
+
+msgid "With a colleague"
+msgstr ""
+
+msgid "With a group"
+msgstr ""
+
+msgid "By a link"
+msgstr ""
+
+msgctxt "sharing filter"
+msgid "All"
+msgstr ""
+
+#, python-format
+msgid "%(count)d person"
+msgid_plural "%(count)d people"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(count)d group"
+msgid_plural "%(count)d groups"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "State"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Ended"
+msgstr ""
+
+msgctxt "share state"
+msgid "Running"
+msgstr ""
