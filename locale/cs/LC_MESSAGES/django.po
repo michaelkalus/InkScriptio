@@ -7357,11 +7357,12 @@ msgstr[3] "%(count)d skupin"
 msgid "State"
 msgstr "Stav"
 
-msgid "In effect"
-msgstr "Platné"
-
 msgid "Expired"
 msgstr "Vypršelé"
 
 msgid "Ended"
 msgstr "Ukončené"
+
+msgctxt "share state"
+msgid "Running"
+msgstr "Trvající"

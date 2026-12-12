@@ -56,10 +56,10 @@
                             id="shared"
                             class="block w-full h-9 rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm sm:leading-6">
                         <option value="">{% trans "All" context "sharing filter" %}</option>
-                        <option value="any" {% if request.GET.shared == 'any' %}selected{% endif %}>{% trans "Shared with somebody" %}</option>
-                        <option value="person" {% if request.GET.shared == 'person' %}selected{% endif %}>{% trans "With a colleague" %}</option>
-                        <option value="group" {% if request.GET.shared == 'group' %}selected{% endif %}>{% trans "With a group" %}</option>
-                        <option value="link" {% if request.GET.shared == 'link' %}selected{% endif %}>{% trans "By a link" %}</option>
+                        <option value="any" {% if shared_filter == 'any' %}selected{% endif %}>{% trans "Shared with somebody" %}</option>
+                        <option value="person" {% if shared_filter == 'person' %}selected{% endif %}>{% trans "With a colleague" %}</option>
+                        <option value="group" {% if shared_filter == 'group' %}selected{% endif %}>{% trans "With a group" %}</option>
+                        <option value="link" {% if shared_filter == 'link' %}selected{% endif %}>{% trans "By a link" %}</option>
                     </select>
                 </div>
             </div>
@@ -84,7 +84,7 @@
                     class="inline-flex items-center rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
                 {% trans "Apply Filters" %}
             </button>
-            {% if request.GET.search or request.GET.status or request.GET.sort or request.GET.tag or request.GET.shared %}
+            {% if is_filtered or request.GET.sort %}
             <a href="{% url 'core:transcription_list' %}"
                class="text-sm text-stone-500 hover:text-stone-700">
                 {% trans "Clear filters" %}

@@ -147,13 +147,18 @@ class TranscriptionRevisionAdmin(UnfoldModelAdmin):
         return request.user.is_superuser
 
 
+from django.utils.translation import pgettext_lazy  # noqa: E402
+
+
 class ShareStateFilter(admin.SimpleListFilter):
-    """Shares that work now, apart from the ended and the expired ones."""
+    """By the life of the share itself: neither ended nor expired, expired, ended.
+    A running share can still be suspended for other reasons (an account
+    deactivated, a switch off), which this list does not tell."""
     title = _('State')
     parameter_name = 'state'
 
     def lookups(self, request, model_admin):
-        return [('current', _('In effect')), ('expired', _('Expired')), ('ended', _('Ended'))]
+        return [('current', pgettext_lazy('share state', 'Running')), ('expired', _('Expired')), ('ended', _('Ended'))]
 
     def queryset(self, request, queryset):
         from django.utils import timezone

@@ -227,8 +227,9 @@ Transcription Exported`).
 
 All shares of the installation are in the administration under **Shares**:
 the transcription, its owner, with whom (a colleague, a group, a link), the
-role and the end date. The **State** filter keeps only the shares in effect,
-the expired or the ended ones; a share can be ended here, not created. An
+role and the end date. The **State** filter keeps only the running, the expired or the ended
+shares (a running share can still be suspended, for example after its
+owner's account is deactivated); a share can be ended here, not created. An
 owner has their own overview in the list of their transcriptions (the
 *shared* badge and the *Sharing* filter).
 

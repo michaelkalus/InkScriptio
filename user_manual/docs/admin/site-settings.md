@@ -227,7 +227,8 @@ Transcription Exported`).
 
 Všechna sdílení na instalaci jsou v administraci pod **Sdílení**: přepis,
 vlastník, s kým (kolega, skupina, odkaz), role, konec platnosti. Filtr **Stav**
-zobrazí jen platná, vypršelá nebo ukončená sdílení; sdílení zde lze ukončit,
+zobrazí jen trvající, vypršelá nebo ukončená sdílení (trvající sdílení může
+být přesto pozastavené, například po deaktivaci účtu vlastníka); sdílení zde lze ukončit,
 ne vytvořit. Vlastník má vlastní přehled v seznamu svých přepisů (štítek
 *sdíleno* a filtr *Sdílení*).
 

@@ -7115,11 +7115,12 @@ msgstr[1] ""
 msgid "State"
 msgstr ""
 
-msgid "In effect"
-msgstr ""
-
 msgid "Expired"
 msgstr ""
 
 msgid "Ended"
+msgstr ""
+
+msgctxt "share state"
+msgid "Running"
 msgstr ""

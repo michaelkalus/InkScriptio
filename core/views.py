@@ -13,6 +13,7 @@ from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
 from django.db import transaction
+from django.utils.http import urlencode
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
@@ -596,8 +597,9 @@ def transcription_list(request):
 
     # Filter by status
     status = request.GET.get('status')
-    if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
-        transcriptions = transcriptions.filter(status=status)
+    status_filter = status if status in ['pending', 'processing', 'completed', 'failed', 'cancelled'] else ''
+    if status_filter:
+        transcriptions = transcriptions.filter(status=status_filter)
 
     # Filter by tag
     tag_filter = request.GET.get('tag')
@@ -607,7 +609,9 @@ def transcription_list(request):
     # Filter by sharing: what the user shares with somebody right now
     can_share = sharing.can_share(request.user)
     shared = request.GET.get('shared')
-    if can_share and shared in SHARED_FILTERS:
+    if not can_share or shared not in SHARED_FILTERS:
+        shared = ''  # an unknown value, or sharing is off: not a filter at all
+    if shared:
         from .models import Share
         current = Share.objects.current()
         if SHARED_FILTERS[shared]:
@@ -654,6 +658,13 @@ def transcription_list(request):
         'user_tags': user_tags,
         'has_active': has_active,
         'show_scope_tabs': can_share,
+        'shared_filter': shared,
+        'is_filtered': bool(search or status_filter or tag_filter or shared),
+        # For the page links: every value encoded, so a "#" or "&" in a search
+        # cannot cut the rest of the address off
+        'filter_query': urlencode({key: value for key, value in (
+            ('search', search), ('status', status_filter), ('sort', request.GET.get('sort')),
+            ('tag', tag_filter), ('shared', shared)) if value}),
     })
 
 
