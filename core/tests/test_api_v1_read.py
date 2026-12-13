@@ -238,7 +238,28 @@ class ListDetailTest(ApiV1ReadTestCase):
             Share.objects.create(transcription=t, recipient=self.viewer, role='viewer',
                                  allow_export=True, created_by=self.owner)
         self.assertEqual(self._count_for(self.viewer), few)
-        self.assertEqual(self._count_for(self.owner), self._count_for(self.owner))
+        owner_few = self._count_for(self.owner)
+        for i in range(5):
+            t = Transcription.objects.create(
+                owner=self.owner, status=Transcription.Status.COMPLETED, title=f'y{i}', text='a')
+            t.tags.add(self.tag)
+            AIToolResult.objects.create(
+                transcription=t, tool_type=AIToolResult.ToolType.SUMMARY,
+                result={'status': 'completed', 'text': 's'}, llm_provider='ollama')
+        self.assertEqual(self._count_for(self.owner), owner_few)
+
+    def test_page_upper_bound(self):
+        self.assertEqual(self.get(self.owner, page=10000).status_code, 200)
+        response = self.get(self.owner, page=10001)
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error'], 'bad request')
+        self.assertIn('detail', response.json())
+
+    def test_detail_omits_empty_ai_disclosure(self):
+        self.site.ai_disclosure_summary_enabled = False
+        self.site.ai_disclosure_transcription_enabled = False
+        self.site.save()
+        self.assertNotIn('ai_disclosure', self.detail(self.owner).json())
 
     def _count_for(self, user):
         from django.db import connection

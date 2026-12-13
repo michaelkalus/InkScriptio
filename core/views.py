@@ -28,6 +28,7 @@ from django.core.files.base import ContentFile
 
 from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
 from . import revisions, sharing
+from .summaries import is_usable_summary, _UNFINISHED_SUMMARY_STATUSES  # noqa: F401 (re-exported)
 from .access import get_transcription_or_404, require, still_allowed
 from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
@@ -127,10 +128,6 @@ def ratelimit_error_view(request, exception):
         }, status=429)
     messages.error(request, _('Too many requests. Please wait a moment and try again.'))
     return redirect('core:dashboard')
-
-
-# Summary result statuses that mean "not a usable summary yet".
-_UNFINISHED_SUMMARY_STATUSES = ('queued', 'processing', 'failed', 'error')
 
 
 def _dashboard_processing_context(user):
@@ -623,11 +620,6 @@ SPEAKER_PALETTE = (
     ('text-violet-800', 'bg-violet-500'),
     ('text-lime-800', 'bg-lime-600'),
 )
-
-
-def is_usable_summary(summary):
-    """A summary that finished and has something to show (badge, excerpt and tab)."""
-    return summary.result.get('status') not in _UNFINISHED_SUMMARY_STATUSES
 
 
 def _speaker_styles(segments):

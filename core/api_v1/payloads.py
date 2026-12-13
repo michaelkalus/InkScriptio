@@ -3,6 +3,7 @@ from django.db.models import Prefetch
 
 from core.api_v1.jobs import STATUS_MAP
 from core.models import AIToolResult
+from core.summaries import is_usable_summary
 
 
 def with_item_relations(queryset):
@@ -18,8 +19,6 @@ def with_item_relations(queryset):
 
 def latest_usable_summary(transcription):
     """Newest finished summary (AIToolResult) or None; uses the prefetch when present."""
-    from core.views import is_usable_summary  # lazy: views is heavy
-
     results = getattr(transcription, 'summary_results', None)
     if results is None:
         results = transcription.ai_results.filter(

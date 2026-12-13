@@ -35,6 +35,8 @@ def me(request):
 
 PAGE_SIZE_DEFAULT = 20
 PAGE_SIZE_MAX = 100
+PAGE_MAX = 10000
+OFFSET_MAX = 10 ** 9
 STATUS_BACK = {
     'queued': [Transcription.Status.PENDING, Transcription.Status.DOWNLOADING],
     'processing': [Transcription.Status.PROCESSING],
@@ -113,7 +115,7 @@ def _filtered(request):
 def transcription_list(request):
     try:
         qs = _filtered(request)
-        page = _int_param(request.GET, 'page', 1, 1)
+        page = _int_param(request.GET, 'page', 1, 1, PAGE_MAX)
         page_size = _int_param(request.GET, 'page_size', PAGE_SIZE_DEFAULT, 1, PAGE_SIZE_MAX)
         sort = request.GET.get('sort', '-created_at')
         if sort not in ('-created_at', 'created_at'):
@@ -158,8 +160,9 @@ def transcription_detail(request, pk):
         'created_at': result.created_at.isoformat(),
         'template': result.template.name if own and result.template_id else None,
     }
-    data['ai_disclosure'] = (
-        jobs.ai_disclosure_for(result is not None) if data['status'] == 'done' else {})
+    disclosure = jobs.ai_disclosure_for(result is not None) if data['status'] == 'done' else {}
+    if disclosure:
+        data['ai_disclosure'] = disclosure
     if t.status == Transcription.Status.FAILED:
         data['error'] = 'failed'
     elif t.status == Transcription.Status.CANCELLED:
