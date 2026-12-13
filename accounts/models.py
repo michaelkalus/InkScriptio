@@ -205,7 +205,7 @@ class ApiKey(models.Model):
         return instance, plaintext
 
     def has_scope(self, scope: str) -> bool:
-        return scope in (self.scopes or [])
+        return isinstance(self.scopes, list) and scope in self.scopes
 
 
 class Organization(models.Model):

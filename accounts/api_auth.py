@@ -91,7 +91,9 @@ def api_v1_endpoint(scope=None, methods=('GET',)):
         @wraps(view_func)
         def wrapper(request, *args, **kwargs):
             if request.method not in methods:
-                return JsonResponse({'error': 'method not allowed'}, status=405)
+                response = JsonResponse({'error': 'method not allowed'}, status=405)
+                response['Allow'] = ', '.join(methods)
+                return response
             from core.models import SiteSettings
             if not SiteSettings.get().api_enabled:
                 return JsonResponse({'error': 'api disabled'}, status=403)

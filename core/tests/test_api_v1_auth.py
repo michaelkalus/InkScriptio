@@ -98,3 +98,47 @@ class ApiV1AuthTests(TestCase):
         self.assertEqual(resp.status_code, 429)
         self.assertEqual(resp.json(), {'error': 'rate limited'})
         self.assertEqual(resp['Retry-After'], '60')
+
+
+class ApiV1CsrfAndMethodTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('csrf', password='x')
+        self.read_key = ApiKey.create_key(self.user, 'r', scopes=['read'])[1]
+        self.upload_key = ApiKey.create_key(self.user, 'w', scopes=['upload'])[1]
+        SiteSettings.objects.update_or_create(pk=1, defaults={'api_enabled': True})
+
+    def test_post_endpoints_are_csrf_exempt(self):
+        from django.test import Client
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)  # a session cookie must not turn CSRF on either
+        resp = client.post('/api/v1/search', '{"q": "anything"}', content_type='application/json',
+                           HTTP_AUTHORIZATION=f'Bearer {self.read_key}')
+        self.assertEqual(resp.status_code, 200)
+        resp = client.post('/api/v1/recordings', {},
+                           HTTP_AUTHORIZATION=f'Bearer {self.upload_key}')
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {'error': 'missing audio part'})
+
+    def test_405_has_allow_header(self):
+        cases = [
+            ('post', '/api/v1/me', 'GET'),
+            ('get', '/api/v1/recordings', 'POST'),
+            ('get', '/api/v1/search', 'POST'),
+            ('delete', '/api/v1/transcriptions', 'GET'),
+        ]
+        for method, path, allow in cases:
+            with self.subTest(path=path):
+                resp = getattr(self.client, method)(path)
+                self.assertEqual(resp.status_code, 405)
+                self.assertEqual(resp['Allow'], allow)
+                self.assertEqual(resp.json(), {'error': 'method not allowed'})
+
+    def test_has_scope_requires_list(self):
+        key = ApiKey.create_key(self.user, 'odd')[0]
+        for value in ('read', 'readupload', {'read': True}, None, ('read',)):
+            with self.subTest(scopes=value):
+                key.scopes = value
+                self.assertFalse(key.has_scope('read'))
+        key.scopes = ['read']
+        self.assertTrue(key.has_scope('read'))
