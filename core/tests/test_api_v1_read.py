@@ -17,6 +17,10 @@ class ApiV1ReadTestCase(SharingTestCase):
         self.site.sharing_org_links_enabled = True
         self.site.save()
         self.keys = {}
+        for user in (self.owner, self.viewer, self.editor, self.stranger):
+            # Read keys need a recent web sign-in (api_read_sign_in_max_age_days).
+            user.last_login = timezone.now()
+            user.save(update_fields=['last_login'])
         for user in (self.owner, self.viewer, self.editor):
             _key, plain = ApiKey.create_key(user, 'k', scopes=['read'])
             self.keys[user.username] = {'HTTP_AUTHORIZATION': f'Bearer {plain}'}

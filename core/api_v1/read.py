@@ -9,7 +9,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 
-from accounts.api_auth import api_v1_endpoint
+from accounts.api_auth import api_v1_endpoint, read_sign_in_expired
 from accounts.models import AuditEvent
 from core import access, sharing
 from core.api_v1 import jobs, payloads
@@ -44,6 +44,7 @@ def me(request):
         },
         'sharing_enabled': bool(site.sharing_enabled),
         'read_blocked_by_secure_mode': bool(user.profile.is_summarization_secure),
+        'read_blocked_by_sign_in_age': read_sign_in_expired(user, site),
     })
 
 

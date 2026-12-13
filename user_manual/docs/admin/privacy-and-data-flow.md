@@ -122,6 +122,9 @@ Proto:
   výslovná oprávnění (`read`, `upload`);
 - **zabezpečený režim pro shrnutí čtení blokuje**: takový účet nemůže vytvořit
   klíč `read` a existující klíče `read` dostanou `403 secure mode`;
+- čtení vyžaduje **nedávné přihlášení do webu** (výchozí 30 dní,
+  `api_read_sign_in_max_age_days`), takže klíč nepřežije odebrání člověka ze
+  SSO o víc než tuto lhůtu;
 - každé čtení i hledání se zapisuje do auditu (`API Read`, `API Search`)
   s identifikátory, prefixem klíče a u sdílených přepisů s id sdílení. Text,
   shrnutí ani hledaný výraz se do auditního logu nikdy nezapisují; u hledání se

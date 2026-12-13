@@ -79,11 +79,26 @@ def api_key_required(view_func):
     return wrapper
 
 
+def read_sign_in_expired(user, site) -> bool:
+    """True when reads need a fresh web sign-in (SiteSettings limit exceeded).
+
+    Bounds how long a read key outlives its owner's access: a person removed
+    from the SSO group can no longer sign in, so the key stops reading too.
+    """
+    days = site.api_read_sign_in_max_age_days
+    if not days:
+        return False
+    if user.last_login is None:
+        return True
+    return user.last_login < timezone.now() - timedelta(days=days)
+
+
 def api_v1_endpoint(scope=None, methods=('GET',)):
     """Decorator for /api/v1/ views.
 
     Order: method (405) -> master switch (403) -> Bearer auth (401) ->
-    scope (403) -> secure mode for the `read` scope (403). Rate limiting
+    scope (403) -> secure mode for the `read` scope (403) -> stale web
+    sign-in for the `read` scope (403 `sign in again`). Rate limiting
     stays a separate @ratelimit on each view (applied inside this decorator).
     """
     def decorator(view_func):
@@ -107,6 +122,10 @@ def api_v1_endpoint(scope=None, methods=('GET',)):
                         status=403)
                 if scope == 'read' and request.user.profile.is_summarization_secure:
                     return JsonResponse({'error': 'secure mode'}, status=403)
+                if scope == 'read':
+                    from core.models import SiteSettings
+                    if read_sign_in_expired(request.user, SiteSettings.get()):
+                        return JsonResponse({'error': 'sign in again'}, status=403)
             return view_func(request, *args, **kwargs)
 
         authed_with_scope = api_key_required(checked)

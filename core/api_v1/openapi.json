@@ -3,7 +3,7 @@
   "info": {
     "title": "InkScriptio API v1",
     "version": "1.0.0",
-    "description": "Read and search transcriptions, upload recordings, poll jobs. All requests need `Authorization: Bearer ink_...`. The API is off until an administrator switches it on (Site Settings, API). Errors are always JSON `{\"error\": \"<code>\"}`. Search is case-insensitive but accent-sensitive. Read endpoints are refused for accounts in summarization secure mode (403 `secure mode`)."
+    "description": "Read and search transcriptions, upload recordings, poll jobs. All requests need `Authorization: Bearer ink_...`. The API is off until an administrator switches it on (Site Settings, API). Errors are always JSON `{\"error\": \"<code>\"}`. Search is case-insensitive but accent-sensitive. Read endpoints are refused for accounts in summarization secure mode (403 `secure mode`) and when the key owner has not signed in to the web application within the limit set by the administrator (403 `sign in again`, default 30 days)."
   },
   "servers": [
     {
@@ -68,6 +68,10 @@
                     },
                     "read_blocked_by_secure_mode": {
                       "type": "boolean"
+                    },
+                    "read_blocked_by_sign_in_age": {
+                      "type": "boolean",
+                      "description": "True when read endpoints answer 403 `sign in again`: sign in to the web application to unlock them."
                     }
                   }
                 }
@@ -970,7 +974,7 @@
         }
       },
       "Forbidden": {
-        "description": "API disabled (`api disabled`), key without the needed scope (`insufficient scope`, with `required`) or read refused by secure mode (`secure mode`).",
+        "description": "API disabled (`api disabled`), key without the needed scope (`insufficient scope`, with `required`) read refused by secure mode (`secure mode`) or a read while the owner's last web sign-in is older than the administrator's limit (`sign in again`).",
         "content": {
           "application/json": {
             "schema": {

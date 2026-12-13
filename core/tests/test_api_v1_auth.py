@@ -1,6 +1,9 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
+from django.utils import timezone
 
 from accounts.models import ApiKey
 from core.models import SiteSettings
@@ -12,6 +15,7 @@ class ApiV1AuthTests(TestCase):
     def setUp(self):
         cache.clear()
         self.user = User.objects.create_user('u', password='x')
+        self.set_last_login(days_ago=1)
         self.read_key = ApiKey.create_key(self.user, 'r', scopes=['read'])[1]
         self.upload_key = ApiKey.create_key(self.user, 'w', scopes=['upload'])[1]
         self.set_enabled(True)
@@ -20,6 +24,58 @@ class ApiV1AuthTests(TestCase):
         site = SiteSettings.get()
         site.api_enabled = value
         site.save()
+
+    def set_last_login(self, days_ago):
+        self.user.last_login = (
+            None if days_ago is None else timezone.now() - timedelta(days=days_ago))
+        self.user.save(update_fields=['last_login'])
+
+    def set_max_age(self, days):
+        site = SiteSettings.get()
+        site.api_read_sign_in_max_age_days = days
+        site.save()
+
+    def test_stale_sign_in_blocks_read(self):
+        self.set_last_login(days_ago=31)
+        resp = self.get('/api/v1/transcriptions', self.read_key)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'sign in again'})
+        resp = self.client.post('/api/v1/search', data='{"q": "x"}',
+                                content_type='application/json',
+                                HTTP_AUTHORIZATION=f'Bearer {self.read_key}')
+        self.assertEqual(resp.json(), {'error': 'sign in again'})
+
+    def test_never_signed_in_blocks_read(self):
+        self.set_last_login(days_ago=None)
+        resp = self.get('/api/v1/transcriptions', self.read_key)
+        self.assertEqual(resp.json(), {'error': 'sign in again'})
+
+    def test_recent_sign_in_allows_read(self):
+        self.set_last_login(days_ago=29)
+        self.assertEqual(self.get('/api/v1/transcriptions', self.read_key).status_code, 200)
+
+    def test_sign_in_age_follows_site_setting(self):
+        self.set_last_login(days_ago=10)
+        self.set_max_age(7)
+        self.assertEqual(self.get('/api/v1/transcriptions', self.read_key).status_code, 403)
+        self.set_max_age(None)
+        self.set_last_login(days_ago=None)
+        self.assertEqual(self.get('/api/v1/transcriptions', self.read_key).status_code, 200)
+
+    def test_stale_sign_in_does_not_block_upload_scope_or_me(self):
+        self.set_last_login(days_ago=400)
+        resp = self.get('/api/v1/me', self.read_key)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(resp.json()['read_blocked_by_sign_in_age'])
+        self.assertEqual(self.get('/api/v1/jobs/00000000-0000-0000-0000-000000000000',
+                                  self.upload_key).status_code, 404)
+
+    def test_web_sign_in_unlocks_read(self):
+        self.set_last_login(days_ago=60)
+        self.assertEqual(self.get('/api/v1/transcriptions', self.read_key).status_code, 403)
+        self.client.login(username='u', password='x')
+        self.client.logout()
+        self.assertEqual(self.get('/api/v1/transcriptions', self.read_key).status_code, 200)
 
     def get(self, path, key=None):
         kwargs = {'HTTP_AUTHORIZATION': f'Bearer {key}'} if key else {}
@@ -66,6 +122,8 @@ class ApiV1AuthTests(TestCase):
         self.assertEqual(
             self.get('/api/v1/transcriptions', self.read_key).status_code, 403)
         admin = User.objects.create_superuser('a', 'a@example.com', 'x')
+        admin.last_login = timezone.now()
+        admin.save(update_fields=['last_login'])
         admin_key = ApiKey.create_key(admin, 'r', scopes=['read'])[1]
         self.assertEqual(
             self.get('/api/v1/transcriptions', admin_key).status_code, 200)

@@ -133,6 +133,9 @@ log records the deletion with the number of files removed.
 
 Removing a person from the directory does not deactivate their InkScriptio
 account or their API keys. Deactivate the account here as part of offboarding.
+Read keys also stop reading on their own once the owner has not signed in to
+the web for longer than `api_read_sign_in_max_age_days` (30 days by default);
+upload keys (`upload`) keep working until the account is deactivated.
 
 ## API keys
 

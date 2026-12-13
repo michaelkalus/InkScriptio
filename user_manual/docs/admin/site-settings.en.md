@@ -310,6 +310,7 @@ described in the [user guide](../user/sharing.md).
 | Field | Default | Meaning |
 |---|---|---|
 | `api_enabled` | off | Master switch of the API (`/api/v1/`). While off, every call returns `403 api disabled`, even with a valid key, and users see in Settings that the API is off. The migration turns it on when an active key with an active owner exists at upgrade time, so devices do not stop working. |
+| `api_read_sign_in_max_age_days` | 30 | A key with the `read` scope works only while its owner has signed in to the web within this period; otherwise reads answer `403 sign in again`. A person removed from the SSO group can no longer sign in, so after this period they also stop reading through the API, even if their account is still active. Empty = no limit. Uploads (`upload`) are not affected. |
 
 The read API (scope `read`) sends the content of transcriptions and summaries to
 whatever application holds the key, for example an AI assistant. Secure mode for

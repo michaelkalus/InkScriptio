@@ -1285,6 +1285,13 @@ class SiteSettings(models.Model):
         default=False,
         help_text=_('Allow devices and applications (e.g. Claude) to use the API with personal API keys.')
     )
+    api_read_sign_in_max_age_days = models.PositiveIntegerField(
+        _('API read: sign-in max age (days)'),
+        default=30, null=True, blank=True,
+        help_text=_('A key with the read scope works only while its owner has signed in to the web '
+                    'application within this many days, so a person removed from SSO also loses '
+                    'API read access. Empty = no limit.')
+    )
 
     # SSO / Azure AD
     sso_enabled = models.BooleanField(

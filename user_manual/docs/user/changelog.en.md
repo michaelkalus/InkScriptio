@@ -4,7 +4,7 @@
 
 ### Added
 
-- **API version 1 (`/api/v1/`)** — besides uploading, the API can list your transcriptions, search them on the server and read their content page by page, for example for an AI assistant (such as Claude through MCP). Keys have the permissions `read` and `upload`, the administrator turns the API on with a master switch, and secure mode for summaries blocks reading. The API is also described in machine-readable form (`/api/v1/openapi.json`). See [API access](api.md)
+- **API version 1 (`/api/v1/`)** — besides uploading, the API can list your transcriptions, search them on the server and read their content page by page, for example for an AI assistant (such as Claude through MCP). Keys have the permissions `read` and `upload`, the administrator turns the API on with a master switch, and secure mode for summaries blocks reading. Reading works only while you have signed in to the web within the last 30 days. The API is also described in machine-readable form (`/api/v1/openapi.json`). See [API access](api.md)
 
 ### Changed
 

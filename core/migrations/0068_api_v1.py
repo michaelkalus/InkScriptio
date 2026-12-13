@@ -38,6 +38,11 @@ class Migration(migrations.Migration):
             field=models.BooleanField(default=False, help_text='Allow devices and applications (e.g. Claude) to use the API with personal API keys.', verbose_name='API enabled'),
         ),
         migrations.AddField(
+            model_name='sitesettings',
+            name='api_read_sign_in_max_age_days',
+            field=models.PositiveIntegerField(blank=True, default=30, help_text='A key with the read scope works only while its owner has signed in to the web application within this many days, so a person removed from SSO also loses API read access. Empty = no limit.', null=True, verbose_name='API read: sign-in max age (days)'),
+        ),
+        migrations.AddField(
             model_name='transcription',
             name='created_by_api_key',
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to='accounts.apikey'),

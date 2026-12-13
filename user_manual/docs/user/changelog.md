@@ -4,7 +4,7 @@
 
 ### Přidáno
 
-- **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
+- **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Čtení funguje, jen pokud jste se do webu přihlásili v posledních 30 dnech. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
 
 ### Změněno
 

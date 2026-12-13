@@ -132,7 +132,10 @@ shrnutí, štítky, vlastní šablony a API klíče. Nelze to vrátit. Audit zaz
 smazání s počtem odstraněných souborů.
 
 Odebrání osoby z adresáře nedeaktivuje její účet v InkScriptiu ani její API
-klíče. Deaktivujte účet zde jako součást odchodu uživatele.
+klíče. Deaktivujte účet zde jako součást odchodu uživatele. Klíče pro čtení
+navíc přestanou číst samy, jakmile se vlastník déle než
+`api_read_sign_in_max_age_days` (výchozí 30 dní) nepřihlásí do webu; nahrávací
+klíče (`upload`) dál fungují až do deaktivace.
 
 ## API klíče
 

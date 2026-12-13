@@ -124,6 +124,9 @@ the user connected through MCP. Therefore:
   explicit scopes (`read`, `upload`);
 - **secure mode for summaries blocks reading**: such an account cannot create a
   `read` key, and existing `read` keys get `403 secure mode`;
+- reading needs a **recent web sign-in** (30 days by default,
+  `api_read_sign_in_max_age_days`), so a key does not outlive a person's
+  removal from SSO by more than that period;
 - every read and every search is audited (`API Read`, `API Search`) with
   identifiers, the key prefix and, for shared transcriptions, the share ids.
   Text, summaries and the search query are never written to the audit log; for

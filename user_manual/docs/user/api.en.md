@@ -12,6 +12,7 @@ Access is authenticated with **API keys**.
 - **The administrator must switch the API on** (Site Settings, section *API*). While it is off, every call returns `403 {"error": "api disabled"}` and the API keys page says so. See [Site Settings](../admin/site-settings.md).
 - Every key has **permissions (scopes)**: `read` (list, search and read transcriptions) and `upload` (upload recordings and poll the jobs of that key). Choose them when you create the key; permissions cannot be changed in Settings afterwards, create a new key instead.
 - **Secure mode for summaries** blocks reading: the text would otherwise reach an external AI assistant. An account in that mode cannot create a `read` key, and an existing `read` key gets `403 {"error": "secure mode"}` on every read endpoint. Uploading and polling your own jobs keep working.
+- **Reading needs a recent web sign-in.** A `read` key works only while you have signed in to the web application within the last 30 days (the administrator sets the limit). Otherwise read endpoints answer `403 {"error": "sign in again"}`; signing in to the web unlocks them again. Whoever loses SSO access thus also loses API read access. Uploads and jobs are not affected.
 
 ## API keys
 
@@ -47,6 +48,7 @@ The examples assume `KEY=ink_...` and `BASE=https://your-server`.
 | 403 | `api disabled` | the administrator has the API switched off |
 | 403 | `insufficient scope` (+ `required`) | the key lacks the permission |
 | 403 | `secure mode` | reading refused because of secure mode |
+| 403 | `sign in again` | reading refused, the last web sign-in is older than the administrator's limit (30 days by default) |
 | 404 | `not found` | unknown, malformed or inaccessible id (all look the same); on the read endpoints also an ephemeral note (`/jobs` returns your own notes) |
 | 405 | `method not allowed` | wrong HTTP method; the `Allow` header names the right one |
 | 409 | `not ready` (+ `status`) / `revision changed` (+ `revision`) | see [content](#transcription-content) |
@@ -62,7 +64,7 @@ When the administrator has the AI disclosure switched on (AI Act art. 50), the d
 curl -H "Authorization: Bearer $KEY" $BASE/api/v1/me
 ```
 
-Any scope. Returns the user (`username`, `name`; no e-mail address), the key (`name`, `prefix`, `scopes`), `sharing_enabled` and `read_blocked_by_secure_mode`. It replaces the former connection check.
+Any scope. Returns the user (`username`, `name`; no e-mail address), the key (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` and `read_blocked_by_sign_in_age` (`true` = reads wait for a web sign-in). It replaces the former connection check.
 
 ## What the read API sees
 

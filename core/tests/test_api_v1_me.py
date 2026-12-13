@@ -35,6 +35,8 @@ class ApiV1MeTests(TestCase):
             'scopes': ['read', 'upload']})
         self.assertIsInstance(data['sharing_enabled'], bool)
         self.assertIs(data['read_blocked_by_secure_mode'], False)
+        # create_user leaves last_login empty: reads wait for a web sign-in.
+        self.assertIs(data['read_blocked_by_sign_in_age'], True)
         self.assertNotIn('j@example.com', resp.content.decode())
 
     def test_name_falls_back_to_username(self):

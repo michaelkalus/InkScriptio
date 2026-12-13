@@ -12,6 +12,7 @@ Přístup se ověřuje pomocí **API klíčů**.
 - **Administrátor musí API zapnout** (Nastavení webu, sekce *API*). Dokud je vypnuté, každé volání vrací `403 {"error": "api disabled"}` a stránka API klíčů to říká. Viz [Nastavení webu](../admin/site-settings.md).
 - Každý klíč má **oprávnění (scope)**: `read` (výpis, hledání a čtení přepisů) a `upload` (nahrávání a dotazování na úlohy tohoto klíče). Vyberete je při vytvoření klíče; oprávnění se v Nastavení dodatečně nemění, vytvořte nový klíč.
 - **Zabezpečený režim pro shrnutí** čtení blokuje, protože by text jinak mohl odejít k externímu AI asistentovi. Účet v tomto režimu nemůže vytvořit klíč `read` a existující klíč `read` dostane na každém čtecím endpointu `403 {"error": "secure mode"}`. Nahrávání a dotazování na vlastní úlohy fungují dál.
+- **Čtení vyžaduje nedávné přihlášení do webu.** Klíč `read` funguje, jen pokud jste se do webové aplikace přihlásili v posledních 30 dnech (lhůtu nastavuje administrátor). Jinak čtecí endpointy vracejí `403 {"error": "sign in again"}`; stačí se přihlásit do webu a čtení zase funguje. Kdo přijde o přístup přes SSO, přijde tak i o čtení přes API. Nahrávání a úlohy se to netýká.
 
 ## API klíče
 
@@ -47,6 +48,7 @@ Příklady předpokládají `KEY=ink_...` a `BASE=https://vas-server`.
 | 403 | `api disabled` | administrátor má API vypnuté |
 | 403 | `insufficient scope` (+ `required`) | klíč nemá potřebné oprávnění |
 | 403 | `secure mode` | čtení odmítnuto kvůli zabezpečenému režimu |
+| 403 | `sign in again` | čtení odmítnuto, poslední přihlášení do webu je starší než lhůta administrátora (výchozí 30 dní) |
 | 404 | `not found` | neznámé, chybně zadané nebo nepřístupné id (všechny vypadají stejně); u čtecích endpointů i dočasná poznámka (`/jobs` vaše vlastní poznámky vrací) |
 | 405 | `method not allowed` | špatná HTTP metoda; hlavička `Allow` uvádí správnou |
 | 409 | `not ready` (+ `status`) / `revision changed` (+ `revision`) | viz [obsah](#obsah-prepisu) |
@@ -62,7 +64,7 @@ Má-li administrátor zapnuté označení AI (AI Act čl. 50), nese detail, kaž
 curl -H "Authorization: Bearer $KEY" $BASE/api/v1/me
 ```
 
-Libovolné oprávnění. Vrací uživatele (`username`, `name`; bez e-mailu), klíč (`name`, `prefix`, `scopes`), `sharing_enabled` a `read_blocked_by_secure_mode`. Nahrazuje dřívější kontrolu spojení.
+Libovolné oprávnění. Vrací uživatele (`username`, `name`; bez e-mailu), klíč (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` a `read_blocked_by_sign_in_age` (`true` = čtení čeká na přihlášení do webu). Nahrazuje dřívější kontrolu spojení.
 
 ## Co čtecí API vidí
 
