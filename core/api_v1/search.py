@@ -1,5 +1,6 @@
 """POST /api/v1/search: server-side search over the transcriptions the caller may read."""
 import json
+import re
 
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
@@ -17,6 +18,11 @@ Q_MIN, Q_MAX = 2, 200
 LIMIT_DEFAULT, LIMIT_MAX = 10, 50
 SNIPPET_CHARS = 200
 MATCHES_SHOWN = 3
+# Newest candidates scanned per request; older ones are cut and the response says truncated.
+SEARCH_CANDIDATE_CAP = 500
+# Large per-row JSON the search never reads.
+DEFERRED_FIELDS = ('live_segments', 'chunk_results', 'diarization_result',
+                   'processing_notes', 'failed_chunks')
 
 
 def _int_field(body, name, default, low, high):
@@ -108,13 +114,25 @@ def search(request):
             result__text__icontains=q).values_list('transcription_id', flat=True))
     summary_visible = access.api_summary_visible_ids(user, list(summary_ids)) if summary_ids else set()
 
+    # Segment text is in Transcription.text; from segments only speaker values are
+    # searched (a plain cast would match JSON keys and numbers on every row).
     # SQLite stores non-ASCII inside JSON escaped (dev/test only); PostgreSQL jsonb is fine.
+    speaker_re = r'"speaker": "[^"]*' + re.escape(q)
     candidates = qs.annotate(segments_text=Cast('segments', TextField())).filter(
-        Q(text__icontains=q) | Q(segments_text__icontains=q) | Q(title__icontains=q)
+        Q(text__icontains=q) | Q(segments_text__iregex=speaker_re) | Q(title__icontains=q)
         | Q(media_file__original_filename__icontains=q)
         | Q(original_filename_snapshot__icontains=q)
         | Q(pk__in=summary_visible))
-    rows = list(payloads.with_item_relations(candidates).distinct())
+    # No distinct(): every filter is a pk__in, a forward FK or the (name, owner)-unique tag join.
+    window = (payloads.with_item_relations(candidates).defer(*DEFERRED_FIELDS)
+              .order_by('-created_at', 'id')[:SEARCH_CANDIDATE_CAP + 1])
+    rows = []
+    truncated = False
+    for t in window.iterator(chunk_size=100):
+        if len(rows) == SEARCH_CANDIDATE_CAP:
+            truncated = True
+            break
+        rows.append(t)
 
     q_cf = q.casefold()
     hits = []
@@ -140,6 +158,7 @@ def search(request):
     response = {
         'items': items, 'page': page, 'limit': limit, 'total': total,
         'next_page': page + 1 if start + limit < total else None,
+        'truncated': truncated,
     }
     disclosure = jobs.ai_disclosure_for(summary_shown)
     if disclosure:

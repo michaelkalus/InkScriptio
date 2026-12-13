@@ -19,6 +19,9 @@ class SearchTestBase(ApiV1ReadTestCase):
     def new(self, **fields):
         defaults = dict(owner=self.owner, status=Transcription.Status.COMPLETED, text='', segments=[])
         defaults.update(fields)
+        if 'text' not in fields:
+            # As in the app (core/revisions.py), text is the joined segment text.
+            defaults['text'] = ' '.join(seg.get('text', '') for seg in defaults['segments'])
         return Transcription.objects.create(**defaults)
 
 
@@ -126,6 +129,7 @@ class SearchTest(SearchTestBase):
     def test_query_never_logged(self):
         query = 'quux-secret-query'
         self.t.segments = [{'start': 0, 'end': 1, 'text': f'has {query} inside', 'speaker': 'A'}]
+        self.t.text = f'has {query} inside'
         self.t.save()
         with self.assertLogs(level='DEBUG') as logs:
             import logging
@@ -187,6 +191,7 @@ class SearchTest(SearchTestBase):
     def test_snippet_ellipsis_and_length(self):
         text = 'a' * 300 + ' needle ' + 'b' * 300
         self.t.segments = [{'start': 0, 'end': 1, 'text': text, 'speaker': 'A'}]
+        self.t.text = text
         self.t.save()
         snip = self.search(self.owner, q='needle').json()['items'][0]['matches'][0]['snippet']
         self.assertTrue(snip.startswith('…') and snip.endswith('…'))
@@ -207,3 +212,47 @@ class SearchTest(SearchTestBase):
         self.site.ai_disclosure_summary_enabled = False
         self.site.save()
         self.assertNotIn('ai_disclosure', self.search(self.owner, q='transcript').json())
+
+
+class SearchCandidateBoundsTest(SearchTestBase):
+    def test_speaker_only_match_found(self):
+        t = self.new(title='x9', text='nothing here', segments=[
+            {'start': 0, 'end': 1, 'text': 'nothing here', 'speaker': 'Ludmila Ostra'}])
+        data = self.search(self.owner, q='ludmila').json()
+        self.assertEqual([i['id'] for i in data['items']], [str(t.pk)])
+        self.assertIn({'field': 'speaker', 'speaker': 'Ludmila Ostra'}, data['items'][0]['matches'])
+
+    def test_json_key_names_do_not_match(self):
+        t = self.new(title='x10', text='plain words', segments=[
+            {'start': 0, 'end': 1, 'text': 'plain words', 'speaker': 'A'}])
+        from unittest import mock
+        from core.api_v1 import search as search_module
+        for q in ('speaker', 'start', 'end', 'text'):
+            with self.subTest(q=q), mock.patch.object(
+                    search_module, '_matches', wraps=search_module._matches) as spy:
+                ids = [i['id'] for i in self.search(self.owner, q=q).json()['items']]
+                self.assertNotIn(str(t.pk), ids)
+                # not even loaded as a candidate
+                self.assertNotIn(t.pk, [c.args[0].pk for c in spy.call_args_list])
+
+    def test_numbers_in_segments_do_not_match(self):
+        t = self.new(title='x11', text='plain words', segments=[
+            {'start': 12345.5, 'end': 12346.5, 'text': 'plain words', 'speaker': 'A'}])
+        from unittest import mock
+        from core.api_v1 import search as search_module
+        with mock.patch.object(search_module, '_matches', wraps=search_module._matches) as spy:
+            ids = [i['id'] for i in self.search(self.owner, q='12345').json()['items']]
+        self.assertNotIn(str(t.pk), ids)
+        self.assertNotIn(t.pk, [c.args[0].pk for c in spy.call_args_list])
+
+    def test_truncated_flag(self):
+        from unittest import mock
+        self.new(title='x12', text='okapi one')
+        self.new(title='x13', text='okapi two')
+        data = self.search(self.owner, q='okapi').json()
+        self.assertIs(data['truncated'], False)
+        self.assertEqual(data['total'], 2)
+        with mock.patch('core.api_v1.search.SEARCH_CANDIDATE_CAP', 1):
+            data = self.search(self.owner, q='okapi').json()
+        self.assertIs(data['truncated'], True)
+        self.assertEqual(data['total'], 1)
