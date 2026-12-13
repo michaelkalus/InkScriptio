@@ -8,7 +8,7 @@ from django_ratelimit.decorators import ratelimit
 
 from accounts.api_auth import api_v1_endpoint
 from accounts.models import AuditEvent
-from core import access
+from core import access, sharing
 from core.api_v1 import jobs, payloads
 from core.models import Share, SiteSettings, Transcription
 
@@ -138,18 +138,41 @@ def transcription_list(request):
     })
 
 
-@api_v1_endpoint(scope='read')
-@ratelimit(key='user', rate='120/m', block=True)
-def transcription_detail(request, pk):
-    not_found = JsonResponse({'error': 'not found'}, status=404)
+def _audit_read(request, t, endpoint, **extra):
+    """API_READ audit row: ids and parameters only, never content."""
+    user = request.user
+    details = {
+        'transcription_id': str(t.pk),
+        'endpoint': endpoint,
+        'api_key_prefix': request.api_key.key_prefix,
+        **extra,
+    }
+    if t.owner_id != user.pk:
+        details['share_ids'] = [
+            str(share_id) for share_id in Share.objects.usable_by(user).filter(
+                transcription=t, allow_export=True).values_list('pk', flat=True)]
+    AuditEvent.log(AuditEvent.EventType.API_READ, request=request, user=user, details=details)
+
+
+def _readable_or_none(request, pk, with_relations=False):
+    """Transcription the caller may read, or None (404 for malformed too)."""
     try:
         pk = uuid.UUID(pk)
     except ValueError:
-        return not_found
+        return None
+    qs = access.api_readable(request.user)
+    if with_relations:
+        qs = payloads.with_item_relations(qs)
+    return qs.filter(pk=pk).first()
+
+
+@api_v1_endpoint(scope='read')
+@ratelimit(key='user', rate='120/m', block=True)
+def transcription_detail(request, pk):
     user = request.user
-    t = payloads.with_item_relations(access.api_readable(user)).filter(pk=pk).first()
+    t = _readable_or_none(request, pk, with_relations=True)
     if t is None:
-        return not_found
+        return JsonResponse({'error': 'not found'}, status=404)
 
     own = t.owner_id == user.pk
     summary_visible = bool(access.api_summary_visible_ids(user, [t.pk]))
@@ -168,14 +191,101 @@ def transcription_detail(request, pk):
     elif t.status == Transcription.Status.CANCELLED:
         data['error'] = 'cancelled'
 
-    details = {
-        'transcription_id': str(t.pk),
-        'endpoint': 'detail',
-        'api_key_prefix': request.api_key.key_prefix,
-    }
-    if not own:
-        details['share_ids'] = [
-            str(share_id) for share_id in Share.objects.usable_by(user).filter(
-                transcription=t, allow_export=True).values_list('pk', flat=True)]
-    AuditEvent.log(AuditEvent.EventType.API_READ, request=request, user=user, details=details)
+    _audit_read(request, t, 'detail')
+    return JsonResponse(data)
+
+
+CONTENT_CHAR_BUDGET = 60000
+SEGMENT_LIMIT_DEFAULT = 200
+SEGMENT_LIMIT_MAX = 1000
+EXPORT_FORMATS = ('txt', 'srt', 'vtt')
+
+
+def _supported_formats(t, user, site):
+    allowed = sharing.export_formats(access.get_access(user, t), site)
+    return ['segments', 'text'] + [
+        fmt for fmt in EXPORT_FORMATS if fmt in allowed and site.is_api_format_allowed(fmt)]
+
+
+@api_v1_endpoint(scope='read')
+@ratelimit(key='user', rate='120/m', block=True)
+def transcription_content(request, pk):
+    user = request.user
+    t = _readable_or_none(request, pk)
+    if t is None:
+        return JsonResponse({'error': 'not found'}, status=404)
+    params = request.GET
+    fmt = params.get('format') or 'segments'
+    try:
+        offset = _int_param(params, 'offset', 0, 0, OFFSET_MAX)
+        revision = _int_param(params, 'revision', None, 0)
+        limit_max = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_MAX
+        limit_default = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_DEFAULT
+        limit = _int_param(params, 'limit', limit_default, 1, limit_max)
+    except BadParam as exc:
+        return _bad(str(exc))
+
+    if revision is not None and revision != t.revision:
+        return JsonResponse(
+            {'error': 'revision changed', 'revision': t.revision}, status=409)
+    api_status = jobs.STATUS_MAP.get(t.status, 'processing')
+    if api_status != 'done':
+        return JsonResponse({'error': 'not ready', 'status': api_status}, status=409)
+
+    site = SiteSettings.get()
+    supported = _supported_formats(t, user, site)
+    if fmt not in jobs.SUPPORTED_FORMATS:
+        return JsonResponse({'error': 'unsupported format', 'supported': supported}, status=400)
+    if fmt not in supported:
+        return JsonResponse({'error': 'format disabled', 'supported': supported}, status=400)
+
+    if fmt == 'segments':
+        all_segments = jobs.api_segments(t)
+        total = len(all_segments)
+        page, chars = [], 0
+        index = offset
+        while index < total and len(page) < limit:
+            segment = all_segments[index]
+            size = len(segment['text'])
+            if page and chars + size > CONTENT_CHAR_BUDGET:
+                break
+            page.append({'index': index, **segment})
+            chars += size
+            index += 1
+        data = {
+            'segments': page,
+            'offset': offset,
+            'limit': limit,
+            'total': total,
+            'next_offset': index if index < total else None,
+            'revision': t.revision,
+        }
+        disclosure = jobs.ai_disclosure_for(False)
+        if disclosure:
+            data['ai_disclosure'] = disclosure
+    elif fmt == 'text':
+        full = t.text or ''
+        end = offset + limit
+        data = {
+            'text': full[offset:end],
+            'offset': offset,
+            'limit': limit,
+            'total': len(full),
+            'next_offset': end if end < len(full) else None,
+            'revision': t.revision,
+        }
+    else:
+        from core import export_utils
+        if fmt == 'txt':
+            transcript = export_utils.generate_transcription_txt(t, request=request)
+        elif fmt == 'srt':
+            transcript = export_utils.generate_transcription_srt(t)
+        else:
+            transcript = export_utils.generate_transcription_vtt(t)
+        data = {'transcript': transcript, 'format': fmt, 'revision': t.revision}
+        if t.owner_id != user.pk:
+            t.access = access.get_access(user, t)
+            sharing.log_export(request, t, format=fmt, via='api')
+
+    _audit_read(request, t, 'content', format=fmt, offset=offset)
     return JsonResponse(data)
