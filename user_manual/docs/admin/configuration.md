@@ -435,5 +435,5 @@ GPU_LOCK_UNLOAD_TIMEOUT=60
 | `ADMIN_URL` | Cesta k administračnímu rozhraní (výchozí `admin/`) |
 | `SECURITY_CONTACT` | Kontakt zveřejněný na `/.well-known/security.txt`, například `mailto:security@example.com`. Prázdné: soubor se nezveřejní |
 | `CACHE_URL` | Úložiště počítadel limitů (přihlášení, nahrávání). `redis://redis:6379/1` je uloží do Redisu, kde přežijí restart a sdílejí je všechny procesy; databáze 0 patří Celery. Prázdné: malá cache v paměti webového procesu (300 položek, po restartu prázdná). Při nedostupném Redisu skončí přihlášení a další omezované akce chybou serveru |
-| `API_MAX_UPLOAD_MB` | Limit velikosti nahrávaného souboru pro Device API (výchozí 200) |
+| `API_MAX_UPLOAD_MB` | Limit velikosti souboru nahrávaného přes `POST /api/v1/recordings` (výchozí 200) |
 | `WEB_PORT`, `WEB_BIND_IP` | Zveřejněný port a adresa, na které webový kontejner naslouchá |

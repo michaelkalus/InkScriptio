@@ -45,8 +45,10 @@ Secure mode zakazuje odesílání dat cloudovým poskytovatelům. Lze nastavit *
 
 Sekce **API klíče** (skupina *Pro vývojáře*) slouží k připojení externích zařízení a aplikací (např. hardwarového diktafonu) k vašemu účtu přes API.
 
-- **Vytvořit klíč**: zadejte název a klikněte na tlačítko — klíč se zobrazí **pouze jednou**, hned si ho zkopírujte.
-- **Tabulka klíčů**: u každého klíče vidíte název, prefix, datum vytvoření a poslední použití.
+- **Vytvořit klíč**: zadejte název, zaškrtněte oprávnění (**Číst přepisy** a/nebo **Nahrávat nahrávky**) a klikněte na tlačítko — klíč se zobrazí **pouze jednou**, hned si ho zkopírujte. Oprávnění klíče, který má číst přepisy (například pro AI asistenta), je `read`; diktafon stačí s `upload`.
+- **Zabezpečený režim**: pokud máte zabezpečený režim pro shrnutí, oprávnění ke čtení se nenabízí (text by mohl odejít k AI asistentovi).
+- **Tabulka klíčů**: u každého klíče vidíte název, prefix, oprávnění, datum vytvoření a poslední použití.
+- Pokud administrátor API vypnul, stránka to říká a klíče nefungují.
 - **Revokovat**: okamžitě a nevratně zneplatní klíč; zařízení s tímto klíčem ztratí přístup.
 
 Podrobnosti o samotném API (endpointy, limity, bezpečnost) najdete na stránce [API přístup](api.md).

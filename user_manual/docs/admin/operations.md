@@ -141,7 +141,7 @@ automaticky nemaže.
 |---|---|---|
 | Denně ve 3:00 | `cleanup_expired_files` | Smaže soubory, přepisy a shrnutí, kterým vypršela doba uchování, a živé relace, které zůstaly bez přepisu. Za každého dotčeného uživatele zapíše jednu auditní událost `Retention Cleanup` |
 | Denně ve 3:30 | `cleanup_audit_logs` | Smaže auditní záznamy starší než `audit_retention_days` a vymaže názvy souborů ve stejně starých statistikách využití |
-| Každou hodinu | `cleanup_expired_notes` | Odstraní poznámky z Device API starší než `note_retention_hours` |
+| Každou hodinu | `cleanup_expired_notes` | Odstraní dočasné poznámky nahrané přes API (`meta.ephemeral`) starší než `note_retention_hours` |
 | Každých 10 minut a při startu workeru | `cleanup_orphaned_transcriptions` | Označí přepis jako neúspěšný, když je ve stavu „zpracovává se“, ale žádný worker na něm nepracuje. Při startu workeru navíc znovu zařadí úlohy, které čekaly a ztratily se |
 
 Časy se řídí časovým pásmem aplikace (`TIME_ZONE`).
@@ -153,7 +153,7 @@ Na otázku „kdo co udělal“ odpovídají v administračním rozhraní dva z�
 - **Audit Events** (`/admin/accounts/auditevent/`): akce uživatelů a systému
   s uživatelem, časem a IP adresou. Mezi typy patří přihlášení a neúspěšná
   přihlášení (heslo, SSO, demo odkaz, API klíč), nahrání, exporty, mazání,
-  shrnutí, vytvoření a zrušení API klíče, odeslaný e-mail, `Retention Cleanup`
+  shrnutí, vytvoření a zrušení API klíče, čtení a hledání přes API, odeslaný e-mail, `Retention Cleanup`
   a `Audit Log Cleanup`. Záznamy jsou jen pro čtení; smazat je může pouze
   superuživatel.
 - **Log entries** (`/admin/auditlog/logentry/`): každá změna záznamu, včetně

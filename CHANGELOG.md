@@ -5,8 +5,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Breaking
+
+- **The Device API is replaced by API v1 (`/api/v1/`).** `/api/device/*` and `core/api_views.py` are gone. `GET /api/device/ping` -> `GET /api/v1/me` (new body, no e-mail); `POST /api/device/recordings` -> `POST /api/v1/recordings`; `GET /api/device/recordings/<id>` and `/api/device/notes/<id>` -> `GET /api/v1/jobs/<id>`, which only sees jobs created by the same key (idempotent replay from another key returns just `job_id` and `status`); `POST /api/device/notes` -> `POST /api/v1/recordings` with `meta.ephemeral: true` (a JSON boolean; `meta.save` is gone, uploads are persistent by default). New errors: `403 api disabled`, `403 insufficient scope`, `403 secure mode`; `429` carries `Retry-After`; wrong methods answer `405` before authentication. Existing keys migrate to the `upload` scope and the new master switch `api_enabled` (Site settings, API) is turned on by the migration when an active key with an active owner exists
+
 ### Added
 
+- **API v1 read endpoints** for an LLM / MCP client (scope `read`): `GET /api/v1/transcriptions` (filters, paging), `GET /api/v1/transcriptions/<id>` (with summary), `GET /api/v1/transcriptions/<id>/content` (segments / text / txt / srt / vtt, paged, `revision` check), `POST /api/v1/search` (server-side, case-insensitive and accent-sensitive, with snippets), `GET /api/v1/me`, `GET /api/v1/openapi.json`. API keys get scopes (`read`, `upload`) chosen at creation; secure mode for summaries blocks `read` keys and every read endpoint. Own transcriptions plus those shared with export allowed (summary only with `include_summary`); ephemeral notes never. `ai_disclosure` accompanies every content format. Reads and searches are audited (`API_READ`, `API_SEARCH`: ids, key prefix and query length, never text). Rate limits per user: list, detail, content and jobs 120/min, search 30/min, upload 20/h
 - **Sharing with a directory group** (off by default; Site settings → Sharing, groups listed under Sharing groups): the owner shares a transcription with a group of the identity provider (Entra ID). Everyone who was in the group at their last SSO sign-in can open it; membership comes from the `groups` claim, the application asks nobody and sends nothing out
 - **Transfer of ownership** (administration, superuser): the transcriptions of a user, or selected transcriptions, move to another active account together with their recordings, summaries, edit history and tags; shares continue under the new owner inside one organization. Meant for an owner who leaves, whose shares are suspended once the account is deactivated
 - **Sharing, second part** (each piece off by default; Site settings → Sharing): a share can have an **end date** (with a default and a longest time set by the administrator), the owner can allow a recipient to **export** (same generators, same AI notice, every export audited), a **Manager** role may share the transcription further and manage other people's shares, a **link for the organization** opens the transcription to any signed-in user of the same organization who has it (token shown once, only its hash stored, one valid link per transcription, never without sign-in), and the recipient of a new share can get an **email** with the name of the person sharing and a link to the application (no title, no text)
@@ -16,7 +21,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Export formats are configurable in Site settings → Export Formats (`SiteSettings.enabled_export_formats`, checkboxes; nothing checked = all). Switched-off formats disappear from the Export menus of transcriptions and summaries and their export URLs return 404
 - SRT and VTT export of a transcription in the web UI (same generators as the device API; VTT carries the AI notice in a `NOTE` block). Summaries keep TXT/PDF/DOCX
 - AI Disclosure switch "metadata formats only" (`ai_disclosure_metadata_formats_only`, off by default): only formats that carry the AI notice as metadata (PDF, DOCX, VTT) are offered; TXT and SRT are refused in the web UI (404) and by the device API (`format=txt|srt` → `400 {"error": "format disabled"}`)
-- Device API: `ai_disclosure` object (`transcript` / `summary` notice) in every `status: done` response while the AI notice is switched on
+- API: `ai_disclosure` object (`transcript` / `summary` notice) in every `status: done` response while the AI notice is switched on
 
 ### Changed
 

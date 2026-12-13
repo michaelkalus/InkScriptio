@@ -1,5 +1,15 @@
 # Version history
 
+## Upcoming
+
+### Added
+
+- **API version 1 (`/api/v1/`)** — besides uploading, the API can list your transcriptions, search them on the server and read their content page by page, for example for an AI assistant (such as Claude through MCP). Keys have the permissions `read` and `upload`, the administrator turns the API on with a master switch, and secure mode for summaries blocks reading. The API is also described in machine-readable form (`/api/v1/openapi.json`). See [API access](api.md)
+
+### Changed
+
+- **Breaking:** the old `/api/device/*` routes were removed. `ping` is replaced by `GET /api/v1/me`, the job status by `GET /api/v1/jobs/<id>` (only jobs of the same key are visible), ephemeral notes are uploaded with `POST /api/v1/recordings` and `meta.ephemeral: true`. Existing keys keep working with the `upload` permission. See [Migrating from the Device API](api.md#migrating-from-the-device-api)
+
 ## 0.6.0 — December 2026
 
 ### Added
@@ -30,7 +40,7 @@ The first version prepared for release as open source (MIT licence).
 ### Added
 
 - **New local model NVIDIA Canary 1B v2** — 25 European languages including Czech, accurate word-level timestamps. Unlike Parakeet, it follows the language chosen at upload (it does not detect it itself). The administrator makes it available once the model has been downloaded, see [Models](models.md#nvidia-canary-1b-v2)
-- **Transcripts with timestamps and speakers through the API** — the status endpoints `GET /api/device/recordings/{job_id}` and `/api/device/notes/{job_id}` accept an optional `format` parameter: `segments` (an array of segments with timestamps and speakers), `txt` (identical to the TXT export from the web interface), `srt` and `vtt` (subtitles). Without the parameter the response is unchanged. Details are on the [API access](api.md#output-format-format) page
+- **Transcripts with timestamps and speakers through the API** — the status endpoints `GET /api/device/recordings/{job_id}` and `/api/device/notes/{job_id}` accept an optional `format` parameter: `segments` (an array of segments with timestamps and speakers), `txt` (identical to the TXT export from the web interface), `srt` and `vtt` (subtitles). Without the parameter the response is unchanged. Details are on the [API access](api.md#transcription-content) page
 - **Clearer automatic deletion (retention)** — Settings show the retention period that currently applies and the maximum; the transcription detail and the Files page show the planned deletion date (in yellow when fewer than 7 days remain); a deleted recording says whether it was deleted by retention, by the user, or by the "delete after transcription" option. Details in [Settings](settings.md#automatic-deletion-retention)
 - **Data protection in the audit log** — AI summaries show their deletion date; the content of summaries and live transcripts is no longer stored in the audit log (and has been removed from it); audit log entries are deleted after the period set by the administrator, and file names are removed from the statistics. See the overview on the [Data security and privacy](privacy.md#how-long-inkscriptio-keeps-data) page
 - **Capturing meeting audio during live recording** — a new "Capture meeting / system audio" switch on the [Live recording](record.md) page. As well as the microphone, you can now record the voices of the other participants in an online meeting or the sound of a video being played; the audio of the shared screen/tab is mixed with the microphone automatically (in both the recording and the live transcript). Availability and the steps differ by operating system and browser — see [Capturing meeting audio](record.md#capturing-meeting-audio)

@@ -1,5 +1,15 @@
 # Historie verzí
 
+## Připravuje se
+
+### Přidáno
+
+- **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
+
+### Změněno
+
+- **Nekompatibilní změna:** staré cesty `/api/device/*` byly odstraněny. `ping` nahrazuje `GET /api/v1/me`, stav úlohy `GET /api/v1/jobs/<id>` (vidí jen úlohy téhož klíče), dočasné poznámky se nahrávají přes `POST /api/v1/recordings` s `meta.ephemeral: true`. Stávající klíče fungují dál s oprávněním `upload`. Viz [Přechod z Device API](api.md#prechod-z-device-api)
+
 ## 0.6.0 — prosinec 2026
 
 ### Přidáno
@@ -30,7 +40,7 @@ První verze připravená ke zveřejnění jako open source (licence MIT).
 ### Přidáno
 
 - **Nový lokální model NVIDIA Canary 1B v2** — 25 evropských jazyků včetně češtiny, přesné časové značky slov. Na rozdíl od Parakeetu se řídí jazykem zvoleným při nahrání (nedetekuje ho sám). Administrátor ho zpřístupní po stažení modelu, viz [Modely](models.md#nvidia-canary-1b-v2)
-- **Přepis s časy a řečníky přes API** — stavové endpointy `GET /api/device/recordings/{job_id}` a `/api/device/notes/{job_id}` přijímají volitelný parametr `format`: `segments` (pole segmentů s časy a řečníky), `txt` (shodné s TXT exportem z webu), `srt` a `vtt` (titulky). Bez parametru se odpověď nemění. Podrobnosti na stránce [API přístup](api.md#vystupni-format-format)
+- **Přepis s časy a řečníky přes API** — stavové endpointy `GET /api/device/recordings/{job_id}` a `/api/device/notes/{job_id}` přijímají volitelný parametr `format`: `segments` (pole segmentů s časy a řečníky), `txt` (shodné s TXT exportem z webu), `srt` a `vtt` (titulky). Bez parametru se odpověď nemění. Podrobnosti na stránce [API přístup](api.md#obsah-prepisu)
 - **Přehlednější automatické mazání (retence)** — v Nastavení je vidět aktuálně platná doba uchování i maximum; detail přepisu a stránka Soubory ukazují datum plánovaného smazání (žlutě, zbývá-li méně než 7 dní); u smazané nahrávky je uvedeno, zda ji smazala retence, uživatel, nebo volba „smazat po přepisu“. Podrobnosti v [Nastavení](settings.md#automaticke-mazani-retence)
 - **Ochrana dat v auditu** — u AI shrnutí je uvedeno datum smazání; obsah shrnutí a živých přepisů se už neukládá do auditních záznamů (a byl z nich odstraněn); auditní záznamy se mažou po době nastavené administrátorem a ze statistik se odstraňují názvy souborů. Přehled na stránce [Bezpečnost a soukromí dat](privacy.md#jak-dlouho-inkscriptio-data-uchovava)
 - **Zachycení zvuku schůzky při živém nahrávání** — nový přepínač „Zachytit i zvuk schůzky / systému" na stránce [Živé nahrávání](record.md). Kromě mikrofonu lze nyní zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa; zvuk sdílené obrazovky/záložky se automaticky smíchá s mikrofonem (v nahrávce i v živém přepisu). Dostupnost a postup se liší podle operačního systému a prohlížeče — viz [Zachycení zvuku schůzky](record.md#zachyceni-zvuku-schuzky)
