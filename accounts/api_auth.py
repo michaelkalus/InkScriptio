@@ -53,7 +53,9 @@ def api_key_required(view_func):
                 rate=FAILED_AUTH_RATE, increment=True,
             )
             if limited:
-                return JsonResponse({'error': 'rate limited'}, status=429)
+                response = JsonResponse({'error': 'rate limited'}, status=429)
+                response['Retry-After'] = '60'
+                return response
             AuditEvent.log(
                 AuditEvent.EventType.API_AUTH_FAILED,
                 request=request,

@@ -83,3 +83,18 @@ class ApiV1AuthTests(TestCase):
         self.assertEqual(resp.status_code, 429)
         self.assertEqual(resp.json(), {'error': 'rate limited'})
         self.assertEqual(resp['Retry-After'], '60')
+
+    def test_disabled_api_returns_403_even_with_valid_key(self):
+        self.set_enabled(False)
+        resp = self.get('/api/v1/me', self.read_key)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'api disabled'})
+
+    def test_failed_auth_ip_limit_is_json_with_retry_after(self):
+        bad = 'ink_' + 'x' * 40
+        for _ in range(30):
+            self.assertEqual(self.get('/api/v1/me', bad).status_code, 401)
+        resp = self.get('/api/v1/me', bad)
+        self.assertEqual(resp.status_code, 429)
+        self.assertEqual(resp.json(), {'error': 'rate limited'})
+        self.assertEqual(resp['Retry-After'], '60')
