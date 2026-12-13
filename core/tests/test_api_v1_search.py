@@ -92,9 +92,12 @@ class SearchTest(SearchTestBase):
 
     @skipUnless(connection.vendor == 'postgresql', 'SQLite LIKE folds ASCII only')
     def test_case_insensitive_czech_postgres(self):
-        self.t.segments = [{'start': 0, 'end': 1, 'text': 'Slovo o představenstvo.', 'speaker': 'A'}]
+        self.t.segments = [{'start': 0, 'end': 1, 'text': 'Slovo o představenstvo.', 'speaker': 'Řehoř'}]
+        self.t.text = 'Slovo o představenstvo.'
         self.t.save()
         self.assertEqual(self.search(self.owner, q='PŘEDSTAVENSTVO').json()['total'], 1)
+        # speaker values are prefiltered with a regex over the jsonb text
+        self.assertEqual(self.search(self.owner, q='ŘEHOŘ').json()['total'], 1)
 
     def test_accent_sensitive(self):
         self.t.segments = [{'start': 0, 'end': 1, 'text': 'Slovo o představenstvo.', 'speaker': 'A'}]
