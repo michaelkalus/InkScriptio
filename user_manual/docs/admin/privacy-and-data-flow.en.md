@@ -112,6 +112,28 @@ An optional feature, off by default ([Site Settings → Sharing](site-settings.m
 - Administrators and people with access to the administration or the database
   can see content regardless of sharing, as before.
 
+## The API { #api }
+
+The read API (`/api/v1/`, scope `read`) lets an application that holds a user's
+API key read that user's transcriptions and summaries, and transcriptions shared
+with the user when the share allows export. This is a data flow of its own: the
+content goes to wherever that application runs, for example to an AI assistant
+the user connected through MCP. Therefore:
+
+- the API is **off by default** (Site Settings → API) and every key has
+  explicit scopes (`read`, `upload`);
+- **secure mode for summaries blocks reading**: such an account cannot create a
+  `read` key, and existing `read` keys get `403 secure mode`;
+- reading needs a **recent web sign-in** (30 days by default,
+  `api_read_sign_in_max_age_days`), so a key does not outlive a person's
+  removal from SSO by more than that period;
+- every read and every search is audited (`API Read`, `API Search`) with
+  identifiers, the key prefix and, for shared transcriptions, the share ids.
+  Text, summaries and the search query are never written to the audit log; for
+  a search only the length of the query is kept;
+- the administrator decides which export formats exist, and the AI notice
+  (`ai_disclosure`) travels with the content.
+
 ## Retention and deletion
 
 - Administrators set default and maximum retention for files and transcripts,

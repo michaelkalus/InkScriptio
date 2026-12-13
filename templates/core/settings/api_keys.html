@@ -37,6 +37,7 @@
             <tr class="border-b border-stone-200 text-left text-stone-500">
                 <th class="py-2 pr-4">{% trans "Name" %}</th>
                 <th class="py-2 pr-4">{% trans "Key" %}</th>
+                <th class="py-2 pr-4">{% trans "Permissions" %}</th>
                 <th class="py-2 pr-4">{% trans "Created" %}</th>
                 <th class="py-2 pr-4">{% trans "Last used" %}</th>
                 <th class="py-2 pr-4">{% trans "Status" %}</th>
@@ -48,6 +49,11 @@
             <tr class="border-b border-stone-100">
                 <td class="py-2 pr-4 font-medium text-stone-900">{{ key.name }}</td>
                 <td class="py-2 pr-4 font-mono text-stone-500">{{ key.key_prefix }}&hellip;</td>
+                <td class="py-2 pr-4">
+                    {% for scope in key.scopes %}
+                    <span class="inline-block rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700">{% if scope == 'read' %}{% trans "Read transcriptions" %}{% elif scope == 'upload' %}{% trans "Upload recordings" %}{% else %}{{ scope }}{% endif %}</span>
+                    {% endfor %}
+                </td>
                 <td class="py-2 pr-4 text-stone-500">{{ key.created_at|date:"SHORT_DATE_FORMAT" }}</td>
                 <td class="py-2 pr-4 text-stone-500">
                     {% if key.last_used_at %}{{ key.last_used_at|date:"SHORT_DATETIME_FORMAT" }}{% else %}{% trans "never" %}{% endif %}
@@ -76,21 +82,41 @@
     </table>
     {% endif %}
 
-    <form method="POST" action="{% url 'core:api_key_create' %}" class="mt-4 flex items-end gap-3">
+    {% if api_enabled %}
+    <form method="POST" action="{% url 'core:api_key_create' %}" class="mt-4">
         {% csrf_token %}
-        <div class="flex-1">
-            <label for="id_api_key_name" class="block text-sm font-medium text-stone-700">
-                {% trans "New key name" %}
-            </label>
-            <input type="text" name="name" id="id_api_key_name" maxlength="100" required
-                   placeholder="{% trans 'e.g. AI Noter' %}"
-                   class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 sm:text-sm">
+        <div class="flex items-end gap-3">
+            <div class="flex-1">
+                <label for="id_api_key_name" class="block text-sm font-medium text-stone-700">
+                    {% trans "New key name" %}
+                </label>
+                <input type="text" name="name" id="id_api_key_name" maxlength="100" required
+                       placeholder="{% trans 'e.g. AI Noter' %}"
+                       class="mt-1 block w-full rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 sm:text-sm">
+            </div>
+            <button type="submit"
+                    class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">
+                {% trans "Create key" %}
+            </button>
         </div>
-        <button type="submit"
-                class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white hover:bg-ink-500">
-            {% trans "Create key" %}
-        </button>
+        <fieldset class="mt-3">
+            <legend class="block text-sm font-medium text-stone-700">{% trans "Permissions" %}</legend>
+            <div class="mt-1 space-y-1">
+                {% for value, label in key_form.fields.scopes.choices %}
+                <label class="flex items-center gap-2 text-sm text-stone-700">
+                    <input type="checkbox" name="scopes" value="{{ value }}"{% if value == 'upload' %} checked{% endif %}
+                           class="h-4 w-4 rounded border-stone-300 text-ink-600">
+                    {{ label }}
+                </label>
+                {% endfor %}
+            </div>
+        </fieldset>
     </form>
+    {% else %}
+    <p class="mt-4 rounded-md bg-stone-50 px-3 py-2 text-sm text-stone-600 ring-1 ring-stone-200">
+        {% trans "The API is switched off by the administrator." %}
+    </p>
+    {% endif %}
     </div>
 </div>
 <script src="{% static 'js/confirm_links.js' %}" nonce="{{ request.csp_nonce }}" defer></script>

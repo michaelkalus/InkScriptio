@@ -526,6 +526,9 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
                            'and AZURE_SSO_TENANT_ID to be set in .env')
         }),
+        (_('API'), {
+            'fields': ('api_enabled', 'api_read_sign_in_max_age_days'),
+        }),
         (_('Sharing'), {
             'fields': (
                 'sharing_enabled',

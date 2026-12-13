@@ -399,10 +399,10 @@ vytvořila AI"); an empty text also turns the notice off.
 |---|---|---|
 | PDF | line under the title | Info `Subject` and `Keywords`; XMP packet with `dc:description` and `Iptc4xmpExt:DigitalSourceType` = `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` |
 | DOCX | line under the title | core properties Subject, Keywords, Comments; custom properties `AIGenerated` and `DigitalSourceType` |
-| TXT (web and device API `format=txt`) | line under the header | none (plain text has no metadata) |
-| WebVTT (web and device API) | none | `NOTE` block after the header |
-| SRT (web and device API) | none | none (the format has no comments) |
-| Device API JSON (any `format`) | none | `ai_disclosure` object next to `transcript` / `summary` |
+| TXT (web and API `format=txt`) | line under the header | none (plain text has no metadata) |
+| WebVTT (web and API) | none | `NOTE` block after the header |
+| SRT (web and API) | none | none (the format has no comments) |
+| API JSON (any `format`, job, detail, search) | none | `ai_disclosure` object next to `transcript` / `summary` |
 | Copy to clipboard | first line of the copied text | none |
 
 The notice is added at export time, so it also applies to existing summaries
@@ -412,7 +412,7 @@ that is why it is off by default.
 
 **Metadata formats only** (same section) narrows the export formats to those
 that carry the notice as metadata: PDF, DOCX and VTT. TXT and SRT disappear
-from the Export menus, their export URLs return 404 and the device API answers
+from the Export menus, their export URLs return 404 and the API answers
 `format=txt` / `format=srt` with `400 {"error": "format disabled"}`.
 
 ## Export formats
@@ -420,8 +420,12 @@ from the Export menus, their export URLs return 404 and the device API answers
 Admin → Site Settings → **Export Formats** lists TXT, PDF, DOCX, SRT and VTT as
 checkboxes. Nothing checked means all formats. The Export menu of a
 transcription shows the checked formats; summaries use only TXT, PDF and DOCX.
-A switched-off format is also refused by its export URL (404). The device API
-`format` parameter is governed only by the AI Disclosure switch above.
+A switched-off format is also refused by its export URL (404). The job
+endpoint of the API (`/api/v1/jobs/<id>?format=`) is governed only by the AI
+Disclosure switch above; the content endpoint
+(`/api/v1/transcriptions/<id>/content`) also follows these checkboxes (for a
+shared transcription additionally the share's export permission, and never SRT
+while the AI notice is on).
 
 ## Data directories
 
@@ -468,5 +472,5 @@ GPU_LOCK_UNLOAD_TIMEOUT=60
 | `ADMIN_URL` | Path of the admin interface (default `admin/`) |
 | `SECURITY_CONTACT` | Contact published at `/.well-known/security.txt`, for example `mailto:security@example.com`. Empty: the file is not published |
 | `CACHE_URL` | Store for the rate-limit counters (login, upload). `redis://redis:6379/1` keeps them in Redis, where they survive a restart and are shared by all processes; database 0 belongs to Celery. Empty: a small cache in the memory of the web process (300 entries, empty after a restart). While Redis is unreachable, login and other rate-limited actions end in a server error |
-| `API_MAX_UPLOAD_MB` | Upload limit for the device API (default 200) |
+| `API_MAX_UPLOAD_MB` | Upload limit for `POST /api/v1/recordings` (default 200) |
 | `WEB_PORT`, `WEB_BIND_IP` | Published port and bind address of the web container |

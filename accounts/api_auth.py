@@ -6,6 +6,7 @@ from functools import wraps
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
 from accounts.models import ApiKey, AuditEvent
@@ -52,7 +53,9 @@ def api_key_required(view_func):
                 rate=FAILED_AUTH_RATE, increment=True,
             )
             if limited:
-                return JsonResponse({'error': 'rate limited'}, status=429)
+                response = JsonResponse({'error': 'rate limited'}, status=429)
+                response['Retry-After'] = '60'
+                return response
             AuditEvent.log(
                 AuditEvent.EventType.API_AUTH_FAILED,
                 request=request,
@@ -74,3 +77,57 @@ def api_key_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapper
+
+
+def read_sign_in_expired(user, site) -> bool:
+    """True when reads need a fresh web sign-in (SiteSettings limit exceeded).
+
+    Bounds how long a read key outlives its owner's access: a person removed
+    from the SSO group can no longer sign in, so the key stops reading too.
+    """
+    days = site.api_read_sign_in_max_age_days
+    if not days:
+        return False
+    if user.last_login is None:
+        return True
+    return user.last_login < timezone.now() - timedelta(days=days)
+
+
+def api_v1_endpoint(scope=None, methods=('GET',)):
+    """Decorator for /api/v1/ views.
+
+    Order: method (405) -> master switch (403) -> Bearer auth (401) ->
+    scope (403) -> secure mode for the `read` scope (403) -> stale web
+    sign-in for the `read` scope (403 `sign in again`). Rate limiting
+    stays a separate @ratelimit on each view (applied inside this decorator).
+    """
+    def decorator(view_func):
+        @csrf_exempt
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            if request.method not in methods:
+                response = JsonResponse({'error': 'method not allowed'}, status=405)
+                response['Allow'] = ', '.join(methods)
+                return response
+            from core.models import SiteSettings
+            if not SiteSettings.get().api_enabled:
+                return JsonResponse({'error': 'api disabled'}, status=403)
+            return authed_with_scope(request, *args, **kwargs)
+
+        def checked(request, *args, **kwargs):
+            if scope is not None:
+                if not request.api_key.has_scope(scope):
+                    return JsonResponse(
+                        {'error': 'insufficient scope', 'required': scope},
+                        status=403)
+                if scope == 'read' and request.user.profile.is_summarization_secure:
+                    return JsonResponse({'error': 'secure mode'}, status=403)
+                if scope == 'read':
+                    from core.models import SiteSettings
+                    if read_sign_in_expired(request.user, SiteSettings.get()):
+                        return JsonResponse({'error': 'sign in again'}, status=403)
+            return view_func(request, *args, **kwargs)
+
+        authed_with_scope = api_key_required(checked)
+        return wrapper
+    return decorator

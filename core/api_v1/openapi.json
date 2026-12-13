@@ -1,0 +1,1326 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "InkScriptio API v1",
+    "version": "1.0.0",
+    "description": "Read and search transcriptions, upload recordings, poll jobs. All requests need `Authorization: Bearer ink_...`. The API is off until an administrator switches it on (Site Settings, API). Errors are always JSON `{\"error\": \"<code>\"}`. Search is case-insensitive but accent-sensitive. Read endpoints are refused for accounts in summarization secure mode (403 `secure mode`) and when the key owner has not signed in to the web application within the limit set by the administrator (403 `sign in again`, default 30 days)."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/v1/me": {
+      "get": {
+        "operationId": "me",
+        "summary": "Who am I (any scope).",
+        "tags": [
+          "Account"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "username": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "key": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "prefix": {
+                          "type": "string"
+                        },
+                        "scopes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "upload"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "sharing_enabled": {
+                      "type": "boolean"
+                    },
+                    "read_blocked_by_secure_mode": {
+                      "type": "boolean"
+                    },
+                    "read_blocked_by_sign_in_age": {
+                      "type": "boolean",
+                      "description": "True when read endpoints answer 403 `sign in again`: sign in to the web application to unlock them."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/transcriptions": {
+      "get": {
+        "operationId": "listTranscriptions",
+        "summary": "List readable transcriptions (scope read, 120/min).",
+        "tags": [
+          "Read"
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "description": "own = only your transcriptions, shared = only those shared with you.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "own",
+                "shared"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "Exact name of one of your own tags. Applies to your own transcriptions only (shared ones carry no tags for you).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter by job status.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "processing",
+                "done",
+                "error"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "description": "Created on or after this date (server time zone).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "description": "Created on or before this date (server time zone).",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page number.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "description": "Items per page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "Sort order.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "-created_at",
+                "created_at"
+              ],
+              "default": "-created_at"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Item"
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "page_size": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "next_page": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/transcriptions/{pk}": {
+      "get": {
+        "operationId": "getTranscription",
+        "summary": "Metadata and summary of one transcription (scope read, 120/min).",
+        "tags": [
+          "Read"
+        ],
+        "parameters": [
+          {
+            "name": "pk",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Item"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "summary": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "created_at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "template": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "description": "Template name; null for shared items."
+                            }
+                          }
+                        },
+                        "error": {
+                          "type": "string",
+                          "enum": [
+                            "failed",
+                            "cancelled"
+                          ]
+                        },
+                        "ai_disclosure": {
+                          "$ref": "#/components/schemas/AiDisclosure"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/transcriptions/{pk}/content": {
+      "get": {
+        "operationId": "getContent",
+        "summary": "Paged transcript content (scope read, 120/min).",
+        "tags": [
+          "Read"
+        ],
+        "parameters": [
+          {
+            "name": "pk",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Output format. txt, srt, vtt come as one string; the available formats depend on the share and on admin switches (see `supported` in the 400 body).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "text",
+                "segments",
+                "txt",
+                "srt",
+                "vtt"
+              ],
+              "default": "segments"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "segments: segment index; text: character offset. Default 0, max 1000000000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000000
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "segments: max 1000, default 200 (a page also stops at about 60000 characters); text: max and default 60000 characters. Ignored for txt, srt, vtt.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60000
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "description": "The revision seen earlier; 409 `revision changed` when the transcription was edited since.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "segments: segments/offset/limit/total/next_offset/revision. text: text/offset/limit/total/next_offset/revision. txt, srt, vtt: transcript/format/revision. All carry ai_disclosure when switched on.",
+                  "properties": {
+                    "segments": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Segment"
+                      }
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "transcript": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "next_offset": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "ai_disclosure": {
+                      "$ref": "#/components/schemas/AiDisclosure"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad parameter, `unsupported format` or `format disabled` (with `supported`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "`not ready` (with `status`) or `revision changed` (with the current `revision`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "post": {
+        "operationId": "search",
+        "summary": "Search transcripts (scope read, 30/min). The status filter is not supported here.",
+        "tags": [
+          "Read"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "q"
+                ],
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200,
+                    "description": "Case-insensitive, accent-sensitive substring."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "default": 10
+                  },
+                  "page": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000,
+                    "default": 1
+                  },
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "own",
+                      "shared"
+                    ],
+                    "default": "all"
+                  },
+                  "tag": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/Item"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "match_count": {
+                                "type": "integer"
+                              },
+                              "matches": {
+                                "type": "array",
+                                "maxItems": 3,
+                                "items": {
+                                  "$ref": "#/components/schemas/Match"
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "next_page": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "ai_disclosure": {
+                      "$ref": "#/components/schemas/AiDisclosure"
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "true when more than 500 candidate transcriptions matched and only the newest 500 were scanned; total and pages then cover those 500. Narrow the query or use from/to/tag/scope."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/recordings": {
+      "post": {
+        "operationId": "uploadRecording",
+        "summary": "Upload audio for transcription (scope upload, 20/hour).",
+        "tags": [
+          "Upload"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "audio"
+                ],
+                "properties": {
+                  "meta": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "description": "JSON object, all fields optional: device_id, recording_id (both set = idempotent), title, language, tags (array or comma text, max 10), notify_on_completion, delete_after_transcription, ephemeral (boolean true = short-lived note, invisible in the UI and the read API)."
+                  },
+                  "audio": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Audio file, max API_MAX_UPLOAD_MB (default 200)."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Job created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Idempotent replay of a known device_id + recording_id by the key that created the job: the same payload as GET /api/v1/jobs/{job_id} (with transcript once done).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "missing audio part, not a media file, or the default model does not support the language.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "file too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "file too large"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          },
+          "409": {
+            "description": "duplicate: device_id + recording_id belong to a job this key did not create (another key, the web UI, or an upload from before API v1). Only the job id is returned; read the transcript in the web UI.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error",
+                    "job_id"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "job_id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "example": {
+                  "error": "duplicate",
+                  "job_id": "00000000-0000-0000-0000-000000000000"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "queue unavailable: the job could not be queued and was dropped; retry after `Retry-After` seconds with the same device_id + recording_id."
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "operationId": "getJob",
+        "summary": "Poll a job created by this key (scope upload, 120/min).",
+        "tags": [
+          "Upload"
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Output of a done job.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "text",
+                "segments",
+                "txt",
+                "srt",
+                "vtt"
+              ],
+              "default": "text"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "status = slim {job_id, status[, error]} response.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "status"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "unsupported format or format disabled (with `supported`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "operationId": "openapi",
+        "summary": "This document (any scope, 30/min).",
+        "tags": [
+          "Account"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "API key created in Settings, API keys. Scopes: `read`, `upload`."
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing, malformed or unknown key.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": {
+              "error": "invalid api key"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "API disabled (`api disabled`), key without the needed scope (`insufficient scope`, with `required`) read refused by secure mode (`secure mode`) or a read while the owner's last web sign-in is older than the administrator's limit (`sign in again`).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": {
+              "error": "insufficient scope",
+              "required": "read"
+            }
+          }
+        }
+      },
+      "RateLimited": {
+        "description": "Too many requests; wait `Retry-After` seconds.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": {
+              "error": "rate limited"
+            }
+          }
+        },
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Unknown, malformed or not accessible id (all look the same). On the read endpoints (/transcriptions/...) ephemeral notes also answer 404; /jobs returns your own ephemeral notes.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": {
+              "error": "not found"
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Invalid parameter.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": {
+              "error": "bad request",
+              "detail": "page out of range"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "Method not allowed; the `Allow` header lists the allowed method.",
+        "headers": {
+          "Allow": {
+            "schema": {
+              "type": "string"
+            },
+            "description": "Allowed method, e.g. GET."
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": [
+                "error"
+              ],
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": {
+              "error": "method not allowed"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "AiDisclosure": {
+        "type": "object",
+        "description": "AI Act notices; only present when the administrator switched them on.",
+        "properties": {
+          "transcript": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "Item": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "done",
+              "error"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "shared"
+            ]
+          },
+          "owner": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Display name of the owner for shared items, null for your own."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Your tags; empty for shared items."
+          },
+          "speakers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "has_summary": {
+            "type": "boolean"
+          },
+          "segments": {
+            "type": "integer"
+          },
+          "characters": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Increases with every edit of the transcription."
+          }
+        }
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          },
+          "start": {
+            "type": "number"
+          },
+          "end": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "speaker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Match": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "segment",
+              "speaker",
+              "title",
+              "summary",
+              "text"
+            ]
+          },
+          "segment_index": {
+            "type": "integer"
+          },
+          "start": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "end": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "speaker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snippet": {
+            "type": "string",
+            "description": "About 200 characters around the hit, with an ellipsis at cut ends."
+          }
+        }
+      },
+      "JobStatus": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "In the slim (fields=status) response and in upload replies."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "processing",
+              "done",
+              "error"
+            ]
+          },
+          "transcript": {
+            "type": "string",
+            "description": "Present when status is done (may be empty for a silent recording)."
+          },
+          "summary": {
+            "type": "string",
+            "description": "Optional; present only when a finished summary exists."
+          },
+          "error": {
+            "type": "string",
+            "description": "Optional; present when status is error."
+          },
+          "language": {
+            "type": "string"
+          },
+          "duration_s": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "diarization": {
+            "type": "boolean"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          },
+          "ai_disclosure": {
+            "$ref": "#/components/schemas/AiDisclosure",
+            "description": "Optional; present while the AI disclosure notice is switched on."
+          }
+        }
+      }
+    }
+  }
+}

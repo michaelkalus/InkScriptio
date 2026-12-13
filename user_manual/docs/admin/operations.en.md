@@ -140,7 +140,7 @@ deleted automatically.
 |---|---|---|
 | Daily 03:00 | `cleanup_expired_files` | Deletes files, transcripts and summaries past their retention, and live sessions left without a transcript. Writes one `Retention Cleanup` audit event per affected user |
 | Daily 03:30 | `cleanup_audit_logs` | Deletes audit entries older than `audit_retention_days` and blanks file names in usage statistics of the same age |
-| Every hour | `cleanup_expired_notes` | Purges device-API notes older than `note_retention_hours` |
+| Every hour | `cleanup_expired_notes` | Purges ephemeral API notes (`meta.ephemeral`) older than `note_retention_hours` |
 | Every 10 minutes and on worker start | `cleanup_orphaned_transcriptions` | Marks a transcription as failed when it is "processing" but no worker is working on it. On worker start it also re-queues jobs that were waiting and lost |
 
 Times follow the application's time zone (`TIME_ZONE`).
@@ -152,7 +152,7 @@ Two logs in the admin interface answer "who did what":
 - **Audit Events** (`/admin/accounts/auditevent/`): actions of users and of the
   system, with user, time and IP address. Types include sign-ins and failed
   sign-ins (password, SSO, demo link, API key), uploads, exports, deletions,
-  summaries, API key creation and revocation, sent email, `Retention Cleanup`
+  summaries, API key creation and revocation, reads and searches over the API, sent email, `Retention Cleanup`
   and `Audit Log Cleanup`. Entries are read-only; only a superuser can delete
   them.
 - **Log entries** (`/admin/auditlog/logentry/`): every change to a record,

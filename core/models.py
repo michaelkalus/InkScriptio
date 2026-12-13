@@ -391,6 +391,8 @@ class Transcription(models.Model):
     last_edited_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     last_edited_at = models.DateTimeField(null=True, blank=True)
+    created_by_api_key = models.ForeignKey(
+        'accounts.ApiKey', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
@@ -1275,6 +1277,20 @@ class SiteSettings(models.Model):
         default=False,
         help_text=_('Email a user when a transcription is shared with them. The message names the person '
                     'sharing and links to the application; it holds no title and no text')
+    )
+
+    # API v1
+    api_enabled = models.BooleanField(
+        _('API enabled'),
+        default=False,
+        help_text=_('Allow devices and applications (e.g. Claude) to use the API with personal API keys.')
+    )
+    api_read_sign_in_max_age_days = models.PositiveIntegerField(
+        _('API read: sign-in max age (days)'),
+        default=30, null=True, blank=True,
+        help_text=_('A key with the read scope works only while its owner has signed in to the web '
+                    'application within this many days, so a person removed from SSO also loses '
+                    'API read access. Empty = no limit.')
     )
 
     # SSO / Azure AD

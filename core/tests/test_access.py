@@ -134,7 +134,10 @@ class NoAdHocOwnerFilterTest(SimpleTestCase):
     is an ad hoc ownership filter: it would ignore sharing.
     """
 
-    FILES = ('views.py', 'api_views.py', 'automation_views.py', 'summary_service.py')
+    FILES = (
+        ('views.py', 'automation_views.py', 'summary_service.py')
+        + tuple(f'api_v1/{p.name}' for p in sorted((CORE / 'api_v1').glob('*.py')))
+    )
 
     def offenders(self, source):
         found = []

@@ -94,7 +94,7 @@ Mazání běží jednou denně; viz
 |---|---|---|
 | `chunk_duration_minutes` | 10 | Dlouhé nahrávky se pro lokální přepis dělí na části této délky. Kratší části potřebují méně paměti GPU. |
 | `chunk_overlap_seconds` | 5 | Překryv sousedních částí, aby se slova na hranici neuřízla. |
-| `note_retention_hours` | 24 | Jak dlouho se uchovává dočasná poznámka nahraná přes API pro zařízení (`/api/device/notes`), než se odstraní. Kontrola běží každou hodinu. |
+| `note_retention_hours` | 24 | Jak dlouho se uchovává dočasná poznámka nahraná přes API (`POST /api/v1/recordings` s `meta.ephemeral: true`), než se odstraní. Kontrola běží každou hodinu. |
 
 ## AI sumarizace (Ollama) { #ai-summarization-ollama }
 
@@ -299,6 +299,17 @@ Přehled všech sdílení je v administraci pod **Sdílení** (jen pro čtení, 
 v auditním logu (`Share Created`, `Share Revoked`, `Shared Transcription
 Opened`…), vždy bez textu přepisu. Role a co která smí popisuje
 [uživatelská příručka](../user/sharing.md).
+
+## API { #api }
+
+| Pole | Výchozí | Význam |
+|---|---|---|
+| `api_enabled` | vypnuto | Hlavní vypínač API (`/api/v1/`). Dokud je vypnutý, všechna volání vracejí `403 api disabled`, i s platným klíčem, a uživatelé v Nastavení vidí, že je API vypnuté. Migrace ho zapne, pokud při aktualizaci existuje aktivní klíč s aktivním vlastníkem (zařízení po upgradu nepřestanou fungovat). |
+| `api_read_sign_in_max_age_days` | 30 | Klíč s oprávněním `read` funguje, jen pokud se jeho vlastník během této doby přihlásil do webu; jinak čtení vrací `403 sign in again`. Člověk odebraný ze skupiny v SSO se už nepřihlásí, takže po této lhůtě přestane číst i přes API, i když jeho účet zůstal aktivní. Prázdné = bez omezení. Nahrávání (`upload`) se to netýká. |
+
+Čtecí API (oprávnění `read`) posílá obsah přepisů a shrnutí ven k aplikaci, která
+klíč drží, například k AI asistentovi. Proto ho blokuje zabezpečený režim pro
+shrnutí. Viz [Soukromí a tok dat](privacy-and-data-flow.md#api).
 
 ## SSO / Azure AD
 

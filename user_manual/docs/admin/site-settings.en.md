@@ -92,7 +92,7 @@ Deletion runs once a day; see
 |---|---|---|
 | `chunk_duration_minutes` | 10 | Long recordings are split into parts of this length for local transcription. Shorter parts need less GPU memory. |
 | `chunk_overlap_seconds` | 5 | Overlap between neighbouring parts so that words at the boundary are not cut. |
-| `note_retention_hours` | 24 | How long an ephemeral note uploaded through the device API (`/api/device/notes`) is kept before it is purged. The check runs every hour. |
+| `note_retention_hours` | 24 | How long an ephemeral note uploaded through the API (`POST /api/v1/recordings` with `meta.ephemeral: true`) is kept before it is purged. The check runs every hour. |
 
 ## AI Summarization (Ollama)
 
@@ -304,6 +304,17 @@ the action *End the selected shares*). Sharing events and recipients' accesses
 are in the audit log (`Share Created`, `Share Revoked`, `Shared Transcription
 Opened`…), never with transcript text. The roles and what each may do are
 described in the [user guide](../user/sharing.md).
+
+## API { #api }
+
+| Field | Default | Meaning |
+|---|---|---|
+| `api_enabled` | off | Master switch of the API (`/api/v1/`). While off, every call returns `403 api disabled`, even with a valid key, and users see in Settings that the API is off. The migration turns it on when an active key with an active owner exists at upgrade time, so devices do not stop working. |
+| `api_read_sign_in_max_age_days` | 30 | A key with the `read` scope works only while its owner has signed in to the web within this period; otherwise reads answer `403 sign in again`. A person removed from the SSO group can no longer sign in, so after this period they also stop reading through the API, even if their account is still active. Empty = no limit. Uploads (`upload`) are not affected. |
+
+The read API (scope `read`) sends the content of transcriptions and summaries to
+whatever application holds the key, for example an AI assistant. Secure mode for
+summaries therefore blocks it. See [Privacy and data flow](privacy-and-data-flow.md#api).
 
 ## SSO / Azure AD
 

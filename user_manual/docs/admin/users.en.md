@@ -133,6 +133,9 @@ log records the deletion with the number of files removed.
 
 Removing a person from the directory does not deactivate their InkScriptio
 account or their API keys. Deactivate the account here as part of offboarding.
+Read keys also stop reading on their own once the owner has not signed in to
+the web for longer than `api_read_sign_in_max_age_days` (30 days by default);
+upload keys (`upload`) keep working until the account is deactivated.
 
 ## API keys
 
@@ -141,8 +144,12 @@ Administrators see all keys under **API Keys** in the admin interface (name,
 owner, prefix, whether it is active, last use):
 
 - to block a key, untick **Is active**;
+- **Scopes** decide what the key may do: `read` (list, search and read
+  transcriptions) and `upload` (upload recordings and poll its own jobs). Keys
+  from before API v1 have `upload`;
 - a key created in the admin interface is displayed once, on the list page
   right after saving. Only its hash is stored, so it cannot be shown again.
 
 Keys that users create or revoke in their settings are recorded in the audit
-log (`API Key Created`, `API Key Revoked`).
+log (`API Key Created`, `API Key Revoked`). Use of a key is logged as `API Upload`,
+`API Read` and `API Search` events (identifiers only, no text).

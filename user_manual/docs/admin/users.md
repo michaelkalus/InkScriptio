@@ -132,7 +132,10 @@ shrnutí, štítky, vlastní šablony a API klíče. Nelze to vrátit. Audit zaz
 smazání s počtem odstraněných souborů.
 
 Odebrání osoby z adresáře nedeaktivuje její účet v InkScriptiu ani její API
-klíče. Deaktivujte účet zde jako součást odchodu uživatele.
+klíče. Deaktivujte účet zde jako součást odchodu uživatele. Klíče pro čtení
+navíc přestanou číst samy, jakmile se vlastník déle než
+`api_read_sign_in_max_age_days` (výchozí 30 dní) nepřihlásí do webu; nahrávací
+klíče (`upload`) dál fungují až do deaktivace.
 
 ## API klíče
 
@@ -141,8 +144,12 @@ Administrátoři vidí všechny klíče v administraci v části **API Keys** (n
 vlastník, prefix, zda je aktivní, poslední použití):
 
 - klíč zablokujete zrušením zaškrtnutí **Is active**;
+- **Scopes** určují, co klíč smí: `read` (výpis, hledání a čtení přepisů) a
+  `upload` (nahrávání a dotazy na vlastní úlohy). Klíče z doby před API v1 mají
+  `upload`;
 - klíč vytvořený v administraci se zobrazí jednou, na stránce se seznamem hned
   po uložení. Ukládá se jen jeho otisk, takže ho nelze zobrazit znovu.
 
 Klíče, které si uživatelé vytvoří nebo zruší v nastavení, se zapisují do auditu
-(`API Key Created`, `API Key Revoked`).
+(`API Key Created`, `API Key Revoked`). Použití klíče zapisují události
+`API Upload`, `API Read` a `API Search` (jen identifikátory, bez textu).

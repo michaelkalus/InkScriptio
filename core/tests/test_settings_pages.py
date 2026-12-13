@@ -96,8 +96,14 @@ class SettingsSaveTest(SettingsPagesTestBase):
 
 
 class ApiKeysPageTest(SettingsPagesTestBase):
+    def setUp(self):
+        super().setUp()
+        self.site.api_enabled = True
+        self.site.save()
+
     def test_api_key_created_shown_once_on_api_page(self):
-        response = self.client.post(reverse('core:api_key_create'), {'name': 'AI Noter'})
+        response = self.client.post(
+            reverse('core:api_key_create'), {'name': 'AI Noter', 'scopes': ['upload']})
         self.assertRedirects(response, reverse('core:settings_api_keys'), fetch_redirect_response=False)
         plaintext = self.client.session['new_api_key']
         first = self.client.get(reverse('core:settings_api_keys'))

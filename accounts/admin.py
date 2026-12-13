@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
@@ -32,13 +33,28 @@ class AuditEventAdmin(ModelAdmin):
         return request.user.is_superuser
 
 
+class ApiKeyAdminForm(forms.ModelForm):
+    scopes = forms.MultipleChoiceField(
+        label=_('scopes'),
+        choices=ApiKey.SCOPE_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        initial=['upload'],
+        help_text=ApiKey._meta.get_field('scopes').help_text,
+    )
+
+    class Meta:
+        model = ApiKey
+        fields = '__all__'
+
+
 @admin.register(ApiKey)
 class ApiKeyAdmin(ModelAdmin):
-    list_display = ('name', 'owner', 'key_prefix', 'is_active', 'last_used_at', 'created_at')
+    form = ApiKeyAdminForm
+    list_display = ('name', 'owner', 'key_prefix', 'scopes', 'is_active', 'last_used_at', 'created_at')
     list_filter = ('is_active',)
     search_fields = ('name', 'owner__username', 'key_prefix')
     readonly_fields = ('key_prefix', 'last_used_at', 'created_at')
-    fields = ('owner', 'name', 'is_active', 'key_prefix', 'last_used_at', 'created_at')
+    fields = ('owner', 'name', 'scopes', 'is_active', 'key_prefix', 'last_used_at', 'created_at')
 
     def save_model(self, request, obj, form, change):
         if not change:

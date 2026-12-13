@@ -1,4 +1,4 @@
-"""Device API status endpoints: optional ?format= output (text/segments/txt/srt/vtt)."""
+"""API v1 job status endpoint: optional ?format= output (text/segments/txt/srt/vtt)."""
 import re
 import uuid
 
@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 
 from accounts.models import ApiKey
 from core.export_utils import generate_transcription_txt
-from core.models import MediaFile, Transcription
+from core.models import MediaFile, SiteSettings, Transcription
 
 SEGMENTS = [
     {'start': 22.0, 'end': 24.1, 'speaker': 'SPEAKER_00', 'text': ' Konec.'},
@@ -19,11 +19,13 @@ TEXT = 'Konec. Dobry den, slysime se? Ano.'
 CONSUMER_HEADER = re.compile(r'^\[\d{2}:\d{2}:\d{2}\]( SPEAKER_\d+:)?$')
 
 
-class DeviceApiFormatTest(TestCase):
-    base = '/api/device/recordings'
+class ApiV1JobsFormatTest(TestCase):
+    base = '/api/v1/jobs'
+    ephemeral = False
 
     def setUp(self):
         cache.clear()
+        SiteSettings.objects.update_or_create(pk=1, defaults={'api_enabled': True})
         self.user = User.objects.create_user('fmt', 'fmt@example.com', 'pw')
         self.key, self.pt = ApiKey.create_key(self.user, 'device')
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {self.pt}'}
@@ -34,7 +36,7 @@ class DeviceApiFormatTest(TestCase):
             owner=self.user, media_file=media,
             status=Transcription.Status.COMPLETED, language='cs',
             text=TEXT, segments=SEGMENTS,
-            is_ephemeral=self.base.endswith('notes'))
+            is_ephemeral=self.ephemeral, created_by_api_key=self.key)
 
     def _get(self, job_id, fmt=None):
         url = f'{self.base}/{job_id}'
@@ -128,7 +130,7 @@ class DeviceApiFormatTest(TestCase):
 
 
 @override_settings(OIDC_RP_CLIENT_ID='')  # no SSO session-refresh redirect
-class DeviceApiTxtMatchesWebExportTest(DeviceApiFormatTest):
+class ApiV1JobsTxtMatchesWebExportTest(ApiV1JobsFormatTest):
     """format=txt vs. the real UI download (/transcriptions/<pk>/export/txt/)."""
 
     def test_txt_byte_identical_to_web_export(self):
@@ -145,8 +147,8 @@ class DeviceApiTxtMatchesWebExportTest(DeviceApiFormatTest):
         self.assertEqual(api_txt.encode('utf-8'), web.content)
 
 
-class DeviceApiNotesFormatTest(DeviceApiFormatTest):
-    base = '/api/device/notes'
+class ApiV1JobsNotesFormatTest(ApiV1JobsFormatTest):
+    ephemeral = True
 
     def test_expired_note_404(self):
         from datetime import timedelta

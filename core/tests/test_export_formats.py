@@ -1,5 +1,5 @@
 """Export formats: admin-configurable list, SRT/VTT in the UI, AI Act switch
-"metadata formats only" for the web export and the device API."""
+"metadata formats only" for the web export and the API."""
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase
@@ -147,13 +147,14 @@ class ExportFormatsViewTest(TestCase):
         self.assertNotIn('/export/', html)
 
 
-class DeviceApiAiDisclosureTest(TestCase):
-    base = '/api/device/recordings'
+class ApiV1AiDisclosureTest(TestCase):
+    base = '/api/v1/jobs'
 
     def setUp(self):
         cache.clear()
         self.user = User.objects.create_user('dev', 'dev@example.com', 'pw')
-        _key, token = ApiKey.create_key(self.user, 'device')
+        SiteSettings.objects.update_or_create(pk=1, defaults={'api_enabled': True})
+        key, token = ApiKey.create_key(self.user, 'device')
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {token}'}
         media = MediaFile.objects.create(
             owner=self.user, original_filename='meeting.wav', file_size=1000,
@@ -161,7 +162,7 @@ class DeviceApiAiDisclosureTest(TestCase):
         self.t = Transcription.objects.create(
             owner=self.user, media_file=media,
             status=Transcription.Status.COMPLETED, language='cs',
-            text='Dobry den. Ano.', segments=SEGMENTS)
+            text='Dobry den. Ano.', segments=SEGMENTS, created_by_api_key=key)
 
     def _get(self, fmt=None):
         url = f'{self.base}/{self.t.id}' + (f'?format={fmt}' if fmt else '')

@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 
@@ -168,3 +169,37 @@ def get_transcription_or_404(user, pk, action, queryset=None):
     transcription.access = get_access(user, transcription)
     require(transcription.access, action)
     return transcription
+
+
+def api_readable(user):
+    """Transcriptions an API caller may read: own, or shared with export allowed.
+
+    The one authorized queryset of the read API (list, search, detail, content).
+    Device notes (ephemeral) are never included.
+    """
+    if not is_valid_principal(user):
+        return Transcription.objects.none()
+    exportable = Share.objects.usable_by(user).filter(allow_export=True).values('transcription_id')
+    return Transcription.objects.visible().filter(Q(owner=user) | Q(pk__in=exportable))
+
+
+def api_summary_visible_q(user):
+    """Q over Transcription: rows whose summary the user may see (same rule as
+    api_summary_visible_ids, for use inside a larger query)."""
+    if not is_valid_principal(user):
+        return Q(pk__in=[])
+    with_summary = Share.objects.usable_by(user).filter(include_summary=True).values('transcription_id')
+    return Q(owner=user) | Q(pk__in=with_summary)
+
+
+def api_summary_visible_ids(user, ids):
+    """Subset of ids whose summary the user may see: own, or any usable share
+    that includes summaries (flags add up across shares, see combine). One query."""
+    ids = list(ids)
+    if not ids or not is_valid_principal(user):
+        return set()
+    with_summary = Share.objects.usable_by(user).filter(include_summary=True).values('transcription_id')
+    return set(
+        Transcription.objects.filter(pk__in=ids)
+        .filter(Q(owner=user) | Q(pk__in=with_summary))
+        .values_list('pk', flat=True))

@@ -2,6 +2,7 @@ from django import forms
 from django.utils.translation import get_language, gettext_lazy as _
 
 from . import languages as transcription_languages
+from accounts.models import ApiKey
 from .models import SiteSettings, Transcription, UserProfile
 
 
@@ -244,3 +245,21 @@ class PrivacySettingsForm(_ProfileSettingsFormBase):
 
     def clean_retention_transcriptions_days(self):
         return self._clean_retention('retention_transcriptions_days', self.instance.retention_transcriptions_cap)
+
+
+class ApiKeyCreateForm(forms.Form):
+    """Create an API key: a label and at least one scope."""
+
+    name = forms.CharField(max_length=100)
+    scopes = forms.MultipleChoiceField(
+        choices=ApiKey.SCOPE_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        error_messages={'required': _('Select at least one permission.')},
+    )
+
+    def __init__(self, *args, user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if user is not None and user.profile.is_summarization_secure:
+            # reading through the API sends text to a cloud LLM
+            self.fields['scopes'].choices = [
+                c for c in ApiKey.SCOPE_CHOICES if c[0] != 'read']
