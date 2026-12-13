@@ -1,6 +1,9 @@
 """Read endpoints of API v1 (stubs, replaced in later tasks)."""
 import datetime
+import json
 import uuid
+from functools import lru_cache
+from pathlib import Path
 
 from django.http import JsonResponse
 from django.utils import timezone
@@ -11,6 +14,17 @@ from accounts.models import AuditEvent
 from core import access, sharing
 from core.api_v1 import jobs, payloads
 from core.models import Share, SiteSettings, Transcription
+
+
+@lru_cache(maxsize=1)
+def _openapi_spec():
+    return json.loads(Path(__file__).with_name('openapi.json').read_text(encoding='utf-8'))
+
+
+@api_v1_endpoint()
+@ratelimit(key='user', rate='30/m', block=True)
+def openapi(request):
+    return JsonResponse(_openapi_spec())
 
 
 @api_v1_endpoint()

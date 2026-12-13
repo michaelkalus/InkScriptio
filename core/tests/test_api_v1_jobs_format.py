@@ -1,4 +1,4 @@
-"""Device API status endpoints: optional ?format= output (text/segments/txt/srt/vtt)."""
+"""API v1 job status endpoint: optional ?format= output (text/segments/txt/srt/vtt)."""
 import re
 import uuid
 

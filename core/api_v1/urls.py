@@ -3,6 +3,7 @@ from django.urls import path
 from core.api_v1 import jobs, read, search
 
 urlpatterns = [
+    path('openapi.json', read.openapi, name='api_v1_openapi'),
     path('me', read.me, name='api_v1_me'),
     path('transcriptions', read.transcription_list,
          name='api_v1_transcriptions'),

@@ -1,7 +1,7 @@
 """API v1 upload and job polling (Bearer-token JSON API, outside i18n).
 
 Field names job_id, status, transcript and the status enum
-queued/processing/done/error are fixed (consumed by device firmware).
+queued/processing/done/error are fixed (consumed by API clients such as the device firmware).
 All responses (including errors) are English JSON.
 """
 import hashlib
@@ -94,7 +94,7 @@ def ai_disclosure_for(with_summary: bool) -> dict:
 
 
 def job_status_payload(transcription) -> dict:
-    """Device-facing status payload for a job. Single source of truth.
+    """Status payload of a key-bound job. Single source of truth.
 
     Contract invariant: whenever status == 'done', the 'transcript' key is
     present in the SAME payload. complete() persists status + text + segments in
@@ -102,9 +102,9 @@ def job_status_payload(transcription) -> dict:
     only for a genuinely silent recording). Building every response here
     guarantees the invariant holds for ALL paths that can report 'done' -
     including the idempotent re-upload path, which previously returned 'done'
-    with no 'transcript' and made the device store an empty file, then stop
+    with no 'transcript' and made a client store an empty file, then stop
     polling. done+'' is a valid FINAL state (silent clip); done without the key
-    is never emitted, so the device can trust 'done' == "text is here".
+    is never emitted, so a client can trust 'done' == "text is here".
     """
     api_status = STATUS_MAP.get(transcription.status, 'processing')
     payload = {'status': api_status}
@@ -277,7 +277,7 @@ def _existing_job_response(transcription, request) -> JsonResponse:
 
     Uses the shared status payload so a re-upload of a job that already finished
     reports 'done' WITH its transcript in the same response - never 'done' with
-    the transcript missing (which made the device store an empty file).
+    the transcript missing (which made a client store an empty file).
     """
     payload = {'job_id': str(transcription.id)}
     if transcription.created_by_api_key_id == request.api_key.pk:
