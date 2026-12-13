@@ -72,7 +72,7 @@ def _date_param(params, name):
         return None
     try:
         return datetime.date.fromisoformat(raw)
-    except ValueError:
+    except (ValueError, TypeError):
         raise BadParam(f'{name} must be an ISO date (YYYY-MM-DD)')
 
 
@@ -80,10 +80,14 @@ def _day_start(day):
     return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
 
 
-def _filtered(request):
-    """Authorized queryset narrowed by the list filters. Raises BadParam."""
+def _filtered(request, params=None):
+    """Authorized queryset narrowed by the list filters. Raises BadParam.
+
+    params defaults to the query string; search passes its JSON body (no status there).
+    """
     user = request.user
-    params = request.GET
+    if params is None:
+        params = request.GET
     scope = params.get('scope', 'all')
     if scope not in ('all', 'own', 'shared'):
         raise BadParam('scope must be all, own or shared')
@@ -99,6 +103,8 @@ def _filtered(request):
     elif scope == 'shared':
         qs = qs.exclude(owner=user)
     tag = params.get('tag')
+    if tag is not None and not isinstance(tag, str):
+        raise BadParam('tag must be a string')
     if tag:
         qs = qs.filter(owner=user, tags__name=tag, tags__owner=user)
     if status:
