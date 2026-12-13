@@ -155,6 +155,10 @@ class ApiKey(models.Model):
 
     KEY_PREFIX = 'ink_'
     SCOPES = ('read', 'upload')
+    SCOPE_CHOICES = (
+        ('read', _('Read transcriptions')),
+        ('upload', _('Upload recordings')),
+    )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')

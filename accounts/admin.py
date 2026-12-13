@@ -36,7 +36,7 @@ class AuditEventAdmin(ModelAdmin):
 class ApiKeyAdminForm(forms.ModelForm):
     scopes = forms.MultipleChoiceField(
         label=_('scopes'),
-        choices=[(s, s) for s in ApiKey.SCOPES],
+        choices=ApiKey.SCOPE_CHOICES,
         widget=forms.CheckboxSelectMultiple,
         initial=['upload'],
         help_text=ApiKey._meta.get_field('scopes').help_text,

@@ -7339,3 +7339,15 @@ msgstr "vytvořeno API klíčem"
 
 msgid "scopes"
 msgstr "oprávnění"
+
+msgid "Read transcriptions"
+msgstr "Číst přepisy"
+
+msgid "Upload recordings"
+msgstr "Nahrávat nahrávky"
+
+msgid "Select at least one permission."
+msgstr "Vyberte aspoň jedno oprávnění."
+
+msgid "The API is switched off by the administrator."
+msgstr "API je vypnuté administrátorem."
