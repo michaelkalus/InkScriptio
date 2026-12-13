@@ -55,6 +55,7 @@ The examples assume `KEY=ink_...` and `BASE=https://your-server`.
 | 409 | `duplicate` (+ `job_id`) | see [uploading](#uploading-a-recording) |
 | 413 | `file too large` | over the upload limit |
 | 429 | `rate limited` | limit exceeded; the `Retry-After` header says how many seconds to wait |
+| 503 | `queue unavailable` | the recording could not be queued and nothing was kept; repeat it with the same `device_id` + `recording_id` after `Retry-After` seconds |
 
 When the administrator has the AI disclosure switched on (AI Act art. 50), the detail, every content format, search results and the job payload carry an `ai_disclosure` object, e.g. `{"transcript": "Přepis vytvořila AI", "summary": "Shrnutí vytvořila AI"}`. With the notice off the field is absent. Keep it when you store the output.
 

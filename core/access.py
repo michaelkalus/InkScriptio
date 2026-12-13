@@ -183,6 +183,15 @@ def api_readable(user):
     return Transcription.objects.visible().filter(Q(owner=user) | Q(pk__in=exportable))
 
 
+def api_summary_visible_q(user):
+    """Q over Transcription: rows whose summary the user may see (same rule as
+    api_summary_visible_ids, for use inside a larger query)."""
+    if not is_valid_principal(user):
+        return Q(pk__in=[])
+    with_summary = Share.objects.usable_by(user).filter(include_summary=True).values('transcription_id')
+    return Q(owner=user) | Q(pk__in=with_summary)
+
+
 def api_summary_visible_ids(user, ids):
     """Subset of ids whose summary the user may see: own, or any usable share
     that includes summaries (flags add up across shares, see combine). One query."""

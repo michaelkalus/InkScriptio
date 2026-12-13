@@ -55,6 +55,7 @@ Příklady předpokládají `KEY=ink_...` a `BASE=https://vas-server`.
 | 409 | `duplicate` (+ `job_id`) | viz [nahrání](#nahrani-nahravky) |
 | 413 | `file too large` | přes limit nahrání |
 | 429 | `rate limited` | překročen limit; hlavička `Retry-After` říká, kolik sekund počkat |
+| 503 | `queue unavailable` | nahrávku se nepodařilo zařadit do fronty a nic se neuložilo; zopakujte ji se stejným `device_id` + `recording_id` po `Retry-After` sekundách |
 
 Má-li administrátor zapnuté označení AI (AI Act čl. 50), nese detail, každý formát obsahu, výsledky hledání i odpověď o úloze objekt `ai_disclosure`, např. `{"transcript": "Přepis vytvořila AI", "summary": "Shrnutí vytvořila AI"}`. Při vypnutém označení pole chybí. Při ukládání výstupu ho zachovejte.
 

@@ -805,6 +805,9 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "queue unavailable: the job could not be queued and was dropped; retry after `Retry-After` seconds with the same device_id + recording_id."
           }
         }
       }

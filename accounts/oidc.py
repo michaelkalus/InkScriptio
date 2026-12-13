@@ -279,6 +279,9 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             return None
 
         if user:
+            # A silent session refresh re-checks groups but skips auth.login(),
+            # so last_login would go stale; the API read gate relies on it.
+            type(user).objects.filter(pk=user.pk).update(last_login=timezone.now())
             AuditEvent.log(
                 AuditEvent.EventType.SSO_LOGIN_SUCCESS,
                 request=request,
@@ -318,6 +321,10 @@ class ConditionalSessionRefresh(SessionRefresh):
 
     def process_request(self, request):
         if not getattr(settings, 'OIDC_RP_CLIENT_ID', ''):
+            return None
+        if request.path.startswith('/api/v1/'):
+            # Bearer-key API: a stale browser session cookie must not turn a
+            # JSON response into a redirect to the identity provider.
             return None
         return super().process_request(request)
 

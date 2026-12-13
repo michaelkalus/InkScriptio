@@ -49,6 +49,9 @@ def me(request):
 
 
 PAGE_SIZE_DEFAULT = 20
+# Keeps day arithmetic and time zone conversion away from date.min / date.max.
+DATE_MIN = datetime.date(1970, 1, 1)
+DATE_MAX = datetime.date(9998, 12, 31)
 PAGE_SIZE_MAX = 100
 PAGE_MAX = 10000
 OFFSET_MAX = 10 ** 9
@@ -86,9 +89,12 @@ def _date_param(params, name):
     if raw is None:
         return None
     try:
-        return datetime.date.fromisoformat(raw)
+        day = datetime.date.fromisoformat(raw)
     except (ValueError, TypeError):
         raise BadParam(f'{name} must be an ISO date (YYYY-MM-DD)')
+    if not DATE_MIN <= day <= DATE_MAX:
+        raise BadParam(f'{name} must be between {DATE_MIN} and {DATE_MAX}')
+    return day
 
 
 def _day_start(day):

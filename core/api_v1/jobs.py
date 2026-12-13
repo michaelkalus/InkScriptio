@@ -401,7 +401,18 @@ def upload_recording(request):
     if not is_ephemeral:
         _attach_tags(transcription, meta, request.api_key)
 
-    task = transcribe_audio.delay(str(transcription.id))
+    try:
+        task = transcribe_audio.delay(str(transcription.id))
+    except Exception:
+        # Broker down: drop the pending job so the client's retry with the same
+        # device_id + recording_id starts over instead of finding a job that
+        # was never queued.
+        logger.exception('API upload: could not queue transcription %s', transcription.id)
+        transcription.delete()
+        media_file.delete()
+        response = JsonResponse({'error': 'queue unavailable'}, status=503)
+        response['Retry-After'] = '60'
+        return response
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 

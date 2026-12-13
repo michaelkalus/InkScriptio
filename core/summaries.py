@@ -1,7 +1,8 @@
 """Small helpers about AI summary results (no heavy imports, usable from API code)."""
 
 # Summary result statuses that mean "not a usable summary yet".
-_UNFINISHED_SUMMARY_STATUSES = ('queued', 'processing', 'failed', 'error')
+UNFINISHED_SUMMARY_STATUSES = ('queued', 'processing', 'failed', 'error')
+_UNFINISHED_SUMMARY_STATUSES = UNFINISHED_SUMMARY_STATUSES
 
 
 def is_usable_summary(summary):

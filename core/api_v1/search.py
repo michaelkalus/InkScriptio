@@ -2,7 +2,8 @@
 import json
 import re
 
-from django.db.models import Q, TextField
+from django.db.models import OuterRef, Q, Subquery, TextField
+from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Cast
 from django.http import JsonResponse
 from django_ratelimit.decorators import ratelimit
@@ -13,6 +14,7 @@ from core import access
 from core.api_v1 import jobs, payloads
 from core.api_v1.read import PAGE_MAX, BadParam, _bad, _filtered
 from core.models import AIToolResult
+from core.summaries import UNFINISHED_SUMMARY_STATUSES
 
 Q_MIN, Q_MAX = 2, 200
 LIMIT_DEFAULT, LIMIT_MAX = 10, 50
@@ -108,21 +110,32 @@ def search(request):
     except BadParam as exc:
         return _bad(str(exc))
 
-    summary_ids = set(
+    # Summary hits stay in SQL: only the newest usable summary counts (as in
+    # payloads.latest_usable_summary) and only where the caller may see it.
+    latest_summary_text = (
         AIToolResult.objects.filter(
-            transcription__in=qs, tool_type=AIToolResult.ToolType.SUMMARY,
-            result__text__icontains=q).values_list('transcription_id', flat=True))
-    summary_visible = access.api_summary_visible_ids(user, list(summary_ids)) if summary_ids else set()
+            transcription=OuterRef('pk'), tool_type=AIToolResult.ToolType.SUMMARY)
+        .filter(Q(result__status__isnull=True)
+                | ~Q(result__status__in=UNFINISHED_SUMMARY_STATUSES))
+        .order_by('-created_at')
+        .annotate(summary_text=KeyTextTransform('text', 'result'))
+        .values('summary_text')[:1])
+    summary_hit = Q(latest_summary_text__icontains=q) & access.api_summary_visible_q(user)
 
     # Segment text is in Transcription.text; from segments only speaker values are
     # searched (a plain cast would match JSON keys and numbers on every row).
     # SQLite stores non-ASCII inside JSON escaped (dev/test only); PostgreSQL jsonb is fine.
-    speaker_re = r'"speaker": "[^"]*' + re.escape(q)
-    candidates = qs.annotate(segments_text=Cast('segments', TextField())).filter(
+    # (?:[^"\\]|\\.)* walks over escaped quotes inside the speaker value.
+    speaker_re = r'"speaker": "(?:[^"\\]|\\.)*' + re.escape(q)
+    # alias(), not annotate(): filter only, never loaded into the rows.
+    candidates = qs.alias(
+        segments_text=Cast('segments', TextField()),
+        latest_summary_text=Subquery(latest_summary_text),
+    ).filter(
         Q(text__icontains=q) | Q(segments_text__iregex=speaker_re) | Q(title__icontains=q)
         | Q(media_file__original_filename__icontains=q)
         | Q(original_filename_snapshot__icontains=q)
-        | Q(pk__in=summary_visible))
+        | summary_hit)
     # No distinct(): every filter is a pk__in, a forward FK or the (name, owner)-unique tag join.
     window = (payloads.with_item_relations(candidates).defer(*DEFERRED_FIELDS)
               .order_by('-created_at', 'id')[:SEARCH_CANDIDATE_CAP + 1])
@@ -134,6 +147,7 @@ def search(request):
             break
         rows.append(t)
 
+    summary_visible = access.api_summary_visible_ids(user, [t.pk for t in rows]) if rows else set()
     q_cf = q.casefold()
     hits = []
     for t in rows:
