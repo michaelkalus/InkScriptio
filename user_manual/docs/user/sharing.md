@@ -55,6 +55,9 @@ Co má jen díky odkazu pro organizaci, dál předat nemůže.
   umělá inteligence. Formát SRT, do kterého upozornění vložit nelze, příjemce
   při zapnutém upozornění nedostane. Exportovaný soubor už aplikace nemá pod kontrolou; export
   povolujte jen tam, kde to nevadí.
+- Povolený export zpřístupní přepis příjemci i přes [API](api.md), například
+  jeho AI asistentovi. Shrnutí jen tehdy, když sdílení shrnutí zahrnuje. Bez
+  povoleného exportu přes API sdílený přepis vidět není.
 
 - Nahrávku lze příjemci jen přehrát. Stažení původního souboru nabízeno není.
   Počítejte ale s tím, že kdo může nahrávku přehrát, může si ji technicky
