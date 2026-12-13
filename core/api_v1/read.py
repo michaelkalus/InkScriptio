@@ -219,9 +219,11 @@ def transcription_content(request, pk):
     try:
         offset = _int_param(params, 'offset', 0, 0, OFFSET_MAX)
         revision = _int_param(params, 'revision', None, 0)
-        limit_max = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_MAX
-        limit_default = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_DEFAULT
-        limit = _int_param(params, 'limit', limit_default, 1, limit_max)
+        limit = None
+        if fmt not in EXPORT_FORMATS:
+            limit_max = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_MAX
+            limit_default = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_DEFAULT
+            limit = _int_param(params, 'limit', limit_default, 1, limit_max)
     except BadParam as exc:
         return _bad(str(exc))
 
@@ -260,9 +262,6 @@ def transcription_content(request, pk):
             'next_offset': index if index < total else None,
             'revision': t.revision,
         }
-        disclosure = jobs.ai_disclosure_for(False)
-        if disclosure:
-            data['ai_disclosure'] = disclosure
     elif fmt == 'text':
         full = t.text or ''
         end = offset + limit
@@ -287,5 +286,8 @@ def transcription_content(request, pk):
             t.access = access.get_access(user, t)
             sharing.log_export(request, t, format=fmt, via='api')
 
+    disclosure = jobs.ai_disclosure_for(False)
+    if disclosure:
+        data['ai_disclosure'] = disclosure
     _audit_read(request, t, 'content', format=fmt, offset=offset)
     return JsonResponse(data)

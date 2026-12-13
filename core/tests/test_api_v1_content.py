@@ -8,6 +8,8 @@ from core.models import Share, Transcription
 from core.tests.sharing_base import SECRET
 from core.tests.test_api_v1_read import ApiV1ReadTestCase
 
+URL = '/api/v1/transcriptions'
+
 
 def make_segments(n, text='word'):
     return [{'start': float(i), 'end': float(i) + 1, 'text': f'{text}{i}', 'speaker': 'S'}
@@ -18,8 +20,6 @@ class ContentTestBase(ApiV1ReadTestCase):
     def content(self, user, pk=None, **params):
         return self.get(user, f'{URL}/{pk or self.t.pk}/content', **params)
 
-
-URL = '/api/v1/transcriptions'
 
 
 class ContentSegmentsTest(ContentTestBase):
@@ -216,13 +216,17 @@ class ContentAuditDisclosureTest(ContentTestBase):
         self.assertFalse(AuditEvent.objects.filter(
             event_type=AuditEvent.EventType.SHARED_EXPORT).exists())
 
-    def test_ai_disclosure_only_on_segments_when_on(self):
+    def test_ai_disclosure_on_every_format_when_on(self):
         self.site.ai_disclosure_transcription_enabled = True
         self.site.ai_disclosure_transcription_text = 'AI transcript'
         self.site.save()
-        self.assertEqual(self.content(self.owner).json()['ai_disclosure']['transcript'],
-                         'AI transcript')
+        for fmt in ('segments', 'text', 'txt', 'vtt'):
+            data = self.content(self.owner, format=fmt).json()
+            self.assertEqual(data['ai_disclosure']['transcript'], 'AI transcript', fmt)
+
+    def test_ai_disclosure_absent_when_off(self):
         self.site.ai_disclosure_transcription_enabled = False
         self.site.ai_disclosure_summary_enabled = False
         self.site.save()
-        self.assertNotIn('ai_disclosure', self.content(self.owner).json())
+        for fmt in ('segments', 'text', 'txt', 'vtt'):
+            self.assertNotIn('ai_disclosure', self.content(self.owner, format=fmt).json(), fmt)
