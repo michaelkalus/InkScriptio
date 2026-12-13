@@ -47,9 +47,10 @@ The examples assume `KEY=ink_...` and `BASE=https://your-server`.
 | 403 | `api disabled` | the administrator has the API switched off |
 | 403 | `insufficient scope` (+ `required`) | the key lacks the permission |
 | 403 | `secure mode` | reading refused because of secure mode |
-| 404 | `not found` | unknown, malformed, ephemeral or inaccessible id (all look the same) |
-| 405 | `method not allowed` | wrong HTTP method |
+| 404 | `not found` | unknown, malformed or inaccessible id (all look the same); on the read endpoints also an ephemeral note (`/jobs` returns your own notes) |
+| 405 | `method not allowed` | wrong HTTP method; the `Allow` header names the right one |
 | 409 | `not ready` (+ `status`) / `revision changed` (+ `revision`) | see [content](#transcription-content) |
+| 409 | `duplicate` (+ `job_id`) | see [uploading](#uploading-a-recording) |
 | 413 | `file too large` | over the upload limit |
 | 429 | `rate limited` | limit exceeded; the `Retry-After` header says how many seconds to wait |
 
@@ -148,12 +149,13 @@ Scope `read`, **POST with a JSON body**: `q` (2 to 200 characters, required), `l
        "speaker": "SPEAKER_01", "snippet": "…the board decided on…"}
     ]
   }],
-  "page": 1, "limit": 10, "total": 3, "next_page": null
+  "page": 1, "limit": 10, "total": 3, "next_page": null, "truncated": false
 }
 ```
 
 - `matches` holds up to 3 hits, `match_count` the total. `field` is `segment`, `speaker`, `title` (also the file name), `summary`, or `text` (only when nothing else matched but the full text did, for example a phrase spanning two segments).
 - Matching is **case-insensitive but accent-sensitive**: `predstavenstvo` does not find `představenstvo`. A client should try both spellings.
+- At most the **newest 500** candidate transcriptions are scanned per search. When more match, `truncated` is `true` and `total` and the pages cover only those 500; narrow the query or add `from`, `to`, `tag` or `scope`.
 - The query itself is never written to the audit log (only its length).
 
 ## Uploading a recording
@@ -166,7 +168,7 @@ curl -X POST -H "Authorization: Bearer $KEY" \
 
 Scope `upload`, `multipart/form-data` with the parts `meta` (JSON, all fields optional) and `audio`.
 
-- `device_id` + `recording_id` — when both are set, **duplicate protection** applies: sending the same recording again (e.g. after a connection drop) creates no second transcription but returns the original job (`200` instead of `201`). Another key never gets the content of a job it did not create, only `job_id` and `status`.
+- `device_id` + `recording_id` — when both are set, **duplicate protection** applies: sending the same recording again (e.g. after a connection drop) creates no second transcription but returns the original job (`200` instead of `201`) with the same payload as [polling](#polling-a-job). When the job was created by another key, in the web interface or before the upgrade to API v1, the answer is `409 {"error": "duplicate", "job_id": "<id>"}` without any content.
 - `title`, `language` (an enabled transcription language; the default language if missing or invalid), `tags` (array or comma-separated text, max 10), `notify_on_completion`, `delete_after_transcription`. Invalid metadata does not fail the upload.
 - **Auto-tag:** every recording also gets a tag from the **name of the key** (key "AI Noter" → tag `ai noter`).
 - **`"ephemeral": true`** (a JSON boolean) makes the upload a short-lived note: it is invisible in the application and in the read API, gets no tags, its audio is deleted as soon as the transcription ends and the whole record is purged after `note_retention_hours` (default 24 h). The text stays available through the job endpoint for that time. Duplicate protection of notes is separate from recordings.
@@ -197,7 +199,7 @@ An exceeded limit returns `429` with `Retry-After`.
 
 ## Migrating from the Device API
 
-The old `/api/device/*` routes were removed. Update devices before upgrading:
+The old `/api/device/*` routes were removed. Upgrade the server and the device firmware together. Jobs uploaded before the upgrade are not reachable through `/api/v1/jobs` (read them in the web interface); sending them again returns `409 duplicate`.
 
 | before | now |
 |---|---|

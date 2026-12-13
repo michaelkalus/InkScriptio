@@ -47,9 +47,10 @@ Příklady předpokládají `KEY=ink_...` a `BASE=https://vas-server`.
 | 403 | `api disabled` | administrátor má API vypnuté |
 | 403 | `insufficient scope` (+ `required`) | klíč nemá potřebné oprávnění |
 | 403 | `secure mode` | čtení odmítnuto kvůli zabezpečenému režimu |
-| 404 | `not found` | neznámé, chybně zadané, dočasné nebo nepřístupné id (všechny vypadají stejně) |
-| 405 | `method not allowed` | špatná HTTP metoda |
+| 404 | `not found` | neznámé, chybně zadané nebo nepřístupné id (všechny vypadají stejně); u čtecích endpointů i dočasná poznámka (`/jobs` vaše vlastní poznámky vrací) |
+| 405 | `method not allowed` | špatná HTTP metoda; hlavička `Allow` uvádí správnou |
 | 409 | `not ready` (+ `status`) / `revision changed` (+ `revision`) | viz [obsah](#obsah-prepisu) |
+| 409 | `duplicate` (+ `job_id`) | viz [nahrání](#nahrani-nahravky) |
 | 413 | `file too large` | přes limit nahrání |
 | 429 | `rate limited` | překročen limit; hlavička `Retry-After` říká, kolik sekund počkat |
 
@@ -148,15 +149,16 @@ Oprávnění `read`, **POST s tělem JSON**: `q` (2 až 200 znaků, povinné), `
        "speaker": "SPEAKER_01", "snippet": "…the board decided on…"}
     ]
   }],
-  "page": 1, "limit": 10, "total": 3, "next_page": null
+  "page": 1, "limit": 10, "total": 3, "next_page": null, "truncated": false
 }
 ```
 
 - `matches` obsahuje nejvýše 3 nálezy, `match_count` jejich celkový počet. `field` je `segment`, `speaker`, `title` (i název souboru), `summary` nebo `text` (jen když nic jiného nenašlo, ale celý text ano, například fráze přes hranici dvou segmentů).
 - Hledá se **bez rozlišení velkých a malých písmen, ale s rozlišením diakritiky**: `predstavenstvo` nenajde `představenstvo`. Klient by měl zkusit obě podoby.
+- Jedno hledání projde nejvýše **500 nejnovějších** kandidátních přepisů. Když jich odpovídá víc, je `truncated` rovno `true` a `total` i stránky pokrývají jen těchto 500; zužte dotaz nebo přidejte `from`, `to`, `tag` či `scope`.
 - Samotný dotaz se do auditního logu nikdy nezapisuje (jen jeho délka).
 
-## Nahrání nahrávky
+## Nahrání nahrávky { #nahrani-nahravky }
 
 ```bash
 curl -X POST -H "Authorization: Bearer $KEY" \
@@ -166,14 +168,14 @@ curl -X POST -H "Authorization: Bearer $KEY" \
 
 Oprávnění `upload`, `multipart/form-data` s částmi `meta` (JSON, všechna pole nepovinná) a `audio`.
 
-- `device_id` + `recording_id` — jsou-li vyplněna obě, platí **ochrana proti duplicitě**: opětovné odeslání téže nahrávky (např. po výpadku spojení) nevytvoří druhý přepis, ale vrátí původní úlohu (`200` místo `201`). Jiný klíč nikdy nedostane obsah úlohy, kterou nevytvořil, jen `job_id` a `status`.
+- `device_id` + `recording_id` — jsou-li vyplněna obě, platí **ochrana proti duplicitě**: opětovné odeslání téže nahrávky (např. po výpadku spojení) nevytvoří druhý přepis, ale vrátí původní úlohu (`200` místo `201`) se stejným obsahem jako [dotaz na úlohu](#dotaz-na-ulohu). Pokud úlohu vytvořil jiný klíč, webové rozhraní nebo vznikla před přechodem na API v1, odpověď je `409 {"error": "duplicate", "job_id": "<id>"}` bez jakéhokoli obsahu.
 - `title`, `language` (povolený jazyk přepisu; při chybějící nebo neplatné hodnotě výchozí jazyk), `tags` (pole nebo text oddělený čárkami, max 10), `notify_on_completion`, `delete_after_transcription`. Neplatná metadata nahrání neshodí.
 - **Automatický štítek:** každá nahrávka dostane i štítek podle **názvu klíče** (klíč „AI Noter" → štítek `ai noter`).
 - **`"ephemeral": true`** (JSON boolean) udělá z nahrání krátkodobou poznámku: v aplikaci ani ve čtecím API není vidět, nedostane štítky, zvuk se smaže hned po dokončení přepisu a celý záznam se odstraní po `note_retention_hours` (výchozí 24 h). Text je po tu dobu dostupný přes endpoint úlohy. Ochrana proti duplicitě poznámek je oddělená od nahrávek.
 
 Odpověď: `201 {"job_id": "<id>", "status": "queued"}`. Přepis běží s výchozím modelem a strategií z vašich předvoleb (zabezpečený režim se respektuje). Limit souboru je výchozně 200 MB (zhruba 1,5 h WAV 16 kHz mono).
 
-## Dotaz na úlohu
+## Dotaz na úlohu { #dotaz-na-ulohu }
 
 ```bash
 curl -H "Authorization: Bearer $KEY" "$BASE/api/v1/jobs/<job_id>?format=segments"
@@ -197,7 +199,7 @@ Překročený limit vrací `429` s `Retry-After`.
 
 ## Přechod z Device API { #prechod-z-device-api }
 
-Staré cesty `/api/device/*` byly odstraněny. Zařízení upravte před aktualizací:
+Staré cesty `/api/device/*` byly odstraněny. Server a firmware zařízení aktualizujte současně. Úlohy nahrané před aktualizací nejsou přes `/api/v1/jobs` dostupné (přečtěte je ve webovém rozhraní); jejich opětovné odeslání vrátí `409 duplicate`.
 
 | dříve | nyní |
 |---|---|
