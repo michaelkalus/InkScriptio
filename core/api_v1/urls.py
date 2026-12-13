@@ -6,6 +6,8 @@ urlpatterns = [
     path('me', read.me, name='api_v1_me'),
     path('transcriptions', read.transcription_list,
          name='api_v1_transcriptions'),
+    path('transcriptions/<str:pk>', read.transcription_detail,
+         name='api_v1_transcription'),
     path('recordings', jobs.upload_recording, name='api_v1_recordings'),
     path('jobs/<str:job_id>', jobs.job_status, name='api_v1_job'),
 ]

@@ -79,6 +79,20 @@ def _apply_output_format(payload: dict, transcription, fmt: str, request) -> Non
             payload['transcript'] = generate_transcription_vtt(transcription)
 
 
+def ai_disclosure_for(with_summary: bool) -> dict:
+    """AI Act art. 50 notices as metadata; only what the admin switched on."""
+    site_settings = SiteSettings.get()
+    disclosure = {}
+    transcript_notice = site_settings.get_ai_disclosure('transcription')
+    if transcript_notice:
+        disclosure['transcript'] = transcript_notice
+    if with_summary:
+        summary_notice = site_settings.get_ai_disclosure('summary')
+        if summary_notice:
+            disclosure['summary'] = summary_notice
+    return disclosure
+
+
 def job_status_payload(transcription) -> dict:
     """Device-facing status payload for a job. Single source of truth.
 
@@ -107,15 +121,7 @@ def job_status_payload(transcription) -> dict:
                 break
         # AI Act art. 50: the notice travels as metadata next to the content.
         # Only present when the admin has the notice switched on.
-        site_settings = SiteSettings.get()
-        disclosure = {}
-        transcript_notice = site_settings.get_ai_disclosure('transcription')
-        if transcript_notice:
-            disclosure['transcript'] = transcript_notice
-        if 'summary' in payload:
-            summary_notice = site_settings.get_ai_disclosure('summary')
-            if summary_notice:
-                disclosure['summary'] = summary_notice
+        disclosure = ai_disclosure_for('summary' in payload)
         if disclosure:
             payload['ai_disclosure'] = disclosure
     elif api_status == 'error':
