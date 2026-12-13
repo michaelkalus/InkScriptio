@@ -275,16 +275,18 @@ def _attach_tags(transcription, meta: dict, api_key) -> None:
 def _existing_job_response(transcription, request) -> JsonResponse:
     """Idempotent re-upload response for an already-known job.
 
-    Uses the shared status payload so a re-upload of a job that already finished
-    reports 'done' WITH its transcript in the same response - never 'done' with
-    the transcript missing (which made a client store an empty file).
+    Same key: the shared status payload, so a re-upload of a finished job
+    reports 'done' WITH its transcript (never 'done' with the transcript
+    missing, which made a client store an empty file).
+    Job of another key, of the web UI or from before key binding: 409
+    duplicate with the job id only. /jobs would answer 404 for this key, so
+    a status-only 200 would leave the client with nothing to fetch.
     """
+    if transcription.created_by_api_key_id != request.api_key.pk:
+        return JsonResponse(
+            {'error': 'duplicate', 'job_id': str(transcription.id)}, status=409)
     payload = {'job_id': str(transcription.id)}
-    if transcription.created_by_api_key_id == request.api_key.pk:
-        payload.update(job_status_payload(transcription))
-    else:
-        # Job of another key (or of the web UI): never leak its content.
-        payload['status'] = STATUS_MAP.get(transcription.status, 'processing')
+    payload.update(job_status_payload(transcription))
     return JsonResponse(payload, status=200)
 
 

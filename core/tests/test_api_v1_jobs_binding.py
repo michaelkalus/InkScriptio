@@ -57,17 +57,51 @@ class ApiV1JobsBindingTest(TestCase):
         self.assertEqual(self._get(t.id, auth=self.auth2).status_code, 200)
 
     @patch('core.api_v1.jobs.transcribe_audio')
-    def test_replay_from_other_key_returns_status_only(self, mock_task):
+    def test_replay_from_other_key_is_409_duplicate_in_every_state(self, mock_task):
         mock_task.delay.return_value.id = 't'
         meta = {'device_id': 'd', 'recording_id': 'r'}
         first = self._post(meta)
-        Transcription.objects.filter(pk=first.json()['job_id']).update(
-            status=Transcription.Status.COMPLETED, text='secret text')
-        other = self._post(meta, auth=self.auth2)
-        self.assertEqual(other.status_code, 200)
-        self.assertEqual(other.json(), {'job_id': first.json()['job_id'], 'status': 'done'})
+        job_id = first.json()['job_id']
+        states = [
+            {'status': Transcription.Status.PROCESSING},
+            {'status': Transcription.Status.FAILED, 'error_message': 'secret error'},
+            {'status': Transcription.Status.COMPLETED, 'text': 'secret text'},
+        ]
+        for fields in states:
+            with self.subTest(status=fields['status']):
+                Transcription.objects.filter(pk=job_id).update(**fields)
+                other = self._post(meta, auth=self.auth2)
+                self.assertEqual(other.status_code, 409)
+                self.assertEqual(other.json(), {'error': 'duplicate', 'job_id': job_id})
+                self.assertNotIn('secret', other.content.decode())
         own = self._post(meta)
+        self.assertEqual(own.status_code, 200)
         self.assertEqual(own.json()['transcript'], 'secret text')
+
+    @patch('core.api_v1.jobs.transcribe_audio')
+    def test_replay_of_job_without_key_is_409_duplicate(self, mock_task):
+        """Jobs uploaded before the migration have no created_by_api_key."""
+        mock_task.delay.return_value.id = 't'
+        meta = {'device_id': 'd', 'recording_id': 'old'}
+        job_id = self._post(meta).json()['job_id']
+        Transcription.objects.filter(pk=job_id).update(
+            created_by_api_key=None, status=Transcription.Status.COMPLETED, text='old text')
+        r = self._post(meta)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json(), {'error': 'duplicate', 'job_id': job_id})
+
+    @patch('core.api_v1.jobs.transcribe_audio')
+    def test_same_key_replay_of_ephemeral_note_returns_full_payload(self, mock_task):
+        mock_task.delay.return_value.id = 't'
+        meta = {'device_id': 'd', 'recording_id': 'n', 'ephemeral': True}
+        job_id = self._post(meta).json()['job_id']
+        Transcription.objects.filter(pk=job_id).update(
+            status=Transcription.Status.COMPLETED, text='note text')
+        r = self._post(meta)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['job_id'], job_id)
+        self.assertEqual(r.json()['status'], 'done')
+        self.assertEqual(r.json()['transcript'], 'note text')
 
     def test_fields_status_omits_transcript(self):
         t = Transcription.objects.create(
