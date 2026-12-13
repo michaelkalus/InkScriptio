@@ -1,3 +1,6 @@
+import os
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -54,13 +57,40 @@ class ApiV1MigrationTests(TransactionTestCase):
         apps = self.migrate(self.before)
         self._user_key(apps, active_owner=False)
         apps = self.migrate(self.after)
-        self.assertFalse(apps.get_model('core', 'SiteSettings').objects.get(pk=1).api_enabled)
+        site = apps.get_model('core', 'SiteSettings').objects.filter(pk=1).first()
+        self.assertFalse(site is not None and site.api_enabled)
 
     def test_backfill_creates_singleton_when_missing(self):
         apps = self.migrate(self.before)
         apps.get_model('core', 'SiteSettings').objects.all().delete()
+        self._user_key(apps)
+        env = {'OLLAMA_BASE_URL': 'http://ollama.test:11434/v1',
+               'OLLAMA_MODEL': 'env-model', 'OLLAMA_MODEL_LARGE': 'env-model-large'}
+        with mock.patch.dict(os.environ, env):
+            apps = self.migrate(self.after)
+        site = apps.get_model('core', 'SiteSettings').objects.get(pk=1)
+        self.assertTrue(site.api_enabled)
+        self.assertEqual(site.ollama_base_url, 'http://ollama.test:11434/v1')
+        self.assertEqual(site.ollama_model, 'env-model')
+        self.assertEqual(site.ollama_model_large, 'env-model-large')
+
+    def test_backfill_creates_no_singleton_without_eligible_key(self):
+        apps = self.migrate(self.before)
+        apps.get_model('core', 'SiteSettings').objects.all().delete()
+        self._user_key(apps, key_active=False)
         apps = self.migrate(self.after)
-        self.assertTrue(apps.get_model('core', 'SiteSettings').objects.filter(pk=1).exists())
+        self.assertFalse(apps.get_model('core', 'SiteSettings').objects.exists())
+
+    def test_backfill_keeps_existing_singleton_fields(self):
+        apps = self.migrate(self.before)
+        S = apps.get_model('core', 'SiteSettings')
+        S.objects.all().delete()
+        S.objects.create(pk=1, ollama_model='kept')
+        self._user_key(apps)
+        apps = self.migrate(self.after)
+        site = apps.get_model('core', 'SiteSettings').objects.get(pk=1)
+        self.assertTrue(site.api_enabled)
+        self.assertEqual(site.ollama_model, 'kept')
 
     def test_existing_keys_get_upload_scope_and_keep_hash(self):
         apps = self.migrate(self.before)
