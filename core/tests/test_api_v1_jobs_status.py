@@ -5,23 +5,29 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from accounts.models import ApiKey
-from core.api_views import _existing_job_response, _job_status_payload
-from core.models import AIToolResult, Transcription
+from core.api_v1.jobs import _existing_job_response, job_status_payload
+from core.models import AIToolResult, SiteSettings, Transcription
 
 
-class DeviceApiStatusTest(TestCase):
+class ApiV1JobsStatusTest(TestCase):
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
+        SiteSettings.objects.update_or_create(pk=1, defaults={'api_enabled': True})
         self.user = User.objects.create_user('statususer', 's@example.com', 'pw')
         self.key, self.plaintext = ApiKey.create_key(self.user, 'device')
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {self.plaintext}'}
 
+    def _request(self):
+        from types import SimpleNamespace
+        return SimpleNamespace(api_key=self.key)
+
     def _make(self, status, **kwargs):
-        return Transcription.objects.create(owner=self.user, status=status, **kwargs)
+        return Transcription.objects.create(
+            owner=self.user, status=status, created_by_api_key=self.key, **kwargs)
 
     def _get(self, job_id):
-        return self.client.get(f'/api/device/recordings/{job_id}', **self.auth)
+        return self.client.get(f'/api/v1/jobs/{job_id}', **self.auth)
 
     def test_status_mapping_all_six(self):
         cases = [
@@ -69,7 +75,7 @@ class DeviceApiStatusTest(TestCase):
 
     def test_foreign_job_404(self):
         other = User.objects.create_user('other', 'o@example.com', 'pw')
-        t = Transcription.objects.create(owner=other, status='completed')
+        t = Transcription.objects.create(owner=other, status='completed')  # other user
         self.assertEqual(self._get(t.id).status_code, 404)
 
     def test_unknown_job_404(self):
@@ -82,7 +88,7 @@ class DeviceApiStatusTest(TestCase):
 
     def test_wrong_method_405(self):
         t = self._make(Transcription.Status.PENDING)
-        response = self.client.post(f'/api/device/recordings/{t.id}', **self.auth)
+        response = self.client.post(f'/api/v1/jobs/{t.id}', **self.auth)
         self.assertEqual(response.status_code, 405)
 
     # --- Invariant: status=="done" => 'transcript' present in the SAME response ---
@@ -98,14 +104,14 @@ class DeviceApiStatusTest(TestCase):
         had already finished stored an empty file.
         """
         t = self._make(Transcription.Status.COMPLETED, text='the real transcript')
-        body = json.loads(_existing_job_response(t).content)
+        body = json.loads(_existing_job_response(t, self._request()).content)
         self.assertEqual(body['status'], 'done')
         self.assertEqual(body['transcript'], 'the real transcript')
 
     def test_existing_job_response_processing_has_no_transcript(self):
         """A still-processing idempotent re-upload stays 'processing', no leak."""
         t = self._make(Transcription.Status.PROCESSING)
-        body = json.loads(_existing_job_response(t).content)
+        body = json.loads(_existing_job_response(t, self._request()).content)
         self.assertEqual(body['status'], 'processing')
         self.assertNotIn('transcript', body)
 
@@ -114,8 +120,8 @@ class DeviceApiStatusTest(TestCase):
         t = self._make(Transcription.Status.COMPLETED, text='final text')
         payloads = [
             self._get(t.id).json(),
-            json.loads(_existing_job_response(t).content),
-            _job_status_payload(t),
+            json.loads(_existing_job_response(t, self._request()).content),
+            job_status_payload(t),
         ]
         for body in payloads:
             if body.get('status') == 'done':
@@ -126,7 +132,7 @@ class DeviceApiStatusTest(TestCase):
         silent = self._make(Transcription.Status.COMPLETED, text='')
         for body in (
             self._get(silent.id).json(),
-            json.loads(_existing_job_response(silent).content),
+            json.loads(_existing_job_response(silent, self._request()).content),
         ):
             self.assertEqual(body['status'], 'done')
             self.assertIn('transcript', body)

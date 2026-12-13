@@ -1,9 +1,11 @@
 from django.urls import path
 
-from core.api_v1 import read
+from core.api_v1 import jobs, read
 
 urlpatterns = [
     path('me', read.me, name='api_v1_me'),
     path('transcriptions', read.transcription_list,
          name='api_v1_transcriptions'),
+    path('recordings', jobs.upload_recording, name='api_v1_recordings'),
+    path('jobs/<str:job_id>', jobs.job_status, name='api_v1_job'),
 ]

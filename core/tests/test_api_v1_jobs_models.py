@@ -5,7 +5,7 @@ from django.test import TestCase
 from core.models import MediaFile, Transcription
 
 
-class DeviceApiModelTest(TestCase):
+class ApiV1JobsModelTest(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('devuser', 'dev@example.com', 'pw')
 

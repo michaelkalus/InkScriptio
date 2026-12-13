@@ -22,7 +22,7 @@ def make_wav_bytes(num_samples=16000):
     return header + b'\x00' * data_size
 
 
-class DeviceApiUploadTest(TestCase):
+class ApiV1JobsUploadTest(TestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -34,6 +34,7 @@ class DeviceApiUploadTest(TestCase):
 
     def setUp(self):
         cache.clear()
+        SiteSettings.objects.update_or_create(pk=1, defaults={'api_enabled': True})
         self.user = User.objects.create_user('upuser', 'up@example.com', 'pw')
         self.key, self.plaintext = ApiKey.create_key(self.user, 'device')
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {self.plaintext}'}
@@ -46,9 +47,9 @@ class DeviceApiUploadTest(TestCase):
         if audio_bytes is not None:
             data['audio'] = SimpleUploadedFile(
                 'rec.wav', audio_bytes, content_type='audio/wav')
-        return self.client.post('/api/device/recordings', data, **self.auth, **extra)
+        return self.client.post('/api/v1/recordings', data, **self.auth, **extra)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_happy_path(self, mock_task):
         mock_task.delay.return_value.id = 'task-123'
         meta = {'device_id': 'noter-01', 'recording_id': 'rec_0001',
@@ -70,25 +71,25 @@ class DeviceApiUploadTest(TestCase):
         self.assertTrue(AuditEvent.objects.filter(
             event_type=AuditEvent.EventType.API_UPLOAD).exists())
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_missing_audio_400(self, mock_task):
         response = self._post(meta={'device_id': 'noter-01'})
         self.assertEqual(response.status_code, 400)
         self.assertIn('error', response.json())
         mock_task.delay.assert_not_called()
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     @override_settings(API_MAX_UPLOAD_MB=0)
     def test_oversized_413(self, mock_task):
         response = self._post(audio_bytes=self.wav)
         self.assertEqual(response.status_code, 413)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_non_media_content_400(self, mock_task):
         response = self._post(audio_bytes=b'#!/bin/sh\necho pwned' * 100)
         self.assertEqual(response.status_code, 400)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_invalid_meta_still_succeeds_with_defaults(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta='{not json', audio_bytes=self.wav)
@@ -97,14 +98,14 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(t.language, 'cs')  # default
         self.assertEqual(t.api_upload_key, '')
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_language_defaulted_when_invalid(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'language': 'xx'}, audio_bytes=self.wav)
         t = Transcription.objects.get(pk=response.json()['job_id'])
         self.assertEqual(t.language, 'cs')
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_language_defaulted_when_unhashable(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'language': ['cs']}, audio_bytes=self.wav)
@@ -112,7 +113,7 @@ class DeviceApiUploadTest(TestCase):
         t = Transcription.objects.get(pk=response.json()['job_id'])
         self.assertEqual(t.language, 'cs')
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_meta_sanitization(self, mock_task):
         mock_task.delay.return_value.id = 't'
         meta = {'device_id': 'a/../b\x00c' + 'x' * 100,
@@ -124,7 +125,7 @@ class DeviceApiUploadTest(TestCase):
         # recording_id contains ':' — must be percent-encoded, key still splits into 2 parts on first ':'
         self.assertLessEqual(len(t.media_file.original_filename), 255)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_idempotent_replay_returns_existing_job(self, mock_task):
         mock_task.delay.return_value.id = 't'
         meta = {'device_id': 'noter-01', 'recording_id': 'rec_0002'}
@@ -135,7 +136,7 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(second.json()['job_id'], first.json()['job_id'])
         self.assertEqual(Transcription.objects.count(), 1)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_secure_mode_forces_local(self, mock_task):
         mock_task.delay.return_value.id = 't'
         site = SiteSettings.get()
@@ -146,10 +147,10 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(t.processing_strategy, 'local_secure')
 
     def test_wrong_method_405(self):
-        response = self.client.get('/api/device/recordings', **self.auth)
+        response = self.client.get('/api/v1/recordings', **self.auth)
         self.assertEqual(response.status_code, 405)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_notify_and_delete_flags_from_meta(self, mock_task):
         """Explicit meta booleans map onto the transcription fields."""
         mock_task.delay.return_value.id = 't'
@@ -159,7 +160,7 @@ class DeviceApiUploadTest(TestCase):
         self.assertTrue(t.notify_on_completion)
         self.assertTrue(t.delete_file_after_transcription)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_flags_default_from_profile_when_absent(self, mock_task):
         """Missing meta flags fall back to the user's profile preferences."""
         mock_task.delay.return_value.id = 't'
@@ -172,7 +173,7 @@ class DeviceApiUploadTest(TestCase):
         self.assertTrue(t.notify_on_completion)
         self.assertTrue(t.delete_file_after_transcription)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_flag_string_coercion(self, mock_task):
         """Firmware may send strings — coerce '1'/'false' etc."""
         mock_task.delay.return_value.id = 't'
@@ -182,7 +183,7 @@ class DeviceApiUploadTest(TestCase):
         self.assertTrue(t.notify_on_completion)
         self.assertFalse(t.delete_file_after_transcription)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_explicit_meta_flag_overrides_profile_default(self, mock_task):
         """meta flag wins even when the profile default differs."""
         mock_task.delay.return_value.id = 't'
@@ -194,7 +195,7 @@ class DeviceApiUploadTest(TestCase):
         t = Transcription.objects.get(pk=response.json()['job_id'])
         self.assertFalse(t.notify_on_completion)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_upload_key_digest_fallback_for_wide_chars(self, mock_task):
         """device_id/recording_id with spaces, colons and unicode at the max
         sanitized length (64 chars) percent-encode far past 150 chars —
@@ -217,12 +218,13 @@ class DeviceApiUploadTest(TestCase):
         self.assertEqual(Transcription.objects.count(), 1)
 
 
-class DeviceApiUploadTagsTest(TestCase):
+class ApiV1JobsUploadTagsTest(TestCase):
     """meta.tags attachment + auto-tag from the API key name."""
 
     def setUp(self):
         from django.core.cache import cache
         cache.clear()
+        SiteSettings.objects.update_or_create(pk=1, defaults={'api_enabled': True})
         self.user = User.objects.create_user('taguser', 'tag@example.com', 'pw')
         self.key, self.plaintext = ApiKey.create_key(self.user, 'AI Noter')
         self.auth = {'HTTP_AUTHORIZATION': f'Bearer {self.plaintext}'}
@@ -232,31 +234,31 @@ class DeviceApiUploadTagsTest(TestCase):
         data = {'audio': SimpleUploadedFile('rec.wav', self.wav, content_type='audio/wav')}
         if meta is not None:
             data['meta'] = json.dumps(meta)
-        return self.client.post('/api/device/recordings', data, **self.auth)
+        return self.client.post('/api/v1/recordings', data, **self.auth)
 
     def _tags(self, response):
         t = Transcription.objects.get(pk=response.json()['job_id'])
         return sorted(t.tags.values_list('name', flat=True))
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_auto_tag_from_key_name(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'device_id': 'noter-01'})
         self.assertEqual(self._tags(response), ['ai noter'])
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_meta_tags_list_attached(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'tags': ['Schůzka', 'projekt-x']})
         self.assertEqual(self._tags(response), ['ai noter', 'projekt-x', 'schůzka'])
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_meta_tags_comma_string_attached(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'tags': 'schůzka, Porada '})
         self.assertEqual(self._tags(response), ['ai noter', 'porada', 'schůzka'])
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_meta_tags_invalid_type_ignored(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'tags': 123})
@@ -264,7 +266,7 @@ class DeviceApiUploadTagsTest(TestCase):
         response2 = self._post(meta={'tags': ['ok', 42, None]})
         self.assertEqual(self._tags(response2), ['ai noter', 'ok'])
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_meta_tags_capped_at_ten(self, mock_task):
         mock_task.delay.return_value.id = 't'
         response = self._post(meta={'tags': [f'tag{i}' for i in range(15)]})
@@ -272,7 +274,7 @@ class DeviceApiUploadTagsTest(TestCase):
         self.assertEqual(len(tags), 11)  # 10 meta tags + auto-tag
         self.assertIn('ai noter', tags)
 
-    @patch('core.api_views.transcribe_audio')
+    @patch('core.api_v1.jobs.transcribe_audio')
     def test_tags_reused_not_duplicated(self, mock_task):
         mock_task.delay.return_value.id = 't'
         self._post(meta={'tags': ['schůzka'], 'device_id': 'a', 'recording_id': '1'})

@@ -1,8 +1,8 @@
-"""Device API endpoints (Bearer-token JSON API, outside i18n).
+"""API v1 upload and job polling (Bearer-token JSON API, outside i18n).
 
-Contract consumed by ai-noter-device firmware — field names job_id,
-status, transcript and the status enum queued/processing/done/error
-are fixed. All responses (including errors) are English JSON.
+Field names job_id, status, transcript and the status enum
+queued/processing/done/error are fixed (consumed by device firmware).
+All responses (including errors) are English JSON.
 """
 import hashlib
 import json
@@ -15,10 +15,9 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.decorators import ratelimit
 
-from accounts.api_auth import api_key_required
+from accounts.api_auth import api_v1_endpoint
 from accounts.models import AuditEvent
 from core import languages as transcription_languages
 from core.models import AIToolResult, MediaFile, SiteSettings, Transcription
@@ -37,14 +36,10 @@ STATUS_MAP = {
 }
 
 
-def _method_not_allowed() -> JsonResponse:
-    return JsonResponse({'error': 'method not allowed'}, status=405)
-
-
 SUPPORTED_FORMATS = ['text', 'segments', 'txt', 'srt', 'vtt']
 
 
-def _api_segments(transcription) -> list:
+def api_segments(transcription) -> list:
     """Stored segments -> API schema. Missing end / speaker are null, never
     inferred from neighbouring segments."""
     result = []
@@ -62,7 +57,7 @@ def _api_segments(transcription) -> list:
 def _apply_output_format(payload: dict, transcription, fmt: str, request) -> None:
     """Enrich a 'done' payload per ?format=. 'text' leaves it untouched."""
     if fmt == 'segments':
-        segments = _api_segments(transcription)
+        segments = api_segments(transcription)
         duration = transcription.display_duration
         payload.update({
             'language': transcription.language,
@@ -84,7 +79,7 @@ def _apply_output_format(payload: dict, transcription, fmt: str, request) -> Non
             payload['transcript'] = generate_transcription_vtt(transcription)
 
 
-def _job_status_payload(transcription) -> dict:
+def job_status_payload(transcription) -> dict:
     """Device-facing status payload for a job. Single source of truth.
 
     Contract invariant: whenever status == 'done', the 'transcript' key is
@@ -130,21 +125,9 @@ def _job_status_payload(transcription) -> dict:
     return payload
 
 
-@csrf_exempt
-@api_key_required
-@ratelimit(key='user', rate='30/m', block=True)
-def ping(request):
-    if request.method != 'GET':
-        return _method_not_allowed()
-    return JsonResponse({'status': 'ok'})
-
-
-@csrf_exempt
-@api_key_required
+@api_v1_endpoint(scope='upload')
 @ratelimit(key='user', rate='120/m', block=True)
-def recording_status(request, job_id):
-    if request.method != 'GET':
-        return _method_not_allowed()
+def job_status(request, job_id):
     fmt = request.GET.get('format') or 'text'
     if fmt not in SUPPORTED_FORMATS:
         return JsonResponse(
@@ -163,11 +146,17 @@ def recording_status(request, job_id):
     except (ValueError, AttributeError):
         return JsonResponse({'error': 'not found'}, status=404)
 
-    transcription = Transcription.objects.owned_by(request.user).filter(pk=job_uuid).first()
+    transcription = Transcription.objects.owned_by(request.user).filter(
+        pk=job_uuid, created_by_api_key=request.api_key).first()
     if transcription is None:
         return JsonResponse({'error': 'not found'}, status=404)
 
-    payload = _job_status_payload(transcription)
+    payload = job_status_payload(transcription)
+    if request.GET.get('fields') == 'status':
+        slim = {'job_id': str(transcription.id), 'status': payload['status']}
+        if payload['status'] == 'error':
+            slim['error'] = payload['error']
+        return JsonResponse(slim)
     if payload['status'] == 'done':
         _apply_output_format(payload, transcription, fmt, request)
     return JsonResponse(payload)
@@ -277,7 +266,7 @@ def _attach_tags(transcription, meta: dict, api_key) -> None:
         transcription.tags.add(tag)
 
 
-def _existing_job_response(transcription) -> JsonResponse:
+def _existing_job_response(transcription, request) -> JsonResponse:
     """Idempotent re-upload response for an already-known job.
 
     Uses the shared status payload so a re-upload of a job that already finished
@@ -285,20 +274,20 @@ def _existing_job_response(transcription) -> JsonResponse:
     the transcript missing (which made the device store an empty file).
     """
     payload = {'job_id': str(transcription.id)}
-    payload.update(_job_status_payload(transcription))
+    if transcription.created_by_api_key_id == request.api_key.pk:
+        payload.update(job_status_payload(transcription))
+    else:
+        # Job of another key (or of the web UI): never leak its content.
+        payload['status'] = STATUS_MAP.get(transcription.status, 'processing')
     return JsonResponse(payload, status=200)
 
 
-def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
-    """Shared upload core for /recordings and /notes.
-
-    endpoint_kind: 'recording' | 'note'. Notes are ephemeral unless meta.save is
-    strictly True; notes use the 'note:' idempotency namespace; ephemeral notes
-    get no tags and a generated filename (title ignored).
-    """
-    if request.method != 'POST':
-        return _method_not_allowed()
-
+@api_v1_endpoint(scope='upload', methods=('POST',))
+@ratelimit(key='user', rate='20/h', method='POST', block=True)
+def upload_recording(request):
+    """POST /api/v1/recordings. meta.ephemeral is True (strict bool) gives the
+    former "note" behavior: ephemeral, 'note:' idempotency namespace, no tags,
+    generated filename (title ignored), no notify/delete flags."""
     max_bytes = settings.API_MAX_UPLOAD_MB * 1024 * 1024
 
     # Early Content-Length rejection is an optimization only —
@@ -331,17 +320,16 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
     if not isinstance(language, str) or not transcription_languages.is_enabled(language):
         language = transcription_languages.default_code()
 
-    is_note = endpoint_kind == 'note'
-    save = (meta.get('save') is True)
-    is_ephemeral = is_note and not save
-    namespace = 'note' if is_note else ''
+    is_ephemeral = meta.get('ephemeral') is True
+    endpoint_kind = 'note' if is_ephemeral else 'recording'
+    namespace = 'note' if is_ephemeral else ''
 
     api_upload_key = _build_upload_key(device_id, recording_id, namespace=namespace)
     if api_upload_key:
         existing = Transcription.objects.owned_by(request.user).filter(
             api_upload_key=api_upload_key).first()
         if existing is not None:
-            return _existing_job_response(existing)
+            return _existing_job_response(existing, request)
 
     # Ephemeral notes ignore title (no user content in short-lived metadata).
     if is_ephemeral:
@@ -390,6 +378,7 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
                 delete_file_after_transcription=delete_after,
                 api_upload_key=api_upload_key,
                 is_ephemeral=is_ephemeral,
+                created_by_api_key=request.api_key,
             )
     except IntegrityError:
         # Concurrent idempotent retry lost the race — return the winner's job.
@@ -397,7 +386,7 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
         existing = Transcription.objects.owned_by(request.user).filter(
             api_upload_key=api_upload_key).first()
         if existing is not None:
-            return _existing_job_response(existing)
+            return _existing_job_response(existing, request)
         raise
 
     # Tags only for non-ephemeral uploads (recordings + saved notes).
@@ -421,22 +410,9 @@ def _handle_device_upload(request, endpoint_kind: str) -> JsonResponse:
         },
     )
     logger.info(
-        'API %s upload: %s (user=%s, device=%s, %d bytes)',
-        endpoint_kind, filename, request.user.username, device_id or '-', audio.size)
+        'API upload: %s kind=%s (user=%s, device=%s, %d bytes)',
+        transcription.id, endpoint_kind, request.user.username,
+        device_id or '-', audio.size)
 
     return JsonResponse(
         {'job_id': str(transcription.id), 'status': 'queued'}, status=201)
-
-
-@csrf_exempt
-@api_key_required
-@ratelimit(key='user', rate='20/h', method='POST', block=True)
-def upload_recording(request):
-    return _handle_device_upload(request, 'recording')
-
-
-@csrf_exempt
-@api_key_required
-@ratelimit(key='user', rate='20/h', method='POST', block=True)
-def upload_note(request):
-    return _handle_device_upload(request, 'note')
