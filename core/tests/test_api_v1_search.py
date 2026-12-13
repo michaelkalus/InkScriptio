@@ -54,6 +54,36 @@ class SearchTest(SearchTestBase):
         self.assertEqual([i['id'] for i in data['items']], [str(t.pk)])
         self.assertEqual(data['items'][0]['matches'][0]['field'], 'title')
 
+    def test_filename_found_with_custom_title(self):
+        snap = self.new(title='Weekly sync', media_file=None, original_filename_snapshot='quokka-rec.mp3')
+        data = self.search(self.owner, q='quokka-rec').json()
+        self.assertEqual([i['id'] for i in data['items']], [str(snap.pk)])
+        self.assertEqual(data['items'][0]['matches'][0]['field'], 'title')
+        self.assertEqual(self.search(self.owner, q='owner.mp3').json()['items'][0]['id'], str(self.t.pk))
+        self.t.title = 'Weekly sync'
+        self.t.save()
+        item = self.search(self.owner, q='owner.mp3').json()['items'][0]
+        self.assertEqual(item['match_count'], 1)
+
+    def test_text_only_hit(self):
+        t = self.new(title='x1', text='the walrus appeared', segments=[])
+        item = self.search(self.owner, q='walrus').json()['items'][0]
+        self.assertEqual(item['id'], str(t.pk))
+        self.assertEqual(item['match_count'], 1)
+        self.assertEqual(item['matches'][0]['field'], 'text')
+        self.assertIn('walrus', item['matches'][0]['snippet'])
+
+    def test_phrase_spanning_segments(self):
+        t = self.new(title='x2', text='alpha beta gamma delta', segments=[
+            {'start': 0, 'end': 1, 'text': 'alpha beta', 'speaker': 'A'},
+            {'start': 1, 'end': 2, 'text': 'gamma delta', 'speaker': 'A'}])
+        item = self.search(self.owner, q='beta gamma').json()['items'][0]
+        self.assertEqual(item['id'], str(t.pk))
+        self.assertEqual(item['matches'][0]['field'], 'text')
+
+    def test_status_ignored_in_body(self):
+        self.assertEqual(self.search(self.owner, q='board', status='bogus').status_code, 200)
+
     def test_case_insensitive_ascii(self):
         self.assertEqual(self.search(self.owner, q='BOARD').json()['total'], 1)
 

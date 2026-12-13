@@ -74,16 +74,21 @@ def _matches(t, q_cf, summary_visible):
         if q_cf in speaker.casefold():
             count += 1
             found.append({'field': 'speaker', 'speaker': speaker})
-    title = t.title or t.display_filename or ''
-    if q_cf in title.casefold():
-        count += 1
-        found.append({'field': 'title', 'snippet': snippet(title, q_cf)})
+    for title in (t.title, t.display_filename):
+        if title and q_cf in title.casefold():
+            count += 1
+            found.append({'field': 'title', 'snippet': snippet(title, q_cf)})
+            break
     if summary_visible:
         result = payloads.latest_usable_summary(t)
         text = (result.result or {}).get('text', '') if result else ''
         if isinstance(text, str) and q_cf in text.casefold():
             count += 1
             found.append({'field': 'summary', 'snippet': snippet(text, q_cf)})
+    if not count and t.text and q_cf in t.text.casefold():
+        # text-only hit: no segments, or a phrase spanning a segment boundary
+        count = 1
+        found.append({'field': 'text', 'snippet': snippet(t.text, q_cf)})
     return found, count
 
 
@@ -103,6 +108,7 @@ def search(request):
             result__text__icontains=q).values_list('transcription_id', flat=True))
     summary_visible = access.api_summary_visible_ids(user, list(summary_ids)) if summary_ids else set()
 
+    # SQLite stores non-ASCII inside JSON escaped (dev/test only); PostgreSQL jsonb is fine.
     candidates = qs.annotate(segments_text=Cast('segments', TextField())).filter(
         Q(text__icontains=q) | Q(segments_text__icontains=q) | Q(title__icontains=q)
         | Q(media_file__original_filename__icontains=q)

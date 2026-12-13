@@ -88,10 +88,12 @@ def _filtered(request, params=None):
     user = request.user
     if params is None:
         params = request.GET
+        status = params.get('status')
+    else:
+        status = None
     scope = params.get('scope', 'all')
     if scope not in ('all', 'own', 'shared'):
         raise BadParam('scope must be all, own or shared')
-    status = params.get('status')
     if status is not None and status not in STATUS_BACK:
         raise BadParam('status must be queued, processing, done or error')
     date_from = _date_param(params, 'from')
