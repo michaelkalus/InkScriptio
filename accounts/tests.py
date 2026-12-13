@@ -133,7 +133,7 @@ class ApiKeyAdminTest(TestCase):
     def test_admin_create_generates_key_and_flashes_once(self):
         response = self.client.post(
             '/en/admin/accounts/apikey/add/',
-            {'owner': self.admin.pk, 'name': 'admin-made', 'is_active': 'on'},
+            {'owner': self.admin.pk, 'name': 'admin-made', 'scopes': ['upload'], 'is_active': 'on'},
             follow=True)
         self.assertEqual(response.status_code, 200)
         key = ApiKey.objects.get(name='admin-made')

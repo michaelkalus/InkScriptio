@@ -391,6 +391,8 @@ class Transcription(models.Model):
     last_edited_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     last_edited_at = models.DateTimeField(null=True, blank=True)
+    created_by_api_key = models.ForeignKey(
+        'accounts.ApiKey', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
@@ -1275,6 +1277,13 @@ class SiteSettings(models.Model):
         default=False,
         help_text=_('Email a user when a transcription is shared with them. The message names the person '
                     'sharing and links to the application; it holds no title and no text')
+    )
+
+    # API v1
+    api_enabled = models.BooleanField(
+        _('API enabled'),
+        default=False,
+        help_text=_('Allow devices and applications (e.g. Claude) to use the API with personal API keys.')
     )
 
     # SSO / Azure AD

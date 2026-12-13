@@ -65,6 +65,8 @@ class AuditEvent(models.Model):
         SHARED_EXPORT = 'shared_export', _('Shared Transcription Exported')
         SHARE_JOINED = 'share_joined', _('Share Link Opened')
         OWNERSHIP_TRANSFERRED = 'ownership_transferred', _('Transcription Ownership Transferred')
+        API_READ = 'api_read', _('API Read')
+        API_SEARCH = 'api_search', _('API Search')
 
     user = models.ForeignKey(
         User,
@@ -144,16 +146,26 @@ class AuditEvent(models.Model):
         )
 
 
+def default_scopes():
+    return ['upload']
+
+
 class ApiKey(models.Model):
     """Generic per-user API key (Bearer token). Only the SHA-256 hash is stored."""
 
     KEY_PREFIX = 'ink_'
+    SCOPES = ('read', 'upload')
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
     name = models.CharField(max_length=100, help_text=_('User label, e.g. "AI Noter"'))
     key_prefix = models.CharField(max_length=12, db_index=True)
     key_hash = models.CharField(max_length=64, unique=True)
+    scopes = models.JSONField(
+        default=default_scopes,
+        help_text=_('What the key may do: "read" (list, search and read transcriptions) '
+                    'and/or "upload" (upload recordings and poll their jobs)')
+    )
     is_active = models.BooleanField(default=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -176,7 +188,7 @@ class ApiKey(models.Model):
         return cls.KEY_PREFIX + secrets.token_urlsafe(32)
 
     @classmethod
-    def create_key(cls, owner, name: str):
+    def create_key(cls, owner, name: str, scopes=('upload',)):
         """Generate a new key. Returns (instance, plaintext) — plaintext is shown once, never stored."""
         plaintext = cls.generate_plaintext()
         instance = cls.objects.create(
@@ -184,8 +196,12 @@ class ApiKey(models.Model):
             name=name,
             key_prefix=plaintext[:12],
             key_hash=cls.hash_key(plaintext),
+            scopes=list(scopes),
         )
         return instance, plaintext
+
+    def has_scope(self, scope: str) -> bool:
+        return scope in (self.scopes or [])
 
 
 class Organization(models.Model):

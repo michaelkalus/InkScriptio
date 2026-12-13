@@ -7315,3 +7315,27 @@ msgstr "Nahrávka"
 msgctxt "share extent"
 msgid "Export"
 msgstr "Export"
+
+msgid "API enabled"
+msgstr "API povoleno"
+
+msgid "Allow devices and applications (e.g. Claude) to use the API with personal API keys."
+msgstr "Povolí zařízením a aplikacím (např. Claude) používat API s osobními API klíči."
+
+msgid "API"
+msgstr "API"
+
+msgid "What the key may do: \"read\" (list, search and read transcriptions) and/or \"upload\" (upload recordings and poll their jobs)"
+msgstr "Co klíč smí: \"read\" (výpis, hledání a čtení přepisů) a/nebo \"upload\" (nahrávání záznamů a dotazování na jejich úlohy)"
+
+msgid "API Read"
+msgstr "Čtení přes API"
+
+msgid "API Search"
+msgstr "Hledání přes API"
+
+msgid "created by api key"
+msgstr "vytvořeno API klíčem"
+
+msgid "scopes"
+msgstr "oprávnění"
