@@ -1,0 +1,85 @@
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import TestCase
+
+from accounts.models import ApiKey
+from core.models import SiteSettings
+
+User = get_user_model()
+
+
+class ApiV1AuthTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('u', password='x')
+        self.read_key = ApiKey.create_key(self.user, 'r', scopes=['read'])[1]
+        self.upload_key = ApiKey.create_key(self.user, 'w', scopes=['upload'])[1]
+        self.set_enabled(True)
+
+    def set_enabled(self, value):
+        site = SiteSettings.get()
+        site.api_enabled = value
+        site.save()
+
+    def get(self, path, key=None):
+        kwargs = {'HTTP_AUTHORIZATION': f'Bearer {key}'} if key else {}
+        return self.client.get(path, **kwargs)
+
+    def test_disabled_api_returns_403_before_auth(self):
+        self.set_enabled(False)
+        resp = self.get('/api/v1/me')
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'api disabled'})
+
+    def test_missing_header_is_401_when_enabled(self):
+        self.assertEqual(self.get('/api/v1/me').status_code, 401)
+
+    def test_wrong_method_is_405(self):
+        resp = self.client.post('/api/v1/me')
+        self.assertEqual(resp.status_code, 405)
+        self.assertEqual(resp.json(), {'error': 'method not allowed'})
+
+    def test_me_needs_no_scope(self):
+        self.assertEqual(self.get('/api/v1/me', self.upload_key).status_code, 200)
+
+    def test_missing_scope(self):
+        resp = self.get('/api/v1/transcriptions', self.upload_key)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(),
+                         {'error': 'insufficient scope', 'required': 'read'})
+
+    def test_read_key_allowed(self):
+        self.assertEqual(self.get('/api/v1/transcriptions', self.read_key).status_code, 200)
+
+    def test_secure_mode_blocks_read(self):
+        profile = self.user.profile
+        profile.secure_mode_summarization_user = True
+        profile.save()
+        resp = self.get('/api/v1/transcriptions', self.read_key)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'secure mode'})
+
+    def test_site_secure_mode_blocks_read_but_not_superuser(self):
+        site = SiteSettings.get()
+        site.secure_mode_summarization = True
+        site.save()
+        self.assertEqual(
+            self.get('/api/v1/transcriptions', self.read_key).status_code, 403)
+        admin = User.objects.create_superuser('a', 'a@example.com', 'x')
+        admin_key = ApiKey.create_key(admin, 'r', scopes=['read'])[1]
+        self.assertEqual(
+            self.get('/api/v1/transcriptions', admin_key).status_code, 200)
+
+    def test_secure_mode_does_not_block_me(self):
+        profile = self.user.profile
+        profile.secure_mode_summarization_user = True
+        profile.save()
+        self.assertEqual(self.get('/api/v1/me', self.read_key).status_code, 200)
+
+    def test_rate_limited_is_json_with_retry_after(self):
+        for _ in range(30):
+            self.assertEqual(self.get('/api/v1/me', self.read_key).status_code, 200)
+        resp = self.get('/api/v1/me', self.read_key)
+        self.assertEqual(resp.status_code, 429)
+        self.assertEqual(resp.json(), {'error': 'rate limited'})
+        self.assertEqual(resp['Retry-After'], '60')

@@ -13,6 +13,12 @@ from core import api_views
 
 def handler403(request, exception=None):
     """Custom 403 handler for rate limiting and permission errors."""
+    if request.path.startswith('/api/v1/'):
+        if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
+            response = JsonResponse({'error': 'rate limited'}, status=429)
+            response['Retry-After'] = '60'
+            return response
+        return JsonResponse({'error': 'forbidden'}, status=403)
     if request.path.startswith('/api/device/'):
         if 'Ratelimited' in str(type(exception).__name__) or 'ratelimit' in str(exception).lower():
             return JsonResponse({'error': 'rate limited'}, status=429)
@@ -57,6 +63,8 @@ urlpatterns = [
 
     # Demo magic link - outside i18n (no language prefix)
     path('demo/<path:token>/', accounts_views.demo_login, name='demo_login'),
+
+    path('api/v1/', include('core.api_v1.urls')),
 
     # Device API — Bearer token auth, exact no-slash paths (device contract)
     path('api/device/ping', api_views.ping, name='api_device_ping'),

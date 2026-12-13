@@ -6,6 +6,7 @@ from functools import wraps
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
 from accounts.models import ApiKey, AuditEvent
@@ -74,3 +75,36 @@ def api_key_required(view_func):
         return view_func(request, *args, **kwargs)
 
     return wrapper
+
+
+def api_v1_endpoint(scope=None, methods=('GET',)):
+    """Decorator for /api/v1/ views.
+
+    Order: method (405) -> master switch (403) -> Bearer auth (401) ->
+    scope (403) -> secure mode for the `read` scope (403). Rate limiting
+    stays a separate @ratelimit on each view (applied inside this decorator).
+    """
+    def decorator(view_func):
+        @csrf_exempt
+        @wraps(view_func)
+        def wrapper(request, *args, **kwargs):
+            if request.method not in methods:
+                return JsonResponse({'error': 'method not allowed'}, status=405)
+            from core.models import SiteSettings
+            if not SiteSettings.get().api_enabled:
+                return JsonResponse({'error': 'api disabled'}, status=403)
+            return authed_with_scope(request, *args, **kwargs)
+
+        def checked(request, *args, **kwargs):
+            if scope is not None:
+                if not request.api_key.has_scope(scope):
+                    return JsonResponse(
+                        {'error': 'insufficient scope', 'required': scope},
+                        status=403)
+                if scope == 'read' and request.user.profile.is_summarization_secure:
+                    return JsonResponse({'error': 'secure mode'}, status=403)
+            return view_func(request, *args, **kwargs)
+
+        authed_with_scope = api_key_required(checked)
+        return wrapper
+    return decorator

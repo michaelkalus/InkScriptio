@@ -64,7 +64,7 @@ class ApiKeyRequiredDecoratorTest(TestCase):
         kwargs = {}
         if auth_header is not None:
             kwargs['HTTP_AUTHORIZATION'] = auth_header
-        return self.factory.get('/api/device/ping', **kwargs)
+        return self.factory.get('/api/v1/me', **kwargs)
 
     def test_valid_key_calls_view_and_sets_user(self):
         response = _dummy_view(self._get(f'Bearer {self.plaintext}'))
