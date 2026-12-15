@@ -52,6 +52,36 @@ class ServiceFunctionsTest(ApiV1ReadTestCase):
         self.assertEqual(len(data['segments']), 2)
         self.assertEqual(data['next_offset'], 2)
 
+    def test_content_data_segment_size_default_equals_rest_body(self):
+        t = self.make_transcription(
+            text='x', segments=[{'start': i, 'end': i + 1, 'speaker': 'S', 'text': 'abcdefghij'}
+                                for i in range(1000)])
+        params = {'limit': '1000', 'offset': '3'}
+        rest = self.get(self.owner, f'/api/v1/transcriptions/{t.pk}/content', **params)
+        self.assertEqual(rest.status_code, 200)
+        request = self.request_for(self.owner)
+        self.assertEqual(content_data(request, str(t.pk), params), rest.json())
+        self.assertEqual(content_data(request, str(t.pk), params, segment_size=None), rest.json())
+
+    def test_content_data_segment_size_sets_the_cost(self):
+        t = self.make_transcription(
+            text='x', segments=[{'start': i, 'end': i + 1, 'text': 'a'} for i in range(10)])
+        seen = []
+
+        def cost(segment):
+            seen.append(segment['index'])
+            return 100
+
+        data = content_data(self.request_for(self.owner), str(t.pk), {}, char_budget=250,
+                            segment_size=cost)
+        self.assertEqual([s['index'] for s in data['segments']], [0, 1])
+        self.assertEqual(data['next_offset'], 2)
+        self.assertEqual(seen, [0, 1, 2])
+        # at least one segment, even when it alone is over the budget
+        data = content_data(self.request_for(self.owner), str(t.pk), {}, char_budget=50,
+                            segment_size=cost)
+        self.assertEqual(len(data['segments']), 1)
+
     def test_content_data_not_ready_raises_api_error(self):
         t = self.make_transcription(status=Transcription.Status.PROCESSING)
         with self.assertRaises(ApiError) as ctx:

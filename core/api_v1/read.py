@@ -265,8 +265,12 @@ def _supported_formats(t, user, site):
 
 
 def content_data(request, pk, params, via='api', char_budget=CONTENT_CHAR_BUDGET,
-                 text_when_no_segments=False):
-    """Content payload. Raises BadParam or ApiError."""
+                 text_when_no_segments=False, segment_size=None):
+    """Content payload. Raises BadParam or ApiError.
+
+    segment_size: callable taking a page segment (with `index`) and returning
+    what it costs against char_budget; None counts the length of its text.
+    """
     user = request.user
     t = _readable_or_none(request, pk)
     if t is None:
@@ -304,11 +308,11 @@ def content_data(request, pk, params, via='api', char_budget=CONTENT_CHAR_BUDGET
         page, chars = [], 0
         index = offset
         while index < total and len(page) < limit:
-            segment = all_segments[index]
-            size = len(segment['text'])
+            segment = {'index': index, **all_segments[index]}
+            size = segment_size(segment) if segment_size else len(segment['text'])
             if page and chars + size > char_budget:
                 break
-            page.append({'index': index, **segment})
+            page.append(segment)
             chars += size
             index += 1
         data = {

@@ -9,7 +9,7 @@ from core.api_v1.read import ApiError, BadParam, content_data, detail_data, list
 from core.api_v1.search import SEARCH_CANDIDATE_CAP, search_data
 from core.mcp.formatting import (
     READ_MAX_CHARS, USER_CONTENT_NOTE, clock, field, item_line, notice_lines, one_line,
-    strip_markers, transcript_page,
+    segment_line, strip_markers, transcript_page,
 )
 from core.mcp.registry import Tool, ToolError, ToolOutput, register
 
@@ -150,18 +150,24 @@ def get_transcription(request, args):
 # read
 
 def read_transcript(request, args):
+    max_chars = args['max_chars']
     params = {'format': 'segments', 'limit': READ_SEGMENT_LIMIT, 'offset': args['offset']}
     if 'revision' in args:
         params['revision'] = args['revision']
+
+    def line_size(segment):
+        # The exact printed line plus its newline, so a page stays within max_chars.
+        return len(segment_line(segment, max_chars)) + 1
+
     try:
-        data = content_data(request, args['id'], params, via='mcp',
-                            char_budget=args['max_chars'], text_when_no_segments=True)
+        data = content_data(request, args['id'], params, via='mcp', char_budget=max_chars,
+                            text_when_no_segments=True, segment_size=line_size)
     except (ApiError, BadParam) as exc:
         raise _api_error(exc)
     t = read._readable_or_none(request, args['id'])
     if t is None:  # gone since content_data read it
         raise ToolError(NOT_AVAILABLE)
-    page = {**data, 'id': str(t.pk), 'max_chars': args['max_chars']}
+    page = {**data, 'id': str(t.pk), 'max_chars': max_chars}
     title = t.title or t.display_filename
     return ToolOutput(text=transcript_page(title, page, data.get('ai_disclosure')))
 

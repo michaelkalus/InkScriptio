@@ -322,9 +322,9 @@ class ConditionalSessionRefresh(SessionRefresh):
     def process_request(self, request):
         if not getattr(settings, 'OIDC_RP_CLIENT_ID', ''):
             return None
-        if request.path.startswith('/api/v1/'):
-            # Bearer-key API: a stale browser session cookie must not turn a
-            # JSON response into a redirect to the identity provider.
+        if request.path.startswith('/api/v1/') or request.path == '/mcp':
+            # Bearer-key API and MCP endpoint: a stale browser session cookie must
+            # not turn a JSON response into a redirect to the identity provider.
             return None
         return super().process_request(request)
 

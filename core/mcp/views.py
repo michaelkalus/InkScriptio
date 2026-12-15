@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+from django_ratelimit.core import is_ratelimited
 
 from accounts.api_auth import api_key_required
 from core.mcp import protocol, tools  # noqa: F401  (tools register at import)
@@ -93,7 +94,16 @@ def _header_mismatch(request, message, header_version):
     return None
 
 
+def _rate_limited():
+    response = JsonResponse({'error': 'rate limited'}, status=429)
+    response['Retry-After'] = '60'
+    return response
+
+
 def _dispatch(request):
+    if is_ratelimited(request, group=protocol.REQUESTS_RATE_GROUP, key='user',
+                      rate=protocol.REQUESTS_RATE, increment=True):
+        return _rate_limited()
     try:
         message = json.loads(request.body)
     except (ValueError, UnicodeDecodeError, RecursionError):

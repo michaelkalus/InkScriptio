@@ -29,6 +29,10 @@ MODERN_VERSION = '2026-07-28'
 DEFAULT_VERSION = '2025-03-26'
 SERVER_NAME = 'inkscriptio'
 MAX_BATCH = 20
+# Every authenticated HTTP request, counted before the body is parsed, so
+# rejected requests (parse errors, header mismatch, bad version) are limited too.
+REQUESTS_RATE = '600/m'
+REQUESTS_RATE_GROUP = 'mcp_requests'
 PROTOCOL_RATE = '120/m'
 PROTOCOL_RATE_GROUP = 'mcp_protocol'
 # Every tools/call, counted before the tool lookup, so rejected calls are limited too.

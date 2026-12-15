@@ -11,10 +11,11 @@ from datetime import timedelta
 from unittest import mock
 
 from django.core.cache import cache
-from django.test import override_settings
+from django.test import RequestFactory, override_settings
 from django.utils import timezone
 
 from accounts.models import ApiKey
+from accounts.oidc import ConditionalSessionRefresh
 from core.api_v1.read import ApiError, BadParam
 from core.mcp import protocol, registry
 from core.mcp.registry import Tool, ToolError, ToolOutput, validate_args
@@ -522,6 +523,21 @@ class McpProtocolTest(ApiV1ReadTestCase):
             self.assertEqual(response.json(), {'error': 'rate limited'})
             self.assertEqual(self.call(**self.upload_key).status_code, 429)
 
+    def test_rejected_requests_are_rate_limited(self):
+        """Every authenticated request counts against mcp_requests before the body is parsed."""
+        self.assertEqual(protocol.REQUESTS_RATE, '600/m')
+        with mock.patch.object(protocol, 'REQUESTS_RATE', '3/m'):
+            self.assertEqual(self.post('{not json', **self.keys['owner']).json()['error']['code'], -32700)
+            response = self.rpc(self.owner, 'tools/list', version=MODERN, HTTP_MCP_METHOD='tools/call')
+            self.assertEqual(response.json()['error']['code'], -32020)
+            response = self.rpc(self.owner, 'tools/list', HTTP_MCP_PROTOCOL_VERSION='2099-01-01')
+            self.assertEqual(response.json()['error']['code'], -32022)
+            response = self.rpc(self.owner, 'tools/list')
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response['Retry-After'], '60')
+            self.assertEqual(response.json(), {'error': 'rate limited'})
+            self.assertEqual(self.post('{not json', **self.keys['owner']).status_code, 429)
+
     def test_deeply_nested_body_is_32700(self):
         response = self.post(b'[' * 60000, **self.keys['owner'])
         self.assertEqual(response.status_code, 400)
@@ -534,6 +550,18 @@ class McpProtocolTest(ApiV1ReadTestCase):
                              **self.keys['owner'])
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()['error']['code'], -32602)
+
+    @override_settings(OIDC_RP_CLIENT_ID='client')
+    def test_session_refresh_skips_exactly_mcp(self):
+        """A stale OIDC session must not turn a GET /mcp into a redirect instead of 405."""
+        middleware = ConditionalSessionRefresh(lambda r: None)
+        factory = RequestFactory()
+        parent = 'mozilla_django_oidc.middleware.SessionRefresh.process_request'
+        with mock.patch(parent, return_value='redirect') as refresh:
+            self.assertIsNone(middleware.process_request(factory.get('/mcp')))
+            refresh.assert_not_called()
+            for path in ('/mcpx', '/mcp/other', '/en/'):
+                self.assertEqual(middleware.process_request(factory.get(path)), 'redirect', path)
 
     def test_header_mismatch_does_not_echo_boolean_id(self):
         response = self.post({'jsonrpc': '2.0', 'id': True, 'method': 'tools/list'},

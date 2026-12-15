@@ -82,6 +82,15 @@ def _cut_segment(text, max_chars):
     return f'{one_line(text[:max_chars], None)} [segment cut, {rest} more characters{hint}]'
 
 
+def segment_line(segment: dict, max_chars: int) -> str:
+    """The printed line of one page segment; read_transcript also sizes pages with it."""
+    prefix = f"#{segment['index']} [{clock(segment.get('start'))}] "
+    speaker = segment.get('speaker')
+    if speaker:
+        prefix += f'{field(speaker, 100)}: '
+    return prefix + _cut_segment(segment['text'], max_chars)
+
+
 def transcript_page(title, data: dict, disclosure: dict) -> str:
     """A read_transcript page from a content_data payload (segments or text format).
 
@@ -101,14 +110,7 @@ def transcript_page(title, data: dict, disclosure: dict) -> str:
         empty = not segments
         first = segments[0]['index'] if segments else 0
         last = segments[-1]['index'] if segments else 0
-        body = []
-        for segment in segments:
-            text = _cut_segment(segment['text'], data['max_chars'])
-            speaker = segment.get('speaker')
-            prefix = f"#{segment['index']} [{clock(segment.get('start'))}] "
-            if speaker:
-                prefix += f'{field(speaker, 100)}: '
-            body.append(prefix + text)
+        body = [segment_line(segment, data['max_chars']) for segment in segments]
     span = f'{unit} none of {total}' if empty else f'{unit} {first}-{last} of {total}'
     after = str(next_offset) if next_offset is not None else 'none (end of transcript)'
     lines = [
