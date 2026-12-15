@@ -5,6 +5,7 @@ from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
 from django.db import models
 
+from accounts.oidc import oidc_session_expired
 from core import languages as transcription_languages
 
 logger = logging.getLogger(__name__)
@@ -17,6 +18,12 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         self.user = self.scope.get('user')
 
         if not self.user or self.user.is_anonymous:
+            await self.close(code=4001)
+            return
+
+        # The HTTP middleware never sees the socket: apply the SSO hard deadline
+        # here. The session is left alone; the next page load signs the user out.
+        if await database_sync_to_async(oidc_session_expired)(self.scope.get('session')):
             await self.close(code=4001)
             return
 

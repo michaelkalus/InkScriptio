@@ -12,10 +12,18 @@ from django.conf import settings
 from django.contrib import auth, messages
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, resolve_url
+from django.utils.decorators import method_decorator
+from django_ratelimit.decorators import ratelimit
 from mozilla_django_oidc.views import OIDCAuthenticationCallbackView, OIDCAuthenticationRequestView
 
 from accounts.models import AuditEvent
-from accounts.oidc import MESSAGE_CONFIG_ERROR, OUTAGE_REASONS, REASON_DISCOVERY, is_oidc_session
+from accounts.oidc import (
+    MESSAGE_CONFIG_ERROR,
+    OUTAGE_REASONS,
+    REASON_DISCOVERY,
+    REASON_SUBJECT_CHANGED,
+    is_oidc_session,
+)
 from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host, sso_configured
 
 INTERACTIVE = 'interactive'
@@ -25,6 +33,8 @@ REFRESH = 'refresh'
 class InkscriptioAuthenticationRequestView(OIDCAuthenticationRequestView):
     """Start the code flow at the authorization endpoint from discovery."""
 
+    # Per client IP, so anonymous hits during an outage cannot flood the audit table.
+    @method_decorator(ratelimit(key='ip', rate='30/m', method='GET', block=True))
     def get(self, request):
         from core.models import SiteSettings
         if not sso_configured() or not SiteSettings.get().sso_enabled:
@@ -48,7 +58,7 @@ class InkscriptioCallbackView(OIDCAuthenticationCallbackView):
 
     # None until a callback with a known state reaches the library.
     callback_kind = None
-    prior_user_pk = None
+    prior_user = None
 
     @property
     def failure_url(self):
@@ -58,7 +68,7 @@ class InkscriptioCallbackView(OIDCAuthenticationCallbackView):
         # Read before the library replaces request.session with a fresh copy.
         user = request.user
         is_refresh = bool(user.is_authenticated and is_oidc_session(request.session))
-        prior_user_pk = user.pk if user.is_authenticated else None
+        prior_user = user if user.is_authenticated else None
 
         state = request.GET.get('state')
         states = request.session.get('oidc_states')
@@ -83,12 +93,18 @@ class InkscriptioCallbackView(OIDCAuthenticationCallbackView):
             return HttpResponseRedirect(self.failure_url)
 
         self.callback_kind = REFRESH if is_refresh else INTERACTIVE
-        self.prior_user_pk = prior_user_pk
+        self.prior_user = prior_user
         return super().get(request)
 
     def login_success(self):
-        if self.callback_kind == REFRESH and self.user.pk != self.prior_user_pk:
+        if self.callback_kind == REFRESH and self.user.pk != self.prior_user.pk:
             # The provider session now belongs to somebody else.
+            AuditEvent.log(
+                AuditEvent.EventType.SSO_LOGIN_FAILED,
+                request=self.request,
+                user=self.prior_user,
+                details={'provider': issuer_host(), 'reason': REASON_SUBJECT_CHANGED},
+            )
             auth.logout(self.request)
             return HttpResponseRedirect(self.failure_url)
         response = super().login_success()

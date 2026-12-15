@@ -25,7 +25,7 @@ from django.db import transaction
 from django.http import HttpResponse, HttpResponseRedirect
 from django.shortcuts import resolve_url
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.functional import cached_property
 from django.utils.module_loading import import_string
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
@@ -52,6 +52,9 @@ REASON_DISCOVERY = 'discovery_unavailable'
 REASON_TOKEN = 'token_invalid'
 REASON_NOT_ALLOWED = 'not_allowed'
 OUTAGE_REASONS = frozenset({REASON_PROVIDER, REASON_DISCOVERY})
+# Session ends without a sign-in attempt.
+REASON_SUBJECT_CHANGED = 'subject_changed'
+REASON_SESSION_EXPIRED = 'session_expired'
 
 # Messages shown on the login page after a failed sign-in.
 MESSAGE_CONFIG_ERROR = (
@@ -461,8 +464,47 @@ def is_oidc_session(session):
         return False
 
 
+def past_hard_deadline(session):
+    """True when the last successful check at the provider is too old.
+
+    Limit: OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + OIDC_OUTAGE_GRACE_SECONDS since
+    oidc_validated_at; a session without the stamp counts from
+    oidc_id_token_expiration - OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS. With neither
+    key the session is not judged here (the refresh path handles it).
+    """
+    validated = session.get('oidc_validated_at')
+    if validated is None:
+        expiration = session.get('oidc_id_token_expiration')
+        if expiration is None:
+            return False
+        try:
+            validated = float(expiration) - settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS
+        except (TypeError, ValueError):
+            return True
+    try:
+        validated = float(validated)
+    except (TypeError, ValueError):
+        return True
+    limit = settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + settings.OIDC_OUTAGE_GRACE_SECONDS
+    return time.time() - validated > limit
+
+
+def oidc_session_expired(session):
+    """True for an OIDC session past the hard deadline while SSO is configured."""
+    if session is None or not sso_configured():
+        return False
+    return is_oidc_session(session) and past_hard_deadline(session)
+
+
 def end_session_response(request):
     """Log out and send the browser to the login page (HX-Redirect for htmx)."""
+    user = getattr(request, 'user', None)
+    AuditEvent.log(
+        AuditEvent.EventType.SSO_LOGIN_FAILED,
+        request=request,
+        user=user if user is not None and user.is_authenticated else None,
+        details={'provider': issuer_host(), 'reason': REASON_SESSION_EXPIRED},
+    )
     auth.logout(request)
     login_url = resolve_url(settings.LOGIN_URL)
     if request.headers.get('HX-Request'):
@@ -488,25 +530,6 @@ class ConditionalSessionRefresh(SessionRefresh):
         return {reverse(name) for name in (
             'oidc_authentication_init', 'oidc_authentication_callback', 'oidc_logout')}
 
-    @staticmethod
-    def past_hard_deadline(session):
-        validated = session.get('oidc_validated_at')
-        if validated is None:
-            expiration = session.get('oidc_id_token_expiration')
-            if expiration is None:
-                # Neither stamp: left to the refresh path.
-                return False
-            try:
-                validated = float(expiration) - settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS
-            except (TypeError, ValueError):
-                return True
-        try:
-            validated = float(validated)
-        except (TypeError, ValueError):
-            return True
-        limit = settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + settings.OIDC_OUTAGE_GRACE_SECONDS
-        return time.time() - validated > limit
-
     def process_request(self, request):
         if not sso_configured():
             return None
@@ -516,10 +539,8 @@ class ConditionalSessionRefresh(SessionRefresh):
             return None
         if not is_oidc_session(request.session):
             return None
-        if request.path not in self.oidc_route_paths and self.past_hard_deadline(request.session):
-            # A POST is never replayed: the user signs in again.
-            logger.info('SSO session past the refresh deadline, signed out')
-            return end_session_response(request)
+        if request.path not in self.oidc_route_paths and past_hard_deadline(request.session):
+            return self._past_deadline(request)
         if not self.is_refreshable_url(request):
             return None
         try:
@@ -533,9 +554,30 @@ class ConditionalSessionRefresh(SessionRefresh):
         except DiscoveryError:
             # Retried on the next request; the hard deadline still applies.
             return None
-        # Same value for every request, so sharing the instance is safe.
+        return self._refresh(request, metadata)
+
+    def _refresh(self, request, metadata):
+        # Shared instance, but the value is identical for every request.
         self.OIDC_OP_AUTHORIZATION_ENDPOINT = metadata['authorization_endpoint']
         return super().process_request(request)
+
+    def _past_deadline(self, request):
+        """A plain GET is refreshed silently; anything else ends the session.
+
+        The callback ends the session on a refusal and on an outage beyond the
+        grace. A POST is never replayed: the user signs in again.
+        """
+        if self.is_refreshable_url(request) and not request.headers.get('HX-Request'):
+            try:
+                metadata = get_provider_metadata()
+            except DiscoveryError:
+                metadata = None
+            if metadata is not None:
+                # The library refreshes only an expired token: force it.
+                request.session['oidc_id_token_expiration'] = 0
+                return self._refresh(request, metadata)
+        logger.info('SSO session past the refresh deadline, signed out')
+        return end_session_response(request)
 
 
 def provider_logout_url(request):
@@ -544,7 +586,9 @@ def provider_logout_url(request):
     Uses end_session_endpoint from discovery when published, with
     post_logout_redirect_uri and client_id appended. Never returns None.
     """
-    local = request.build_absolute_uri(reverse(settings.LOGOUT_REDIRECT_URL))
+    # Providers match the URI exactly: the same language prefix for everybody.
+    with translation.override(settings.LANGUAGE_CODE):
+        local = request.build_absolute_uri(reverse(settings.LOGOUT_REDIRECT_URL))
     if not sso_configured():
         return local
     try:

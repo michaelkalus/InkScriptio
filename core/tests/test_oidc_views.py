@@ -13,9 +13,16 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from accounts.models import ApiKey, AuditEvent
-from accounts.oidc import ConditionalSessionRefresh, InkscriptioOIDCBackend, provider_logout_url
+from accounts.oidc import (
+    ConditionalSessionRefresh,
+    InkscriptioOIDCBackend,
+    oidc_session_expired,
+    past_hard_deadline,
+    provider_logout_url,
+)
 from accounts.oidc_discovery import DiscoveryError, get_provider_metadata
 from accounts.oidc_views import InkscriptioAuthenticationRequestView, InkscriptioCallbackView
 from core.models import SiteSettings
@@ -118,6 +125,17 @@ class AuthenticationRequestViewTest(OidcViewsBase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response['Location'], self.login_url())
 
+    def test_rate_limited_per_ip(self):
+        self.metadata_raises()
+        for _ in range(30):
+            self.assertEqual(self.client.get('/oidc/authenticate/', REMOTE_ADDR='203.0.113.5').status_code, 302)
+        self.assertEqual(AuditEvent.objects.filter(event_type=FAILED).count(), 30)
+        response = self.client.get('/oidc/authenticate/', REMOTE_ADDR='203.0.113.5')
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(AuditEvent.objects.filter(event_type=FAILED).count(), 30)
+        other = self.client.get('/oidc/authenticate/', REMOTE_ADDR='203.0.113.6')
+        self.assertEqual(other.status_code, 302)
+
     def test_disabled_or_unconfigured_returns_to_login(self):
         site = SiteSettings.get()
         site.sso_enabled = False
@@ -201,6 +219,16 @@ class CallbackViewTest(OidcViewsBase):
         self.assertEqual(response['Location'], self.login_url())
         self.assertFalse(self.signed_in())
         self.assert_dashboard_needs_login()
+        row = AuditEvent.objects.get(event_type=FAILED)
+        self.assertEqual(row.details, {'provider': 'idp.example.com', 'reason': 'subject_changed'})
+        self.assertEqual(row.user, self.user)
+
+    def test_refresh_without_code_or_error_logs_out(self):
+        self.sign_in(oidc_validated_at=time.time() - 600, oidc_id_token_expiration=time.time() - 10)
+        self.put_state()
+        response = self.callback('state=s')
+        self.assertEqual(response['Location'], self.login_url())
+        self.assertFalse(self.signed_in())
 
     def test_refresh_success_stamps_validation(self):
         self.sign_in(oidc_validated_at=time.time() - 600, oidc_id_token_expiration=time.time() - 10)
@@ -330,6 +358,9 @@ class SessionRefreshMiddlewareTest(OidcViewsBase):
         self.assertEqual(response['Location'], self.login_url())
         self.assertFalse(ApiKey.objects.exists())
         self.assert_dashboard_needs_login()
+        row = AuditEvent.objects.get(event_type=FAILED)
+        self.assertEqual(row.details, {'provider': 'idp.example.com', 'reason': 'session_expired'})
+        self.assertEqual(row.user, self.user)
 
     def test_hard_deadline_htmx(self):
         self.sign_in(oidc_validated_at=time.time() - 4600, oidc_id_token_expiration=time.time() + 600)
@@ -337,6 +368,30 @@ class SessionRefreshMiddlewareTest(OidcViewsBase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['HX-Redirect'], self.login_url())
         self.assertFalse(ApiKey.objects.exists())
+        self.assertFalse(self.signed_in())
+
+    def test_hard_deadline_get_refreshes_silently(self):
+        self.sign_in(oidc_validated_at=time.time() - 5400, oidc_id_token_expiration=time.time() + 600)
+        response = self.client.get(reverse('core:dashboard'))
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(META['authorization_endpoint'] + '?'))
+        self.assertEqual(parse_qs(urlsplit(response['Location']).query)['prompt'], ['none'])
+        self.assertTrue(self.signed_in())
+        self.assertFalse(AuditEvent.objects.filter(event_type=FAILED).exists())
+
+    def test_hard_deadline_get_without_discovery_logs_out(self):
+        self.metadata_raises()
+        self.sign_in(oidc_validated_at=time.time() - 5400, oidc_id_token_expiration=time.time() + 600)
+        response = self.client.get(reverse('core:dashboard'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], self.login_url())
+        self.assertFalse(self.signed_in())
+
+    def test_hard_deadline_htmx_get_logs_out(self):
+        self.sign_in(oidc_validated_at=time.time() - 5400, oidc_id_token_expiration=time.time() + 600)
+        response = self.client.get(reverse('core:dashboard'), HTTP_HX_REQUEST='true')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['HX-Redirect'], self.login_url())
         self.assertFalse(self.signed_in())
 
     def test_hard_deadline_from_expiration_fallback(self):
@@ -382,7 +437,19 @@ class LogoutUrlTest(OidcViewsBase):
         return RequestFactory().get('/')
 
     def local(self):
-        return 'http://testserver' + self.login_url()
+        from django.conf import settings
+        with translation.override(settings.LANGUAGE_CODE):
+            return 'http://testserver' + self.login_url()
+
+    def test_target_is_the_same_in_every_language(self):
+        with translation.override('cs'):
+            czech = provider_logout_url(self.request())
+        with translation.override('en'):
+            english = provider_logout_url(self.request())
+        self.assertEqual(czech, english)
+        with translation.override('cs'):
+            self.metadata_raises()
+            self.assertEqual(provider_logout_url(self.request()), self.local())
 
     def test_logout_route_posts_and_redirects(self):
         self.sign_in(oidc_validated_at=time.time(), oidc_id_token_expiration=time.time() + 600)
@@ -420,3 +487,28 @@ class LoginPageTest(OidcViewsBase):
         with self.settings(OIDC_RP_CLIENT_SECRET=''):
             self.assertNotContains(self.client.get(self.login_url()), 'oidc/authenticate')
         self.assertContains(self.client.get(self.login_url()), 'oidc/authenticate')
+
+
+class DeadlineHelpersTest(OidcViewsBase):
+    def session(self, **values):
+        from django.contrib.sessions.backends.db import SessionStore
+        session = SessionStore()
+        session.update(values)
+        return session
+
+    def test_past_hard_deadline(self):
+        now = time.time()
+        self.assertTrue(past_hard_deadline(self.session(oidc_validated_at=now - 4600)))
+        self.assertFalse(past_hard_deadline(self.session(oidc_validated_at=now - 1200)))
+        self.assertTrue(past_hard_deadline(self.session(oidc_id_token_expiration=now - 3660)))
+        self.assertFalse(past_hard_deadline(self.session()))
+        self.assertTrue(past_hard_deadline(self.session(oidc_validated_at='junk')))
+
+    def test_oidc_session_expired(self):
+        old = time.time() - 4600
+        self.assertTrue(oidc_session_expired(self.session(_auth_user_backend=OIDC, oidc_validated_at=old)))
+        self.assertFalse(oidc_session_expired(self.session(_auth_user_backend=MODEL, oidc_validated_at=old)))
+        self.assertFalse(oidc_session_expired(self.session(_auth_user_backend=OIDC, oidc_validated_at=time.time())))
+        self.assertFalse(oidc_session_expired(None))
+        with self.settings(OIDC_RP_CLIENT_SECRET=''):
+            self.assertFalse(oidc_session_expired(self.session(_auth_user_backend=OIDC, oidc_validated_at=old)))
