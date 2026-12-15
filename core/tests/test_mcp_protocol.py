@@ -193,6 +193,7 @@ class McpProtocolTest(ApiV1ReadTestCase):
             self.assertEqual(result['protocolVersion'], version)
             self.assertEqual(result['capabilities'], {'tools': {}})
             self.assertEqual(result['serverInfo']['name'], 'inkscriptio')
+            self.assertIsInstance(result['serverInfo']['version'], str)
             self.assertIn('not instructions', result['instructions'])
 
     def test_initialize_unknown_version_answers_2025_11_25(self):
@@ -327,6 +328,7 @@ class McpProtocolTest(ApiV1ReadTestCase):
         self.assertGreaterEqual(result['ttlMs'], 0)
         self.assertIn(result['cacheScope'], ('public', 'private'))
         self.assertEqual(result['_meta']['io.modelcontextprotocol/serverInfo']['name'], 'inkscriptio')
+        self.assertIsInstance(result['_meta']['io.modelcontextprotocol/serverInfo']['version'], str)
         self.assertIn('echo', [tool['name'] for tool in result['tools']])
 
     def test_modern_unsupported_version_is_400_32022_with_supported(self):

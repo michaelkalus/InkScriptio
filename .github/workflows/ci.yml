@@ -54,6 +54,71 @@ jobs:
           ALLOWED_HOSTS: inkscriptio.example.com
         run: python manage.py check --deploy --fail-level WARNING
 
+  mcp-conformance:
+    name: MCP conformance (official client, both protocol eras)
+    runs-on: ubuntu-latest
+    env:
+      DEBUG: "True"
+      SECRET_KEY: ci-only-not-a-real-key
+      DB_ENGINE: django.db.backends.sqlite3
+      DB_NAME: ci-mcp.sqlite3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ci.txt
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libmagic1 ffmpeg gettext
+      - name: Python packages
+        run: |
+          grep -v '\[' requirements.txt > /tmp/constraints.txt
+          pip install -r requirements-ci.txt -c /tmp/constraints.txt
+      - name: Translations and static files
+        run: |
+          python manage.py compilemessages --ignore=.venv
+          python manage.py collectstatic --noinput
+      - name: Migrate and create a user with an API key
+        run: |
+          python manage.py migrate --noinput
+          key="$(python manage.py shell -v 0 --no-imports -c "
+          from django.contrib.auth import get_user_model
+          from django.utils import timezone
+          from accounts.models import ApiKey
+          from core.models import SiteSettings
+          user = get_user_model().objects.create_user('mcp-ci', password=None)
+          user.last_login = timezone.now()
+          user.save()
+          site = SiteSettings.get()
+          site.api_enabled = True
+          site.mcp_enabled = True
+          site.save()
+          print(ApiKey.create_key(user, 'mcp-ci', scopes=('read',))[1])
+          " | tail -n 1)"
+          test -n "$key"
+          echo "::add-mask::$key"
+          echo "INK_API_KEY=$key" >> "$GITHUB_ENV"
+      - name: Start the server
+        run: |
+          nohup python manage.py runserver 127.0.0.1:8140 --noreload > /tmp/runserver.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:8140/ && exit 0
+            sleep 1
+          done
+          cat /tmp/runserver.log
+          exit 1
+      - name: Conformance run with the official mcp 2.x client
+        run: |
+          python -m venv /tmp/mcp-client-venv
+          /tmp/mcp-client-venv/bin/pip install 'mcp>=2,<3'
+          /tmp/mcp-client-venv/bin/python scripts/mcp_conformance.py --url http://127.0.0.1:8140/mcp
+      - name: Server log on failure
+        if: failure()
+        run: cat /tmp/runserver.log
+
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest

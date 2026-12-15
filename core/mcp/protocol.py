@@ -86,7 +86,8 @@ def error(msg_id, code, text, data=None):
 
 
 def _server_info():
-    return {'name': SERVER_NAME, 'version': get_version()}
+    # Implementation.version is a string; get_version() returns a dict, 'full' is the raw version.
+    return {'name': SERVER_NAME, 'version': get_version()['full']}
 
 
 def handle(request, message, header_version: str | None) -> tuple[int, dict | None]:
