@@ -190,6 +190,7 @@ class LiveSocketPolicyTest(TransactionTestCase):
 @override_settings(
     CHANNEL_LAYERS={'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}},
     OIDC_ISSUER='https://idp.example.com', OIDC_RP_CLIENT_ID='client', OIDC_RP_CLIENT_SECRET='secret',
+    OIDC_MAX_UNCHECKED_SECONDS=4500,
 )
 class LiveSocketSsoDeadlineTest(TransactionTestCase):
     """An SSO session past the hard deadline cannot open the live socket."""

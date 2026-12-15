@@ -20,8 +20,15 @@ class ResolveOidcEnvTests(SimpleTestCase):
         self.assertEqual(set(r({})), {
             'OIDC_ISSUER', 'OIDC_RP_CLIENT_ID', 'OIDC_RP_CLIENT_SECRET', 'OIDC_RP_SCOPES',
             'OIDC_RP_SIGN_ALGO', 'OIDC_GROUPS_CLAIM', 'OIDC_EMAIL_CLAIM',
-            'OIDC_ALLOW_INSECURE_HTTP', 'OIDC_EXPECTED_TENANT_ID',
+            'OIDC_ALLOW_INSECURE_HTTP', 'OIDC_EXPECTED_TENANT_ID', 'OIDC_MAX_UNCHECKED_SECONDS',
         })
+
+    def test_max_unchecked_seconds(self):
+        self.assertEqual(r({})['OIDC_MAX_UNCHECKED_SECONDS'], 28800)
+        self.assertEqual(r({'OIDC_MAX_UNCHECKED_SECONDS': '7200'})['OIDC_MAX_UNCHECKED_SECONDS'], 7200)
+        self.assertEqual(r({'OIDC_MAX_UNCHECKED_SECONDS': '60'})['OIDC_MAX_UNCHECKED_SECONDS'], 4500)
+        self.assertEqual(r({'OIDC_MAX_UNCHECKED_SECONDS': 'abc'})['OIDC_MAX_UNCHECKED_SECONDS'], 28800)
+        self.assertEqual(r({'OIDC_MAX_UNCHECKED_SECONDS': ' 9000 '})['OIDC_MAX_UNCHECKED_SECONDS'], 9000)
 
     def test_azure_shortcut(self):
         s = r({'AZURE_SSO_CLIENT_ID': 'c', 'AZURE_SSO_CLIENT_SECRET': 's', 'AZURE_SSO_TENANT_ID': 'tenant-1'})

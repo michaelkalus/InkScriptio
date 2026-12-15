@@ -467,8 +467,8 @@ def is_oidc_session(session):
 def past_hard_deadline(session):
     """True when the last successful check at the provider is too old.
 
-    Limit: OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + OIDC_OUTAGE_GRACE_SECONDS since
-    oidc_validated_at; a session without the stamp counts from
+    Limit: OIDC_MAX_UNCHECKED_SECONDS since oidc_validated_at (default 8 h, never
+    below refresh interval + outage grace); a session without the stamp counts from
     oidc_id_token_expiration - OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS. With neither
     key the session is not judged here (the refresh path handles it).
     """
@@ -485,8 +485,7 @@ def past_hard_deadline(session):
         validated = float(validated)
     except (TypeError, ValueError):
         return True
-    limit = settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + settings.OIDC_OUTAGE_GRACE_SECONDS
-    return time.time() - validated > limit
+    return time.time() - validated > settings.OIDC_MAX_UNCHECKED_SECONDS
 
 
 def oidc_session_expired(session):
@@ -519,8 +518,8 @@ class ConditionalSessionRefresh(SessionRefresh):
 
     No-op when SSO is not configured and for the bearer-key API. For a session
     of the OIDC backend it enforces a hard deadline on every method: a session
-    without a successful check at the provider for
-    OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + OIDC_OUTAGE_GRACE_SECONDS ends. A due
+    without a successful check at the provider for OIDC_MAX_UNCHECKED_SECONDS
+    ends (a plain GET is refreshed silently instead). A due
     refresh (GET only, library rules) redirects to the discovered
     authorization endpoint with prompt=none.
     """

@@ -22,7 +22,9 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             return
 
         # The HTTP middleware never sees the socket: apply the SSO hard deadline
-        # here. The session is left alone; the next page load signs the user out.
+        # here by refusing a new socket. The session is left alone; the next plain
+        # page load goes through a silent refresh at the provider, which either
+        # renews the session or ends it.
         if await database_sync_to_async(oidc_session_expired)(self.scope.get('session')):
             await self.close(code=4001)
             return

@@ -322,6 +322,8 @@ class CallbackViewTest(OidcViewsBase):
             ConditionalSessionRefresh(lambda request: None)
 
 
+# The 75 minute cap: refresh interval + outage grace, the floor of the setting.
+@override_settings(OIDC_MAX_UNCHECKED_SECONDS=4500)
 class SessionRefreshMiddlewareTest(OidcViewsBase):
     def post_key(self, **headers):
         return self.client.post(reverse('core:api_key_create'), {'name': 'k', 'scopes': ['upload']}, **headers)
@@ -432,6 +434,43 @@ class SessionRefreshMiddlewareTest(OidcViewsBase):
         self.assertTrue(ApiKey.objects.filter(owner=self.user).exists())
 
 
+class DefaultUncheckedCapTest(OidcViewsBase):
+    """With the default cap (8 h) a session that never reaches the refresh path
+    (POST only, an open recording page) survives a long recording."""
+
+    def post_key(self):
+        return self.client.post(reverse('core:api_key_create'), {'name': 'k', 'scopes': ['upload']})
+
+    def test_default_is_eight_hours(self):
+        from django.conf import settings
+        self.assertEqual(settings.OIDC_MAX_UNCHECKED_SECONDS, 28800)
+
+    def test_post_two_hours_after_validation_passes(self):
+        self.sign_in(oidc_validated_at=time.time() - 7200, oidc_id_token_expiration=time.time() - 6300)
+        self.post_key()
+        self.assertTrue(ApiKey.objects.filter(owner=self.user).exists())
+        self.assertTrue(self.signed_in())
+
+    def test_post_nine_hours_after_validation_is_refused(self):
+        self.sign_in(oidc_validated_at=time.time() - 9 * 3600, oidc_id_token_expiration=time.time() - 8 * 3600)
+        response = self.post_key()
+        self.assertEqual(response['Location'], self.login_url())
+        self.assertFalse(ApiKey.objects.exists())
+        self.assertFalse(self.signed_in())
+
+    def test_outage_grace_is_independent_of_the_cap(self):
+        self.sign_in(oidc_validated_at=time.time() - 3700, oidc_id_token_expiration=time.time() - 10)
+        self.put_state()
+
+        def fake(backend, request, **kwargs):
+            request.oidc_failure_reason = 'provider_http_error'
+            return None
+        with mock.patch.object(InkscriptioOIDCBackend, 'authenticate', fake):
+            response = self.client.get('/oidc/callback/?code=c&state=s')
+        self.assertEqual(response['Location'], self.login_url())
+        self.assertFalse(self.signed_in())
+
+
 class LogoutUrlTest(OidcViewsBase):
     def request(self):
         return RequestFactory().get('/')
@@ -489,6 +528,8 @@ class LoginPageTest(OidcViewsBase):
         self.assertContains(self.client.get(self.login_url()), 'oidc/authenticate')
 
 
+# The 75 minute cap: refresh interval + outage grace, the floor of the setting.
+@override_settings(OIDC_MAX_UNCHECKED_SECONDS=4500)
 class DeadlineHelpersTest(OidcViewsBase):
     def session(self, **values):
         from django.contrib.sessions.backends.db import SessionStore
