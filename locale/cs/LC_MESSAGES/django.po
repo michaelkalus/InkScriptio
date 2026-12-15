@@ -7476,3 +7476,6 @@ msgstr "Uložená hodnota povolených skupin je poškozená."
 
 msgid "The stored allowed email domains value is malformed."
 msgstr "Uložená hodnota povolených e-mailových domén je poškozená."
+
+msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
+msgstr "Byli jste odhlášeni, proto se nahrávka NENAHRÁLA. Stáhněte si ji teď a po opětovném přihlášení ji nahrajte."

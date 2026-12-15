@@ -385,6 +385,7 @@
         noAudioRecorded: "{% trans "No audio recorded." %}",
         recordingSaved: "{% trans "Recording saved successfully!" %}",
         uploadFailedPrefix: "{% trans "Upload failed:" %}",
+        signedOutDuringUpload: "{% trans "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again." %}",
         recordingInProgress: "{% trans "Recording in progress. Are you sure you want to leave?" %}",
         sysHintMac: "{% trans "In the sharing dialog pick the browser tab with your meeting and enable 'Share tab audio'. On macOS, native Teams/Zoom apps and full screen do not provide audio." %}",
         sysHintWin: "{% trans "In the sharing dialog pick a window or your whole screen and enable 'Share system audio'." %}",
@@ -793,8 +794,10 @@ function liveRecorder() {
 
             var self = this;
             try {
+                var uploadUrl = '{% url "core:record_upload" %}';
+                var expectedUrl = new URL(uploadUrl, window.location.href).href;
                 var xhr = new XMLHttpRequest();
-                xhr.open('POST', '{% url "core:record_upload" %}');
+                xhr.open('POST', uploadUrl);
 
                 xhr.upload.onprogress = function(e) {
                     if (e.lengthComputable) {
@@ -804,15 +807,27 @@ function liveRecorder() {
 
                 var result = await new Promise(function(resolve, reject) {
                     xhr.onload = function() {
-                        if (xhr.status === 200) {
-                            resolve(JSON.parse(xhr.responseText));
+                        // A sign-out answers the upload with a redirect to the
+                        // login page; XHR follows it and ends there with HTML.
+                        // Never throw here: the promise must settle.
+                        var redirected = !!xhr.responseURL && xhr.responseURL !== expectedUrl;
+                        var data = null;
+                        try {
+                            data = JSON.parse(xhr.responseText);
+                        } catch (e) {
+                            data = null;
+                        }
+                        if (data === null || typeof data !== 'object') {
+                            data = null;
+                        }
+                        if (redirected || (xhr.status === 200 && data === null)) {
+                            reject(new Error(i18n.signedOutDuringUpload));
+                        } else if (xhr.status === 200) {
+                            resolve(data);
+                        } else if (data !== null) {
+                            reject(new Error(data.error || 'Upload failed'));
                         } else {
-                            try {
-                                var err = JSON.parse(xhr.responseText);
-                                reject(new Error(err.error || 'Upload failed'));
-                            } catch (e) {
-                                reject(new Error('Upload failed with status ' + xhr.status));
-                            }
+                            reject(new Error('Upload failed with status ' + xhr.status));
                         }
                     };
                     xhr.onerror = function() { reject(new Error('Network error')); };

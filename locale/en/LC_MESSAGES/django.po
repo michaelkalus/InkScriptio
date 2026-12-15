@@ -7193,3 +7193,6 @@ msgstr ""
 
 msgid "The stored allowed email domains value is malformed."
 msgstr ""
+
+msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
+msgstr ""
