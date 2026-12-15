@@ -96,14 +96,15 @@ def _header_mismatch(request, message, header_version):
 def _dispatch(request):
     try:
         message = json.loads(request.body)
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, UnicodeDecodeError, RecursionError):
+        # RecursionError: deeply nested arrays fit in 64 kB.
         return JsonResponse(protocol.error(None, protocol.PARSE_ERROR, 'Parse error'), status=400)
     header_version = request.headers.get('MCP-Protocol-Version')
     mismatch = _header_mismatch(request, message, header_version)
     if mismatch:
-        msg_id = message.get('id') if isinstance(message.get('id'), (str, int)) else None
-        return JsonResponse(protocol.error(msg_id, protocol.HEADER_MISMATCH, f'Header mismatch: {mismatch}'),
-                            status=400)
+        body = protocol.error(protocol.readable_id(message), protocol.HEADER_MISMATCH,
+                              f'Header mismatch: {mismatch}')
+        return JsonResponse(body, status=400)
     status, body = protocol.handle(request, message, header_version)
     if body is None:
         return HttpResponse(status=status)

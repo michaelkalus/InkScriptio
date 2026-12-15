@@ -31,6 +31,9 @@ SERVER_NAME = 'inkscriptio'
 MAX_BATCH = 20
 PROTOCOL_RATE = '120/m'
 PROTOCOL_RATE_GROUP = 'mcp_protocol'
+# Every tools/call, counted before the tool lookup, so rejected calls are limited too.
+CALLS_RATE = '300/m'
+CALLS_RATE_GROUP = 'mcp_calls'
 CACHE_TTL_MS = 300000
 META_VERSION = 'io.modelcontextprotocol/protocolVersion'
 META_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities'
@@ -67,7 +70,7 @@ def _is_valid(message):
     return ('result' in message or 'error' in message) and _valid_id(message.get('id'))
 
 
-def _readable_id(message):
+def readable_id(message):
     if isinstance(message, dict) and _valid_id(message.get('id')):
         return message['id']
     return None
@@ -115,7 +118,7 @@ def _handle_batch(request, messages, header_version):
 
 def _handle_one(request, message, header_version):
     if not _is_valid(message):
-        return 400, error(_readable_id(message), INVALID_REQUEST, 'Invalid Request')
+        return 400, error(readable_id(message), INVALID_REQUEST, 'Invalid Request')
     msg_id = message.get('id')
     if header_version is not None and header_version not in SUPPORTED_VERSIONS:
         # 2026-07-28 Streamable HTTP, Protocol Version Header: 400 + UnsupportedProtocolVersionError.
@@ -125,14 +128,19 @@ def _handle_one(request, message, header_version):
     if 'method' not in message:
         return 202, None  # a response object from the client: nothing to answer
     method = message['method']
-    if method != 'tools/call' and is_ratelimited(
-            request, group=PROTOCOL_RATE_GROUP, key='user', rate=PROTOCOL_RATE, increment=True):
+    if method == 'tools/call':
+        group, rate = CALLS_RATE_GROUP, CALLS_RATE
+    else:
+        group, rate = PROTOCOL_RATE_GROUP, PROTOCOL_RATE
+    if is_ratelimited(request, group=group, key='user', rate=rate, increment=True):
         raise _RateLimited
     if 'id' not in message:
         return 202, None  # notification: accepted, no body
     params = message.get('params', {})
     if not isinstance(params, dict):
-        return 200, error(msg_id, INVALID_PARAMS, 'params must be an object')
+        # In 2026-07-28 the required _meta is then missing as well, which is HTTP 400.
+        status = 400 if header_version == MODERN_VERSION else 200
+        return status, error(msg_id, INVALID_PARAMS, 'params must be an object')
     if header_version == MODERN_VERSION:
         return _modern(request, msg_id, method, params)
     return _legacy(request, msg_id, method, params, header_version or DEFAULT_VERSION)

@@ -61,8 +61,16 @@ class McpProtocolTest(ApiV1ReadTestCase):
             handler=_echo, scope='read', rate='3/m', rate_group='mcp_test_echo'))
 
     def register(self, tool):
+        previous = registry.TOOLS.get(tool.name)
         registry.register(tool)
-        self.addCleanup(registry.TOOLS.pop, tool.name, None)
+        self.addCleanup(self._restore_tool, tool.name, previous)
+
+    @staticmethod
+    def _restore_tool(name, previous):
+        if previous is None:
+            registry.TOOLS.pop(name, None)
+        else:
+            registry.TOOLS[name] = previous
 
     def post(self, body, **headers):
         data = body if isinstance(body, (str, bytes)) else json.dumps(body)
@@ -485,3 +493,49 @@ class McpProtocolTest(ApiV1ReadTestCase):
             with self.assertRaisesMessage(ToolError, message):
                 validate_args(ECHO_SCHEMA, args)
         self.assertEqual(validate_args({'type': 'object'}, None), {})
+
+    def test_register_helper_restores_previous_tool(self):
+        # Stands in for a real tool registered at import time, outside any test cleanup.
+        real = Tool(name='real_tool', description='real', input_schema={'type': 'object'},
+                    handler=_echo, scope=None, rate='5/m', rate_group='mcp_test_real')
+        registry.register(real)
+        try:
+            self.register(Tool(name='real_tool', description='shadow', input_schema={'type': 'object'},
+                               handler=_echo, scope=None, rate='5/m', rate_group='mcp_test_shadow'))
+            self.doCleanups()
+            self.assertIs(registry.TOOLS.get('real_tool'), real)
+        finally:
+            registry.TOOLS.pop('real_tool', None)
+
+    def test_rejected_tool_calls_are_rate_limited(self):
+        """Every tools/call counts against mcp_calls before the tool lookup and any check."""
+        self.assertEqual(protocol.CALLS_RATE, '300/m')
+        with mock.patch.object(protocol, 'CALLS_RATE', '3/m'):
+            self.assertEqual(self.call(name='nope').json()['error']['code'], -32602)
+            self.tool_error_text(self.call(**self.upload_key))
+            self.tool_error_text(self.call(arguments={'text': 'hi', 'x': 1}))
+            response = self.call(name='nope')
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(response['Retry-After'], '60')
+            self.assertEqual(response.json(), {'error': 'rate limited'})
+            self.assertEqual(self.call(**self.upload_key).status_code, 429)
+
+    def test_deeply_nested_body_is_32700(self):
+        response = self.post(b'[' * 60000, **self.keys['owner'])
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error']['code'], -32700)
+
+    def test_modern_non_object_params_is_400_32602(self):
+        """2026-07-28 Overview, _meta: params without the required _meta -> HTTP 400 + -32602."""
+        response = self.post({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': [1]},
+                             HTTP_MCP_PROTOCOL_VERSION=MODERN, HTTP_MCP_METHOD='tools/list',
+                             **self.keys['owner'])
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error']['code'], -32602)
+
+    def test_header_mismatch_does_not_echo_boolean_id(self):
+        response = self.post({'jsonrpc': '2.0', 'id': True, 'method': 'tools/list'},
+                             HTTP_MCP_METHOD='tools/call', **self.keys['owner'])
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()['error']['code'], -32020)
+        self.assertNotIn('id', response.json())
