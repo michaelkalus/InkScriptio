@@ -13,15 +13,21 @@ Custom backend for mozilla-django-oidc that:
 - Logs SSO events to AuditEvent
 """
 import logging
-from urllib.parse import urlencode, urlparse
+import time
+from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 import requests
 from django.conf import settings
-from django.contrib import messages
+from django.contrib import auth, messages
+from django.contrib.auth import BACKEND_SESSION_KEY
 from django.core.exceptions import SuspiciousOperation
 from django.db import transaction
+from django.http import HttpResponse, HttpResponseRedirect
+from django.shortcuts import resolve_url
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import cached_property
+from django.utils.module_loading import import_string
 from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 from mozilla_django_oidc.middleware import SessionRefresh
 
@@ -36,7 +42,7 @@ from accounts.oidc_claims import (
     provider_key,
     validate_id_token,
 )
-from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host
+from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host, sso_configured
 
 logger = logging.getLogger('inkscriptio')
 
@@ -46,6 +52,17 @@ REASON_DISCOVERY = 'discovery_unavailable'
 REASON_TOKEN = 'token_invalid'
 REASON_NOT_ALLOWED = 'not_allowed'
 OUTAGE_REASONS = frozenset({REASON_PROVIDER, REASON_DISCOVERY})
+
+# Messages shown on the login page after a failed sign-in.
+MESSAGE_CONFIG_ERROR = (
+    'SSO sign-in failed due to a configuration error. '
+    'Please contact your administrator.'
+)
+# Generic message - no details about groups/reasons (security)
+MESSAGE_NO_ACCESS = (
+    'SSO sign-in failed. Your account may not have access '
+    'to this application. Please contact your administrator.'
+)
 
 
 def _host(issuer):
@@ -373,18 +390,9 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         )
         if request is not None and not self._is_refresh(request):
             if reason in OUTAGE_REASONS:
-                messages.error(
-                    request,
-                    'SSO sign-in failed due to a configuration error. '
-                    'Please contact your administrator.',
-                )
+                messages.error(request, MESSAGE_CONFIG_ERROR)
             else:
-                # Generic message - no details about groups/reasons (security)
-                messages.error(
-                    request,
-                    'SSO sign-in failed. Your account may not have access '
-                    'to this application. Please contact your administrator.',
-                )
+                messages.error(request, MESSAGE_NO_ACCESS)
         return None
 
     def authenticate(self, request, **kwargs):
@@ -442,27 +450,112 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         return user
 
 
+def is_oidc_session(session):
+    """True when the session was signed in by an OIDC backend."""
+    backend = session.get(BACKEND_SESSION_KEY)
+    if not backend:
+        return False
+    try:
+        return issubclass(import_string(backend), OIDCAuthenticationBackend)
+    except (ImportError, TypeError):
+        return False
+
+
+def end_session_response(request):
+    """Log out and send the browser to the login page (HX-Redirect for htmx)."""
+    auth.logout(request)
+    login_url = resolve_url(settings.LOGIN_URL)
+    if request.headers.get('HX-Request'):
+        response = HttpResponse(status=200)
+        response['HX-Redirect'] = login_url
+        return response
+    return HttpResponseRedirect(login_url)
+
+
 class ConditionalSessionRefresh(SessionRefresh):
-    """SessionRefresh middleware that's a no-op when OIDC is not configured."""
+    """Session refresh at the provider, resolved by discovery.
+
+    No-op when SSO is not configured and for the bearer-key API. For a session
+    of the OIDC backend it enforces a hard deadline on every method: a session
+    without a successful check at the provider for
+    OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + OIDC_OUTAGE_GRACE_SECONDS ends. A due
+    refresh (GET only, library rules) redirects to the discovered
+    authorization endpoint with prompt=none.
+    """
+
+    @cached_property
+    def oidc_route_paths(self):
+        return {reverse(name) for name in (
+            'oidc_authentication_init', 'oidc_authentication_callback', 'oidc_logout')}
+
+    @staticmethod
+    def past_hard_deadline(session):
+        validated = session.get('oidc_validated_at')
+        if validated is None:
+            expiration = session.get('oidc_id_token_expiration')
+            if expiration is None:
+                # Neither stamp: left to the refresh path.
+                return False
+            try:
+                validated = float(expiration) - settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS
+            except (TypeError, ValueError):
+                return True
+        try:
+            validated = float(validated)
+        except (TypeError, ValueError):
+            return True
+        limit = settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS + settings.OIDC_OUTAGE_GRACE_SECONDS
+        return time.time() - validated > limit
 
     def process_request(self, request):
-        if not getattr(settings, 'OIDC_RP_CLIENT_ID', ''):
+        if not sso_configured():
             return None
         if request.path.startswith('/api/v1/'):
             # Bearer-key API: a stale browser session cookie must not turn a
             # JSON response into a redirect to the identity provider.
             return None
+        if not is_oidc_session(request.session):
+            return None
+        if request.path not in self.oidc_route_paths and self.past_hard_deadline(request.session):
+            # A POST is never replayed: the user signs in again.
+            logger.info('SSO session past the refresh deadline, signed out')
+            return end_session_response(request)
+        if not self.is_refreshable_url(request):
+            return None
+        try:
+            expiration = float(request.session.get('oidc_id_token_expiration', 0))
+        except (TypeError, ValueError):
+            expiration = 0
+        if expiration > time.time():
+            return None
+        try:
+            metadata = get_provider_metadata()
+        except DiscoveryError:
+            # Retried on the next request; the hard deadline still applies.
+            return None
+        # Same value for every request, so sharing the instance is safe.
+        self.OIDC_OP_AUTHORIZATION_ENDPOINT = metadata['authorization_endpoint']
         return super().process_request(request)
 
 
 def provider_logout_url(request):
-    """Build Azure AD logout URL for single sign-out."""
-    import os
-    tenant = os.getenv('AZURE_SSO_TENANT_ID', '')
-    if not tenant:
-        return None
-    post_logout = request.build_absolute_uri(reverse(settings.LOGOUT_REDIRECT_URL))
-    return (
-        f'https://login.microsoftonline.com/{tenant}/oauth2/v2.0/logout'
-        f'?{urlencode({"post_logout_redirect_uri": post_logout})}'
-    )
+    """RP-initiated logout URL of the provider, or the local login page.
+
+    Uses end_session_endpoint from discovery when published, with
+    post_logout_redirect_uri and client_id appended. Never returns None.
+    """
+    local = request.build_absolute_uri(reverse(settings.LOGOUT_REDIRECT_URL))
+    if not sso_configured():
+        return local
+    try:
+        metadata = get_provider_metadata()
+    except DiscoveryError:
+        return local
+    endpoint = metadata.get('end_session_endpoint')
+    if not endpoint:
+        return local
+    parts = urlsplit(endpoint)
+    query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
+             if k not in ('post_logout_redirect_uri', 'client_id')]
+    query += [('post_logout_redirect_uri', local), ('client_id', settings.OIDC_RP_CLIENT_ID)]
+    return urlunsplit(parts._replace(query=urlencode(query)))

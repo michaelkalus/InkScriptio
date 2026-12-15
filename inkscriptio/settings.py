@@ -430,9 +430,14 @@ OIDC_USE_PKCE = True
 OIDC_TIMEOUT = 10
 OIDC_OUTAGE_GRACE_SECONDS = 3600
 
-# Logout - redirect to the provider (kept Azure-only until the generic builder lands)
-if OIDC_EXPECTED_TENANT_ID:
-    OIDC_OP_LOGOUT_URL_METHOD = 'accounts.oidc.provider_logout_url'
+# Views resolve the provider endpoints by discovery and end the session when a
+# silent refresh is refused
+OIDC_AUTHENTICATE_CLASS = 'accounts.oidc_views.InkscriptioAuthenticationRequestView'
+OIDC_CALLBACK_CLASS = 'accounts.oidc_views.InkscriptioCallbackView'
+
+# /oidc/logout/ - RP-initiated logout at the provider when it publishes
+# end_session_endpoint, otherwise the local login page
+OIDC_OP_LOGOUT_URL_METHOD = 'accounts.oidc.provider_logout_url'
 
 # =============================================================================
 # SECURITY SETTINGS (Production)
