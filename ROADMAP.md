@@ -46,16 +46,20 @@ Often-requested features that exist today:
 - SSO supports Microsoft Entra ID only.
 - Sharing works inside one organization per installation; there are no
   sub-organizations, and group membership is read at SSO sign-in only.
-- The API covers uploading recordings and fetching transcripts. Listing and
-  managing existing transcripts, summaries and tags through the API, and
-  webhooks, are not available yet.
+- The API covers uploading recordings and listing, searching and reading
+  transcripts with their summaries. Changing or deleting transcripts,
+  creating summaries and managing tags through the API, and webhooks, are not
+  available yet.
 - No Markdown export.
 - Recording in the browser depends on what the browser allows (the tab must
   stay open, and background recording on phones is unreliable).
 - Front-end libraries are loaded from public CDNs.
 - On macOS the GPU is used only by the native worker, not inside Docker;
   CPU-only operation is experimental.
-- No published accuracy (WER) or load benchmarks.
+- Accuracy (WER) has been measured on one Czech audiobook only (see
+  [Hardware and platforms](user_manual/docs/admin/hardware.en.md)). There are no
+  results yet for meetings with several speakers, for speaker diarization or
+  for other languages, and no published load benchmarks.
 - Data is not encrypted at rest by the application.
 
 ## Planned
@@ -71,11 +75,12 @@ Near term:
   address
 - An explicit "cloud transcription enabled" switch that is off by default
 - Health-check endpoint and time limits for background jobs
-- Published container images and a reproducible benchmark script
+- Published container images
+- Published results of the load benchmark (`scripts/benchmark_load.py`)
 
 Later:
 
-- Wider API (listing and managing transcripts, summaries, tags) and webhooks,
+- Wider API (managing transcripts, summaries, tags) and webhooks,
   and automation steps that deliver results to other systems (webhooks, HTTP
   requests, Redmine, Monday)
 - Native recording clients for desktop (Windows, macOS), mobile and watches,

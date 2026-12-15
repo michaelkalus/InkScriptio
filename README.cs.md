@@ -193,8 +193,10 @@ a další modely.
 Orientační měření na RTX 3060 12 GB s 32minutovou českou nahrávkou:
 Parakeet TDT 0.6B ji přepsal přibližně za 12 s (asi 95 s včetně rozlišení
 4 mluvčích); Canary 1B v2 přibližně za 60 s (asi 160 s včetně rozlišení
-mluvčích, špička 10,7 GB VRAM). Jde o jednotlivé běhy na jednom stroji, ne
-o sadu benchmarků. Přesnost (WER) zatím změřena nebyla. Podrobnosti
+mluvčích, špička 10,7 GB VRAM). Na 60minutové české audioknize byla chybovost
+slov (WER) 13,6 % s WhisperX `large-v3`, 17,4 % s Parakeetem a 18,7 %
+s Canary. Jde o jednotlivé běhy na jednom stroji; přesnost na schůzkách
+a chování pod zátěží zatím změřeny nebyly. Podrobnosti
 a doporučení k VRAM najdete na stránce
 [Hardware a platformy](user_manual/docs/admin/hardware.md).
 

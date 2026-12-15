@@ -198,9 +198,11 @@ additional models.
 Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:
 Parakeet TDT 0.6B transcribed it in about 12 s (about 95 s including
 diarization of 4 speakers); Canary 1B v2 in about 60 s (about 160 s including
-diarization, peak 10.7 GB VRAM). These are single runs on one machine, not a
-benchmark suite. Accuracy (WER) has not been measured yet. Details and VRAM
-guidance are in [Hardware and platforms](user_manual/docs/admin/hardware.en.md).
+diarization, peak 10.7 GB VRAM). On a 60-minute Czech audiobook the word
+error rate (WER) was 13.6 % with WhisperX `large-v3`, 17.4 % with Parakeet and
+18.7 % with Canary. These are single runs on one machine; accuracy on meetings
+and behavior under load have not been measured yet. Details and VRAM guidance
+are in [Hardware and platforms](user_manual/docs/admin/hardware.en.md).
 
 ## Architecture
 
