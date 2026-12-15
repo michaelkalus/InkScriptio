@@ -341,7 +341,7 @@ def content_data(request, pk, params, via='api', char_budget=CONTENT_CHAR_BUDGET
         data = {'transcript': transcript, 'format': fmt, 'revision': t.revision}
         if t.owner_id != user.pk:
             t.access = access.get_access(user, t)
-            sharing.log_export(request, t, format=fmt, via='api')
+            sharing.log_export(request, t, format=fmt, via=via)
 
     disclosure = jobs.ai_disclosure_for(False)
     if disclosure:

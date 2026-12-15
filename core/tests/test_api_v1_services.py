@@ -91,3 +91,21 @@ class ServiceFunctionsTest(ApiV1ReadTestCase):
         self.assertEqual(data['text'], 'hello world')
         self.assertEqual(
             AuditEvent.objects.filter(event_type=AuditEvent.EventType.API_READ).count(), 1)
+
+    def test_shared_export_audit_carries_caller_channel(self):
+        self.export_share()
+        request = self.request_for(self.viewer)
+        content_data(request, str(self.t.pk), {'format': 'txt'}, via='mcp')
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.SHARED_EXPORT)
+        self.assertEqual(event.details['via'], 'mcp')
+        AuditEvent.objects.all().delete()
+        response = self.get(self.viewer, f'/api/v1/transcriptions/{self.t.pk}/content', format='txt')
+        self.assertEqual(response.status_code, 200)
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.SHARED_EXPORT)
+        self.assertEqual(event.details['via'], 'api')
+
+    def test_text_fallback_not_used_when_segments_exist(self):
+        data = content_data(self.request_for(self.owner), str(self.t.pk), {},
+                            text_when_no_segments=True)
+        self.assertIn('segments', data)
+        self.assertNotIn('text', data)
