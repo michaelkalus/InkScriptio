@@ -27,7 +27,7 @@ class DomainListFieldTest(TestCase):
 
     def test_clean_rejects_bad_entries(self):
         field = DomainListField(required=False)
-        for bad in ('localhost', 'exa mple.c*m', 'a..cz', 'ok.cz, nodot'):
+        for bad in ('localhost', 'exa mple.c*m', 'a..cz', 'ok.cz, nodot', '-a.com', 'a-.com', 'a.-com', 'a.com-'):
             with self.assertRaises(forms.ValidationError, msg=bad):
                 field.clean(bad)
 
@@ -74,7 +74,7 @@ class SiteSettingsAdminFormTest(TestCase):
         self.assertEqual(self.site.sso_allowed_email_domains, ['example.com'])
 
     def test_groups_must_be_a_list_of_strings(self):
-        for bad in ('"abc"', '{"a": 1}', '["a", 5]', '["a", " "]'):
+        for bad in ('"abc"', '{"a": 1}', '["a", 5]', '["a", " "]', '[" a "]', '["a "]'):
             response = self._post(sso_allowed_group_ids=bad)
             self.assertEqual(response.status_code, 200, bad)
             self.assertIn('sso_allowed_group_ids', response.context['adminform'].form.errors, bad)
@@ -94,6 +94,7 @@ class SiteSettingsAdminFormTest(TestCase):
     @override_settings(OIDC_ISSUER=GOOGLE)
     def test_shared_issuer_with_domains_does_not_warn(self):
         response = self._post(sso_enabled='on', sso_allowed_email_domains='example.com')
+        self.assertEqual(response.status_code, 302)
         self.assertFalse(any('every organisation' in m for m in self._messages(response)))
 
     @override_settings(OIDC_RP_CLIENT_SECRET='')
@@ -173,6 +174,31 @@ class SsoDiagnosticTest(TestCase):
         result = diagnostics.test_sso()
         self.assertFalse(result['ok'])
         self.assertNotIn('boom', result['message'])
+
+    def test_malformed_groups_are_reported(self):
+        site = SiteSettings.get()
+        site.sso_allowed_group_ids = 'abc'
+        site.save()
+        result = diagnostics.test_sso()
+        self.assertFalse(result['ok'])
+        self.assertIn('malformed', result['message'])
+        self.assertIn('groups', result['message'])
+
+    def test_malformed_domains_are_reported(self):
+        site = SiteSettings.get()
+        site.sso_allowed_email_domains = ['a.cz', ' ']
+        site.save()
+        result = diagnostics.test_sso()
+        self.assertFalse(result['ok'])
+        self.assertIn('malformed', result['message'])
+        self.assertIn('domains', result['message'])
+
+    def test_jwks_without_usable_keys(self):
+        for body in ([], {}, {'keys': []}):
+            self.get.return_value.json.return_value = body
+            result = diagnostics.test_sso()
+            self.assertFalse(result['ok'], body)
+            self.assertIn('idp.example.com', result['message'])
 
     @override_settings(OIDC_ISSUER=GOOGLE)
     def test_shared_issuer_without_domains_fails(self):

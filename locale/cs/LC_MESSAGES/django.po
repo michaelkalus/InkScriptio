@@ -7429,8 +7429,8 @@ msgstr "SSO (OpenID Connect)"
 msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
 msgstr "Jednotné přihlášení přes poskytovatele OpenID Connect (Entra ID, Google, Keycloak, AD FS a další). Vyžaduje nastavené OIDC_ISSUER, OIDC_CLIENT_ID a OIDC_CLIENT_SECRET v .env (pro Entra ID lze použít i proměnné AZURE_SSO_*)."
 
-msgid "Enter a JSON list of non-empty strings, for example [\"group-a\", \"group-b\"]."
-msgstr "Zadejte JSON seznam neprázdných textů, například [\"skupina-a\", \"skupina-b\"]."
+msgid "Enter a JSON list of non-empty strings without leading or trailing spaces, for example [\"group-a\", \"group-b\"]."
+msgstr "Zadejte JSON seznam neprázdných textů bez mezer na začátku a na konci, například [\"skupina-a\", \"skupina-b\"]."
 
 msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
 msgstr "„%(domain)s“ není platná e-mailová doména (příklad: example.com)."
@@ -7450,8 +7450,8 @@ msgstr "Endpoint JWKS poskytovatele %(host)s odpověděl stavem %(status)s"
 msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
 msgstr "Endpoint JWKS poskytovatele %(host)s není dostupný (%(error)s)"
 
-msgid "JWKS document of %(host)s has no list of keys"
-msgstr "Dokument JWKS poskytovatele %(host)s neobsahuje seznam klíčů"
+msgid "JWKS document of %(host)s has no keys"
+msgstr "Dokument JWKS poskytovatele %(host)s neobsahuje žádné klíče"
 
 msgid "yes"
 msgstr "ano"
@@ -7470,3 +7470,9 @@ msgstr "SSO je zapnuté. %(details)s"
 
 msgid "Verify the OpenID Connect provider configuration"
 msgstr "Ověří nastavení poskytovatele OpenID Connect"
+
+msgid "The stored allowed groups value is malformed."
+msgstr "Uložená hodnota povolených skupin je poškozená."
+
+msgid "The stored allowed email domains value is malformed."
+msgstr "Uložená hodnota povolených e-mailových domén je poškozená."

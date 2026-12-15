@@ -126,7 +126,8 @@ def get_provider_metadata(force=False):
     except DiscoveryError as exc:
         code = str(exc)
         logger.warning('OIDC discovery failed: code=%s host=%s', code, issuer_host())
-        cache.set(fail_key, code, timeout=FAILURE_TTL)
+        if not force:
+            cache.set(fail_key, code, timeout=FAILURE_TTL)
         if code == 'unreachable' and not force:
             stale = cache.get(stale_key)
             if stale is not None:

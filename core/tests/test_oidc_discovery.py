@@ -187,6 +187,16 @@ class DiscoveryTests(SimpleTestCase):
             get_provider_metadata()
         self.assertEqual(self.get.call_count, calls)
 
+    def test_failed_forced_fetch_does_not_cache_a_failure(self):
+        self.get.side_effect = requests.ConnectionError('down')
+        with self.assertRaisesMessage(DiscoveryError, 'unreachable'):
+            get_provider_metadata(force=True)
+        self.assertEqual(self.get.call_count, 1)
+        self.get.side_effect = None
+        self.get.return_value = make_response()
+        self.assertEqual(get_provider_metadata()['issuer'], ISSUER)
+        self.assertEqual(self.get.call_count, 2)
+
     def test_force_never_returns_stale_copy(self):
         first = get_provider_metadata()
         self.get.side_effect = requests.ConnectionError('down')

@@ -150,7 +150,7 @@ class ModelListField(forms.Field):
         return cleaned
 
 
-_DOMAIN_RE = re.compile(r'^[a-z0-9-]+(\.[a-z0-9-]+)+$')
+_DOMAIN_RE = re.compile(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$')
 
 
 class DomainListField(forms.Field):

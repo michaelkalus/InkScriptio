@@ -7146,7 +7146,7 @@ msgstr ""
 msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
 msgstr ""
 
-msgid "Enter a JSON list of non-empty strings, for example [\"group-a\", \"group-b\"]."
+msgid "Enter a JSON list of non-empty strings without leading or trailing spaces, for example [\"group-a\", \"group-b\"]."
 msgstr ""
 
 msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
@@ -7167,7 +7167,7 @@ msgstr ""
 msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
 msgstr ""
 
-msgid "JWKS document of %(host)s has no list of keys"
+msgid "JWKS document of %(host)s has no keys"
 msgstr ""
 
 msgid "yes"
@@ -7186,4 +7186,10 @@ msgid "SSO enabled. %(details)s"
 msgstr ""
 
 msgid "Verify the OpenID Connect provider configuration"
+msgstr ""
+
+msgid "The stored allowed groups value is malformed."
+msgstr ""
+
+msgid "The stored allowed email domains value is malformed."
 msgstr ""

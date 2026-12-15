@@ -406,9 +406,9 @@ class SiteSettingsAdminForm(forms.ModelForm):
         if value is None:
             return []
         if (not isinstance(value, list)
-                or not all(isinstance(item, str) and item.strip() for item in value)):
+                or not all(isinstance(item, str) and item.strip() and item == item.strip() for item in value)):
             raise forms.ValidationError(
-                _('Enter a JSON list of non-empty strings, for example ["group-a", "group-b"].'))
+                _('Enter a JSON list of non-empty strings without leading or trailing spaces, for example ["group-a", "group-b"].'))
         return value
 
     def __init__(self, *args, **kwargs):

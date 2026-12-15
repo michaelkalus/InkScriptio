@@ -341,7 +341,7 @@ def test_whisper_models():
 
 def test_sso():
     """Test the OpenID Connect configuration: discovery, JWKS and access policy."""
-    from accounts.oidc_claims import is_shared_issuer
+    from accounts.oidc_claims import is_shared_issuer, normalize_domains, policy_list
     from core.models import SiteSettings
 
     missing = []
@@ -366,15 +366,22 @@ def test_sso():
         if resp.status_code != 200:
             return {'ok': False, 'message': gettext('JWKS endpoint of %(host)s answered with status %(status)s') % {
                 'host': host, 'status': resp.status_code}}
-        keys = resp.json().get('keys')
+        body = resp.json()
     except Exception as exc:
         return {'ok': False, 'message': gettext('JWKS endpoint of %(host)s is unreachable (%(error)s)') % {
             'host': host, 'error': type(exc).__name__}}
-    if not isinstance(keys, list):
-        return {'ok': False, 'message': gettext('JWKS document of %(host)s has no list of keys') % {'host': host}}
+    keys = body.get('keys') if isinstance(body, dict) else None
+    if not isinstance(keys, list) or not keys:
+        return {'ok': False, 'message': gettext('JWKS document of %(host)s has no keys') % {'host': host}}
 
     site_settings = SiteSettings.get()
-    domains = site_settings.sso_allowed_email_domains
+    groups = policy_list(site_settings.sso_allowed_group_ids)
+    domains = policy_list(site_settings.sso_allowed_email_domains)
+    if groups is None:
+        return {'ok': False, 'message': gettext('The stored allowed groups value is malformed.')}
+    if domains is None:
+        return {'ok': False, 'message': gettext('The stored allowed email domains value is malformed.')}
+    domains = normalize_domains(domains)
     if is_shared_issuer(settings.OIDC_ISSUER) and not domains:
         return {'ok': False, 'message': gettext(
             'The configured provider serves accounts of every organisation. '
@@ -388,7 +395,7 @@ def test_sso():
         'keys': len(keys),
         'userinfo': yes if metadata.get('userinfo_endpoint') else no,
         'logout': yes if metadata.get('end_session_endpoint') else no,
-        'groups': len(site_settings.sso_allowed_group_ids) or gettext('all'),
+        'groups': len(groups) or gettext('all'),
         'domains': len(domains) or gettext('all'),
     }
     if not site_settings.sso_enabled:
