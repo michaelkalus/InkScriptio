@@ -10,6 +10,8 @@ InkScriptio can work with an AI assistant through the **MCP** standard (Model Co
 
 The assistant has five tools: find out who the key belongs to (`whoami`), list transcriptions (`list_transcriptions`), search them (`search_transcriptions`), show one transcription with its summary (`get_transcription`) and read its text page by page (`read_transcript`). A long transcript is read in parts.
 
+The parameter `max_chars` bounds the size of one page of transcript text (12,000 characters by default, at most 60,000), so a small local model can ask for smaller pages.
+
 !!! note "Uploading is not part of this release"
     A recording cannot be uploaded through MCP yet; the tools are read-only. Upload in the web application or through the [API](api.md#uploading-a-recording).
 
@@ -84,7 +86,7 @@ According to their vendors' documentation, **not tried here**: LM Studio, Open W
 
 ### Claude Desktop
 
-Claude Desktop cannot connect to this endpoint directly yet: its remote connectors connect from the provider's cloud (mode 3) and its local configuration has no entry for HTTP with a header. A small extension for Claude Desktop, which also adds file upload, is planned.
+Claude Desktop is not covered by this release. An extension for it, which also adds file upload, is planned.
 
 ## What the assistant sees
 
@@ -107,5 +109,10 @@ The same as the read API: your own transcriptions and those shared with you when
 | `Invalid parameter: …` | The assistant used a wrong parameter (for example too large a page); repeating usually helps. |
 | `api disabled` / `mcp disabled` (HTTP 403) | Ask the administrator to turn it on. |
 | HTTP 401 | The key is wrong, revoked or belongs to an inactive account. |
+| `origin not allowed` (HTTP 403) | The client runs in a browser on another address. Which addresses may connect is decided by the administrator (`SITE_URL` and the trusted origins). |
+| `request too large` (HTTP 413) | The request is too large; the assistant should send a smaller one. |
+| `rate limited` (HTTP 429, `Retry-After` header) | Too many requests. Wait a minute. |
+
+The limits apply per user, all of their keys together: at most 600 requests a minute, of which at most 120 messages other than tool calls and 300 tool calls; the tools `whoami` and `search_transcriptions` at most 30 calls a minute, the other tools 120. One request body may be at most 64 kB.
 
 Search is accent-sensitive: when a word written without diacritics finds nothing, try the spelling with diacritics.

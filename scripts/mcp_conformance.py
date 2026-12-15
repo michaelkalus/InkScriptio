@@ -3,7 +3,7 @@
 
 Usage (the key is read from the environment, never from the command line):
 
-    INK_API_KEY=... uv run --with 'mcp>=2,<3' scripts/mcp_conformance.py --url https://host/mcp
+    INK_API_KEY=... uv run --with 'mcp==2.3.0' scripts/mcp_conformance.py --url https://host/mcp
 
 Two runs over Streamable HTTP, each listing the tools and calling whoami and
 list_transcriptions:

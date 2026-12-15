@@ -69,7 +69,7 @@ curl -H "Authorization: Bearer $KEY" $BASE/api/v1/me
 
 Libovolné oprávnění. Vrací uživatele (`username`, `name`; bez e-mailu), klíč (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` a `read_blocked_by_sign_in_age` (`true` = čtení čeká na přihlášení do webu). Nahrazuje dřívější kontrolu spojení.
 
-## Co čtecí API vidí { #co-ctecí-api-vidi }
+## Co čtecí API vidí { #co-cteci-api-vidi }
 
 - Vaše vlastní přepisy a přepisy **sdílené s vámi, pokud sdílení povoluje export**. Sdílení bez exportu není vidět.
 - Shrnutí sdíleného přepisu se objeví jen tehdy, když sdílení shrnutí zahrnuje; název šablony je u sdílených skrytý. Štítky jsou vaše vlastní, sdílené položky je nemají.

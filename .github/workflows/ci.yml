@@ -113,7 +113,8 @@ jobs:
       - name: Conformance run with the official mcp 2.x client
         run: |
           python -m venv /tmp/mcp-client-venv
-          /tmp/mcp-client-venv/bin/pip install 'mcp>=2,<3'
+          # The script wraps the client transport; bump this pin on purpose only.
+          /tmp/mcp-client-venv/bin/pip install 'mcp==2.3.0'
           /tmp/mcp-client-venv/bin/python scripts/mcp_conformance.py --url http://127.0.0.1:8140/mcp
       - name: Server log on failure
         if: failure()

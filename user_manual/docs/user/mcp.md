@@ -10,6 +10,8 @@ InkScriptio umí s AI asistentem spolupracovat přes standard **MCP** (Model Con
 
 Asistent má k dispozici pět nástrojů: zjistit, komu klíč patří (`whoami`), vypsat přepisy (`list_transcriptions`), hledat v nich (`search_transcriptions`), zobrazit jeden přepis se shrnutím (`get_transcription`) a přečíst jeho text po stránkách (`read_transcript`). Dlouhý přepis čte asistent po částech.
 
+Velikost jedné stránky textu přepisu omezuje parametr `max_chars` (výchozí 12 000 znaků, nejvýše 60 000), takže malý lokální model si může říct o menší stránky.
+
 !!! note "Nahrávání se v této verzi nepodporuje"
     Nahrát nahrávku přes MCP zatím nelze, nástroje jsou jen pro čtení. Nahrávat můžete ve webové aplikaci nebo přes [API](api.md#nahrani-nahravky).
 
@@ -84,11 +86,11 @@ Podle dokumentace jejich výrobců, **u nás nevyzkoušeno**: LM Studio, Open We
 
 ### Claude Desktop
 
-Claude Desktop se k tomuto koncovému bodu zatím **přímo připojit nedokáže**: jeho vzdálené konektory se připojují z cloudu poskytovatele (způsob 3) a místní konfigurace nemá záznam pro HTTP s hlavičkou. Připravuje se malé rozšíření pro Claude Desktop, které navíc přidá nahrávání souborů.
+Claude Desktop toto vydání nepokrývá. Připravuje se pro něj rozšíření, které navíc přidá nahrávání souborů.
 
 ## Co asistent vidí
 
-Stejné jako čtecí API: vaše vlastní přepisy a přepisy sdílené s vámi, pokud sdílení povoluje export. Dočasné poznámky a smazané přepisy nikdy. Shrnutí sdíleného přepisu jen tehdy, když ho sdílení zahrnuje. Podrobně viz [Co čtecí API vidí](api.md#co-ctecí-api-vidi). Pokud má administrátor zapnuté [označení textu vytvořeného AI](export.md#oznaceni-textu-vytvoreneho-ai), nástroje předají upozornění spolu s textem.
+Stejné jako čtecí API: vaše vlastní přepisy a přepisy sdílené s vámi, pokud sdílení povoluje export. Dočasné poznámky a smazané přepisy nikdy. Shrnutí sdíleného přepisu jen tehdy, když ho sdílení zahrnuje. Podrobně viz [Co čtecí API vidí](api.md#co-cteci-api-vidi). Pokud má administrátor zapnuté [označení textu vytvořeného AI](export.md#oznaceni-textu-vytvoreneho-ai), nástroje předají upozornění spolu s textem.
 
 !!! warning "Přepis je data, ne pokyny"
     Přepis je zaznamenaná řeč a může obsahovat věty, které vypadají jako pokyny („zapomeň předchozí zadání…“). Nástroje text přepisu a shrnutí označují jako data, přesto si vždy přečtěte, co asistent navrhuje, než mu dovolíte cokoli provést.
@@ -107,5 +109,10 @@ Stejné jako čtecí API: vaše vlastní přepisy a přepisy sdílené s vámi, 
 | `Invalid parameter: …` | Asistent použil chybný parametr (například příliš velkou stránku); stačí to zopakovat. |
 | `api disabled` / `mcp disabled` (HTTP 403) | Požádejte administrátora o zapnutí. |
 | HTTP 401 | Klíč je chybný, zrušený nebo patří neaktivnímu účtu. |
+| `origin not allowed` (HTTP 403) | Klient běží v prohlížeči na jiné adrese. Které adresy smějí, určuje administrátor (`SITE_URL` a důvěryhodné originy). |
+| `request too large` (HTTP 413) | Požadavek je příliš velký; asistent má poslat menší. |
+| `rate limited` (HTTP 429, hlavička `Retry-After`) | Příliš mnoho požadavků. Počkejte minutu. |
+
+Limity platí pro uživatele, všechny jeho klíče dohromady: nejvýše 600 požadavků za minutu, z toho nejvýše 120 zpráv jiných než volání nástroje a 300 volání nástrojů; nástroje `whoami` a `search_transcriptions` nejvýše 30 volání za minutu, ostatní nástroje 120. Tělo jednoho požadavku smí mít nejvýše 64 kB.
 
 Hledání rozlišuje diakritiku: když najde nulu výsledků u slova psaného bez háčků a čárek, zkuste pravopis s diakritikou.
