@@ -23,33 +23,75 @@ from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 from mozilla_django_oidc.middleware import SessionRefresh
 
 from accounts.models import AuditEvent, Organization, UserIdentity
+from accounts.oidc_claims import merge_claims, validate_id_token
+from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host
 
 logger = logging.getLogger('inkscriptio')
 
-# Claims that identify the account: always taken from the verified ID token.
-IDENTITY_CLAIMS = ('iss', 'sub', 'tid')
+# Fixed reason codes of a failed OIDC sign-in (request.oidc_failure_reason).
+REASON_PROVIDER = 'provider_http_error'
+REASON_DISCOVERY = 'discovery_unavailable'
+REASON_TOKEN = 'token_invalid'
+REASON_NOT_ALLOWED = 'not_allowed'
+OUTAGE_REASONS = frozenset({REASON_PROVIDER, REASON_DISCOVERY})
 
 
 class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
     """Custom OIDC backend for Azure AD with group-based access control."""
 
-    def get_userinfo(self, access_token, id_token, payload):
-        """Merge userinfo endpoint claims with ID token payload.
+    def _metadata(self):
+        """Provider metadata from discovery; points the library endpoints at it."""
+        metadata = get_provider_metadata()
+        self.OIDC_OP_TOKEN_ENDPOINT = metadata['token_endpoint']
+        self.OIDC_OP_JWKS_ENDPOINT = metadata['jwks_uri']
+        self.OIDC_OP_USER_ENDPOINT = metadata.get('userinfo_endpoint') or ''
+        self._provider_metadata = metadata
+        return metadata
 
-        Azure AD does not include the 'groups' claim in the userinfo endpoint
-        response — it is only present in the ID token. mozilla-django-oidc uses
-        userinfo endpoint claims for verify_claims(), so we must merge them here.
+    def get_settings(self, attr, *args):
+        """Answer OIDC_TOKEN_USE_BASIC_AUTH from the provider metadata.
+
+        HTTP Basic only when the provider supports client_secret_basic but
+        not client_secret_post; client_secret_post otherwise.
         """
+        if attr == 'OIDC_TOKEN_USE_BASIC_AUTH':
+            metadata = getattr(self, '_provider_metadata', None) or {}
+            methods = metadata.get('token_endpoint_auth_methods_supported')
+            if not isinstance(methods, (list, tuple)):
+                return False
+            return 'client_secret_basic' in methods and 'client_secret_post' not in methods
+        return super().get_settings(attr, *args)
+
+    def get_token(self, payload):
+        self._metadata()
+        return super().get_token(payload)
+
+    def retrieve_matching_jwk(self, token):
+        self._metadata()
+        return super().retrieve_matching_jwk(token)
+
+    def verify_token(self, token, **kwargs):
+        """Signature and nonce (library), then issuer, audience and expiry."""
+        metadata = self._metadata()
+        payload = super().verify_token(token, **kwargs)
+        validate_id_token(payload, metadata['issuer'], self.OIDC_RP_CLIENT_ID)
+        return payload
+
+    def get_userinfo(self, access_token, id_token, payload):
+        """ID token claims, gaps filled from the userinfo endpoint when there is one.
+
+        Runs inside the library's except SuspiciousOperation (which turns the
+        failure into None), so the reason is recorded here first.
+        """
+        metadata = self._metadata()
+        if not metadata.get('userinfo_endpoint'):
+            return dict(payload)
         userinfo = super().get_userinfo(access_token, id_token, payload)
-        # Pull claims from ID token that are absent from userinfo (e.g. 'groups')
-        for key, value in payload.items():
-            if key not in userinfo:
-                userinfo[key] = value
-        # The ID token is signature-checked, the userinfo response is not.
-        for key in IDENTITY_CLAIMS:
-            if key in payload:
-                userinfo[key] = payload[key]
-        return userinfo
+        try:
+            return merge_claims(payload, userinfo)
+        except SuspiciousOperation:
+            self._set_reason(getattr(self, 'request', None), REASON_TOKEN)
+            raise
 
     def filter_users_by_claims(self, claims):
         """Find the account bound to the issuer + subject of the claims."""
@@ -259,24 +301,77 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             return None
         return user
 
-    def authenticate(self, request, **kwargs):
-        """Override to add audit logging."""
-        try:
-            user = super().authenticate(request, **kwargs)
-        except requests.exceptions.HTTPError as e:
-            logger.error(f"SSO authentication failed due to HTTP error (misconfiguration?): {e}")
-            if request:
+    @staticmethod
+    def _set_reason(request, reason):
+        """Record the failure reason; the first one set wins."""
+        if request is not None and not getattr(request, 'oidc_failure_reason', None):
+            setattr(request, 'oidc_failure_reason', reason)
+
+    @staticmethod
+    def _is_refresh(request):
+        user = getattr(request, 'user', None)
+        return bool(user is not None and user.is_authenticated)
+
+    def _fail(self, request, reason, exc=None):
+        """Record a failed OIDC sign-in: reason, audit row, flash message."""
+        if exc is not None:
+            logger.error('SSO sign-in failed: %s (%s)', reason, type(exc).__name__)
+        self._set_reason(request, reason)
+        if request is not None:
+            reason = request.oidc_failure_reason
+        AuditEvent.log(
+            AuditEvent.EventType.SSO_LOGIN_FAILED,
+            request=request,
+            details={'provider': issuer_host(), 'reason': reason},
+        )
+        if request is not None and not self._is_refresh(request):
+            if reason in OUTAGE_REASONS:
                 messages.error(
                     request,
                     'SSO sign-in failed due to a configuration error. '
                     'Please contact your administrator.',
                 )
-            AuditEvent.log(
-                AuditEvent.EventType.SSO_LOGIN_FAILED,
-                request=request,
-                details={'provider': 'azure_ad', 'error': str(e)},
-            )
-            return None
+            else:
+                # Generic message - no details about groups/reasons (security)
+                messages.error(
+                    request,
+                    'SSO sign-in failed. Your account may not have access '
+                    'to this application. Please contact your administrator.',
+                )
+        return None
+
+    def authenticate(self, request, **kwargs):
+        """Library code flow with fixed failure reasons and audit logging."""
+        if request is not None and hasattr(request, 'oidc_failure_reason'):
+            delattr(request, 'oidc_failure_reason')
+        # Only an OIDC attempt counts as an SSO failure (not a password login
+        # falling through from ModelBackend). The library passes nonce /
+        # code_verifier in kwargs; the code comes in the query string.
+        is_oidc_attempt = bool(request is not None and (
+            kwargs.get('nonce') or kwargs.get('code_verifier')
+            or request.GET.get('code')
+        ))
+
+        try:
+            user = super().authenticate(request, **kwargs)
+        except DiscoveryError as exc:
+            return self._fail(request, REASON_DISCOVERY, exc)
+        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout) as exc:
+            return self._fail(request, REASON_PROVIDER, exc)
+        except requests.exceptions.HTTPError as exc:
+            status = getattr(getattr(exc, 'response', None), 'status_code', None)
+            if isinstance(status, int) and not 500 <= status <= 599:
+                # The provider answered and refused (invalid_grant, bad secret, 401).
+                return self._fail(request, REASON_TOKEN, exc)
+            return self._fail(request, REASON_PROVIDER, exc)
+        except SuspiciousOperation as exc:
+            return self._fail(request, REASON_TOKEN, exc)
+        except Exception as exc:  # noqa: BLE001 - malformed provider answers of any kind
+            return self._fail(request, REASON_TOKEN, exc)
+
+        if user is not None and not user.is_active:
+            logger.warning('SSO sign-in refused: inactive account (user_id=%s)', user.pk)
+            return self._fail(request, REASON_NOT_ALLOWED)
 
         if user:
             # A silent session refresh re-checks groups but skips auth.login(),
@@ -286,32 +381,14 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
                 AuditEvent.EventType.SSO_LOGIN_SUCCESS,
                 request=request,
                 user=user,
-                details={'provider': 'azure_ad', 'email': user.email},
+                details={'provider': issuer_host(), 'email': user.email},
             )
-            if request:
+            if request and not self._is_refresh(request):
                 from core.models import SiteSettings
                 provider = SiteSettings.get().sso_provider_name
                 messages.success(request, f'Signed in via {provider}.')
-        else:
-            # Only log SSO failure if this was actually an OIDC auth attempt
-            # (not a password login falling through from ModelBackend).
-            # mozilla-django-oidc passes nonce/code_verifier in kwargs (not code).
-            is_oidc_attempt = request and (
-                kwargs.get('nonce') or kwargs.get('code_verifier')
-                or request.GET.get('code')
-            )
-            if is_oidc_attempt:
-                AuditEvent.log(
-                    AuditEvent.EventType.SSO_LOGIN_FAILED,
-                    request=request,
-                    details={'provider': 'azure_ad'},
-                )
-                # Generic message — no details about groups/reasons (security)
-                messages.error(
-                    request,
-                    'SSO sign-in failed. Your account may not have access '
-                    'to this application. Please contact your administrator.',
-                )
+        elif is_oidc_attempt:
+            return self._fail(request, REASON_NOT_ALLOWED)
 
         return user
 
