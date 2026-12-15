@@ -306,6 +306,7 @@ Opened`…), vždy bez textu přepisu. Role a co která smí popisuje
 |---|---|---|
 | `api_enabled` | vypnuto | Hlavní vypínač API (`/api/v1/`). Dokud je vypnutý, všechna volání vracejí `403 api disabled`, i s platným klíčem, a uživatelé v Nastavení vidí, že je API vypnuté. Migrace ho zapne, pokud při aktualizaci existuje aktivní klíč s aktivním vlastníkem (zařízení po upgradu nepřestanou fungovat). |
 | `api_read_sign_in_max_age_days` | 30 | Klíč s oprávněním `read` funguje, jen pokud se jeho vlastník během této doby přihlásil do webu; jinak čtení vrací `403 sign in again`. Člověk odebraný ze skupiny v SSO se už nepřihlásí, takže po této lhůtě přestane číst i přes API, i když jeho účet zůstal aktivní. Prázdné = bez omezení. Nahrávání (`upload`) se to netýká. |
+| `mcp_enabled` | vypnuto | Zapne koncový bod MCP (`/mcp`), přes který AI asistenti s osobními API klíči vypisují, hledají a čtou přepisy (jen čtení). Vyžaduje zapnuté API; jinak server odpoví `403 mcp disabled`. Instalaci lze ověřit skriptem `scripts/mcp_conformance.py` (oficiální klient MCP pro Python, klíč se předává v proměnné prostředí `INK_API_KEY`). Prostý `http://` v místní síti posílá klíč nešifrovaně, preferujte HTTPS; soukromá certifikační autorita musí být důvěryhodná na straně klienta. Viz [AI asistenti (MCP)](../user/mcp.md). |
 
 Čtecí API (oprávnění `read`) posílá obsah přepisů a shrnutí ven k aplikaci, která
 klíč drží, například k AI asistentovi. Proto ho blokuje zabezpečený režim pro
