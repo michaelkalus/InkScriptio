@@ -35,6 +35,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- **Live transcription after a lost connection.** A session whose connection dropped stayed "active" for two days: the browser could not reconnect (403), the user could not start another live transcription, and three such sessions blocked it for everybody. The slot is now freed when the connection ends, and within two minutes when the server process itself died; sessions stuck from earlier stop blocking right after the upgrade
+- A live recording whose connection was interrupted no longer ends as a finished transcript with a part missing. The live text continues after the reconnect and the final transcript is made from the complete recording
+- The limit of simultaneous live sessions (`max_concurrent_live_sessions`) and the limit of one session per user also hold when several sessions start at the same moment
 - The deletion date shown with a transcription follows the retention of its owner (it used the settings of whoever was looking, which only matters now that transcriptions can be shared)
 - Deactivating an account now also ends its running sessions when the user signed in through SSO. Until now such a session kept working (pages, uploads, new API keys) until it expired; new sign-ins were already refused
 - **New Template** on the summary templates page did nothing, and the confirmations for deleting a template and for sending a password reset in the administration never appeared: they used inline event handlers, which the Content Security Policy blocks. A test now rejects inline handlers in any template

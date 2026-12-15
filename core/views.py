@@ -2603,6 +2603,10 @@ def record_upload(request):
 
     # Build transcription fields
     streaming_segments = session.streaming_segments or []
+    if request.POST.get('live_incomplete') == '1':
+        # The live connection was cut off during the recording, so the live text
+        # has gaps: transcribe the complete audio instead.
+        streaming_segments = []
 
     # Parse pending flag timestamps from frontend and assign to nearest segments
     pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')

@@ -5840,6 +5840,9 @@ msgstr ""
 msgid "steps snapshot"
 msgstr ""
 
+msgid "last seen at"
+msgstr ""
+
 msgid "stopped at"
 msgstr ""
 

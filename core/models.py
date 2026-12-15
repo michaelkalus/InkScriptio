@@ -1,6 +1,8 @@
 import os
 import re
 import uuid
+from datetime import timedelta
+
 from django.conf import settings as django_settings
 from django.db import models
 from django.contrib.auth.models import User
@@ -1838,6 +1840,8 @@ class LiveSession(models.Model):
     )  # CASCADE: streaming_segments hold transcript text, must not outlive retention
     streaming_segments = models.JSONField(default=list, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
+    # Written by the WebSocket consumer while the connection is open
+    last_seen_at = models.DateTimeField(null=True, blank=True)
     stopped_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     audio_duration_seconds = models.FloatField(null=True, blank=True)
@@ -1850,6 +1854,15 @@ class LiveSession(models.Model):
 
     def __str__(self):
         return f"LiveSession {self.id} ({self.status})"
+
+    # A session not seen for this long belongs to a server process that died
+    STALE_AFTER = timedelta(minutes=2)
+
+    @classmethod
+    def running(cls):
+        """Sessions that occupy a live slot: active and with a living connection."""
+        return cls.objects.filter(status=cls.Status.ACTIVE,
+                                  last_seen_at__gte=timezone.now() - cls.STALE_AFTER)
 
 
 class Automation(models.Model):

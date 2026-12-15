@@ -429,6 +429,7 @@ function liveRecorder() {
         ws: null,
         wsState: 'disconnected',
         sessionId: null,
+        liveIncomplete: false,  // connection lost while recording: live text has gaps
         reconnectAttempts: 0,
         maxReconnectAttempts: 10,
         reconnectTimeout: null,
@@ -563,6 +564,7 @@ function liveRecorder() {
             this.partialText = '';
             this.pendingFlagTimestamps = [];
             this.uploadError = null;
+            this.liveIncomplete = false;
 
             this.mediaRecorder.ondataavailable = function(e) {
                 if (e.data.size > 0) {
@@ -686,6 +688,11 @@ function liveRecorder() {
                         model: self.model,
                         language: self.language,
                     }));
+                    // After a reconnect the server has a new decoder, which needs
+                    // the file header from the beginning of the recording.
+                    if (self.audioChunks.length > 0) {
+                        self.ws.send(self.audioChunks[0]);
+                    }
                     resolve();
                 };
 
@@ -697,6 +704,8 @@ function liveRecorder() {
                     self.wsState = 'disconnected';
                     // Auto-reconnect if still recording
                     if (self.state === 'recording' || self.state === 'paused') {
+                        self.liveIncomplete = true;
+                        if (self.mode !== 'live') return;
                         self.reconnectWebSocket();
                     }
                 };
@@ -743,6 +752,7 @@ function liveRecorder() {
                 window.showToast('error', data.message);
                 if (!data.recoverable) {
                     // Fall back to record-only
+                    this.liveIncomplete = true;
                     this.mode = 'record_only';
                 }
             } else if (data.type === 'status') {
@@ -787,6 +797,8 @@ function liveRecorder() {
             formData.append('session_id', this.sessionId || '');
             formData.append('language', this.language);
             formData.append('mode', this.mode);
+            // The server then transcribes the whole recording
+            formData.append('live_incomplete', this.liveIncomplete ? '1' : '');
             formData.append('tags', this.tags);
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
             formData.append('pending_flag_timestamps', JSON.stringify(this.pendingFlagTimestamps));
@@ -885,6 +897,7 @@ function liveRecorder() {
             this.redirectUrl = null;
             this.uploadError = null;
             this.sessionId = null;
+            this.liveIncomplete = false;
             this.wsState = 'disconnected';
             this.reconnectAttempts = 0;
         },
