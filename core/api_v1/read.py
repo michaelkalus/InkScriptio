@@ -67,14 +67,31 @@ class BadParam(Exception):
     pass
 
 
+class ApiError(Exception):
+    """An error answer: HTTP status and the exact JSON body REST returns."""
+
+    def __init__(self, status, payload):
+        super().__init__(status)
+        self.status = status
+        self.payload = payload
+
+
 def _bad(detail):
     return JsonResponse({'error': 'bad request', 'detail': detail}, status=400)
 
 
+def _error_response(exc):
+    if isinstance(exc, BadParam):
+        return _bad(str(exc))
+    return JsonResponse(exc.payload, status=exc.status)
+
+
 def _int_param(params, name, default, low, high=None):
-    raw = params.get(name)
-    if raw is None:
+    if name not in params:
         return default
+    raw = params[name]
+    if isinstance(raw, bool) or not isinstance(raw, (str, int)):
+        raise BadParam(f'{name} must be an integer')
     try:
         value = int(raw)
     except ValueError:
@@ -101,17 +118,13 @@ def _day_start(day):
     return timezone.make_aware(datetime.datetime.combine(day, datetime.time.min))
 
 
-def _filtered(request, params=None):
+def _filtered(request, params, status=None):
     """Authorized queryset narrowed by the list filters. Raises BadParam.
 
-    params defaults to the query string; search passes its JSON body (no status there).
+    params is the query string or the search JSON body; status is passed only by
+    the list (search has no status filter).
     """
     user = request.user
-    if params is None:
-        params = request.GET
-        status = params.get('status')
-    else:
-        status = None
     scope = params.get('scope', 'all')
     if scope not in ('all', 'own', 'shared'):
         raise BadParam('scope must be all, own or shared')
@@ -139,18 +152,14 @@ def _filtered(request, params=None):
     return qs
 
 
-@api_v1_endpoint(scope='read')
-@ratelimit(key='user', rate='120/m', block=True)
-def transcription_list(request):
-    try:
-        qs = _filtered(request)
-        page = _int_param(request.GET, 'page', 1, 1, PAGE_MAX)
-        page_size = _int_param(request.GET, 'page_size', PAGE_SIZE_DEFAULT, 1, PAGE_SIZE_MAX)
-        sort = request.GET.get('sort', '-created_at')
-        if sort not in ('-created_at', 'created_at'):
-            raise BadParam('sort must be -created_at or created_at')
-    except BadParam as exc:
-        return _bad(str(exc))
+def list_data(request, params):
+    """List payload for the caller. Raises BadParam."""
+    qs = _filtered(request, params, status=params.get('status'))
+    page = _int_param(params, 'page', 1, 1, PAGE_MAX)
+    page_size = _int_param(params, 'page_size', PAGE_SIZE_DEFAULT, 1, PAGE_SIZE_MAX)
+    sort = params.get('sort', '-created_at')
+    if sort not in ('-created_at', 'created_at'):
+        raise BadParam('sort must be -created_at or created_at')
 
     tiebreak = '-id' if sort.startswith('-') else 'id'
     qs = payloads.with_item_relations(qs).order_by(sort, tiebreak)
@@ -158,16 +167,25 @@ def transcription_list(request):
     start = (page - 1) * page_size
     rows = list(qs[start:start + page_size])
     visible = access.api_summary_visible_ids(request.user, [t.pk for t in rows])
-    return JsonResponse({
+    return {
         'items': [payloads.item(t, request.user, t.pk in visible) for t in rows],
         'page': page,
         'page_size': page_size,
         'total': total,
         'next_page': page + 1 if start + page_size < total else None,
-    })
+    }
 
 
-def _audit_read(request, t, endpoint, **extra):
+@api_v1_endpoint(scope='read')
+@ratelimit(key='user', rate='120/m', block=True)
+def transcription_list(request):
+    try:
+        return JsonResponse(list_data(request, request.GET))
+    except (BadParam, ApiError) as exc:
+        return _error_response(exc)
+
+
+def _audit_read(request, t, endpoint, via='api', **extra):
     """API_READ audit row: ids and parameters only, never content."""
     user = request.user
     details = {
@@ -176,6 +194,8 @@ def _audit_read(request, t, endpoint, **extra):
         'api_key_prefix': request.api_key.key_prefix,
         **extra,
     }
+    if via != 'api':
+        details['via'] = via
     if t.owner_id != user.pk:
         details['share_ids'] = [
             str(share_id) for share_id in Share.objects.usable_by(user).filter(
@@ -195,13 +215,12 @@ def _readable_or_none(request, pk, with_relations=False):
     return qs.filter(pk=pk).first()
 
 
-@api_v1_endpoint(scope='read')
-@ratelimit(key='user', rate='120/m', block=True)
-def transcription_detail(request, pk):
+def detail_data(request, pk, via='api'):
+    """Detail payload. Raises ApiError (404)."""
     user = request.user
     t = _readable_or_none(request, pk, with_relations=True)
     if t is None:
-        return JsonResponse({'error': 'not found'}, status=404)
+        raise ApiError(404, {'error': 'not found'})
 
     own = t.owner_id == user.pk
     summary_visible = bool(access.api_summary_visible_ids(user, [t.pk]))
@@ -220,8 +239,17 @@ def transcription_detail(request, pk):
     elif t.status == Transcription.Status.CANCELLED:
         data['error'] = 'cancelled'
 
-    _audit_read(request, t, 'detail')
-    return JsonResponse(data)
+    _audit_read(request, t, 'detail', via=via)
+    return data
+
+
+@api_v1_endpoint(scope='read')
+@ratelimit(key='user', rate='120/m', block=True)
+def transcription_detail(request, pk):
+    try:
+        return JsonResponse(detail_data(request, pk))
+    except (BadParam, ApiError) as exc:
+        return _error_response(exc)
 
 
 CONTENT_CHAR_BUDGET = 60000
@@ -236,49 +264,49 @@ def _supported_formats(t, user, site):
         fmt for fmt in EXPORT_FORMATS if fmt in allowed and site.is_api_format_allowed(fmt)]
 
 
-@api_v1_endpoint(scope='read')
-@ratelimit(key='user', rate='120/m', block=True)
-def transcription_content(request, pk):
+def content_data(request, pk, params, via='api', char_budget=CONTENT_CHAR_BUDGET,
+                 text_when_no_segments=False):
+    """Content payload. Raises BadParam or ApiError."""
     user = request.user
     t = _readable_or_none(request, pk)
     if t is None:
-        return JsonResponse({'error': 'not found'}, status=404)
-    params = request.GET
+        raise ApiError(404, {'error': 'not found'})
     fmt = params.get('format') or 'segments'
-    try:
-        offset = _int_param(params, 'offset', 0, 0, OFFSET_MAX)
-        revision = _int_param(params, 'revision', None, 0)
-        limit = None
-        if fmt not in EXPORT_FORMATS:
-            limit_max = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_MAX
-            limit_default = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_DEFAULT
-            limit = _int_param(params, 'limit', limit_default, 1, limit_max)
-    except BadParam as exc:
-        return _bad(str(exc))
+    offset = _int_param(params, 'offset', 0, 0, OFFSET_MAX)
+    revision = _int_param(params, 'revision', None, 0)
+    limit = None
+    if fmt not in EXPORT_FORMATS:
+        limit_max = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_MAX
+        limit_default = CONTENT_CHAR_BUDGET if fmt == 'text' else SEGMENT_LIMIT_DEFAULT
+        limit = _int_param(params, 'limit', limit_default, 1, limit_max)
 
     if revision is not None and revision != t.revision:
-        return JsonResponse(
-            {'error': 'revision changed', 'revision': t.revision}, status=409)
+        raise ApiError(409, {'error': 'revision changed', 'revision': t.revision})
     api_status = jobs.STATUS_MAP.get(t.status, 'processing')
     if api_status != 'done':
-        return JsonResponse({'error': 'not ready', 'status': api_status}, status=409)
+        raise ApiError(409, {'error': 'not ready', 'status': api_status})
 
     site = SiteSettings.get()
     supported = _supported_formats(t, user, site)
     if fmt not in jobs.SUPPORTED_FORMATS:
-        return JsonResponse({'error': 'unsupported format', 'supported': supported}, status=400)
+        raise ApiError(400, {'error': 'unsupported format', 'supported': supported})
     if fmt not in supported:
-        return JsonResponse({'error': 'format disabled', 'supported': supported}, status=400)
+        raise ApiError(400, {'error': 'format disabled', 'supported': supported})
 
+    all_segments = None
     if fmt == 'segments':
         all_segments = jobs.api_segments(t)
+        if text_when_no_segments and not all_segments and t.text:
+            fmt = 'text'
+            limit = char_budget
+    if fmt == 'segments':
         total = len(all_segments)
         page, chars = [], 0
         index = offset
         while index < total and len(page) < limit:
             segment = all_segments[index]
             size = len(segment['text'])
-            if page and chars + size > CONTENT_CHAR_BUDGET:
+            if page and chars + size > char_budget:
                 break
             page.append({'index': index, **segment})
             chars += size
@@ -318,5 +346,14 @@ def transcription_content(request, pk):
     disclosure = jobs.ai_disclosure_for(False)
     if disclosure:
         data['ai_disclosure'] = disclosure
-    _audit_read(request, t, 'content', format=fmt, offset=offset)
-    return JsonResponse(data)
+    _audit_read(request, t, 'content', via=via, format=fmt, offset=offset)
+    return data
+
+
+@api_v1_endpoint(scope='read')
+@ratelimit(key='user', rate='120/m', block=True)
+def transcription_content(request, pk):
+    try:
+        return JsonResponse(content_data(request, pk, request.GET))
+    except (BadParam, ApiError) as exc:
+        return _error_response(exc)

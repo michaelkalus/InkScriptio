@@ -36,13 +36,18 @@ def _int_field(body, name, default, low, high):
     return value
 
 
-def _parse(request):
+def _decode(raw):
+    """JSON object from the request body bytes (REST view only). Raises BadParam."""
     try:
-        body = json.loads(request.body or b'')
+        body = json.loads(raw or b'')
     except (ValueError, UnicodeDecodeError):
         raise BadParam('body must be valid JSON')
     if not isinstance(body, dict):
         raise BadParam('body must be a JSON object')
+    return body
+
+
+def _validate(body):
     q = body.get('q')
     if not isinstance(q, str):
         raise BadParam('q must be a string')
@@ -51,7 +56,7 @@ def _parse(request):
         raise BadParam(f'q must be {Q_MIN} to {Q_MAX} characters')
     limit = _int_field(body, 'limit', LIMIT_DEFAULT, 1, LIMIT_MAX)
     page = _int_field(body, 'page', 1, 1, PAGE_MAX)
-    return body, q, limit, page
+    return q, limit, page
 
 
 def snippet(text, needle_cf):
@@ -100,15 +105,11 @@ def _matches(t, q_cf, summary_visible):
     return found, count
 
 
-@api_v1_endpoint(scope='read', methods=('POST',))
-@ratelimit(key='user', rate='30/m', block=True)
-def search(request):
+def search_data(request, body, via='api'):
+    """Search payload for the caller. Raises BadParam."""
     user = request.user
-    try:
-        body, q, limit, page = _parse(request)
-        qs = _filtered(request, body)
-    except BadParam as exc:
-        return _bad(str(exc))
+    q, limit, page = _validate(body)
+    qs = _filtered(request, body)
 
     # Summary hits stay in SQL: only the newest usable summary counts (as in
     # payloads.latest_usable_summary) and only where the caller may see it.
@@ -177,10 +178,22 @@ def search(request):
     disclosure = jobs.ai_disclosure_for(summary_shown)
     if disclosure:
         response['ai_disclosure'] = disclosure
-    AuditEvent.log(AuditEvent.EventType.API_SEARCH, request=request, user=user, details={
+    details = {
         'api_key_prefix': request.api_key.key_prefix,
         'results': total,
         'query_length': len(q),
         'shared_transcription_ids': [str(t.pk) for t, _f, _c in chunk if t.owner_id != user.pk],
-    })
-    return JsonResponse(response)
+    }
+    if via != 'api':
+        details['via'] = via
+    AuditEvent.log(AuditEvent.EventType.API_SEARCH, request=request, user=user, details=details)
+    return response
+
+
+@api_v1_endpoint(scope='read', methods=('POST',))
+@ratelimit(key='user', rate='30/m', block=True)
+def search(request):
+    try:
+        return JsonResponse(search_data(request, _decode(request.body)))
+    except BadParam as exc:
+        return _bad(str(exc))
