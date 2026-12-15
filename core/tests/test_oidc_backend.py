@@ -258,21 +258,25 @@ class OidcBackendTest(TestCase):
         self.assertFalse(User.objects.exists())
 
     def test_token_endpoint_4xx_is_a_refusal(self):
-        for status, reason in ((400, 'token_invalid'), (401, 'token_invalid'), (503, 'provider_http_error')):
+        for status, reason in ((400, 'token_invalid'), (401, 'token_invalid'), (429, 'provider_http_error'),
+                               (503, 'provider_http_error')):
             with self.subTest(status=status):
                 user, request = self.flow(token_status=status)
                 self.assertIsNone(user)
                 self.assertEqual(self.reason(request), reason)
 
     def test_userinfo_4xx_is_a_refusal(self):
-        def get(url, **kwargs):
-            return response(JWKS) if url == META['jwks_uri'] else response({}, 401)
-        token_body = {'id_token': sign(id_token_claims()), 'access_token': 'a'}
-        with mock.patch('requests.post', return_value=response(token_body)), \
-                mock.patch('requests.get', side_effect=get):
-            user, request = self.authenticate()
-        self.assertIsNone(user)
-        self.assertEqual(self.reason(request), 'token_invalid')
+        for status, reason in ((401, 'token_invalid'), (429, 'provider_http_error'),
+                               (502, 'provider_http_error')):
+            with self.subTest(status=status):
+                def get(url, **kwargs):
+                    return response(JWKS) if url == META['jwks_uri'] else response({}, status)
+                token_body = {'id_token': sign(id_token_claims()), 'access_token': 'a'}
+                with mock.patch('requests.post', return_value=response(token_body)), \
+                        mock.patch('requests.get', side_effect=get):
+                    user, request = self.authenticate()
+                self.assertIsNone(user)
+                self.assertEqual(self.reason(request), reason)
 
     def test_bad_signature_is_token_invalid(self):
         user, request = self.flow(id_token=unsigned_jws())
@@ -318,7 +322,7 @@ class OidcBackendTest(TestCase):
         self.assertIn('configuration error', self.message_texts(request)[0])
 
     def test_reason_provider_on_http_and_timeout(self):
-        errors = (http_error(502), http_error(), requests.Timeout('t'), requests.ConnectionError('c'))
+        errors = (http_error(502), http_error(429), requests.Timeout('t'), requests.ConnectionError('c'))
         for exc in errors:
             with self.subTest(exc=type(exc).__name__):
                 with mock.patch.object(InkscriptioOIDCBackend, 'get_token', side_effect=exc):
@@ -326,6 +330,13 @@ class OidcBackendTest(TestCase):
                 self.assertIsNone(user)
                 self.assertEqual(self.reason(request), 'provider_http_error')
                 self.assertIn('configuration error', self.message_texts(request)[0])
+
+    def test_http_error_without_response_is_token_invalid(self):
+        """Without a status code the failure cannot be told apart: fail closed."""
+        with mock.patch.object(InkscriptioOIDCBackend, 'get_token', side_effect=http_error()):
+            user, request = self.authenticate()
+        self.assertIsNone(user)
+        self.assertEqual(self.reason(request), 'token_invalid')
 
     def test_reason_token_invalid(self):
         with mock.patch.object(InkscriptioOIDCBackend, 'get_token',
@@ -347,7 +358,7 @@ class OidcBackendTest(TestCase):
         self.assertIn('may not have access', self.message_texts(request)[0])
 
     def test_audit_details_have_no_exception_text(self):
-        exc = requests.HTTPError('body: secret-body')
+        exc = http_error(502)
         with mock.patch.object(InkscriptioOIDCBackend, 'get_token', side_effect=exc), \
                 self.assertLogs('inkscriptio', level='ERROR') as logs:
             self.authenticate()
@@ -355,6 +366,31 @@ class OidcBackendTest(TestCase):
         self.assertEqual(event.details, {'provider': 'idp.example.com', 'reason': 'provider_http_error'})
         self.assertNotIn('secret-body', '\n'.join(logs.output))
         self.assertIn('HTTPError', '\n'.join(logs.output))
+
+    def test_no_email_address_in_log_lines(self):
+        site = SiteSettings.get()
+        site.email_notifications_enabled = True
+        site.sso_admin_notification_enabled = True
+        site.save()
+        with override_settings(EMAIL_HOST='smtp.example.com'), \
+                mock.patch('core.notifications.send_notification_email.delay', side_effect=RuntimeError('x')), \
+                mock.patch('django.db.transaction.on_commit', side_effect=RuntimeError('p@x.example')), \
+                self.assertLogs('inkscriptio', level='INFO') as logs:
+            user, _ = self.flow()                                            # created
+            self.flow(id_token=sign(id_token_claims(given_name='Petra2')))  # updated
+            site.sso_allowed_group_ids = ['g-none']
+            site.save()
+            self.flow()                                                      # refused by policy
+            site.sso_allowed_group_ids = []
+            site.sso_auto_create_users = False
+            site.save()
+            self.flow(id_token=sign(id_token_claims(sub='s2', email='q@x.example')),
+                      userinfo={'sub': 's2'})                                # auto-create disabled
+        output = '\n'.join(logs.output)
+        self.assertIsNotNone(user)
+        self.assertNotIn('p@x.example', output)
+        self.assertNotIn('q@x.example', output)
+        self.assertIn('user_id=%s' % user.pk, output)
 
     def test_password_login_sets_no_reason(self):
         request = self.make_request('/en/accounts/login/')

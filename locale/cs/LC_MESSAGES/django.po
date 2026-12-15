@@ -7407,3 +7407,18 @@ msgstr "Čtení přes API: max. stáří přihlášení (dny)"
 
 msgid "A key with the read scope works only while its owner has signed in to the web application within this many days, so a person removed from SSO also loses API read access. Empty = no limit."
 msgstr "Klíč s oprávněním ke čtení funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace. Kdo byl odebrán ze SSO, tak ztratí i čtení přes API. Prázdné = bez omezení."
+
+msgid "Show the single sign-on button on the login page"
+msgstr "Zobrazit na přihlašovací stránce tlačítko jednotného přihlášení (SSO)"
+
+msgid "Allowed groups"
+msgstr "Povolené skupiny"
+
+msgid "Groups or roles allowed to sign in, exactly as the identity provider sends them in the groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = everybody who can authenticate at the provider."
+msgstr "Skupiny nebo role, které se smějí přihlásit, přesně tak, jak je poskytovatel identity posílá v claimu se skupinami (ID objektů v Entra ID, názvy skupin v Keycloaku, názvy rolí). Prázdný seznam = každý, kdo se u poskytovatele přihlásí."
+
+msgid "Allowed email domains"
+msgstr "Povolené e-mailové domény"
+
+msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
+msgstr "E-mailové domény, ze kterých se lze přihlásit, například [\"example.com\"]. Prázdný seznam = bez omezení. Pro Google povinné."

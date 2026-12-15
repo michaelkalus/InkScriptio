@@ -7124,3 +7124,18 @@ msgstr ""
 msgctxt "share state"
 msgid "Running"
 msgstr ""
+
+msgid "Show the single sign-on button on the login page"
+msgstr ""
+
+msgid "Allowed groups"
+msgstr ""
+
+msgid "Groups or roles allowed to sign in, exactly as the identity provider sends them in the groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = everybody who can authenticate at the provider."
+msgstr ""
+
+msgid "Allowed email domains"
+msgstr ""
+
+msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
+msgstr ""

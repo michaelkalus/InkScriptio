@@ -1,16 +1,19 @@
 """
-Azure AD SSO via OpenID Connect.
+Single sign-on via any OpenID Connect provider.
 
 Custom backend for mozilla-django-oidc that:
+- Resolves the provider endpoints by discovery and validates the ID token
 - Finds the account by issuer + subject of the ID token (accounts.UserIdentity),
   never by the email address
-- Verifies Azure AD group membership against SiteSettings.sso_allowed_group_ids
+- Reads email and groups from the configured claims (OIDC_EMAIL_CLAIM,
+  OIDC_GROUPS_CLAIM) and applies the access policy of Site Settings
+  (allowed groups, allowed email domains, shared issuer guard)
 - Auto-creates Django users on first SSO login (if sso_auto_create_users=True)
 - Sets UserProfile.is_sso_user=True and set_unusable_password()
 - Logs SSO events to AuditEvent
 """
 import logging
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 
 import requests
 from django.conf import settings
@@ -23,7 +26,17 @@ from mozilla_django_oidc.auth import OIDCAuthenticationBackend
 from mozilla_django_oidc.middleware import SessionRefresh
 
 from accounts.models import AuditEvent, Organization, UserIdentity
-from accounts.oidc_claims import merge_claims, validate_id_token
+from accounts.oidc_claims import (
+    access_refusal,
+    claim_email,
+    claim_groups,
+    is_shared_issuer,
+    merge_claims,
+    normalize_domains,
+    policy_list,
+    provider_key,
+    validate_id_token,
+)
 from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host
 
 logger = logging.getLogger('inkscriptio')
@@ -36,8 +49,16 @@ REASON_NOT_ALLOWED = 'not_allowed'
 OUTAGE_REASONS = frozenset({REASON_PROVIDER, REASON_DISCOVERY})
 
 
+def _host(issuer):
+    """Host of an issuer URL, for log lines that must not carry personal data."""
+    try:
+        return urlparse(issuer or '').hostname or ''
+    except ValueError:
+        return ''
+
+
 class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
-    """Custom OIDC backend for Azure AD with group-based access control."""
+    """OIDC backend for any provider, with group and email domain access control."""
 
     def _metadata(self):
         """Provider metadata from discovery; points the library endpoints at it."""
@@ -102,7 +123,7 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
     def get_or_create_user(self, access_token, id_token, payload):
         """Return the account bound to the identity, binding or creating it when allowed."""
-        claims = self.get_userinfo(access_token, id_token, payload)
+        claims = self._normalize_claims(self.get_userinfo(access_token, id_token, payload))
         if not self.verify_claims(claims):
             raise SuspiciousOperation('Claims verification failed')
 
@@ -116,11 +137,29 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
                 if user is None:
                     return None
                 identity = UserIdentity.objects.create(
-                    user=user, issuer=claims['iss'], subject=claims['sub'],
+                    user=user, provider=provider_key(claims['iss']),
+                    issuer=claims['iss'], subject=claims['sub'],
                     email_at_link=self._email(claims),
                 )
             self._refresh_identity(identity, claims)
             return self.update_user(user, claims)
+
+    @staticmethod
+    def _normalize_claims(claims):
+        """Email and groups from the configured claims, in one place.
+
+        claims['email'] is the address of OIDC_EMAIL_CLAIM ('' when missing,
+        implausible or unverified; on a shared issuer it must be verified),
+        claims['groups'] the list of strings of OIDC_GROUPS_CLAIM.
+        """
+        claims = dict(claims)
+        issuer = claims.get('iss') or ''
+        claims['email'] = claim_email(
+            claims, getattr(settings, 'OIDC_EMAIL_CLAIM', 'email') or 'email',
+            require_verified=is_shared_issuer(issuer),
+        )
+        claims['groups'] = claim_groups(claims, getattr(settings, 'OIDC_GROUPS_CLAIM', 'groups') or 'groups')
+        return claims
 
     @staticmethod
     def _email(claims):
@@ -128,7 +167,7 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
     def _refuse(self, reason, claims, user=None):
         """Record why the identity was not bound. No email address in the details."""
-        logger.warning('SSO sign-in refused: %s (issuer=%s)', reason, claims.get('iss'))
+        logger.warning('SSO sign-in refused: %s (issuer=%s)', reason, _host(claims.get('iss')))
         details = {'reason': reason, 'issuer': claims.get('iss', '')}
         if user is not None:
             details['user_id'] = user.pk
@@ -155,8 +194,15 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             if not user.is_active or profile is None or not profile.sso_link_allowed:
                 self._refuse('link_not_allowed', claims, user)
                 return None
+            # Consume the permission atomically: of two first sign-ins with
+            # different subjects only one may bind the account.
+            from core.models import UserProfile
+            consumed = (UserProfile.objects.filter(pk=profile.pk, sso_link_allowed=True)
+                        .update(sso_link_allowed=False))
+            if consumed != 1:
+                self._refuse('link_not_allowed', claims, user)
+                return None
             profile.sso_link_allowed = False
-            profile.save(update_fields=['sso_link_allowed'])
             AuditEvent.log(
                 AuditEvent.EventType.SSO_IDENTITY_LINKED, request=getattr(self, 'request', None), user=user,
                 details={'user_id': user.pk, 'issuer': claims['iss']},
@@ -170,9 +216,8 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
     def _refresh_identity(self, identity, claims):
         """Keep tenant, groups and the organization of the account current."""
-        groups = claims.get('groups')
         identity.tenant_id = claims.get('tid') or ''
-        identity.groups = list(groups) if isinstance(groups, (list, tuple)) else []
+        identity.groups = list(claims.get('groups') or [])
         identity.last_login_at = timezone.now()
         identity.save(update_fields=['tenant_id', 'groups', 'last_login_at'])
 
@@ -183,36 +228,40 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             profile.save(update_fields=['organization'])
 
     def verify_claims(self, claims):
-        """Verify the identity claims and membership in an allowed Azure AD group."""
-        verified = super().verify_claims(claims)
-        if not verified:
-            return False
+        """Identity claims, tenant, the SSO switch and the access policy.
 
-        if not claims.get('iss') or not claims.get('sub'):
-            logger.warning("SSO login denied: ID token without issuer or subject")
+        The parent is not called: it only checks that an email key exists,
+        which would refuse a known identity whose email is unverified.
+        """
+        issuer = claims.get('iss')
+        if not issuer or not claims.get('sub'):
+            logger.warning('SSO sign-in refused: ID token without issuer or subject')
             return False
         expected_tenant = getattr(settings, 'OIDC_EXPECTED_TENANT_ID', '')
         if expected_tenant and claims.get('tid') and claims['tid'] != expected_tenant:
-            logger.warning("SSO login denied: ID token of another tenant")
+            logger.warning('SSO sign-in refused: ID token of another tenant (issuer=%s)', _host(issuer))
             return False
 
         from core.models import SiteSettings
         site_settings = SiteSettings.get()
         if not site_settings.sso_enabled:
-            logger.warning("SSO login denied: SSO is disabled in Site Settings")
-            return False
-        allowed_groups = site_settings.sso_allowed_group_ids
-
-        # Empty list = allow all users from tenant (dev/testing)
-        if not allowed_groups:
-            return True
-
-        user_groups = claims.get('groups', [])
-        if not set(user_groups) & set(allowed_groups):
-            email = claims.get('email', 'unknown')
-            logger.warning(f"SSO login denied for {email}: not in allowed groups")
+            logger.warning('SSO sign-in refused: SSO is disabled in Site Settings')
             return False
 
+        allowed_domains = policy_list(site_settings.sso_allowed_email_domains)
+        if allowed_domains is not None:
+            allowed_domains = normalize_domains(allowed_domains)
+        reason = access_refusal(
+            claims,
+            issuer=issuer,
+            email=claims.get('email') or '',
+            groups=claims.get('groups') or [],
+            allowed_groups=policy_list(site_settings.sso_allowed_group_ids),
+            allowed_domains=allowed_domains,
+        )
+        if reason is not None:
+            logger.warning('SSO sign-in refused: %s (issuer=%s)', reason, _host(issuer))
+            return False
         return True
 
     def create_user(self, claims):
@@ -221,10 +270,10 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         site_settings = SiteSettings.get()
 
         if not site_settings.sso_auto_create_users:
-            logger.warning(f"SSO auto-create disabled, denying new user: {claims.get('email')}")
+            logger.warning('SSO auto-create disabled, new user refused (issuer=%s)', _host(claims.get('iss')))
             return None
 
-        email = claims.get('email', '').strip().lower()
+        email = (claims.get('email') or '').strip().lower()
         if not email:
             return None
 
@@ -237,40 +286,40 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         user.set_unusable_password()
         user.save(update_fields=['password'])
 
-        # UserProfile is auto-created by signal — set is_sso_user
+        # UserProfile is auto-created by signal - set is_sso_user
         user.refresh_from_db()
         if hasattr(user, 'profile'):
             user.profile.is_sso_user = True
             user.profile.save(update_fields=['is_sso_user'])
 
-        logger.info(f"SSO: created new user {email}")
+        logger.info('SSO: created new user (user_id=%s)', user.pk)
 
-        # Queue welcome email (SSO variant) — after transaction commits
+        # Queue welcome email (SSO variant) - after transaction commits
         try:
             if site_settings.email_notifications_enabled and settings.EMAIL_HOST:
                 from django.db import transaction
                 from core.notifications import send_notification_email
                 user_id = user.id
                 transaction.on_commit(lambda: send_notification_email.delay('welcome', user_id))
-        except Exception as e:
-            logger.error(f"Failed to queue SSO welcome email for {email}: {e}")
+        except Exception as exc:
+            logger.error('Failed to queue SSO welcome email (user_id=%s): %s', user.pk, type(exc).__name__)
 
-        # Queue admin notification about new SSO user — after transaction commits
+        # Queue admin notification about new SSO user - after transaction commits
         try:
             if site_settings.email_notifications_enabled and site_settings.sso_admin_notification_enabled and settings.EMAIL_HOST:
                 from django.db import transaction
                 from core.notifications import notify_admins_sso_registration
                 user_id = user.id
                 transaction.on_commit(lambda: notify_admins_sso_registration.delay(user_id))
-        except Exception as e:
-            logger.error(f"Failed to queue SSO admin notification for {email}: {e}")
+        except Exception as exc:
+            logger.error('Failed to queue SSO admin notification (user_id=%s): %s', user.pk, type(exc).__name__)
 
         return user
 
     def update_user(self, user, claims):
         """Update user email and name from OIDC claims on each login."""
         changed = []
-        email = claims.get('email', '').strip().lower()
+        email = (claims.get('email') or '').strip().lower()
         given_name = claims.get('given_name', '')
         family_name = claims.get('family_name', '')
 
@@ -286,7 +335,7 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
 
         if changed:
             user.save(update_fields=changed)
-            logger.info(f"SSO: updated {', '.join(changed)} for {user.username}")
+            logger.info('SSO: updated %s (user_id=%s)', ', '.join(changed), user.pk)
 
         return user
 
@@ -360,10 +409,12 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             return self._fail(request, REASON_PROVIDER, exc)
         except requests.exceptions.HTTPError as exc:
             status = getattr(getattr(exc, 'response', None), 'status_code', None)
-            if isinstance(status, int) and not 500 <= status <= 599:
-                # The provider answered and refused (invalid_grant, bad secret, 401).
-                return self._fail(request, REASON_TOKEN, exc)
-            return self._fail(request, REASON_PROVIDER, exc)
+            if isinstance(status, int) and (status == 429 or 500 <= status <= 599):
+                # Rate limited or a server error: an outage, not a refusal.
+                return self._fail(request, REASON_PROVIDER, exc)
+            # The provider refused (invalid_grant, bad secret, 401), or there is
+            # no status to tell an outage apart: fail closed.
+            return self._fail(request, REASON_TOKEN, exc)
         except SuspiciousOperation as exc:
             return self._fail(request, REASON_TOKEN, exc)
         except Exception as exc:  # noqa: BLE001 - malformed provider answers of any kind
