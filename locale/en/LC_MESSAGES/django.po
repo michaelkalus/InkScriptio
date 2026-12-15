@@ -7139,3 +7139,51 @@ msgstr ""
 
 msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
 msgstr ""
+
+msgid "SSO (OpenID Connect)"
+msgstr ""
+
+msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
+msgstr ""
+
+msgid "Enter a JSON list of non-empty strings, for example [\"group-a\", \"group-b\"]."
+msgstr ""
+
+msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
+msgstr ""
+
+msgid "SSO is enabled but the following environment variables are not set: %(variables)s (Entra ID may use the AZURE_SSO_* variables instead). The SSO button will NOT appear on the login page until these are configured in .env and the app is restarted."
+msgstr ""
+
+msgid "The configured provider serves accounts of every organisation. Nobody can sign in until at least one allowed email domain is set."
+msgstr ""
+
+msgid "OpenID Connect discovery for %(host)s failed: %(code)s"
+msgstr ""
+
+msgid "JWKS endpoint of %(host)s answered with status %(status)s"
+msgstr ""
+
+msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
+msgstr ""
+
+msgid "JWKS document of %(host)s has no list of keys"
+msgstr ""
+
+msgid "yes"
+msgstr ""
+
+msgid "no"
+msgstr ""
+
+msgid "Issuer: %(host)s. JWKS: %(keys)s keys. Userinfo: %(userinfo)s. Logout: %(logout)s. Allowed groups: %(groups)s. Allowed domains: %(domains)s"
+msgstr ""
+
+msgid "SSO configured but disabled in SiteSettings. %(details)s"
+msgstr ""
+
+msgid "SSO enabled. %(details)s"
+msgstr ""
+
+msgid "Verify the OpenID Connect provider configuration"
+msgstr ""
