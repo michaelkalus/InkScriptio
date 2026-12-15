@@ -60,6 +60,10 @@ for the organization cannot be passed on.
   text was created by AI. While the notice is on, a recipient does not get the
   SRT format, which has no place for it. The application has no control over an exported
   file; allow export only where that is fine.
+- Allowing export also makes the transcription readable for the recipient
+  through the [API](api.md), for example by their AI assistant. The summary
+  only when the share includes summaries. Without export a shared
+  transcription is not visible through the API.
 
 - A recipient can only play the recording. Download of the original file is
   not offered. Keep in mind that whoever can play a recording is technically
