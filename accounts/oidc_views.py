@@ -23,6 +23,7 @@ from accounts.oidc import (
     REASON_DISCOVERY,
     REASON_SUBJECT_CHANGED,
     is_oidc_session,
+    last_provider_check,
 )
 from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host, sso_configured
 
@@ -117,12 +118,16 @@ class InkscriptioCallbackView(OIDCAuthenticationCallbackView):
         session = self.request.session
         reason = getattr(self.request, 'oidc_failure_reason', None)
         if reason in OUTAGE_REASONS:
-            try:
-                validated = float(session.get('oidc_validated_at', 0))
-            except (TypeError, ValueError):
+            # Same rule as the middleware: a session without the stamp counts
+            # from its token expiration.
+            validated = last_provider_check(session)
+            if validated is None:
                 validated = 0
             if time.time() - validated < settings.OIDC_OUTAGE_GRACE_SECONDS:
-                # Retry in a minute; oidc_validated_at is never moved on failure.
+                # Retry in a minute. oidc_validated_at is never moved on
+                # failure; a derived value is stored as it is, so moving the
+                # expiration below cannot slide the grace forward.
+                session['oidc_validated_at'] = validated
                 session['oidc_id_token_expiration'] = time.time() + 60
                 return HttpResponseRedirect(self.success_url)
         auth.logout(self.request)

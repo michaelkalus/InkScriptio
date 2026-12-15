@@ -33,6 +33,7 @@ from mozilla_django_oidc.middleware import SessionRefresh
 
 from accounts.models import AuditEvent, Organization, UserIdentity
 from accounts.oidc_claims import (
+    TOKEN_CHECK_CODES,
     access_refusal,
     claim_email,
     claim_groups,
@@ -114,7 +115,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         """Signature and nonce (library), then issuer, audience and expiry."""
         metadata = self._metadata()
         payload = super().verify_token(token, **kwargs)
-        validate_id_token(payload, metadata['issuer'], self.OIDC_RP_CLIENT_ID)
+        try:
+            validate_id_token(payload, metadata['issuer'], self.OIDC_RP_CLIENT_ID)
+        except SuspiciousOperation as exc:
+            self._note_check(exc)
+            raise
         return payload
 
     def get_userinfo(self, access_token, id_token, payload):
@@ -129,7 +134,8 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         userinfo = super().get_userinfo(access_token, id_token, payload)
         try:
             return merge_claims(payload, userinfo)
-        except SuspiciousOperation:
+        except SuspiciousOperation as exc:
+            self._note_check(exc)
             self._set_reason(getattr(self, 'request', None), REASON_TOKEN)
             raise
 
@@ -368,6 +374,16 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             return None
         return user
 
+    def _note_check(self, exc):
+        """Remember which of our own ID token checks failed, for the log.
+
+        Only exceptions of validate_id_token / merge_claims come here, and only
+        a known fixed code is kept; library messages are never logged.
+        """
+        code = exc.args[0] if exc.args else None
+        if isinstance(code, str) and code in TOKEN_CHECK_CODES:
+            self._check_code = code
+
     @staticmethod
     def _set_reason(request, reason):
         """Record the failure reason; the first one set wins."""
@@ -380,12 +396,20 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         return bool(user is not None and user.is_authenticated)
 
     def _fail(self, request, reason, exc=None):
-        """Record a failed OIDC sign-in: reason, audit row, flash message."""
-        if exc is not None:
-            logger.error('SSO sign-in failed: %s (%s)', reason, type(exc).__name__)
+        """Record a failed OIDC sign-in: reason, audit row, flash message.
+
+        The log line names the exception class and, when one of our own ID
+        token checks failed, its fixed code; never the exception text.
+        """
         self._set_reason(request, reason)
         if request is not None:
             reason = request.oidc_failure_reason
+        code = getattr(self, '_check_code', None)
+        if exc is not None or code:
+            parts = [type(exc).__name__] if exc is not None else []
+            if code:
+                parts.append('check=%s' % code)
+            logger.error('SSO sign-in failed: %s (%s)', reason, ', '.join(parts))
         AuditEvent.log(
             AuditEvent.EventType.SSO_LOGIN_FAILED,
             request=request,
@@ -402,6 +426,7 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         """Library code flow with fixed failure reasons and audit logging."""
         if request is not None and hasattr(request, 'oidc_failure_reason'):
             delattr(request, 'oidc_failure_reason')
+        self._check_code = None
         # Only an OIDC attempt counts as an SSO failure (not a password login
         # falling through from ModelBackend). The library passes nonce /
         # code_verifier in kwargs; the code comes in the query string.
@@ -424,6 +449,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             # The provider refused (invalid_grant, bad secret, 401), or there is
             # no status to tell an outage apart: fail closed.
             return self._fail(request, REASON_TOKEN, exc)
+        except requests.exceptions.RequestException as exc:
+            # Any other transport failure, and an answer that is not JSON
+            # (requests' JSONDecodeError, e.g. a maintenance page with 200):
+            # an outage, subject to the grace, not a refusal.
+            return self._fail(request, REASON_PROVIDER, exc)
         except SuspiciousOperation as exc:
             return self._fail(request, REASON_TOKEN, exc)
         except Exception as exc:  # noqa: BLE001 - malformed provider answers of any kind

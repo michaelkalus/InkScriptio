@@ -43,7 +43,7 @@ def claims(sub='sub-1', email='anna@example.com', iss=ISS, **extra):
 
 @override_settings(
     OIDC_ISSUER=ISS, OIDC_RP_CLIENT_ID='client', OIDC_EXPECTED_TENANT_ID='',
-    OIDC_GROUPS_CLAIM='groups', OIDC_EMAIL_CLAIM='email',
+    OIDC_GROUPS_CLAIM='groups', OIDC_EMAIL_CLAIM='email', OIDC_ALLOW_INSECURE_HTTP=False,
 )
 class OidcAccessTest(TestCase):
     def setUp(self):

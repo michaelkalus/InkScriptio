@@ -79,6 +79,17 @@ Obě omezení se kontrolují při každém přihlášení i při každé tiché 
 relace, nejen při založení účtu. Když jsou vyplněné obě, musí uživatel splnit
 obě.
 
+Jako sdíleného vydavatele pro mnoho organizací aplikace rozpozná jen Google.
+U jakéhokoli jiného veřejného poskytovatele identit, kde se může
+zaregistrovat kdokoli, pustí prázdné **Povolené skupiny** a **Povolené
+e-mailové domény** každého, kdo se tam přihlásí. V takovém případě vždy
+vyplňte jeden z obou seznamů.
+
+Ponechte si alespoň jednoho lokálního superuživatele s heslem (ne účet jen
+přes SSO). Chybná hodnota v **Povolených skupinách** nebo výpadek
+poskytovatele by jinak zablokovaly všechny administrátory, včetně toho, kdo
+hodnotu uložil: jeho relace skončí při příští kontrole.
+
 Do pole domén lze zadat jen obyčejné domény ze znaků ASCII; doménu
 s diakritikou (IDN) aplikace porovnat neumí, a proto ji formulář odmítne.
 
@@ -328,12 +339,22 @@ Po aktualizaci zkontrolujte:
    zelená.
 4. Jednou se přihlaste existujícím účtem SSO.
 
-Uživatelé přihlášení během aktualizace zůstanou přihlášeni. Jejich relace
-ale ještě nemají záznam o poslední úspěšné kontrole: když při jejich první
-kontrole po aktualizaci poskytovatel neodpoví (selže výměna kódu za token),
-jsou odhlášeni a musí se přihlásit znovu. Nové pole
+Během aktualizace mějte po ruce heslo lokálního superuživatele pro případ,
+že přihlášení přes SSO hned nebude fungovat.
+
+Uživatelé přihlášení během aktualizace zůstanou přihlášeni. Nové pole
 **Povolené e-mailové domény** je prázdné, tedy bez omezení, takže se chování
 nemění, dokud ho nevyplníte.
+
+Uložený seznam **Povolené skupiny**, který obsahuje prázdnou položku, nově
+odmítne každé přihlášení. Diagnostika SSO to ohlásí; spusťte ji hned po
+aktualizaci.
+
+Jméno, příjmení a e-mail účtu se nově berou nejdřív z tokenu ID a z koncového
+bodu userinfo jen tam, kde je token ID nemá (dříve měla přednost odpověď
+userinfo). Kde se obě hodnoty liší, změní se e-mail účtu (ukládá se malými
+písmeny) a jméno jednou, při prvním přihlášení nebo tiché kontrole uživatele
+po aktualizaci. Uživatelské jméno se nemění.
 
 Co se mění pro uživatele: tichá kontrola u poskytovatele, kterou poskytovatel
 odmítne, nově relaci ukončí (dříve ji nechala běžet) a relace, která dlouho
@@ -390,11 +411,23 @@ Co to znamená v praxi:
   8 hodin) u záložky, která žádnou stránku nenačte.
 - **Nesnižujte horní mez pod délku nejdelší očekávané nahrávky.** Živé
   nahrávání stránku nenačítá; když nahrávání trvá déle než mez, nahrání
-  záznamu po jeho skončení se odmítne a uživatel je odhlášen.
+  záznamu po jeho skončení se odmítne a uživatel je odhlášen. Stránka
+  nahrávání pak nabídne záznam ke stažení, aby ho šlo po novém přihlášení
+  nahrát.
 - Okamžité odebrání přístupu zajistí deaktivace účtu v administraci.
   Odebrání uživatele u poskytovatele neruší API klíče, které si vytvořil;
   čtecí klíče přestanou fungovat po době `api_read_sign_in_max_age_days`,
   viz [Site Settings](site-settings.md).
+
+Co odebrání uživatele u poskytovatele **neukončí**:
+
+- Heslo lokálního účtu, který byl navázán na SSO, dál funguje. Účet
+  deaktivujte, nebo mu nastavte nepoužitelné heslo.
+- Už otevřené spojení pro živý přepis běží, dokud se nezavře; kontroluje se
+  jen nové spojení.
+- Když z `.env` odeberete proměnné SSO (`OIDC_*`, případně `AZURE_SSO_*`),
+  existující relace SSO se přestanou kontrolovat úplně a platí až do běžného
+  vypršení relace.
 
 ### Odhlášení
 
@@ -482,8 +515,8 @@ a pevný kód důvodu, nikdy obsah tokenu ani text chyby.
 | Důvod | Co se stalo |
 |---|---|
 | `discovery_unavailable` | Konfigurační dokument poskytovatele nešel načíst nebo je neplatný. Spusťte diagnostiku. Se stejným důvodem končí i relace, u které je kontrola na řadě a dokument je nedostupný déle než 60 minut od poslední úspěšné kontroly. |
-| `provider_http_error` | Poskytovatel neodpověděl, odpověděl chybou serveru (5xx) nebo omezil počet požadavků (429). Výpadek, ne odmítnutí. |
-| `token_invalid` | Poskytovatel odmítl výměnu kódu (chybný nebo prošlý tajný klíč, neplatný kód) nebo token ID neprošel kontrolou (podpis, vydavatel, příjemce, platnost, jiný subjekt v userinfo). |
+| `provider_http_error` | Poskytovatel neodpověděl, odpověděl chybou serveru (5xx), omezil počet požadavků (429) nebo poslal odpověď, která není JSON (například stránku o údržbě). Výpadek, ne odmítnutí. |
+| `token_invalid` | Poskytovatel odmítl výměnu kódu (chybný nebo prošlý tajný klíč, neplatný kód) nebo token ID neprošel kontrolou (podpis, vydavatel, příjemce, platnost, jiný subjekt v userinfo). Log aplikace uvádí, která kontrola selhala (`check=aud`, `iss`, `sub`, `azp`, `exp`, `userinfo`). |
 | `not_allowed` | Přihlášení proběhlo, ale aplikace uživatele nepustila: není v povolené skupině nebo doméně, chybí mu použitelný e-mail, účet je deaktivovaný, je vypnuté automatické zakládání účtů nebo nelze navázat existující účet. Přesný důvod je v logu aplikace (viz níže) nebo v záznamu **SSO Link Refused**. |
 | `subject_changed` | Tichá kontrola relace se vrátila s jiným uživatelem, než který byl přihlášen (v prohlížeči se u poskytovatele přihlásil někdo jiný). Relace byla ukončena. |
 | `session_expired` | Relace byla ukončena, protože překročila horní mez `OIDC_MAX_UNCHECKED_SECONDS` bez úspěšné kontroly. |

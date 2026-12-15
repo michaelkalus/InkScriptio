@@ -78,6 +78,16 @@ Both restrictions are checked on every sign-in and every silent session check,
 not only when the account is created. When both are filled in, a user has to
 meet both.
 
+Only Google is recognised as a shared issuer for many organisations. With any
+other public identity provider where anyone can register, empty **Allowed
+groups** and **Allowed email domains** admit everybody who can sign in there.
+In that case always fill in one of the two lists.
+
+Keep at least one local superuser with a password (not an SSO-only account). A
+wrong value in **Allowed groups** or a provider outage would otherwise lock out
+every administrator, including the one who saved the value: their session
+ends at the next check.
+
 The domain field accepts plain ASCII domains only; an internationalised domain
 (IDN) cannot be matched, so the form refuses it.
 
@@ -332,12 +342,21 @@ After the upgrade check:
    green.
 4. Sign in once with an existing SSO account.
 
-Users signed in during the upgrade stay signed in. Their sessions have no
-record of a last successful check yet, though: if the provider does not answer
-at their first check after the upgrade (the code-for-token exchange fails),
-they are signed out and have to sign in again. The new **Allowed email
+Have the password of a local superuser at hand during the upgrade, in case
+SSO sign-in does not work right away.
+
+Users signed in during the upgrade stay signed in. The new **Allowed email
 domains** field is empty, i.e. no restriction, so behaviour does not change
 until you fill it in.
+
+A stored **Allowed groups** list that contains a blank entry now refuses every
+sign-in. The SSO diagnostic reports it; run it right after the upgrade.
+
+First name, last name and email of an account are now taken from the ID token
+first, and from the userinfo endpoint only where the ID token lacks them
+(before, the userinfo answer took precedence). Where the two differ, the
+account's email (stored in lower case) and name change once, at the user's
+first sign-in or silent check after the upgrade. The username does not change.
 
 What changes for users: a silent check that the provider refuses now ends the
 session (it used to keep running), and a session that has not passed a check
@@ -398,11 +417,22 @@ What this means in practice:
 - **Do not lower the cap below the length of the longest recording you
   expect.** Live recording does not load pages; when a recording runs longer
   than the cap, its upload after the recording is refused and the user is
-  signed out.
+  signed out. The recording page then offers the recording for download, so
+  it can be uploaded after signing in again.
 - Immediate removal of access is done by deactivating the account in the
   administration. Removing a user at the provider does not revoke API keys
   they created; read keys stop working after `api_read_sign_in_max_age_days`,
   see [Site Settings](site-settings.md).
+
+What removing a user at the provider does **not** end:
+
+- The password of a local account that was bound to SSO keeps working.
+  Deactivate the account, or set an unusable password for it.
+- A live-transcription connection that is already open runs until it closes;
+  only a new connection is checked.
+- If the SSO variables (`OIDC_*`, or `AZURE_SSO_*`) are removed from `.env`,
+  existing SSO sessions are no longer checked at all and last until the normal
+  session expiry.
 
 ### Sign-out
 
@@ -491,8 +521,8 @@ host and a fixed reason code, never token content or error text.
 | Reason | What happened |
 |---|---|
 | `discovery_unavailable` | The provider's configuration document could not be loaded or is invalid. Run the diagnostic. A session whose check is due also ends with this reason when the document has been unavailable for more than 60 minutes since the last successful check. |
-| `provider_http_error` | The provider did not answer, answered with a server error (5xx), or throttled requests (429). An outage, not a refusal. |
-| `token_invalid` | The provider refused the code exchange (wrong or expired secret, invalid code), or the ID token failed a check (signature, issuer, audience, expiry, a different subject in userinfo). |
+| `provider_http_error` | The provider did not answer, answered with a server error (5xx), throttled requests (429), or sent an answer that is not JSON (for example a maintenance page). An outage, not a refusal. |
+| `token_invalid` | The provider refused the code exchange (wrong or expired secret, invalid code), or the ID token failed a check (signature, issuer, audience, expiry, a different subject in userinfo). The application log names the failed check (`check=aud`, `iss`, `sub`, `azp`, `exp`, `userinfo`). |
 | `not_allowed` | Sign-in at the provider worked but the application did not let the user in: not in an allowed group or domain, no usable email, account deactivated, account creation switched off, or an existing account could not be bound. The exact reason is in the application log (see below) or in an **SSO Link Refused** record. |
 | `subject_changed` | A silent session check came back as a different user than the one signed in (somebody else signed in at the provider in that browser). The session was ended. |
 | `session_expired` | The session was ended because it passed the `OIDC_MAX_UNCHECKED_SECONDS` cap without a successful check. |

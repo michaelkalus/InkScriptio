@@ -12,6 +12,10 @@ SHARED_ISSUER_HOSTS = frozenset({'accounts.google.com'})
 
 EXP_LEEWAY_SECONDS = 60
 
+# The only messages validate_id_token and merge_claims raise with: fixed
+# literals naming the failed check, never token content.
+TOKEN_CHECK_CODES = frozenset({'iss', 'aud', 'sub', 'azp', 'exp', 'userinfo'})
+
 _ENTRA_HOST = 'login.microsoftonline.com'
 
 

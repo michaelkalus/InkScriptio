@@ -9,6 +9,7 @@ import time
 from unittest import mock
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
@@ -44,6 +45,7 @@ FAILED = AuditEvent.EventType.SSO_LOGIN_FAILED
 @override_settings(
     OIDC_ISSUER=ISS, OIDC_RP_CLIENT_ID='client', OIDC_RP_CLIENT_SECRET='secret',
     OIDC_EXPECTED_TENANT_ID='',
+    OIDC_EMAIL_CLAIM='email', OIDC_GROUPS_CLAIM='groups', OIDC_ALLOW_INSECURE_HTTP=False,
 )
 class OidcViewsBase(TestCase):
     def setUp(self):
@@ -201,10 +203,32 @@ class CallbackViewTest(OidcViewsBase):
     def test_outage_grace_is_capped(self):
         self.assert_refresh_logs_out('provider_http_error', oidc_validated_at=time.time() - 3700)
 
-    def test_outage_without_validation_stamp_logs_out(self):
-        self.sign_in(oidc_id_token_expiration=time.time() - 10)
+    def test_outage_without_validation_stamp_counts_from_expiration(self):
+        """A session from before the upgrade (no oidc_validated_at): the last
+        check is derived from the token expiration, as in the middleware."""
+        expiration = time.time() - 600
+        self.sign_in(oidc_id_token_expiration=expiration)
+        self.put_state()
+        self.backend_returns(None, 'provider_http_error')
+        self.callback()
+        self.assertTrue(self.signed_in())
+        session = self.client.session
+        # The derived time is kept, so retries do not slide the grace forward.
+        self.assertAlmostEqual(session['oidc_validated_at'],
+                               expiration - settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS, places=3)
+        self.assertGreater(session['oidc_id_token_expiration'], time.time() + 50)
+
+    def test_outage_without_validation_stamp_beyond_grace_logs_out(self):
+        self.sign_in(oidc_id_token_expiration=time.time() - 7200)
         self.put_state()
         self.backend_returns(None, 'discovery_unavailable')
+        self.callback()
+        self.assertFalse(self.signed_in())
+
+    def test_outage_without_any_stamp_logs_out(self):
+        self.sign_in()
+        self.put_state()
+        self.backend_returns(None, 'provider_http_error')
         self.callback()
         self.assertFalse(self.signed_in())
 

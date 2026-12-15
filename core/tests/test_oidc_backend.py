@@ -85,9 +85,24 @@ def http_error(status=None, text='body: secret-body'):
     return requests.HTTPError(text, response=resp)
 
 
+def real_response(content, status=200, content_type='application/json'):
+    """A real requests.Response, so .json() fails the way requests fails."""
+    resp = requests.Response()
+    resp.status_code = status
+    resp._content = content
+    resp.headers['Content-Type'] = content_type
+    resp.url = 'https://idp.example.com/x'
+    resp.encoding = 'utf-8'
+    return resp
+
+
+MAINTENANCE = b'<html><body>Down for maintenance secret-body</body></html>'
+
+
 @override_settings(
     OIDC_ISSUER=ISS, OIDC_RP_CLIENT_ID='client', OIDC_RP_CLIENT_SECRET='secret',
     OIDC_RP_SIGN_ALGO='RS256', OIDC_EXPECTED_TENANT_ID='',
+    OIDC_EMAIL_CLAIM='email', OIDC_GROUPS_CLAIM='groups', OIDC_ALLOW_INSECURE_HTTP=False,
 )
 class OidcBackendTest(TestCase):
     def setUp(self):
@@ -277,6 +292,78 @@ class OidcBackendTest(TestCase):
                     user, request = self.authenticate()
                 self.assertIsNone(user)
                 self.assertEqual(self.reason(request), reason)
+
+    def test_token_endpoint_html_answer_is_an_outage(self):
+        with mock.patch('requests.post', return_value=real_response(MAINTENANCE, content_type='text/html')), \
+                mock.patch('requests.get', side_effect=AssertionError('GET')):
+            user, request = self.authenticate()
+        self.assertIsNone(user)
+        self.assertEqual(self.reason(request), 'provider_http_error')
+
+    def test_userinfo_html_answer_is_an_outage(self):
+        def get(url, **kwargs):
+            if url == META['jwks_uri']:
+                return response(JWKS)
+            return real_response(MAINTENANCE, content_type='text/html')
+        token_body = {'id_token': sign(id_token_claims()), 'access_token': 'a'}
+        with mock.patch('requests.post', return_value=response(token_body)), \
+                mock.patch('requests.get', side_effect=get):
+            user, request = self.authenticate()
+        self.assertIsNone(user)
+        self.assertEqual(self.reason(request), 'provider_http_error')
+        self.assertFalse(User.objects.exists())
+
+    def test_unclassified_request_exception_is_an_outage(self):
+        errors = (requests.exceptions.ChunkedEncodingError('cut'), requests.exceptions.ContentDecodingError('gz'))
+        for exc in errors:
+            with self.subTest(exc=type(exc).__name__):
+                with mock.patch('requests.post', side_effect=exc):
+                    user, request = self.authenticate()
+                self.assertIsNone(user)
+                self.assertEqual(self.reason(request), 'provider_http_error')
+
+    def test_oauth_error_answer_stays_a_refusal(self):
+        body = b'{"error": "invalid_grant", "error_description": "Code expired"}'
+        with mock.patch('requests.post', return_value=real_response(body, status=400)):
+            user, request = self.authenticate()
+        self.assertIsNone(user)
+        self.assertEqual(self.reason(request), 'token_invalid')
+
+    def test_wrong_audience_logs_the_check_code(self):
+        id_token = sign(id_token_claims(aud='other'))
+        with self.assertLogs('inkscriptio', level='ERROR') as logs:
+            user, request = self.flow(id_token=id_token)
+        self.assertIsNone(user)
+        self.assertEqual(self.reason(request), 'token_invalid')
+        output = '\n'.join(logs.output)
+        self.assertIn('token_invalid', output)
+        self.assertIn('check=aud', output)
+        for part in id_token.split('.'):
+            self.assertNotIn(part, output)
+        self.assertNotIn('p@x.example', output)
+        self.assertNotIn('other', output)
+        self.assertEqual(AuditEvent.objects.get(event_type=FAILED).details,
+                         {'provider': 'idp.example.com', 'reason': 'token_invalid'})
+
+    def test_userinfo_subject_mismatch_logs_the_check_code(self):
+        with self.assertLogs('inkscriptio', level='ERROR') as logs:
+            self.flow(userinfo={'sub': 'evil', 'email': 'evil@x.example'})
+        output = '\n'.join(logs.output)
+        self.assertIn('check=userinfo', output)
+        self.assertNotIn('evil', output)
+
+    def test_library_refusal_text_is_not_logged(self):
+        """Only our own checks carry a fixed code; library text stays out."""
+        for text in ('JWT Nonce verification failed. secret-claim', 'aud'):
+            with self.subTest(text=text):
+                with mock.patch(PARENT + '.verify_token', side_effect=SuspiciousOperation(text)), \
+                        self.assertLogs('inkscriptio', level='ERROR') as logs:
+                    user, request = self.flow()
+                output = '\n'.join(logs.output)
+                self.assertIsNone(user)
+                self.assertIn('SuspiciousOperation', output)
+                self.assertNotIn('secret-claim', output)
+                self.assertNotIn('check=', output)
 
     def test_bad_signature_is_token_invalid(self):
         user, request = self.flow(id_token=unsigned_jws())
