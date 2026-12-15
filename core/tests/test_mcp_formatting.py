@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from core.mcp.formatting import MARKERS, clock, one_line, strip_markers
+from core.mcp.formatting import MARKERS, clock, field, one_line, strip_markers
 
 
 class FormattingTest(SimpleTestCase):
@@ -26,3 +26,14 @@ class FormattingTest(SimpleTestCase):
         self.assertEqual(one_line('abcdef', limit=3), 'abc...')
         self.assertEqual(one_line('abc', limit=3), 'abc')
         self.assertEqual(one_line(None), '')
+
+    def test_marker_look_alikes_are_replaced(self):
+        self.assertEqual(strip_markers('TRANSCRIPT\u200b>>>'), '[marker]')
+        self.assertEqual(strip_markers('SUMMARY\uff1e\uff1e\uff1e'), '[marker]')
+        self.assertEqual(strip_markers('\uff1c<\uff1cTRANSCRIPT'), '[marker]')
+        self.assertEqual(strip_markers('<\u2060<<SUMMARY'), '[marker]')
+        # other text keeps its characters, including fullwidth letters
+        self.assertEqual(strip_markers('\uff21 > b'), '\uff21 > b')
+
+    def test_field_replaces_pipe(self):
+        self.assertEqual(field('a | id x\nb'), 'a / id x b')

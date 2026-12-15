@@ -8,7 +8,8 @@ from core.api_v1 import read
 from core.api_v1.read import ApiError, BadParam, content_data, detail_data, list_data
 from core.api_v1.search import SEARCH_CANDIDATE_CAP, search_data
 from core.mcp.formatting import (
-    USER_CONTENT_NOTE, clock, item_line, notice_lines, one_line, strip_markers, transcript_page,
+    READ_MAX_CHARS, USER_CONTENT_NOTE, clock, field, item_line, notice_lines, one_line,
+    strip_markers, transcript_page,
 )
 from core.mcp.registry import Tool, ToolError, ToolOutput, register
 
@@ -57,7 +58,9 @@ def whoami(request, args):
     key = request.api_key
     name = user.get_full_name().strip() or user.get_username()
     scopes = list(key.scopes or [])
-    if user.profile.is_summarization_secure:
+    if not key.has_scope('read'):
+        blocked, reading = 'scope', 'Reading: not permitted for this API key.'
+    elif user.profile.is_summarization_secure:
         blocked, reading = 'secure_mode', 'Reading: blocked, account is in secure mode.'
     elif read_sign_in_expired(user, SiteSettings.get()):
         blocked, reading = 'sign_in', 'Reading: paused until you sign in to the web application.'
@@ -93,14 +96,14 @@ def list_transcriptions(request, args):
 # search
 
 def _match_line(match):
-    field = match['field']
-    if field == 'segment':
+    kind = match['field']
+    if kind == 'segment':
         speaker = match.get('speaker')
-        who = f'{one_line(speaker, 100)}: ' if speaker else ''
+        who = f'{field(speaker, 100)}: ' if speaker else ''
         return f"    [{clock(match.get('start'))}] {who}{one_line(match['snippet'], SNIPPET_LIMIT)}"
-    if field == 'speaker':
-        return f"    speaker: {one_line(match['speaker'], 100)}"
-    return f"    {field}: {one_line(match['snippet'], SNIPPET_LIMIT)}"
+    if kind == 'speaker':
+        return f"    speaker: {field(match['speaker'], 100)}"
+    return f"    {kind}: {one_line(match['snippet'], SNIPPET_LIMIT)}"
 
 
 def search_transcriptions(request, args):
@@ -129,7 +132,7 @@ def get_transcription(request, args):
         data = detail_data(request, args['id'], via='mcp')
     except (ApiError, BadParam) as exc:
         raise _api_error(exc)
-    speakers = ', '.join(one_line(s, 100) for s in data['speakers']) or 'none'
+    speakers = ', '.join(field(s, 100) for s in data['speakers']) or 'none'
     lines = [
         item_line(data)[2:],
         f"Speakers: {speakers}. Segments: {data['segments']}. Characters: {data['characters']}. "
@@ -218,7 +221,7 @@ register(Tool(
     input_schema=_schema({
         'id': {'type': 'string'},
         'offset': {'type': 'integer', 'minimum': 0, 'default': 0},
-        'max_chars': {'type': 'integer', 'minimum': 1000, 'maximum': 60000, 'default': 12000},
+        'max_chars': {'type': 'integer', 'minimum': 1000, 'maximum': READ_MAX_CHARS, 'default': 12000},
         'revision': {'type': 'integer'},
     }, required=('id',)),
     handler=read_transcript, scope='read', rate='120/m', rate_group='mcp_content'))
