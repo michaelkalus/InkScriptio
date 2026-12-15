@@ -53,7 +53,7 @@ def _check_url(url, allow_http):
     if not isinstance(url, str) or not url:
         raise DiscoveryError('invalid_document')
     parsed = urlparse(url)
-    if parsed.scheme not in ('http', 'https') or not parsed.netloc:
+    if parsed.scheme not in ('http', 'https') or not parsed.hostname:
         raise DiscoveryError('invalid_document')
     if parsed.scheme == 'http' and not allow_http:
         raise DiscoveryError('insecure_endpoint')
@@ -86,13 +86,13 @@ def _fetch(issuer):
     try:
         resp = requests.get(url, timeout=DISCOVERY_TIMEOUT, allow_redirects=False)
     except requests.RequestException:
-        raise DiscoveryError('unreachable')
+        raise DiscoveryError('unreachable') from None
     if resp.status_code != 200:
         raise DiscoveryError('unreachable')
     try:
         return resp.json()
     except ValueError:
-        raise DiscoveryError('invalid_document')
+        raise DiscoveryError('invalid_document') from None
 
 
 def get_provider_metadata(force=False):
@@ -100,7 +100,10 @@ def get_provider_metadata(force=False):
     if not issuer:
         raise DiscoveryError('not_configured')
     allow_http = bool(getattr(settings, 'OIDC_ALLOW_INSECURE_HTTP', False))
-    if urlparse(issuer).scheme != 'https' and not (allow_http and issuer.startswith('http://')):
+    parsed_issuer = urlparse(issuer)
+    if parsed_issuer.scheme not in ('http', 'https') or not parsed_issuer.hostname:
+        raise DiscoveryError('not_configured')
+    if parsed_issuer.scheme != 'https' and not allow_http:
         raise DiscoveryError('insecure_endpoint')
 
     fresh_key = _key('fresh', issuer)
@@ -124,7 +127,7 @@ def get_provider_metadata(force=False):
         code = str(exc)
         logger.warning('OIDC discovery failed: code=%s host=%s', code, issuer_host())
         cache.set(fail_key, code, timeout=FAILURE_TTL)
-        if code == 'unreachable':
+        if code == 'unreachable' and not force:
             stale = cache.get(stale_key)
             if stale is not None:
                 return _validate(stale, issuer)

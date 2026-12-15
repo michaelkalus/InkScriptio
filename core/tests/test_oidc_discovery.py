@@ -159,12 +159,65 @@ class DiscoveryTests(SimpleTestCase):
 
     def test_stale_copy_not_used_for_bad_document(self):
         get_provider_metadata()
-        for bad in (make_doc(issuer='https://evil.example.com'), []):
+        cases = (
+            (make_doc(issuer='https://evil.example.com'), 'issuer_mismatch'),
+            ([], 'invalid_document'),
+        )
+        for bad, code in cases:
             self._expire_fresh()
             cache.delete(oidc_discovery._key('fail', ISSUER))
             self.get.return_value = make_response(bad)
-            with self.assertRaises(DiscoveryError):
+            with self.assertRaisesMessage(DiscoveryError, code):
                 get_provider_metadata()
+
+    def test_non_200_falls_back_to_stale_copy(self):
+        first = get_provider_metadata()
+        self._expire_fresh()
+        self.get.return_value = make_response(status=503)
+        self.assertEqual(get_provider_metadata(), first)
+
+    def test_cached_invalid_failure_not_bridged_by_stale_copy(self):
+        get_provider_metadata()
+        self._expire_fresh()
+        self.get.return_value = make_response([])
+        with self.assertRaisesMessage(DiscoveryError, 'invalid_document'):
+            get_provider_metadata()
+        calls = self.get.call_count
+        with self.assertRaisesMessage(DiscoveryError, 'invalid_document'):
+            get_provider_metadata()
+        self.assertEqual(self.get.call_count, calls)
+
+    def test_force_never_returns_stale_copy(self):
+        first = get_provider_metadata()
+        self.get.side_effect = requests.ConnectionError('down')
+        with self.assertRaisesMessage(DiscoveryError, 'unreachable'):
+            get_provider_metadata(force=True)
+        self._expire_fresh()
+        self.assertEqual(get_provider_metadata(), first)
+
+    def test_errors_do_not_chain_provider_text(self):
+        self.get.side_effect = requests.ConnectionError('secret-url')
+        with self.assertRaises(DiscoveryError) as ctx:
+            get_provider_metadata()
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertTrue(ctx.exception.__suppress_context__)
+        self.get.side_effect = None
+        self.get.return_value = make_response(json_exc=ValueError('secret-body'))
+        with self.assertRaises(DiscoveryError) as ctx:
+            get_provider_metadata(force=True)
+        self.assertIsNone(ctx.exception.__cause__)
+        self.assertTrue(ctx.exception.__suppress_context__)
+
+    def test_endpoint_without_host_refused(self):
+        self.get.return_value = make_response(make_doc(token_endpoint='https://:443/x'))
+        with self.assertRaisesMessage(DiscoveryError, 'invalid_document'):
+            get_provider_metadata()
+
+    @override_settings(OIDC_ISSUER='https:///x')
+    def test_issuer_without_host_refused_before_fetch(self):
+        with self.assertRaises(DiscoveryError):
+            get_provider_metadata()
+        self.get.assert_not_called()
 
     def test_stale_copy_lives_24h(self):
         fake = mock.MagicMock()
