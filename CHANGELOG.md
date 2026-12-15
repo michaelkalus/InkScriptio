@@ -11,6 +11,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 
+- **Single sign-on with any OpenID Connect provider** (Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta...), one per installation. Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`; the endpoints come from the provider's discovery document (5 s timeout, cached for an hour, last known copy used for up to 24 hours during an outage, HTTPS required unless `OIDC_ALLOW_INSECURE_HTTP`). Optional `OIDC_SCOPES`, `OIDC_SIGN_ALGO`, `OIDC_GROUPS_CLAIM` (dotted path such as `realm_access.roles`), `OIDC_EMAIL_CLAIM` (for example `upn` on AD FS). The `AZURE_SSO_*` variables keep working as an Entra ID shortcut, so existing installations need no `.env` change (`AZURE_SSO_TENANT_ID` must be the tenant GUID). Setup guides for Entra ID, Google Workspace, Keycloak and AD FS in the new manual page *Single sign-on (SSO)*
+- **Allowed email domains** for SSO (Site settings, `sso_allowed_email_domains`; plain ASCII domains, exact match). Required for Google: without a domain nobody can sign in, and Google sign-ins also need a matching `hd` claim and a verified email
+- The SSO diagnostic checks discovery, the JWKS (fails on an empty key set) and malformed stored groups or domains, and reports the provider host, key count and policy
+- Opt-in end-to-end SSO test against a throwaway Keycloak (`docker/keycloak-test/`, `core/tests/test_oidc_keycloak.py`, skipped unless `OIDC_TEST_KEYCLOAK_URL` is set)
 - **API v1 read endpoints** for an LLM / MCP client (scope `read`): `GET /api/v1/transcriptions` (filters, paging), `GET /api/v1/transcriptions/<id>` (with summary), `GET /api/v1/transcriptions/<id>/content` (segments / text / txt / srt / vtt, paged, `revision` check), `POST /api/v1/search` (server-side, case-insensitive and accent-sensitive, with snippets), `GET /api/v1/me`, `GET /api/v1/openapi.json`. API keys get scopes (`read`, `upload`) chosen at creation; secure mode for summaries blocks `read` keys and every read endpoint. Own transcriptions plus those shared with export allowed (summary only with `include_summary`); ephemeral notes never. `ai_disclosure` accompanies every content format. Reads and searches are audited (`API_READ`, `API_SEARCH`: ids, key prefix and query length, never text). Rate limits per user: list, detail, content and jobs 120/min, search 30/min, upload 20/h. Reads need a recent web sign-in: `api_read_sign_in_max_age_days` (Site settings, API; default 30, empty = no limit) makes read endpoints answer `403 sign in again` once the key owner's last sign-in is older, so a person removed from SSO stops reading through the API; `/me` reports it as `read_blocked_by_sign_in_age`; a silent SSO session refresh counts as a sign-in. When the job queue is unreachable, `POST /api/v1/recordings` answers `503 queue unavailable` (with `Retry-After`) and keeps nothing, so a retry with the same `device_id` + `recording_id` starts over
 - **Overview of what is shared**: the list of own transcriptions and the dashboard mark a shared transcription with a *shared* badge (with whom: people, groups, link), and a **Sharing** filter keeps only what is shared right now, optionally by kind. The administration list of shares gets a **State** filter (running, expired, ended)
 - **Sharing with a directory group** (off by default; Site settings → Sharing, groups listed under Sharing groups): the owner shares a transcription with a group of the identity provider (Entra ID). Everyone who was in the group at their last SSO sign-in can open it; membership comes from the `groups` claim, the application asks nobody and sends nothing out
@@ -26,6 +30,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **A refused silent SSO session check now signs the user out** (it used to leave the session running). A provider outage is bridged for at most 60 minutes since the last successful check; a check that comes back as a different user ends the session
+- **SSO sessions without a successful provider check end after `OIDC_MAX_UNCHECKED_SECONDS`** (default 8 hours, minimum 4500 s): past that point a plain page load goes through the silent check first, any other request ends the session and a new live-transcription connection is refused. Keep the value above the longest expected recording, or its upload is refused
+- A failed SSO attempt returns to the sign-in page and leaves an existing session alone
+- SSO audit details carry the provider host and a fixed reason code (`provider_http_error`, `discovery_unavailable`, `token_invalid`, `not_allowed`, `subject_changed`, `session_expired`) instead of the provider's error text
+- Allowed SSO groups must be exact values without surrounding spaces; the admin refuses others
+- `/oidc/logout/` returns to the sign-in page in the site's default language, so one post-logout redirect URI (`https://<host>/en/accounts/login/`) is enough at the provider
 - Saving an edit no longer overwrites a change somebody else (or another window) saved in the meantime. When the same sentence changed since the page was loaded, the editor shows the current wording and asks whether to keep it or save yours; renaming a speaker everywhere and replacing the whole text ask for a reload instead
 - **SSO accounts are bound to the identity at the provider (issuer + subject), no longer to the email address.** A sign-in through SSO with the email address of an existing account that is not bound to that identity is refused (audit event `SSO Link Refused`) instead of opening the account. An administrator allows the binding for one sign-in with the new profile switch `sso_link_allowed`. Accounts created through SSO earlier are bound automatically at their next sign-in; local accounts that were used through SSO by email need the switch ticked once. Bound identities are listed under **SSO Identities** in the administration
 - ID tokens issued for another tenant than `AZURE_SSO_TENANT_ID` are refused
@@ -40,6 +50,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **New Template** on the summary templates page did nothing, and the confirmations for deleting a template and for sending a password reset in the administration never appeared: they used inline event handlers, which the Content Security Policy blocks. A test now rejects inline handlers in any template
 - Saving Settings no longer switches off the email notification preference when email notifications are disabled for the whole site
 - Changing the interface language in Settings now reloads the page in the new language
+
+### Security
+
+- SSO: the ID token's issuer, subject, audience (this client only), `azp` and expiry (60 s leeway) are validated; userinfo is accepted only for the same subject and never overrides ID token claims
+- SSO: a crafted callback link with an unknown state can no longer sign a user out
+- SSO: the one-time account link permission (`sso_link_allowed`) is consumed atomically and cannot be used twice
+- SSO: a malformed allowed groups or domains value refuses sign-in instead of lifting the restriction
+- `/oidc/authenticate/` is rate limited to 30 requests per minute per client IP
 
 ## [0.7.0] - 2026-12-09
 

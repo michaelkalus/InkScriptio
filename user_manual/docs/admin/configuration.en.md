@@ -149,87 +149,25 @@ Summary templates are managed by users under **Settings → Summary templates**;
 are managed in the admin interface. LLM output can be wrong or incomplete:
 treat summaries as drafts and check them against the transcript.
 
-## Single sign-on (Microsoft Entra ID)
+## Single sign-on (SSO)
 
-InkScriptio supports sign-in with Microsoft Entra ID (Azure AD) through OpenID
-Connect, alongside local accounts. Other identity providers are not supported
-yet (see the [roadmap](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
-
-1. In the Azure portal create an **App registration** (single tenant).
-2. Add the redirect URI `https://<your-domain>/oidc/callback/` (type Web).
-3. Create a client secret.
-4. Optional, to restrict access by group: **Token configuration → Add groups
-   claim → Groups assigned to the application**, and assign the group to the
-   application. See [Restricting access by group](#restricting-access-by-group);
-   do not choose "Security groups".
-5. Add to `.env` and restart:
+InkScriptio can sign users in through any OpenID Connect provider (Microsoft
+Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta…), alongside
+local accounts. Three variables in `.env` are enough:
 
 ```ini
-AZURE_SSO_CLIENT_ID=...
-AZURE_SSO_CLIENT_SECRET=...
-AZURE_SSO_TENANT_ID=<your tenant id, not "common">
+OIDC_ISSUER=https://keycloak.example.com/realms/acme
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
 ```
 
-6. In **Site Settings** turn on **SSO enabled**, and optionally list the
-   allowed group object IDs. Sign-in through SSO is rejected by the server
-   while this switch is off.
+For Entra ID the `AZURE_SSO_CLIENT_ID`, `AZURE_SSO_CLIENT_SECRET` and
+`AZURE_SSO_TENANT_ID` variables keep working. The redirect URI at the provider
+is `https://<your-domain>/oidc/callback/`. Restart the application after a
+change and turn on `sso_enabled` in Site Settings.
 
-Things to know:
-
-- An **empty group list allows every account in your tenant**, including guest
-  accounts. Set at least one group for production use.
-- An account is bound to the identity at the provider (issuer and subject of
-  the sign-in token), **not to the email address**. A sign-in with the email
-  address of an existing account that is not bound to that identity is
-  refused; an administrator can allow the binding for one sign-in, see
-  [Binding an existing account to SSO](users.md#binding-an-existing-account-to-sso).
-- Tokens issued for another tenant than `AZURE_SSO_TENANT_ID` are refused.
-- Users created through SSO have no local password.
-- Removing a user from the tenant does not revoke API keys they created.
-  Deactivate the account in the admin interface as part of offboarding.
-
-### Restricting access by group
-
-The application compares the `groups` claim in the sign-in token with the list
-in **Site Settings → `sso_allowed_group_ids`** on every SSO sign-in. If none of
-the user's groups is on the list, the sign-in is refused. For the claim to be
-there, three things have to be set in Entra ID. The menu names below are
-Microsoft's and may change.
-
-1. **App registration → Token configuration → Add groups claim** and choose
-   **Groups assigned to the application**.
-2. **Enterprise applications → your application → Users and groups → Add
-   user/group**, select the group and **Assign**. Without this assignment the
-   claim is not sent, even if step 1 is done.
-3. **Groups → your group** and copy its **Object ID**. Enter it in Site
-   Settings as a JSON list, for example
-   `["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]`. Several groups go in the same
-   list.
-
-Why not "Security groups": that option puts all of a user's group memberships
-in the token, and Entra ID leaves the claim out altogether when a user is in
-more than about 200 groups. The application then sees no groups and refuses
-the user, even though they are in the right one. "Groups assigned to the
-application" sends only the groups assigned in step 2, whatever the total.
-
-You can check the setting in the application's **Manifest**:
-`"groupMembershipClaims": "ApplicationGroup"`.
-
-### SSO troubleshooting
-
-A refused user always sees the same general message, so look for the reason in
-the audit log (**Audit Events**, type `SSO Login Failed`) and in
-`inkscriptio.log`.
-
-| Symptom | Cause and fix |
-|---|---|
-| Microsoft shows `AADSTS50011` or a redirect URI mismatch | The redirect URI in the App registration must be exactly `https://<your-domain>/oidc/callback/`, with the trailing slash |
-| The SSO button is not on the sign-in page | An `AZURE_SSO_*` variable is missing, the application was not restarted after adding them, or **SSO enabled** is off. Saving Site Settings warns about missing variables |
-| "SSO sign-in failed due to a configuration error" | The request to Microsoft failed: wrong or expired client secret, wrong tenant ID |
-| A user in an allowed group is refused; the log says `not in allowed groups` | The group is not assigned to the application, or the claim is configured as "Security groups" and the user is in too many groups. See above |
-| A new user is refused although the groups are right | `sso_auto_create_users` is off and the person has no account bound to their identity |
-| A person with an existing account is refused; the audit log has `SSO Link Refused` | The account with that email address is not bound to this identity (`link_not_allowed`), two accounts share the address (`ambiguous_email`) or another account uses the address as its username (`username_taken`). See [Binding an existing account to SSO](users.md#binding-an-existing-account-to-sso) |
-| **SSO / Azure AD** in System Diagnostics reports the JWKS endpoint as unreachable | The server needs outbound HTTPS to `login.microsoftonline.com` |
+All variables, provider recipes, session behaviour, audit records and
+troubleshooting are in [Single sign-on (SSO)](sso.md).
 
 ## Reverse proxy and HTTPS
 

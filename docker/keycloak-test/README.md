@@ -41,8 +41,17 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 ```bash
 export DEBUG=True SECRET_KEY=k DB_ENGINE=django.db.backends.sqlite3 \
   DB_NAME="${TMPDIR:-/tmp}/ink-oidc-keycloak.sqlite3"
+python manage.py collectstatic --noinput
 OIDC_TEST_KEYCLOAK_URL=http://localhost:8081 python manage.py test core.tests.test_oidc_keycloak
 ```
+
+`collectstatic` is needed once per checkout: the test serves real pages, and
+the static files manifest must exist for them to render.
+
+The test clears the configured Django cache before each test. `manage.py
+test` always uses the in-process cache, whatever `CACHE_URL` says; never run
+the test in a way that points it at a shared cache (for example the Redis of a
+running installation), it would wipe that cache.
 
 `DEBUG=True` keeps secure cookies and the https redirect off, which the test
 needs over plain http. The test starts the app on port 8765 (the redirect URI

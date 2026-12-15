@@ -39,10 +39,13 @@ accounts.
 
 ## Accounts created through single sign-on
 
-With SSO turned on and **`sso_auto_create_users`** enabled, an account is
-created the first time a person signs in through SSO:
+With SSO turned on (setup in [Single sign-on (SSO)](sso.md)) and
+**`sso_auto_create_users`** enabled, an account is created the first time a
+person signs in through SSO, provided they meet the allowed groups and
+domains:
 
-- the username and email address are the address from the identity provider;
+- the username and email address are the address from the identity provider
+  (claim `OIDC_EMAIL_CLAIM`, default `email`);
 - the account has no local password and is marked `is_sso_user`;
 - the name is updated from the identity provider on every sign-in;
 - the user gets a welcome message without a password link, and every

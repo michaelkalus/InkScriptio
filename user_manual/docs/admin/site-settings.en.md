@@ -316,20 +316,22 @@ The read API (scope `read`) sends the content of transcriptions and summaries to
 whatever application holds the key, for example an AI assistant. Secure mode for
 summaries therefore blocks it. See [Privacy and data flow](privacy-and-data-flow.md#api).
 
-## SSO / Azure AD
+## SSO (OpenID Connect) { #sso }
 
 | Field | Default | Meaning |
 |---|---|---|
 | `sso_enabled` | off | Shows the SSO button on the sign-in page and lets the server accept SSO sign-ins. |
 | `sso_provider_name` | Microsoft | Text on the button: "Sign in with …". |
-| `sso_auto_create_users` | on | Creates an account on the first SSO sign-in. When off, only people who already have an account with the same email address can sign in through SSO. |
-| `sso_allowed_group_ids` | empty | Object IDs of the directory groups allowed to sign in, as a JSON list. **Empty allows every account in the tenant.** |
+| `sso_auto_create_users` | on | Creates an account on the first SSO sign-in. When off, only people whose account is already bound to their identity, or whose binding the administrator allowed (`sso_link_allowed`), can sign in. |
+| `sso_allowed_group_ids` (Allowed groups) | empty | Groups or roles allowed to sign in, as a JSON list, exactly as the provider sends them (Entra ID: group Object ID, Keycloak and AD FS: group name), without leading or trailing spaces. **Empty allows everybody who can sign in at the provider.** |
+| `sso_allowed_email_domains` (Allowed email domains) | empty | Email domains allowed to sign in, separated by commas (`example.com, example.org`); exact match only and ASCII domains only. Empty = no restriction. **Required for Google.** |
 
-The group check runs on every SSO sign-in, not only when the account is
-created. If you turn `sso_enabled` on while the `AZURE_SSO_*` variables are
-missing, the page shows a warning after saving and the button does not appear.
-Setup steps are in
-[Single sign-on](configuration.md#single-sign-on-microsoft-entra-id).
+Groups and domains are checked on every SSO sign-in and every silent session
+check, not only when the account is created. If you turn `sso_enabled` on while
+`OIDC_ISSUER`, `OIDC_CLIENT_ID` or `OIDC_CLIENT_SECRET` (for Entra ID the
+`AZURE_SSO_*` variables) is missing in `.env`, the page shows a warning after
+saving and the button does not appear; it also warns for Google without an
+allowed domain. Setup steps are in [Single sign-on (SSO)](sso.md).
 
 ## Demo Access
 
@@ -393,7 +395,7 @@ the email test run automatically when the page opens.
 | OpenAI API, Anthropic Claude, Google Cloud STT, ElevenLabs STT, Deepgram STT | The provider's key or credentials are configured; some of the tests also contact the provider. A provider you do not use reports that it is not configured. |
 | Redis / Celery | The broker is reachable and workers respond. |
 | Whisper Models | Which local model files are present. |
-| SSO / Azure AD | The `AZURE_SSO_*` variables are set, whether SSO is turned on here, and whether the server can reach Microsoft's signing keys. |
+| SSO (OpenID Connect) | The provider settings in `.env` are present, the provider's configuration document is reachable and valid, the JWKS holds signing keys, the stored allowed groups and domains are not malformed, and whether SSO is turned on here. See [Diagnostics](sso.md#diagnostics). |
 
 ### Usage Report
 

@@ -311,19 +311,22 @@ Opened`…), vždy bez textu přepisu. Role a co která smí popisuje
 klíč drží, například k AI asistentovi. Proto ho blokuje zabezpečený režim pro
 shrnutí. Viz [Soukromí a tok dat](privacy-and-data-flow.md#api).
 
-## SSO / Azure AD
+## SSO (OpenID Connect) { #sso }
 
 | Pole | Výchozí | Význam |
 |---|---|---|
 | `sso_enabled` | vypnuto | Zobrazí na přihlašovací stránce tlačítko SSO a povolí serveru přihlášení přes SSO přijímat. |
 | `sso_provider_name` | Microsoft | Text na tlačítku: „Sign in with …“. |
-| `sso_auto_create_users` | zapnuto | Při prvním přihlášení přes SSO vytvoří účet. Je-li vypnuto, přes SSO se přihlásí jen ti, kdo už mají účet se stejnou e-mailovou adresou. |
-| `sso_allowed_group_ids` | prázdné | Object ID skupin z adresáře, které se smějí přihlásit, jako seznam JSON. **Prázdný seznam povoluje každý účet v tenantu.** |
+| `sso_auto_create_users` | zapnuto | Při prvním přihlášení přes SSO vytvoří účet. Je-li vypnuto, přihlásí se jen ti, kdo už mají účet navázaný na svou identitu, nebo účet, u kterého správce navázání povolil (`sso_link_allowed`). |
+| `sso_allowed_group_ids` (Povolené skupiny) | prázdné | Skupiny nebo role, které se smějí přihlásit, jako seznam JSON, přesně tak, jak je poskytovatel posílá (Entra ID: Object ID skupiny, Keycloak a AD FS: název skupiny), bez mezer na začátku a na konci. **Prázdný seznam povoluje každého, kdo se u poskytovatele přihlásí.** |
+| `sso_allowed_email_domains` (Povolené e-mailové domény) | prázdné | Domény e-mailových adres, které se smějí přihlásit, oddělené čárkou (`example.com, example.org`); jen přesná shoda a jen domény ze znaků ASCII. Prázdné = bez omezení. **Pro Google povinné.** |
 
-Kontrola skupin probíhá při každém přihlášení přes SSO, nejen při vytvoření
-účtu. Pokud zapnete `sso_enabled` a proměnné `AZURE_SSO_*` chybějí, stránka po
-uložení zobrazí varování a tlačítko se neobjeví. Postup nastavení je v oddíle
-[Jednotné přihlášení](configuration.md#jednotne-prihlaseni-microsoft-entra-id).
+Skupiny i domény se kontrolují při každém přihlášení přes SSO a při každé
+tiché kontrole relace, nejen při vytvoření účtu. Pokud zapnete `sso_enabled`
+a v `.env` chybí `OIDC_ISSUER`, `OIDC_CLIENT_ID` nebo `OIDC_CLIENT_SECRET`
+(u Entra ID proměnné `AZURE_SSO_*`), stránka po uložení zobrazí varování
+a tlačítko se neobjeví; stejně varuje u Googlu bez povolené domény. Postup
+nastavení je v kapitole [Jednotné přihlášení (SSO)](sso.md).
 
 ## Demo přístup (Demo Access) { #demo-access }
 
@@ -386,7 +389,7 @@ testu pošty se spustí automaticky při otevření stránky.
 | OpenAI API, Anthropic Claude, Google Cloud STT, ElevenLabs STT, Deepgram STT | Klíč nebo přístupové údaje poskytovatele jsou nastavené; některé testy se navíc k poskytovateli připojí. Poskytovatel, kterého nepoužíváte, ohlásí, že není nastavený. |
 | Redis / Celery | Broker je dostupný a workery odpovídají. |
 | Whisper Models | Které soubory lokálních modelů jsou přítomné. |
-| SSO / Azure AD | Proměnné `AZURE_SSO_*` jsou nastavené, zda je SSO zde zapnuté a zda server dosáhne na podpisové klíče Microsoftu. |
+| SSO (OpenID Connect) | Údaje poskytovatele v `.env` jsou nastavené, konfigurační dokument poskytovatele je dostupný a platný, JWKS obsahuje podpisové klíče, uložené povolené skupiny a domény nejsou poškozené a zda je SSO zde zapnuté. Viz [Diagnostika](sso.md#diagnostika). |
 
 ### Přehled využití (Usage Report) { #usage-report }
 

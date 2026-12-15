@@ -149,86 +149,26 @@ python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-24k
 spravují v administračním rozhraní. Výstup LLM může být chybný nebo neúplný:
 berte shrnutí jako koncept a ověřujte ho proti přepisu.
 
-## Jednotné přihlášení (Microsoft Entra ID)
+## Jednotné přihlášení (SSO)
 
-InkScriptio podporuje přihlášení přes Microsoft Entra ID (Azure AD) pomocí
-OpenID Connect, souběžně s lokálními účty. Jiní poskytovatelé identity zatím
-podporováni nejsou (viz [roadmapa](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
-
-1. V portálu Azure vytvořte **App registration** (single tenant).
-2. Přidejte redirect URI `https://<vase-domena>/oidc/callback/` (typ Web).
-3. Vytvořte client secret.
-4. Volitelně, chcete-li omezit přístup podle skupin: **Token configuration →
-   Add groups claim → Groups assigned to the application** a skupinu aplikaci
-   přiřaďte. Viz [Omezení přístupu podle skupin](#omezeni-pristupu-podle-skupin);
-   nevolte „Security groups“.
-5. Přidejte do `.env` a restartujte:
+InkScriptio umí přihlašovat přes libovolného poskytovatele OpenID Connect
+(Microsoft Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta…),
+souběžně s lokálními účty. V `.env` stačí tři proměnné:
 
 ```ini
-AZURE_SSO_CLIENT_ID=...
-AZURE_SSO_CLIENT_SECRET=...
-AZURE_SSO_TENANT_ID=<ID vaseho tenantu, ne "common">
+OIDC_ISSUER=https://keycloak.example.com/realms/acme
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
 ```
 
-6. V **Site Settings** zapněte **SSO enabled** a případně vyplňte Object ID
-   povolených skupin. Dokud je tento přepínač vypnutý, server přihlášení přes
-   SSO odmítá.
+Pro Entra ID dál fungují proměnné `AZURE_SSO_CLIENT_ID`,
+`AZURE_SSO_CLIENT_SECRET` a `AZURE_SSO_TENANT_ID`. Redirect URI
+u poskytovatele je `https://<vase-domena>/oidc/callback/`. Po změně aplikaci
+restartujte a v Site Settings zapněte `sso_enabled`.
 
-Na co pamatovat:
-
-- **Prázdný seznam skupin povolí každý účet ve vašem tenantu**, včetně
-  hostovských účtů. Pro produkční provoz nastavte aspoň jednu skupinu.
-- Účet je navázán na identitu u poskytovatele (vydavatel a subjekt
-  přihlašovacího tokenu), **ne na e-mailovou adresu**. Přihlášení s e-mailovou
-  adresou existujícího účtu, který na tuto identitu navázán není, je odmítnuto;
-  administrátor může navázání povolit pro jedno přihlášení, viz
-  [Navázání existujícího účtu na SSO](users.md#navazani-existujiciho-uctu-na-sso).
-- Tokeny vydané pro jiný tenant než `AZURE_SSO_TENANT_ID` jsou odmítnuty.
-- Uživatelé vytvoření přes SSO nemají lokální heslo.
-- Odebrání uživatele z tenantu nezruší API klíče, které si vytvořil. Při
-  odchodu uživatele deaktivujte jeho účet v administračním rozhraní.
-
-### Omezení přístupu podle skupin
-
-Aplikace při každém přihlášení přes SSO porovná claim `groups` v přihlašovacím
-tokenu se seznamem v **Site Settings → `sso_allowed_group_ids`**. Když žádná ze
-skupin uživatele na seznamu není, přihlášení se odmítne. Aby claim v tokenu
-byl, je v Entra ID potřeba nastavit tři věci. Názvy nabídek níže jsou od
-Microsoftu a mohou se změnit.
-
-1. **App registration → Token configuration → Add groups claim** a zvolte
-   **Groups assigned to the application**.
-2. **Enterprise applications → vaše aplikace → Users and groups → Add
-   user/group**, vyberte skupinu a zvolte **Assign**. Bez tohoto přiřazení se
-   claim neposílá, ani když je krok 1 hotový.
-3. **Groups → vaše skupina** a zkopírujte její **Object ID**. Zadejte ho do
-   Site Settings jako seznam JSON, například
-   `["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]`. Více skupin patří do téhož
-   seznamu.
-
-Proč ne „Security groups“: tato volba vkládá do tokenu všechna členství
-uživatele ve skupinách a Entra ID claim úplně vynechá, když je uživatel ve více
-než zhruba 200 skupinách. Aplikace pak nevidí žádné skupiny a uživatele
-odmítne, přestože je ve správné skupině. „Groups assigned to the application“
-posílá jen skupiny přiřazené v kroku 2, bez ohledu na jejich celkový počet.
-
-Nastavení si můžete ověřit v **Manifestu** aplikace:
-`"groupMembershipClaims": "ApplicationGroup"`.
-
-### Řešení potíží s SSO
-
-Odmítnutý uživatel vidí vždy stejnou obecnou hlášku, důvod proto hledejte
-v auditu (**Audit Events**, typ `SSO Login Failed`) a v `inkscriptio.log`.
-
-| Projev | Příčina a řešení |
-|---|---|
-| Microsoft zobrazí `AADSTS50011` nebo nesoulad redirect URI | Redirect URI v App registration musí být přesně `https://<vase-domena>/oidc/callback/`, včetně lomítka na konci |
-| Na přihlašovací stránce chybí tlačítko SSO | Chybí některá proměnná `AZURE_SSO_*`, aplikace nebyla po jejich doplnění restartována, nebo je vypnuté **SSO enabled**. Při uložení Site Settings se zobrazí upozornění na chybějící proměnné |
-| „SSO sign-in failed due to a configuration error“ | Požadavek na Microsoft selhal: chybný nebo prošlý client secret, chybné ID tenantu |
-| Uživatel z povolené skupiny je odmítnut; v logu je `not in allowed groups` | Skupina není aplikaci přiřazená, nebo je claim nastavený jako „Security groups“ a uživatel je v příliš mnoha skupinách. Viz výše |
-| Nový uživatel je odmítnut, přestože skupiny sedí | `sso_auto_create_users` je vypnuté a daná osoba nemá účet navázaný na svou identitu |
-| Osoba s existujícím účtem je odmítnuta; v auditním logu je `SSO Link Refused` | Účet s touto e-mailovou adresou není na tuto identitu navázán (`link_not_allowed`), adresu mají dva účty (`ambiguous_email`) nebo ji jiný účet používá jako uživatelské jméno (`username_taken`). Viz [Navázání existujícího účtu na SSO](users.md#navazani-existujiciho-uctu-na-sso) |
-| **SSO / Azure AD** v System Diagnostics hlásí nedostupný endpoint JWKS | Server potřebuje odchozí HTTPS na `login.microsoftonline.com` |
+Všechny proměnné, postupy pro jednotlivé poskytovatele, chování relací,
+audit a řešení potíží popisuje kapitola
+[Jednotné přihlášení (SSO)](sso.md).
 
 ## Reverzní proxy a HTTPS
 

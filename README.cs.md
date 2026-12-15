@@ -72,7 +72,8 @@ Snímky ukazují české rozhraní; k dispozici je i anglické.
   rozpoznávání řeči (rodina Whisper, NVIDIA Parakeet a Canary, Qwen3-ASR) podle
   jazyka, přesnosti a hardwaru.
 - **Stavěné pro týmy.** Od začátku víceuživatelské: soubory a přepisy patří
-  konkrétnímu uživateli, jednotné přihlášení přes Microsoft Entra ID, sdílené
+  konkrétnímu uživateli, jednotné přihlášení přes libovolného poskytovatele
+  OpenID Connect (Entra ID, Google Workspace, Keycloak, AD FS…), sdílené
   fronty zpracování, pravidla uchovávání dat, auditní log a administrace.
 - **Česky a anglicky.** Rozhraní i celý postup přepisu podporují češtinu
   a angličtinu.
@@ -94,7 +95,7 @@ a co ne, popisuje stránka
 | AI shrnutí | Lokální jazykový model přes Ollamu, nebo Anthropic Claude, pokud ho administrátor povolí; opakovaně použitelné šablony shrnutí |
 | Automatizace | [Vlastní pravidla každého uživatele](user_manual/docs/user/automations.md): po dokončení přepisu (volitelně jen s danými štítky nebo z daného zdroje) vytvořit shrnutí podle zvolené šablony a případně ho poslat e-mailem vlastníkovi; vypnuto, dokud je nepovolí administrátor |
 | Export | TXT, PDF a DOCX z rozhraní; SRT a VTT přes API pro zařízení |
-| Uživatelé a přístup | Lokální účty, SSO přes Microsoft Entra ID (Azure AD) s omezením na skupiny, uživatelské API klíče, oddělení dat jednotlivých uživatelů |
+| Uživatelé a přístup | Lokální účty, [jednotné přihlášení](user_manual/docs/admin/sso.md) přes libovolného poskytovatele OpenID Connect (Microsoft Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta…) s omezením na skupiny a e-mailové domény, uživatelské API klíče, oddělení dat jednotlivých uživatelů |
 | Administrace | Správa povolených modelů, zabezpečený režim (cloudové zpracování vypnuto), pravidla uchovávání dat, auditní log, přehled využití, diagnostika systému, sledování front |
 | Nasazení | Docker Compose s PostgreSQL, Redisem, Celery workery a ASGI serverem; volitelné profily Nginx a Ollama |
 
@@ -230,6 +231,7 @@ Více informací: [Soukromí a tok dat](user_manual/docs/admin/privacy-and-data-
 |---|---|
 | [Instalace](user_manual/docs/admin/installation.md) | Postup krok za krokem, povinná nastavení, první přihlášení, stažení modelů |
 | [Konfigurace](user_manual/docs/admin/configuration.md) | Rozlišení mluvčích, Ollama, SSO, reverzní proxy a HTTPS, cloudoví poskytovatelé, datové adresáře |
+| [Jednotné přihlášení](user_manual/docs/admin/sso.md) | Nastavení OpenID Connect pro Entra ID, Google Workspace, Keycloak a AD FS, kontroly relací, audit, řešení potíží |
 | [Jazyky přepisu](user_manual/docs/admin/languages.md) | Který model podporuje který jazyk, jak jazyky povolit |
 | [Hardware a platformy](user_manual/docs/admin/hardware.md) | Doporučení ke GPU a VRAM, provoz jen na CPU a na macOS, měření |
 | [Soukromí a tok dat](user_manual/docs/admin/privacy-and-data-flow.md) | Co a kdy opouští server, zabezpečený režim, uchovávání dat, síťové požadavky |

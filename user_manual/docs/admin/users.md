@@ -38,10 +38,13 @@ které mají e-mailovou adresu a lokální heslo; u účtů SSO se nenabízí.
 
 ## Účty vytvořené přes jednotné přihlášení
 
-Je-li zapnuté SSO a povoleno **`sso_auto_create_users`**, účet vznikne při
-prvním přihlášení přes SSO:
+Je-li zapnuté SSO (nastavení popisuje kapitola
+[Jednotné přihlášení (SSO)](sso.md)) a povoleno **`sso_auto_create_users`**,
+účet vznikne při prvním přihlášení přes SSO, pokud uživatel splní povolené
+skupiny a domény:
 
-- uživatelské jméno i e-mail jsou adresa od poskytovatele identity;
+- uživatelské jméno i e-mail jsou adresa od poskytovatele identity (claim
+  `OIDC_EMAIL_CLAIM`, výchozí `email`);
 - účet nemá lokální heslo a je označen `is_sso_user`;
 - jméno a příjmení se při každém přihlášení aktualizují podle poskytovatele
   identity;
