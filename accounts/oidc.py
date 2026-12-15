@@ -464,27 +464,37 @@ def is_oidc_session(session):
         return False
 
 
-def past_hard_deadline(session):
-    """True when the last successful check at the provider is too old.
+def last_provider_check(session):
+    """Time of the last successful check at the provider, or None.
 
-    Limit: OIDC_MAX_UNCHECKED_SECONDS since oidc_validated_at (default 8 h, never
-    below refresh interval + outage grace); a session without the stamp counts from
-    oidc_id_token_expiration - OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS. With neither
-    key the session is not judged here (the refresh path handles it).
+    oidc_validated_at; a session without the stamp counts from
+    oidc_id_token_expiration - OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS. None when
+    neither key is present; 0.0 for an unparsable value (fails closed).
     """
     validated = session.get('oidc_validated_at')
     if validated is None:
         expiration = session.get('oidc_id_token_expiration')
         if expiration is None:
-            return False
+            return None
         try:
-            validated = float(expiration) - settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS
+            return float(expiration) - settings.OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS
         except (TypeError, ValueError):
-            return True
+            return 0.0
     try:
-        validated = float(validated)
+        return float(validated)
     except (TypeError, ValueError):
-        return True
+        return 0.0
+
+
+def past_hard_deadline(session):
+    """True when the last successful check at the provider is older than
+    OIDC_MAX_UNCHECKED_SECONDS (default 8 h, never below refresh interval +
+    outage grace). With neither key the session is not judged here (the
+    refresh path handles it).
+    """
+    validated = last_provider_check(session)
+    if validated is None:
+        return False
     return time.time() - validated > settings.OIDC_MAX_UNCHECKED_SECONDS
 
 
@@ -495,14 +505,17 @@ def oidc_session_expired(session):
     return is_oidc_session(session) and past_hard_deadline(session)
 
 
-def end_session_response(request):
-    """Log out and send the browser to the login page (HX-Redirect for htmx)."""
+def end_session_response(request, reason=REASON_SESSION_EXPIRED):
+    """Log out and send the browser to the login page (HX-Redirect for htmx).
+
+    One SSO_LOGIN_FAILED audit row with the fixed reason.
+    """
     user = getattr(request, 'user', None)
     AuditEvent.log(
         AuditEvent.EventType.SSO_LOGIN_FAILED,
         request=request,
         user=user if user is not None and user.is_authenticated else None,
-        details={'provider': issuer_host(), 'reason': REASON_SESSION_EXPIRED},
+        details={'provider': issuer_host(), 'reason': reason},
     )
     auth.logout(request)
     login_url = resolve_url(settings.LOGIN_URL)
@@ -521,7 +534,10 @@ class ConditionalSessionRefresh(SessionRefresh):
     without a successful check at the provider for OIDC_MAX_UNCHECKED_SECONDS
     ends (a plain GET is refreshed silently instead). A due
     refresh (GET only, library rules) redirects to the discovered
-    authorization endpoint with prompt=none.
+    authorization endpoint with prompt=none. When discovery is unavailable a
+    due refresh is skipped only inside the outage grace
+    (OIDC_OUTAGE_GRACE_SECONDS since the last successful check); beyond it the
+    session ends with the reason 'discovery_unavailable'.
     """
 
     @cached_property
@@ -551,8 +567,12 @@ class ConditionalSessionRefresh(SessionRefresh):
         try:
             metadata = get_provider_metadata()
         except DiscoveryError:
-            # Retried on the next request; the hard deadline still applies.
-            return None
+            validated = last_provider_check(request.session)
+            if validated is not None and time.time() - validated < settings.OIDC_OUTAGE_GRACE_SECONDS:
+                # Inside the outage grace: retried on the next request.
+                return None
+            logger.info('SSO session past the outage grace without discovery, signed out')
+            return end_session_response(request, REASON_DISCOVERY)
         return self._refresh(request, metadata)
 
     def _refresh(self, request, metadata):

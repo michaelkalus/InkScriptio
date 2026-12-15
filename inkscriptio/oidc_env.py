@@ -8,7 +8,8 @@ AZURE_LOGIN_HOST = 'https://login.microsoftonline.com'
 _TRUE = {'1', 'true', 'yes', 'on'}
 
 # How long an SSO session may live without a successful check at the provider.
-# Floor: refresh interval (900) + outage grace (3600).
+# Floor: OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS (900) + OIDC_OUTAGE_GRACE_SECONDS (3600)
+# from settings.py; the cap is never shorter than the outage bridge.
 MAX_UNCHECKED_DEFAULT = 8 * 3600
 MAX_UNCHECKED_FLOOR = 900 + 3600
 

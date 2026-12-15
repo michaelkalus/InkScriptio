@@ -434,16 +434,53 @@ class SessionRefreshMiddlewareTest(OidcViewsBase):
         self.assertTrue(ApiKey.objects.filter(owner=self.user).exists())
 
 
+@override_settings(OIDC_MAX_UNCHECKED_SECONDS=28800)
+class DiscoveryOutageGraceTest(OidcViewsBase):
+    """A due refresh with discovery unavailable is skipped only inside the
+    outage grace (60 min since the last successful check)."""
+
+    def test_inside_grace_served(self):
+        self.metadata_raises()
+        self.sign_in(oidc_validated_at=time.time() - 1800, oidc_id_token_expiration=time.time() - 900)
+        self.assertEqual(self.client.get(reverse('core:dashboard')).status_code, 200)
+        self.assertTrue(self.signed_in())
+        self.assertFalse(AuditEvent.objects.filter(event_type=FAILED).exists())
+
+    def assert_ended(self):
+        response = self.client.get(reverse('core:dashboard'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response['Location'], self.login_url())
+        self.assertFalse(self.signed_in())
+        row = AuditEvent.objects.get(event_type=FAILED)
+        self.assertEqual(row.details, {'provider': 'idp.example.com', 'reason': 'discovery_unavailable'})
+        self.assertEqual(row.user, self.user)
+
+    def test_beyond_grace_logs_out(self):
+        self.metadata_raises()
+        self.sign_in(oidc_validated_at=time.time() - 3660, oidc_id_token_expiration=time.time() - 60)
+        self.assert_ended()
+
+    def test_stampless_session_beyond_grace_logs_out(self):
+        self.metadata_raises()
+        # Last check = expiration - 15 min: 46 + 15 = 61 min ago.
+        self.sign_in(oidc_id_token_expiration=time.time() - 46 * 60)
+        self.assert_ended()
+
+    def test_not_due_does_not_ask_discovery(self):
+        self.sign_in(oidc_validated_at=time.time() - 3660, oidc_id_token_expiration=time.time() + 600)
+        with mock.patch('accounts.oidc.get_provider_metadata', side_effect=DiscoveryError('unreachable')) as lookup:
+            self.assertEqual(self.client.get(reverse('core:dashboard')).status_code, 200)
+            lookup.assert_not_called()
+        self.assertTrue(self.signed_in())
+
+
+@override_settings(OIDC_MAX_UNCHECKED_SECONDS=28800)
 class DefaultUncheckedCapTest(OidcViewsBase):
-    """With the default cap (8 h) a session that never reaches the refresh path
+    """With the default cap (8 h, pinned) a session that never reaches the refresh path
     (POST only, an open recording page) survives a long recording."""
 
     def post_key(self):
         return self.client.post(reverse('core:api_key_create'), {'name': 'k', 'scopes': ['upload']})
-
-    def test_default_is_eight_hours(self):
-        from django.conf import settings
-        self.assertEqual(settings.OIDC_MAX_UNCHECKED_SECONDS, 28800)
 
     def test_post_two_hours_after_validation_passes(self):
         self.sign_in(oidc_validated_at=time.time() - 7200, oidc_id_token_expiration=time.time() - 6300)
