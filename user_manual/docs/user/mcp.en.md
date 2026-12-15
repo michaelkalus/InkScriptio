@@ -10,7 +10,7 @@ InkScriptio can work with an AI assistant through the **MCP** standard (Model Co
 
 The assistant has five tools: find out who the key belongs to (`whoami`), list transcriptions (`list_transcriptions`), search them (`search_transcriptions`), show one transcription with its summary (`get_transcription`) and read its text page by page (`read_transcript`). A long transcript is read in parts.
 
-The parameter `max_chars` bounds the size of one page of transcript text (12,000 characters by default, at most 60,000), so a small local model can ask for smaller pages.
+The parameter `max_chars` bounds the size of one page of transcript text (12,000 characters by default, at most 60,000), so a small local model can ask for smaller pages. A single spoken segment longer than a page is shortened, and a note at the end of the line says how many characters were not shown.
 
 !!! note "Uploading is not part of this release"
     A recording cannot be uploaded through MCP yet; the tools are read-only. Upload in the web application or through the [API](api.md#uploading-a-recording).

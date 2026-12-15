@@ -5,8 +5,9 @@ Usage (the key is read from the environment, never from the command line):
 
     INK_API_KEY=... uv run --with 'mcp==2.3.0' scripts/mcp_conformance.py --url https://host/mcp
 
-Two runs over Streamable HTTP, each listing the tools and calling whoami and
-list_transcriptions:
+Two runs over Streamable HTTP, each listing the tools, calling whoami and
+list_transcriptions, and reading the first completed transcription of the list
+with read_transcript (skipped, with a note, when the key sees none):
 
   1. protocol era 2026-07-28: Client(mode="auto") probes server/discover.
   2. protocol era 2025-06-18: Client(mode="legacy") runs the initialize
@@ -22,6 +23,7 @@ Exits non-zero naming the failing step. The key is never printed.
 import argparse
 import asyncio
 import os
+import re
 import sys
 
 import httpx2
@@ -40,6 +42,8 @@ EXPECTED_TOOLS = {
 }
 MODERN = '2026-07-28'
 LEGACY = '2025-06-18'
+# First completed transcription in the list_transcriptions text (id | date | length | status | ...).
+DONE_ITEM = re.compile(r'^- id ([0-9a-f-]{36}) \| [^|\n]* \| [^|\n]* \| done \| ', re.MULTILINE)
 
 
 class Failure(Exception):
@@ -128,6 +132,18 @@ async def run_era(label, expected_version, url, key):
                       f'tool error: {_text(listing)[:200]}')
                 check(_text(listing).strip(), f'{step_prefix} call list_transcriptions', 'empty text content')
                 print(f'{step_prefix} list_transcriptions ok')
+
+                found = DONE_ITEM.search(_text(listing))
+                if found is None:
+                    print(f'{step_prefix} read_transcript skipped: no completed transcription '
+                          'visible to this key')
+                else:
+                    page = await client.call_tool('read_transcript', {'id': found.group(1)})
+                    check(not page.is_error, f'{step_prefix} call read_transcript',
+                          f'tool error: {_text(page)[:200]}')
+                    check('<<<TRANSCRIPT' in _text(page), f'{step_prefix} call read_transcript',
+                          'no transcript block in the text content')
+                    print(f'{step_prefix} read_transcript ok')
         except Failure:
             raise
         except MCPError as exc:

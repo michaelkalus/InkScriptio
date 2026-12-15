@@ -10,7 +10,7 @@ InkScriptio umí s AI asistentem spolupracovat přes standard **MCP** (Model Con
 
 Asistent má k dispozici pět nástrojů: zjistit, komu klíč patří (`whoami`), vypsat přepisy (`list_transcriptions`), hledat v nich (`search_transcriptions`), zobrazit jeden přepis se shrnutím (`get_transcription`) a přečíst jeho text po stránkách (`read_transcript`). Dlouhý přepis čte asistent po částech.
 
-Velikost jedné stránky textu přepisu omezuje parametr `max_chars` (výchozí 12 000 znaků, nejvýše 60 000), takže malý lokální model si může říct o menší stránky.
+Velikost jedné stránky textu přepisu omezuje parametr `max_chars` (výchozí 12 000 znaků, nejvýše 60 000), takže malý lokální model si může říct o menší stránky. Jediný promluvený úsek delší než stránka se zkrátí a poznámka na konci řádku uvede, kolik znaků se nezobrazilo.
 
 !!! note "Nahrávání se v této verzi nepodporuje"
     Nahrát nahrávku přes MCP zatím nelze, nástroje jsou jen pro čtení. Nahrávat můžete ve webové aplikaci nebo přes [API](api.md#nahrani-nahravky).

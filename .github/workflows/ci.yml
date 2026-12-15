@@ -81,14 +81,14 @@ jobs:
         run: |
           python manage.py compilemessages --ignore=.venv
           python manage.py collectstatic --noinput
-      - name: Migrate and create a user with an API key
+      - name: Migrate and create a user with an API key and one transcription
         run: |
           python manage.py migrate --noinput
           key="$(python manage.py shell -v 0 --no-imports -c "
           from django.contrib.auth import get_user_model
           from django.utils import timezone
           from accounts.models import ApiKey
-          from core.models import SiteSettings
+          from core.models import SiteSettings, Transcription
           user = get_user_model().objects.create_user('mcp-ci', password=None)
           user.last_login = timezone.now()
           user.save()
@@ -96,6 +96,14 @@ jobs:
           site.api_enabled = True
           site.mcp_enabled = True
           site.save()
+          Transcription.objects.create(
+              owner=user, title='MCP conformance', language='en',
+              status=Transcription.Status.COMPLETED, completed_at=timezone.now(),
+              text='Hello from the conformance run. This is the second segment.',
+              segments=[
+                  {'start': 0.0, 'end': 2.0, 'speaker': 'SPEAKER_00', 'text': 'Hello from the conformance run.'},
+                  {'start': 2.0, 'end': 4.0, 'speaker': 'SPEAKER_01', 'text': 'This is the second segment.'},
+              ])
           print(ApiKey.create_key(user, 'mcp-ci', scopes=('read',))[1])
           " | tail -n 1)"
           test -n "$key"
@@ -105,7 +113,9 @@ jobs:
         run: |
           nohup python manage.py runserver 127.0.0.1:8140 --noreload > /tmp/runserver.log 2>&1 &
           for _ in $(seq 1 30); do
-            curl -s -o /dev/null http://127.0.0.1:8140/ && exit 0
+            # Ready only on an answer below 500 (000 = no connection yet).
+            code="$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:8140/ || true)"
+            if [ "$code" != "000" ] && [ "$code" -lt 500 ]; then exit 0; fi
             sleep 1
           done
           cat /tmp/runserver.log
