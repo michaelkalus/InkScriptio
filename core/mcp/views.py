@@ -12,7 +12,7 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 
 from accounts.api_auth import api_key_required
-from core.mcp import protocol
+from core.mcp import protocol, tools  # noqa: F401  (tools register at import)
 
 MAX_BODY_BYTES = 65536
 DEFAULT_PORTS = {'http': 80, 'https': 443}
