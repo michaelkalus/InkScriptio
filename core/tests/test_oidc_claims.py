@@ -168,9 +168,15 @@ class ClaimEmailTests(SimpleTestCase):
         self.assertEqual(
             claim_email({'email': 'a@x.cz', 'email_verified': True}, 'email',
                         require_verified=True), 'a@x.cz')
+
+    def test_require_verified_refuses_custom_claim(self):
+        """email_verified only vouches for the standard email claim."""
         self.assertEqual(
-            claim_email({'upn': 'a@x.cz'}, 'upn', require_verified=True),
-            'a@x.cz')
+            claim_email({'upn': 'a@x.cz'}, 'upn', require_verified=True), '')
+        self.assertEqual(
+            claim_email({'upn': 'a@x.cz', 'email_verified': True}, 'upn',
+                        require_verified=True), '')
+        self.assertEqual(claim_email({'upn': 'a@x.cz'}, 'upn'), 'a@x.cz')
 
 
 class ClaimGroupsTests(SimpleTestCase):

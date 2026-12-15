@@ -32,7 +32,6 @@ from accounts.oidc_claims import (
     claim_groups,
     is_shared_issuer,
     merge_claims,
-    normalize_domains,
     policy_list,
     provider_key,
     validate_id_token,
@@ -248,16 +247,15 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             logger.warning('SSO sign-in refused: SSO is disabled in Site Settings')
             return False
 
-        allowed_domains = policy_list(site_settings.sso_allowed_email_domains)
-        if allowed_domains is not None:
-            allowed_domains = normalize_domains(allowed_domains)
+        # Not normalised here: access_refusal normalises itself and refuses a
+        # list that normalises to nothing (['@']) instead of lifting the fence.
         reason = access_refusal(
             claims,
             issuer=issuer,
             email=claims.get('email') or '',
             groups=claims.get('groups') or [],
             allowed_groups=policy_list(site_settings.sso_allowed_group_ids),
-            allowed_domains=allowed_domains,
+            allowed_domains=policy_list(site_settings.sso_allowed_email_domains),
         )
         if reason is not None:
             logger.warning('SSO sign-in refused: %s (issuer=%s)', reason, _host(issuer))

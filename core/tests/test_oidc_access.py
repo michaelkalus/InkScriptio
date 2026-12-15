@@ -9,11 +9,12 @@ from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.exceptions import SuspiciousOperation
+from django.db.models.query import QuerySet
 from django.test import TestCase, override_settings
 
 from accounts.models import AuditEvent, UserIdentity
 from accounts.oidc import InkscriptioOIDCBackend
-from core.models import SiteSettings
+from core.models import SiteSettings, UserProfile
 
 ISS = 'https://idp.example.com/realms/acme'
 GOOGLE = 'https://accounts.google.com'
@@ -107,6 +108,14 @@ class OidcAccessTest(TestCase):
                     self.sign_in(claims(groups=['transcribers', 'a']))
         self.assertFalse(User.objects.exists())
 
+    def test_broken_domain_policy_refuses(self):
+        for broken in ('example.com', ['@'], ['@@'], [1], ['  ']):
+            with self.subTest(policy=broken):
+                self.policy(sso_allowed_email_domains=broken)
+                with self.assertRaises(SuspiciousOperation):
+                    self.sign_in(claims(email='x@evil.test'))
+        self.assertFalse(User.objects.exists())
+
     # --- email ---
 
     @override_settings(OIDC_EMAIL_CLAIM='upn')
@@ -176,9 +185,8 @@ class OidcAccessTest(TestCase):
         self.assertFalse(User.objects.exists())
         self.assertFalse(UserIdentity.objects.exists())
 
-    def test_google_unverified_email_is_missing_for_a_new_identity(self):
-        """With no domain fence in the way (not reachable for Google in
-        production) the missing email gives the no_email refusal."""
+    def test_google_unverified_email_normalises_to_empty(self):
+        """On a shared issuer an address without email_verified normalises to ''."""
         backend = InkscriptioOIDCBackend()
         normalized = backend._normalize_claims(
             claims(iss=GOOGLE, email='a@example.com', hd='example.com'))
@@ -226,8 +234,21 @@ class OidcAccessTest(TestCase):
         self.assertEqual(UserIdentity.objects.get().subject, 'a')
 
     def test_link_permission_lost_race(self):
-        self._linkable_local_user()
-        with mock.patch('django.db.models.query.QuerySet.update', return_value=0):
+        local = self._linkable_local_user()
+        original_update = QuerySet.update
+        calls = []
+
+        def update(queryset, **kwargs):
+            # Only the conditional update of the link permission loses the race.
+            if queryset.model is UserProfile and kwargs == {'sso_link_allowed': False}:
+                calls.append(kwargs)
+                return 0
+            return original_update(queryset, **kwargs)
+
+        with mock.patch.object(QuerySet, 'update', autospec=True, side_effect=update):
             self.assertIsNone(self.sign_in(claims(sub='a')))
+        self.assertEqual(len(calls), 1)
         self.assertEqual(self.refused_reason(), 'link_not_allowed')
         self.assertFalse(UserIdentity.objects.exists())
+        local.profile.refresh_from_db()
+        self.assertTrue(local.profile.sso_link_allowed)

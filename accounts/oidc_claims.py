@@ -95,8 +95,11 @@ def _plausible_email(value):
 
 def claim_email(claims, email_claim, *, require_verified=False):
     email = _plausible_email(claims.get(email_claim))
-    if not email or email_claim != 'email':
+    if not email:
         return email
+    if email_claim != 'email':
+        # email_verified only vouches for the standard email claim.
+        return '' if require_verified else email
     if 'email_verified' not in claims:
         return '' if require_verified else email
     flag = claims['email_verified']
