@@ -5,6 +5,7 @@ Never log the body, the Authorization header or tool arguments.
 import base64
 import binascii
 import json
+import math
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -21,10 +22,19 @@ BASE64_PREFIX = '=?base64?'
 BASE64_SUFFIX = '?='
 
 
-def _normalized_origin(value):
-    """`scheme://host[:port]` in lower case without the default port, or None."""
+def _normalized_origin(value, strict=False):
+    """`scheme://host[:port]` in lower case without the default port, or None.
+
+    strict (the Origin header): only a serialized origin is accepted, so no
+    userinfo, path, query, fragment or empty port.
+    """
+    value = value.strip()
+    if strict:
+        _scheme, separator, authority = value.partition('://')
+        if not separator or authority.endswith(':') or any(char in authority for char in '@/?#'):
+            return None
     try:
-        parts = urlsplit(value.strip())
+        parts = urlsplit(value)
         port = parts.port
     except ValueError:
         return None
@@ -41,7 +51,7 @@ def _origin_allowed(origin):
     # Streamable HTTP, Security: validate Origin against DNS rebinding; exact match only.
     if origin is None:
         return True
-    candidate = _normalized_origin(origin)
+    candidate = _normalized_origin(origin, strict=True)
     if candidate is None:
         return False
     allowed = {_normalized_origin(value) for value in [settings.SITE_URL, *settings.CSRF_TRUSTED_ORIGINS]}
@@ -94,6 +104,17 @@ def _header_mismatch(request, message, header_version):
     return None
 
 
+def _reject_constant(name):
+    raise ValueError(f'{name} is not valid JSON-RPC')
+
+
+def _finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):  # 1e999 overflows to infinity
+        raise ValueError('number out of range')
+    return value
+
+
 def _rate_limited():
     response = JsonResponse({'error': 'rate limited'}, status=429)
     response['Retry-After'] = '60'
@@ -104,15 +125,17 @@ def _dispatch(request):
     if is_ratelimited(request, group=protocol.REQUESTS_RATE_GROUP, key='user',
                       rate=protocol.REQUESTS_RATE, increment=True):
         return _rate_limited()
+    header_version = request.headers.get('MCP-Protocol-Version')
     try:
-        message = json.loads(request.body)
+        # NaN, Infinity and numbers that overflow to infinity are not JSON (RFC 8259).
+        message = json.loads(request.body, parse_constant=_reject_constant, parse_float=_finite_float)
     except (ValueError, UnicodeDecodeError, RecursionError):
         # RecursionError: deeply nested arrays fit in 64 kB.
-        return JsonResponse(protocol.error(None, protocol.PARSE_ERROR, 'Parse error'), status=400)
-    header_version = request.headers.get('MCP-Protocol-Version')
+        body = protocol.error(protocol.unreadable_id(header_version), protocol.PARSE_ERROR, 'Parse error')
+        return JsonResponse(body, status=400)
     mismatch = _header_mismatch(request, message, header_version)
     if mismatch:
-        body = protocol.error(protocol.readable_id(message), protocol.HEADER_MISMATCH,
+        body = protocol.error(protocol.error_id(message, header_version), protocol.HEADER_MISMATCH,
                               f'Header mismatch: {mismatch}')
         return JsonResponse(body, status=400)
     status, body = protocol.handle(request, message, header_version)

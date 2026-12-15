@@ -167,7 +167,9 @@ class McpProtocolTest(ApiV1ReadTestCase):
         self.assertEqual(response.status_code, 400)
         body = response.json()
         self.assertEqual(body['error']['code'], -32700)
-        self.assertNotIn('id', body)
+        # No header means 2025-03-26: JSON-RPC 2.0 answers an unreadable id with null.
+        self.assertIn('id', body)
+        self.assertIsNone(body['id'])
 
     def test_message_without_jsonrpc_or_method_is_32600_not_202(self):
         """A notification must still be a valid JSON-RPC message before it earns a 202."""
@@ -568,4 +570,139 @@ class McpProtocolTest(ApiV1ReadTestCase):
                              HTTP_MCP_METHOD='tools/call', **self.keys['owner'])
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()['error']['code'], -32020)
+        self.assertIsNone(response.json()['id'])
+
+    # Protocol version in the body (_meta) against the header
+
+    def test_body_version_without_matching_header_is_400_32020(self):
+        """2026-07-28 Streamable HTTP, Protocol Version Header: the header MUST match _meta,
+        otherwise 400 + HeaderMismatch; a missing MCP-Protocol-Version is a validation failure."""
+        message = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {'_meta': META}}
+        cases = [
+            ('absent', {}),
+            ('legacy', {'HTTP_MCP_PROTOCOL_VERSION': '2025-11-25'}),
+            ('2025-03-26', {'HTTP_MCP_PROTOCOL_VERSION': '2025-03-26'}),
+        ]
+        for label, headers in cases:
+            response = self.post(message, HTTP_MCP_METHOD='tools/list', **self.keys['owner'], **headers)
+            self.assertEqual(response.status_code, 400, label)
+            self.assertEqual(response.json()['error']['code'], -32020, label)
+            self.assertEqual(response.json()['id'], 1, label)
+        call = {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call',
+                'params': {'name': 'echo', 'arguments': {'text': 'hi'}, '_meta': META}}
+        response = self.post(call, **self.keys['owner'])
+        self.assertEqual(response.json()['error']['code'], -32020)
+        self.assertNotIn('result', response.json())
+
+    def test_body_version_matching_header_still_works(self):
+        response = self.rpc(self.owner, 'tools/list', version=MODERN)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['result']['resultType'], 'complete')
+        self.assertFalse(self.call(version=MODERN).json()['result']['isError'])
+        # Without the _meta key the headerless 2025-03-26 fallback is unchanged.
+        response = self.rpc(self.owner, 'tools/list')
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('resultType', response.json()['result'])
+
+    # JSON-RPC strictness
+
+    def test_non_finite_numbers_are_parse_errors(self):
+        for literal in ('NaN', 'Infinity', '-Infinity', '1e999', '-1e999'):
+            body = '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"x": %s}}' % literal
+            response = self.post(body, **self.keys['owner'])
+            self.assertEqual(response.status_code, 400, literal)
+            self.assertEqual(response.json()['error']['code'], -32700, literal)
+        response = self.post('{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"x": 1.5}}',
+                             **self.keys['owner'])
+        self.assertEqual(response.status_code, 200)
+
+    def test_float_and_bool_ids_are_invalid_requests(self):
+        """2025-03-26 .. 2026-07-28 Overview: requests MUST include a string or integer ID."""
+        for msg_id in (1.5, 1.0, True, None, [1], {'a': 1}):
+            response = self.post({'jsonrpc': '2.0', 'id': msg_id, 'method': 'tools/list'},
+                                 **self.keys['owner'])
+            self.assertEqual(response.status_code, 400, msg_id)
+            body = response.json()
+            self.assertEqual(body['error']['code'], -32600, msg_id)
+            self.assertIsNone(body['id'], msg_id)
+        for msg_id in (0, -3, 'abc', ''):
+            response = self.post({'jsonrpc': '2.0', 'id': msg_id, 'method': 'tools/list'},
+                                 **self.keys['owner'])
+            self.assertEqual(response.status_code, 200, msg_id)
+            self.assertEqual(response.json()['id'], msg_id)
+
+    def test_unreadable_id_error_shape_per_revision(self):
+        """id null where the revision's schema requires an id (2025-03-26, 2025-06-18, JSON-RPC 2.0);
+        no id where it is optional (2025-11-25 and 2026-07-28: `id?: string | number`)."""
+        expectations = [(None, True), ('2025-03-26', True), ('2025-06-18', True),
+                        ('2025-11-25', False), (MODERN, False)]
+        for version, null_id in expectations:
+            headers = {'HTTP_MCP_PROTOCOL_VERSION': version} if version else {}
+            for body in ('{not json', {'jsonrpc': '2.0', 'id': 2.5, 'method': 'tools/list'}):
+                response = self.post(body, **self.keys['owner'], **headers)
+                self.assertEqual(response.status_code, 400, (version, body))
+                if null_id:
+                    self.assertIsNone(response.json()['id'], (version, body))
+                else:
+                    self.assertNotIn('id', response.json(), (version, body))
+        # A notification that is refused never gets an id, in any revision.
+        response = self.post({'jsonrpc': '2.0', 'method': 'notifications/initialized'},
+                             HTTP_MCP_PROTOCOL_VERSION='2099-01-01', **self.keys['owner'])
+        self.assertEqual(response.status_code, 400)
         self.assertNotIn('id', response.json())
+
+    def test_invalid_batch_member_answers_null_id(self):
+        batch = [{'jsonrpc': '2.0', 'id': 1.5, 'method': 'tools/list'},
+                 {'jsonrpc': '2.0', 'method': 7},
+                 {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/list'}]
+        response = self.post(batch, **self.keys['owner'])
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual([item.get('id', 'missing') for item in body], [None, None, 3])
+        self.assertEqual([item['error']['code'] for item in body[:2]], [-32600, -32600])
+        response = self.post([], **self.keys['owner'])
+        self.assertIsNone(response.json()['id'])
+        response = self.post(batch, HTTP_MCP_PROTOCOL_VERSION='2025-06-18', **self.keys['owner'])
+        self.assertIsNone(response.json()['id'])
+
+    # tools/call envelope
+
+    def test_tools_call_non_object_arguments_is_32602(self):
+        """2026-07-28 Tools, Error Handling: a request that fails the CallToolRequest schema
+        (arguments?: { [key: string]: unknown }) is a protocol error, not a tool result."""
+        for version in ('2025-11-25', MODERN):
+            for arguments in ([], ['text'], 'hi', 5, None, True):
+                response = self.rpc(self.owner, 'tools/call', {'name': 'echo', 'arguments': arguments},
+                                    version=version)
+                body = response.json()
+                self.assertNotIn('result', body, (version, arguments))
+                self.assertEqual(body['error']['code'], -32602, (version, arguments))
+                self.assertEqual(body['id'], 1)
+
+    def test_tools_call_absent_arguments_means_empty_object(self):
+        response = self.rpc(self.owner, 'tools/call', {'name': 'echo'}, version='2025-11-25')
+        self.assertEqual(self.tool_error_text(response), 'Invalid parameter: text is required')
+        self.register(Tool(name='noargs', description='x', input_schema={'type': 'object'},
+                           handler=lambda request, args: ToolOutput(text=f'args {args}'),
+                           scope=None, rate='5/m', rate_group='mcp_test_noargs'))
+        response = self.rpc(self.owner, 'tools/call', {'name': 'noargs'}, version='2025-11-25')
+        self.assertEqual(response.json()['result']['content'][0]['text'], 'args {}')
+
+    # Origin
+
+    def test_origin_must_be_a_serialized_origin(self):
+        for origin in ('https://inkscriptio.example@evil.example',
+                       'https://user:pw@inkscriptio.example',
+                       'https://inkscriptio.example/path',
+                       'https://inkscriptio.example/',
+                       'https://inkscriptio.example?x',
+                       'https://inkscriptio.example?',
+                       'https://inkscriptio.example#frag',
+                       'https://inkscriptio.example:'):
+            response = self.rpc(self.owner, 'tools/list', HTTP_ORIGIN=origin)
+            self.assertEqual(response.status_code, 403, origin)
+            self.assertEqual(response.json(), {'error': 'origin not allowed'}, origin)
+
+    @override_settings(SITE_URL=SITE + '/')
+    def test_site_url_with_trailing_slash_still_allows_its_origin(self):
+        self.assertEqual(self.rpc(self.owner, 'tools/list', HTTP_ORIGIN=SITE).status_code, 200)

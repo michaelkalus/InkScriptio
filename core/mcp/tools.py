@@ -66,11 +66,13 @@ def whoami(request, args):
         blocked, reading = 'sign_in', 'Reading: paused until you sign in to the web application.'
     else:
         blocked, reading = None, 'Reading: available.'
+    # Server fields first; the name and the key name are user values on their own lines.
     text = '\n'.join([
-        f'Signed in as {one_line(name)} ({one_line(user.get_username())}). '
-        f'API key "{one_line(key.name)}", permissions: {", ".join(scopes) or "none"}.',
+        f'Permissions of this API key: {", ".join(scopes) or "none"}.',
         reading,
         f'Largest upload: {settings.API_MAX_UPLOAD_MB} MB.',
+        f'Signed in as user {one_line(user.get_username())}. Name (user content): {one_line(name)}',
+        f'API key name (user content): {one_line(key.name)}',
     ])
     structured = {
         'user': {'username': user.get_username(), 'name': name},
@@ -135,8 +137,9 @@ def get_transcription(request, args):
     speakers = ', '.join(field(s, 100) for s in data['speakers']) or 'none'
     lines = [
         item_line(data)[2:],
-        f"Speakers: {speakers}. Segments: {data['segments']}. Characters: {data['characters']}. "
+        f"Segments: {data['segments']}. Characters: {data['characters']}. "
         f"Revision: {data['revision']}. Language: {one_line(data['language'], 20) or 'unknown'}.",
+        f'Speakers (user content): {speakers}',
     ]
     if data.get('error'):
         lines.append(f"Error: {data['error']}")

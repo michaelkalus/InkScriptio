@@ -56,13 +56,21 @@ INVALID_PARAMS = -32602
 HEADER_MISMATCH = -32020
 UNSUPPORTED_VERSION = -32022
 
+# An error for a message whose id cannot be read: JSON-RPC 2.0 answers "id": null.
+# 2025-03-26 and 2025-06-18 require an id on every response (id: string | number), so
+# null is the only fitting value; 2025-11-25 and 2026-07-28 make it optional
+# (id?: string | number) and it is left out. No header means 2025-03-26.
+NULL_ID_VERSIONS = (None, '2025-03-26', '2025-06-18')
+NO_ID = object()
+
 
 class _RateLimited(Exception):
     pass
 
 
 def _valid_id(value):
-    return isinstance(value, (str, int, float)) and not isinstance(value, bool)
+    # Overview, Requests: a string or integer ID (not null, not fractional).
+    return isinstance(value, (str, int)) and not isinstance(value, bool)
 
 
 def _is_valid(message):
@@ -74,17 +82,28 @@ def _is_valid(message):
     return ('result' in message or 'error' in message) and _valid_id(message.get('id'))
 
 
-def readable_id(message):
-    if isinstance(message, dict) and _valid_id(message.get('id')):
-        return message['id']
-    return None
+def unreadable_id(header_version):
+    """The id of an error answering a message whose id cannot be read."""
+    return None if header_version in NULL_ID_VERSIONS else NO_ID
+
+
+def error_id(message, header_version):
+    """The id an error response carries: the request id, none for a notification,
+    otherwise the per-revision value for an unreadable id."""
+    if isinstance(message, dict):
+        if _valid_id(message.get('id')):
+            return message['id']
+        if 'id' not in message and isinstance(message.get('method'), str):
+            return NO_ID  # a notification is never answered with an id
+    return unreadable_id(header_version)
 
 
 def error(msg_id, code, text, data=None):
+    """A JSON-RPC error; msg_id NO_ID leaves the id out, None writes "id": null."""
     body = {'jsonrpc': '2.0', 'error': {'code': code, 'message': text}}
     if data is not None:
         body['error']['data'] = data
-    if msg_id is not None:
+    if msg_id is not NO_ID:
         body['id'] = msg_id
     return body
 
@@ -108,9 +127,11 @@ def _handle_batch(request, messages, header_version):
     # 2025-03-26 Transports, Sending Messages: the body MAY be an array batching
     # messages. Later revisions require a single message per POST.
     if header_version not in (None, DEFAULT_VERSION):
-        return 400, error(None, INVALID_REQUEST, 'Batches are not supported in this protocol version')
+        return 400, error(unreadable_id(header_version), INVALID_REQUEST,
+                          'Batches are not supported in this protocol version')
     if not messages or len(messages) > MAX_BATCH:
-        return 400, error(None, INVALID_REQUEST, f'A batch must hold 1 to {MAX_BATCH} messages')
+        return 400, error(unreadable_id(header_version), INVALID_REQUEST,
+                          f'A batch must hold 1 to {MAX_BATCH} messages')
     responses = []
     for message in messages:
         _status, body = _handle_one(request, message, header_version)
@@ -123,15 +144,19 @@ def _handle_batch(request, messages, header_version):
 
 def _handle_one(request, message, header_version):
     if not _is_valid(message):
-        return 400, error(readable_id(message), INVALID_REQUEST, 'Invalid Request')
+        return 400, error(error_id(message, header_version), INVALID_REQUEST, 'Invalid Request')
     msg_id = message.get('id')
     if header_version is not None and header_version not in SUPPORTED_VERSIONS:
         # 2026-07-28 Streamable HTTP, Protocol Version Header: 400 + UnsupportedProtocolVersionError.
         # 2025-11-25 Transports: invalid or unsupported MCP-Protocol-Version -> 400.
-        return 400, error(msg_id, UNSUPPORTED_VERSION, 'Unsupported protocol version', {
-            'supported': list(SUPPORTED_VERSIONS), 'requested': header_version})
+        return 400, error(error_id(message, header_version), UNSUPPORTED_VERSION,
+                          'Unsupported protocol version', {
+                              'supported': list(SUPPORTED_VERSIONS), 'requested': header_version})
     if 'method' not in message:
         return 202, None  # a response object from the client: nothing to answer
+    mismatch = _body_version_mismatch(message, header_version)
+    if mismatch:
+        return 400, error(error_id(message, header_version), HEADER_MISMATCH, mismatch)
     method = message['method']
     if method == 'tools/call':
         group, rate = CALLS_RATE_GROUP, CALLS_RATE
@@ -149,6 +174,23 @@ def _handle_one(request, message, header_version):
     if header_version == MODERN_VERSION:
         return _modern(request, msg_id, method, params)
     return _legacy(request, msg_id, method, params, header_version or DEFAULT_VERSION)
+
+
+def _body_version_mismatch(message, header_version):
+    """2026-07-28 Streamable HTTP, Protocol Version Header: the header MUST match the
+    protocol version in the body's _meta, and a missing header is a validation failure.
+
+    Only a body that declares a version is checked, so legacy requests without
+    that key keep the headerless 2025-03-26 fallback.
+    """
+    params = message.get('params')
+    meta = params.get('_meta') if isinstance(params, dict) else None
+    declared = meta.get(META_VERSION) if isinstance(meta, dict) else None
+    if not isinstance(declared, str) or declared == header_version:
+        return None
+    if header_version is None:
+        return 'Header mismatch: MCP-Protocol-Version header is missing'
+    return 'Header mismatch: MCP-Protocol-Version does not match _meta'
 
 
 def _legacy(request, msg_id, method, params, version):
@@ -179,10 +221,7 @@ def _modern(request, msg_id, method, params):
             or not isinstance(meta.get(META_CAPABILITIES), dict)):
         # 2026-07-28 Overview, _meta: a request missing a required field -> -32602, HTTP 400.
         return 400, error(msg_id, INVALID_PARAMS, 'Missing required _meta fields')
-    if meta[META_VERSION] != MODERN_VERSION:
-        # 2026-07-28 Streamable HTTP, Protocol Version Header: header and _meta must match.
-        return 400, error(msg_id, HEADER_MISMATCH,
-                          'Header mismatch: MCP-Protocol-Version does not match _meta')
+    # A _meta version different from the header was refused in _body_version_mismatch.
     if method == 'server/discover':
         result = {
             'supportedVersions': list(SUPPORTED_VERSIONS),
@@ -221,6 +260,10 @@ def _tool_list():
 
 
 def _call_tool(request, msg_id, params, version):
+    if 'arguments' in params and not isinstance(params['arguments'], dict):
+        # Tools, Error Handling: a request failing the CallToolRequest schema
+        # (arguments?: object) is a protocol error, not a tool result.
+        return 200, error(msg_id, INVALID_PARAMS, 'arguments must be an object')
     name = params.get('name')
     tool = registry.TOOLS.get(name) if isinstance(name, str) else None
     if tool is None:

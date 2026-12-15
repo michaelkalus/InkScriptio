@@ -139,3 +139,25 @@ class ServiceFunctionsTest(ApiV1ReadTestCase):
                             text_when_no_segments=True)
         self.assertIn('segments', data)
         self.assertNotIn('text', data)
+
+    def test_search_summary_match_only_with_visible_summary(self):
+        """One visibility snapshot: a summary revoked between two checks never yields a
+        summary match on an item whose has_summary is false."""
+        from unittest import mock
+
+        from core import access
+        real = access.api_summary_visible_ids
+        calls = []
+
+        def revoked_after_first_call(user, ids):
+            calls.append(list(ids))
+            return real(user, ids) if len(calls) == 1 else set()
+
+        request = self.request_for(self.owner)
+        with mock.patch.object(access, 'api_summary_visible_ids', side_effect=revoked_after_first_call):
+            data = search_data(request, {'q': 'confidential summary'})
+        self.assertEqual(data['total'], 1)
+        for item in data['items']:
+            if any(match['field'] == 'summary' for match in item['matches']):
+                self.assertTrue(item['has_summary'], item['id'])
+        self.assertEqual(len(calls), 1)

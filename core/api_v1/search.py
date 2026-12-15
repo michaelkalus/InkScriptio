@@ -148,6 +148,7 @@ def search_data(request, body, via='api'):
             break
         rows.append(t)
 
+    # One visibility snapshot for summary matches and has_summary alike.
     summary_visible = access.api_summary_visible_ids(user, [t.pk for t in rows]) if rows else set()
     q_cf = q.casefold()
     hits = []
@@ -160,11 +161,10 @@ def search_data(request, body, via='api'):
     total = len(hits)
     start = (page - 1) * limit
     chunk = hits[start:start + limit]
-    visible = access.api_summary_visible_ids(user, [h[0].pk for h in chunk]) if chunk else set()
     items = []
     summary_shown = False
     for t, found, count in chunk:
-        data = payloads.item(t, user, t.pk in visible)
+        data = payloads.item(t, user, t.pk in summary_visible)
         data['match_count'] = count
         data['matches'] = found[:MATCHES_SHOWN]
         summary_shown = summary_shown or any(m['field'] == 'summary' for m in data['matches'])
