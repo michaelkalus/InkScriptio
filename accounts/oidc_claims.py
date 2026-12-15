@@ -27,7 +27,12 @@ def validate_id_token(payload, issuer, client_id, now=None):
     an ID token issued by `issuer` for `client_id`."""
     if now is None:
         now = time.time()
-    if payload.get('iss') != issuer:
+    if not isinstance(payload, dict):
+        raise SuspiciousOperation('iss')
+    if not isinstance(client_id, str) or not client_id:
+        raise SuspiciousOperation('aud')
+    if (not isinstance(issuer, str) or not issuer
+            or payload.get('iss') != issuer):
         raise SuspiciousOperation('iss')
     sub = payload.get('sub')
     if not isinstance(sub, str) or not sub:
@@ -42,8 +47,13 @@ def validate_id_token(payload, issuer, client_id, now=None):
     if 'azp' in payload and payload['azp'] != client_id:
         raise SuspiciousOperation('azp')
     exp = payload.get('exp')
-    if (isinstance(exp, bool) or not isinstance(exp, (int, float))
-            or not math.isfinite(exp) or not exp + EXP_LEEWAY_SECONDS > now):
+    if isinstance(exp, bool) or not isinstance(exp, (int, float)):
+        raise SuspiciousOperation('exp')
+    try:
+        valid = math.isfinite(exp) and exp + EXP_LEEWAY_SECONDS > now
+    except OverflowError:
+        valid = False
+    if not valid:
         raise SuspiciousOperation('exp')
 
 
@@ -124,7 +134,9 @@ def policy_list(value):
         return None
     if not all(isinstance(item, str) for item in value):
         return None
-    return [item for item in value if item.strip()]
+    if any(not item.strip() for item in value):
+        return None
+    return list(value)
 
 
 def normalize_domains(values):
@@ -155,6 +167,8 @@ def access_refusal(claims, *, issuer, email, groups, allowed_groups,
     if allowed_groups is None or allowed_domains is None:
         return 'policy_invalid'
     domains = normalize_domains(allowed_domains)
+    if allowed_domains and not domains:
+        return 'policy_invalid'
     shared = is_shared_issuer(issuer)
     if shared and not domains:
         return 'shared_issuer_needs_domain'

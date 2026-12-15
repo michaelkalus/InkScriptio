@@ -55,6 +55,32 @@ class ValidateIdTokenTests(SimpleTestCase):
                 check(**case)
             self.assertEqual(str(cm.exception), msg)
 
+    def test_huge_int_exp_raises_only_suspicious(self):
+        try:
+            check(exp=int('9' * 400))
+        except SuspiciousOperation:
+            pass
+
+    def test_non_dict_payload(self):
+        for payload in ([], 'text', None, 5):
+            with self.subTest(payload=payload):
+                with self.assertRaises(SuspiciousOperation):
+                    validate_id_token(payload, ISS, 'client', now=NOW)
+
+    def test_empty_issuer_or_client_id_refused(self):
+        with self.assertRaises(SuspiciousOperation):
+            validate_id_token({'sub': 's', 'aud': [None], 'exp': NOW + 300},
+                              None, None, now=NOW)
+        with self.assertRaises(SuspiciousOperation):
+            validate_id_token({'sub': 's', 'aud': 'client', 'exp': NOW + 300},
+                              '', 'client', now=NOW)
+        with self.assertRaises(SuspiciousOperation):
+            validate_id_token({'iss': ISS, 'sub': 's', 'aud': '',
+                               'exp': NOW + 300}, ISS, '', now=NOW)
+        with self.assertRaises(SuspiciousOperation):
+            validate_id_token({'iss': ISS, 'sub': 's', 'aud': [None],
+                               'exp': NOW + 300}, ISS, None, now=NOW)
+
     def test_now_defaults_to_clock(self):
         validate_id_token(
             {'iss': ISS, 'aud': 'client', 'sub': 's', 'exp': 4_000_000_000},
@@ -130,6 +156,12 @@ class ClaimEmailTests(SimpleTestCase):
             with self.subTest(claims=claims):
                 self.assertEqual(claim_email(claims, claim), expected)
 
+    def test_verified_string_trimmed_case_insensitive(self):
+        self.assertEqual(claim_email(
+            {'email': 'a@x.cz', 'email_verified': ' TRUE '}, 'email'), 'a@x.cz')
+        self.assertEqual(claim_email(
+            {'email': 'a@x.cz', 'email_verified': ' False '}, 'email'), '')
+
     def test_require_verified(self):
         self.assertEqual(
             claim_email({'email': 'a@x.cz'}, 'email', require_verified=True), '')
@@ -177,8 +209,10 @@ class SmallHelpersTests(SimpleTestCase):
             with self.subTest(bad=bad):
                 self.assertIsNone(policy_list(bad))
 
-    def test_policy_list_drops_empty_strings(self):
-        self.assertEqual(policy_list(['a', '', ' ']), ['a'])
+    def test_policy_list_blank_entry_is_broken(self):
+        for bad in ([' '], ['a', ''], ['a', ' ']):
+            with self.subTest(bad=bad):
+                self.assertIsNone(policy_list(bad))
 
     def test_provider_key(self):
         self.assertEqual(provider_key(
@@ -233,6 +267,16 @@ class AccessRefusalTests(SimpleTestCase):
     def test_invalid_policy(self):
         self.assertEqual(self.call(allowed_groups=None), 'policy_invalid')
         self.assertEqual(self.call(allowed_domains=None), 'policy_invalid')
+
+    def test_junk_policies_are_invalid(self):
+        self.assertEqual(self.call(allowed_domains=['@']), 'policy_invalid')
+        self.assertEqual(self.call(allowed_domains=[' ']), 'policy_invalid')
+        self.assertEqual(
+            self.call(allowed_groups=policy_list([' ']),
+                      allowed_domains=policy_list(['@'])),
+            'policy_invalid')
+        self.assertEqual(
+            self.call(allowed_groups=policy_list([' '])), 'policy_invalid')
 
     def test_groups(self):
         self.assertEqual(self.call(groups=['g2'], allowed_groups=['g1']),
