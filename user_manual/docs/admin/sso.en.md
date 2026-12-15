@@ -39,13 +39,16 @@ otherwise the change has no effect.
 | `OIDC_ALLOW_INSECURE_HTTP` | `false` | Allows a provider on unencrypted `http://`. For tests on your own machine only, never in production. |
 | `OIDC_MAX_UNCHECKED_SECONDS` | `28800` (8 hours) | Longest time an SSO session may run without a successful check at the provider, in seconds. The lowest possible value is `4500`; a smaller value is raised to the minimum, a non-numeric one falls back to the default. See [Session checks](#session-checks-and-sign-out). |
 
-Shortcut for **Microsoft Entra ID** (used only while `OIDC_ISSUER` is empty):
+Shortcut for **Microsoft Entra ID**. `AZURE_SSO_CLIENT_ID` and
+`AZURE_SSO_CLIENT_SECRET` are used whenever the matching `OIDC_*` variable is
+empty (also when `OIDC_ISSUER` is set); `AZURE_SSO_TENANT_ID` applies only
+while `OIDC_ISSUER` is empty:
 
 | Variable | Meaning |
 |---|---|
 | `AZURE_SSO_CLIENT_ID` | Used when `OIDC_CLIENT_ID` is empty. |
 | `AZURE_SSO_CLIENT_SECRET` | Used when `OIDC_CLIENT_SECRET` is empty. |
-| `AZURE_SSO_TENANT_ID` | Tenant ID (GUID). The application builds the issuer `https://login.microsoftonline.com/<tenant id>/v2.0` from it and also refuses tokens of another tenant (`tid` claim). |
+| `AZURE_SSO_TENANT_ID` | Tenant ID (GUID), only while `OIDC_ISSUER` is empty. The application builds the issuer `https://login.microsoftonline.com/<tenant id>/v2.0` from it and also refuses tokens of another tenant (`tid` claim). |
 
 Register exactly this **redirect URI** at the provider:
 
@@ -196,12 +199,15 @@ which must be refused.
    and **Token Claim Name** `groups`, **Full group path off**, **Add to ID
    token** on. Allowed groups then hold group names, for example
    `["transcribers"]`. (With the full path on, the value would be
-   `/transcribers` and has to be entered that way.)
+   `/transcribers` and has to be entered that way.) This group mapper setup
+   is verified by the automated test against Keycloak 26.8.
 
     Instead of groups you can use realm roles: set
     `OIDC_GROUPS_CLAIM=realm_access.roles` in `.env` and turn on **Add to ID
     token** in **Client scopes → roles → Mappers → realm roles**. Allowed
-    groups then hold role names.
+    groups then hold role names. The roles variant was not verified against
+    a live Keycloak installation; the SSO diagnostic and a test sign-in show
+    whether the roles arrive in the token.
 
 6. Users need an email address in Keycloak marked as verified (**Email
    verified**). Keycloak sends `email_verified`; the application does not use
@@ -227,6 +233,11 @@ a user outside it, who must be refused.
 
 Applies to AD FS 2016 and later.
 
+!!! note "Not verified"
+    This recipe was not tried against a live AD FS installation. The SSO
+    diagnostic and a test sign-in show whether sign-in works and the groups
+    arrive.
+
 **In AD FS Management:**
 
 1. **Application Groups → Add Application Group**, template **Server
@@ -240,7 +251,9 @@ Applies to AD FS 2016 and later.
    given group.
 5. **Configure Application Permissions:** tick `openid`, `email`, `profile`
    and `allatclaims`. The `allatclaims` scope makes AD FS put the claims of
-   the rules below into the ID token.
+   the rules below into the ID token. This step, too, was not verified
+   against a live AD FS installation; the SSO diagnostic and a test sign-in
+   show whether the groups arrive.
 6. In the Web API properties, **Issuance Transform Rules → Add Rule → Send LDAP
    Attributes as Claims**, attribute store **Active Directory**:
     - `E-Mail-Addresses` → type `email` as the outgoing claim type,
@@ -319,7 +332,10 @@ After the upgrade check:
    green.
 4. Sign in once with an existing SSO account.
 
-Users signed in during the upgrade stay signed in. The new **Allowed email
+Users signed in during the upgrade stay signed in. Their sessions have no
+record of a last successful check yet, though: if the provider does not answer
+at their first check after the upgrade (the code-for-token exchange fails),
+they are signed out and have to sign in again. The new **Allowed email
 domains** field is empty, i.e. no restriction, so behaviour does not change
 until you fill it in.
 
@@ -381,8 +397,8 @@ What this means in practice:
   (default 8 hours) for a tab that never loads a page.
 - **Do not lower the cap below the length of the longest recording you
   expect.** Live recording does not load pages; when a recording runs longer
-  than the cap, its upload after the recording is refused and the recording
-  is lost.
+  than the cap, its upload after the recording is refused and the user is
+  signed out.
 - Immediate removal of access is done by deactivating the account in the
   administration. Removing a user at the provider does not revoke API keys
   they created; read keys stop working after `api_read_sign_in_max_age_days`,
@@ -474,7 +490,7 @@ host and a fixed reason code, never token content or error text.
 
 | Reason | What happened |
 |---|---|
-| `discovery_unavailable` | The provider's configuration document could not be loaded or is invalid. Run the diagnostic. |
+| `discovery_unavailable` | The provider's configuration document could not be loaded or is invalid. Run the diagnostic. A session whose check is due also ends with this reason when the document has been unavailable for more than 60 minutes since the last successful check. |
 | `provider_http_error` | The provider did not answer, answered with a server error (5xx), or throttled requests (429). An outage, not a refusal. |
 | `token_invalid` | The provider refused the code exchange (wrong or expired secret, invalid code), or the ID token failed a check (signature, issuer, audience, expiry, a different subject in userinfo). |
 | `not_allowed` | Sign-in at the provider worked but the application did not let the user in: not in an allowed group or domain, no usable email, account deactivated, account creation switched off, or an existing account could not be bound. The exact reason is in the application log (see below) or in an **SSO Link Refused** record. |
@@ -508,6 +524,7 @@ For `not_allowed`, the application log (`inkscriptio.log`) has a warning
 | `ID token of another tenant` | Entra ID: a token of another tenant than `AZURE_SSO_TENANT_ID`. |
 | `SSO auto-create disabled, new user refused` | The user has no account and `sso_auto_create_users` is off. |
 | `inactive account` | The account is deactivated. |
+| `ID token without issuer or subject` | The ID token has no issuer (`iss`) or subject (`sub`). |
 
 ## Troubleshooting
 

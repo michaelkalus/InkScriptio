@@ -39,14 +39,16 @@ neprojeví.
 | `OIDC_ALLOW_INSECURE_HTTP` | `false` | Povolí poskytovatele na nešifrovaném `http://`. Jen pro testy na vlastním počítači, nikdy v provozu. |
 | `OIDC_MAX_UNCHECKED_SECONDS` | `28800` (8 hodin) | Nejdelší doba, po kterou relace SSO smí běžet bez úspěšné kontroly u poskytovatele, v sekundách. Nejmenší možná hodnota je `4500`; menší nebo nečíselná hodnota se nahradí minimem, resp. výchozí hodnotou. Viz [Kontroly relace](#kontroly-relace-a-odhlaseni). |
 
-Zkratka pro **Microsoft Entra ID** (platí jen tehdy, když `OIDC_ISSUER` je
-prázdné):
+Zkratka pro **Microsoft Entra ID**. `AZURE_SSO_CLIENT_ID` a
+`AZURE_SSO_CLIENT_SECRET` se použijí vždy, když je odpovídající proměnná
+`OIDC_*` prázdná (i při vyplněném `OIDC_ISSUER`); `AZURE_SSO_TENANT_ID` platí
+jen tehdy, když je `OIDC_ISSUER` prázdné:
 
 | Proměnná | Význam |
 |---|---|
 | `AZURE_SSO_CLIENT_ID` | Použije se, když `OIDC_CLIENT_ID` je prázdné. |
 | `AZURE_SSO_CLIENT_SECRET` | Použije se, když `OIDC_CLIENT_SECRET` je prázdné. |
-| `AZURE_SSO_TENANT_ID` | ID tenantu (GUID). Aplikace z něj sestaví vydavatele `https://login.microsoftonline.com/<ID tenantu>/v2.0` a navíc odmítne tokeny s jiným tenantem (claim `tid`). |
+| `AZURE_SSO_TENANT_ID` | ID tenantu (GUID), jen při prázdném `OIDC_ISSUER`. Aplikace z něj sestaví vydavatele `https://login.microsoftonline.com/<ID tenantu>/v2.0` a navíc odmítne tokeny s jiným tenantem (claim `tid`). |
 
 U poskytovatele zaregistrujte jako **adresu pro přesměrování (redirect URI)**
 přesně:
@@ -195,12 +197,15 @@ domény a pro kontrolu i soukromým účtem Gmail, který musí být odmítnut.
    Name i **Token Claim Name** `groups`, **Full group path vypnuto**, **Add to
    ID token** zapnuto. Do Povolených skupin pak píšete názvy skupin, například
    `["transcribers"]`. (Se zapnutou plnou cestou by hodnota byla
-   `/transcribers` a takto ji musíte i zapsat.)
+   `/transcribers` a takto ji musíte i zapsat.) Tento postup s mapperem
+   skupin ověřuje automatický test proti Keycloaku 26.8.
 
     Místo skupin můžete použít role realmu: v `.env` nastavte
     `OIDC_GROUPS_CLAIM=realm_access.roles` a v **Client scopes → roles →
     Mappers → realm roles** zapněte **Add to ID token**. Do Povolených skupin
-    pak píšete názvy rolí.
+    pak píšete názvy rolí. Varianta s rolemi nebyla ověřena na živé
+    instalaci Keycloaku; zda role do tokenu dorazí, ukáže diagnostika SSO
+    a zkušební přihlášení.
 
 6. Uživatelé musí mít v Keycloaku vyplněný e-mail a označený jako ověřený
    (**Email verified**). Keycloak posílá `email_verified`; neověřenou adresu
@@ -226,6 +231,10 @@ uživatelem mimo ni, který musí být odmítnut.
 
 Platí pro AD FS 2016 a novější.
 
+!!! note "Neověřeno"
+    Tento postup nebyl vyzkoušen na živé instalaci AD FS. Zda přihlášení
+    funguje a skupiny dorazí, ukáže diagnostika SSO a zkušební přihlášení.
+
 **V AD FS Management:**
 
 1. **Application Groups → Add Application Group**, šablona **Server
@@ -239,7 +248,9 @@ Platí pro AD FS 2016 a novější.
    například povolení jen pro určitou skupinu.
 5. **Configure Application Permissions:** zaškrtněte `openid`, `email`,
    `profile` a `allatclaims`. Rozsah `allatclaims` způsobí, že AD FS vloží
-   claimy z pravidel níže do tokenu ID.
+   claimy z pravidel níže do tokenu ID. Ani tento krok nebyl ověřen na živé
+   instalaci AD FS; zda skupiny dorazí, ukáže diagnostika SSO a zkušební
+   přihlášení.
 6. Ve vlastnostech Web API, **Issuance Transform Rules → Add Rule → Send LDAP
    Attributes as Claims**, úložiště **Active Directory**:
     - `E-Mail-Addresses` → do pole odchozího typu napište `email`,
@@ -317,7 +328,10 @@ Po aktualizaci zkontrolujte:
    zelená.
 4. Jednou se přihlaste existujícím účtem SSO.
 
-Uživatelé přihlášení během aktualizace zůstanou přihlášeni. Nové pole
+Uživatelé přihlášení během aktualizace zůstanou přihlášeni. Jejich relace
+ale ještě nemají záznam o poslední úspěšné kontrole: když při jejich první
+kontrole po aktualizaci poskytovatel neodpoví (selže výměna kódu za token),
+jsou odhlášeni a musí se přihlásit znovu. Nové pole
 **Povolené e-mailové domény** je prázdné, tedy bez omezení, takže se chování
 nemění, dokud ho nevyplníte.
 
@@ -376,7 +390,7 @@ Co to znamená v praxi:
   8 hodin) u záložky, která žádnou stránku nenačte.
 - **Nesnižujte horní mez pod délku nejdelší očekávané nahrávky.** Živé
   nahrávání stránku nenačítá; když nahrávání trvá déle než mez, nahrání
-  záznamu po jeho skončení se odmítne a nahrávka se ztratí.
+  záznamu po jeho skončení se odmítne a uživatel je odhlášen.
 - Okamžité odebrání přístupu zajistí deaktivace účtu v administraci.
   Odebrání uživatele u poskytovatele neruší API klíče, které si vytvořil;
   čtecí klíče přestanou fungovat po době `api_read_sign_in_max_age_days`,
@@ -467,7 +481,7 @@ a pevný kód důvodu, nikdy obsah tokenu ani text chyby.
 
 | Důvod | Co se stalo |
 |---|---|
-| `discovery_unavailable` | Konfigurační dokument poskytovatele nešel načíst nebo je neplatný. Spusťte diagnostiku. |
+| `discovery_unavailable` | Konfigurační dokument poskytovatele nešel načíst nebo je neplatný. Spusťte diagnostiku. Se stejným důvodem končí i relace, u které je kontrola na řadě a dokument je nedostupný déle než 60 minut od poslední úspěšné kontroly. |
 | `provider_http_error` | Poskytovatel neodpověděl, odpověděl chybou serveru (5xx) nebo omezil počet požadavků (429). Výpadek, ne odmítnutí. |
 | `token_invalid` | Poskytovatel odmítl výměnu kódu (chybný nebo prošlý tajný klíč, neplatný kód) nebo token ID neprošel kontrolou (podpis, vydavatel, příjemce, platnost, jiný subjekt v userinfo). |
 | `not_allowed` | Přihlášení proběhlo, ale aplikace uživatele nepustila: není v povolené skupině nebo doméně, chybí mu použitelný e-mail, účet je deaktivovaný, je vypnuté automatické zakládání účtů nebo nelze navázat existující účet. Přesný důvod je v logu aplikace (viz níže) nebo v záznamu **SSO Link Refused**. |
@@ -501,6 +515,7 @@ V logu aplikace (`inkscriptio.log`) najdete u důvodu `not_allowed` varování
 | `ID token of another tenant` | Entra ID: token z jiného tenantu, než je `AZURE_SSO_TENANT_ID`. |
 | `SSO auto-create disabled, new user refused` | Uživatel nemá účet a `sso_auto_create_users` je vypnuté. |
 | `inactive account` | Účet je deaktivovaný. |
+| `ID token without issuer or subject` | Token ID nemá vydavatele (`iss`) nebo subjekt (`sub`). |
 
 ## Řešení potíží
 
