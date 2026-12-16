@@ -12,9 +12,9 @@ const REPO = path.resolve(ROOT, '..', '..');
 const STAGE = path.join(ROOT, 'build', 'bundle');
 const OUTPUT = path.join(ROOT, 'inkscriptio.mcpb');
 
-const server = path.join(ROOT, 'dist', 'server.js');
+const server = path.join(ROOT, 'dist', 'server.mjs');
 if (!existsSync(server)) {
-  process.stderr.write('dist/server.js is missing: run npm run build first\n');
+  process.stderr.write('dist/server.mjs is missing: run npm run build first\n');
   process.exit(1);
 }
 
@@ -24,7 +24,7 @@ mkdirSync(path.join(STAGE, 'dist'), { recursive: true });
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
 manifest.version = resolveVersion();
 writeFileSync(path.join(STAGE, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-copyFileSync(server, path.join(STAGE, 'dist', 'server.js'));
+copyFileSync(server, path.join(STAGE, 'dist', 'server.mjs'));
 copyFileSync(path.join(REPO, 'LICENSE'), path.join(STAGE, 'LICENSE'));
 copyFileSync(path.join(REPO, 'static', 'favicon.png'), path.join(STAGE, 'icon.png'));
 

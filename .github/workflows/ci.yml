@@ -177,6 +177,7 @@ jobs:
           name: inkscriptio-mcpb
           path: mcp/desktop/inkscriptio.mcpb
           if-no-files-found: error
+          retention-days: 14
 
   secrets:
     name: Secret scan

@@ -18,20 +18,42 @@
   "icon": "icon.png",
   "server": {
     "type": "node",
-    "entry_point": "dist/server.js",
+    "entry_point": "dist/server.mjs",
     "mcp_config": {
       "command": "node",
-      "args": ["${__dirname}/dist/server.js", "${user_config.upload_dirs}"],
+      "args": [
+        "${__dirname}/dist/server.mjs",
+        "${user_config.upload_dirs}"
+      ],
       "env": {
         "INK_SERVER": "${user_config.server_url}",
         "INK_API_KEY": "${user_config.api_key}"
       }
     }
   },
+  "tools": [
+    {
+      "name": "upload_recording",
+      "description": "Uploads one local audio or video file to the user's InkScriptio account for transcription. Use only when the user asked for this file in this conversation."
+    },
+    {
+      "name": "get_job",
+      "description": "Show the state of a transcription started with upload_recording, waiting up to wait_seconds for a change. Accepts the job id or the upload id it returned. Page offsets refer to the current text and may shift if the transcript is edited."
+    }
+  ],
   "tools_generated": true,
-  "keywords": ["transcription", "speech", "audio", "inkscriptio"],
+  "keywords": [
+    "transcription",
+    "speech",
+    "audio",
+    "inkscriptio"
+  ],
   "compatibility": {
-    "platforms": ["darwin", "win32", "linux"],
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
     "runtimes": {
       "node": ">=20.0.0"
     }
@@ -55,7 +77,10 @@
       "title": "Allowed upload folders",
       "description": "upload_recording may only send files from these folders.",
       "multiple": true,
-      "default": ["${HOME}/Downloads", "${HOME}/Desktop"]
+      "default": [
+        "${HOME}/Downloads",
+        "${HOME}/Desktop"
+      ]
     }
   }
 }

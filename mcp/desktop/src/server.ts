@@ -6,7 +6,7 @@
 import { ProtocolError, ProtocolErrorCode, Server } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
-import { ConfigError, insecureWarning, loadConfig, type Config } from './config.ts';
+import { ConfigError, insecureWarning, loadConfig, uploadsDisabledWarning, type Config } from './config.ts';
 import { unexpected } from './errors.ts';
 import { getJob } from './jobs.ts';
 import { CLIENT_INFO, errorResult, RemoteError, RemoteTools, type ToolDef, type ToolResult } from './remote.ts';
@@ -220,6 +220,8 @@ export async function main(): Promise<void> {
     config = loadConfig(process.env, process.argv.slice(2));
     const warning = insecureWarning(config.serverUrl);
     if (warning) log(warning);
+    const uploads = uploadsDisabledWarning(config.uploadDirs);
+    if (uploads) log(uploads);
   } catch (error) {
     problem = error instanceof ConfigError ? error.message : 'The extension settings could not be read.';
     log(`configuration incomplete: ${problem}`);

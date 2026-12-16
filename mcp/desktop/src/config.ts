@@ -1,4 +1,6 @@
 // Extension settings: INK_SERVER, INK_API_KEY and the allowed upload folders.
+import { statSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export interface Config {
@@ -50,13 +52,40 @@ export function insecureWarning(serverUrl: string): string | null {
   return `The address ${url.origin} uses plain http: the API key is sent unencrypted. Use https where possible.`;
 }
 
-function isPlaceholder(value: string): boolean {
-  // mcpb leaves ${user_config.x} in place when the user chose nothing.
-  return /^\$\{[^}]*\}$/.test(value);
+/**
+ * A leading ${HOME} or ~ is the home directory: the mcpb reference host passes
+ * an array default such as "${HOME}/Downloads" through without substitution.
+ * A folder with any other placeholder left in it (for example the whole
+ * "${user_config.upload_dirs}" when nothing was chosen) is dropped.
+ */
+function expandFolder(value: string): string | null {
+  let folder = value.trim();
+  if (folder.startsWith('${HOME}')) {
+    folder = os.homedir() + folder.slice('${HOME}'.length);
+  } else if (folder === '~' || folder.startsWith('~/') || folder.startsWith('~\\')) {
+    folder = os.homedir() + folder.slice(1);
+  }
+  if (folder.length === 0 || /\$\{[^}]*\}/.test(folder)) return null;
+  return folder;
 }
 
 function cleanDirs(values: string[]): string[] {
-  return values.map((value) => value.trim()).filter((value) => value.length > 0 && !isPlaceholder(value));
+  return values.map(expandFolder).filter((folder): folder is string => folder !== null);
+}
+
+export const UPLOADS_DISABLED = 'No upload folder is set or none of them exists: uploads are disabled '
+  + 'until folders are chosen in the extension settings.';
+
+/** One fixed sentence (no paths) when no configured upload folder exists at start. */
+export function uploadsDisabledWarning(uploadDirs: string[]): string | null {
+  const exists = uploadDirs.some((folder) => {
+    try {
+      return statSync(folder).isDirectory();
+    } catch {
+      return false;
+    }
+  });
+  return exists ? null : UPLOADS_DISABLED;
 }
 
 /**

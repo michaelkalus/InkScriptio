@@ -1,8 +1,9 @@
-// Drives the built bundle (dist/server.js, made by `npm run build` before the tests)
+// Drives the built bundle (dist/server.mjs, made by `npm run build` before the tests)
 // over stdio, the way Claude Desktop runs it.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 
 import { closedPort, FAKE_KEY, FAKE_TOOLS, startFake, type Fake } from './fake-server.ts';
 
-const SERVER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'server.js');
+const SERVER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'server.mjs');
 const LOCAL_TOOLS = ['upload_recording', 'get_job'];
 
 let fake: Fake;
@@ -47,6 +48,23 @@ function text(result: { content?: unknown }): string {
   const content = (result.content ?? []) as Array<{ type: string; text?: string }>;
   return content.filter((c) => c.type === 'text').map((c) => c.text).join('\n');
 }
+
+test('manifest lists the local tools exactly as the server registers them', async () => {
+  const manifestPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'manifest.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
+    tools?: Array<{ name: string; description?: string }>; tools_generated?: boolean;
+  };
+  assert.equal(manifest.tools_generated, true);
+  const client = await connect({ INK_SERVER: `${fake.url}/mcp/`, INK_API_KEY: FAKE_KEY });
+  try {
+    const { tools } = await client.listTools();
+    const local = tools.filter((t) => LOCAL_TOOLS.includes(t.name))
+      .map((t) => ({ name: t.name, description: t.description }));
+    assert.deepEqual(manifest.tools, local);
+  } finally {
+    await client.close();
+  }
+});
 
 test('server lists remote plus local tools', async () => {
   const client = await connect({ INK_SERVER: `${fake.url}/mcp/`, INK_API_KEY: FAKE_KEY });

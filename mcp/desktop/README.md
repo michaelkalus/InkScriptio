@@ -19,11 +19,11 @@ Run in `mcp/desktop`:
 ```bash
 npm ci                 # install (dev tools only; the bundle has no runtime node_modules)
 npx tsc --noEmit       # type check
-npm test               # builds dist/server.js, then runs node --test
-npm run build          # esbuild -> dist/server.js (one file, version stamped in)
+npm test               # builds dist/server.mjs, then runs node --test
+npm run build          # esbuild -> dist/server.mjs (one file, version stamped in)
 npm run pack           # build, stage build/bundle/, pack inkscriptio.mcpb
 npm run validate       # validate the staged manifest with the mcpb CLI
-npm run smoke          # start dist/server.js with a fake address, expect the local tools
+npm run smoke          # copy the staged bundle out of the repo, start it, expect the local tools
 ```
 
 The version comes from `APP_VERSION`, the repository `VERSION` file or
@@ -32,8 +32,11 @@ The version comes from `APP_VERSION`, the repository `VERSION` file or
 `0.0.0-dev` when nothing is known). `manifest.json` in this folder keeps
 `0.0.0-dev`; the packed copy carries the real version.
 
-The bundle holds only `manifest.json`, `dist/server.js`, `icon.png` (from
-`static/favicon.png`) and `LICENSE`.
+The bundle holds only `manifest.json`, `dist/server.mjs`, `icon.png` (from
+`static/favicon.png`) and `LICENSE`. The entry point is `.mjs` because the
+bundle has no `package.json`: Node 20 before 20.19 would read an ESM `.js` file
+as CommonJS. `manifest.json` lists the two local tools; a test in
+`test/server.test.ts` fails when they differ from what the server registers.
 
 ## Running by hand
 
@@ -41,7 +44,7 @@ The bundle holds only `manifest.json`, `dist/server.js`, `icon.png` (from
 INK_SERVER=https://inkscriptio.example \
 INK_API_KEY=<your key> \
 INK_UPLOAD_DIRS="$HOME/Downloads:$HOME/Desktop" \
-node dist/server.js
+node dist/server.mjs
 ```
 
 Upload folders may also be given as arguments after the script path (this is

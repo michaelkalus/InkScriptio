@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { ConfigError, insecureWarning, loadConfig } from '../src/config.ts';
+import { ConfigError, insecureWarning, loadConfig, UPLOADS_DISABLED, uploadsDisabledWarning } from '../src/config.ts';
 
 const KEY = 'ink_test_FAKEKEY_do_not_use';
 
@@ -54,6 +56,36 @@ test('config reads upload folders from arguments, else from INK_UPLOAD_DIRS', ()
   const placeholder = loadConfig({ ...env, INK_UPLOAD_DIRS: '${user_config.upload_dirs}' },
     ['${user_config.upload_dirs}']);
   assert.deepEqual(placeholder.uploadDirs, []);
+});
+
+test('a literal ${HOME} or ~ at the start of a folder is the home directory', () => {
+  const env = { INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: KEY };
+  const home = os.homedir();
+  const config = loadConfig(env, ['${HOME}/Downloads', '${HOME}', '~/Desktop', '~']);
+  assert.deepEqual(config.uploadDirs,
+    [`${home}/Downloads`, home, `${home}/Desktop`, home]);
+});
+
+test('a folder with any other placeholder left in it is dropped', () => {
+  const env = { INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: KEY };
+  const literal = loadConfig(env, ['${user_config.upload_dirs}']);
+  assert.deepEqual(literal.uploadDirs, []);
+  const mixed = loadConfig(env, ['${HOME}/Music', '${DOWNLOADS}', '/data/${USER}/x', '/srv/rec',
+    'a/${HOME}/b', '~other/x']);
+  assert.deepEqual(mixed.uploadDirs, [`${os.homedir()}/Music`, '/srv/rec', '~other/x']);
+});
+
+test('uploads are reported disabled when no chosen folder exists', () => {
+  const missing = path.join(os.tmpdir(), 'ink-config-test-missing-folder');
+  assert.equal(uploadsDisabledWarning([]), UPLOADS_DISABLED);
+  assert.equal(uploadsDisabledWarning([missing]), UPLOADS_DISABLED);
+  assert.doesNotMatch(UPLOADS_DISABLED, /[\\/]/);
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'ink-config-test-'));
+  try {
+    assert.equal(uploadsDisabledWarning([missing, dir]), null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('plain http to a host other than loopback gets one warning', () => {
