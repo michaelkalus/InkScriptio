@@ -52,6 +52,7 @@ The examples assume `KEY=ink_...` and `BASE=https://your-server`.
 | 403 | `secure mode` | reading refused because of secure mode |
 | 403 | `sign in again` | reading refused, the last web sign-in is older than the administrator's limit (30 days by default) |
 | 404 | `not found` | unknown, malformed or inaccessible id (all look the same); on the read endpoints also an ephemeral note (`/jobs` returns your own notes) |
+| 400 | `transcription method not allowed` (+ `detail`) / `no transcription method available` | see [transcription method](#transcription-method) |
 | 405 | `method not allowed` | wrong HTTP method; the `Allow` header names the right one |
 | 409 | `not ready` (+ `status`) / `revision changed` (+ `revision`) | see [content](#transcription-content) |
 | 409 | `duplicate` (+ `job_id`) | see [uploading](#uploading-a-recording) |
@@ -185,16 +186,16 @@ Response: `201 {"job_id": "<id>", "status": "queued", "model": "turbo", "strateg
 Two more optional fields in `meta` choose the method:
 
 - `model` — the key of a transcription model: local `tiny`, `base`, `small`, `medium`, `large-v3`, `turbo`, `whisperx-large-v3`, `qwen3-asr-1.7b`, `nvidia-parakeet`, `nvidia-canary-1b-v2`; cloud `openai-whisper`, `google-stt`, `elevenlabs-stt`, `deepgram-nova3` (descriptions on the [Models](models.md) page). Which of them you may use is decided by the administrator.
-- `strategy` — `local` or `cloud`. With a strategy alone, your default model is used when it belongs to that strategy, otherwise the first model of that strategy the organization allows that can transcribe the language.
+- `strategy` — only `local` or `cloud`; any other value (also `local_secure` or `cloud_fast` from the web form) is refused with `detail` `unknown_strategy`. With a strategy alone, your default model is used when it belongs to that strategy, otherwise the first model of that strategy the organization allows that can transcribe the language.
 
-**The organization's settings always win.** A chosen model or strategy is never quietly swapped: when the administrator does not allow it, when it is a cloud model and secure mode is on for you, when the model is not installed or cannot transcribe the language, the upload is refused with `400 {"error": "method not allowed", "detail": "<reason>"}` and nothing is stored. `detail` is one of `unknown_strategy`, `unknown_model`, `secure_mode`, `model_not_allowed`, `model_missing`, `language_unsupported`, `none_available`. A value that is not a string (number, array, `null`…) is ignored as if it were missing.
+**The organization's settings always win.** A chosen model or strategy is never quietly swapped: when the administrator does not allow it, when it is a cloud model and secure mode is on for you, when the model is not installed or cannot transcribe the language, the upload is refused with `400 {"error": "transcription method not allowed", "detail": "<reason>"}` and nothing is stored. `detail` is one of `unknown_strategy`, `unknown_model`, `secure_mode`, `model_not_allowed`, `model_missing`, `language_unsupported`, `none_available`. A value that is not a string (number, array, `null`…) is ignored as if it were missing.
 
-Without both fields the default model and strategy from your preferences are used (secure mode is respected). When the organization no longer allows your default, an allowed local model takes its place. When there is no allowed local model at all, the answer is `400 {"error": "no transcription method available"}`; when your default model cannot transcribe the language, `400 {"error": "The default model does not support the language \"<code>\""}`.
+Without both fields the default model and strategy from your preferences are used (secure mode is respected). When your default method cannot be used (the organization does not allow it, it is cloud and secure mode is on for you, or the model is not installed), an allowed local model that can transcribe the language takes its place. When there is no such model, the answer is `400 {"error": "no transcription method available"}`. When your default method can be used but its model cannot transcribe the language, the answer is `400 {"error": "The default model does not support the language \"<code>\""}`.
 
-A retry with the same `device_id` + `recording_id` returns the existing job even when its method would be refused today.
+A retry with the same `device_id` + `recording_id` returns the existing job and ignores `model` and `strategy`, even when the job's method would be refused today.
 
 !!! note "Device firmware"
-    Nothing needs to change: both fields are optional and a request without them works as before. The `201` response only has two more keys.
+    Nothing to change: a request without the new fields works as before unless your default method can no longer be used. The `201` response only has two more keys.
 
 ## Polling a job
 

@@ -683,7 +683,7 @@
                   "meta": {
                     "type": "string",
                     "contentMediaType": "application/json",
-                    "description": "JSON object, all fields optional: device_id, recording_id (both set = idempotent), title, language, tags (array or comma text, max 10), notify_on_completion, delete_after_transcription, ephemeral (boolean true = short-lived note, invisible in the UI and the read API), model (string, a transcription model key such as turbo or deepgram-nova3), strategy (string, local or cloud). With model and/or strategy the choice is checked against what the organization allows and never replaced; without both the account defaults are used, and a default the organization no longer allows is replaced by an allowed local model. Values of model and strategy that are not strings are ignored."
+                    "description": "JSON object, all fields optional: device_id, recording_id (both set = idempotent), title, language, tags (array or comma text, max 10), notify_on_completion, delete_after_transcription, ephemeral (boolean true = short-lived note, invisible in the UI and the read API), model (string, a transcription model key such as turbo or deepgram-nova3), strategy (string, one of local | cloud; any other value, also the stored spellings local_secure and cloud_fast, is refused with detail unknown_strategy). With model and/or strategy the choice is checked against what the organization allows and never replaced; without both the account defaults are used, and a default method that cannot be used is replaced by an allowed local model that supports the language. Values of model and strategy that are not strings are ignored. A retry with the same device_id + recording_id returns the existing job and ignores model and strategy."
                   },
                   "audio": {
                     "type": "string",
@@ -752,7 +752,7 @@
             }
           },
           "400": {
-            "description": "missing audio part; not a media file; the default model does not support the language (error: The default model does not support the language \"<code>\"); no transcription method available (no meta.model / meta.strategy given and the organization allows no local model the account could fall back to); method not allowed (meta.model / meta.strategy given but refused; detail is one of unknown_strategy, unknown_model, secure_mode, model_not_allowed, model_missing, language_unsupported, none_available). Nothing is stored.",
+            "description": "missing audio part; not a media file; the default method can be used but its model does not support the language (error: The default model does not support the language \"<code>\"); no transcription method available (no meta.model / meta.strategy given, the default method cannot be used and no allowed local model can transcribe the language); transcription method not allowed (meta.model / meta.strategy given but refused; detail is one of unknown_strategy, unknown_model, secure_mode, model_not_allowed, model_missing, language_unsupported, none_available). Nothing is stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -775,14 +775,14 @@
                         "language_unsupported",
                         "none_available"
                       ],
-                      "description": "Only with error = method not allowed."
+                      "description": "Only with error = transcription method not allowed."
                     }
                   }
                 },
                 "examples": {
-                  "method_not_allowed": {
+                  "transcription_method_not_allowed": {
                     "value": {
-                      "error": "method not allowed",
+                      "error": "transcription method not allowed",
                       "detail": "model_not_allowed"
                     }
                   },
