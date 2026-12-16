@@ -5,6 +5,7 @@ them can use a model or a strategy that the administrator did not allow.
 
 - allowed_methods(): the local and cloud models the user may choose now.
 - check_method(): raises MethodNotAllowed when a given choice is not allowed.
+- is_local_model_enabled(): the worker's run-time check of the enabled local list.
 - resolve_method(): turns an optional choice into a Method. An explicit model
   or strategy is never replaced; only the stored defaults are, and only by an
   allowed local model.
@@ -88,6 +89,18 @@ def _enabled_local(site):
 
 def _enabled_cloud(site):
     return [key for key, _label in site.get_cloud_model_choices() if key in CLOUD_MODELS]
+
+
+def is_local_model_enabled(model, site=None):
+    """False only for a known local model missing from the administrator's enabled list.
+
+    An empty list enables every local model. Availability, language and the
+    macOS worker filter are not checked here (the worker re-check uses this).
+    """
+    if model not in LOCAL_MODELS:
+        return True
+    site = site or SiteSettings.get()
+    return not site.enabled_local_models or model in site.enabled_local_models
 
 
 def allowed_methods(user, site=None):

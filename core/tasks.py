@@ -1712,6 +1712,15 @@ def reconcile_automation_runs():
     return engine.reconcile_runs()
 
 
+def _job_owner(transcription):
+    """The user a queued job belongs to: its owner, else its media file's owner (or None)."""
+    if transcription.owner_id:
+        return transcription.owner
+    if transcription.media_file_id and transcription.media_file:
+        return transcription.media_file.owner
+    return None
+
+
 def transcribe_audio_logic(self, transcription_id: str, force_local=False, force_cloud=False):
     """Core transcription logic for both local and cloud processing."""
     from core.models import Transcription
@@ -1769,17 +1778,16 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             print(f"[InkScriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
             # Re-check the method policy right before audio goes to a provider
             # (secure mode or the model lists may have changed since queueing).
-            if transcription.owner_id:
-                from core.transcription_policy import allowed_methods
-                owner = transcription.owner
-                # A missing profile fails closed with the same fixed message.
-                profile = getattr(owner, 'profile', None)
-                if profile is None or profile.is_transcription_secure:
-                    logger.warning(f"Transcription {transcription.id} denied at execution time: secure_mode")
-                    raise Exception("Cloud processing is no longer allowed for this account.")
-                if is_cloud_model and model_choice not in allowed_methods(owner)['cloud']:
-                    logger.warning(f"Transcription {transcription.id} denied at execution time: model_not_allowed")
-                    raise Exception("This cloud model is no longer enabled.")
+            # A job without a resolvable owner or profile fails closed with the same fixed message.
+            from core.transcription_policy import allowed_methods
+            owner = _job_owner(transcription)
+            profile = getattr(owner, 'profile', None) if owner is not None else None
+            if profile is None or profile.is_transcription_secure:
+                logger.warning(f"Transcription {transcription.id} denied at execution time: secure_mode")
+                raise Exception("Cloud processing is no longer allowed for this account.")
+            if is_cloud_model and model_choice not in allowed_methods(owner)['cloud']:
+                logger.warning(f"Transcription {transcription.id} denied at execution time: model_not_allowed")
+                raise Exception("This cloud model is no longer enabled.")
             if model_choice in ['openai-whisper', Transcription.WhisperModel.OPENAI]:
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)
@@ -1824,6 +1832,13 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             # Final safety check: if we got here with a cloud model string, it's an error
             if is_cloud_model:
                 raise Exception(f"Cloud model '{model_choice}' cannot be processed locally (Strategy: {transcription.processing_strategy}). Please check your configuration.")
+            # Re-check the administrator's enabled local list before inference (the model
+            # may have been disabled since queueing). Only known local models of a job
+            # with an owner; availability and fallbacks are handled below as before.
+            from core.transcription_policy import is_local_model_enabled
+            if _job_owner(transcription) is not None and not is_local_model_enabled(model_choice):
+                logger.warning(f"Transcription {transcription.id} denied at execution time: model_not_allowed")
+                raise Exception("This model is no longer enabled.")
 
             from core import apple_silicon
             if apple_silicon.is_mps_worker():

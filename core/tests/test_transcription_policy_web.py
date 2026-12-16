@@ -1,16 +1,19 @@
 """The web upload paths decide the transcription method through core/transcription_policy.py."""
+import os
+import shutil
 import struct
+import tempfile
 from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import AuditEvent
 from core import languages as transcription_languages
-from core.models import LiveSession, MediaFile, SiteSettings, Transcription
+from core.models import LiveSession, MediaFile, SiteSettings, Tag, Transcription
 from core.transcription_policy import MethodNotAllowed, allowed_methods, resolve_method
 from core.upload_defaults import resolve_quick_upload_defaults
 
@@ -22,6 +25,7 @@ GOOGLE = 'google-stt'
 OPENAI = 'openai-whisper'
 LOCAL = Transcription.Strategy.LOCAL
 CLOUD = Transcription.Strategy.CLOUD
+IN_PROGRESS = {'error': 'This file is still being processed. Try again in a moment.'}
 NO_LOCAL_MODEL_CS = ('The selected model does not support Czech. '
                      'Choose another model or language.')
 
@@ -252,20 +256,33 @@ class RecordUploadTest(PolicyWebBase):
             AuditEvent.objects.filter(event_type=AuditEvent.EventType.UPLOAD_FILE).count(), 1)
 
     def test_live_session_upload_dispatch_failure_keeps_the_session_for_a_retry(self):
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root, ignore_errors=True)
         segments = [{'text': 'Hi.', 'start': 0.0, 'end': 1.0}]
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs',
             streaming_segments=segments, audio_duration_seconds=42)
-        with self.assertLogs('core.views', 'ERROR'), \
+        Tag.objects.create(name='keep', owner=self.user)
+        with override_settings(MEDIA_ROOT=media_root), \
+                self.assertLogs('core.views', 'ERROR') as logs, \
                 self.assertLogs('django.request', 'ERROR'):
             resp = self.post_recording(session_id=str(session.id),
                                        dispatch_error=OSError('broker down'),
-                                       pending_flag_timestamps='[0.5]')
+                                       pending_flag_timestamps='[0.5]', tags='keep, fresh')
         self.assertEqual(resp.status_code, 503)
         self.assertEqual(resp.json(),
                          {'error': 'The transcription could not be queued. Try again in a moment.'})
         self.assertFalse(Transcription.objects.exists())
         self.assertFalse(MediaFile.objects.exists())
+        stored = [name for _dir, _dirs, names in os.walk(media_root) for name in names]
+        self.assertEqual(stored, [])
+        # Tags created by the failed request go; an existing tag stays.
+        self.assertEqual(list(Tag.objects.filter(owner=self.user).values_list('name', flat=True)),
+                         ['keep'])
+        # The log line names ids and the exception class, never its message.
+        self.assertIn('OSError', logs.output[0])
+        self.assertNotIn('broker down', logs.output[0])
+        self.assertIsNone(logs.records[0].exc_info)
         session.refresh_from_db()
         self.assertIsNone(session.transcription_id)
         self.assertEqual(session.status, 'stopped')
@@ -275,11 +292,122 @@ class RecordUploadTest(PolicyWebBase):
         self.assertFalse(AuditEvent.objects.filter(
             event_type=AuditEvent.EventType.UPLOAD_FILE).exists())
 
-        retry = self.post_recording(session_id=str(session.id))
+        with override_settings(MEDIA_ROOT=media_root):
+            retry = self.post_recording(session_id=str(session.id))
         self.assertEqual(retry.status_code, 200, retry.content)
         self.live_task.assert_called_once()
         session.refresh_from_db()
         self.assertEqual(str(session.transcription_id), retry.json()['transcription_id'])
+
+    def test_live_session_upload_while_another_holds_the_claim_is_409(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='uploading', strategy=LOCAL, model_name=TURBO, language='cs')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), IN_PROGRESS)
+        self.assertFalse(MediaFile.objects.exists())
+        self.batch_task.assert_not_called()
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'uploading')
+
+    def test_live_session_upload_linked_but_not_dispatched_is_409(self):
+        # The first request linked its transcription but has not queued it yet:
+        # no 200 for a row its rollback may still delete.
+        media = MediaFile.objects.create(
+            owner=self.user, file='r.webm', original_filename='r.webm', mime_type='audio/webm',
+            file_size=10)
+        first = Transcription.objects.create(
+            owner=self.user, media_file=media, whisper_model=TURBO, processing_strategy=LOCAL)
+        session = LiveSession.objects.create(
+            owner=self.user, status='uploading', strategy=LOCAL, model_name=TURBO, language='cs',
+            transcription=first)
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), IN_PROGRESS)
+        self.assertEqual(MediaFile.objects.count(), 1)
+        self.batch_task.assert_not_called()
+
+    def test_live_session_upload_overlapping_the_first_dispatch_is_409(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
+        inner = {}
+
+        def second_request(*_args, **_kwargs):
+            inner['resp'] = self.client.post(reverse('core:record_upload'), {
+                'audio': SimpleUploadedFile('r.wav', wav_bytes(), content_type='audio/wav'),
+                'language': 'cs', 'mode': 'record', 'session_id': str(session.id)})
+            return mock.MagicMock(id='t1')
+
+        with mock.patch('core.views.magic.from_buffer', return_value='audio/webm'), \
+                mock.patch('core.tasks.transcribe_audio.delay', side_effect=second_request) as task:
+            first = self.client.post(reverse('core:record_upload'), {
+                'audio': SimpleUploadedFile('r.wav', wav_bytes(), content_type='audio/wav'),
+                'language': 'cs', 'mode': 'record', 'session_id': str(session.id)})
+        self.assertEqual(first.status_code, 200, first.content)
+        self.assertEqual(inner['resp'].status_code, 409)
+        self.assertEqual(inner['resp'].json(), IN_PROGRESS)
+        task.assert_called_once()
+        self.assertEqual(Transcription.objects.count(), 1)
+        self.assertEqual(MediaFile.objects.count(), 1)
+        # Once the first request finished, a replay gets its answer.
+        replay = self.post_recording(session_id=str(session.id))
+        self.assertEqual(replay.status_code, 200)
+        self.assertEqual(replay.json(), first.json())
+
+    def test_live_session_claimed_by_another_request_after_the_precheck_is_409(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
+
+        def other_request_claims(*_args, **_kwargs):
+            LiveSession.objects.filter(pk=session.pk).update(status='uploading')
+
+        with mock.patch('core.views.check_method', side_effect=other_request_claims):
+            resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), IN_PROGRESS)
+        self.assertFalse(MediaFile.objects.exists())
+        self.batch_task.assert_not_called()
+
+    def test_failed_dispatch_does_not_unlink_a_foreign_transcription(self):
+        segments = [{'text': 'Hi.', 'start': 0.0, 'end': 1.0}]
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs',
+            streaming_segments=segments)
+        foreign_media = MediaFile.objects.create(
+            owner=self.user, file='other.webm', original_filename='other.webm',
+            mime_type='audio/webm', file_size=10)
+        foreign = Transcription.objects.create(
+            owner=self.user, media_file=foreign_media, whisper_model=TURBO,
+            processing_strategy=LOCAL, celery_task_id='other-task')
+
+        def taken_over_then_broker_down(*_args, **_kwargs):
+            LiveSession.objects.filter(pk=session.pk).update(
+                transcription=foreign, streaming_segments=[{'text': 'Other.'}])
+            raise OSError('broker down')
+
+        with self.assertLogs('core.views', 'ERROR'), \
+                self.assertLogs('django.request', 'ERROR'):
+            resp = self.post_recording(session_id=str(session.id),
+                                       dispatch_error=taken_over_then_broker_down)
+        self.assertEqual(resp.status_code, 503)
+        session.refresh_from_db()
+        self.assertEqual(session.transcription_id, foreign.pk)
+        self.assertEqual(session.streaming_segments, [{'text': 'Other.'}])
+        self.assertEqual(list(Transcription.objects.values_list('pk', flat=True)), [foreign.pk])
+        self.assertEqual(list(MediaFile.objects.values_list('pk', flat=True)), [foreign_media.pk])
+
+    def test_error_after_the_claim_releases_it(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
+        with mock.patch('core.views.MediaFile.objects.create', side_effect=RuntimeError('disk')), \
+                self.assertLogs('django.request', 'ERROR'), \
+                self.assertRaises(RuntimeError):
+            self.post_recording(session_id=str(session.id))
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
+        self.assertIsNone(session.transcription_id)
+        retry = self.post_recording(session_id=str(session.id))
+        self.assertEqual(retry.status_code, 200, retry.content)
 
     def test_record_only_upload_dispatch_failure_leaves_nothing_behind(self):
         with self.assertLogs('core.views', 'ERROR'), \

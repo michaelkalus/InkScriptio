@@ -2535,6 +2535,26 @@ def record_upload(request):
             'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
         })
 
+    def in_progress():
+        return JsonResponse(
+            {'error': _('This file is still being processed. Try again in a moment.')}, status=409)
+
+    def replay_or_busy(session):
+        """Answer for a session another request uploads or uploaded; None when it is free.
+
+        The first answer is repeated only once that upload linked AND queued its
+        job; until then its rollback may still delete the transcription.
+        """
+        if session.transcription_id:
+            first = Transcription.objects.filter(pk=session.transcription_id).first()
+            if first is not None and first.celery_task_id:
+                # A retry after a lost response: store nothing and dispatch nothing.
+                return upload_answer(first)
+            return in_progress()
+        if session.status == LiveSession.Status.UPLOADING:
+            return in_progress()
+        return None
+
     # Get or create LiveSession
     from core.models import LiveSession
     session = None
@@ -2545,10 +2565,9 @@ def record_upload(request):
             session = LiveSession.objects.get(id=session_id, owner=request.user)
         except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': _('Session not found')}, status=404)
-        if session.transcription_id:
-            # Already uploaded (a retry after a lost response): answer as the first
-            # upload did, store nothing and dispatch nothing.
-            return upload_answer(session.transcription)
+        answer = replay_or_busy(session)
+        if answer is not None:
+            return answer
         if not session.streaming_segments:
             # No live text: a full batch job starts, so the stored method must be
             # allowed now; otherwise the record-only fallback applies.
@@ -2589,95 +2608,137 @@ def record_upload(request):
         if strategy == 'cloud_fast':
             return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
 
-    # Detect duration via ffprobe
-    duration = None
-    tmp_path = None
+    # Claim the session before storing anything: one conditional UPDATE, so of two
+    # overlapping requests only one proceeds (also on SQLite, where
+    # select_for_update is a no-op). The claim is the status 'uploading'.
+    with transaction.atomic():
+        locked = LiveSession.objects.select_for_update().get(pk=session.pk)
+        claimed = LiveSession.objects.filter(
+            pk=session.pk, transcription__isnull=True,
+        ).exclude(status=LiveSession.Status.UPLOADING).update(status=LiveSession.Status.UPLOADING)
+    if not claimed:
+        locked.refresh_from_db()
+        return replay_or_busy(locked) or in_progress()
+    previous_status = locked.status
+    previous_duration = locked.audio_duration_seconds
+    session = locked
+    session.status = LiveSession.Status.UPLOADING
+
+    def release_claim():
+        LiveSession.objects.filter(
+            pk=session.pk, transcription__isnull=True, status=LiveSession.Status.UPLOADING,
+        ).update(status=previous_status)
+
     try:
-        with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
-            for chunk in audio_file.chunks():
-                tmp.write(chunk)
-            tmp_path = tmp.name
-        audio_file.seek(0)
-        result = subprocess.run(
-            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
-             '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
-            capture_output=True, text=True, timeout=30
-        )
-        if result.returncode == 0 and result.stdout.strip():
-            duration = int(float(result.stdout.strip()))
-    except Exception:
-        pass
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-
-    # Create MediaFile
-    ext = '.mp4' if 'mp4' in detected_mime else '.webm'
-    filename = f'recording_{str(session.id)[:8]}{ext}'
-    media_file = MediaFile.objects.create(
-        owner=request.user,
-        file=audio_file,
-        original_filename=filename,
-        mime_type=detected_mime,
-        file_size=audio_file.size,
-        duration_seconds=duration,
-        source='recording',
-    )
-
-    # Build transcription fields
-    # Flags below change these segments in place; keep the stored ones for a rollback.
-    previous_segments = copy.deepcopy(session.streaming_segments)
-    streaming_segments = session.streaming_segments or []
-
-    # Parse pending flag timestamps from frontend and assign to nearest segments
-    pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
-    try:
-        pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
-        if not isinstance(pending_flag_timestamps, list):
-            pending_flag_timestamps = []
-    except (ValueError, TypeError):
-        pending_flag_timestamps = []
-
-    if pending_flag_timestamps and streaming_segments:
-        for ts in pending_flag_timestamps:
-            try:
-                ts_float = float(ts)
-            except (ValueError, TypeError):
-                continue
-            nearest_idx = min(
-                range(len(streaming_segments)),
-                key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+        # Detect duration via ffprobe
+        duration = None
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
+                for chunk in audio_file.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+            audio_file.seek(0)
+            result = subprocess.run(
+                ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+                 '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
+                capture_output=True, text=True, timeout=30
             )
-            streaming_segments[nearest_idx]['flagged'] = True
+            if result.returncode == 0 and result.stdout.strip():
+                duration = int(float(result.stdout.strip()))
+        except Exception:
+            pass
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
-    initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+        # Create MediaFile
+        ext = '.mp4' if 'mp4' in detected_mime else '.webm'
+        filename = f'recording_{str(session.id)[:8]}{ext}'
+        media_file = MediaFile.objects.create(
+            owner=request.user,
+            file=audio_file,
+            original_filename=filename,
+            mime_type=detected_mime,
+            file_size=audio_file.size,
+            duration_seconds=duration,
+            source='recording',
+        )
 
-    has_live_segments = bool(streaming_segments)
-    transcription = Transcription.objects.create(
-        media_file=media_file,
-        owner=request.user,
-        is_live=True,
-        live_session_id=session.id,
-        language=session.language,
-        whisper_model=method.model if method else (session.model_name or ''),
-        processing_strategy=strategy,
-        text=initial_text,
-        segments=streaming_segments,
-        status='completed' if has_live_segments else 'pending',
-        completed_at=timezone.now() if has_live_segments else None,
-        diarization_pending=has_live_segments,
-    )
+        # Build transcription fields
+        # Flags below change these segments in place; keep the stored ones for a rollback.
+        previous_segments = copy.deepcopy(session.streaming_segments)
+        streaming_segments = session.streaming_segments or []
 
-    # Tags first so automation triggers see them when the task completes
-    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+        # Parse pending flag timestamps from frontend and assign to nearest segments
+        pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
+        try:
+            pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
+            if not isinstance(pending_flag_timestamps, list):
+                pending_flag_timestamps = []
+        except (ValueError, TypeError):
+            pending_flag_timestamps = []
 
-    # Update session (before dispatch: the live task finds the session by its transcription)
-    previous_status = session.status
-    previous_duration = session.audio_duration_seconds
+        if pending_flag_timestamps and streaming_segments:
+            for ts in pending_flag_timestamps:
+                try:
+                    ts_float = float(ts)
+                except (ValueError, TypeError):
+                    continue
+                nearest_idx = min(
+                    range(len(streaming_segments)),
+                    key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+                )
+                streaming_segments[nearest_idx]['flagged'] = True
+
+        initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+
+        has_live_segments = bool(streaming_segments)
+        transcription = Transcription.objects.create(
+            media_file=media_file,
+            owner=request.user,
+            is_live=True,
+            live_session_id=session.id,
+            language=session.language,
+            whisper_model=method.model if method else (session.model_name or ''),
+            processing_strategy=strategy,
+            text=initial_text,
+            segments=streaming_segments,
+            status='completed' if has_live_segments else 'pending',
+            completed_at=timezone.now() if has_live_segments else None,
+            diarization_pending=has_live_segments,
+        )
+
+        # Tags first so automation triggers see them when the task completes
+        created_tags = attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+
+        # Link the session (before dispatch: the live task finds the session by its
+        # transcription). Conditional, so a session linked meanwhile is never taken over.
+        linked = LiveSession.objects.filter(pk=session.pk, transcription__isnull=True).update(
+            transcription=transcription,
+            status=LiveSession.Status.UPLOADING,
+            audio_duration_seconds=duration,
+            streaming_segments=session.streaming_segments,
+        )
+    except Exception:
+        release_claim()
+        raise
+
+    def discard_own():
+        # Drop what this request stored: transcription, media (with its file), new tags.
+        transcription.delete()
+        if media_file.file:
+            media_file.file.delete(save=False)
+        media_file.delete()
+        for tag in created_tags:
+            if tag.is_orphan():
+                tag.delete()
+
+    if not linked:
+        discard_own()
+        return in_progress()
     session.transcription = transcription
-    session.status = 'uploading'
     session.audio_duration_seconds = duration
-    session.save()
 
     # Trigger appropriate Celery task
     try:
@@ -2689,21 +2750,22 @@ def record_upload(request):
             # Record-only mode: need full transcription
             from core.tasks import transcribe_audio
             task = transcribe_audio.delay(str(transcription.id))
-    except Exception:
+    except Exception as exc:
         # The job never reached the queue (broker down...). Unlink the session first
-        # (deleting the transcription would cascade to it and its live text), drop
-        # what this request stored, and let the browser retry the upload.
-        logger.exception("Could not queue recording %s", transcription.id)
-        session.transcription = None
-        session.status = previous_status
-        session.audio_duration_seconds = previous_duration
-        session.streaming_segments = previous_segments
-        session.save(update_fields=[
-            'transcription', 'status', 'audio_duration_seconds', 'streaming_segments'])
-        transcription.delete()
-        if media_file.file:
-            media_file.file.delete(save=False)
-        media_file.delete()
+        # (deleting the transcription would cascade to it and its live text) - only
+        # while it is still linked to this request's transcription - which also
+        # releases the claim; drop what this request stored; let the browser retry.
+        # The log names ids and the exception class only (the message may carry
+        # connection details).
+        logger.error("Could not queue recording %s of session %s: %s",
+                     transcription.id, session.id, type(exc).__name__)
+        LiveSession.objects.filter(pk=session.pk, transcription=transcription).update(
+            transcription=None,
+            status=previous_status,
+            audio_duration_seconds=previous_duration,
+            streaming_segments=previous_segments,
+        )
+        discard_own()
         if not session_id:
             session.delete()  # created by this request for a record-only upload
         return JsonResponse(
