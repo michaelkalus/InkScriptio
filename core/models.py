@@ -1452,11 +1452,12 @@ class SiteSettings(models.Model):
         With a macOS worker (LOCAL_WORKER_PLATFORM=macos) only models that run on
         Apple Silicon are offered (core/apple_silicon.py: MACOS_LOCAL_MODELS).
         """
+        from core.transcription_policy import CLOUD_MODELS
         if not self.enabled_local_models:
             # Return all local models if none configured
             choices = [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
+                if k not in CLOUD_MODELS
             ]
         else:
             all_choices = dict(Transcription.WhisperModel.choices)
@@ -1468,11 +1469,12 @@ class SiteSettings(models.Model):
 
     def get_cloud_model_choices(self):
         """Return enabled cloud models as form choices."""
+        from core.transcription_policy import CLOUD_MODELS
         if not self.enabled_cloud_models:
             # Return all cloud models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
+                if k in CLOUD_MODELS
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
