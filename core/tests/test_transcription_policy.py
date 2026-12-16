@@ -189,6 +189,67 @@ class TranscriptionPolicyTest(TestCase):
         self.assertEqual(policy.resolve_method(self.user),
                          Method(TURBO, policy.LOCAL, replaced_default=True))
 
+    # --- strategy only with a language -------------------------------------
+
+    def test_strategy_only_picks_a_model_that_supports_the_language(self):
+        self.save_site(enabled_local_models=[PARAKEET, TURBO])
+        self.set_profile(model=SMALL)
+        self.assertEqual(policy.resolve_method(self.user, strategy='local', language='ja'),
+                         Method(TURBO, policy.LOCAL, replaced_default=False))
+
+    def test_strategy_only_skips_default_that_lacks_the_language(self):
+        # The default (Parakeet) is allowed for local but has no Japanese.
+        self.assertEqual(policy.resolve_method(self.user, strategy='local', language='ja'),
+                         Method(TURBO, policy.LOCAL, replaced_default=False))
+        self.assertEqual(policy.resolve_method(self.user, strategy='local', language='cs'),
+                         Method(PARAKEET, policy.LOCAL))
+
+    def test_strategy_only_raises_when_no_model_supports_the_language(self):
+        self.save_site(enabled_local_models=[PARAKEET])
+        self.assert_reason('language_unsupported', policy.resolve_method,
+                           self.user, strategy='local', language='ja')
+        self.save_site(enabled_cloud_models=[GOOGLE])
+        self.assert_reason('language_unsupported', policy.resolve_method,
+                           self.user, strategy='cloud', language='xx')
+
+    # --- non-string input ---------------------------------------------------
+
+    def test_non_string_input_raises_method_not_allowed(self):
+        for bad in (['local'], {'local': 1}, 1):
+            self.assert_reason('unknown_strategy', policy.check_method,
+                               self.user, TURBO, bad)
+            self.assert_reason('unknown_strategy', policy.resolve_method,
+                               self.user, strategy=bad)
+            self.assert_reason('unknown_strategy', policy.resolve_method,
+                               self.user, model=TURBO, strategy=bad)
+        for bad in ([TURBO], {TURBO: 1}, 1, True):
+            self.assert_reason('unknown_model', policy.check_method,
+                               self.user, bad, policy.LOCAL)
+            self.assert_reason('unknown_model', policy.resolve_method,
+                               self.user, model=bad)
+            self.assert_reason('unknown_model', policy.resolve_method,
+                               self.user, model=bad, strategy='local')
+        for bad in (['ja'], {'ja': 1}, 1):
+            self.assert_reason('language_unsupported', policy.check_method,
+                               self.user, TURBO, policy.LOCAL, language=bad)
+            self.assert_reason('language_unsupported', policy.resolve_method,
+                               self.user, language=bad)
+            self.assert_reason('language_unsupported', policy.resolve_method,
+                               self.user, strategy='local', language=bad)
+            self.assert_reason('language_unsupported', policy.resolve_method,
+                               self.user, model=TURBO, language=bad)
+
+    def test_secure_user_cannot_use_cloud_key_typed_into_local_list(self):
+        self.save_site(enabled_local_models=[TURBO, DEEPGRAM])
+        self.set_profile(secure=True)
+        allowed = policy.allowed_methods(self.user)
+        self.assertNotIn(DEEPGRAM, allowed['local'])
+        self.assertNotIn(DEEPGRAM, allowed['cloud'])
+        self.assert_reason('model_not_allowed', policy.check_method,
+                           self.user, DEEPGRAM, 'local')
+        self.assert_reason('model_not_allowed', policy.resolve_method,
+                           self.user, model=DEEPGRAM, strategy='local')
+
     def test_superuser_is_exempt_from_secure_mode_as_today(self):
         self.save_site(secure_mode_transcription=True)
         self.assertEqual(policy.allowed_methods(self.user)['cloud'], [])

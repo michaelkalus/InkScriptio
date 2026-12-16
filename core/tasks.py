@@ -1715,6 +1715,7 @@ def reconcile_automation_runs():
 def transcribe_audio_logic(self, transcription_id: str, force_local=False, force_cloud=False):
     """Core transcription logic for both local and cloud processing."""
     from core.models import Transcription
+    from core.transcription_policy import CLOUD_MODELS
     from core.utils import is_whisper_model_available
 
     try:
@@ -1760,11 +1761,7 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
 
         # DISPATCHER
         model_choice = transcription.whisper_model
-        is_cloud_model = model_choice in [
-            'openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3',
-            Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE,
-            Transcription.WhisperModel.ELEVENLABS, Transcription.WhisperModel.DEEPGRAM,
-        ]
+        is_cloud_model = model_choice in CLOUD_MODELS
         is_cloud_strategy = transcription.processing_strategy == Transcription.Strategy.CLOUD
         
         # Cloud Logic

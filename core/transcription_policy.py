@@ -9,8 +9,13 @@ them can use a model or a strategy that the administrator did not allow.
   or strategy is never replaced; only the stored defaults are, and only by an
   allowed local model.
 
-core/models.py and core/utils.py import CLOUD_MODELS inside functions, because
-this module imports core.models at load time.
+The site argument only overrides the model lists and the site default model;
+secure mode and the profile defaults are always read from the stored settings.
+Input that is not a string (or None for the language) is refused with
+MethodNotAllowed, never with a TypeError.
+
+core/models.py, core/utils.py and core/tasks.py import CLOUD_MODELS inside
+functions, because this module imports core.models at load time.
 """
 from dataclasses import dataclass
 
@@ -50,11 +55,27 @@ class MethodNotAllowed(Exception):
 
 def _strategy(value):
     """Stored strategy value for an alias or a stored value."""
+    if not isinstance(value, str):
+        raise MethodNotAllowed('unknown_strategy')
     if value in STRATEGY_ALIASES:
         return STRATEGY_ALIASES[value]
     if value in (LOCAL, CLOUD):
         return Transcription.Strategy(value)
     raise MethodNotAllowed('unknown_strategy')
+
+
+def _check_model_type(model):
+    if not isinstance(model, str) or model not in Transcription.WhisperModel.values:
+        raise MethodNotAllowed('unknown_model')
+
+
+def _check_language_type(language):
+    if language is not None and not isinstance(language, str):
+        raise MethodNotAllowed('language_unsupported')
+
+
+def _supports(model, language):
+    return not language or transcription_languages.model_supports(model, language)
 
 
 def _enabled_local(site):
@@ -77,8 +98,8 @@ def check_method(user, model, strategy, language=None, site=None):
     """Raise MethodNotAllowed unless the user may transcribe with this method."""
     site = site or SiteSettings.get()
     strategy = _strategy(strategy)
-    if model not in Transcription.WhisperModel.values:
-        raise MethodNotAllowed('unknown_model')
+    _check_model_type(model)
+    _check_language_type(language)
     if strategy == CLOUD:
         if user.profile.is_transcription_secure:
             raise MethodNotAllowed('secure_mode')
@@ -89,21 +110,21 @@ def check_method(user, model, strategy, language=None, site=None):
             raise MethodNotAllowed('model_not_allowed')
         if not is_whisper_model_available(model):
             raise MethodNotAllowed('model_missing')
-    if language and not transcription_languages.model_supports(model, language):
+    if not _supports(model, language):
         raise MethodNotAllowed('language_unsupported')
 
 
 def resolve_method(user, model=None, strategy=None, language=None, site=None):
     """The method to use; an explicit model or strategy is never replaced."""
     site = site or SiteSettings.get()
+    _check_language_type(language)
 
     if model is not None and strategy is not None:
         check_method(user, model, strategy, language, site)
         return Method(model, _strategy(strategy))
 
     if model is not None:
-        if model not in Transcription.WhisperModel.values:
-            raise MethodNotAllowed('unknown_model')
+        _check_model_type(model)
         allowed = allowed_methods(user, site)
         if model in allowed['local']:
             strategy = LOCAL
@@ -120,13 +141,15 @@ def resolve_method(user, model=None, strategy=None, language=None, site=None):
         if strategy == CLOUD and user.profile.is_transcription_secure:
             raise MethodNotAllowed('secure_mode')
         candidates = allowed_methods(user, site)['local' if strategy == LOCAL else 'cloud']
-        default_model = user.profile.effective_default_model
-        if default_model in candidates:
-            model = default_model
-        elif candidates:
-            model = candidates[0]
-        else:
+        if not candidates:
             raise MethodNotAllowed('none_available')
+        default_model = user.profile.effective_default_model
+        if default_model in candidates and _supports(default_model, language):
+            model = default_model
+        else:
+            model = next((key for key in candidates if _supports(key, language)), None)
+            if model is None:
+                raise MethodNotAllowed('language_unsupported')
         check_method(user, model, strategy, language, site)
         return Method(model, strategy)
 
@@ -138,7 +161,7 @@ def resolve_method(user, model=None, strategy=None, language=None, site=None):
     except MethodNotAllowed:
         pass
     else:
-        if language and not transcription_languages.model_supports(default_model, language):
+        if not _supports(default_model, language):
             raise MethodNotAllowed('language_unsupported')
         return Method(default_model, _strategy(default_strategy))
 
@@ -146,7 +169,7 @@ def resolve_method(user, model=None, strategy=None, language=None, site=None):
     for candidate in [site.default_model] + local:
         if candidate not in local:
             continue
-        if language and not transcription_languages.model_supports(candidate, language):
+        if not _supports(candidate, language):
             continue
         return Method(candidate, LOCAL, replaced_default=True)
     raise MethodNotAllowed('none_available')
