@@ -108,9 +108,9 @@ The assistant then reads the transcript, and you can keep working with it in the
 
 ### Where to get the file
 
-You get `inkscriptio.mcpb` from **your InkScriptio administrator**. It is built automatically when the project is built; developers can build it themselves as described in `mcp/desktop/README.md` in the source code. It is not offered in a store or on any public download page.
+You get `inkscriptio.mcpb` from **your InkScriptio administrator**. The project's automatic build (CI) produces it as a build artifact, which is kept for 14 days; the administrator downloads it there and hands it out. Developers can build it themselves as described in `mcp/desktop/README.md` in the source code. It is not offered in a store or on any public download page.
 
-The extension needs the same as the other clients (see [Before you start](#before-you-start)): the administrator must have the API and MCP turned on, and you need an API key.
+The extension needs the same as the other clients (see [Before you start](#before-you-start)): the administrator must have the API and MCP turned on, and you need an API key. The extension never goes around these switches: while the administrator has the API or MCP turned off, `upload_recording` uploads nothing and `get_job` asks for nothing; both only answer `An administrator has switched this off in InkScriptio (Site Settings, API).`
 
 ### Installing
 
@@ -122,7 +122,7 @@ The extension needs the same as the other clients (see [Before you start](#befor
 |---|---|
 | **InkScriptio address** | The address of your InkScriptio, for example `https://inkscriptio.example`. The address you open in the browser is enough; if you add `/mcp` or `/api/v1` by mistake, the extension removes it. |
 | **API key** | An API key created in InkScriptio under Settings, API keys (see [API access](api.md#api-keys)). Claude Desktop stores it as a sensitive value. |
-| **Allowed upload folders** | The folders the extension may upload from. The defaults are **Downloads** and **Desktop**; you can change them or add others. |
+| **Allowed upload folders** | The folders the extension may upload from. The defaults are **Downloads** and **Desktop**; you can change them or add others. On Windows with OneDrive folder redirection, the default Desktop folder may not be the Desktop you see (that one lives under OneDrive); choose the folders explicitly then. |
 
 4. Ask the assistant, for example, "Who am I in InkScriptio?". It calls `whoami` and answers who the key belongs to, what the key may do and which transcription methods the account may use. This confirms the setup works.
 
@@ -151,10 +151,11 @@ When the transcription is done, the assistant reads it (with a `read` key throug
 
 - It uploads **only from the folders chosen in the settings** (including their subfolders), and only the file whose path you tell the assistant. A file outside these folders is refused; move it into one of them or add its folder in the extension settings.
 - **A file attached to the conversation cannot be uploaded.** Attachments go to Claude only; the extension never sees them. Save the file in an allowed folder and tell the assistant its path.
-- It uploads **only audio and video files**. The content of the file decides, not its extension. Accepted are WAV, AVI, MP3, the MP4 family (MP4, M4A, MOV, 3GP), Ogg (including Opus), FLAC and WebM/MKV. Not accepted are, for example, standalone `.aac`, `.wma` or `.aiff` files, photos and documents; convert such a recording to M4A or MP3, for example, or upload it in the web application.
+- It uploads **only audio and video files**. The content of the file decides, not its extension. Accepted are WAV, AVI, MP3, raw AAC (`.aac` in the ADTS format), the MP4 family (MP4, M4A, MOV, 3GP, Sony XAVC), Ogg (including Opus), FLAC and WebM/MKV. Not accepted are, for example, `.wma` or `.aiff` files, photos and documents; convert such a recording to M4A or MP3, for example, or upload it in the web application.
 - **One file per call.** The assistant uploads several files one after another.
 - The largest file size is set by the server. The `Largest upload` line of `whoami` shows it (200 MB by default).
-- **Uploading the same file again** (the same content, even under another name) does not send it again: the assistant reports the earlier job and its state. If you really want the file transcribed again, tell the assistant so explicitly (it then uploads it as a new recording). A file that was already uploaded with another key is not uploaded again; open it in the web application.
+- The server accepts at most **20 uploads per hour** per account (every attempt counts, a repeated upload too). Beyond that the assistant says `The server asks to wait … seconds, then try again.`
+- **Uploading the same file again** (the same content, even under another name) sends the file once more, but the server recognises it and neither stores nor transcribes it again: the assistant reports the earlier job and its state. If you really want the file transcribed again, tell the assistant so explicitly (it then uploads it as a new recording). A file that was already uploaded with another key is likewise sent, recognised and not stored again; open it in the web application.
 - **Closing Claude Desktop during an upload stops the upload**, and the file has to be uploaded again. A job that has already reached the server is transcribed without Claude Desktop; after a restart the assistant can ask for it by its job number.
 
 ### Choosing the transcription method
@@ -185,10 +186,13 @@ Claude Desktop asks for permission before it uses a tool. For `upload_recording`
 | `Cannot reach InkScriptio at …` | Check the address and the network connection (for an installation on a local network you must be on that network or on the VPN). |
 | `The API key is not valid…` | The key is wrong, revoked or belongs to an inactive account. Create a new one and enter it in the extension settings. |
 | `This API key lacks the "upload" permission.` | Create a key with the `upload` permission for uploading. |
-| `An administrator has switched this off in InkScriptio…` | The administrator has the API or MCP turned off. |
+| `An administrator has switched this off in InkScriptio…` | The administrator has the API or MCP turned off. The extension then uploads nothing and `get_job` asks for nothing. |
 | `Uploads are limited to the folders chosen in the extension settings…` | The file is outside the allowed folders. Move it or add its folder in the extension settings. |
 | `The file is not an audio or video file.` | The extension does not accept this format; see the list above. |
 | `The path must be the absolute path of the file.` / `The file was not found.` | Give the full path of the file and check that it exists. |
+| `The path does not name a regular file.` | The path leads to a folder or another special item. Give the path of the file itself. |
+| `The file is empty.` | The file has no content (for example a recording that failed). Check the file. |
+| `The file cannot be read. Check its permissions.` | The file exists but cannot be opened. Check its permissions. On macOS the system may first ask whether Claude may access the Desktop or Downloads folder; allow it (System Settings, Privacy & Security, Files and Folders). |
 | `The file is larger than the server allows (… MB).` | The file exceeds the server's limit. Shorten or compress the recording. |
 | `The file changed while it was being uploaded. Try again.` | The file changed during the upload (for example it was still downloading). Wait and try again. |
 | `This transcription method is not allowed for your account (…).` | The chosen method is not allowed. Ask for `whoami` and choose an allowed method, or none. |
@@ -199,7 +203,14 @@ Claude Desktop asks for permission before it uses a tool. For `upload_recording`
 | `… The transcript cannot be read here: the account is in secure mode…` | The account is in secure mode. Open the transcript in the web application. |
 | `… Reading is paused until you sign in to InkScriptio on the web.` | Sign in to the web application and try again. |
 | `The transcript is too large to read through this extension…` | The transcript is too large to read through `get_job`. Use a key with the `read` permission or open it in the web application. |
-| `The server asks to wait … seconds, then try again.` | The server is busy or a limit was reached. Wait for the time given. |
+| `The server asks to wait … seconds, then try again.` | The server is busy or a limit was reached (for example 20 uploads per hour). Wait for the time given. |
+| `InkScriptio refused the request (HTTP …).` | The server refused the request for another reason. Try again later; if it repeats, tell the administrator the number. |
+| `InkScriptio at … did not answer as expected. Try again later.` | The server sent an answer the extension does not understand (for example a wrong address that leads to another website). Check the address; otherwise try again later. |
+| `Still uploading: … % of … MB. Call get_job with id …` | A large file is still uploading. The assistant follows it with `get_job`; keep Claude Desktop open. |
+| `No such job for this API key. Jobs are visible only to the key that uploaded them.` | The job number is wrong or belongs to another key. Find the transcription in the web application. |
+| `Job …: failed.` / `Job …: failed (…).` | The transcription failed on the server. Try another method or ask the administrator; the details are in the web application. |
+| `Job …: done. Read it with read_transcript if this API key can read, or open it in InkScriptio.` | The extension could not find out what the key may do (for example the server was briefly unavailable). With a `read` key the assistant reads the transcript with `read_transcript`; otherwise open it in the web application. |
+| `Job …: done. The transcript cannot be read with this API key. Open it in InkScriptio.` | Reading is blocked for an unknown reason. Open the transcript in the web application. |
 
 ### Limits
 
