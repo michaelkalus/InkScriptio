@@ -255,10 +255,12 @@ class RecordUploadTest(PolicyWebBase):
         segments = [{'text': 'Hi.', 'start': 0.0, 'end': 1.0}]
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs',
-            streaming_segments=segments)
-        with self.assertLogs('core.views', 'ERROR'):
+            streaming_segments=segments, audio_duration_seconds=42)
+        with self.assertLogs('core.views', 'ERROR'), \
+                self.assertLogs('django.request', 'ERROR'):
             resp = self.post_recording(session_id=str(session.id),
-                                       dispatch_error=OSError('broker down'))
+                                       dispatch_error=OSError('broker down'),
+                                       pending_flag_timestamps='[0.5]')
         self.assertEqual(resp.status_code, 503)
         self.assertEqual(resp.json(),
                          {'error': 'The transcription could not be queued. Try again in a moment.'})
@@ -267,7 +269,9 @@ class RecordUploadTest(PolicyWebBase):
         session.refresh_from_db()
         self.assertIsNone(session.transcription_id)
         self.assertEqual(session.status, 'stopped')
-        self.assertEqual(session.streaming_segments, segments)
+        # Exact rollback: no flag from the failed request, the earlier duration.
+        self.assertEqual(session.streaming_segments, [{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        self.assertEqual(session.audio_duration_seconds, 42)
         self.assertFalse(AuditEvent.objects.filter(
             event_type=AuditEvent.EventType.UPLOAD_FILE).exists())
 
@@ -278,7 +282,8 @@ class RecordUploadTest(PolicyWebBase):
         self.assertEqual(str(session.transcription_id), retry.json()['transcription_id'])
 
     def test_record_only_upload_dispatch_failure_leaves_nothing_behind(self):
-        with self.assertLogs('core.views', 'ERROR'):
+        with self.assertLogs('core.views', 'ERROR'), \
+                self.assertLogs('django.request', 'ERROR'):
             resp = self.post_recording(dispatch_error=OSError('broker down'))
         self.assertEqual(resp.status_code, 503)
         self.assertFalse(Transcription.objects.exists())

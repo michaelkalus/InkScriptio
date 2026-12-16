@@ -158,6 +158,36 @@ class McpToolsTest(ApiV1ReadTestCase):
         self.assertEqual(result['structuredContent']['methods'], {'local': [], 'cloud': []})
         self.assertIsNone(result['structuredContent']['default_method'])
 
+    def test_whoami_default_follows_the_site_default_language_like_an_api_upload(self):
+        from core.api_v1.jobs import _resolve_upload_method
+        from core import languages as transcription_languages
+        # Japanese is the only language, so it is the default; Parakeet lacks it.
+        self.site.enabled_transcription_languages = ['ja']
+        self.site.save()
+        self.set_profile(default_model='nvidia-parakeet',
+                         default_strategy=Transcription.Strategy.LOCAL)
+        result = self.rpc_call(self.owner, 'whoami', {})
+        self.assertIn('Default: none available.', result['content'][0]['text'].splitlines())
+        self.assertIsNone(result['structuredContent']['default_method'])
+        # The API upload without meta.language refuses the same account.
+        language = transcription_languages.default_code()
+        self.assertEqual(language, 'ja')
+        refused = _resolve_upload_method(self.owner, {}, language)
+        self.assertEqual(refused.status_code, 400)
+
+    def test_whoami_default_replaces_a_local_model_missing_on_disk(self):
+        self.set_profile(default_model='nvidia-parakeet',
+                         default_strategy=Transcription.Strategy.LOCAL)
+        with mock.patch('core.transcription_policy.is_whisper_model_available',
+                        side_effect=lambda model: model != 'nvidia-parakeet'):
+            result = self.rpc_call(self.owner, 'whoami', {})
+        lines = result['content'][0]['text'].splitlines()
+        self.assertIn('Transcription methods you may use: local: turbo; '
+                      'cloud: deepgram-nova3.', lines)
+        self.assertIn('Default: turbo (local).', lines)
+        self.assertEqual(result['structuredContent']['default_method'],
+                         {'model': 'turbo', 'strategy': 'local'})
+
     def test_whoami_hides_cloud_in_secure_mode(self):
         self.set_profile(default_model='deepgram-nova3',
                          default_strategy=Transcription.Strategy.CLOUD,

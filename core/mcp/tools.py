@@ -4,6 +4,7 @@ import re
 from django.conf import settings
 
 from accounts.api_auth import read_sign_in_expired
+from core import languages as transcription_languages
 from core.api_v1 import read
 from core.api_v1.read import ApiError, BadParam, content_data, detail_data, list_data
 from core.api_v1.search import SEARCH_CANDIDATE_CAP, search_data
@@ -56,9 +57,12 @@ def _header(data):
 def _method_lines(user, site):
     """Lines and structured values for the transcription methods of the account."""
     methods = allowed_methods(user, site)
+    # The default is what an API upload without a choice and without meta.language
+    # gets (core/api_v1/jobs.py): the defaults for the site's default language.
     try:
-        method = resolve_method(user, site=site)
-    except MethodNotAllowed:
+        method = resolve_method(user, language=transcription_languages.default_code(site),
+                                site=site)
+    except MethodNotAllowed:  # none_available or language_unsupported
         default = None
     else:
         default = {'model': method.model,

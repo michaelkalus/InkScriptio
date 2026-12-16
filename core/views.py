@@ -1,3 +1,4 @@
+import copy
 import magic
 import logging
 import uuid
@@ -2624,6 +2625,8 @@ def record_upload(request):
     )
 
     # Build transcription fields
+    # Flags below change these segments in place; keep the stored ones for a rollback.
+    previous_segments = copy.deepcopy(session.streaming_segments)
     streaming_segments = session.streaming_segments or []
 
     # Parse pending flag timestamps from frontend and assign to nearest segments
@@ -2670,6 +2673,7 @@ def record_upload(request):
 
     # Update session (before dispatch: the live task finds the session by its transcription)
     previous_status = session.status
+    previous_duration = session.audio_duration_seconds
     session.transcription = transcription
     session.status = 'uploading'
     session.audio_duration_seconds = duration
@@ -2692,7 +2696,10 @@ def record_upload(request):
         logger.exception("Could not queue recording %s", transcription.id)
         session.transcription = None
         session.status = previous_status
-        session.save(update_fields=['transcription', 'status'])
+        session.audio_duration_seconds = previous_duration
+        session.streaming_segments = previous_segments
+        session.save(update_fields=[
+            'transcription', 'status', 'audio_duration_seconds', 'streaming_segments'])
         transcription.delete()
         if media_file.file:
             media_file.file.delete(save=False)

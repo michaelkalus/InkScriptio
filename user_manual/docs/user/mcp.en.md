@@ -17,7 +17,7 @@ Transcription methods you may use: local: turbo, nvidia-parakeet; cloud: none.
 Default: turbo (local).
 ```
 
-The lists follow the administrator's settings and secure mode (in secure mode `cloud` is always `none`). The default is the method an upload without a chosen method would use; when the account may use none, the line reads `Default: none available.` Both lines describe the account, so a key without the `read` permission sees them too.
+The lists follow the administrator's settings and secure mode for transcription (in secure mode for transcription `cloud` is always `none`). The default is the method an upload without a chosen method would use for the default language; when the account may use none for it, the line reads `Default: none available.` Both lines describe the account, so a key without the `read` permission sees them too.
 
 The parameter `max_chars` bounds the size of one page of transcript text (12,000 characters by default, at most 60,000), so a small local model can ask for smaller pages. A single spoken segment longer than a page is shortened, and a note at the end of the line says how many characters were not shown.
 
