@@ -140,11 +140,14 @@ test('on darwin a path differing in letter case from an allowed folder is accept
   assert.equal(upload.realPath, await fs.realpath(file));
 });
 
-test('a case-variant path that is lexically outside is refused without a lookup', async () => {
-  // A lookup would answer not_found; the lexical pre-check answers first.
-  await refused(openUpload(path.join(root, 'ELSEWHERE', 'missing.wav'), [allowed], 'darwin'), 'outside_allowed');
-  await refused(openUpload(path.join(root, 'DOWNLOADS', 'missing.wav'), [allowed], 'darwin'), 'outside_allowed');
-});
+// The darwin rules are simulated with host paths, so the host must have POSIX paths.
+test('a case-variant path that is lexically outside is refused without a lookup',
+  { skip: process.platform === 'win32' ? 'simulates darwin with host paths; Windows paths are not POSIX' : false },
+  async () => {
+    // A lookup would answer not_found; the lexical pre-check answers first.
+    await refused(openUpload(path.join(root, 'ELSEWHERE', 'missing.wav'), [allowed], 'darwin'), 'outside_allowed');
+    await refused(openUpload(path.join(root, 'DOWNLOADS', 'missing.wav'), [allowed], 'darwin'), 'outside_allowed');
+  });
 
 test('symlink pointing outside refused', async () => {
   const secret = await write(outside, 'secret.wav', WAV);
