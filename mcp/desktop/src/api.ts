@@ -11,8 +11,9 @@ import { pipeline } from 'node:stream/promises';
 import { CLIENT_INFO } from './remote.ts';
 
 const CHUNK_BYTES = 64 * 1024;
-// A replay body may carry a whole transcript; anything larger is not parsed.
-const MAX_ANSWER_BYTES = 32 * 1024 * 1024;
+// Only the start of an answer is read. A replay of a finished job carries the whole
+// transcript after job_id and status; those two are then taken from the start.
+const MAX_ANSWER_BYTES = 64 * 1024;
 
 export interface UploadFile {
   handle: FileHandle;
@@ -42,27 +43,54 @@ function partFilename(name: string): string {
   return `recording${extension.toLowerCase()}`;
 }
 
+/**
+ * The top-level string values of `job_id` and `status` from the start of a JSON
+ * object that was cut off. A quote inside a JSON string is escaped, so text inside
+ * the transcript cannot match `"status": "`.
+ */
+function leadingFields(text: string): Record<string, string> | null {
+  const fields: Record<string, string> = {};
+  for (const name of ['job_id', 'status']) {
+    const match = new RegExp(`"${name}":\\s*"([^"\\\\]{0,64})"`).exec(text);
+    if (match) fields[name] = match[1];
+  }
+  return Object.keys(fields).length ? fields : null;
+}
+
 function readAnswer(response: http.IncomingMessage): Promise<HttpAnswer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let length = 0;
-    response.on('data', (chunk: Buffer) => {
-      length += chunk.length;
-      if (length <= MAX_ANSWER_BYTES) chunks.push(chunk);
-    });
-    response.on('error', () => reject(new NetworkError('answer interrupted')));
-    response.on('end', () => {
+    let settled = false;
+    const finish = (cut: boolean) => {
+      if (settled) return;
+      settled = true;
+      const text = Buffer.concat(chunks).toString('utf8');
       let body: unknown = null;
-      if (length <= MAX_ANSWER_BYTES) {
+      if (cut) {
+        body = leadingFields(text);
+      } else {
         try {
-          body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+          body = JSON.parse(text);
         } catch {
           body = null;
         }
       }
       const retryAfter = response.headers['retry-after'];
       resolve({ status: response.statusCode ?? 0, body, retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined });
+    };
+    response.on('data', (chunk: Buffer) => {
+      if (settled) return;
+      const room = MAX_ANSWER_BYTES - length;
+      chunks.push(chunk.subarray(0, room));
+      length += Math.min(chunk.length, room);
+      if (chunk.length > room) {
+        finish(true);
+        response.destroy();
+      }
     });
+    response.on('error', () => { if (!settled) { settled = true; reject(new NetworkError('answer interrupted')); } });
+    response.on('end', () => finish(false));
   });
 }
 
@@ -112,6 +140,7 @@ export async function postRecording(options: {
   });
   // The server may answer (413, 401) before the body is sent; that answer wins.
   answer.catch(() => undefined);
+  let changed = false;
 
   async function* body() {
     yield head;
@@ -124,18 +153,27 @@ export async function postRecording(options: {
       onProgress(sent);
       yield chunk;
     }
-    if (sent !== file.size) throw new FileChanged('size changed');
+    if (sent !== file.size) {
+      changed = true;
+      throw new FileChanged('size changed');
+    }
     yield tail;
   }
 
+  // Whichever comes first: the answer (possibly while the body is still being
+  // written, and the server may have stopped reading), or the end of the body and
+  // then the answer. A write error after an early answer does not hide it.
+  const sending = pipeline(Readable.from(body()), request).then(
+    () => answer,
+    (error) => (changed ? Promise.reject(error) : answer),
+  );
   try {
-    await pipeline(Readable.from(body()), request);
+    return await Promise.race([answer, sending]);
   } catch (error) {
-    if (error instanceof FileChanged) {
-      request.destroy();
-      throw error;
-    }
-    // The body could not be written completely; an early answer still counts.
+    if (changed) throw new FileChanged('size changed');
+    throw error instanceof NetworkError ? error : new NetworkError('request failed');
+  } finally {
+    // Stops writing the rest of the body once the answer is in.
+    request.destroy();
   }
-  return answer;
 }

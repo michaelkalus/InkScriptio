@@ -16,6 +16,12 @@ const MAX_TAGS = 10;
 const MAX_TAG_CHARS = 50;
 const MAX_TITLE_CHARS = 200;
 const JOB_STATUSES = new Set(['queued', 'processing', 'done', 'error']);
+const STRATEGIES = new Set(['local', 'cloud']);
+// The server address may be wrong or hostile: values from its answer reach the model
+// only in the shapes the real server produces (Transcription.id is a uuid4).
+const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Model keys and language codes, from the server and from the tool input alike.
+const CODE = /^[A-Za-z0-9._-]{1,64}$/;
 
 export interface UploadState {
   uploadId: string;
@@ -47,6 +53,10 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
+/**
+ * Accepted limitation: the hash is taken before sending. Content changed in place
+ * with the same size between hashing and sending gets the hash of the old content.
+ */
 async function contentHash(file: OpenedUpload): Promise<string> {
   const hash = createHash('sha256');
   const stream = file.handle.createReadStream({ start: 0, end: file.size - 1, autoClose: false });
@@ -142,7 +152,7 @@ export class UploadManager {
 
   #accept(state: UploadState, status: number, rawBody: unknown, retryAfter: string | undefined): void {
     const body = record(rawBody);
-    const jobId = typeof body?.job_id === 'string' ? body.job_id : null;
+    const jobId = typeof body?.job_id === 'string' && JOB_ID.test(body.job_id) ? body.job_id : null;
     const jobStatus = typeof body?.status === 'string' && JOB_STATUSES.has(body.status) ? body.status : null;
     if ((status === 201 || status === 200) && jobId && jobStatus) {
       state.phase = 'done';
@@ -153,8 +163,13 @@ export class UploadManager {
         // The replay body may hold the transcript or the server's error text; only the status is kept.
         state.replayed = true;
       } else {
-        if (typeof body?.model === 'string') state.model = body.model;
-        if (typeof body?.strategy === 'string') state.strategy = body.strategy;
+        // Both or neither: the method sentence needs both.
+        const model = body?.model;
+        const strategy = body?.strategy;
+        if (typeof model === 'string' && CODE.test(model) && typeof strategy === 'string' && STRATEGIES.has(strategy)) {
+          state.model = model;
+          state.strategy = strategy;
+        }
       }
       return;
     }
@@ -167,9 +182,9 @@ export class UploadManager {
 const SENTENCES = {
   path: 'path must be the absolute path of the file to upload.',
   title: `title must be a text of at most ${MAX_TITLE_CHARS} characters.`,
-  language: 'language must be a text such as cs or en.',
+  language: 'language must be a language code of at most 64 letters, digits, dots, dashes or underscores.',
   tags: `tags must be a list of at most ${MAX_TAGS} texts of at most ${MAX_TAG_CHARS} characters each.`,
-  model: 'model must be a text with the key of a transcription model.',
+  model: 'model must be a model key of at most 64 letters, digits, dots, dashes or underscores.',
   strategy: 'strategy must be local or cloud.',
   allowDuplicate: 'allow_duplicate must be true or false.',
 };
@@ -182,12 +197,18 @@ function optionalText(value: unknown, sentence: string): string | undefined {
   return value;
 }
 
+function optionalCode(value: unknown, sentence: string): string | undefined {
+  const text = optionalText(value, sentence);
+  if (text !== undefined && !CODE.test(text)) throw new InvalidArgument(sentence);
+  return text;
+}
+
 function parseArgs(args: Record<string, unknown>): { path: string; meta: Omit<UploadMeta, 'title'> & { title?: string } } {
   if (typeof args.path !== 'string' || !args.path) throw new InvalidArgument(SENTENCES.path);
   const title = optionalText(args.title, SENTENCES.title)?.trim();
   if (title !== undefined && title.length > MAX_TITLE_CHARS) throw new InvalidArgument(SENTENCES.title);
-  const language = optionalText(args.language, SENTENCES.language);
-  const model = optionalText(args.model, SENTENCES.model);
+  const language = optionalCode(args.language, SENTENCES.language);
+  const model = optionalCode(args.model, SENTENCES.model);
   let tags: string[] | undefined;
   if (args.tags !== undefined) {
     if (!Array.isArray(args.tags) || args.tags.length > MAX_TAGS) throw new InvalidArgument(SENTENCES.tags);

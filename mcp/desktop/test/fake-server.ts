@@ -3,6 +3,7 @@
 // Stateless JSON responses, Bearer key, legacy initialize and the 2026-07-28 era.
 import { createHash, randomUUID } from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 
 export const FAKE_KEY = 'ink_test_FAKEKEY_do_not_use';
@@ -82,6 +83,8 @@ export interface Fake {
   url: string;
   /** whoami structuredContent; tests may change it. */
   whoami: Record<string, any>;
+  /** Every request to /api/v1/recordings, also those whose body never completed. */
+  uploadRequests: number;
   /** Every complete upload body received, answered or not. */
   uploads: UploadRecord[];
   /** HTTP failure for uploads, answered after the body was read. */
@@ -121,12 +124,13 @@ export async function startFake(port = 0): Promise<Fake> {
   const held: Array<() => void> = [];
   const keys = new Map<string, string>(); // device_id:recording_id -> job id
   const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
-    tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploads: [], uploadFail: null,
+    tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploadRequests: 0, uploads: [], uploadFail: null,
     holdUploads: false, jobs: new Map(),
     releaseUploads: () => { for (const answer of held.splice(0)) answer(); },
     close: async () => {} };
   const server = http.createServer((req, res) => {
     if (req.url === '/api/v1/recordings') {
+      fake.uploadRequests += 1;
       receiveUpload(req, (record) => {
         if (record) fake.uploads.push(record);
         const answer = () => answerUpload(fake, keys, req, res, record);
@@ -375,6 +379,27 @@ function answerUpload(fake: Fake, keys: Map<string, string>, req: http.IncomingM
     model: typeof meta.model === 'string' ? meta.model : 'large-v3',
     strategy: strategy ?? 'local',
   });
+}
+
+/**
+ * A raw TCP server for misbehaving answers: `onRequest` gets each socket once the
+ * first bytes of a request arrived.
+ */
+export async function startRaw(onRequest: (socket: net.Socket) => void): Promise<{ url: string; close(): Promise<void> }> {
+  const sockets = new Set<net.Socket>();
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    socket.on('error', () => undefined);
+    socket.once('data', () => onRequest(socket));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    close: () => new Promise<void>((resolve) => {
+      for (const socket of sockets) socket.destroy();
+      server.close(() => resolve());
+    }),
+  };
 }
 
 /** A port on 127.0.0.1 that nothing listens on. */
