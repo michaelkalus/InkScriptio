@@ -1772,7 +1772,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
             if transcription.owner_id:
                 from core.transcription_policy import allowed_methods
                 owner = transcription.owner
-                if owner.profile.is_transcription_secure:
+                # A missing profile fails closed with the same fixed message.
+                profile = getattr(owner, 'profile', None)
+                if profile is None or profile.is_transcription_secure:
                     logger.warning(f"Transcription {transcription.id} denied at execution time: secure_mode")
                     raise Exception("Cloud processing is no longer allowed for this account.")
                 if is_cloud_model and model_choice not in allowed_methods(owner)['cloud']:

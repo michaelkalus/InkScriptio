@@ -22,6 +22,8 @@ GOOGLE = 'google-stt'
 OPENAI = 'openai-whisper'
 LOCAL = Transcription.Strategy.LOCAL
 CLOUD = Transcription.Strategy.CLOUD
+NO_LOCAL_MODEL_CS = ('The selected model does not support Czech. '
+                     'Choose another model or language.')
 
 
 def wav_bytes():
@@ -80,14 +82,16 @@ class PolicyWebBase(TestCase):
                 reverse('core:file_create_transcription', kwargs={'pk': media.pk}),
                 {'strategy': strategy, 'model': model, 'language': language})
 
-    def post_recording(self, **extra):
+    def post_recording(self, dispatch_error=None, **extra):
         data = {'audio': SimpleUploadedFile('r.wav', wav_bytes(), content_type='audio/wav'),
                 'language': 'cs', 'mode': 'record'}
         data.update(extra)
         with mock.patch('core.views.magic.from_buffer', return_value='audio/webm'), \
-                mock.patch('core.tasks.transcribe_audio.delay', return_value=mock.MagicMock(id='t1')), \
+                mock.patch('core.tasks.transcribe_audio.delay', return_value=mock.MagicMock(id='t1'),
+                           side_effect=dispatch_error) as self.batch_task, \
                 mock.patch('core.tasks.post_process_live_recording.delay',
-                           return_value=mock.MagicMock(id='t2')):
+                           return_value=mock.MagicMock(id='t2'),
+                           side_effect=dispatch_error) as self.live_task:
             return self.client.post(reverse('core:record_upload'), data)
 
 
@@ -204,7 +208,7 @@ class RecordUploadTest(PolicyWebBase):
         self.missing.update({TURBO, PARAKEET})
         resp = self.post_recording()
         self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json(), {'error': 'Model small is not available'})
+        self.assertEqual(resp.json(), {'error': NO_LOCAL_MODEL_CS})
         self.assertFalse(Transcription.objects.exists())
         self.assertFalse(LiveSession.objects.exists())
 
@@ -229,16 +233,57 @@ class RecordUploadTest(PolicyWebBase):
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(resp.json(), {'error': 'Cloud processing is disabled in secure mode'})
 
-    def test_live_session_reuse_is_refused(self):
+    def test_repeated_live_session_upload_returns_the_stored_recording(self):
+        # A browser retry after a lost response gets the first answer again.
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
         first = self.post_recording(session_id=str(session.id))
         self.assertEqual(first.status_code, 200, first.content)
+        self.batch_task.assert_called_once()
         resp = self.post_recording(session_id=str(session.id))
-        self.assertEqual(resp.status_code, 409)
-        self.assertEqual(resp.json(), {'error': 'This recording has already been uploaded.'})
-        self.assertEqual(Transcription.objects.filter(owner=self.user).count(), 1)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json(), first.json())
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual(resp.json()['transcription_id'], str(t.pk))
         self.assertEqual(MediaFile.objects.filter(owner=self.user).count(), 1)
+        self.batch_task.assert_not_called()
+        self.live_task.assert_not_called()
+        self.assertEqual(
+            AuditEvent.objects.filter(event_type=AuditEvent.EventType.UPLOAD_FILE).count(), 1)
+
+    def test_live_session_upload_dispatch_failure_keeps_the_session_for_a_retry(self):
+        segments = [{'text': 'Hi.', 'start': 0.0, 'end': 1.0}]
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs',
+            streaming_segments=segments)
+        with self.assertLogs('core.views', 'ERROR'):
+            resp = self.post_recording(session_id=str(session.id),
+                                       dispatch_error=OSError('broker down'))
+        self.assertEqual(resp.status_code, 503)
+        self.assertEqual(resp.json(),
+                         {'error': 'The transcription could not be queued. Try again in a moment.'})
+        self.assertFalse(Transcription.objects.exists())
+        self.assertFalse(MediaFile.objects.exists())
+        session.refresh_from_db()
+        self.assertIsNone(session.transcription_id)
+        self.assertEqual(session.status, 'stopped')
+        self.assertEqual(session.streaming_segments, segments)
+        self.assertFalse(AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.UPLOAD_FILE).exists())
+
+        retry = self.post_recording(session_id=str(session.id))
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.live_task.assert_called_once()
+        session.refresh_from_db()
+        self.assertEqual(str(session.transcription_id), retry.json()['transcription_id'])
+
+    def test_record_only_upload_dispatch_failure_leaves_nothing_behind(self):
+        with self.assertLogs('core.views', 'ERROR'):
+            resp = self.post_recording(dispatch_error=OSError('broker down'))
+        self.assertEqual(resp.status_code, 503)
+        self.assertFalse(Transcription.objects.exists())
+        self.assertFalse(MediaFile.objects.exists())
+        self.assertFalse(LiveSession.objects.exists())
 
     def test_live_session_without_segments_and_disallowed_model_falls_back_to_local(self):
         # Deepgram is enabled for live transcription only, not for batch jobs.
@@ -247,10 +292,8 @@ class RecordUploadTest(PolicyWebBase):
         self.site.save()
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs')
-        with mock.patch('core.tasks.transcribe_cloud_task.delay') as cloud_task:
-            resp = self.post_recording(session_id=str(session.id))
+        resp = self.post_recording(session_id=str(session.id))
         self.assertEqual(resp.status_code, 200, resp.content)
-        cloud_task.assert_not_called()
         t = Transcription.objects.get(owner=self.user)
         self.assertEqual(t.processing_strategy, LOCAL)
         self.assertIn(t.whisper_model, allowed_methods(self.user)['local'])
@@ -299,7 +342,7 @@ class RecordUploadTest(PolicyWebBase):
             owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
         resp = self.post_recording(session_id=str(session.id))
         self.assertEqual(resp.status_code, 400)
-        self.assertEqual(resp.json(), {'error': 'Model small is not available'})
+        self.assertEqual(resp.json(), {'error': NO_LOCAL_MODEL_CS})
         self.assertFalse(Transcription.objects.exists())
         self.assertFalse(MediaFile.objects.exists())
 

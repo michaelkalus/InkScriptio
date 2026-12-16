@@ -87,3 +87,12 @@ class CloudJobPolicyTest(TestCase):
         provider, _email = self.run_cloud_task(t)
         provider.assert_called_once()
         self.assertEqual(t.status, Transcription.Status.COMPLETED)
+
+    def test_cloud_job_of_owner_without_profile_fails_closed(self):
+        t = self.make_job()
+        self.user.profile.delete()
+        provider, _email = self.run_cloud_task(t)
+        provider.assert_not_called()
+        self.assertEqual(t.status, Transcription.Status.FAILED)
+        self.assertEqual(t.error_message,
+                         'Cloud processing is no longer allowed for this account.')

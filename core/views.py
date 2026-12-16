@@ -2520,16 +2520,19 @@ def record_upload(request):
     if detected_mime not in allowed:
         return JsonResponse({'error': _('Invalid file type: %(mime)s') % {'mime': detected_mime}}, status=400)
 
-    def method_error(exc, language):
-        if exc.reason == 'language_unsupported':
-            error = _('The selected model does not support %(language)s. Choose another model or language.') % {
-                'language': transcription_languages.label(language),
-            }
-        else:
-            error = _('Model %(model)s is not available') % {
-                'model': request.user.profile.effective_default_model,
-            }
+    def method_error(language):
+        # Only language_unsupported / none_available reach here: no allowed local
+        # model fits. Do not name the user's default, it may be unrelated.
+        error = _('The selected model does not support %(language)s. Choose another model or language.') % {
+            'language': transcription_languages.label(language),
+        }
         return JsonResponse({'error': error}, status=400)
+
+    def upload_answer(transcription):
+        return JsonResponse({
+            'transcription_id': str(transcription.id),
+            'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
+        })
 
     # Get or create LiveSession
     from core.models import LiveSession
@@ -2542,7 +2545,9 @@ def record_upload(request):
         except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': _('Session not found')}, status=404)
         if session.transcription_id:
-            return JsonResponse({'error': _('This recording has already been uploaded.')}, status=409)
+            # Already uploaded (a retry after a lost response): answer as the first
+            # upload did, store nothing and dispatch nothing.
+            return upload_answer(session.transcription)
         if not session.streaming_segments:
             # No live text: a full batch job starts, so the stored method must be
             # allowed now; otherwise the record-only fallback applies.
@@ -2558,16 +2563,16 @@ def record_upload(request):
                     else:
                         method = resolve_method(
                             request.user, strategy='local', language=session.language)
-                except MethodNotAllowed as exc:
-                    return method_error(exc, session.language)
+                except MethodNotAllowed:
+                    return method_error(session.language)
                 replaced_default = True
     else:
         # Record-only mode -- no WebSocket session was created.
         # The user's defaults, or an allowed local model when they cannot be used.
         try:
             method = resolve_method(request.user, language=language, language_fallback=True)
-        except MethodNotAllowed as exc:
-            return method_error(exc, language)
+        except MethodNotAllowed:
+            return method_error(language)
         replaced_default = method.replaced_default
         session = LiveSession.objects.create(
             owner=request.user,
@@ -2663,21 +2668,40 @@ def record_upload(request):
     # Tags first so automation triggers see them when the task completes
     attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
 
-    # Update session
+    # Update session (before dispatch: the live task finds the session by its transcription)
+    previous_status = session.status
     session.transcription = transcription
     session.status = 'uploading'
     session.audio_duration_seconds = duration
     session.save()
 
     # Trigger appropriate Celery task
-    if streaming_segments:
-        # Live mode: segments already exist, only need diarization
-        from core.tasks import post_process_live_recording
-        task = post_process_live_recording.delay(str(transcription.id))
-    else:
-        # Record-only mode: need full transcription
-        from core.tasks import transcribe_audio
-        task = transcribe_audio.delay(str(transcription.id))
+    try:
+        if streaming_segments:
+            # Live mode: segments already exist, only need diarization
+            from core.tasks import post_process_live_recording
+            task = post_process_live_recording.delay(str(transcription.id))
+        else:
+            # Record-only mode: need full transcription
+            from core.tasks import transcribe_audio
+            task = transcribe_audio.delay(str(transcription.id))
+    except Exception:
+        # The job never reached the queue (broker down...). Unlink the session first
+        # (deleting the transcription would cascade to it and its live text), drop
+        # what this request stored, and let the browser retry the upload.
+        logger.exception("Could not queue recording %s", transcription.id)
+        session.transcription = None
+        session.status = previous_status
+        session.save(update_fields=['transcription', 'status'])
+        transcription.delete()
+        if media_file.file:
+            media_file.file.delete(save=False)
+        media_file.delete()
+        if not session_id:
+            session.delete()  # created by this request for a record-only upload
+        return JsonResponse(
+            {'error': _('The transcription could not be queued. Try again in a moment.')},
+            status=503)
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 
@@ -2695,10 +2719,7 @@ def record_upload(request):
         details['replaced_default'] = True
     AuditEvent.log(AuditEvent.EventType.UPLOAD_FILE, request=request, details=details)
 
-    return JsonResponse({
-        'transcription_id': str(transcription.id),
-        'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
-    })
+    return upload_answer(transcription)
 
 
 # ---------------------------------------------------------------------------
