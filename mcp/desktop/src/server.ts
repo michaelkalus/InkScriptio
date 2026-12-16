@@ -8,6 +8,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
 import { ConfigError, insecureWarning, loadConfig, type Config } from './config.ts';
 import { unexpected } from './errors.ts';
+import { getJob } from './jobs.ts';
 import { CLIENT_INFO, errorResult, RemoteError, RemoteTools, type ToolDef, type ToolResult } from './remote.ts';
 import { UploadManager, uploadRecording } from './uploads.ts';
 
@@ -95,6 +96,7 @@ export class Bridge {
   #failed = false;
   #retryTimer: NodeJS.Timeout | null = null;
   #retryDelay = RETRY_FIRST_MS;
+  readonly #closing = new AbortController();
 
   constructor(config: Config | null, configProblem: string | null) {
     this.remote = config ? new RemoteTools(config) : null;
@@ -156,19 +158,25 @@ export class Bridge {
     return [...LOCAL_TOOLS, FALLBACK_WHOAMI];
   }
 
-  async #callLocal(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+  async #callLocal(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
     if (!this.remote || !this.uploads) return errorResult(this.configProblem ?? NOT_AVAILABLE);
     if (name === 'upload_recording') return uploadRecording(args, this.remote, this.uploads);
+    if (name === 'get_job') {
+      const stop = signal ? AbortSignal.any([signal, this.#closing.signal]) : this.#closing.signal;
+      return getJob(args, this.remote, this.uploads, { signal: stop });
+    }
     return errorResult(NOT_AVAILABLE);
   }
 
-  /** The client went away: running uploads stop. */
+  /** The client went away: running uploads and waits stop. */
   close(): void {
+    this.#closing.abort();
     this.uploads?.abortAll();
   }
 
-  async callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    if (LOCAL_NAMES.has(name)) return this.#callLocal(name, args);
+  /** `signal` is aborted when the client cancels the call. */
+  async callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
+    if (LOCAL_NAMES.has(name)) return this.#callLocal(name, args, signal);
     if (this.remote) {
       let result: ToolResult;
       try {
@@ -192,9 +200,9 @@ export function createServer(bridge: Bridge): Server {
     { capabilities: { tools: { listChanged: true } }, instructions: INSTRUCTIONS },
   );
   server.setRequestHandler('tools/list', async () => ({ tools: await bridge.listTools() }));
-  server.setRequestHandler('tools/call', async (request) => {
+  server.setRequestHandler('tools/call', async (request, ctx) => {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
-    return bridge.callTool(request.params.name, args);
+    return bridge.callTool(request.params.name, args, ctx.mcpReq.signal);
   });
   server.onclose = () => bridge.close();
   bridge.onListChanged = () => {

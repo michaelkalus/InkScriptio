@@ -67,12 +67,15 @@ async function contentHash(file: OpenedUpload): Promise<string> {
 export class UploadManager {
   readonly config: Config;
   readonly #waitMs: number;
+  readonly idleMs: number | undefined;
   readonly #states = new Map<string, UploadState>();
   readonly #running = new Map<string, { state: UploadState; abort: AbortController }>();
 
-  constructor(config: Config, options: { waitMs?: number } = {}) {
+  /** `idleMs` overrides the idle timeout of server requests (tests). */
+  constructor(config: Config, options: { waitMs?: number; idleMs?: number } = {}) {
     this.config = config;
     this.#waitMs = options.waitMs ?? WAIT_MS;
+    this.idleMs = options.idleMs;
   }
 
   /**
@@ -139,6 +142,7 @@ export class UploadManager {
         meta: body,
         signal,
         onProgress: (sent) => { state.sentBytes = sent; },
+        idleMs: this.idleMs,
       });
       this.#accept(state, answer.status, answer.body, answer.retryAfter);
     } catch (error) {

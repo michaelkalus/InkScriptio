@@ -2,6 +2,7 @@
 // over stdio, the way Claude Desktop runs it.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -288,4 +289,18 @@ test('plain http to another host is warned about on stderr, loopback is not', as
   assert.ok(!remote.stderr.includes(FAKE_KEY));
   const local = await runRaw({ INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY }, HANDSHAKE.slice(0, 1), 1);
   assert.ok(!local.stderr.includes('plain http'));
+});
+
+test('get_job reports a job through the bundle', async () => {
+  const id = randomUUID();
+  fake.jobs.set(id, { status: 'processing' });
+  const client = await connect({ INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY });
+  try {
+    const result = await client.callTool({ name: 'get_job', arguments: { job_id: id, wait_seconds: 0 } });
+    assert.equal(text(result), `Job ${id}: processing.`);
+    assert.ok(!result.isError);
+  } finally {
+    await client.close();
+    fake.jobs.delete(id);
+  }
 });

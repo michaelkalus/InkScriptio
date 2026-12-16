@@ -415,3 +415,23 @@ test('a network error mid-stream closes the handle', async () => {
     await raw.close();
   }
 });
+
+test('a server that stalls after the upload fails after the idle timeout and frees the file', async () => {
+  // Reads the whole body and never answers.
+  const raw = await startRaw((socket) => socket.resume());
+  try {
+    const current = new UploadManager({ ...config, serverUrl: raw.url }, { idleMs: 200 });
+    const file = await write('stalled.wav', wav());
+    const opened = await openUpload(file, [allowed]);
+    const started = Date.now();
+    const state = await current.start(opened, { title: 'stalled.wav' });
+    assert.ok(Date.now() - started < 5000);
+    assert.equal(state.phase, 'failed');
+    assert.equal(state.error, `Cannot reach InkScriptio at ${raw.url}. Check the address and your network.`);
+    assert.equal(opened.handle.fd, -1);
+    const again = await current.start(await openUpload(file, [allowed]), { title: 'stalled.wav' });
+    assert.notEqual(again.uploadId, state.uploadId);
+  } finally {
+    await raw.close();
+  }
+});

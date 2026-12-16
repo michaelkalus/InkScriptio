@@ -1,5 +1,5 @@
-// In-process fake of the InkScriptio /mcp endpoint (core/mcp/views.py, protocol.py)
-// and of POST /api/v1/recordings (core/api_v1/jobs.py upload_recording).
+// In-process fake of the InkScriptio /mcp endpoint (core/mcp/views.py, protocol.py),
+// of POST /api/v1/recordings and of GET /api/v1/jobs/<id> (core/api_v1/jobs.py).
 // Stateless JSON responses, Bearer key, legacy initialize and the 2026-07-28 era.
 import { createHash, randomUUID } from 'node:crypto';
 import http from 'node:http';
@@ -92,8 +92,18 @@ export interface Fake {
   /** Uploads are read but not answered until releaseUploads(). */
   holdUploads: boolean;
   releaseUploads(): void;
-  /** Job payloads by job id, as the replay of an idempotent upload reports them. */
+  /**
+   * Job payloads by job id (job_status_payload: status, transcript, summary,
+   * ai_disclosure, error), as polling and the replay of an upload report them.
+   * Every job in the map belongs to FAKE_KEY; any other id is 404.
+   */
   jobs: Map<string, Record<string, unknown>>;
+  /** Path and query of every GET /api/v1/jobs/... request. */
+  jobRequests: string[];
+  /** Called with the job id before each job request is answered; may change fake.jobs. */
+  onJobRequest: ((jobId: string) => void) | null;
+  /** HTTP failure for job requests. */
+  jobFail: Failure | null;
   requests: Recorded[];
   fail: Failure | null;
   /** HTTP failure for calls of one tool only. */
@@ -125,7 +135,7 @@ export async function startFake(port = 0): Promise<Fake> {
   const keys = new Map<string, string>(); // device_id:recording_id -> job id
   const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
     tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploadRequests: 0, uploads: [], uploadFail: null,
-    holdUploads: false, jobs: new Map(),
+    holdUploads: false, jobs: new Map(), jobRequests: [], onJobRequest: null, jobFail: null,
     releaseUploads: () => { for (const answer of held.splice(0)) answer(); },
     close: async () => {} };
   const server = http.createServer((req, res) => {
@@ -137,6 +147,11 @@ export async function startFake(port = 0): Promise<Fake> {
         if (fake.holdUploads) held.push(answer);
         else answer();
       });
+      return;
+    }
+    if (req.url?.startsWith('/api/v1/jobs/')) {
+      req.resume();
+      req.on('end', () => answerJob(fake, req, res));
       return;
     }
     const chunks: Buffer[] = [];
@@ -379,6 +394,49 @@ function answerUpload(fake: Fake, keys: Map<string, string>, req: http.IncomingM
     model: typeof meta.model === 'string' ? meta.model : 'large-v3',
     strategy: strategy ?? 'local',
   });
+}
+
+const JOB_FORMATS = ['text', 'segments', 'txt', 'srt', 'vtt'];
+
+/** Like core/api_v1/jobs.py job_status for the text format. */
+function answerJob(fake: Fake, req: http.IncomingMessage, res: http.ServerResponse): void {
+  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+    res.end(JSON.stringify(body));
+  };
+  const url = new URL(req.url ?? '/', 'http://fake');
+  fake.jobRequests.push(`${url.pathname}${url.search}`);
+  if (req.method !== 'GET') {
+    send(405, { error: 'method not allowed' }, { Allow: 'GET' });
+    return;
+  }
+  if (req.headers.authorization !== `Bearer ${FAKE_KEY}`) {
+    send(401, { error: 'invalid api key' }, { 'WWW-Authenticate': 'Bearer' });
+    return;
+  }
+  if (fake.jobFail) {
+    send(fake.jobFail.status, fake.jobFail.body, fake.jobFail.headers);
+    return;
+  }
+  const format = url.searchParams.get('format') || 'text';
+  if (!JOB_FORMATS.includes(format)) {
+    send(400, { error: 'unsupported format', supported: JOB_FORMATS });
+    return;
+  }
+  const jobId = decodeURIComponent(url.pathname.slice('/api/v1/jobs/'.length)).toLowerCase();
+  fake.onJobRequest?.(jobId);
+  const payload = fake.jobs.get(jobId);
+  if (!payload) {
+    send(404, { error: 'not found' });
+    return;
+  }
+  if (url.searchParams.get('fields') === 'status') {
+    const slim: Record<string, unknown> = { job_id: jobId, status: payload.status };
+    if (payload.status === 'error') slim.error = payload.error;
+    send(200, slim);
+    return;
+  }
+  send(200, payload);
 }
 
 /**

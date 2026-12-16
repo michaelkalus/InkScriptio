@@ -1,6 +1,7 @@
-// REST API v1 of the server: POST /api/v1/recordings as a streamed multipart body.
-// The body has an exact Content-Length (Django's multipart parser sees an empty
-// upload without one) and the file is never held in memory as a whole.
+// REST API v1 of the server: POST /api/v1/recordings as a streamed multipart body,
+// and GET /api/v1/jobs/<id>. The upload body has an exact Content-Length (Django's
+// multipart parser sees an empty upload without one) and the file is never held in
+// memory as a whole. Redirects are not followed; the key travels only in Authorization.
 import { randomBytes } from 'node:crypto';
 import type { FileHandle } from 'node:fs/promises';
 import http from 'node:http';
@@ -14,6 +15,8 @@ const CHUNK_BYTES = 64 * 1024;
 // Only the start of an answer is read. A replay of a finished job carries the whole
 // transcript after job_id and status; those two are then taken from the start.
 const MAX_ANSWER_BYTES = 64 * 1024;
+// A request that receives no bytes for this long fails as a network error.
+const IDLE_MS = 30_000;
 
 export interface UploadFile {
   handle: FileHandle;
@@ -25,6 +28,8 @@ export interface HttpAnswer {
   status: number;
   body: unknown;
   retryAfter?: string;
+  /** The answer was longer than the cap; body holds only what `leadingFields` found, if asked. */
+  cut?: boolean;
 }
 
 /** The connection failed before an answer arrived (network, abort). */
@@ -57,7 +62,29 @@ function leadingFields(text: string): Record<string, string> | null {
   return Object.keys(fields).length ? fields : null;
 }
 
-function readAnswer(response: http.IncomingMessage): Promise<HttpAnswer> {
+/** A timer that fires after `ms` without a touch. */
+function idleTimer(ms: number, fire: () => void): { touch(): void; stop(): void } {
+  let timer: NodeJS.Timeout | undefined;
+  return {
+    touch() {
+      clearTimeout(timer);
+      timer = setTimeout(fire, ms);
+    },
+    stop() {
+      clearTimeout(timer);
+      timer = undefined;
+    },
+  };
+}
+
+interface ReadOptions {
+  maxBytes: number;
+  /** Parse the leading job_id and status of an answer longer than maxBytes. */
+  leading: boolean;
+  onData: () => void;
+}
+
+function readAnswer(response: http.IncomingMessage, options: ReadOptions): Promise<HttpAnswer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let length = 0;
@@ -68,7 +95,7 @@ function readAnswer(response: http.IncomingMessage): Promise<HttpAnswer> {
       const text = Buffer.concat(chunks).toString('utf8');
       let body: unknown = null;
       if (cut) {
-        body = leadingFields(text);
+        body = options.leading ? leadingFields(text) : null;
       } else {
         try {
           body = JSON.parse(text);
@@ -77,11 +104,12 @@ function readAnswer(response: http.IncomingMessage): Promise<HttpAnswer> {
         }
       }
       const retryAfter = response.headers['retry-after'];
-      resolve({ status: response.statusCode ?? 0, body, retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined });
+      resolve({ status: response.statusCode ?? 0, body, retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined, cut });
     };
     response.on('data', (chunk: Buffer) => {
       if (settled) return;
-      const room = MAX_ANSWER_BYTES - length;
+      options.onData();
+      const room = options.maxBytes - length;
       chunks.push(chunk.subarray(0, room));
       length += Math.min(chunk.length, room);
       if (chunk.length > room) {
@@ -106,6 +134,7 @@ export async function postRecording(options: {
   meta: Record<string, unknown>;
   signal: AbortSignal;
   onProgress: (sentBytes: number) => void;
+  idleMs?: number;
 }): Promise<HttpAnswer> {
   const { file, signal, onProgress } = options;
   const boundary = `----inkscriptio-${randomBytes(12).toString('hex')}`;
@@ -134,8 +163,20 @@ export async function postRecording(options: {
       'User-Agent': `${CLIENT_INFO.name}/${CLIENT_INFO.version}`,
     },
   });
+  // Once the body is sent (or an answer started), the server must keep sending bytes.
+  let stalled: (error: NetworkError) => void = () => {};
+  const idleFired = new Promise<never>((_, reject) => { stalled = reject; });
+  idleFired.catch(() => undefined);
+  const idle = idleTimer(options.idleMs ?? IDLE_MS, () => {
+    stalled(new NetworkError('no answer'));
+    request.destroy();
+  });
   const answer = new Promise<HttpAnswer>((resolve, reject) => {
-    request.once('response', (response) => { readAnswer(response).then(resolve, reject); });
+    request.once('response', (response) => {
+      idle.touch();
+      readAnswer(response, { maxBytes: MAX_ANSWER_BYTES, leading: true, onData: () => idle.touch() })
+        .then(resolve, reject);
+    });
     request.once('error', () => reject(new NetworkError('request failed')));
   });
   // The server may answer (413, 401) before the body is sent; that answer wins.
@@ -164,16 +205,71 @@ export async function postRecording(options: {
   // written, and the server may have stopped reading), or the end of the body and
   // then the answer. A write error after an early answer does not hide it.
   const sending = pipeline(Readable.from(body()), request).then(
-    () => answer,
+    () => {
+      idle.touch();
+      return answer;
+    },
     (error) => (changed ? Promise.reject(error) : answer),
   );
   try {
-    return await Promise.race([answer, sending]);
+    return await Promise.race([answer, sending, idleFired]);
   } catch (error) {
     if (changed) throw new FileChanged('size changed');
     throw error instanceof NetworkError ? error : new NetworkError('request failed');
   } finally {
+    idle.stop();
     // Stops writing the rest of the body once the answer is in.
     request.destroy();
   }
+}
+
+/**
+ * GET /api/v1/jobs/<id>, with `?fields=status` when `statusOnly`. An answer longer
+ * than `maxBytes` comes back with `cut` (and for statusOnly its leading job_id and
+ * status). Throws NetworkError when no complete answer arrived.
+ */
+export function fetchJob(options: {
+  serverUrl: string;
+  apiKey: string;
+  jobId: string;
+  statusOnly: boolean;
+  maxBytes?: number;
+  signal?: AbortSignal;
+  idleMs?: number;
+}): Promise<HttpAnswer> {
+  const suffix = options.statusOnly ? '?fields=status' : '';
+  const url = new URL(`${options.serverUrl}/api/v1/jobs/${encodeURIComponent(options.jobId)}${suffix}`);
+  const client = url.protocol === 'https:' ? https : http;
+  return new Promise<HttpAnswer>((resolve, reject) => {
+    const request = client.request(url, {
+      method: 'GET',
+      signal: options.signal,
+      headers: {
+        Authorization: `Bearer ${options.apiKey}`,
+        Accept: 'application/json',
+        'User-Agent': `${CLIENT_INFO.name}/${CLIENT_INFO.version}`,
+      },
+    });
+    const idle = idleTimer(options.idleMs ?? IDLE_MS, () => {
+      reject(new NetworkError('no answer'));
+      request.destroy();
+    });
+    idle.touch();
+    request.once('response', (response) => {
+      idle.touch();
+      readAnswer(response, {
+        maxBytes: options.maxBytes ?? MAX_ANSWER_BYTES,
+        leading: options.statusOnly,
+        onData: () => idle.touch(),
+      }).then(resolve, reject).finally(() => {
+        idle.stop();
+        response.destroy();
+      });
+    });
+    request.once('error', () => {
+      idle.stop();
+      reject(new NetworkError('request failed'));
+    });
+    request.end();
+  });
 }
