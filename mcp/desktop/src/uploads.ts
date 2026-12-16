@@ -20,6 +20,8 @@ const STRATEGIES = new Set(['local', 'cloud']);
 // The server address may be wrong or hostile: values from its answer reach the model
 // only in the shapes the real server produces (Transcription.id is a uuid4).
 const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// Upload ids this extension issues; distinct from job ids, so get_job can tell them apart.
+export const UPLOAD_ID = /^upload-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // Model keys and language codes, from the server and from the tool input alike.
 const CODE = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -89,7 +91,7 @@ export class UploadManager {
       await file.handle.close().catch(() => undefined);
       return { ...running.state };
     }
-    const state: UploadState = { uploadId: randomUUID(), phase: 'uploading', sentBytes: 0, totalBytes: file.size };
+    const state: UploadState = { uploadId: `upload-${randomUUID()}`, phase: 'uploading', sentBytes: 0, totalBytes: file.size };
     const abort = new AbortController();
     this.#running.set(file.realPath, { state, abort });
     this.#states.set(state.uploadId, state);

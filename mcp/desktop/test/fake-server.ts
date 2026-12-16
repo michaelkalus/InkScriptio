@@ -56,6 +56,14 @@ export const FAKE_WHOAMI = {
   default_method: { model: 'large-v3', strategy: 'local' },
 };
 
+export const FAKE_ME = {
+  user: { username: 'alice', name: 'Alice' },
+  key: { name: 'desktop', prefix: 'ink_test', scopes: ['read', 'upload'] },
+  sharing_enabled: true,
+  read_blocked_by_secure_mode: false,
+  read_blocked_by_sign_in_age: false,
+};
+
 export interface Failure {
   status: number;
   body: unknown;
@@ -104,6 +112,14 @@ export interface Fake {
   onJobRequest: ((jobId: string) => void) | null;
   /** HTTP failure for job requests. */
   jobFail: Failure | null;
+  /** GET /api/v1/me answer (core/api_v1/read.py me); tests may change it. */
+  me: Record<string, unknown>;
+  /** Number of GET /api/v1/me requests. */
+  meRequests: number;
+  /** HTTP failure for /api/v1/me. */
+  meFail: Failure | null;
+  /** /api/v1/me closes the connection without an answer. */
+  meDrop: boolean;
   requests: Recorded[];
   fail: Failure | null;
   /** HTTP failure for calls of one tool only. */
@@ -136,6 +152,7 @@ export async function startFake(port = 0): Promise<Fake> {
   const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
     tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploadRequests: 0, uploads: [], uploadFail: null,
     holdUploads: false, jobs: new Map(), jobRequests: [], onJobRequest: null, jobFail: null,
+    me: structuredClone(FAKE_ME), meRequests: 0, meFail: null, meDrop: false,
     releaseUploads: () => { for (const answer of held.splice(0)) answer(); },
     close: async () => {} };
   const server = http.createServer((req, res) => {
@@ -147,6 +164,11 @@ export async function startFake(port = 0): Promise<Fake> {
         if (fake.holdUploads) held.push(answer);
         else answer();
       });
+      return;
+    }
+    if (req.url === '/api/v1/me') {
+      req.resume();
+      req.on('end', () => answerMe(fake, req, res));
       return;
     }
     if (req.url?.startsWith('/api/v1/jobs/')) {
@@ -394,6 +416,27 @@ function answerUpload(fake: Fake, keys: Map<string, string>, req: http.IncomingM
     model: typeof meta.model === 'string' ? meta.model : 'large-v3',
     strategy: strategy ?? 'local',
   });
+}
+
+function answerMe(fake: Fake, req: http.IncomingMessage, res: http.ServerResponse): void {
+  fake.meRequests += 1;
+  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+    res.end(JSON.stringify(body));
+  };
+  if (fake.meDrop) {
+    req.socket.destroy();
+    return;
+  }
+  if (req.headers.authorization !== `Bearer ${FAKE_KEY}`) {
+    send(401, { error: 'invalid api key' }, { 'WWW-Authenticate': 'Bearer' });
+    return;
+  }
+  if (fake.meFail) {
+    send(fake.meFail.status, fake.meFail.body, fake.meFail.headers);
+    return;
+  }
+  send(200, fake.me);
 }
 
 const JOB_FORMATS = ['text', 'segments', 'txt', 'srt', 'vtt'];

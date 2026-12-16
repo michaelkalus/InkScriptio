@@ -43,7 +43,8 @@ export const LOCAL_TOOLS: ToolDef[] = [
   {
     name: 'get_job',
     description: 'Show the state of a transcription started with upload_recording, waiting up to '
-      + 'wait_seconds for a change. Accepts the job id or the upload id it returned.',
+      + 'wait_seconds for a change. Accepts the job id or the upload id it returned. Page offsets '
+      + 'refer to the current text and may shift if the transcript is edited.',
     inputSchema: {
       type: 'object',
       properties: {

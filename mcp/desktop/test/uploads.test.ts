@@ -188,7 +188,7 @@ test('slow server returns uploading state, later done', async () => {
     // The body arrives; the answer is held until the wait is over.
     const result = await upload({ path: file }, current);
     assert.notEqual(result.isError, true);
-    const match = /^Still uploading: (\d+) % of 0\.2 MB\. Call get_job with id ([0-9a-f-]{36})\.$/.exec(text(result));
+    const match = /^Still uploading: (\d+) % of 0\.2 MB\. Call get_job with id (upload-[0-9a-f-]{36})\.$/.exec(text(result));
     assert.ok(match, text(result));
     const uploadId = match[2];
     assert.equal(current.get(uploadId)?.phase, 'uploading');
@@ -430,6 +430,26 @@ test('a server that stalls after the upload fails after the idle timeout and fre
     assert.equal(state.error, `Cannot reach InkScriptio at ${raw.url}. Check the address and your network.`);
     assert.equal(opened.handle.fd, -1);
     const again = await current.start(await openUpload(file, [allowed]), { title: 'stalled.wav' });
+    assert.notEqual(again.uploadId, state.uploadId);
+  } finally {
+    await raw.close();
+  }
+});
+
+test('a server that stops reading during the upload fails after the idle timeout and frees the file', async () => {
+  // Takes the first bytes, then reads nothing more and never answers.
+  const raw = await startRaw((socket) => socket.pause());
+  try {
+    const current = new UploadManager({ ...config, serverUrl: raw.url }, { idleMs: 300 });
+    const file = await write('stuck.wav', wav(16 * 1024 * 1024));
+    const opened = await openUpload(file, [allowed]);
+    const started = Date.now();
+    const state = await current.start(opened, { title: 'stuck.wav' });
+    assert.ok(Date.now() - started < 10000);
+    assert.equal(state.phase, 'failed');
+    assert.equal(state.error, `Cannot reach InkScriptio at ${raw.url}. Check the address and your network.`);
+    assert.equal(opened.handle.fd, -1);
+    const again = await current.start(await openUpload(file, [allowed]), { title: 'stuck.wav' });
     assert.notEqual(again.uploadId, state.uploadId);
   } finally {
     await raw.close();

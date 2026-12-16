@@ -163,7 +163,8 @@ export async function postRecording(options: {
       'User-Agent': `${CLIENT_INFO.name}/${CLIENT_INFO.version}`,
     },
   });
-  // Once the body is sent (or an answer started), the server must keep sending bytes.
+  // The server must keep taking the body and then keep sending the answer: every
+  // chunk the request takes and every answer chunk restarts the idle timer.
   let stalled: (error: NetworkError) => void = () => {};
   const idleFired = new Promise<never>((_, reject) => { stalled = reject; });
   idleFired.catch(() => undefined);
@@ -184,6 +185,7 @@ export async function postRecording(options: {
   let changed = false;
 
   async function* body() {
+    idle.touch();
     yield head;
     let sent = 0;
     const stream = file.handle.createReadStream({
@@ -192,6 +194,8 @@ export async function postRecording(options: {
     for await (const chunk of stream as AsyncIterable<Buffer>) {
       sent += chunk.length;
       onProgress(sent);
+      // Pulled only when the request has room again, so a server that stops reading stops the touches.
+      idle.touch();
       yield chunk;
     }
     if (sent !== file.size) {
@@ -223,22 +227,17 @@ export async function postRecording(options: {
   }
 }
 
-/**
- * GET /api/v1/jobs/<id>, with `?fields=status` when `statusOnly`. An answer longer
- * than `maxBytes` comes back with `cut` (and for statusOnly its leading job_id and
- * status). Throws NetworkError when no complete answer arrived.
- */
-export function fetchJob(options: {
+/** One GET of the API v1 with the bounded answer, the idle timeout and no redirects. */
+function getJson(options: {
   serverUrl: string;
   apiKey: string;
-  jobId: string;
-  statusOnly: boolean;
-  maxBytes?: number;
+  path: string;
+  maxBytes: number;
+  leading: boolean;
   signal?: AbortSignal;
   idleMs?: number;
 }): Promise<HttpAnswer> {
-  const suffix = options.statusOnly ? '?fields=status' : '';
-  const url = new URL(`${options.serverUrl}/api/v1/jobs/${encodeURIComponent(options.jobId)}${suffix}`);
+  const url = new URL(`${options.serverUrl}${options.path}`);
   const client = url.protocol === 'https:' ? https : http;
   return new Promise<HttpAnswer>((resolve, reject) => {
     const request = client.request(url, {
@@ -257,19 +256,47 @@ export function fetchJob(options: {
     idle.touch();
     request.once('response', (response) => {
       idle.touch();
-      readAnswer(response, {
-        maxBytes: options.maxBytes ?? MAX_ANSWER_BYTES,
-        leading: options.statusOnly,
-        onData: () => idle.touch(),
-      }).then(resolve, reject).finally(() => {
-        idle.stop();
-        response.destroy();
-      });
+      readAnswer(response, { maxBytes: options.maxBytes, leading: options.leading, onData: () => idle.touch() })
+        .then(resolve, reject).finally(() => {
+          idle.stop();
+          response.destroy();
+        });
     });
     request.once('error', () => {
       idle.stop();
       reject(new NetworkError('request failed'));
     });
     request.end();
+  });
+}
+
+/** GET /api/v1/me (any scope). Throws NetworkError when no complete answer arrived. */
+export function fetchMe(options: { serverUrl: string; apiKey: string; signal?: AbortSignal; idleMs?: number }): Promise<HttpAnswer> {
+  return getJson({ ...options, path: '/api/v1/me', maxBytes: MAX_ANSWER_BYTES, leading: false });
+}
+
+/**
+ * GET /api/v1/jobs/<id>, with `?fields=status` when `statusOnly`. An answer longer
+ * than `maxBytes` comes back with `cut` (and for statusOnly its leading job_id and
+ * status). Throws NetworkError when no complete answer arrived.
+ */
+export function fetchJob(options: {
+  serverUrl: string;
+  apiKey: string;
+  jobId: string;
+  statusOnly: boolean;
+  maxBytes?: number;
+  signal?: AbortSignal;
+  idleMs?: number;
+}): Promise<HttpAnswer> {
+  const suffix = options.statusOnly ? '?fields=status' : '';
+  return getJson({
+    serverUrl: options.serverUrl,
+    apiKey: options.apiKey,
+    path: `/api/v1/jobs/${encodeURIComponent(options.jobId)}${suffix}`,
+    maxBytes: options.maxBytes ?? MAX_ANSWER_BYTES,
+    leading: options.statusOnly,
+    signal: options.signal,
+    idleMs: options.idleMs,
   });
 }
