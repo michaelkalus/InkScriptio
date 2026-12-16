@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, afterEach, before, mock, test } from 'node:test';
+
+import type { Config } from '../src/config.ts';
+import { RemoteTools, type ToolResult } from '../src/remote.ts';
+import { uploadRecording, UploadManager } from '../src/uploads.ts';
+import { FAKE_KEY, FAKE_WHOAMI, startFake, type Fake } from './fake-server.ts';
+
+let fake: Fake;
+let root: string;
+let allowed: string;
+let config: Config;
+let remote: RemoteTools;
+let manager: UploadManager;
+
+before(async () => {
+  fake = await startFake();
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'ink-uploads-'));
+  allowed = path.join(root, 'Recordings');
+  await fs.mkdir(allowed);
+  await fs.mkdir(path.join(root, 'elsewhere'));
+  config = { serverUrl: fake.url, apiKey: FAKE_KEY, uploadDirs: [allowed] };
+  remote = new RemoteTools(config);
+});
+
+after(async () => {
+  manager?.abortAll();
+  await remote.close();
+  await fake.close();
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+afterEach(() => {
+  fake.uploadFail = null;
+  fake.holdUploads = false;
+  fake.releaseUploads();
+  fake.whoami = structuredClone(FAKE_WHOAMI);
+});
+
+function wav(extra = 2048): Buffer {
+  // A WAV header followed by random bytes, so every file has its own hash.
+  return Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('WAVEfmt '),
+    randomBytes(extra)]);
+}
+
+async function write(name: string, content: Buffer, dir = allowed): Promise<string> {
+  const file = path.join(dir, name);
+  await fs.writeFile(file, content);
+  return file;
+}
+
+function sha256(content: Buffer): string {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+function text(result: ToolResult): string {
+  return result.content.filter((c) => c.type === 'text').map((c) => (c as { text: string }).text).join('\n');
+}
+
+function freshManager(options: { waitMs?: number } = {}): UploadManager {
+  manager?.abortAll();
+  manager = new UploadManager(config, options);
+  return manager;
+}
+
+async function upload(args: Record<string, unknown>, current = manager ?? freshManager()): Promise<ToolResult> {
+  return uploadRecording(args, remote, current);
+}
+
+const UUID = '[0-9a-f-]{36}';
+
+test('uploads with hash recording_id and file name title', async () => {
+  freshManager();
+  const content = wav();
+  const file = await write('meeting.wav', content);
+  const before = fake.uploads.length;
+  const result = await upload({ path: file, tags: ['  team ', 'q4'], language: 'cs' });
+  assert.notEqual(result.isError, true);
+  assert.match(text(result), new RegExp(`^Uploaded "meeting\\.wav"\\. Job id ${UUID}, status queued\\. `
+    + 'Transcription runs with large-v3 \\(local\\)\\. Use get_job to wait, then read_transcript with the same id\\.$'));
+  assert.equal(fake.uploads.length, before + 1);
+  const sent = fake.uploads.at(-1)!;
+  assert.equal(sent.meta.device_id, 'inkscriptio-mcp');
+  assert.equal(sent.meta.recording_id, sha256(content));
+  assert.equal(sent.meta.title, 'meeting.wav');
+  assert.equal(sent.meta.language, 'cs');
+  assert.deepEqual(sent.meta.tags, ['team', 'q4']);
+  assert.equal('model' in sent.meta, false);
+  assert.equal('strategy' in sent.meta, false);
+  assert.equal(sent.audioSha256, sha256(content));
+  assert.equal(sent.audioBytes, content.length);
+  assert.ok(!text(result).includes(file));
+});
+
+test('second upload of the same file reports the earlier job and no transcript text', async () => {
+  freshManager();
+  const file = await write('twice.wav', wav());
+  const first = await upload({ path: file });
+  const jobId = /Job id ([0-9a-f-]{36})/.exec(text(first))![1];
+  fake.jobs.set(jobId, { status: 'done', transcript: 'SECRET_TRANSCRIPT words', summary: 'SECRET_SUMMARY',
+    ai_disclosure: { transcript: 'AI made this' } });
+  const second = await upload({ path: file });
+  assert.notEqual(second.isError, true);
+  assert.equal(text(second), `This file was uploaded before. Job id ${jobId}, status done.`);
+  assert.ok(!JSON.stringify(second).includes('SECRET'));
+});
+
+test('allow_duplicate sends a different recording_id', async () => {
+  freshManager();
+  const content = wav();
+  const file = await write('again.wav', content);
+  await upload({ path: file });
+  const second = await upload({ path: file, allow_duplicate: true });
+  assert.match(text(second), /^Uploaded "again\.wav"\./);
+  const id = fake.uploads.at(-1)!.meta.recording_id as string;
+  assert.match(id, /^[0-9a-f]{40}-[0-9a-z]+$/);
+  assert.ok(id.startsWith(sha256(content).slice(0, 40)));
+  assert.notEqual(id, fake.uploads.at(-2)!.meta.recording_id);
+});
+
+test('refused path sends nothing', async () => {
+  freshManager();
+  const outside = await write('outside.wav', wav(), path.join(root, 'elsewhere'));
+  const before = fake.uploads.length;
+  const result = await upload({ path: outside });
+  assert.equal(result.isError, true);
+  assert.equal(text(result), 'Uploads are limited to the folders chosen in the extension settings. '
+    + 'Ask the user to move the file into one of them or to add its folder there.');
+  assert.ok(!text(result).includes('outside'));
+  const relative = await upload({ path: 'Recordings/x.wav' });
+  assert.equal(text(relative), 'The path must be the absolute path of the file.');
+  const notMedia = await upload({ path: await write('notes.txt', Buffer.from('hello world')) });
+  assert.equal(text(notMedia), 'The file is not an audio or video file.');
+  assert.equal(fake.uploads.length, before);
+});
+
+test('arguments outside the limits are refused before anything is read', async () => {
+  freshManager();
+  const file = await write('args.wav', wav());
+  const before = fake.uploads.length;
+  const tagSentence = 'tags must be a list of at most 10 texts of at most 50 characters each.';
+  assert.equal(text(await upload({ path: file, tags: Array(11).fill('a') })), tagSentence);
+  assert.equal(text(await upload({ path: file, tags: ['x'.repeat(51)] })), tagSentence);
+  assert.equal(text(await upload({ path: file, tags: [3] })), tagSentence);
+  assert.equal(text(await upload({ path: file, title: 't'.repeat(201) })),
+    'title must be a text of at most 200 characters.');
+  assert.equal(text(await upload({ path: file, strategy: 'fast' })), 'strategy must be local or cloud.');
+  assert.equal(text(await upload({})), 'path must be the absolute path of the file to upload.');
+  assert.equal(fake.uploads.length, before);
+});
+
+test('file over the limit sends nothing', async () => {
+  freshManager();
+  fake.whoami.upload_max_mb = 0.001; // 1048 bytes
+  const file = await write('big.wav', wav(4096));
+  const before = fake.uploads.length;
+  const result = await upload({ path: file });
+  assert.equal(result.isError, true);
+  assert.equal(text(result), 'The file is larger than the server allows (0.001 MB).');
+  assert.equal(fake.uploads.length, before);
+});
+
+test('a key without the upload scope sends nothing', async () => {
+  freshManager();
+  fake.whoami.key = { name: 'desktop', scopes: ['read'] };
+  const before = fake.uploads.length;
+  const result = await upload({ path: await write('scope.wav', wav()) });
+  assert.equal(text(result), 'This API key lacks the "upload" permission.');
+  assert.equal(fake.uploads.length, before);
+});
+
+test('slow server returns uploading state, later done', async () => {
+  const current = freshManager();
+  const file = await write('slow.wav', wav(200_000));
+  fake.holdUploads = true;
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    const before = fake.uploads.length;
+    const pending = upload({ path: file }, current);
+    // The body arrives; the answer is held. Then 120 seconds pass.
+    while (fake.uploads.length === before) await new Promise((resolve) => setImmediate(resolve));
+    mock.timers.tick(120_000);
+    const result = await pending;
+    assert.notEqual(result.isError, true);
+    const match = /^Still uploading: (\d+) % of 0\.2 MB\. Call get_job with id ([0-9a-f-]{36})\.$/.exec(text(result));
+    assert.ok(match, text(result));
+    const uploadId = match[2];
+    assert.equal(current.get(uploadId)?.phase, 'uploading');
+
+    // A second call for the same file while it runs reports the same upload.
+    const again = await upload({ path: file }, current);
+    assert.match(text(again), new RegExp(`Call get_job with id ${uploadId}\\.$`));
+    assert.equal(fake.uploads.length, before + 1);
+
+    fake.releaseUploads();
+    while (current.get(uploadId)?.phase === 'uploading') await new Promise((resolve) => setImmediate(resolve));
+    const state = current.get(uploadId)!;
+    assert.equal(state.phase, 'done');
+    assert.equal(state.jobStatus, 'queued');
+    assert.match(state.jobId ?? '', new RegExp(`^${UUID}$`));
+    assert.equal(state.sentBytes, state.totalBytes);
+    assert.equal(state.model, 'large-v3');
+    assert.equal(state.strategy, 'local');
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('409, 413, 429 with Retry-After, 503 map to their sentences', async () => {
+  freshManager();
+  const file = await write('fail.wav', wav());
+  const cases: Array<[number, unknown, Record<string, string>, string]> = [
+    [409, { error: 'duplicate', job_id: 'x' }, {}, 'This file was already uploaded with another key; open it in InkScriptio.'],
+    [413, { error: 'file too large' }, {}, 'The file is larger than the server allows.'],
+    [429, { error: 'rate limited' }, { 'Retry-After': '42' }, 'The server asks to wait 42 seconds, then try again.'],
+    [503, { error: 'queue unavailable' }, { 'Retry-After': '60' }, 'The server asks to wait 60 seconds, then try again.'],
+  ];
+  for (const [status, body, headers, sentence] of cases) {
+    fake.uploadFail = { status, body, headers };
+    const result = await upload({ path: file });
+    assert.equal(result.isError, true, String(status));
+    assert.equal(text(result), sentence);
+  }
+});
+
+test('explicit model and strategy are sent in meta', async () => {
+  freshManager();
+  const file = await write('method.wav', wav());
+  const result = await upload({ path: file, model: 'turbo', strategy: 'cloud', title: 'Board meeting' });
+  assert.match(text(result), /^Uploaded "Board meeting"\. .*Transcription runs with turbo \(cloud\)\./);
+  const sent = fake.uploads.at(-1)!;
+  assert.equal(sent.meta.model, 'turbo');
+  assert.equal(sent.meta.strategy, 'cloud');
+  assert.equal(sent.meta.title, 'Board meeting');
+  fake.uploadFail = { status: 400, body: { error: 'transcription method not allowed', detail: 'secure_mode' } };
+  const refused = await upload({ path: file, model: 'deepgram-nova3', strategy: 'cloud', allow_duplicate: true });
+  assert.equal(text(refused), 'This transcription method is not allowed for your account (secure_mode).');
+});
+
+test('request body is streamed with an exact Content-Length', async () => {
+  freshManager();
+  const size = 20 * 1024 * 1024;
+  const file = path.join(allowed, 'large.wav');
+  const handle = await fs.open(file, 'w');
+  try {
+    await handle.write(wav(0));
+    const block = Buffer.alloc(1024 * 1024, 7);
+    let written = 16;
+    while (written < size) {
+      const part = block.subarray(0, Math.min(block.length, size - written));
+      await handle.write(part);
+      written += part.length;
+    }
+  } finally {
+    await handle.close();
+  }
+  const gc = (globalThis as { gc?: () => void }).gc;
+  assert.ok(gc, 'the tests run with --expose-gc');
+  const used = () => {
+    gc();
+    const memory = process.memoryUsage();
+    return memory.heapUsed + memory.arrayBuffers;
+  };
+  try {
+    const baseline = used();
+    let peak = baseline;
+    const sampler = setInterval(() => { peak = Math.max(peak, used()); }, 5);
+    let result: ToolResult;
+    try {
+      result = await upload({ path: file });
+    } finally {
+      clearInterval(sampler);
+    }
+    peak = Math.max(peak, used());
+    assert.match(text(result), /^Uploaded "large\.wav"\./);
+    const sent = fake.uploads.at(-1)!;
+    assert.equal(sent.chunked, false);
+    assert.equal(sent.contentLength, sent.receivedBytes);
+    assert.equal(sent.audioBytes, size);
+    assert.ok(peak - baseline < 10 * 1024 * 1024, `memory grew by ${peak - baseline} bytes`);
+  } finally {
+    await fs.rm(file, { force: true });
+  }
+});
+
+test('replay of a failed job reports status error without the server error text', async () => {
+  freshManager();
+  const file = await write('failed.wav', wav());
+  const first = await upload({ path: file });
+  const jobId = /Job id ([0-9a-f-]{36})/.exec(text(first))![1];
+  fake.jobs.set(jobId, { status: 'error', error: 'SERVER_ERROR_TEXT ffmpeg failed' });
+  const second = await upload({ path: file });
+  assert.notEqual(second.isError, true);
+  assert.equal(text(second), `This file was uploaded before. Job id ${jobId}, status error.`);
+  assert.ok(!JSON.stringify(second).includes('SERVER_ERROR_TEXT'));
+});

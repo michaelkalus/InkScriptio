@@ -1,5 +1,7 @@
-// In-process fake of the InkScriptio /mcp endpoint (core/mcp/views.py, protocol.py).
+// In-process fake of the InkScriptio /mcp endpoint (core/mcp/views.py, protocol.py)
+// and of POST /api/v1/recordings (core/api_v1/jobs.py upload_recording).
 // Stateless JSON responses, Bearer key, legacy initialize and the 2026-07-28 era.
+import { createHash, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -65,8 +67,30 @@ export interface Recorded {
   protocolVersion: string | undefined;
 }
 
+/** What the fake saw of one POST /api/v1/recordings. */
+export interface UploadRecord {
+  meta: Record<string, any>;
+  contentLength: number | null;
+  receivedBytes: number;
+  chunked: boolean;
+  audioBytes: number;
+  audioSha256: string;
+  audioFilename: string | null;
+}
+
 export interface Fake {
   url: string;
+  /** whoami structuredContent; tests may change it. */
+  whoami: Record<string, any>;
+  /** Every complete upload body received, answered or not. */
+  uploads: UploadRecord[];
+  /** HTTP failure for uploads, answered after the body was read. */
+  uploadFail: Failure | null;
+  /** Uploads are read but not answered until releaseUploads(). */
+  holdUploads: boolean;
+  releaseUploads(): void;
+  /** Job payloads by job id, as the replay of an idempotent upload reports them. */
+  jobs: Map<string, Record<string, unknown>>;
   requests: Recorded[];
   fail: Failure | null;
   /** HTTP failure for calls of one tool only. */
@@ -77,7 +101,7 @@ export interface Fake {
   close(): Promise<void>;
 }
 
-function toolResult(name: string, args: Record<string, unknown>) {
+function toolResult(name: string, args: Record<string, unknown>, whoami: Record<string, any>) {
   if (name === 'broken') {
     return { content: [{ type: 'text', text: 'Reading is blocked.' }],
       structuredContent: { reason: 'secure_mode' }, isError: true };
@@ -87,16 +111,30 @@ function toolResult(name: string, args: Record<string, unknown>) {
   }
   if (name === 'whoami') {
     return { content: [{ type: 'text', text: 'Permissions of this API key: read, upload.' }],
-      structuredContent: FAKE_WHOAMI, isError: false };
+      structuredContent: whoami, isError: false };
   }
   return { content: [{ type: 'text', text: `echo: ${String(args.text)}` }],
     structuredContent: { echoed: args }, isError: false };
 }
 
 export async function startFake(port = 0): Promise<Fake> {
+  const held: Array<() => void> = [];
+  const keys = new Map<string, string>(); // device_id:recording_id -> job id
   const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
-    tools: [...FAKE_TOOLS], close: async () => {} };
+    tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploads: [], uploadFail: null,
+    holdUploads: false, jobs: new Map(),
+    releaseUploads: () => { for (const answer of held.splice(0)) answer(); },
+    close: async () => {} };
   const server = http.createServer((req, res) => {
+    if (req.url === '/api/v1/recordings') {
+      receiveUpload(req, (record) => {
+        if (record) fake.uploads.push(record);
+        const answer = () => answerUpload(fake, keys, req, res, record);
+        if (fake.holdUploads) held.push(answer);
+        else answer();
+      });
+      return;
+    }
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
@@ -197,7 +235,7 @@ export async function startFake(port = 0): Promise<Fake> {
             send(failTool.failure.status, failTool.failure.body, failTool.failure.headers);
             return;
           }
-          result = toolResult(tool.name, params.arguments ?? {});
+          result = toolResult(tool.name, params.arguments ?? {}, fake.whoami);
           if (tool.name === 'slow') {
             setTimeout(() => send(200, { jsonrpc: '2.0', id, result: wrap(result) }), SLOW_MS);
             return;
@@ -218,6 +256,125 @@ export async function startFake(port = 0): Promise<Fake> {
     server.close(() => resolve());
   });
   return fake;
+}
+
+const HEAD_LIMIT = 64 * 1024;
+
+/**
+ * Reads a multipart body as a stream, the way Django's parser would see it: the
+ * meta field, then the audio file, counted and hashed without keeping it.
+ */
+function receiveUpload(req: http.IncomingMessage, done: (record: UploadRecord | null) => void): void {
+  const type = req.headers['content-type'] ?? '';
+  const boundary = /boundary=([^;]+)/.exec(type)?.[1];
+  const lengthHeader = req.headers['content-length'];
+  const record: UploadRecord = {
+    meta: {},
+    contentLength: lengthHeader === undefined ? null : Number(lengthHeader),
+    receivedBytes: 0,
+    chunked: /chunked/i.test(String(req.headers['transfer-encoding'] ?? '')),
+    audioBytes: 0,
+    audioSha256: '',
+    audioFilename: null,
+  };
+  const closing = Buffer.from(`\r\n--${boundary}--\r\n`);
+  const hash = createHash('sha256');
+  let head: Buffer | null = Buffer.alloc(0);
+  let pending = Buffer.alloc(0);
+  let broken = !boundary;
+
+  const feedAudio = (chunk: Buffer) => {
+    const joined = Buffer.concat([pending, chunk]);
+    const keep = Math.min(closing.length, joined.length);
+    const body = joined.subarray(0, joined.length - keep);
+    hash.update(body);
+    record.audioBytes += body.length;
+    pending = Buffer.from(joined.subarray(joined.length - keep));
+  };
+
+  req.on('data', (chunk: Buffer) => {
+    record.receivedBytes += chunk.length;
+    if (broken) return;
+    if (head === null) {
+      feedAudio(chunk);
+      return;
+    }
+    head = Buffer.concat([head, chunk]);
+    const marker = head.indexOf('name="audio"');
+    const start = marker < 0 ? -1 : head.indexOf('\r\n\r\n', marker);
+    if (start < 0) {
+      if (head.length > HEAD_LIMIT) broken = true;
+      return;
+    }
+    const text = head.subarray(0, marker).toString('utf8');
+    const metaMatch = /name="meta"[^]*?\r\n\r\n([^]*?)\r\n--/.exec(text);
+    try {
+      const parsed = metaMatch ? JSON.parse(metaMatch[1]) : {};
+      record.meta = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      record.meta = {};
+    }
+    const disposition = head.subarray(marker, start).toString('utf8');
+    record.audioFilename = /filename="([^"]*)"/.exec(disposition)?.[1] ?? null;
+    const rest = head.subarray(start + 4);
+    head = null;
+    feedAudio(rest);
+  });
+  req.on('end', () => {
+    if (broken || head !== null || !pending.equals(closing)) {
+      done(null);
+      return;
+    }
+    record.audioSha256 = hash.digest('hex');
+    done(record);
+  });
+}
+
+function answerUpload(fake: Fake, keys: Map<string, string>, req: http.IncomingMessage,
+  res: http.ServerResponse, record: UploadRecord | null): void {
+  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+    res.end(JSON.stringify(body));
+  };
+  if (req.method !== 'POST') {
+    send(405, { error: 'method not allowed' }, { Allow: 'POST' });
+    return;
+  }
+  if (req.headers.authorization !== `Bearer ${FAKE_KEY}`) {
+    send(401, { error: 'invalid api key' }, { 'WWW-Authenticate': 'Bearer' });
+    return;
+  }
+  if (fake.uploadFail) {
+    send(fake.uploadFail.status, fake.uploadFail.body, fake.uploadFail.headers);
+    return;
+  }
+  if (!record || record.audioBytes === 0) {
+    send(400, { error: 'missing audio part' });
+    return;
+  }
+  const meta = record.meta;
+  const deviceId = typeof meta.device_id === 'string' ? meta.device_id.slice(0, 64) : '';
+  const recordingId = typeof meta.recording_id === 'string' ? meta.recording_id.slice(0, 64) : '';
+  const key = deviceId && recordingId ? `${deviceId}:${recordingId}` : '';
+  const existing = key ? keys.get(key) : undefined;
+  if (existing) {
+    send(200, { job_id: existing, ...fake.jobs.get(existing) });
+    return;
+  }
+  const strategy = typeof meta.strategy === 'string' ? meta.strategy : null;
+  if (strategy !== null && strategy !== 'local' && strategy !== 'cloud') {
+    send(400, { error: 'transcription method not allowed', detail: 'unknown_strategy' });
+    return;
+  }
+  const jobId = randomUUID();
+  if (key) keys.set(key, jobId);
+  fake.jobs.set(jobId, { status: 'queued' });
+  send(201, {
+    job_id: jobId,
+    status: 'queued',
+    model: typeof meta.model === 'string' ? meta.model : 'large-v3',
+    strategy: strategy ?? 'local',
+  });
 }
 
 /** A port on 127.0.0.1 that nothing listens on. */

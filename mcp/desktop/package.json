@@ -12,7 +12,7 @@
     "build": "esbuild src/server.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/server.js",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build",
-    "test": "node --test --test-timeout=60000 --experimental-strip-types test/*.test.ts",
+    "test": "node --test --test-timeout=60000 --experimental-strip-types --expose-gc test/*.test.ts",
     "pack": "npm run build && mcpb pack"
   },
   "dependencies": {

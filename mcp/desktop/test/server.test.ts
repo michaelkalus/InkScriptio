@@ -77,9 +77,22 @@ test('server lists remote plus local tools', async () => {
     const whoami = await client.callTool({ name: 'whoami', arguments: {} });
     assert.equal((whoami.structuredContent as any).upload_max_mb, 500);
 
-    const pending = await client.callTool({ name: 'upload_recording', arguments: { path: '/tmp/a.wav' } });
-    assert.equal(pending.isError, true);
-    assert.match(text(pending), /not available yet/);
+    const refused = await client.callTool({ name: 'upload_recording', arguments: { path: '/tmp/ink-missing.wav' } });
+    assert.equal(refused.isError, true);
+    assert.ok(!text(refused).includes('ink-missing'));
+  } finally {
+    await client.close();
+  }
+});
+
+test('tools/list marks upload_recording as not read-only', async () => {
+  const client = await connect({ INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY });
+  try {
+    const { tools } = await client.listTools();
+    const upload = tools.find((t) => t.name === 'upload_recording')!;
+    assert.deepEqual(upload.annotations, { readOnlyHint: false, destructiveHint: false, openWorldHint: true });
+    assert.equal(upload.description, "Uploads one local audio or video file to the user's InkScriptio account "
+      + 'for transcription. Use only when the user asked for this file in this conversation.');
   } finally {
     await client.close();
   }

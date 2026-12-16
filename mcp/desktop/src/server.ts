@@ -9,6 +9,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { ConfigError, insecureWarning, loadConfig, type Config } from './config.ts';
 import { unexpected } from './errors.ts';
 import { CLIENT_INFO, errorResult, RemoteError, RemoteTools, type ToolDef, type ToolResult } from './remote.ts';
+import { UploadManager, uploadRecording } from './uploads.ts';
 
 // Same wording as the server's own instructions (core/mcp/protocol.py).
 const INSTRUCTIONS = 'InkScriptio holds speech transcriptions of the API key owner and those shared with them. '
@@ -79,16 +80,13 @@ function silenceConsole(): void {
   console.error = quiet;
 }
 
-async function callLocal(_name: string, _args: Record<string, unknown>): Promise<ToolResult> {
-  return errorResult(NOT_AVAILABLE);
-}
-
 const RETRY_FIRST_MS = 5000;
 const RETRY_MAX_MS = 300000;
 const LOCAL_NAMES = new Set(LOCAL_TOOLS.map((tool) => tool.name));
 
 export class Bridge {
   readonly remote: RemoteTools | null;
+  readonly uploads: UploadManager | null;
   readonly configProblem: string | null;
   /** Called when the tool list changes after a client may have seen the fallback list. */
   onListChanged: () => void = () => {};
@@ -100,6 +98,7 @@ export class Bridge {
 
   constructor(config: Config | null, configProblem: string | null) {
     this.remote = config ? new RemoteTools(config) : null;
+    this.uploads = config ? new UploadManager(config) : null;
     this.configProblem = configProblem;
   }
 
@@ -157,8 +156,19 @@ export class Bridge {
     return [...LOCAL_TOOLS, FALLBACK_WHOAMI];
   }
 
+  async #callLocal(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    if (!this.remote || !this.uploads) return errorResult(this.configProblem ?? NOT_AVAILABLE);
+    if (name === 'upload_recording') return uploadRecording(args, this.remote, this.uploads);
+    return errorResult(NOT_AVAILABLE);
+  }
+
+  /** The client went away: running uploads stop. */
+  close(): void {
+    this.uploads?.abortAll();
+  }
+
   async callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    if (LOCAL_NAMES.has(name)) return callLocal(name, args);
+    if (LOCAL_NAMES.has(name)) return this.#callLocal(name, args);
     if (this.remote) {
       let result: ToolResult;
       try {
@@ -186,6 +196,7 @@ export function createServer(bridge: Bridge): Server {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     return bridge.callTool(request.params.name, args);
   });
+  server.onclose = () => bridge.close();
   bridge.onListChanged = () => {
     server.sendToolListChanged().catch(() => {});
   };

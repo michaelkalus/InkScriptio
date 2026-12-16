@@ -85,3 +85,24 @@ export function unreachable(serverUrl: string): string {
 export function unexpected(serverUrl: string): string {
   return `InkScriptio at ${originOf(serverUrl)} did not answer as expected. Try again later.`;
 }
+
+// Sentences for files refused by the path gate (src/paths.ts). They never name the path.
+const REFUSALS: Record<string, string> = {
+  not_absolute: 'The path must be the absolute path of the file.',
+  not_found: 'The file was not found.',
+  not_a_file: 'The path does not name a regular file.',
+  outside_allowed: 'Uploads are limited to the folders chosen in the extension settings. '
+    + 'Ask the user to move the file into one of them or to add its folder there.',
+  not_media: 'The file is not an audio or video file.',
+  empty: 'The file is empty.',
+};
+
+export function refused(reason: string): string {
+  return REFUSALS[reason] ?? 'The file cannot be uploaded.';
+}
+
+export function tooLarge(maxMb: number): string {
+  return `The file is larger than the server allows (${maxMb} MB).`;
+}
+
+export const FILE_CHANGED = 'The file changed while it was being uploaded. Try again.';
