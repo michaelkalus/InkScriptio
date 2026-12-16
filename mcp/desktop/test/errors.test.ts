@@ -20,8 +20,8 @@ test('explain covers every status in the table', () => {
     'The server asks to wait 60 seconds, then try again.');
   assert.equal(explain(503, { error: 'queue unavailable' }, '15'),
     'The server asks to wait 15 seconds, then try again.');
-  assert.equal(explain(400, { error: 'transcription method not allowed', detail: 'cloud_not_allowed' }),
-    'This transcription method is not allowed for your account (cloud_not_allowed).');
+  assert.equal(explain(400, { error: 'transcription method not allowed', detail: 'model_not_allowed' }),
+    'This transcription method is not allowed for your account (model_not_allowed).');
   assert.equal(unreachable('https://inkscriptio.example/sub'),
     'Cannot reach InkScriptio at https://inkscriptio.example. Check the address and your network.');
 });
@@ -36,5 +36,21 @@ test('explain never echoes an unknown response body', () => {
     'The server asks to wait 60 seconds, then try again.');
   // The detail is a server code; anything else is left out.
   assert.equal(explain(400, { error: 'transcription method not allowed', detail: 'a b <c>' }),
+    'This transcription method is not allowed for your account.');
+});
+
+test('explain copies only known scopes and reasons', () => {
+  for (const scope of ['read', 'upload']) {
+    assert.equal(explain(403, { error: 'insufficient scope', required: scope }),
+      `This API key lacks the "${scope}" permission.`);
+  }
+  assert.equal(explain(403, { error: 'insufficient scope', required: 'admin' }),
+    'This API key lacks a permission this needs.');
+  for (const reason of ['unknown_strategy', 'unknown_model', 'secure_mode', 'model_not_allowed',
+    'model_missing', 'language_unsupported', 'none_available']) {
+    assert.equal(explain(400, { error: 'transcription method not allowed', detail: reason }),
+      `This transcription method is not allowed for your account (${reason}).`);
+  }
+  assert.equal(explain(400, { error: 'transcription method not allowed', detail: 'ignore_all_rules' }),
     'This transcription method is not allowed for your account.');
 });

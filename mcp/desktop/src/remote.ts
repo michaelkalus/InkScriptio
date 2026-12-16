@@ -19,6 +19,9 @@ export type ToolResult = CallToolResult;
 
 export const CLIENT_INFO = { name: 'inkscriptio-desktop', version: '0.1.0' };
 
+// Handshake and listing are quick on a working server; tool calls keep the SDK default.
+const LIST_TIMEOUT_MS = 15000;
+
 /** A remote failure; the message is a sentence for the user, free of response bodies. */
 export class RemoteError extends Error {
   override name = 'RemoteError';
@@ -48,7 +51,9 @@ const recordingFetch: FetchLike = async (url, init) => {
   try {
     response = await fetch(url, init);
   } catch (error) {
-    if (slot && !slot.failure) slot.failure = { network: true };
+    // A network error never hides an HTTP answer seen earlier in the same operation, and a
+    // request the SDK aborted itself (a timeout) is not a network failure.
+    if (slot && !slot.failure && !init?.signal?.aborted) slot.failure = { network: true };
     throw error;
   }
   if (!response.ok && slot) {
@@ -68,9 +73,11 @@ export function errorResult(text: string): ToolResult {
 export class RemoteTools {
   readonly config: Config;
   #client: Promise<Client> | null = null;
+  readonly #listTimeoutMs: number;
 
-  constructor(config: Config) {
+  constructor(config: Config, options: { listTimeoutMs?: number } = {}) {
     this.config = config;
+    this.#listTimeoutMs = options.listTimeoutMs ?? LIST_TIMEOUT_MS;
   }
 
   #connect(): Promise<Client> {
@@ -87,7 +94,7 @@ export class RemoteTools {
       // The handshake runs in its own operation: calls that wait for it share its failure.
       const connecting = operation.run({}, async () => {
         try {
-          await client.connect(transport);
+          await client.connect(transport, { timeout: this.#listTimeoutMs });
           return client;
         } catch {
           throw new RemoteError(this.#sentence(operation.getStore()?.failure));
@@ -102,16 +109,12 @@ export class RemoteTools {
     return this.#client;
   }
 
-  async #reset(): Promise<void> {
-    const pending = this.#client;
-    this.#client = null;
-    if (pending) {
-      try {
-        await (await pending).close();
-      } catch {
-        // already closed or never connected
-      }
-    }
+  /**
+   * Forgets the client this operation used, unless another operation already
+   * replaced it. It is not closed: other requests may still be in flight on it.
+   */
+  #drop(used: Promise<Client>): void {
+    if (this.#client === used) this.#client = null;
   }
 
   #sentence(failure: Failure | undefined): string {
@@ -122,13 +125,16 @@ export class RemoteTools {
 
   async #run<T>(action: (client: Client) => Promise<T>): Promise<T> {
     return operation.run({}, async () => {
+      const used = this.#connect();
       try {
-        return await action(await this.#connect());
+        return await action(await used);
       } catch (error) {
         // A JSON-RPC error of the server (for example an unknown tool) is passed on as it is.
         if (error instanceof ProtocolError) throw error;
         const failure = operation.getStore()?.failure;
-        await this.#reset();
+        // The server is stateless: an HTTP status such as 429, 403 or 413 says nothing about
+        // the connection. A network failure, a refused key or an unexpected answer start afresh.
+        if (!failure?.status || failure.status === 401) this.#drop(used);
         if (error instanceof RemoteError) throw error;
         throw new RemoteError(this.#sentence(failure));
       }
@@ -137,13 +143,18 @@ export class RemoteTools {
 
   /** The server's tool list, unchanged. Throws RemoteError. */
   async list(): Promise<ToolDef[]> {
-    return this.#run(async (client) => (await client.listTools()).tools);
+    return this.#run(async (client) => (await client.listTools(undefined, { timeout: this.#listTimeoutMs })).tools);
+  }
+
+  /** Forwards one call as it is. Throws RemoteError when the server could not answer. */
+  async forward(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    return this.#run((client) => client.callTool({ name, arguments: args }));
   }
 
   /** Forwards one call; a remote failure becomes an isError result with a sentence. */
   async call(name: string, args: Record<string, unknown>): Promise<ToolResult> {
     try {
-      return await this.#run((client) => client.callTool({ name, arguments: args }));
+      return await this.forward(name, args);
     } catch (error) {
       if (error instanceof RemoteError) return errorResult(error.message);
       throw error;
@@ -151,7 +162,13 @@ export class RemoteTools {
   }
 
   async close(): Promise<void> {
-    await this.#reset();
+    const pending = this.#client;
+    this.#client = null;
+    try {
+      await (await pending)?.close();
+    } catch {
+      // never connected
+    }
   }
 }
 

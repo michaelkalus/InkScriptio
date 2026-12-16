@@ -8,7 +8,9 @@ const MODERN = '2026-07-28';
 const LEGACY = ['2025-11-25', '2025-06-18', '2025-03-26'];
 const SERVER_INFO = { name: 'inkscriptio', version: '0.0.0-test' };
 
-export const FAKE_TOOLS = [
+export const SLOW_MS = 400;
+
+export const FAKE_TOOLS: Array<Record<string, any>> = [
   {
     name: 'whoami',
     description: 'Show who the API key belongs to.',
@@ -17,6 +19,7 @@ export const FAKE_TOOLS = [
   },
   {
     name: 'echo',
+    title: 'Echo',
     description: 'Echo the arguments back.',
     inputSchema: {
       type: 'object',
@@ -24,6 +27,19 @@ export const FAKE_TOOLS = [
       required: ['text'],
       additionalProperties: false,
     },
+    annotations: { readOnlyHint: true },
+    _meta: { 'example.org/hint': { keep: true } },
+  },
+  {
+    name: 'broken',
+    description: 'Always reports a tool error with structured content.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: 'slow',
+    description: 'Answers after a short delay.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
 ];
@@ -53,10 +69,22 @@ export interface Fake {
   url: string;
   requests: Recorded[];
   fail: Failure | null;
+  /** HTTP failure for calls of one tool only. */
+  failTool: { name: string; failure: Failure } | null;
+  /** tools/list never answers. */
+  hangList: boolean;
+  tools: Array<Record<string, any>>;
   close(): Promise<void>;
 }
 
 function toolResult(name: string, args: Record<string, unknown>) {
+  if (name === 'broken') {
+    return { content: [{ type: 'text', text: 'Reading is blocked.' }],
+      structuredContent: { reason: 'secure_mode' }, isError: true };
+  }
+  if (name === 'slow') {
+    return { content: [{ type: 'text', text: 'slow done' }], isError: false };
+  }
   if (name === 'whoami') {
     return { content: [{ type: 'text', text: 'Permissions of this API key: read, upload.' }],
       structuredContent: FAKE_WHOAMI, isError: false };
@@ -65,8 +93,9 @@ function toolResult(name: string, args: Record<string, unknown>) {
     structuredContent: { echoed: args }, isError: false };
 }
 
-export async function startFake(): Promise<Fake> {
-  const fake: Fake = { url: '', requests: [], fail: null, close: async () => {} };
+export async function startFake(port = 0): Promise<Fake> {
+  const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
+    tools: [...FAKE_TOOLS], close: async () => {} };
   const server = http.createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -153,16 +182,26 @@ export async function startFake(): Promise<Fake> {
           result = {};
           break;
         case 'tools/list':
-          result = { tools: FAKE_TOOLS };
+          if (fake.hangList) return;
+          result = { tools: fake.tools };
           if (modern) Object.assign(result, { ttlMs: 300000, cacheScope: 'public' });
           break;
         case 'tools/call': {
-          const tool = FAKE_TOOLS.find((t) => t.name === params.name);
+          const tool = fake.tools.find((t) => t.name === params.name);
           if (!tool) {
             send(200, { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown tool: ${params.name}` } });
             return;
           }
+          const failTool = fake.failTool;
+          if (failTool && failTool.name === tool.name) {
+            send(failTool.failure.status, failTool.failure.body, failTool.failure.headers);
+            return;
+          }
           result = toolResult(tool.name, params.arguments ?? {});
+          if (tool.name === 'slow') {
+            setTimeout(() => send(200, { jsonrpc: '2.0', id, result: wrap(result) }), SLOW_MS);
+            return;
+          }
           break;
         }
         default:
@@ -172,9 +211,8 @@ export async function startFake(): Promise<Fake> {
       send(200, { jsonrpc: '2.0', id, result: wrap(result) });
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  fake.url = `http://127.0.0.1:${port}`;
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  fake.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   fake.close = () => new Promise<void>((resolve) => {
     server.closeAllConnections();
     server.close(() => resolve());

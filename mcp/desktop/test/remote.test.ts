@@ -23,9 +23,7 @@ test('remote forwards tools/list and tools/call with the bearer header', async (
   const remote = remoteFor(fake.url);
   try {
     const tools = await remote.list();
-    assert.deepEqual(tools.map((t) => ({
-      name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations,
-    })), FAKE_TOOLS);
+    assert.deepEqual(tools, FAKE_TOOLS);
 
     const result = await remote.call('echo', { text: 'hello' });
     assert.equal(result.isError, false);
@@ -118,4 +116,58 @@ test('fetchAccount maps missing and malformed fields to null', async () => {
     methods: { local: [], cloud: ['deepgram-nova3'] } });
   const failing = { call: async () => { throw new Error('boom'); } };
   assert.deepEqual(await fetchAccount(failing), unknown);
+});
+
+test('a failing call does not break a healthy call in flight', async () => {
+  const remote = remoteFor(fake.url);
+  try {
+    await remote.list();
+    fake.failTool = { name: 'echo', failure: { status: 429, body: { error: 'rate limited' },
+      headers: { 'Retry-After': '30' } } };
+    const slow = remote.call('slow', {});
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const limited = await remote.call('echo', { text: 'x' });
+    assert.deepEqual(limited.content, [{ type: 'text', text: 'The server asks to wait 30 seconds, then try again.' }]);
+    const healthy = await slow;
+    assert.equal(healthy.isError, false);
+    assert.deepEqual(healthy.content, [{ type: 'text', text: 'slow done' }]);
+    // The same client keeps working: no reconnect after an HTTP status failure.
+    fake.failTool = null;
+    fake.requests.length = 0;
+    await remote.call('echo', { text: 'y' });
+    assert.deepEqual(fake.requests.map((r) => r.method), ['tools/call']);
+  } finally {
+    fake.failTool = null;
+    await remote.close();
+  }
+});
+
+test('tool definitions and error results pass through unchanged', async () => {
+  const remote = remoteFor(fake.url);
+  try {
+    const tools = await remote.list();
+    const echo = tools.find((t) => t.name === 'echo')!;
+    assert.equal(echo.title, 'Echo');
+    assert.deepEqual(echo._meta, { 'example.org/hint': { keep: true } });
+    const broken = await remote.call('broken', {});
+    assert.equal(broken.isError, true);
+    assert.deepEqual(broken.content, [{ type: 'text', text: 'Reading is blocked.' }]);
+    assert.deepEqual(broken.structuredContent, { reason: 'secure_mode' });
+  } finally {
+    await remote.close();
+  }
+});
+
+test('listing gives up after the listing timeout', async () => {
+  const remote = new RemoteTools({ serverUrl: fake.url, apiKey: FAKE_KEY, uploadDirs: [] }, { listTimeoutMs: 300 });
+  fake.hangList = true;
+  try {
+    const started = Date.now();
+    await assert.rejects(remote.list(), (error: unknown) => error instanceof RemoteError
+      && error.message.includes('did not answer as expected'));
+    assert.ok(Date.now() - started < 5000);
+  } finally {
+    fake.hangList = false;
+    await remote.close();
+  }
 });

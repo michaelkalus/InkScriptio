@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { ConfigError, loadConfig } from '../src/config.ts';
+import { ConfigError, insecureWarning, loadConfig } from '../src/config.ts';
 
 const KEY = 'ink_test_FAKEKEY_do_not_use';
 
@@ -54,4 +54,14 @@ test('config reads upload folders from arguments, else from INK_UPLOAD_DIRS', ()
   const placeholder = loadConfig({ ...env, INK_UPLOAD_DIRS: '${user_config.upload_dirs}' },
     ['${user_config.upload_dirs}']);
   assert.deepEqual(placeholder.uploadDirs, []);
+});
+
+test('plain http to a host other than loopback gets one warning', () => {
+  for (const url of ['https://inkscriptio.example', 'http://127.0.0.1:8140', 'http://localhost:8000',
+    'http://[::1]:8000', 'http://127.8.9.10']) {
+    assert.equal(insecureWarning(url), null, url);
+  }
+  assert.equal(insecureWarning('http://192.168.2.10:8888/sub'),
+    'The address http://192.168.2.10:8888 uses plain http: the API key is sent unencrypted. '
+    + 'Use https where possible.');
 });

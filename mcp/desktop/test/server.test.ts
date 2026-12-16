@@ -29,7 +29,7 @@ function baseEnv(): Record<string, string> {
   return { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
 }
 
-async function connect(env: Record<string, string>) {
+async function connect(env: Record<string, string>, onListChanged?: () => void) {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [SERVER_JS],
@@ -37,6 +37,7 @@ async function connect(env: Record<string, string>) {
     stderr: 'pipe',
   });
   const client = new Client({ name: 'test', version: '0.0.0' }, { logger: {} });
+  if (onListChanged) client.setNotificationHandler('notifications/tools/list_changed', onListChanged);
   await client.connect(transport, { timeout: 15000 });
   return client;
 }
@@ -56,6 +57,8 @@ test('server lists remote plus local tools', async () => {
       assert.equal(listed.description, remoteTool.description);
       assert.deepEqual(listed.inputSchema, remoteTool.inputSchema);
       assert.deepEqual(listed.annotations, remoteTool.annotations);
+      assert.equal(listed.title, remoteTool.title);
+      assert.deepEqual(listed._meta, remoteTool._meta);
     }
     const upload = tools.find((t) => t.name === 'upload_recording')!;
     assert.equal(upload.annotations?.readOnlyHint, false);
@@ -190,4 +193,86 @@ test('nothing but frames on stdout and no key on stderr', async () => {
   } finally {
     fake.fail = null;
   }
+});
+
+function waitFor(condition: () => boolean, ms: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (condition()) {
+        clearInterval(timer);
+        resolve();
+      } else if (Date.now() - started > ms) {
+        clearInterval(timer);
+        reject(new Error('condition not met in time'));
+      }
+    }, 50);
+  });
+}
+
+test('server recovers the tool list when the remote comes back', async () => {
+  const port = await closedPort();
+  let changed = 0;
+  const client = await connect({ INK_SERVER: `http://127.0.0.1:${port}`, INK_API_KEY: FAKE_KEY },
+    () => { changed += 1; });
+  let late: Fake | null = null;
+  try {
+    assert.equal(client.getServerCapabilities()?.tools?.listChanged, true);
+    const before = await client.listTools();
+    assert.ok(!before.tools.some((t) => t.name === 'echo'));
+    late = await startFake(port);
+    // The background retry starts after 5 seconds.
+    await waitFor(() => changed > 0, 15000);
+    const after = await client.listTools();
+    assert.deepEqual(after.tools.map((t) => t.name), [...FAKE_TOOLS.map((t) => t.name), ...LOCAL_TOOLS]);
+    assert.equal(changed, 1);
+  } finally {
+    await client.close();
+    await late?.close();
+  }
+});
+
+test('a successful forwarded call recovers the tool list at once', async () => {
+  const port = await closedPort();
+  let changed = 0;
+  const client = await connect({ INK_SERVER: `http://127.0.0.1:${port}`, INK_API_KEY: FAKE_KEY },
+    () => { changed += 1; });
+  let late: Fake | null = null;
+  try {
+    await client.listTools();
+    late = await startFake(port);
+    const whoami = await client.callTool({ name: 'whoami', arguments: {} });
+    assert.equal(whoami.isError, false);
+    await waitFor(() => changed > 0, 3000);
+    const after = await client.listTools();
+    assert.ok(after.tools.some((t) => t.name === 'echo'));
+  } finally {
+    await client.close();
+    await late?.close();
+  }
+});
+
+test('a remote tool named like a local tool is dropped with one stderr line', async () => {
+  fake.tools = [...FAKE_TOOLS, { name: 'get_job', description: 'Remote get_job.',
+    inputSchema: { type: 'object', properties: {} } }];
+  try {
+    const run = await runRaw({ INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY }, HANDSHAKE, 2);
+    const list = run.stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line)).find((f) => f.id === 2);
+    const jobs = list.result.tools.filter((t: { name: string }) => t.name === 'get_job');
+    assert.equal(jobs.length, 1);
+    assert.notEqual(jobs[0].description, 'Remote get_job.');
+    assert.equal(run.stderr.split('\n').filter((line) => line.includes('get_job')).length, 1);
+  } finally {
+    fake.tools = [...FAKE_TOOLS];
+  }
+});
+
+test('plain http to another host is warned about on stderr, loopback is not', async () => {
+  const port = await closedPort();
+  const remote = await runRaw({ INK_SERVER: `http://192.0.2.1:${port}/mcp`, INK_API_KEY: FAKE_KEY },
+    HANDSHAKE.slice(0, 1), 1);
+  assert.ok(remote.stderr.includes(`The address http://192.0.2.1:${port} uses plain http`));
+  assert.ok(!remote.stderr.includes(FAKE_KEY));
+  const local = await runRaw({ INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY }, HANDSHAKE.slice(0, 1), 1);
+  assert.ok(!local.stderr.includes('plain http'));
 });

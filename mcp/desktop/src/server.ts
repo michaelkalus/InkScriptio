@@ -6,7 +6,7 @@
 import { ProtocolError, ProtocolErrorCode, Server } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
-import { ConfigError, loadConfig, type Config } from './config.ts';
+import { ConfigError, insecureWarning, loadConfig, type Config } from './config.ts';
 import { unexpected } from './errors.ts';
 import { CLIENT_INFO, errorResult, RemoteError, RemoteTools, type ToolDef, type ToolResult } from './remote.ts';
 
@@ -83,53 +83,94 @@ async function callLocal(_name: string, _args: Record<string, unknown>): Promise
   return errorResult(NOT_AVAILABLE);
 }
 
+const RETRY_FIRST_MS = 5000;
+const RETRY_MAX_MS = 300000;
+const LOCAL_NAMES = new Set(LOCAL_TOOLS.map((tool) => tool.name));
+
 export class Bridge {
   readonly remote: RemoteTools | null;
   readonly configProblem: string | null;
+  /** Called when the tool list changes after a client may have seen the fallback list. */
+  onListChanged: () => void = () => {};
   #remoteTools: ToolDef[] | null = null;
   #listing: Promise<void> | null = null;
-  #lastProblem: string | null = null;
+  #failed = false;
+  #retryTimer: NodeJS.Timeout | null = null;
+  #retryDelay = RETRY_FIRST_MS;
 
   constructor(config: Config | null, configProblem: string | null) {
     this.remote = config ? new RemoteTools(config) : null;
     this.configProblem = configProblem;
   }
 
-  /** Lists the server's tools once; a failed attempt is repeated on the next listing. */
-  async #ensureRemote(): Promise<void> {
-    if (!this.remote || this.#remoteTools) return;
+  /** Lists the server's tools until it works once; one attempt at a time. */
+  #attempt(): Promise<void> {
+    if (!this.remote || this.#remoteTools) return Promise.resolve();
     if (!this.#listing) {
       const remote = this.remote;
       this.#listing = (async () => {
         try {
-          this.#remoteTools = await remote.list();
-          this.#lastProblem = null;
-          log(`connected to ${new URL(remote.config.serverUrl).origin}, `
-            + `${this.#remoteTools.length} server tools.`);
+          this.#accept(await remote.list());
         } catch (error) {
-          this.#lastProblem = error instanceof RemoteError ? error.message : unexpected(remote.config.serverUrl);
-          log(`server tools unavailable: ${this.#lastProblem}`);
+          const problem = error instanceof RemoteError ? error.message : unexpected(remote.config.serverUrl);
+          log(`server tools unavailable: ${problem}`);
+          this.#failed = true;
+          this.#scheduleRetry();
         } finally {
           this.#listing = null;
         }
       })();
     }
-    await this.#listing;
+    return this.#listing;
+  }
+
+  #accept(tools: ToolDef[]): void {
+    for (const tool of tools) {
+      if (LOCAL_NAMES.has(tool.name)) log(`the server tool ${tool.name} is hidden by the local tool of that name.`);
+    }
+    this.#remoteTools = tools.filter((tool) => !LOCAL_NAMES.has(tool.name));
+    if (this.#retryTimer) clearTimeout(this.#retryTimer);
+    this.#retryTimer = null;
+    log(`connected to ${new URL(this.remote!.config.serverUrl).origin}, ${this.#remoteTools.length} server tools.`);
+    if (this.#failed) this.onListChanged();
+  }
+
+  /** Background retry, 5 seconds doubling up to 5 minutes; never keeps the process alive. */
+  #scheduleRetry(): void {
+    if (this.#retryTimer || this.#remoteTools) return;
+    const delay = this.#retryDelay;
+    this.#retryTimer = setTimeout(() => {
+      this.#retryTimer = null;
+      this.#retryDelay = Math.min(this.#retryDelay * 2, RETRY_MAX_MS);
+      void this.#attempt();
+    }, delay);
+    this.#retryTimer.unref();
   }
 
   start(): void {
-    void this.#ensureRemote();
+    void this.#attempt();
   }
 
   async listTools(): Promise<ToolDef[]> {
-    await this.#ensureRemote();
+    await this.#attempt();
     if (this.#remoteTools) return [...this.#remoteTools, ...LOCAL_TOOLS];
     return [...LOCAL_TOOLS, FALLBACK_WHOAMI];
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
-    if (LOCAL_TOOLS.some((tool) => tool.name === name)) return callLocal(name, args);
-    if (this.remote) return this.remote.call(name, args);
+    if (LOCAL_NAMES.has(name)) return callLocal(name, args);
+    if (this.remote) {
+      let result: ToolResult;
+      try {
+        result = await this.remote.forward(name, args);
+      } catch (error) {
+        if (error instanceof RemoteError) return errorResult(error.message);
+        throw error;
+      }
+      // The server answered: if its tools are still missing, list them now.
+      if (!this.#remoteTools) void this.#attempt();
+      return result;
+    }
     if (name === FALLBACK_WHOAMI.name) return errorResult(this.configProblem ?? NOT_AVAILABLE);
     throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${name.slice(0, 100)}`);
   }
@@ -138,13 +179,16 @@ export class Bridge {
 export function createServer(bridge: Bridge): Server {
   const server = new Server(
     { name: CLIENT_INFO.name, version: CLIENT_INFO.version },
-    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
+    { capabilities: { tools: { listChanged: true } }, instructions: INSTRUCTIONS },
   );
   server.setRequestHandler('tools/list', async () => ({ tools: await bridge.listTools() }));
   server.setRequestHandler('tools/call', async (request) => {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     return bridge.callTool(request.params.name, args);
   });
+  bridge.onListChanged = () => {
+    server.sendToolListChanged().catch(() => {});
+  };
   return server;
 }
 
@@ -154,6 +198,8 @@ export async function main(): Promise<void> {
   let problem: string | null = null;
   try {
     config = loadConfig(process.env, process.argv.slice(2));
+    const warning = insecureWarning(config.serverUrl);
+    if (warning) log(warning);
   } catch (error) {
     problem = error instanceof ConfigError ? error.message : 'The extension settings could not be read.';
     log(`configuration incomplete: ${problem}`);

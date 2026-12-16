@@ -1,7 +1,11 @@
 // Sentences for failed HTTP answers of the server. Only fixed server codes are
 // copied into a sentence; any other part of a response body is never shown.
 
-const CODE = /^[a-z0-9_]{1,64}$/;
+// Values copied into a sentence: API key scopes and the reasons of
+// core/transcription_policy.py MethodNotAllowed.REASONS. Anything else is left out.
+const SCOPES = new Set(['read', 'upload']);
+const REASONS = new Set(['unknown_strategy', 'unknown_model', 'secure_mode', 'model_not_allowed',
+  'model_missing', 'language_unsupported', 'none_available']);
 const DEFAULT_WAIT_SECONDS = 60;
 
 function field(body: unknown, name: string): string | undefined {
@@ -33,7 +37,7 @@ export function explain(status: number, body: unknown, retryAfter?: string): str
       }
       if (error === 'insufficient scope') {
         const required = field(body, 'required');
-        return required && CODE.test(required)
+        return required && SCOPES.has(required)
           ? `This API key lacks the "${required}" permission.`
           : 'This API key lacks a permission this needs.';
       }
@@ -51,7 +55,7 @@ export function explain(status: number, body: unknown, retryAfter?: string): str
     case 400:
       if (error === 'transcription method not allowed') {
         const detail = field(body, 'detail');
-        return detail && CODE.test(detail)
+        return detail && REASONS.has(detail)
           ? `This transcription method is not allowed for your account (${detail}).`
           : 'This transcription method is not allowed for your account.';
       }

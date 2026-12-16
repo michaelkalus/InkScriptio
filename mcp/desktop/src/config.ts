@@ -36,6 +36,20 @@ function normalizeAddress(raw: string | undefined): string {
   return `${url.origin}${pathname}`;
 }
 
+function isLoopback(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '[::1]' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname);
+}
+
+/**
+ * One fixed sentence for plain http to a host other than loopback. A LAN install
+ * without TLS is supported, so this is a warning and never a refusal.
+ */
+export function insecureWarning(serverUrl: string): string | null {
+  const url = new URL(serverUrl);
+  if (url.protocol !== 'http:' || isLoopback(url.hostname)) return null;
+  return `The address ${url.origin} uses plain http: the API key is sent unencrypted. Use https where possible.`;
+}
+
 function isPlaceholder(value: string): boolean {
   // mcpb leaves ${user_config.x} in place when the user chose nothing.
   return /^\$\{[^}]*\}$/.test(value);
