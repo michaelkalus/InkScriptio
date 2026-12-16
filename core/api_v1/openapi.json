@@ -742,7 +742,7 @@
             }
           },
           "200": {
-            "description": "Idempotent replay of a known device_id + recording_id by the key that created the job: the same payload as GET /api/v1/jobs/{job_id} (with transcript once done).",
+            "description": "Idempotent replay of a known device_id + recording_id by the key that created the job: a top-level job_id plus the job status payload of GET /api/v1/jobs/{job_id} in the default text format (status; transcript, summary and ai_disclosure once done; error on error). model and strategy are not repeated.",
             "content": {
               "application/json": {
                 "schema": {
