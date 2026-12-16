@@ -86,6 +86,21 @@ export function unexpected(serverUrl: string): string {
   return `InkScriptio at ${originOf(serverUrl)} did not answer as expected. Try again later.`;
 }
 
+/** An answer longer than the extension reads; the rest was not taken. */
+export function answerTooLarge(serverUrl: string): string {
+  return `InkScriptio at ${originOf(serverUrl)} sent an answer that is too large. Try again later.`;
+}
+
+/** A JSON-RPC error of the server: only its numeric code is kept, never its text. */
+export function protocolFailure(code: number): string {
+  return `InkScriptio refused the call (JSON-RPC error ${code}).`;
+}
+
+/** whoami was rate limited (HTTP 429 or the server's per-tool limit). */
+export const RATE_LIMITED = 'InkScriptio is limiting requests right now. Try again in a minute.';
+
+export const SHUTTING_DOWN = 'The extension is shutting down; nothing was uploaded.';
+
 // Sentences for files refused by the path gate (src/paths.ts). They never name the path.
 const REFUSALS: Record<string, string> = {
   not_absolute: 'The path must be the absolute path of the file.',

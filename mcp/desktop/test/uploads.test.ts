@@ -9,7 +9,7 @@ import type { Config } from '../src/config.ts';
 import { RemoteTools, type ToolResult } from '../src/remote.ts';
 import { uploadRecording, UploadManager } from '../src/uploads.ts';
 import { openUpload } from '../src/paths.ts';
-import { FAKE_KEY, FAKE_WHOAMI, startFake, startRaw, type Fake } from './fake-server.ts';
+import { closedPort, FAKE_KEY, FAKE_WHOAMI, startFake, startRaw, type Fake } from './fake-server.ts';
 
 let fake: Fake;
 let root: string;
@@ -40,6 +40,8 @@ afterEach(() => {
   fake.holdUploads = false;
   fake.releaseUploads();
   fake.whoami = structuredClone(FAKE_WHOAMI);
+  fake.whoamiError = null;
+  fake.failTool = null;
   fake.fail = null;
 });
 
@@ -111,17 +113,24 @@ test('second upload of the same file reports the earlier job and no transcript t
   assert.ok(!JSON.stringify(second).includes('SECRET'));
 });
 
-test('allow_duplicate sends a different recording_id', async () => {
+test('allow_duplicate sends a different recording_id every time, whatever the clock', async (t) => {
   freshManager();
   const content = wav();
   const file = await write('again.wav', content);
   await upload({ path: file });
+  // Two explicit duplicates in the same millisecond must not share an id.
+  t.mock.method(Date, 'now', () => 1_700_000_000_000);
   const second = await upload({ path: file, allow_duplicate: true });
+  const third = await upload({ path: file, allow_duplicate: true });
   assert.match(text(second), /^Uploaded "again\.wav"\./);
-  const id = fake.uploads.at(-1)!.meta.recording_id as string;
-  assert.match(id, /^[0-9a-f]{40}-[0-9a-z]+$/);
-  assert.ok(id.startsWith(sha256(content).slice(0, 40)));
-  assert.notEqual(id, fake.uploads.at(-2)!.meta.recording_id);
+  assert.match(text(third), /^Uploaded "again\.wav"\./);
+  const ids = fake.uploads.slice(-3).map((sent) => sent.meta.recording_id as string);
+  for (const id of ids.slice(1)) {
+    assert.match(id, /^[0-9a-f]{40}-[0-9a-f]{23}$/);
+    assert.equal(id.length, 64, 'the server keeps 64 characters');
+    assert.ok(id.startsWith(sha256(content).slice(0, 40)));
+  }
+  assert.equal(new Set(ids).size, 3);
 });
 
 test('refused path sends nothing', async () => {
@@ -194,14 +203,45 @@ test('a refused key sends nothing', async () => {
   assert.equal(fake.uploadRequests, before);
 });
 
-test('other whoami failures do not block the upload', async () => {
+test('any other whoami failure blocks the upload before the file is opened', async () => {
   freshManager();
-  const file = await write('whoami-down.wav', wav());
-  fake.fail = { status: 500, body: { error: 'boom' } };
+  // A missing file: had it been looked up, the answer would be "The file was not found."
+  const file = path.join(allowed, 'never-opened.wav');
+  const unexpected = `InkScriptio at ${fake.url} did not answer as expected. Try again later.`;
+  const limited = 'InkScriptio is limiting requests right now. Try again in a minute.';
+  const cases: Array<[string, () => void, string]> = [
+    ['500', () => { fake.fail = { status: 500, body: { error: 'boom' } }; }, unexpected],
+    ['proxy 403 page', () => { fake.fail = { status: 403, body: null, text: '<html>Forbidden</html>' }; }, unexpected],
+    ['429', () => { fake.failTool = { name: 'whoami', failure: { status: 429, body: { error: 'rate limited' } } }; }, limited],
+    ['tool rate limit', () => { fake.whoamiError = 'Rate limit reached. Try again in 60 seconds.'; }, limited],
+    ['tool error', () => { fake.whoamiError = 'Something else.'; }, unexpected],
+    ['no scopes', () => { fake.whoami = { ...structuredClone(FAKE_WHOAMI), key: { name: 'desktop' } }; }, unexpected],
+    ['no structured content', () => { fake.whoami = null as unknown as Record<string, any>; }, unexpected],
+  ];
   const before = fake.uploadRequests;
-  const result = await upload({ path: file });
-  assert.ok(!result.isError, text(result));
-  assert.equal(fake.uploadRequests, before + 1);
+  for (const [name, setUp, sentence] of cases) {
+    setUp();
+    try {
+      const result = await upload({ path: file });
+      assert.equal(result.isError, true, name);
+      assert.equal(text(result), sentence, name);
+    } finally {
+      fake.fail = null;
+      fake.failTool = null;
+      fake.whoamiError = null;
+      fake.whoami = structuredClone(FAKE_WHOAMI);
+    }
+  }
+  const port = await closedPort();
+  const downConfig = { ...config, serverUrl: `http://127.0.0.1:${port}` };
+  const down = new RemoteTools(downConfig);
+  try {
+    const result = await uploadRecording({ path: file }, down, new UploadManager(downConfig));
+    assert.equal(text(result), `Cannot reach InkScriptio at http://127.0.0.1:${port}. Check the address and your network.`);
+  } finally {
+    await down.close();
+  }
+  assert.equal(fake.uploadRequests, before);
 });
 
 test('a key without the upload scope sends nothing', async () => {
@@ -438,11 +478,32 @@ test('abortAll during an upload closes the handle', async () => {
 });
 
 test('a network error mid-stream closes the handle', async () => {
-  const raw = await startRaw((socket) => socket.destroy());
+  // Resets the connection only after audio bytes of the file arrived.
+  let audioSeen = 0;
+  const raw = await startRaw((socket, first) => {
+    let received = Buffer.alloc(0);
+    let start = -1;
+    const take = (chunk: Buffer) => {
+      if (start < 0) {
+        received = Buffer.concat([received, chunk]);
+        const marker = received.indexOf('name="audio"');
+        const end = marker < 0 ? -1 : received.indexOf('\r\n\r\n', marker);
+        if (end < 0) return;
+        start = end + 4;
+        audioSeen = received.length - start;
+      } else {
+        audioSeen += chunk.length;
+      }
+      if (audioSeen >= 256 * 1024) socket.destroy();
+    };
+    take(first);
+    socket.on('data', take);
+  });
   try {
     const current = new UploadManager({ ...config, serverUrl: raw.url });
     const opened = await openUpload(await write('cut.wav', wav(4 * 1024 * 1024)), [allowed]);
     const state = await current.start(opened, { title: 'cut.wav' });
+    assert.ok(audioSeen >= 256 * 1024, `${audioSeen} audio bytes arrived before the reset`);
     assert.equal(state.phase, 'failed');
     assert.equal(state.error, `Cannot reach InkScriptio at ${raw.url}. Check the address and your network.`);
     assert.equal(opened.handle.fd, -1);
@@ -489,4 +550,63 @@ test('a server that stops reading during the upload fails after the idle timeout
   } finally {
     await raw.close();
   }
+});
+
+test('a server that trickles its answer to an upload fails at the answer deadline', async () => {
+  // Reads the whole body, then sends headers and one byte every 50 ms, never the end.
+  const timers: NodeJS.Timeout[] = [];
+  const raw = await startRaw((socket, first) => {
+    let answered = false;
+    const take = (chunk: Buffer) => {
+      if (answered || !chunk.includes('--\r\n')) return;
+      answered = true;
+      socket.write('HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n');
+      timers.push(setInterval(() => { if (!socket.destroyed) socket.write('1\r\n \r\n'); }, 50));
+    };
+    take(first);
+    socket.on('data', take);
+  });
+  try {
+    const current = new UploadManager({ ...config, serverUrl: raw.url }, { idleMs: 300, answerDeadlineMs: 400 });
+    const opened = await openUpload(await write('trickle.wav', wav()), [allowed]);
+    const started = Date.now();
+    const state = await current.start(opened, { title: 'trickle.wav' });
+    const took = Date.now() - started;
+    assert.ok(took < 3000, `took ${took} ms`);
+    assert.equal(state.phase, 'failed');
+    assert.equal(state.error, `Cannot reach InkScriptio at ${raw.url}. Check the address and your network.`);
+    assert.equal(opened.handle.fd, -1);
+  } finally {
+    for (const timer of timers) clearInterval(timer);
+    await raw.close();
+  }
+});
+
+test('after close no upload starts and the handle is closed', async () => {
+  const current = freshManager();
+  current.close();
+  const file = await write('closed.wav', wav());
+  const before = fake.uploadRequests;
+  const opened = await openUpload(file, [allowed]);
+  const state = await current.start(opened, { title: 'closed.wav' });
+  assert.equal(state.phase, 'failed');
+  assert.equal(state.error, 'The extension is shutting down; nothing was uploaded.');
+  assert.equal(opened.handle.fd, -1);
+  const result = await upload({ path: file }, current);
+  assert.equal(text(result), 'The extension is shutting down; nothing was uploaded.');
+  assert.equal(fake.uploadRequests, before);
+});
+
+test('close during hashing stops the hash and closes the handle', async () => {
+  const current = freshManager();
+  const file = await write('hashing.wav', wav(8 * 1024 * 1024));
+  const before = fake.uploadRequests;
+  const opened = await openUpload(file, [allowed]);
+  const pending = current.start(opened, { title: 'hashing.wav' });
+  current.close();
+  const state = await pending;
+  assert.equal(state.phase, 'failed');
+  assert.equal(state.error, 'The extension is shutting down; nothing was uploaded.');
+  await until(() => opened.handle.fd === -1);
+  assert.equal(fake.uploadRequests, before);
 });

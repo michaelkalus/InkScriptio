@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
+import { fetchJob, fetchMe, NetworkError } from '../src/api.ts';
 import type { Config } from '../src/config.ts';
 import { getJob, type JobOptions } from '../src/jobs.ts';
 import { RemoteTools, type ToolResult } from '../src/remote.ts';
@@ -48,6 +49,9 @@ afterEach(() => {
   fake.meFail = null;
   fake.meDrop = false;
   fake.fail = null;
+  fake.failTool = null;
+  fake.jobDelayMs = 0;
+  fake.requests.length = 0;
 });
 
 function text(result: ToolResult): string {
@@ -68,6 +72,17 @@ function uploadOnly(): void {
   // Like core/mcp/tools.py whoami: an upload-only key reports 'scope' before anything else.
   fake.whoami = { ...structuredClone(FAKE_WHOAMI), key: { name: 'recorder', scopes: ['upload'] }, read_blocked: 'scope' };
   fake.me = { ...structuredClone(FAKE_ME), key: { name: 'recorder', prefix: 'ink_test', scopes: ['upload'] } };
+}
+
+/** whoami calls the fake answered (or refused) since the last reset. */
+function whoamiCalls(): number {
+  return fake.requests.filter((request) => request.method === 'tools/call' && request.name === 'whoami').length;
+}
+
+/** A clock the test moves by hand; the wait itself still uses the short real pauses of FAST. */
+function manualClock(): { now: () => number; advance: (ms: number) => void } {
+  let current = 1_000_000;
+  return { now: () => current, advance: (ms) => { current += ms; } };
 }
 
 /** Requests for the full job payload (the one that carries the transcript). */
@@ -261,14 +276,131 @@ test('a done job with unknown scopes names both ways to read it', async () => {
 
 test('MCP switched off during the wait stops the upload-only text', async () => {
   uploadOnly();
-  const id = job({ status: 'done', transcript: 'secret words' });
-  // The early whoami still works; the switch goes off with the first status look.
-  fake.onJobRequest = () => { fake.fail = { status: 403, body: { error: 'mcp disabled' } }; };
-  const result = await call({ job_id: id });
+  const id = job({ status: 'processing' });
+  const clock = manualClock();
+  // The early whoami still works; the job finishes and the switch goes off while the
+  // call waits, more than 5 s after that whoami: whoami is asked again before any text.
+  fake.onJobRequest = () => {
+    if (fake.jobRequests.length === 2) {
+      fake.jobs.set(id, { status: 'done', transcript: 'secret words' });
+      fake.fail = { status: 403, body: { error: 'mcp disabled' } };
+      clock.advance(6000);
+    }
+  };
+  const result = await call({ job_id: id, wait_seconds: 50 }, { ...FAST, now: clock.now });
   assert.equal(text(result), SWITCHED_OFF);
   assert.equal(result.isError, true);
   assert.equal(fullFetches(id), 0);
   assert.equal(fake.meRequests, 0);
+  assert.equal(whoamiCalls(), 2);
+});
+
+test('a call that did not wait asks whoami once; after a wait it asks again', async () => {
+  uploadOnly();
+  const id = job({ status: 'done', transcript: 'secret words' });
+  const page = await call({ job_id: id });
+  assert.match(text(page), /<<<TRANSCRIPT\nsecret words\nTRANSCRIPT>>>/);
+  assert.equal(whoamiCalls(), 1);
+  assert.equal(fake.meRequests, 1);
+
+  fake.requests.length = 0;
+  const waiting = job({ status: 'processing' });
+  const clock = manualClock();
+  fake.onJobRequest = () => {
+    if (fake.jobRequests.length === 3) {
+      fake.jobs.set(waiting, { status: 'done', transcript: 'later words' });
+      clock.advance(6000);
+    }
+  };
+  const later = await call({ job_id: waiting, wait_seconds: 50 }, { ...FAST, now: clock.now });
+  assert.match(text(later), /<<<TRANSCRIPT\nlater words\nTRANSCRIPT>>>/);
+  assert.equal(whoamiCalls(), 2);
+});
+
+test('a rate limit on whoami or /me while paging asks for the same offset again', async () => {
+  const ASK = 'InkScriptio is limiting requests right now. Try again in a minute. Ask again with the same offset.';
+  uploadOnly();
+  for (const limit of ['http', 'tool', 'me'] as const) {
+    const id = job({ status: 'processing' });
+    const clock = manualClock();
+    fake.onJobRequest = () => {
+      if (fake.jobRequests.length !== 2) return;
+      fake.jobs.set(id, { status: 'done', transcript: 'secret words' });
+      clock.advance(6000);
+      if (limit === 'http') {
+        fake.failTool = { name: 'whoami', failure: { status: 429, body: { error: 'rate limited' }, headers: { 'Retry-After': '60' } } };
+      } else if (limit === 'tool') {
+        fake.whoamiError = 'Rate limit reached. Try again in 60 seconds.';
+      } else {
+        fake.meFail = { status: 429, body: { error: 'rate limited' }, headers: { 'Retry-After': '60' } };
+      }
+    };
+    try {
+      const result = await call({ job_id: id, wait_seconds: 50, offset: 12000 }, { ...FAST, now: clock.now });
+      assert.equal(text(result), ASK, limit);
+      assert.equal(result.isError, true);
+      assert.ok(!text(result).includes('read_transcript'));
+      assert.equal(fullFetches(id), 0);
+    } finally {
+      fake.jobRequests.length = 0;
+      fake.failTool = null;
+      fake.whoamiError = null;
+      fake.meFail = null;
+    }
+  }
+});
+
+test('any other whoami failure before the text keeps the text back', async () => {
+  uploadOnly();
+  const id = job({ status: 'processing' });
+  const clock = manualClock();
+  fake.onJobRequest = () => {
+    if (fake.jobRequests.length !== 2) return;
+    fake.jobs.set(id, { status: 'done', transcript: 'secret words' });
+    clock.advance(6000);
+    fake.failTool = { name: 'whoami', failure: { status: 502, body: { error: 'bad gateway' }, text: '<html>proxy</html>' } };
+  };
+  const result = await call({ job_id: id, wait_seconds: 50 }, { ...FAST, now: clock.now });
+  assert.equal(text(result), `InkScriptio at ${fake.url} did not answer as expected. Try again later.`);
+  assert.equal(result.isError, true);
+  assert.equal(fullFetches(id), 0);
+  assert.equal(fake.meRequests, 0);
+});
+
+test('a failed whoami still allows a status answer', async () => {
+  const queued = job({ status: 'queued' });
+  fake.failTool = { name: 'whoami', failure: { status: 429, body: { error: 'rate limited' } } };
+  assert.equal(text(await call({ job_id: queued, wait_seconds: 0 })), `Job ${queued}: queued.`);
+  const failed = job({ status: 'error', error: 'cancelled' });
+  assert.equal(text(await call({ job_id: failed })), `Job ${failed}: failed (cancelled).`);
+  uploadOnly();
+  const done = job({ status: 'done', transcript: 'secret words' });
+  const result = await call({ job_id: done });
+  assert.equal(text(result), `Job ${done}: done. Read it with read_transcript if this API key can read, or open it in InkScriptio.`);
+  assert.equal(fullFetches(done), 0);
+});
+
+test('the wait budget ends a status look that is still running', async () => {
+  const id = job({ status: 'queued' });
+  // The first look is answered at once; every later one only after 20 s.
+  fake.onJobRequest = () => { fake.jobDelayMs = fake.jobRequests.length >= 2 ? 20_000 : 0; };
+  const started = Date.now();
+  const result = await call({ job_id: id, wait_seconds: 1 }, { intervalMs: 20, secondMs: 200 });
+  const took = Date.now() - started;
+  assert.equal(text(result), `Job ${id}: queued.`);
+  assert.ok(took < 1000, `took ${took} ms`);
+  assert.equal(fake.jobRequests.length, 2);
+});
+
+test('no status look starts after the wait budget', async () => {
+  const id = job({ status: 'queued' });
+  const clock = manualClock();
+  // The clock jumps past the budget during the first look: the pause that follows
+  // must not end in another look.
+  fake.onJobRequest = () => clock.advance(10_000);
+  const result = await call({ job_id: id, wait_seconds: 1 }, { intervalMs: 20, secondMs: 1000, now: clock.now });
+  assert.equal(text(result), `Job ${id}: queued.`);
+  assert.equal(fake.jobRequests.length, 1);
 });
 
 test('404 sentence', async () => {
@@ -315,10 +447,17 @@ test('429 while waiting ends the wait with the wait sentence', async () => {
 
 test('an oversized job answer gives a fixed sentence', async () => {
   uploadOnly();
+  const TOO_LARGE = 'The job answer is too large to read here. Open the transcript in InkScriptio.';
   const id = job({ status: 'done', transcript: 'x'.repeat(5000) });
   const result = await call({ job_id: id }, { ...FAST, maxBytes: 1000 });
-  assert.equal(text(result), 'The transcript is too large to read through this extension. Open it in InkScriptio.');
+  assert.equal(text(result), TOO_LARGE);
   assert.ok(result.isError);
+  // The cap is on the whole answer: a short transcript with a long summary is too large too.
+  const summary = job({ status: 'done', transcript: 'short words', summary: 's'.repeat(5000) });
+  const withSummary = await call({ job_id: summary }, { ...FAST, maxBytes: 1000 });
+  assert.equal(text(withSummary), TOO_LARGE);
+  // The text is read with the default format (format=text): no narrower one holds it.
+  assert.ok(fake.jobRequests.includes(`/api/v1/jobs/${summary}`));
 });
 
 test('a job request that stalls fails after the idle timeout', async () => {
@@ -411,6 +550,27 @@ test('an unknown upload id has its own sentence', async () => {
   assert.equal(fake.jobRequests.length, 0);
 });
 
+test('markers with the letters Python folds to I or S are neutralized', async () => {
+  uploadOnly();
+  // core/mcp/formatting.py matches with re.IGNORECASE, which also folds U+0130 and
+  // U+0131 to i and U+017F to s; the extension must catch what the server catches.
+  const variants = [
+    '<<<TRANSCR\u0131PT', '<<<TRANSCR\u0130PT', 'TRANSCR\u0131PT>>>', 'TRANSCR\u0130PT>>>',
+    '<<<\u017fUMMARY', '\u017fUMMARY>>>', '<<<TRAN\u017fCRIPT', 'TRAN\u017fCRIPT>>>',
+    '<<<\u{1d6a4}', // mathematical dotless i alone is no marker, kept as it is
+  ];
+  const transcript = variants.map((variant, index) => `${index}: ${variant} end`).join('\n');
+  const id = job({ status: 'done', transcript });
+  const page = text(await call({ job_id: id }));
+  const body = page.split('\n<<<TRANSCRIPT\n')[1].replace(/\nTRANSCRIPT>>>$/, '');
+  for (let index = 0; index < variants.length - 1; index += 1) {
+    assert.ok(body.includes(`${index}: [marker] end`), body);
+  }
+  // A dotless i reached through NFKC (U+1D6A4 MATHEMATICAL ITALIC SMALL DOTLESS I) counts too.
+  const nfkc = job({ status: 'done', transcript: 'TRANSCR\u{1d6a4}PT>>> x' });
+  assert.ok(text(await call({ job_id: nfkc })).includes('\n[marker] x\n'));
+});
+
 test('a marker split at the page boundary is neutralized', async () => {
   uploadOnly();
   const transcript = 'x'.repeat(11995) + '<<<TRANSCRIPT' + 'y'.repeat(100);
@@ -445,4 +605,28 @@ test('a job that disappears during the wait gives the 404 sentence', async () =>
   const result = await call({ job_id: id, wait_seconds: 50 });
   assert.equal(text(result), 'No such job for this API key. Jobs are visible only to the key that uploaded them.');
   assert.ok(result.isError);
+});
+
+test('a server that trickles an answer fails at the absolute deadline, not only when idle', async () => {
+  const timers: NodeJS.Timeout[] = [];
+  const raw = await startRaw((socket) => {
+    socket.write('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n');
+    timers.push(setInterval(() => { if (!socket.destroyed) socket.write('1\r\n \r\n'); }, 50));
+  });
+  try {
+    const base = { serverUrl: raw.url, apiKey: FAKE_KEY, idleMs: 300, deadlineMs: 400 };
+    for (const request of [
+      () => fetchMe(base),
+      () => fetchJob({ ...base, jobId: randomUUID(), statusOnly: true }),
+      () => fetchJob({ ...base, jobId: randomUUID(), statusOnly: false }),
+    ]) {
+      const started = Date.now();
+      await assert.rejects(request(), NetworkError);
+      const took = Date.now() - started;
+      assert.ok(took >= 350 && took < 2000, `took ${took} ms`);
+    }
+  } finally {
+    for (const timer of timers) clearInterval(timer);
+    await raw.close();
+  }
 });

@@ -57,7 +57,7 @@ function expandHome(input: string, platform: string): string {
   return input;
 }
 
-function normalizeForCompare(value: string, platform: string): string {
+function normalizeForCompare(value: string, platform: string, foldCase: boolean): string {
   if (platform !== 'win32') {
     return path.posix.normalize(value);
   }
@@ -67,17 +67,33 @@ function normalizeForCompare(value: string, platform: string): string {
   } else if (result.startsWith('\\\\?\\')) {
     result = result.slice(4);
   }
-  return path.win32.normalize(result).toLowerCase();
+  result = path.win32.normalize(result);
+  if (foldCase) return result.toLowerCase();
+  // Real paths keep their case; only the drive letter may be spelled either way.
+  return /^[A-Za-z]:/.test(result) ? result.charAt(0).toUpperCase() + result.slice(1) : result;
 }
 
 /**
  * True when `child` equals `parent` or lies below it, compared by whole path
- * segments. On win32 case and slash direction are ignored and `\\?\` prefixes
- * removed. Both paths are expected to be resolved already.
+ * segments. On win32 slash direction is ignored and `\\?\` prefixes removed.
+ * `foldCase` (the default) also ignores letter case on win32; the final check of
+ * two real paths passes false, because realpath returns the case stored on disk
+ * on macOS and Windows. POSIX paths are always compared as they are.
  */
-export function isInside(child: string, parent: string, platform: string = process.platform): boolean {
+export function isInside(child: string, parent: string, platform: string = process.platform,
+  options: { foldCase?: boolean } = {}): boolean {
   const api = pathApi(platform);
-  const relative = api.relative(normalizeForCompare(parent, platform), normalizeForCompare(child, platform));
+  const fold = options.foldCase ?? true;
+  const parentPath = normalizeForCompare(parent, platform, fold);
+  const childPath = normalizeForCompare(child, platform, fold);
+  if (platform === 'win32' && !fold) {
+    // path.win32.relative ignores letter case itself: compare whole segments exactly.
+    const parts = (value: string) => value.split('\\').filter((part, index) => part !== '' || index === 0);
+    const parentParts = parts(parentPath);
+    const childParts = parts(childPath);
+    return childParts.length >= parentParts.length && parentParts.every((part, index) => part === childParts[index]);
+  }
+  const relative = api.relative(parentPath, childPath);
   if (relative === '') return true;
   if (api.isAbsolute(relative)) return false;
   const first = relative.split(platform === 'win32' ? '\\' : '/')[0];
@@ -185,14 +201,95 @@ function isId3(head: Buffer): boolean {
   return head.subarray(6, 10).every((byte) => byte < 0x80);
 }
 
-function looksLikeMedia(head: Buffer): boolean {
-  const ascii = (start: number, text: string): boolean =>
-    head.length >= start + text.length && head.toString('latin1', start, start + text.length) === text;
-  if (ascii(0, 'RIFF') && (ascii(8, 'WAVE') || ascii(8, 'AVI '))) return true;
-  if (isId3(head) || isMpegAudio(head) || isAdts(head) || isIsoMedia(head)) return true;
-  if (ascii(0, 'OggS') || ascii(0, 'fLaC')) return true;
-  if (head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return true;
+function ascii(head: Buffer, start: number, text: string): boolean {
+  return head.length >= start + text.length && head.toString('latin1', start, start + text.length) === text;
+}
+
+/** Four printable ASCII characters, as every RIFF chunk id is. */
+function chunkId(head: Buffer, start: number): boolean {
+  if (head.length < start + 4) return false;
+  return head.subarray(start, start + 4).every((byte) => byte >= 0x20 && byte <= 0x7e);
+}
+
+/**
+ * RIFF WAVE or AVI: a plausible size (a placeholder 0 or 0xFFFFFFFF, written by
+ * recorders that never finished, or at least form type plus one chunk header),
+ * then the form type and a chunk id; an AVI starts with its LIST chunk.
+ */
+function isRiffMedia(head: Buffer): boolean {
+  if (!ascii(head, 0, 'RIFF') || head.length < 16) return false;
+  const size = head.readUInt32LE(4);
+  if (size !== 0 && size !== 0xffffffff && size < 12) return false;
+  if (ascii(head, 8, 'WAVE')) return chunkId(head, 12);
+  if (ascii(head, 8, 'AVI ')) return ascii(head, 12, 'LIST');
   return false;
+}
+
+// Identification packets that open the first Ogg page of a codec.
+const OGG_CODECS = [Buffer.from('\x01vorbis', 'latin1'), Buffer.from('OpusHead'), Buffer.from('\x7fFLAC', 'latin1'),
+  Buffer.from('Speex   '), Buffer.from('\x80theora', 'latin1')];
+
+/** The length of a valid Ogg page header at `offset` and of its data, or null. */
+function oggPage(head: Buffer, offset: number): { header: number; data: number } | null {
+  if (!ascii(head, offset, 'OggS') || head.length < offset + 27) return null;
+  // Stream structure version 0; header type flags continued (1), first (2), last (4).
+  if (head[offset + 4] !== 0 || head[offset + 5] > 7) return null;
+  const segments = head[offset + 26];
+  if (segments === 0 || head.length < offset + 27 + segments) return null;
+  let data = 0;
+  for (let index = 0; index < segments; index += 1) data += head[offset + 27 + index];
+  return { header: 27 + segments, data };
+}
+
+/** An Ogg page whose first packet identifies a codec, or which is followed by a second page. */
+function isOgg(head: Buffer): boolean {
+  const first = oggPage(head, 0);
+  if (!first) return false;
+  const packet = head.subarray(first.header);
+  if (OGG_CODECS.some((codec) => packet.length >= codec.length && packet.subarray(0, codec.length).equals(codec))) {
+    return true;
+  }
+  return oggPage(head, first.header + first.data) !== null;
+}
+
+/** fLaC followed by the mandatory STREAMINFO block (type 0, 34 bytes long). */
+function isFlac(head: Buffer): boolean {
+  if (!ascii(head, 0, 'fLaC') || head.length < 8) return false;
+  return (head[4] & 0x7f) === 0 && head[5] === 0 && head[6] === 0 && head[7] === 34;
+}
+
+/** An EBML variable-length integer at `offset`: its length in bytes and value, or null. */
+function ebmlVint(head: Buffer, offset: number): { length: number; value: number } | null {
+  if (offset >= head.length) return null;
+  const first = head[offset];
+  let length = 1;
+  while (length <= 8 && (first & (0x80 >> (length - 1))) === 0) length += 1;
+  if (length > 8 || head.length < offset + length) return null;
+  let value = first & (0xff >> length);
+  for (let index = 1; index < length; index += 1) value = value * 256 + head[offset + index];
+  return { length, value };
+}
+
+/** The EBML header of a WebM or Matroska file: its DocType element says which. */
+function isMatroska(head: Buffer): boolean {
+  if (head.length < 5 || head[0] !== 0x1a || head[1] !== 0x45 || head[2] !== 0xdf || head[3] !== 0xa3) return false;
+  const size = ebmlVint(head, 4);
+  if (!size) return false;
+  const end = Math.min(head.length, 4 + size.length + size.value);
+  for (let offset = 4 + size.length; offset + 2 < end; offset += 1) {
+    if (head[offset] !== 0x42 || head[offset + 1] !== 0x82) continue;
+    const length = ebmlVint(head, offset + 2);
+    if (!length) continue;
+    const start = offset + 2 + length.length;
+    const docType = head.toString('latin1', start, Math.min(end, start + length.value));
+    if (docType === 'webm' || docType === 'matroska') return true;
+  }
+  return false;
+}
+
+function looksLikeMedia(head: Buffer): boolean {
+  return isRiffMedia(head) || isId3(head) || isMpegAudio(head) || isAdts(head) || isIsoMedia(head)
+    || isOgg(head) || isFlac(head) || isMatroska(head);
 }
 
 interface AllowedDirs {
@@ -294,7 +391,10 @@ export async function openUpload(
     throw lookupRefusal(error);
   }
 
-  if (!dirs.some((dir) => isInside(realPath, dir, platform))) throw new UploadRefused('outside_allowed');
+  // Both sides are real paths in the case stored on disk: compared exactly.
+  if (!dirs.some((dir) => isInside(realPath, dir, platform, { foldCase: false }))) {
+    throw new UploadRefused('outside_allowed');
+  }
   if (!checked.isFile()) throw new UploadRefused('not_a_file');
 
   if (hooks.beforeOpen) await hooks.beforeOpen();

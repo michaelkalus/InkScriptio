@@ -68,10 +68,14 @@ export interface Failure {
   status: number;
   body: unknown;
   headers?: Record<string, string>;
+  /** Sent as it is instead of the JSON body, for example the HTML page of a proxy. */
+  text?: string;
 }
 
 export interface Recorded {
   method: string | undefined;
+  /** The tool name of a tools/call. */
+  name: string | undefined;
   authorization: string | undefined;
   protocolVersion: string | undefined;
 }
@@ -91,6 +95,14 @@ export interface Fake {
   url: string;
   /** whoami structuredContent; tests may change it. */
   whoami: Record<string, any>;
+  /** whoami answers with this isError text instead (core/mcp/protocol.py tool errors). */
+  whoamiError: string | null;
+  /** whoami answers after this many milliseconds. */
+  whoamiDelayMs: number;
+  /** Answers like a server that knows only the 2025 revisions: no server/discover. */
+  legacyOnly: boolean;
+  /** GET /mcp opens an event stream that never ends (instead of 405). */
+  holdStream: boolean;
   /** Every request to /api/v1/recordings, also those whose body never completed. */
   uploadRequests: number;
   /** Every complete upload body received, answered or not. */
@@ -112,6 +124,8 @@ export interface Fake {
   onJobRequest: ((jobId: string) => void) | null;
   /** HTTP failure for job requests. */
   jobFail: Failure | null;
+  /** Job requests are answered after this many milliseconds (checked after onJobRequest). */
+  jobDelayMs: number;
   /** GET /api/v1/me answer (core/api_v1/read.py me); tests may change it. */
   me: Record<string, unknown>;
   /** Number of GET /api/v1/me requests. */
@@ -150,10 +164,21 @@ function toolResult(name: string, args: Record<string, unknown>, whoami: Record<
 
 export async function startFake(port = 0): Promise<Fake> {
   const held: Array<() => void> = [];
+  // Delayed answers never keep the test process alive and end with the fake.
+  const timers = new Set<NodeJS.Timeout>();
+  const later = (ms: number, action: () => void) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      action();
+    }, ms);
+    timer.unref();
+    timers.add(timer);
+  };
   const keys = new Map<string, string>(); // device_id:recording_id -> job id
   const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
     down: false, tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploadRequests: 0, uploads: [], uploadFail: null,
-    holdUploads: false, jobs: new Map(), jobRequests: [], onJobRequest: null, jobFail: null,
+    holdUploads: false, jobs: new Map(), jobRequests: [], onJobRequest: null, jobFail: null, jobDelayMs: 0,
+    whoamiError: null, whoamiDelayMs: 0, legacyOnly: false, holdStream: false,
     me: structuredClone(FAKE_ME), meRequests: 0, meFail: null, meDrop: false,
     releaseUploads: () => { for (const answer of held.splice(0)) answer(); },
     close: async () => {} };
@@ -179,13 +204,18 @@ export async function startFake(port = 0): Promise<Fake> {
     }
     if (req.url?.startsWith('/api/v1/jobs/')) {
       req.resume();
-      req.on('end', () => answerJob(fake, req, res));
+      req.on('end', () => answerJob(fake, req, res, later));
       return;
     }
     const chunks: Buffer[] = [];
     req.on('data', (chunk: Buffer) => chunks.push(chunk));
     req.on('end', () => {
-      const send = (status: number, body?: unknown, headers: Record<string, string> = {}) => {
+      const send = (status: number, body?: unknown, headers: Record<string, string> = {}, text?: string) => {
+        if (text !== undefined) {
+          res.writeHead(status, { 'Content-Type': 'text/html', ...headers });
+          res.end(text);
+          return;
+        }
         if (body === undefined) {
           res.writeHead(status, headers);
           res.end();
@@ -200,18 +230,24 @@ export async function startFake(port = 0): Promise<Fake> {
       } catch {
         message = null;
       }
-      const version = req.headers['mcp-protocol-version'] as string | undefined;
+      const version = fake.legacyOnly ? undefined : req.headers['mcp-protocol-version'] as string | undefined;
       fake.requests.push({
         method: message?.method,
+        name: message?.method === 'tools/call' ? message?.params?.name : undefined,
         authorization: req.headers.authorization,
         protocolVersion: version,
       });
+      if (req.method === 'GET' && req.url === '/mcp' && fake.holdStream) {
+        res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
+        res.write(': open\n\n');
+        return;
+      }
       if (req.method !== 'POST' || req.url !== '/mcp') {
         send(405, { error: 'method not allowed' }, { Allow: 'POST' });
         return;
       }
       if (fake.fail) {
-        send(fake.fail.status, fake.fail.body, fake.fail.headers);
+        send(fake.fail.status, fake.fail.body, fake.fail.headers, fake.fail.text);
         return;
       }
       if (req.headers.authorization !== `Bearer ${FAKE_KEY}`) {
@@ -279,12 +315,16 @@ export async function startFake(port = 0): Promise<Fake> {
           }
           const failTool = fake.failTool;
           if (failTool && failTool.name === tool.name) {
-            send(failTool.failure.status, failTool.failure.body, failTool.failure.headers);
+            send(failTool.failure.status, failTool.failure.body, failTool.failure.headers, failTool.failure.text);
             return;
           }
           result = toolResult(tool.name, params.arguments ?? {}, fake.whoami);
-          if (tool.name === 'slow') {
-            setTimeout(() => send(200, { jsonrpc: '2.0', id, result: wrap(result) }), SLOW_MS);
+          if (tool.name === 'whoami' && fake.whoamiError !== null) {
+            result = { content: [{ type: 'text', text: fake.whoamiError }], isError: true };
+          }
+          const delay = tool.name === 'slow' ? SLOW_MS : tool.name === 'whoami' ? fake.whoamiDelayMs : 0;
+          if (delay > 0) {
+            later(delay, () => send(200, { jsonrpc: '2.0', id, result: wrap(result) }));
             return;
           }
           break;
@@ -299,6 +339,8 @@ export async function startFake(port = 0): Promise<Fake> {
   await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
   fake.url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   fake.close = () => new Promise<void>((resolve) => {
+    for (const timer of timers) clearTimeout(timer);
+    timers.clear();
     server.closeAllConnections();
     server.close(() => resolve());
   });
@@ -427,6 +469,7 @@ function answerUpload(fake: Fake, keys: Map<string, string>, req: http.IncomingM
 function answerMe(fake: Fake, req: http.IncomingMessage, res: http.ServerResponse): void {
   fake.meRequests += 1;
   const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    if (res.destroyed) return;
     res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
     res.end(JSON.stringify(body));
   };
@@ -448,10 +491,17 @@ function answerMe(fake: Fake, req: http.IncomingMessage, res: http.ServerRespons
 const JOB_FORMATS = ['text', 'segments', 'txt', 'srt', 'vtt'];
 
 /** Like core/api_v1/jobs.py job_status for the text format. */
-function answerJob(fake: Fake, req: http.IncomingMessage, res: http.ServerResponse): void {
-  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+function answerJob(fake: Fake, req: http.IncomingMessage, res: http.ServerResponse,
+  later: (ms: number, action: () => void) => void): void {
+  const now = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    if (res.destroyed) return;
     res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
     res.end(JSON.stringify(body));
+  };
+  let delay = 0;
+  const send = (status: number, body: unknown, headers: Record<string, string> = {}) => {
+    if (delay > 0) later(delay, () => now(status, body, headers));
+    else now(status, body, headers);
   };
   const url = new URL(req.url ?? '/', 'http://fake');
   fake.jobRequests.push(`${url.pathname}${url.search}`);
@@ -474,6 +524,7 @@ function answerJob(fake: Fake, req: http.IncomingMessage, res: http.ServerRespon
   }
   const jobId = decodeURIComponent(url.pathname.slice('/api/v1/jobs/'.length)).toLowerCase();
   fake.onJobRequest?.(jobId);
+  delay = fake.jobDelayMs;
   const payload = fake.jobs.get(jobId);
   if (!payload) {
     send(404, { error: 'not found' });
@@ -489,15 +540,15 @@ function answerJob(fake: Fake, req: http.IncomingMessage, res: http.ServerRespon
 }
 
 /**
- * A raw TCP server for misbehaving answers: `onRequest` gets each socket once the
- * first bytes of a request arrived.
+ * A raw TCP server for misbehaving answers: `onRequest` gets each socket and the
+ * first bytes of a request once they arrived.
  */
-export async function startRaw(onRequest: (socket: net.Socket) => void): Promise<{ url: string; close(): Promise<void> }> {
+export async function startRaw(onRequest: (socket: net.Socket, first: Buffer) => void): Promise<{ url: string; close(): Promise<void> }> {
   const sockets = new Set<net.Socket>();
   const server = net.createServer((socket) => {
     sockets.add(socket);
     socket.on('error', () => undefined);
-    socket.once('data', () => onRequest(socket));
+    socket.once('data', (first: Buffer) => onRequest(socket, first));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return {

@@ -4,17 +4,21 @@
 // server says reading is not blocked for the account (GET /api/v1/me, asked on every
 // call). It is wrapped the way the server wraps it (core/mcp/formatting.py).
 import { fetchJob, fetchMe, NetworkError, type HttpAnswer } from './api.ts';
-import { explain, unexpected, unreachable } from './errors.ts';
-import { errorResult, fetchAccount, type RemoteTools, type ToolResult } from './remote.ts';
+import { explain, RATE_LIMITED, unexpected, unreachable } from './errors.ts';
+import { redactText } from './redact.ts';
+import { accountProblem, errorResult, fetchAccount, type Account, type RemoteTools, type ToolResult } from './remote.ts';
 import { describe, UPLOAD_ID, type UploadManager, type UploadState } from './uploads.ts';
 
 const INTERVAL_MS = 3000;
 const DEFAULT_WAIT_SECONDS = 30;
 const MAX_WAIT_SECONDS = 50;
 const PAGE_CHARS = 12000;
-// A done job answer carries the whole transcript (JSON-escaped); a longer answer
-// gets the TOO_LARGE sentence.
+// A done job answer carries the whole transcript, the summary and the AI notice
+// (JSON-escaped); a longer answer as a whole gets the TOO_LARGE sentence. The
+// default format=text is the narrowest one that holds the text.
 const TEXT_MAX_BYTES = 2 * 1024 * 1024;
+// The server allows whoami 30 times a minute: an answer this young is used again.
+const ACCOUNT_FRESH_MS = 5000;
 const NOTICE_MAX_CHARS = 500;
 
 // Job ids are uuid4; the server parses any case. Upload ids are UPLOAD_ID.
@@ -27,7 +31,8 @@ const KNOWN_ERRORS = new Set(['cancelled', 'transcription failed', 'Task was int
 const MODEL_MISSING = /^Model '[A-Za-z0-9._-]{1,64}' is not available locally\.$/;
 
 export const NO_SUCH_JOB = 'No such job for this API key. Jobs are visible only to the key that uploaded them.';
-export const TOO_LARGE = 'The transcript is too large to read through this extension. Open it in InkScriptio.';
+export const TOO_LARGE = 'The job answer is too large to read here. Open the transcript in InkScriptio.';
+export const ASK_AGAIN = `${RATE_LIMITED} Ask again with the same offset.`;
 export const NO_SUCH_UPLOAD = 'No such upload. The extension may have been restarted; upload the file again or use the job id.';
 
 type Blocked = 'secure_mode' | 'sign_in' | 'unknown';
@@ -47,6 +52,11 @@ const COMPAT_PUNCTUATION: Record<string, string> = {
 const COMPAT_RE = /[\ufe64\uff1c\ufe65\uff1e\uff5c]/g;
 const FORMAT_RE = /\p{Cf}/gu;
 const MARKER_RE = /<<<(?:TRANSCRIPT|SUMMARY)|(?:TRANSCRIPT|SUMMARY)>>>/giu;
+// Python's re.IGNORECASE also lets the dotted and the dotless i (U+0130, U+0131)
+// match I; JavaScript's case folding does not. The other code points Python folds
+// to a marker letter (U+017F long s; U+212A Kelvin sign, a K no marker has) are
+// already ASCII after NFKC.
+const PYTHON_FOLDS = /[\u0130\u0131]/g;
 // Python's str.split() whitespace.
 const WHITESPACE = /[\s\x1c-\x1f\x85]+/;
 
@@ -60,6 +70,8 @@ export interface JobOptions {
   idleMs?: number;
   /** The client went away or cancelled the call. */
   signal?: AbortSignal;
+  /** Clock for the wait budget and the age of the whoami answer (tests). */
+  now?: () => number;
 }
 
 type Status = 'queued' | 'processing' | 'done' | 'error';
@@ -128,7 +140,7 @@ export function stripMarkers(value: string): string {
   const ends: number[] = [];
   let position = 0;
   for (const char of text) {
-    const form = char.charCodeAt(0) < 0x80 ? char : char.normalize('NFKC');
+    const form = char.charCodeAt(0) < 0x80 ? char : char.normalize('NFKC').replace(PYTHON_FOLDS, 'i');
     folded += form;
     for (let i = 0; i < form.length; i += 1) {
       starts.push(position);
@@ -182,8 +194,11 @@ class Watcher {
     return this.#uploads.config.serverUrl;
   }
 
-  /** The answer, or the result that ends the call. */
-  async #fetch(jobId: string, statusOnly: boolean): Promise<HttpAnswer | ToolResult | typeof GONE> {
+  /**
+   * The answer, or the result that ends the call. GONE when `signal` (the client,
+   * or the end of the wait budget) ended the request.
+   */
+  async #fetch(jobId: string, statusOnly: boolean, signal = this.#options.signal): Promise<HttpAnswer | ToolResult | typeof GONE> {
     let answer: HttpAnswer;
     try {
       answer = await fetchJob({
@@ -192,11 +207,11 @@ class Watcher {
         jobId,
         statusOnly,
         maxBytes: statusOnly ? undefined : this.#options.maxBytes ?? TEXT_MAX_BYTES,
-        signal: this.#options.signal,
+        signal,
         idleMs: this.#options.idleMs ?? this.#uploads.idleMs,
       });
     } catch (error) {
-      if (error instanceof NetworkError) return this.#options.signal?.aborted ? GONE : errorResult(unreachable(this.#serverUrl));
+      if (error instanceof NetworkError) return signal?.aborted ? GONE : errorResult(unreachable(this.#serverUrl));
       throw error;
     }
     if (answer.status === 404) return errorResult(NO_SUCH_JOB);
@@ -205,8 +220,8 @@ class Watcher {
     return answer;
   }
 
-  async #look(jobId: string): Promise<Seen | ToolResult | typeof GONE> {
-    const answer = await this.#fetch(jobId, true);
+  async #look(jobId: string, signal?: AbortSignal): Promise<Seen | ToolResult | typeof GONE> {
+    const answer = await this.#fetch(jobId, true, signal ?? this.#options.signal);
     if (answer === GONE || 'content' in answer) return answer;
     const body = record(answer.body);
     const status = body?.status;
@@ -216,17 +231,38 @@ class Watcher {
     return { status, error: typeof body.error === 'string' ? body.error : undefined };
   }
 
+  get #now(): () => number {
+    return this.#options.now ?? Date.now;
+  }
+
   /** Waits while the upload runs; the state when it finished or the wait ended. */
   async #waitForUpload(uploadId: string, state: UploadState, deadline: number): Promise<UploadState> {
     const signal = this.#options.signal;
     let current = state;
     while (current.phase === 'uploading' && !signal?.aborted) {
-      const left = deadline - Date.now();
+      const left = deadline - this.#now();
       if (left <= 0) break;
       await sleep(Math.min(this.#interval, left), signal);
       current = this.#uploads.get(uploadId) ?? current;
     }
     return current;
+  }
+
+  /**
+   * One more status look inside the wait budget: a look still running when the
+   * budget ends is aborted (GONE). Never starts after the deadline.
+   */
+  async #lookWithin(jobId: string, deadline: number): Promise<Seen | ToolResult | typeof GONE> {
+    const left = deadline - this.#now();
+    if (left <= 0) return GONE;
+    const budget = new AbortController();
+    const timer = setTimeout(() => budget.abort(), left);
+    const signals = this.#options.signal ? [this.#options.signal, budget.signal] : [budget.signal];
+    try {
+      return await this.#look(jobId, AbortSignal.any(signals));
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   get #interval(): number {
@@ -241,11 +277,13 @@ class Watcher {
       if (error instanceof InvalidArgument) return errorResult(error.message);
       throw error;
     }
-    // A refused key or MCP switched off by the organization: nothing more is sent.
-    const account = await fetchAccount(this.#remote);
-    if (account.refusal) return errorResult(account.refusal);
     const signal = this.#options.signal;
-    const deadline = Date.now() + parsed.waitSeconds * (this.#options.secondMs ?? 1000);
+    // A refused key or MCP switched off by the organization: nothing more is sent.
+    // Any other whoami failure still allows answers that hold only the status.
+    let account = await fetchAccount(this.#remote, signal);
+    let accountAt = this.#now();
+    if (account.refusal) return errorResult(account.refusal);
+    const deadline = this.#now() + parsed.waitSeconds * (this.#options.secondMs ?? 1000);
     let jobId = parsed.id.toLowerCase();
     let keepWaiting = true;
 
@@ -265,11 +303,12 @@ class Watcher {
     let seen = first;
     while (keepWaiting && seen.status === first.status && (seen.status === 'queued' || seen.status === 'processing')
       && !signal?.aborted) {
-      const left = deadline - Date.now();
+      const left = deadline - this.#now();
       if (left <= 0) break;
       await sleep(Math.min(this.#interval, left), signal);
-      if (signal?.aborted) break;
-      const next = await this.#look(jobId);
+      // The budget is checked again after the pause: no look starts after the deadline.
+      if (signal?.aborted || this.#now() >= deadline) break;
+      const next = await this.#lookWithin(jobId, deadline);
       if (next === GONE) break;
       if ('content' in next) return next;
       seen = next;
@@ -278,13 +317,28 @@ class Watcher {
     if (seen.status === 'queued' || seen.status === 'processing') return textResult(`Job ${jobId}: ${seen.status}.`);
     if (seen.status === 'error') return textResult(failedSentence(jobId, seen.error));
     if (account.scopes && !account.scopes.includes('read')) {
-      // The first look may be up to ~50 s old: ask again right before any text is sent.
-      const fresh = await fetchAccount(this.#remote);
-      if (fresh.refusal) return errorResult(fresh.refusal);
-      const blocked = await this.#readBlocked();
-      if (blocked) return textResult(BLOCKED[blocked](jobId));
-      return this.#page(jobId, parsed.offset);
+      // Text goes out only after a successful whoami that is fresh: the one from the
+      // start of this call when it is younger than ACCOUNT_FRESH_MS (at most one whoami
+      // per call that did not wait), otherwise asked again now.
+      if (this.#now() - accountAt >= ACCOUNT_FRESH_MS) {
+        account = await fetchAccount(this.#remote, signal);
+        accountAt = this.#now();
+        if (account.refusal) return errorResult(account.refusal);
+        if (account.problem === 'rate_limited') return errorResult(ASK_AGAIN);
+        if (account.problem) return errorResult(accountProblem(account.problem, this.#serverUrl));
+      }
+      if (!account.scopes?.includes('read')) {
+        const blocked = await this.#readBlocked();
+        if (blocked === 'rate_limited') return errorResult(ASK_AGAIN);
+        if (blocked) return textResult(BLOCKED[blocked](jobId));
+        return this.#page(jobId, parsed.offset);
+      }
     }
+    return this.#doneWithoutText(jobId, account);
+  }
+
+  /** The answer for a done job that carries no text. */
+  #doneWithoutText(jobId: string, account: Account): ToolResult {
     if (account.readBlocked !== null) {
       const blocked = account.readBlocked === 'secure_mode' || account.readBlocked === 'sign_in' ? account.readBlocked : 'unknown';
       return textResult(BLOCKED[blocked](jobId));
@@ -299,8 +353,9 @@ class Watcher {
   /**
    * Whether the server blocks reading for the account (core/api_v1/read.py me).
    * Fails closed: only two flags that are exactly false let the text through.
+   * A 429 is told apart, so the caller can ask to try the same page again.
    */
-  async #readBlocked(): Promise<Blocked | null> {
+  async #readBlocked(): Promise<Blocked | 'rate_limited' | null> {
     let answer: HttpAnswer;
     try {
       answer = await fetchMe({
@@ -313,6 +368,7 @@ class Watcher {
       if (error instanceof NetworkError) return 'unknown';
       throw error;
     }
+    if (answer.status === 429) return 'rate_limited';
     const body = answer.status === 200 ? record(answer.body) : null;
     const secure = body?.read_blocked_by_secure_mode;
     const signIn = body?.read_blocked_by_sign_in_age;
@@ -330,8 +386,9 @@ class Watcher {
     if (answer.cut) return errorResult(TOO_LARGE);
     const body = record(answer.body);
     if (body?.status !== 'done' || typeof body.transcript !== 'string') return errorResult(unexpected(this.#serverUrl));
-    // Neutralized as a whole before paging, so a marker cannot be split across two pages.
-    const characters = Array.from(stripMarkers(body.transcript));
+    // Neutralized (and the key filtered out) as a whole before paging, so neither a
+    // marker nor the key can be split across two pages.
+    const characters = Array.from(redactText(stripMarkers(body.transcript)));
     const total = characters.length;
     const chunk = characters.slice(offset, offset + PAGE_CHARS).join('');
     const end = offset + PAGE_CHARS < total ? String(offset + PAGE_CHARS) : 'none (end of transcript)';

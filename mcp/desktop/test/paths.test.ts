@@ -114,8 +114,16 @@ test('a path through the resolved form of an allowed folder still works', async 
   const viaReal = await openUpload(path.join(realAllowed, 'alias.wav'), [allowed]);
   await viaReal.handle.close();
   assert.equal(viaReal.realPath, await fs.realpath(file));
-  const viaRaw = await openUpload(path.join(realAllowed, 'alias.wav'), [realAllowed]);
-  await viaRaw.handle.close();
+  const resolvedBoth = await openUpload(path.join(realAllowed, 'alias.wav'), [realAllowed]);
+  await resolvedBoth.handle.close();
+  // The other way round (the folder configured resolved, the file spelled through the
+  // symlink) is refused before any lookup: the lexical pre-check knows both spellings
+  // of a configured folder but only the one spelling of the path it was given, and it
+  // does not ask the file system about a path that is not spelled inside a folder.
+  if (realAllowed !== allowed) {
+    await refused(openUpload(path.join(allowed, 'alias.wav'), [realAllowed]), 'outside_allowed');
+    await refused(openUpload(path.join(allowed, 'alias-missing.wav'), [realAllowed]), 'outside_allowed');
+  }
 });
 
 /** True when the temp volume ignores letter case (the default on macOS). */
@@ -139,6 +147,17 @@ test('on darwin a path differing in letter case from an allowed folder is accept
   await upload.handle.close();
   assert.equal(upload.realPath, await fs.realpath(file));
 });
+
+test('on win32 an ordinary case-variant path inside an allowed folder is accepted',
+  { skip: process.platform !== 'win32' ? 'needs Windows' : false }, async () => {
+    // realpath returns the case stored on disk; the exact comparison of the real paths
+    // must still accept a path the user typed in another case.
+    const file = await write(allowed, 'win-case.wav', WAV);
+    const variant = path.join(path.dirname(allowed), path.basename(allowed).toUpperCase(), 'WIN-CASE.WAV');
+    const upload = await openUpload(variant, [allowed.toLowerCase()]);
+    await upload.handle.close();
+    assert.equal(upload.realPath, await fs.realpath(file));
+  });
 
 // The darwin rules are simulated with host paths, so the host must have POSIX paths.
 test('a case-variant path that is lexically outside is refused without a lookup',
@@ -198,6 +217,16 @@ test('win32 comparison ignores case and slash direction', () => {
   assert.equal(isInside('C:\\Users\\Ann\\Down', 'C:\\Users\\Ann\\Downloads', w), false);
   assert.equal(isInside('D:\\Users\\Ann\\Downloads\\a.wav', 'C:\\Users\\Ann\\Downloads', w), false);
   assert.equal(isInside('C:\\Users\\Ann\\Downloads\\..\\x.wav', 'C:\\Users\\Ann\\Downloads', w), false);
+  // Real paths (foldCase false) are compared exactly, apart from the drive letter and slashes.
+  const exact = { foldCase: false };
+  assert.equal(isInside('C:\\Users\\Ann\\Downloads\\a.wav', 'c:/Users/Ann/Downloads', w, exact), true);
+  assert.equal(isInside('\\\\?\\C:\\Users\\Ann\\Downloads\\a.wav', 'C:\\Users\\Ann\\Downloads\\', w, exact), true);
+  assert.equal(isInside('\\\\server\\share\\rec\\a.wav', '\\\\?\\UNC\\server\\share\\rec', w, exact), true);
+  assert.equal(isInside('C:\\Users\\Ann\\downloads\\a.wav', 'C:\\Users\\Ann\\Downloads', w, exact), false);
+  assert.equal(isInside('C:\\Users\\Ann\\Downloads2\\a.wav', 'C:\\Users\\Ann\\Downloads', w, exact), false);
+  assert.equal(isInside('C:\\Users\\Ann\\Downloads\\..\\x.wav', 'C:\\Users\\Ann\\Downloads', w, exact), false);
+  assert.equal(isInside('D:\\Users\\Ann\\Downloads\\a.wav', 'C:\\Users\\Ann\\Downloads', w, exact), false);
+  assert.equal(isInside('/Users/ann/Downloads/a.wav', '/Users/Ann/Downloads', 'darwin', exact), false);
   // POSIX comparison stays case-sensitive.
   assert.equal(isInside('/Users/ann/Downloads/a.wav', '/users/ann/downloads', 'darwin'), false);
   assert.equal(isInside('/Users/ann/Downloads/a.wav', '/Users/ann/Downloads/', 'darwin'), true);
@@ -251,6 +280,25 @@ function adtsFrames(second: number, frameLength: number, rateIndex = 4): Buffer 
   return Buffer.concat([frame, frame, Buffer.alloc(16)]);
 }
 
+/** One Ogg page (version 0, header type `type`) holding `packet` as its only segment. */
+function oggPage(packet: Buffer, type = 0x02): Buffer {
+  const header = Buffer.alloc(27);
+  header.write('OggS', 0, 'latin1');
+  header[5] = type;
+  header[26] = 1;
+  return Buffer.concat([header, Buffer.from([packet.length]), packet]);
+}
+
+/** An EBML header with the given DocType, as WebM and Matroska files start. */
+function ebml(docType: string): Buffer {
+  const body = Buffer.concat([
+    Buffer.from([0x42, 0x86, 0x81, 0x01, 0x42, 0xf7, 0x81, 0x01, 0x42, 0xf2, 0x81, 0x04, 0x42, 0xf3, 0x81, 0x08]),
+    Buffer.from([0x42, 0x82, 0x80 | docType.length]), Buffer.from(docType, 'latin1'),
+    Buffer.from([0x42, 0x87, 0x81, 0x04, 0x42, 0x85, 0x81, 0x02]),
+  ]);
+  return Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80 | body.length]), body, Buffer.alloc(16)]);
+}
+
 const SAMPLES: Array<[string, Buffer]> = [
   ['wav', WAV],
   ['avi', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('AVI LIST'), Buffer.alloc(16)])],
@@ -259,9 +307,13 @@ const SAMPLES: Array<[string, Buffer]> = [
   ['mpeg2-layer3', mpegFrames([0xff, 0xf3, 0x80, 0x64], 208)],
   ['id3v2.3', Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 2, 1]), Buffer.alloc(16)])],
   ['m4a', Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypM4A '), Buffer.alloc(16)])],
-  ['ogg', Buffer.concat([Buffer.from('OggS'), Buffer.alloc(16)])],
-  ['flac', Buffer.concat([Buffer.from('fLaC'), Buffer.alloc(16)])],
-  ['webm', Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(16)])],
+  ['ogg-opus', oggPage(Buffer.from('OpusHead\x01\x02\x38\x01\x80\xbb\x00\x00\x00\x00\x00', 'latin1'))],
+  ['ogg-vorbis', oggPage(Buffer.concat([Buffer.from('\x01vorbis', 'latin1'), Buffer.alloc(23)]))],
+  ['ogg-other-codec', Buffer.concat([oggPage(Buffer.from('fishead\x00', 'latin1')), oggPage(Buffer.alloc(30), 0)])],
+  ['flac', Buffer.concat([Buffer.from('fLaC'), Buffer.from([0x80, 0, 0, 34]), Buffer.alloc(34)])],
+  ['webm', ebml('webm')],
+  ['mkv', ebml('matroska')],
+  ['wav-unfinished', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVEJUNK'), Buffer.alloc(16)])],
   ['adts-aac-mpeg4', adtsFrames(0xf1, 200)],
   ['adts-aac-mpeg2', adtsFrames(0xf9, 371)],
   ['adts-aac-crc', adtsFrames(0xf0, 180)],
@@ -282,6 +334,21 @@ test('near misses of the signatures are refused', async () => {
     Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(16)]), // JPEG
     Buffer.from('ftyp'),
     Buffer.from('ID'),
+    // Text that starts with a signature.
+    Buffer.from('OggS is the capture pattern of an Ogg page.\n'),
+    Buffer.from('fLaC notes: lossless audio, see the spec.\n'),
+    Buffer.from('RIFF WAVE files are described here.\n'),
+    // Structures that are almost right.
+    oggPage(Buffer.from('OpusHead'), 0x08), // undefined header type flag
+    Buffer.concat([oggPage(Buffer.from('nothing known')), Buffer.alloc(40)]), // no codec, no second page
+    (() => { const page = oggPage(Buffer.from('OpusHead')); page[4] = 1; return page; })(), // version 1
+    Buffer.concat([Buffer.from('fLaC'), Buffer.from([0x01, 0, 0, 34]), Buffer.alloc(34)]), // not STREAMINFO
+    Buffer.concat([Buffer.from('fLaC'), Buffer.from([0x00, 0, 0, 33]), Buffer.alloc(34)]), // wrong length
+    Buffer.concat([Buffer.from('RIFF'), Buffer.from([4, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.alloc(16)]), // size too small
+    Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('WAVE'), Buffer.from([0, 1, 2, 3]), Buffer.alloc(16)]),
+    Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('AVI JUNK'), Buffer.alloc(16)]),
+    Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(16)]), // EBML without a DocType
+    ebml('xyzw'),
   ];
   for (const [index, bytes] of misses.entries()) {
     const file = await write(allowed, `miss-${index}.bin`, bytes);

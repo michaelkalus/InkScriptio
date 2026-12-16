@@ -17,6 +17,12 @@ const CHUNK_BYTES = 64 * 1024;
 const MAX_ANSWER_BYTES = 64 * 1024;
 // A request that receives no bytes for this long fails as a network error.
 const IDLE_MS = 30_000;
+// Absolute limits on top of the idle timer, so a server that trickles bytes cannot
+// hold a request open: a status look and /me, the full job answer, and the answer
+// to an upload once its body was sent (the body itself has only the idle timer).
+export const STATUS_DEADLINE_MS = 20_000;
+export const TEXT_DEADLINE_MS = 60_000;
+export const UPLOAD_ANSWER_DEADLINE_MS = 120_000;
 
 export interface UploadFile {
   handle: FileHandle;
@@ -138,6 +144,8 @@ export async function postRecording(options: {
   signal: AbortSignal;
   onProgress: (sentBytes: number) => void;
   idleMs?: number;
+  /** Absolute limit for the answer, counted from the end of the body. */
+  answerDeadlineMs?: number;
 }): Promise<HttpAnswer> {
   const { file, signal, onProgress } = options;
   const boundary = `----inkscriptio-${randomBytes(12).toString('hex')}`;
@@ -175,6 +183,8 @@ export async function postRecording(options: {
     stalled(new NetworkError('no answer'));
     request.destroy();
   });
+  let deadline: NodeJS.Timeout | undefined;
+  let finished = false;
   const answer = new Promise<HttpAnswer>((resolve, reject) => {
     request.once('response', (response) => {
       idle.touch();
@@ -214,6 +224,11 @@ export async function postRecording(options: {
   const sending = pipeline(Readable.from(body()), request).then(
     () => {
       idle.touch();
+      // Not after the answer already ended the request.
+      if (!finished) deadline = setTimeout(() => {
+        stalled(new NetworkError('answer took too long'));
+        request.destroy();
+      }, options.answerDeadlineMs ?? UPLOAD_ANSWER_DEADLINE_MS);
       return answer;
     },
     (error) => (changed ? Promise.reject(error) : answer),
@@ -224,19 +239,25 @@ export async function postRecording(options: {
     if (changed) throw new FileChanged('size changed');
     throw error instanceof NetworkError ? error : new NetworkError('request failed');
   } finally {
+    finished = true;
     idle.stop();
+    clearTimeout(deadline);
     // Stops writing the rest of the body once the answer is in.
     request.destroy();
   }
 }
 
-/** One GET of the API v1 with the bounded answer, the idle timeout and no redirects. */
+/**
+ * One GET of the API v1 with the bounded answer, the idle timeout, an absolute
+ * deadline and no redirects.
+ */
 function getJson(options: {
   serverUrl: string;
   apiKey: string;
   path: string;
   maxBytes: number;
   leading: boolean;
+  deadlineMs: number;
   signal?: AbortSignal;
   idleMs?: number;
 }): Promise<HttpAnswer> {
@@ -253,20 +274,28 @@ function getJson(options: {
       },
     });
     const idle = idleTimer(options.idleMs ?? IDLE_MS, () => {
+      clearTimeout(deadline);
       reject(new NetworkError('no answer'));
       request.destroy();
     });
+    const deadline = setTimeout(() => {
+      idle.stop();
+      reject(new NetworkError('answer took too long'));
+      request.destroy();
+    }, options.deadlineMs);
     idle.touch();
     request.once('response', (response) => {
       idle.touch();
       readAnswer(response, { maxBytes: options.maxBytes, leading: options.leading, onData: () => idle.touch() })
         .then(resolve, reject).finally(() => {
           idle.stop();
+          clearTimeout(deadline);
           response.destroy();
         });
     });
     request.once('error', () => {
       idle.stop();
+      clearTimeout(deadline);
       reject(new NetworkError('request failed'));
     });
     request.end();
@@ -274,8 +303,11 @@ function getJson(options: {
 }
 
 /** GET /api/v1/me (any scope). Throws NetworkError when no complete answer arrived. */
-export function fetchMe(options: { serverUrl: string; apiKey: string; signal?: AbortSignal; idleMs?: number }): Promise<HttpAnswer> {
-  return getJson({ ...options, path: '/api/v1/me', maxBytes: MAX_ANSWER_BYTES, leading: false });
+export function fetchMe(options: {
+  serverUrl: string; apiKey: string; signal?: AbortSignal; idleMs?: number; deadlineMs?: number;
+}): Promise<HttpAnswer> {
+  return getJson({ ...options, path: '/api/v1/me', maxBytes: MAX_ANSWER_BYTES, leading: false,
+    deadlineMs: options.deadlineMs ?? STATUS_DEADLINE_MS });
 }
 
 /**
@@ -291,6 +323,7 @@ export function fetchJob(options: {
   maxBytes?: number;
   signal?: AbortSignal;
   idleMs?: number;
+  deadlineMs?: number;
 }): Promise<HttpAnswer> {
   const suffix = options.statusOnly ? '?fields=status' : '';
   return getJson({
@@ -301,5 +334,6 @@ export function fetchJob(options: {
     leading: options.statusOnly,
     signal: options.signal,
     idleMs: options.idleMs,
+    deadlineMs: options.deadlineMs ?? (options.statusOnly ? STATUS_DEADLINE_MS : TEXT_DEADLINE_MS),
   });
 }

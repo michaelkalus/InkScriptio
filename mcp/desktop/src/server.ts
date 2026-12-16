@@ -3,12 +3,14 @@
 //
 // stdout carries only MCP frames. Diagnostics go to stderr as fixed sentences and
 // never include the API key, file contents, transcript text or response bodies.
+// Everything that goes to the host passes the key filter of src/redact.ts.
 import { ProtocolError, ProtocolErrorCode, Server } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
 import { ConfigError, insecureWarning, loadConfig, uploadsDisabledWarning, type Config } from './config.ts';
 import { unexpected } from './errors.ts';
 import { getJob } from './jobs.ts';
+import { log, redact, redactText, registerSecret } from './redact.ts';
 import { CLIENT_INFO, errorResult, RemoteError, RemoteTools, type ToolDef, type ToolResult } from './remote.ts';
 import { UploadManager, uploadRecording } from './uploads.ts';
 
@@ -78,10 +80,6 @@ const FALLBACK_WHOAMI: ToolDef = {
   annotations: { readOnlyHint: true },
 };
 
-function log(sentence: string): void {
-  process.stderr.write(`inkscriptio-desktop: ${sentence}\n`);
-}
-
 /** A stray console call from a dependency would corrupt the stdio frames. */
 export function silenceConsole(): void {
   const quiet = () => {};
@@ -97,6 +95,8 @@ export function silenceConsole(): void {
 
 const RETRY_FIRST_MS = 5000;
 const RETRY_MAX_MS = 300000;
+// After the client went away, the process ends at the latest this long after close.
+const EXIT_AFTER_CLOSE_MS = 2000;
 const LOCAL_NAMES = new Set(LOCAL_TOOLS.map((tool) => tool.name));
 
 export class Bridge {
@@ -117,6 +117,7 @@ export class Bridge {
    * of the background retry (tests shorten it).
    */
   constructor(config: Config | null, configProblem: string | null, options: { retryFirstMs?: number } = {}) {
+    if (config) registerSecret(config.apiKey);
     this.remote = config ? new RemoteTools(config) : null;
     this.uploads = config ? new UploadManager(config) : null;
     this.configProblem = configProblem;
@@ -162,7 +163,7 @@ export class Bridge {
 
   /** Background retry, 5 seconds (by default) doubling up to 5 minutes; never keeps the process alive. */
   #scheduleRetry(): void {
-    if (this.#retryTimer || this.#remoteTools) return;
+    if (this.#retryTimer || this.#remoteTools || this.#closing.signal.aborted) return;
     const delay = this.#retryDelay;
     this.#retryTimer = setTimeout(() => {
       this.#retryTimer = null;
@@ -182,18 +183,25 @@ export class Bridge {
     return [...LOCAL_TOOLS, FALLBACK_WHOAMI];
   }
 
-  async #callLocal(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
-    if (!this.remote || !this.uploads) return errorResult(this.#problem);
-    if (name === 'upload_recording') return uploadRecording(args, this.remote, this.uploads);
-    // get_job, the only other local tool.
-    const stop = signal ? AbortSignal.any([signal, this.#closing.signal]) : this.#closing.signal;
-    return getJob(args, this.remote, this.uploads, { signal: stop });
+  /** Aborted when the client cancels the call or the extension stops. */
+  #stop(signal: AbortSignal | undefined): AbortSignal {
+    return signal ? AbortSignal.any([signal, this.#closing.signal]) : this.#closing.signal;
   }
 
-  /** The client went away: running uploads and waits stop, the server connection closes. */
+  async #callLocal(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
+    if (!this.remote || !this.uploads) return errorResult(this.#problem);
+    if (name === 'upload_recording') return uploadRecording(args, this.remote, this.uploads, { signal: this.#stop(signal) });
+    // get_job, the only other local tool.
+    return getJob(args, this.remote, this.uploads, { signal: this.#stop(signal) });
+  }
+
+  /**
+   * The client went away: no upload starts any more, running uploads (hashing too)
+   * and waits stop, and every server connection closes, also one still connecting.
+   */
   close(): void {
     this.#closing.abort();
-    this.uploads?.abortAll();
+    this.uploads?.close();
     if (this.#retryTimer) clearTimeout(this.#retryTimer);
     this.#retryTimer = null;
     void this.remote?.close();
@@ -205,7 +213,7 @@ export class Bridge {
     if (this.remote) {
       let result: ToolResult;
       try {
-        result = await this.remote.forward(name, args);
+        result = await this.remote.forward(name, args, this.#stop(signal));
       } catch (error) {
         if (error instanceof RemoteError) return errorResult(error.message);
         throw error;
@@ -219,16 +227,36 @@ export class Bridge {
   }
 }
 
+/**
+ * The key filter for every answer to the host: results and the tool list have the
+ * key replaced at any depth; an error keeps its code and loses its data, and an
+ * error that is not a protocol error becomes a fixed internal error.
+ */
+async function filtered<T>(action: () => Promise<T>): Promise<T> {
+  let value: T;
+  try {
+    value = await action();
+  } catch (error) {
+    if (error instanceof ProtocolError) throw new ProtocolError(error.code, redactText(error.message));
+    throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error.');
+  }
+  try {
+    return redact(value);
+  } catch {
+    throw new ProtocolError(ProtocolErrorCode.InternalError, 'Internal error.');
+  }
+}
+
 export function createServer(bridge: Bridge): Server {
   const server = new Server(
     { name: CLIENT_INFO.name, version: CLIENT_INFO.version },
     { capabilities: { tools: { listChanged: true } }, instructions: INSTRUCTIONS },
   );
-  server.setRequestHandler('tools/list', async () => ({ tools: await bridge.listTools() }));
-  server.setRequestHandler('tools/call', async (request, ctx) => {
+  server.setRequestHandler('tools/list', () => filtered(async () => ({ tools: await bridge.listTools() })));
+  server.setRequestHandler('tools/call', (request, ctx) => filtered(() => {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     return bridge.callTool(request.params.name, args, ctx.mcpReq.signal);
-  });
+  }));
   server.onclose = () => bridge.close();
   // A notification before the host's `initialized` would break the handshake order:
   // a change seen earlier is sent once the host is ready.
@@ -257,6 +285,7 @@ export async function main(): Promise<void> {
   let problem: string | null = null;
   try {
     config = loadConfig(process.env, process.argv.slice(2));
+    registerSecret(config.apiKey);
     const warning = insecureWarning(config.serverUrl);
     if (warning) log(warning);
     const uploads = uploadsDisabledWarning(config.uploadDirs);
@@ -268,6 +297,13 @@ export async function main(): Promise<void> {
   const bridge = new Bridge(config, problem);
   bridge.start();
   const server = createServer(bridge);
+  const closeBridge = server.onclose;
+  server.onclose = () => {
+    closeBridge?.();
+    // Last resort: a request that ignores the abort (a stuck stream) must not keep the
+    // process alive. Unref'd, so a process with nothing left to do ends at once.
+    setTimeout(() => process.exit(0), EXIT_AFTER_CLOSE_MS).unref();
+  };
   await server.connect(new StdioServerTransport());
 }
 

@@ -2,8 +2,9 @@
 // over stdio, the way Claude Desktop runs it.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/server';
 
 import { Bridge, createServer, LOCAL_TOOLS as LOCAL_DEFS, silenceConsole } from '../src/server.ts';
-import { closedPort, FAKE_KEY, FAKE_TOOLS, startFake, type Fake } from './fake-server.ts';
+import { closedPort, FAKE_KEY, FAKE_TOOLS, FAKE_WHOAMI, startFake, type Fake } from './fake-server.ts';
 
 const SERVER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'server.mjs');
 const LOCAL_TOOLS = ['upload_recording', 'get_job'];
@@ -297,8 +298,8 @@ function waitFor(condition: () => boolean, ms: number): Promise<void> {
 }
 
 /** A Bridge and its MCP server in this process, joined to a client by an in-memory pair. */
-async function inProcess(url: string, retryFirstMs: number) {
-  const bridge = new Bridge({ serverUrl: url, apiKey: FAKE_KEY, uploadDirs: [] }, null, { retryFirstMs });
+async function inProcess(url: string, retryFirstMs: number, uploadDirs: string[] = []) {
+  const bridge = new Bridge({ serverUrl: url, apiKey: FAKE_KEY, uploadDirs }, null, { retryFirstMs });
   const server = createServer(bridge);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await server.connect(serverSide);
@@ -446,5 +447,149 @@ test('get_job reports a job through the bundle', async () => {
   } finally {
     await client.close();
     fake.jobs.delete(id);
+  }
+});
+
+/** A client joined in-process to a Bridge for `fake`. */
+async function inProcessClient(uploadDirs: string[] = []) {
+  const { bridge, clientSide } = await inProcess(fake.url, 60000, uploadDirs);
+  const client = new Client({ name: 'test', version: '0.0.0' }, { logger: {} });
+  await client.connect(clientSide);
+  return {
+    bridge,
+    client,
+    close: async () => {
+      await client.close();
+      bridge.close();
+    },
+  };
+}
+
+const REDACTED = '[redacted]';
+
+test('the API key echoed by the server never reaches the host', async () => {
+  fake.tools = [...FAKE_TOOLS, { name: 'leaky', description: `Uses key ${FAKE_KEY} for you.`,
+    inputSchema: { type: 'object', properties: { [FAKE_KEY]: { type: 'string', description: FAKE_KEY } } } }];
+  const { client, close } = await inProcessClient();
+  try {
+    const { tools } = await client.listTools();
+    assert.ok(!JSON.stringify(tools).includes(FAKE_KEY));
+    const leaky = tools.find((t) => t.name === 'leaky')!;
+    assert.equal(leaky.description, `Uses key ${REDACTED} for you.`);
+    assert.deepEqual(Object.keys((leaky.inputSchema as any).properties), [REDACTED]);
+
+    // In the text, in nested structured content and as a property name.
+    const echoed = await client.callTool({ name: 'echo', arguments: { text: `key=${FAKE_KEY}`, [FAKE_KEY]: { deep: [FAKE_KEY] } } });
+    assert.ok(!JSON.stringify(echoed).includes(FAKE_KEY), JSON.stringify(echoed));
+    assert.equal(text(echoed), `echo: key=${REDACTED}`);
+    assert.deepEqual(echoed.structuredContent, { echoed: { text: `key=${REDACTED}`, [REDACTED]: { deep: [REDACTED] } } });
+
+    // A JSON-RPC error of the server: its code stays, its text (here with the key) does not.
+    await assert.rejects(client.callTool({ name: `missing-${FAKE_KEY}`, arguments: {} }), (error: any) => {
+      assert.ok(!JSON.stringify({ message: error.message, data: error.data }).includes(FAKE_KEY));
+      assert.equal(error.code, -32602);
+      assert.match(error.message, /InkScriptio refused the call \(JSON-RPC error -32602\)\./);
+      return true;
+    });
+  } finally {
+    fake.tools = [...FAKE_TOOLS];
+    await close();
+  }
+});
+
+test('the API key in a transcript paged by get_job is replaced, also across a page boundary', async () => {
+  fake.whoami = { ...fake.whoami, key: { name: 'recorder', scopes: ['upload'] }, read_blocked: 'scope' };
+  const id = randomUUID();
+  // The key starts 5 characters before the end of the first page.
+  fake.jobs.set(id, { status: 'done', transcript: `${'a'.repeat(11995)}${FAKE_KEY} said ${FAKE_KEY}` });
+  const { client, close } = await inProcessClient();
+  try {
+    const pages = [];
+    for (const offset of [0, 12000]) {
+      pages.push(text(await client.callTool({ name: 'get_job', arguments: { job_id: id, offset } })));
+    }
+    const joined = pages.join('');
+    assert.ok(!joined.includes(FAKE_KEY));
+    for (const piece of [FAKE_KEY.slice(0, 5), FAKE_KEY.slice(-8)]) assert.ok(!joined.includes(piece), piece);
+    assert.ok(pages[1].includes(`said ${REDACTED}`), pages[1]);
+  } finally {
+    fake.whoami = structuredClone(FAKE_WHOAMI);
+    fake.jobs.delete(id);
+    await close();
+  }
+});
+
+test('closing during the whoami of an upload sends nothing afterwards', async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'ink-server-'));
+  const file = path.join(dir, 'late.wav');
+  await writeFile(file, Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('WAVEfmt '), randomBytes(4096)]));
+  const { bridge, close } = await inProcessClient([dir]);
+  fake.whoamiDelayMs = 300;
+  const before = fake.uploadRequests;
+  try {
+    const pending = bridge.callTool('upload_recording', { path: file });
+    await waitFor(() => fake.requests.some((r) => r.name === 'whoami'), 5000);
+    bridge.close();
+    const result = await pending;
+    assert.equal(result.isError, true);
+    // Longer than the held whoami: an upload that was going to start would have started.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal(fake.uploadRequests, before);
+  } finally {
+    fake.whoamiDelayMs = 0;
+    await close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('a forwarded call ends when the client cancels it', async () => {
+  const { bridge, close } = await inProcessClient();
+  try {
+    await bridge.listTools();
+    const abort = new AbortController();
+    setTimeout(() => abort.abort(), 50);
+    const started = Date.now();
+    const result = await bridge.callTool('slow', {}, abort.signal);
+    assert.ok(Date.now() - started < 300, `took ${Date.now() - started} ms`);
+    assert.equal(result.isError, true);
+  } finally {
+    await close();
+  }
+});
+
+test('the bundle exits within 3 s after stdin closes while a legacy-negotiated list hangs', async () => {
+  fake.legacyOnly = true;
+  fake.hangList = true;
+  // A legacy server may hold the GET event stream open as well.
+  fake.holdStream = true;
+  fake.requests.length = 0;
+  const child = spawn(process.execPath, [SERVER_JS], {
+    env: { ...baseEnv(), INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  try {
+    let stdout = '';
+    const answered = new Promise<void>((resolve) => {
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+        if (stdout.includes('\n')) resolve();
+      });
+    });
+    child.stdin.write(`${JSON.stringify(HANDSHAKE[0])}\n`);
+    await answered;
+    await waitFor(() => fake.requests.some((r) => r.method === 'tools/list'), 5000);
+    // The fake answered as a legacy server: initialize was used, not the modern era.
+    assert.ok(fake.requests.some((r) => r.method === 'initialize'));
+    const started = Date.now();
+    const exited = new Promise<number>((resolve) => child.once('exit', () => resolve(Date.now() - started)));
+    child.stdin.end();
+    const killer = setTimeout(() => child.kill(), 20000);
+    const took = await exited;
+    clearTimeout(killer);
+    assert.ok(took < 3000, `exit took ${took} ms`);
+  } finally {
+    fake.legacyOnly = false;
+    fake.hangList = false;
+    fake.holdStream = false;
   }
 });
