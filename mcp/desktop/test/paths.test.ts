@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
-import { isInside, openUpload, UploadRefused } from '../src/paths.ts';
+import { isInside, openUpload, UPLOAD_REFUSAL_REASONS, UploadRefused } from '../src/paths.ts';
 
 // A short WAV header followed by silence: enough for the signature check.
 const WAV = Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('WAVEfmt '),
@@ -109,7 +110,7 @@ test('file replaced by a symlink between check and open is refused', async () =>
     await fs.unlink(file);
     await fs.symlink(secret, file);
   };
-  await refused(openUpload(file, [allowed], process.platform, swap), 'outside_allowed');
+  await refused(openUpload(file, [allowed], process.platform, { beforeOpen: swap }), 'outside_allowed');
 });
 
 test('file replaced by another file between check and open is refused', async () => {
@@ -119,7 +120,7 @@ test('file replaced by another file between check and open is refused', async ()
     await fs.rename(file, `${file}.old`);
     await fs.writeFile(file, WAV);
   };
-  await refused(openUpload(file, [allowed], process.platform, swap), 'outside_allowed');
+  await refused(openUpload(file, [allowed], process.platform, { beforeOpen: swap }), 'outside_allowed');
 });
 
 test('on win32 a directory junction leaving the folder is refused',
@@ -173,11 +174,20 @@ test('refusal messages carry the reason code only', async () => {
   });
 });
 
+/** Two frames: header, zero padding to the frame length, then the next header. */
+function mpegFrames(header: number[], frameLength: number): Buffer {
+  const frame = Buffer.alloc(frameLength);
+  Buffer.from(header).copy(frame);
+  return Buffer.concat([frame, frame, Buffer.alloc(16)]);
+}
+
 const SAMPLES: Array<[string, Buffer]> = [
   ['wav', WAV],
   ['avi', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('AVI LIST'), Buffer.alloc(16)])],
   ['mp3-id3', Buffer.concat([Buffer.from('ID3'), Buffer.from([4, 0, 0, 0, 0, 0, 0]), Buffer.alloc(16)])],
-  ['mp3-frame', Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x64]), Buffer.alloc(16)])],
+  ['mpeg1-layer3', mpegFrames([0xff, 0xfb, 0x90, 0x64], 417)],
+  ['mpeg2-layer3', mpegFrames([0xff, 0xf3, 0x80, 0x64], 208)],
+  ['id3v2.3', Buffer.concat([Buffer.from('ID3'), Buffer.from([3, 0, 0, 0, 0, 2, 1]), Buffer.alloc(16)])],
   ['m4a', Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypM4A '), Buffer.alloc(16)])],
   ['ogg', Buffer.concat([Buffer.from('OggS'), Buffer.alloc(16)])],
   ['flac', Buffer.concat([Buffer.from('fLaC'), Buffer.alloc(16)])],
@@ -204,4 +214,103 @@ test('near misses of the signatures are refused', async () => {
     const file = await write(allowed, `miss-${index}.bin`, bytes);
     await refused(openUpload(file, [allowed]), 'not_media');
   }
+});
+
+test('parent dir replaced by a symlink between realpath and stat is refused', async () => {
+  const sub = path.join(allowed, 'race-sub');
+  await fs.mkdir(sub);
+  const file = await write(sub, 'race.wav', WAV);
+  const evil = path.join(root, 'race-evil');
+  await fs.mkdir(evil);
+  await write(evil, 'race.wav', Buffer.concat([WAV, Buffer.from('SECRET')]));
+  const swap = async (): Promise<void> => {
+    await fs.rename(sub, path.join(root, 'race-sub-old'));
+    await fs.symlink(evil, sub);
+  };
+  await refused(openUpload(file, [allowed], process.platform, { afterRealpath: swap }), 'outside_allowed');
+});
+
+test('parent dir replaced by a symlink between check and open is refused', async () => {
+  const sub = path.join(allowed, 'race2-sub');
+  await fs.mkdir(sub);
+  const file = await write(sub, 'race2.wav', WAV);
+  const evil = path.join(root, 'race2-evil');
+  await fs.mkdir(evil);
+  await write(evil, 'race2.wav', WAV);
+  const swap = async (): Promise<void> => {
+    await fs.rename(sub, path.join(root, 'race2-sub-old'));
+    await fs.symlink(evil, sub);
+  };
+  await refused(openUpload(file, [allowed], process.platform, { beforeOpen: swap }), 'outside_allowed');
+});
+
+test('a FIFO swapped in before the open is refused without hanging',
+  { skip: process.platform === 'win32', timeout: 5000 }, async () => {
+    const file = await write(allowed, 'fifo.wav', WAV);
+    const swap = async (): Promise<void> => {
+      await fs.rename(file, `${file}.old`);
+      execFileSync('mkfifo', [file]);
+    };
+    await refused(openUpload(file, [allowed], process.platform, { beforeOpen: swap }), 'outside_allowed');
+  });
+
+test('non-string input refused and non-string allowed dirs skipped', async () => {
+  const file = await write(allowed, 'types.wav', WAV);
+  for (const input of [undefined, null, 42, {}, ['/x']]) {
+    await refused(openUpload(input as unknown as string, [allowed]), 'not_absolute');
+  }
+  await refused(openUpload(file, [42, null] as unknown as string[]), 'outside_allowed');
+  const upload = await openUpload(file, [{} as unknown as string, allowed]);
+  await upload.handle.close();
+});
+
+test('a file that cannot be opened is refused as unreadable',
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async () => {
+    const file = await write(allowed, 'locked.wav', WAV);
+    await fs.chmod(file, 0o000);
+    try {
+      await refused(openUpload(file, [allowed]), 'unreadable');
+    } finally {
+      await fs.chmod(file, 0o600);
+    }
+  });
+
+test('the reason list is exported for the caller', () => {
+  assert.deepEqual([...UPLOAD_REFUSAL_REASONS].sort(), ['empty', 'not_a_file', 'not_absolute', 'not_found',
+    'not_media', 'outside_allowed', 'unreadable']);
+});
+
+test('UTF-16LE text with a BOM is not_media', async () => {
+  const text = Buffer.concat([Buffer.from([0xff, 0xfe]),
+    Buffer.from('Windows Registry Editor Version 5.00\r\n\r\n[HKEY_CURRENT_USER\\Software]\r\n'.repeat(40), 'utf16le')]);
+  const file = await write(allowed, 'export.reg', text);
+  await refused(openUpload(file, [allowed]), 'not_media');
+});
+
+test('a single MPEG frame header without a second frame is not_media', async () => {
+  const file = await write(allowed, 'one-frame.mp3', Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0x64]),
+    Buffer.alloc(100)]));
+  await refused(openUpload(file, [allowed]), 'not_media');
+});
+
+test('image brands of ftyp are not_media', async () => {
+  for (const brand of ['heic', 'avif', 'crx ', 'jp2 ']) {
+    const bytes = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`), Buffer.alloc(16)]);
+    const file = await write(allowed, `image-${brand.trim()}.bin`, bytes);
+    await refused(openUpload(file, [allowed]), 'not_media');
+  }
+});
+
+test('video brands of ftyp are accepted', async () => {
+  for (const brand of ['isom', 'iso5', 'mp42', 'qt  ', '3gp5', '3g2a', 'M4V ', 'dash']) {
+    const bytes = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`), Buffer.alloc(16)]);
+    const file = await write(allowed, `video-${brand.trim()}.bin`, bytes);
+    const upload = await openUpload(file, [allowed]);
+    await upload.handle.close();
+  }
+});
+
+test('ID3 followed by text is not_media', async () => {
+  const file = await write(allowed, 'id3-notes.txt', 'ID3 notes: remember to tag the files\n');
+  await refused(openUpload(file, [allowed]), 'not_media');
 });

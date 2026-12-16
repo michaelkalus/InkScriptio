@@ -95,6 +95,7 @@ const REFUSALS: Record<string, string> = {
     + 'Ask the user to move the file into one of them or to add its folder there.',
   not_media: 'The file is not an audio or video file.',
   empty: 'The file is empty.',
+  unreadable: 'The file cannot be read. Check its permissions.',
 };
 
 export function refused(reason: string): string {

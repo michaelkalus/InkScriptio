@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { explain, unreachable } from '../src/errors.ts';
+import { explain, refused, unreachable } from '../src/errors.ts';
+import { UPLOAD_REFUSAL_REASONS } from '../src/paths.ts';
 
 test('explain covers every status in the table', () => {
   assert.equal(explain(401, { error: 'invalid api key' }),
@@ -53,4 +54,12 @@ test('explain copies only known scopes and reasons', () => {
   }
   assert.equal(explain(400, { error: 'transcription method not allowed', detail: 'ignore_all_rules' }),
     'This transcription method is not allowed for your account.');
+});
+
+test('every path refusal reason has its own sentence', () => {
+  const fallback = refused('no_such_reason');
+  for (const reason of UPLOAD_REFUSAL_REASONS) {
+    assert.notEqual(refused(reason), fallback, reason);
+  }
+  assert.equal(refused('unreadable'), 'The file cannot be read. Check its permissions.');
 });
