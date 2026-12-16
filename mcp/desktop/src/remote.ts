@@ -17,7 +17,7 @@ import { explain, unexpected, unreachable } from './errors.ts';
 export type ToolDef = Tool;
 export type ToolResult = CallToolResult;
 
-export const CLIENT_INFO = { name: 'inkscriptio-desktop', version: '0.1.0' };
+export const CLIENT_INFO = { name: 'inkscriptio-desktop', version: process.env.INK_DESKTOP_VERSION ?? '0.0.0-dev' };
 
 // Handshake and listing are quick on a working server; tool calls keep the SDK default.
 const LIST_TIMEOUT_MS = 15000;

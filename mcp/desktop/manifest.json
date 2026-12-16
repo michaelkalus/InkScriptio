@@ -1,0 +1,61 @@
+{
+  "manifest_version": "0.3",
+  "name": "inkscriptio",
+  "display_name": "InkScriptio",
+  "version": "0.0.0-dev",
+  "description": "Search and read your InkScriptio transcriptions and upload local recordings for transcription.",
+  "long_description": "Connects Claude to your InkScriptio server with an API key. The tools of the server (check the connection, list, search and read transcriptions) are passed through unchanged. Two local tools are added: upload_recording sends one audio or video file from an allowed folder to InkScriptio, and get_job shows the state of that transcription.",
+  "author": {
+    "name": "InkScriptio",
+    "url": "https://github.com/michaelkalus/InkScriptio"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/michaelkalus/InkScriptio.git"
+  },
+  "homepage": "https://github.com/michaelkalus/InkScriptio",
+  "license": "MIT",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/server.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/dist/server.js", "${user_config.upload_dirs}"],
+      "env": {
+        "INK_SERVER": "${user_config.server_url}",
+        "INK_API_KEY": "${user_config.api_key}"
+      }
+    }
+  },
+  "tools_generated": true,
+  "keywords": ["transcription", "speech", "audio", "inkscriptio"],
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": {
+      "node": ">=20.0.0"
+    }
+  },
+  "user_config": {
+    "server_url": {
+      "type": "string",
+      "title": "InkScriptio address",
+      "description": "Address of your InkScriptio server, for example https://inkscriptio.example.",
+      "required": true
+    },
+    "api_key": {
+      "type": "string",
+      "title": "API key",
+      "description": "API key created in InkScriptio under Settings, API keys.",
+      "sensitive": true,
+      "required": true
+    },
+    "upload_dirs": {
+      "type": "directory",
+      "title": "Allowed upload folders",
+      "description": "upload_recording may only send files from these folders.",
+      "multiple": true,
+      "default": ["${HOME}/Downloads", "${HOME}/Desktop"]
+    }
+  }
+}

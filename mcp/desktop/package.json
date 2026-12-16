@@ -9,11 +9,13 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "esbuild src/server.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/server.js",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "pretest": "npm run build",
     "test": "node --test --test-timeout=60000 --experimental-strip-types --expose-gc test/*.test.ts",
-    "pack": "npm run build && mcpb pack"
+    "pack": "npm run build && node scripts/pack.mjs",
+    "validate": "mcpb validate build/bundle/manifest.json",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.5.0",
