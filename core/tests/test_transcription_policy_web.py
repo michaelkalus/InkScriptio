@@ -1,0 +1,256 @@
+"""The web upload paths decide the transcription method through core/transcription_policy.py."""
+import struct
+from unittest import mock
+
+from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase
+from django.urls import reverse
+
+from core.models import LiveSession, MediaFile, SiteSettings, Transcription
+from core.transcription_policy import MethodNotAllowed, resolve_method
+from core.upload_defaults import resolve_quick_upload_defaults
+
+TURBO = 'turbo'
+SMALL = 'small'
+PARAKEET = 'nvidia-parakeet'
+DEEPGRAM = 'deepgram-nova3'
+GOOGLE = 'google-stt'
+OPENAI = 'openai-whisper'
+LOCAL = Transcription.Strategy.LOCAL
+CLOUD = Transcription.Strategy.CLOUD
+
+
+def wav_bytes():
+    data = b'\x00\x00' * 800
+    header = b'RIFF' + struct.pack('<I', 36 + len(data)) + b'WAVEfmt ' + struct.pack(
+        '<IHHIIHH', 16, 1, 1, 8000, 16000, 2, 16) + b'data' + struct.pack('<I', len(data))
+    return header + data
+
+
+class PolicyWebBase(TestCase):
+    def setUp(self):
+        self.missing = set()
+        patcher = mock.patch(
+            'core.transcription_policy.is_whisper_model_available',
+            side_effect=lambda model: model not in self.missing)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        self.site = SiteSettings.get()
+        self.site.enabled_local_models = [TURBO, PARAKEET]
+        self.site.enabled_cloud_models = [DEEPGRAM, GOOGLE]
+        self.site.default_model = TURBO
+        self.site.default_strategy = LOCAL
+        self.site.secure_mode_transcription = False
+        self.site.save()
+
+        self.user = User.objects.create_user('pw', 'pw@example.com', 'pw-web-1')
+        self.client.login(username='pw', password='pw-web-1')
+        self.set_profile(model=PARAKEET, strategy=LOCAL)
+
+    def set_profile(self, model=None, strategy=None, secure=None):
+        profile = self.user.profile
+        if model is not None:
+            profile.default_model = model
+        if strategy is not None:
+            profile.default_strategy = strategy
+        if secure is not None:
+            profile.secure_mode_transcription_user = secure
+        profile.save()
+
+    def post_upload(self, model, strategy, language='cs'):
+        with mock.patch('core.views.magic.from_buffer', return_value='audio/mpeg'), \
+                mock.patch('core.tasks.transcribe_audio.delay', return_value=mock.MagicMock(id='t1')):
+            return self.client.post(reverse('core:upload'), {
+                'file': SimpleUploadedFile('u.wav', wav_bytes(), content_type='audio/wav'),
+                'language': language, 'processing_strategy': strategy, 'whisper_model': model,
+            }, HTTP_HX_REQUEST='true')
+
+    def post_create(self, model, strategy, language='cs'):
+        media = MediaFile.objects.create(
+            owner=self.user, file='f.mp3', original_filename='f.mp3', mime_type='audio/mpeg',
+            file_size=10, duration_seconds=5)
+        with mock.patch('core.tasks.transcribe_audio.delay', return_value=mock.MagicMock(id='t1')):
+            return self.client.post(
+                reverse('core:file_create_transcription', kwargs={'pk': media.pk}),
+                {'strategy': strategy, 'model': model, 'language': language})
+
+    def post_recording(self, **extra):
+        data = {'audio': SimpleUploadedFile('r.wav', wav_bytes(), content_type='audio/wav'),
+                'language': 'cs', 'mode': 'record'}
+        data.update(extra)
+        with mock.patch('core.views.magic.from_buffer', return_value='audio/webm'), \
+                mock.patch('core.tasks.transcribe_audio.delay', return_value=mock.MagicMock(id='t1')), \
+                mock.patch('core.tasks.post_process_live_recording.delay',
+                           return_value=mock.MagicMock(id='t2')):
+            return self.client.post(reverse('core:record_upload'), data)
+
+
+class UploadViewTest(PolicyWebBase):
+    def test_upload_rejects_disabled_model_as_before(self):
+        resp = self.post_upload(SMALL, LOCAL)
+        self.assertContains(
+            resp, 'Model small is not available for the selected processing strategy.')
+        resp = self.post_upload(OPENAI, CLOUD)
+        self.assertContains(
+            resp, 'Model openai-whisper is not available for the selected processing strategy.')
+        self.missing.add(TURBO)
+        resp = self.post_upload(TURBO, LOCAL)
+        self.assertContains(resp, 'Model &quot;turbo&quot; is not available.')
+        self.assertFalse(Transcription.objects.exists())
+
+    def test_upload_accepts_allowed_method(self):
+        resp = self.post_upload(DEEPGRAM, CLOUD)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('HX-Redirect', resp)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (DEEPGRAM, CLOUD))
+
+
+class CreateFromFileTest(PolicyWebBase):
+    def test_create_from_file_rejects_cloud_in_secure_mode_as_before(self):
+        self.set_profile(secure=True)
+        resp = self.post_create(DEEPGRAM, CLOUD)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.content.decode(), 'Cloud processing is disabled in secure mode')
+        self.assertFalse(Transcription.objects.exists())
+
+    def test_create_from_file_rejects_disabled_model_as_before(self):
+        resp = self.post_create(SMALL, LOCAL)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.content.decode(), 'Model small is not available')
+
+    def test_create_from_file_refuses_unknown_strategy(self):
+        resp = self.post_create(DEEPGRAM, 'bogus')
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.content.decode(), 'Model deepgram-nova3 is not available')
+        self.assertFalse(Transcription.objects.exists())
+
+    def test_create_from_file_refuses_missing_local_model(self):
+        self.missing.add(TURBO)
+        resp = self.post_create(TURBO, LOCAL)
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.content.decode(), 'Model turbo is not available')
+        self.assertFalse(Transcription.objects.exists())
+
+    def test_create_from_file_keeps_language_check(self):
+        resp = self.post_create(TURBO, LOCAL, language='xx')
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.content.decode(), 'Language xx is not available')
+
+    def test_create_from_file_accepts_allowed_method(self):
+        resp = self.post_create(GOOGLE, CLOUD)
+        self.assertEqual(resp.status_code, 302)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (GOOGLE, CLOUD))
+
+
+class RecordUploadTest(PolicyWebBase):
+    def test_record_only_upload_replaces_disabled_default_with_local(self):
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        resp = self.post_recording()
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (TURBO, LOCAL))
+        self.assertEqual(LiveSession.objects.get(owner=self.user).model_name, TURBO)
+
+    def test_record_only_upload_keeps_allowed_default(self):
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD)
+        resp = self.post_recording()
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (DEEPGRAM, CLOUD))
+
+    def test_record_only_upload_refuses_when_nothing_available(self):
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        self.missing.update({TURBO, PARAKEET})
+        resp = self.post_recording()
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {'error': 'Model small is not available'})
+        self.assertFalse(Transcription.objects.exists())
+        self.assertFalse(LiveSession.objects.exists())
+
+    def test_live_session_upload_keeps_its_stored_method(self):
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=OPENAI,
+            language='en', streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.language),
+                         (OPENAI, CLOUD, 'en'))
+
+    def test_live_session_upload_keeps_secure_mode_check(self):
+        self.set_profile(secure=True)
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'Cloud processing is disabled in secure mode'})
+
+
+class QuickUploadDefaultsTest(PolicyWebBase):
+    def reason(self):
+        return resolve_quick_upload_defaults(self.user)['reason']
+
+    def test_quick_upload_defaults_reasons_unchanged(self):
+        self.assertTrue(resolve_quick_upload_defaults(self.user)['ok'])
+
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD)
+        self.assertEqual(self.reason(), 'cloud')
+
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        self.assertEqual(self.reason(), 'model_not_allowed')
+
+        self.set_profile(model=TURBO)
+        self.missing.add(TURBO)
+        self.assertEqual(self.reason(), 'model_missing')
+        self.missing.clear()
+
+        with mock.patch('core.upload_defaults.transcription_languages.is_enabled',
+                        return_value=False):
+            self.assertEqual(self.reason(), 'language_disabled')
+        with mock.patch('core.upload_defaults.transcription_languages.model_supports',
+                        return_value=False):
+            self.assertEqual(self.reason(), 'language_unsupported')
+
+    def test_quick_upload_never_replaces_a_cloud_default(self):
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD)
+        result = resolve_quick_upload_defaults(self.user)
+        self.assertFalse(result['ok'])
+        self.assertEqual((result['model'], result['strategy']), (DEEPGRAM, CLOUD))
+
+
+class WebAndApiAgreeTest(PolicyWebBase):
+    # (secure, model, strategy, language)
+    ROWS = [
+        (False, TURBO, LOCAL, 'cs'),
+        (False, PARAKEET, LOCAL, 'en'),
+        (False, SMALL, LOCAL, 'cs'),
+        (False, 'missing', LOCAL, 'cs'),
+        (False, DEEPGRAM, CLOUD, 'cs'),
+        (False, GOOGLE, CLOUD, 'en'),
+        (False, OPENAI, CLOUD, 'cs'),
+        (False, DEEPGRAM, LOCAL, 'cs'),
+        (False, TURBO, CLOUD, 'cs'),
+        (True, TURBO, LOCAL, 'cs'),
+        (True, DEEPGRAM, CLOUD, 'cs'),
+    ]
+
+    def test_web_and_api_agree(self):
+        for secure, model, strategy, language in self.ROWS:
+            with self.subTest(secure=secure, model=model, strategy=strategy):
+                Transcription.objects.all().delete()
+                self.set_profile(secure=secure)
+                self.missing = {PARAKEET} if model == 'missing' else set()
+                real_model = PARAKEET if model == 'missing' else model
+                try:
+                    resolve_method(self.user, real_model, strategy, language)
+                    api_ok = True
+                except MethodNotAllowed:
+                    api_ok = False
+                self.post_upload(real_model, strategy, language)
+                web_ok = Transcription.objects.filter(owner=self.user).exists()
+                self.assertEqual(web_ok, api_ok)

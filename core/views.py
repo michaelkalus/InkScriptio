@@ -35,7 +35,9 @@ from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, attach_tags_from_string
+from .transcription_policy import MethodNotAllowed, check_method, resolve_method
+from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
+from .utils import is_whisper_model_available  # noqa: F401 (patched by core/tests/test_upload_batch.py)
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -395,28 +397,22 @@ def upload(request):
             uploaded_file = form.cleaned_data.get('file')
             url = form.cleaned_data.get('url')
 
-            # Enforce the admin's model allowlist server-side (the UI only hides options)
+            # Enforce the admin's model allowlist server-side (the UI only hides options).
+            # The language was checked by the form.
             strategy = form.cleaned_data['processing_strategy']
-            site_settings_for_models = SiteSettings.get()
-            if strategy == Transcription.Strategy.CLOUD:
-                allowed_models = [k for k, _label in site_settings_for_models.get_cloud_model_choices()]
-            else:
-                allowed_models = [k for k, _label in site_settings_for_models.get_local_model_choices()]
-            if whisper_model not in allowed_models:
-                return render_upload_error(
-                    request,
-                    _('Model %(model)s is not available for the selected processing strategy.') % {'model': whisper_model},
-                    form,
-                    whisper_status,
-                )
-
-            # Check if selected model is available
-            if not is_whisper_model_available(whisper_model):
-                error_msg = (
-                    f'Model "{whisper_model}" is not available. '
-                    f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
-                    f'Run: python scripts/download_models.py {whisper_model}'
-                )
+            try:
+                check_method(request.user, whisper_model, strategy)
+            except MethodNotAllowed as exc:
+                if exc.reason == 'model_missing':
+                    error_msg = (
+                        f'Model "{whisper_model}" is not available. '
+                        f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
+                        f'Run: python scripts/download_models.py {whisper_model}'
+                    )
+                else:
+                    error_msg = _('Model %(model)s is not available for the selected processing strategy.') % {
+                        'model': whisper_model,
+                    }
                 return render_upload_error(request, error_msg, form, whisper_status)
 
             # Handle URL download — async via Celery
@@ -462,15 +458,6 @@ def upload(request):
                     mime_type=mime_type,
                     file_size=uploaded_file.size,
                 )
-
-            # Determine Strategy (prefer form value, fallback to model-based)
-            strategy = form.cleaned_data.get('processing_strategy')
-            logger.info(f"[InkScriptio] VIEW: Form strategy value: {strategy!r}")
-            if not strategy:
-                strategy = Transcription.Strategy.LOCAL
-                if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
-                    strategy = Transcription.Strategy.CLOUD
-                logger.info(f"[InkScriptio] VIEW: Strategy auto-detected: {strategy!r}")
 
             logger.info(f"[InkScriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
@@ -2130,17 +2117,16 @@ def file_create_transcription(request, pk):
     delete_after = request.POST.get('delete_after') == 'on'
     notify = request.POST.get('notify_on_completion') == 'on'
 
-    # Validate secure mode
+    # Validate secure mode first, so a cloud request in secure mode is always a 403
     if user_profile.is_transcription_secure and strategy == 'cloud_fast':
         return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
 
-    # Validate model is enabled
-    if strategy == 'local_secure':
-        valid_models = [m[0] for m in site_settings.get_local_model_choices()]
-    else:
-        valid_models = [m[0] for m in site_settings.get_cloud_model_choices()]
-
-    if model not in valid_models:
+    # Validate the model is enabled and available for the strategy
+    try:
+        strategy = resolve_method(request.user, model, strategy, site=site_settings).strategy
+    except MethodNotAllowed as exc:
+        if exc.reason == 'secure_mode':
+            return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
         return HttpResponse(_('Model %(model)s is not available') % {'model': model}, status=400)
 
     language_error = _transcription_language_error(model, language, site_settings)
@@ -2548,16 +2534,25 @@ def record_upload(request):
         except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': _('Session not found')}, status=404)
     else:
-        # Record-only mode -- no WebSocket session was created
-        # Determine default model for transcription
-        profile = getattr(request.user, 'profile', None)
-        default_model = profile.effective_default_model if profile else SiteSettings.get().default_model
-        default_strategy = profile.effective_default_strategy if profile else SiteSettings.get().default_strategy
+        # Record-only mode -- no WebSocket session was created.
+        # The user's defaults, or an allowed local model when they cannot be used.
+        try:
+            method = resolve_method(request.user, language=language)
+        except MethodNotAllowed as exc:
+            if exc.reason == 'language_unsupported':
+                error = _('The selected model does not support %(language)s. Choose another model or language.') % {
+                    'language': transcription_languages.label(language),
+                }
+            else:
+                error = _('Model %(model)s is not available') % {
+                    'model': request.user.profile.effective_default_model,
+                }
+            return JsonResponse({'error': error}, status=400)
         session = LiveSession.objects.create(
             owner=request.user,
             status='stopped',
-            strategy=default_strategy,
-            model_name=default_model,
+            strategy=method.strategy,
+            model_name=method.model,
             language=language,
         )
 
