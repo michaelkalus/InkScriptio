@@ -174,11 +174,27 @@ curl -X POST -H "Authorization: Bearer $KEY" \
 Oprávnění `upload`, `multipart/form-data` s částmi `meta` (JSON, všechna pole nepovinná) a `audio`.
 
 - `device_id` + `recording_id` — jsou-li vyplněna obě, platí **ochrana proti duplicitě**: opětovné odeslání téže nahrávky (např. po výpadku spojení) nevytvoří druhý přepis, ale vrátí původní úlohu (`200` místo `201`) se stejným obsahem jako [dotaz na úlohu](#dotaz-na-ulohu). Pokud úlohu vytvořil jiný klíč, webové rozhraní nebo vznikla před přechodem na API v1, odpověď je `409 {"error": "duplicate", "job_id": "<id>"}` bez jakéhokoli obsahu.
-- `title`, `language` (povolený jazyk přepisu; při chybějící nebo neplatné hodnotě výchozí jazyk), `tags` (pole nebo text oddělený čárkami, max 10), `notify_on_completion`, `delete_after_transcription`. Neplatná metadata nahrání neshodí.
+- `title`, `language` (povolený jazyk přepisu; při chybějící nebo neplatné hodnotě výchozí jazyk), `tags` (pole nebo text oddělený čárkami, max 10), `notify_on_completion`, `delete_after_transcription`. Neplatná metadata nahrání neshodí, s výjimkou polí `model` a `strategy` (viz [Metoda přepisu](#metoda-prepisu)).
 - **Automatický štítek:** každá nahrávka dostane i štítek podle **názvu klíče** (klíč „AI Noter" → štítek `ai noter`).
 - **`"ephemeral": true`** (JSON boolean) udělá z nahrání krátkodobou poznámku: v aplikaci ani ve čtecím API není vidět, nedostane štítky, zvuk se smaže hned po dokončení přepisu a celý záznam se odstraní po `note_retention_hours` (výchozí 24 h). Text je po tu dobu dostupný přes endpoint úlohy. Ochrana proti duplicitě poznámek je oddělená od nahrávek.
 
-Odpověď: `201 {"job_id": "<id>", "status": "queued"}`. Přepis běží s výchozím modelem a strategií z vašich předvoleb (zabezpečený režim se respektuje). Limit souboru je výchozně 200 MB (zhruba 1,5 h WAV 16 kHz mono).
+Odpověď: `201 {"job_id": "<id>", "status": "queued", "model": "turbo", "strategy": "local"}`; `model` a `strategy` (`local` nebo `cloud`) říkají, jakou metodou se úloha přepíše. Limit souboru je výchozně 200 MB (zhruba 1,5 h WAV 16 kHz mono).
+
+### Metoda přepisu { #metoda-prepisu }
+
+Metodu volí dvě další nepovinná pole v `meta`:
+
+- `model` — klíč modelu přepisu: lokální `tiny`, `base`, `small`, `medium`, `large-v3`, `turbo`, `whisperx-large-v3`, `qwen3-asr-1.7b`, `nvidia-parakeet`, `nvidia-canary-1b-v2`; cloudové `openai-whisper`, `google-stt`, `elevenlabs-stt`, `deepgram-nova3` (popis na stránce [Modely](models.md)). Které z nich smíte použít, určuje administrátor.
+- `strategy` — `local` nebo `cloud`. Se samotnou strategií se použije váš výchozí model, pokud do ní patří, jinak první model té strategie, který organizace povoluje a který daný jazyk umí.
+
+**Nastavení organizace má vždy přednost.** Zvolený model ani strategie se nikdy potichu nezamění: když je administrátor nepovoluje, když jde o cloudový model a máte zapnutý zabezpečený režim, když model není nainstalovaný nebo jazyk neumí, nahrání se odmítne s `400 {"error": "method not allowed", "detail": "<důvod>"}` a nic se neuloží. `detail` je jedno z `unknown_strategy`, `unknown_model`, `secure_mode`, `model_not_allowed`, `model_missing`, `language_unsupported`, `none_available`. Hodnota, která není text (číslo, pole, `null`…), se ignoruje, jako by chyběla.
+
+Bez obou polí se použije výchozí model a strategie z vašich předvoleb (zabezpečený režim se respektuje). Pokud organizace váš výchozí model už nepovoluje, nahradí ho povolený lokální model. Když žádný povolený lokální model není, odpověď je `400 {"error": "no transcription method available"}`; když váš výchozí model daný jazyk neumí, `400 {"error": "The default model does not support the language \"<kód>\""}`.
+
+Opakované odeslání se stejným `device_id` + `recording_id` vrátí existující úlohu, i kdyby její metoda dnes byla odmítnuta.
+
+!!! note "Firmware zařízení"
+    Není třeba nic měnit: obě pole jsou nepovinná a požadavek bez nich funguje jako dřív. Odpověď `201` má jen dva klíče navíc.
 
 ## Dotaz na úlohu { #dotaz-na-ulohu }
 

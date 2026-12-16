@@ -4,12 +4,14 @@
 
 ### Přidáno
 
+- **API: volba metody přepisu při nahrání** — `POST /api/v1/recordings` přijímá v `meta` nepovinná pole `model` a `strategy` (`local` / `cloud`); nastavení organizace má vždy přednost a nepovolená volba vrátí `400 method not allowed`. Odpověď `201` nově uvádí použitý `model` a `strategy`. Viz [Metoda přepisu](api.md#metoda-prepisu)
 - **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Čtení funguje, jen pokud jste se do webu přihlásili v posledních 30 dnech. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
 
 - **AI asistenti přes MCP** — InkScriptio má koncový bod `/mcp`, přes který AI asistent (například Claude Code nebo lokální model v opencode) vypisuje vaše přepisy, hledá v nich a čte je po stránkách. Jen čtení, stejná viditelnost jako čtecí API, vypínač `mcp_enabled` v nastavení webu. Viz [AI asistenti (MCP)](mcp.md)
 
 ### Změněno
 
+- **Nahrávání přes API dodržuje povolené metody přepisu.** Výchozí model, který organizace už nepovoluje, nahradí povolený lokální model; když žádný povolený lokální model není, nahrání skončí `400 no transcription method available` místo úlohy, která by selhala. Pole `model` a `strategy` v `meta` se dřív ignorovala, nyní se čtou. Firmware zařízení nemusí nic měnit
 - **Nekompatibilní změna:** staré cesty `/api/device/*` byly odstraněny. `ping` nahrazuje `GET /api/v1/me`, stav úlohy `GET /api/v1/jobs/<id>` (vidí jen úlohy téhož klíče), dočasné poznámky se nahrávají přes `POST /api/v1/recordings` s `meta.ephemeral: true`. Stávající klíče fungují dál s oprávněním `upload`. Viz [Přechod z Device API](api.md#prechod-z-device-api)
 
 ## 0.6.0 — prosinec 2026
