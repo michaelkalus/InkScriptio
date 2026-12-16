@@ -40,6 +40,7 @@ afterEach(() => {
   fake.holdUploads = false;
   fake.releaseUploads();
   fake.whoami = structuredClone(FAKE_WHOAMI);
+  fake.fail = null;
 });
 
 function wav(extra = 2048): Buffer {
@@ -167,6 +168,40 @@ test('file over the limit sends nothing', async () => {
   assert.equal(result.isError, true);
   assert.equal(text(result), 'The file is larger than the server allows (0.001 MB).');
   assert.equal(fake.uploadRequests, before);
+});
+
+test('MCP or the API switched off sends nothing', async () => {
+  freshManager();
+  const file = await write('switched-off.wav', wav());
+  for (const code of ['mcp disabled', 'api disabled']) {
+    fake.fail = { status: 403, body: { error: code } };
+    const before = fake.uploadRequests;
+    const result = await upload({ path: file });
+    assert.equal(result.isError, true);
+    assert.equal(text(result), 'An administrator has switched this off in InkScriptio (Site Settings, API).');
+    assert.equal(fake.uploadRequests, before);
+  }
+});
+
+test('a refused key sends nothing', async () => {
+  freshManager();
+  const file = await write('refused-key.wav', wav());
+  fake.fail = { status: 401, body: { error: 'invalid api key' }, headers: { 'WWW-Authenticate': 'Bearer' } };
+  const before = fake.uploadRequests;
+  const result = await upload({ path: file });
+  assert.equal(result.isError, true);
+  assert.match(text(result), /^The API key is not valid\./);
+  assert.equal(fake.uploadRequests, before);
+});
+
+test('other whoami failures do not block the upload', async () => {
+  freshManager();
+  const file = await write('whoami-down.wav', wav());
+  fake.fail = { status: 500, body: { error: 'boom' } };
+  const before = fake.uploadRequests;
+  const result = await upload({ path: file });
+  assert.ok(!result.isError, text(result));
+  assert.equal(fake.uploadRequests, before + 1);
 });
 
 test('a key without the upload scope sends nothing', async () => {

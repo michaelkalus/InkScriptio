@@ -66,6 +66,27 @@ test('a literal ${HOME} or ~ at the start of a folder is the home directory', ()
     [`${home}/Downloads`, home, `${home}/Desktop`, home]);
 });
 
+test('${HOME} and ~ expand only as a whole leading segment', () => {
+  const env = { INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: KEY };
+  const home = os.homedir();
+  const config = loadConfig(env, ['${HOME}x/Music', '~x/Music', '${HOME}\\Music', '~\\Music']);
+  assert.deepEqual(config.uploadDirs, ['~x/Music', `${home}\\Music`, `${home}\\Music`]);
+});
+
+test('an empty home directory drops the folders that need it',
+  { skip: process.platform === 'win32' }, () => {
+    const env = { INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: KEY };
+    const saved = process.env.HOME;
+    process.env.HOME = '';
+    try {
+      assert.equal(os.homedir(), '');
+      const config = loadConfig(env, ['${HOME}/Downloads', '~/Desktop', '~', '${HOME}', '/srv/rec']);
+      assert.deepEqual(config.uploadDirs, ['/srv/rec']);
+    } finally {
+      process.env.HOME = saved;
+    }
+  });
+
 test('a folder with any other placeholder left in it is dropped', () => {
   const env = { INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: KEY };
   const literal = loadConfig(env, ['${user_config.upload_dirs}']);
@@ -80,6 +101,8 @@ test('uploads are reported disabled when no chosen folder exists', () => {
   assert.equal(uploadsDisabledWarning([]), UPLOADS_DISABLED);
   assert.equal(uploadsDisabledWarning([missing]), UPLOADS_DISABLED);
   assert.doesNotMatch(UPLOADS_DISABLED, /[\\/]/);
+  // The same rule as the upload gate: an absolute folder that resolves.
+  assert.equal(uploadsDisabledWarning(['.']), UPLOADS_DISABLED);
   const dir = mkdtempSync(path.join(os.tmpdir(), 'ink-config-test-'));
   try {
     assert.equal(uploadsDisabledWarning([missing, dir]), null);
@@ -93,7 +116,7 @@ test('plain http to a host other than loopback gets one warning', () => {
     'http://[::1]:8000', 'http://127.8.9.10']) {
     assert.equal(insecureWarning(url), null, url);
   }
-  assert.equal(insecureWarning('http://192.168.2.10:8888/sub'),
-    'The address http://192.168.2.10:8888 uses plain http: the API key is sent unencrypted. '
+  assert.equal(insecureWarning('http://192.0.2.10:8888/sub'),
+    'The address http://192.0.2.10:8888 uses plain http: the API key is sent unencrypted. '
     + 'Use https where possible.');
 });

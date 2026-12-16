@@ -163,7 +163,7 @@ jobs:
           npm run build
           npm run pack
           npm run validate
-      # The bundle declares Node >= 20: run it on the oldest supported Node.
+      # The bundle declares Node >= 20.3: run it on Node 20 as well.
       - uses: actions/setup-node@v4
         if: runner.os == 'Linux'
         with:

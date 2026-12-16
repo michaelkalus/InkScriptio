@@ -12,8 +12,9 @@ const INTERVAL_MS = 3000;
 const DEFAULT_WAIT_SECONDS = 30;
 const MAX_WAIT_SECONDS = 50;
 const PAGE_CHARS = 12000;
-// A done job answer carries the whole transcript (JSON-escaped).
-const TEXT_MAX_BYTES = 8 * 1024 * 1024;
+// A done job answer carries the whole transcript (JSON-escaped); a longer answer
+// gets the TOO_LARGE sentence.
+const TEXT_MAX_BYTES = 2 * 1024 * 1024;
 const NOTICE_MAX_CHARS = 500;
 
 // Job ids are uuid4; the server parses any case. Upload ids are UPLOAD_ID.
@@ -152,16 +153,13 @@ function oneLine(value: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit).join('')}...` : text.join('');
 }
 
-/** notice_lines of core/mcp/formatting.py. */
-function noticeLines(disclosure: unknown): string[] {
-  const notices = record(disclosure);
-  if (!notices) return [];
-  const lines: string[] = [];
-  for (const kind of ['transcript', 'summary']) {
-    const notice = notices[kind];
-    if (typeof notice === 'string' && notice) lines.push(`AI notice: ${oneLine(notice, NOTICE_MAX_CHARS)}`);
-  }
-  return lines;
+/**
+ * notice_lines of core/mcp/formatting.py for the transcript only: the paging path
+ * shows no summary, so the summary notice is not printed.
+ */
+function transcriptNotice(disclosure: unknown): string[] {
+  const notice = record(disclosure)?.transcript;
+  return typeof notice === 'string' && notice ? [`AI notice: ${oneLine(notice, NOTICE_MAX_CHARS)}`] : [];
 }
 
 function failedSentence(id: string, error: string | undefined): string {
@@ -170,11 +168,11 @@ function failedSentence(id: string, error: string | undefined): string {
 }
 
 class Watcher {
-  readonly #remote: Pick<RemoteTools, 'call'>;
+  readonly #remote: Pick<RemoteTools, 'forward'>;
   readonly #uploads: UploadManager;
   readonly #options: JobOptions;
 
-  constructor(remote: Pick<RemoteTools, 'call'>, uploads: UploadManager, options: JobOptions) {
+  constructor(remote: Pick<RemoteTools, 'forward'>, uploads: UploadManager, options: JobOptions) {
     this.#remote = remote;
     this.#uploads = uploads;
     this.#options = options;
@@ -243,6 +241,9 @@ class Watcher {
       if (error instanceof InvalidArgument) return errorResult(error.message);
       throw error;
     }
+    // A refused key or MCP switched off by the organization: nothing more is sent.
+    const account = await fetchAccount(this.#remote);
+    if (account.refusal) return errorResult(account.refusal);
     const signal = this.#options.signal;
     const deadline = Date.now() + parsed.waitSeconds * (this.#options.secondMs ?? 1000);
     let jobId = parsed.id.toLowerCase();
@@ -276,7 +277,6 @@ class Watcher {
 
     if (seen.status === 'queued' || seen.status === 'processing') return textResult(`Job ${jobId}: ${seen.status}.`);
     if (seen.status === 'error') return textResult(failedSentence(jobId, seen.error));
-    const account = await fetchAccount(this.#remote);
     if (account.scopes && !account.scopes.includes('read')) {
       const blocked = await this.#readBlocked();
       if (blocked) return textResult(BLOCKED[blocked](jobId));
@@ -285,6 +285,10 @@ class Watcher {
     if (account.readBlocked !== null) {
       const blocked = account.readBlocked === 'secure_mode' || account.readBlocked === 'sign_in' ? account.readBlocked : 'unknown';
       return textResult(BLOCKED[blocked](jobId));
+    }
+    if (account.scopes === null) {
+      return textResult(`Job ${jobId}: done. Read it with read_transcript if this API key can read, `
+        + 'or open it in InkScriptio.');
     }
     return textResult(`Job ${jobId}: done. Read it with read_transcript, id ${jobId}.`);
   }
@@ -333,7 +337,7 @@ class Watcher {
       : `characters none of ${total}`;
     const lines = [
       `Job ${jobId}: done. Transcript ${span}. next_offset: ${end}`,
-      ...noticeLines(body.ai_disclosure),
+      ...transcriptNotice(body.ai_disclosure),
       TRANSCRIPT_NOTE,
       '<<<TRANSCRIPT',
       ...(chunk ? [chunk] : []),
@@ -346,7 +350,7 @@ class Watcher {
 /** Handler of the get_job tool. */
 export function getJob(
   args: Record<string, unknown>,
-  remote: Pick<RemoteTools, 'call'>,
+  remote: Pick<RemoteTools, 'forward'>,
   uploads: UploadManager,
   options: JobOptions = {},
 ): Promise<ToolResult> {

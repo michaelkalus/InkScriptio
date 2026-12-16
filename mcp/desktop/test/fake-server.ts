@@ -126,6 +126,8 @@ export interface Fake {
   failTool: { name: string; failure: Failure } | null;
   /** tools/list never answers. */
   hangList: boolean;
+  /** Every request is dropped without an answer, as if the server were down (the port stays bound). */
+  down: boolean;
   tools: Array<Record<string, any>>;
   close(): Promise<void>;
 }
@@ -150,12 +152,16 @@ export async function startFake(port = 0): Promise<Fake> {
   const held: Array<() => void> = [];
   const keys = new Map<string, string>(); // device_id:recording_id -> job id
   const fake: Fake = { url: '', requests: [], fail: null, failTool: null, hangList: false,
-    tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploadRequests: 0, uploads: [], uploadFail: null,
+    down: false, tools: [...FAKE_TOOLS], whoami: structuredClone(FAKE_WHOAMI), uploadRequests: 0, uploads: [], uploadFail: null,
     holdUploads: false, jobs: new Map(), jobRequests: [], onJobRequest: null, jobFail: null,
     me: structuredClone(FAKE_ME), meRequests: 0, meFail: null, meDrop: false,
     releaseUploads: () => { for (const answer of held.splice(0)) answer(); },
     close: async () => {} };
   const server = http.createServer((req, res) => {
+    if (fake.down) {
+      req.socket.destroy();
+      return;
+    }
     if (req.url === '/api/v1/recordings') {
       fake.uploadRequests += 1;
       receiveUpload(req, (record) => {

@@ -42,7 +42,10 @@ export class FileChanged extends Error {
   override name = 'FileChanged';
 }
 
-/** Only a plain extension of the file name is sent, never the name itself. */
+/**
+ * The multipart file name is `recording` plus a plain extension, never the local
+ * name. The title (by default the file's base name) travels in meta instead.
+ */
 function partFilename(name: string): string {
   const extension = /\.[A-Za-z0-9]{1,8}$/.exec(name)?.[0] ?? '';
   return `recording${extension.toLowerCase()}`;

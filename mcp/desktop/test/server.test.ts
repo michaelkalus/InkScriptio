@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { InMemoryTransport, type JSONRPCMessage } from '@modelcontextprotocol/server';
 
+import { Bridge, createServer, LOCAL_TOOLS as LOCAL_DEFS, silenceConsole } from '../src/server.ts';
 import { closedPort, FAKE_KEY, FAKE_TOOLS, startFake, type Fake } from './fake-server.ts';
 
 const SERVER_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'server.mjs');
@@ -27,8 +29,13 @@ after(async () => {
 });
 
 function baseEnv(): Record<string, string> {
-  // PATH and HOME only: the bundle must not depend on anything else from the shell.
-  return { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  // PATH and HOME only (and SystemRoot on Windows, which networking needs): the
+  // bundle must not depend on anything else from the shell.
+  return {
+    PATH: process.env.PATH ?? '',
+    HOME: process.env.HOME ?? '',
+    ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+  };
 }
 
 async function connect(env: Record<string, string>, onListChanged?: () => void) {
@@ -64,6 +71,53 @@ test('manifest lists the local tools exactly as the server registers them', asyn
   } finally {
     await client.close();
   }
+});
+
+test('manifest and package.json require Node 20.3 or newer (AbortSignal.any)', async () => {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const manifest = JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'));
+  const pkg = JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8'));
+  assert.equal(manifest.compatibility.runtimes.node, '>=20.3.0');
+  assert.equal(pkg.engines.node, '>=20.3.0');
+});
+
+test('input schemas state what the handlers enforce', () => {
+  const upload = LOCAL_DEFS.find((t) => t.name === 'upload_recording')!.inputSchema as any;
+  assert.equal(upload.properties.title.maxLength, 200);
+  assert.equal(upload.properties.tags.items.maxLength, 50);
+  assert.equal(upload.properties.tags.maxItems, 10);
+  for (const name of ['language', 'model']) {
+    assert.equal(upload.properties[name].pattern, '^[A-Za-z0-9._-]{1,64}$', name);
+    assert.ok(upload.properties[name].description, name);
+  }
+  assert.ok(upload.properties.allow_duplicate.description);
+  const job = LOCAL_DEFS.find((t) => t.name === 'get_job')!.inputSchema as any;
+  assert.match(job.properties.job_id.description, /job id/);
+  assert.match(job.properties.job_id.description, /upload id/);
+  assert.ok(job.properties.offset.description);
+  assert.ok(job.properties.wait_seconds.description);
+});
+
+test('silenceConsole quiets every console method that writes', () => {
+  const names = ['log', 'info', 'debug', 'warn', 'error', 'dir', 'table', 'trace'] as const;
+  const saved = names.map((name) => console[name]);
+  const write = process.stdout.write;
+  const writeErr = process.stderr.write;
+  let written = '';
+  process.stdout.write = ((chunk: string) => { written += chunk; return true; }) as typeof process.stdout.write;
+  process.stderr.write = ((chunk: string) => { written += chunk; return true; }) as typeof process.stderr.write;
+  try {
+    silenceConsole();
+    console.log('x');
+    console.dir({ a: 1 });
+    console.table([{ a: 1 }]);
+    console.trace('t');
+  } finally {
+    process.stdout.write = write;
+    process.stderr.write = writeErr;
+    names.forEach((name, index) => { (console as any)[name] = saved[index]; });
+  }
+  assert.equal(written, '');
 });
 
 test('server lists remote plus local tools', async () => {
@@ -242,37 +296,78 @@ function waitFor(condition: () => boolean, ms: number): Promise<void> {
   });
 }
 
+/** A Bridge and its MCP server in this process, joined to a client by an in-memory pair. */
+async function inProcess(url: string, retryFirstMs: number) {
+  const bridge = new Bridge({ serverUrl: url, apiKey: FAKE_KEY, uploadDirs: [] }, null, { retryFirstMs });
+  const server = createServer(bridge);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  return { bridge, server, clientSide };
+}
+
 test('server recovers the tool list when the remote comes back', async () => {
-  const port = await closedPort();
+  const late = await startFake();
+  late.down = true;
+  const { bridge, clientSide } = await inProcess(late.url, 50);
+  bridge.start();
   let changed = 0;
-  const client = await connect({ INK_SERVER: `http://127.0.0.1:${port}`, INK_API_KEY: FAKE_KEY },
-    () => { changed += 1; });
-  let late: Fake | null = null;
+  const client = new Client({ name: 'test', version: '0.0.0' }, { logger: {} });
+  client.setNotificationHandler('notifications/tools/list_changed', () => { changed += 1; });
   try {
+    await client.connect(clientSide);
     assert.equal(client.getServerCapabilities()?.tools?.listChanged, true);
     const before = await client.listTools();
     assert.ok(!before.tools.some((t) => t.name === 'echo'));
-    late = await startFake(port);
-    // The background retry starts after 5 seconds.
-    await waitFor(() => changed > 0, 15000);
+    late.down = false;
+    // The background retry starts after the injected 50 ms.
+    await waitFor(() => changed > 0, 5000);
     const after = await client.listTools();
     assert.deepEqual(after.tools.map((t) => t.name), [...FAKE_TOOLS.map((t) => t.name), ...LOCAL_TOOLS]);
     assert.equal(changed, 1);
   } finally {
     await client.close();
-    await late?.close();
+    bridge.close();
+    await late.close();
+  }
+});
+
+test('list_changed waits for the initialized notification', async () => {
+  const late = await startFake();
+  late.down = true;
+  const { bridge, clientSide } = await inProcess(late.url, 60000);
+  const seen: JSONRPCMessage[] = [];
+  clientSide.onmessage = (message) => { seen.push(message); };
+  await clientSide.start();
+  try {
+    await bridge.listTools(); // fails: the fallback list
+    await clientSide.send({ jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 't', version: '0' } } });
+    await waitFor(() => seen.some((m) => 'id' in m && m.id === 1), 5000);
+    late.down = false;
+    await bridge.listTools(); // works now: the list changed before the client said initialized
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const changes = () => seen.filter((m) => 'method' in m && m.method === 'notifications/tools/list_changed').length;
+    assert.equal(changes(), 0);
+    await clientSide.send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+    await waitFor(() => changes() === 1, 5000);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(changes(), 1);
+  } finally {
+    await clientSide.close();
+    bridge.close();
+    await late.close();
   }
 });
 
 test('a successful forwarded call recovers the tool list at once', async () => {
-  const port = await closedPort();
+  const late = await startFake();
+  late.down = true;
   let changed = 0;
-  const client = await connect({ INK_SERVER: `http://127.0.0.1:${port}`, INK_API_KEY: FAKE_KEY },
+  const client = await connect({ INK_SERVER: late.url, INK_API_KEY: FAKE_KEY },
     () => { changed += 1; });
-  let late: Fake | null = null;
   try {
     await client.listTools();
-    late = await startFake(port);
+    late.down = false;
     const whoami = await client.callTool({ name: 'whoami', arguments: {} });
     assert.equal(whoami.isError, false);
     await waitFor(() => changed > 0, 3000);
@@ -280,7 +375,38 @@ test('a successful forwarded call recovers the tool list at once', async () => {
     assert.ok(after.tools.some((t) => t.name === 'echo'));
   } finally {
     await client.close();
-    await late?.close();
+    await late.close();
+  }
+});
+
+test('the bundle exits promptly once stdin closes while a server request is pending', async () => {
+  // The server never answers the tool listing the bundle starts with: only closing
+  // the remote client ends that request before its own timeout.
+  fake.hangList = true;
+  const child = spawn(process.execPath, [SERVER_JS], {
+    env: { ...baseEnv(), INK_SERVER: fake.url, INK_API_KEY: FAKE_KEY },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  try {
+    let stdout = '';
+    const answered = new Promise<void>((resolve) => {
+      child.stdout.on('data', (chunk: Buffer) => {
+        stdout += chunk.toString('utf8');
+        if (stdout.includes('\n')) resolve();
+      });
+    });
+    child.stdin.write(`${JSON.stringify(HANDSHAKE[0])}\n`);
+    await answered;
+    await waitFor(() => fake.requests.some((r) => r.method === 'tools/list'), 5000);
+    const started = Date.now();
+    const exited = new Promise<number>((resolve) => child.once('exit', () => resolve(Date.now() - started)));
+    child.stdin.end();
+    const killer = setTimeout(() => child.kill(), 20000);
+    const took = await exited;
+    clearTimeout(killer);
+    assert.ok(took < 3000, `exit took ${took} ms`);
+  } finally {
+    fake.hangList = false;
   }
 });
 

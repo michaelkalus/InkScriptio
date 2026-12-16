@@ -22,9 +22,25 @@ export const CLIENT_INFO = { name: 'inkscriptio-desktop', version: process.env.I
 // Handshake and listing are quick on a working server; tool calls keep the SDK default.
 const LIST_TIMEOUT_MS = 15000;
 
-/** A remote failure; the message is a sentence for the user, free of response bodies. */
+/**
+ * A remote failure; the message is a sentence for the user, free of response bodies.
+ * `status` and `code` (the server's fixed `error` value) are kept for decisions only
+ * and never shown.
+ */
 export class RemoteError extends Error {
   override name = 'RemoteError';
+  readonly status: number | undefined;
+  readonly code: string | undefined;
+
+  constructor(message: string, failure?: Failure) {
+    super(message);
+    this.status = failure?.status;
+    const body = failure?.body;
+    const code = body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>).error
+      : undefined;
+    this.code = typeof code === 'string' ? code : undefined;
+  }
 }
 
 interface Failure {
@@ -37,11 +53,27 @@ interface Failure {
 // The HTTP failure seen during one operation, so concurrent calls do not mix them up.
 const operation = new AsyncLocalStorage<{ failure?: Failure }>();
 
+// Only the start of an error answer is read; a longer body is not parsed at all.
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
+
 async function readBody(response: Response): Promise<unknown> {
+  const reader = response.clone().body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let length = 0;
   try {
-    return await response.clone().json();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_ERROR_BODY_BYTES) return null;
+      chunks.push(value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
     return null;
+  } finally {
+    reader.cancel().catch(() => undefined);
   }
 }
 
@@ -97,7 +129,8 @@ export class RemoteTools {
           await client.connect(transport, { timeout: this.#listTimeoutMs });
           return client;
         } catch {
-          throw new RemoteError(this.#sentence(operation.getStore()?.failure));
+          const failure = operation.getStore()?.failure;
+          throw new RemoteError(this.#sentence(failure), failure);
         }
       });
       connecting.catch(() => {
@@ -136,7 +169,7 @@ export class RemoteTools {
         // the connection. A network failure, a refused key or an unexpected answer start afresh.
         if (!failure?.status || failure.status === 401) this.#drop(used);
         if (error instanceof RemoteError) throw error;
-        throw new RemoteError(this.#sentence(failure));
+        throw new RemoteError(this.#sentence(failure), failure);
       }
     });
   }
@@ -173,6 +206,12 @@ export class RemoteTools {
 }
 
 export interface Account {
+  /**
+   * Set when the server refused whoami in a way that stops every local tool: a key
+   * it does not accept (401), or an administrator who switched the API or MCP off
+   * (403). The fixed sentence of errors.ts explain().
+   */
+  refusal: string | null;
   scopes: string[] | null;
   readBlocked: string | null;
   uploadMaxMb: number | null;
@@ -189,16 +228,25 @@ function strings(value: unknown): string[] | null {
   return Array.isArray(value) && value.every((item) => typeof item === 'string') ? value : null;
 }
 
+const SWITCHED_OFF = new Set(['mcp disabled', 'api disabled']);
+
+function stopsEverything(error: RemoteError): boolean {
+  return error.status === 401 || (error.status === 403 && error.code !== undefined && SWITCHED_OFF.has(error.code));
+}
+
 /**
- * What the server's whoami says about the key. Every field that is missing or
- * malformed is null, and null always means "unknown, do not block on it".
+ * What the server's whoami says about the key. `refusal` is set when the server
+ * refused the key or the organization switched MCP or the API off: the local tools
+ * then send nothing. Any other failure (network, 429, 5xx, an unexpected answer)
+ * leaves every field null, and null always means "unknown, do not block on it".
  */
-export async function fetchAccount(remote: Pick<RemoteTools, 'call'>): Promise<Account> {
-  const account: Account = { scopes: null, readBlocked: null, uploadMaxMb: null, methods: null };
+export async function fetchAccount(remote: Pick<RemoteTools, 'forward'>): Promise<Account> {
+  const account: Account = { refusal: null, scopes: null, readBlocked: null, uploadMaxMb: null, methods: null };
   let result: ToolResult;
   try {
-    result = await remote.call('whoami', {});
-  } catch {
+    result = await remote.forward('whoami', {});
+  } catch (error) {
+    if (error instanceof RemoteError && stopsEverything(error)) account.refusal = error.message;
     return account;
   }
   const data = result.isError ? null : record(result.structuredContent);

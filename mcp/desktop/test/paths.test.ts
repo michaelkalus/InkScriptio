@@ -72,7 +72,9 @@ test('relative path refused', async () => {
 });
 
 test('leading tilde expands to the home folder', async () => {
-  await refused(openUpload('~/ink-paths-no-such-file-7f3a.wav', [allowed]), 'not_found');
+  // Expanded, the path lies inside the home folder: refused as missing, not as relative or outside.
+  await refused(openUpload('~/ink-paths-no-such-file-7f3a.wav', [os.homedir()]), 'not_found');
+  await refused(openUpload('~/ink-paths-no-such-file-7f3a.wav', [allowed]), 'outside_allowed');
 });
 
 test('missing file refused', async () => {
@@ -90,6 +92,30 @@ test('no allowed dir, or one that does not exist, refuses everything', async () 
   const file = await write(allowed, 'nolist.wav', WAV);
   await refused(openUpload(file, []), 'outside_allowed');
   await refused(openUpload(file, [path.join(root, 'does-not-exist')]), 'outside_allowed');
+});
+
+test('a path outside every allowed folder is refused before the file system is asked', async () => {
+  // Missing or present, the answer is the same: no existence oracle outside the folders.
+  await refused(openUpload(path.join(outside, 'no-such-file.wav'), [allowed]), 'outside_allowed');
+  await refused(openUpload('/ink-no-such-dir-7f3a/x.wav', [allowed]), 'outside_allowed');
+  const present = await write(outside, 'present.wav', WAV);
+  await refused(openUpload(present, [allowed]), 'outside_allowed');
+  // A lexical escape with .. is outside too.
+  await refused(openUpload(path.join(allowed, '..', 'elsewhere', 'missing.wav'), [allowed]), 'outside_allowed');
+  // Inside paths keep their reasons.
+  await refused(openUpload(path.join(allowed, 'missing-inside.wav'), [allowed]), 'not_found');
+});
+
+test('a path through the resolved form of an allowed folder still works', async () => {
+  // os.tmpdir() is below a symlink on macOS (/var -> /private/var): the folder is
+  // configured as spelled, the file given in its resolved spelling, and the other way round.
+  const file = await write(allowed, 'alias.wav', WAV);
+  const realAllowed = await fs.realpath(allowed);
+  const viaReal = await openUpload(path.join(realAllowed, 'alias.wav'), [allowed]);
+  await viaReal.handle.close();
+  assert.equal(viaReal.realPath, await fs.realpath(file));
+  const viaRaw = await openUpload(path.join(realAllowed, 'alias.wav'), [realAllowed]);
+  await viaRaw.handle.close();
 });
 
 test('symlink pointing outside refused', async () => {
@@ -181,6 +207,19 @@ function mpegFrames(header: number[], frameLength: number): Buffer {
   return Buffer.concat([frame, frame, Buffer.alloc(16)]);
 }
 
+/** ADTS header (AAC LC, 44.1 kHz, stereo) with the frame length in its 13 bits. */
+function adtsHeader(second: number, frameLength: number, rateIndex = 4): Buffer {
+  return Buffer.from([0xff, second, 0x40 | (rateIndex << 2), 0x80 | ((frameLength >> 11) & 0x03),
+    (frameLength >> 3) & 0xff, ((frameLength & 0x07) << 5) | 0x1f, 0xfc]);
+}
+
+/** Two ADTS frames: header, zero padding to the frame length, then the next header. */
+function adtsFrames(second: number, frameLength: number, rateIndex = 4): Buffer {
+  const frame = Buffer.alloc(frameLength);
+  adtsHeader(second, frameLength, rateIndex).copy(frame);
+  return Buffer.concat([frame, frame, Buffer.alloc(16)]);
+}
+
 const SAMPLES: Array<[string, Buffer]> = [
   ['wav', WAV],
   ['avi', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('AVI LIST'), Buffer.alloc(16)])],
@@ -192,6 +231,9 @@ const SAMPLES: Array<[string, Buffer]> = [
   ['ogg', Buffer.concat([Buffer.from('OggS'), Buffer.alloc(16)])],
   ['flac', Buffer.concat([Buffer.from('fLaC'), Buffer.alloc(16)])],
   ['webm', Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(16)])],
+  ['adts-aac-mpeg4', adtsFrames(0xf1, 200)],
+  ['adts-aac-mpeg2', adtsFrames(0xf9, 371)],
+  ['adts-aac-crc', adtsFrames(0xf0, 180)],
 ];
 
 for (const [kind, bytes] of SAMPLES) {
@@ -302,7 +344,7 @@ test('image brands of ftyp are not_media', async () => {
 });
 
 test('video brands of ftyp are accepted', async () => {
-  for (const brand of ['isom', 'iso5', 'mp42', 'qt  ', '3gp5', '3g2a', 'M4V ', 'dash']) {
+  for (const brand of ['isom', 'iso5', 'mp42', 'qt  ', '3gp5', '3g2a', 'M4V ', 'dash', 'XAVC']) {
     const bytes = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from(`ftyp${brand}`), Buffer.alloc(16)]);
     const file = await write(allowed, `video-${brand.trim()}.bin`, bytes);
     const upload = await openUpload(file, [allowed]);
@@ -313,4 +355,18 @@ test('video brands of ftyp are accepted', async () => {
 test('ID3 followed by text is not_media', async () => {
   const file = await write(allowed, 'id3-notes.txt', 'ID3 notes: remember to tag the files\n');
   await refused(openUpload(file, [allowed]), 'not_media');
+});
+
+test('ADTS near misses are not_media', async () => {
+  const misses: Array<[string, Buffer]> = [
+    ['one-frame', Buffer.concat([adtsHeader(0xf1, 200), Buffer.alloc(300)])],
+    ['bad-rate', adtsFrames(0xf1, 200, 13)],
+    ['layer-not-zero', adtsFrames(0xf3, 200)],
+    ['short-frame', adtsFrames(0xf1, 6)],
+    ['second-elsewhere', Buffer.concat([adtsHeader(0xf1, 200), Buffer.alloc(250), adtsHeader(0xf1, 200)])],
+  ];
+  for (const [name, bytes] of misses) {
+    const file = await write(allowed, `adts-${name}.aac`, bytes);
+    await refused(openUpload(file, [allowed]), 'not_media');
+  }
 });

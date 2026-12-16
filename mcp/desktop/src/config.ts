@@ -1,5 +1,5 @@
 // Extension settings: INK_SERVER, INK_API_KEY and the allowed upload folders.
-import { statSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -55,15 +55,22 @@ export function insecureWarning(serverUrl: string): string | null {
 /**
  * A leading ${HOME} or ~ is the home directory: the mcpb reference host passes
  * an array default such as "${HOME}/Downloads" through without substitution.
- * A folder with any other placeholder left in it (for example the whole
- * "${user_config.upload_dirs}" when nothing was chosen) is dropped.
+ * Either counts only as a whole first segment (followed by / or \ or nothing),
+ * so "~user" or "${HOME}x" are not expanded. A folder that needs the home
+ * directory when it is unknown (empty) is dropped, and so is a folder with any
+ * other placeholder left in it (for example the whole "${user_config.upload_dirs}"
+ * when nothing was chosen).
  */
 function expandFolder(value: string): string | null {
   let folder = value.trim();
-  if (folder.startsWith('${HOME}')) {
-    folder = os.homedir() + folder.slice('${HOME}'.length);
-  } else if (folder === '~' || folder.startsWith('~/') || folder.startsWith('~\\')) {
-    folder = os.homedir() + folder.slice(1);
+  for (const prefix of ['${HOME}', '~']) {
+    const next = folder.charAt(prefix.length);
+    if (folder.startsWith(prefix) && (next === '' || next === '/' || next === '\\')) {
+      const home = os.homedir();
+      if (!home) return null;
+      folder = home + folder.slice(prefix.length);
+      break;
+    }
   }
   if (folder.length === 0 || /\$\{[^}]*\}/.test(folder)) return null;
   return folder;
@@ -76,16 +83,22 @@ function cleanDirs(values: string[]): string[] {
 export const UPLOADS_DISABLED = 'No upload folder is set or none of them exists: uploads are disabled '
   + 'until folders are chosen in the extension settings.';
 
-/** One fixed sentence (no paths) when no configured upload folder exists at start. */
+/**
+ * One fixed sentence (no paths) when no configured upload folder can match a file
+ * at start: by the rule of src/paths.ts, a folder counts when it is absolute and
+ * its real path resolves.
+ */
 export function uploadsDisabledWarning(uploadDirs: string[]): string | null {
-  const exists = uploadDirs.some((folder) => {
+  const usable = uploadDirs.some((folder) => {
+    if (!path.isAbsolute(folder)) return false;
     try {
-      return statSync(folder).isDirectory();
+      realpathSync.native(folder);
+      return true;
     } catch {
       return false;
     }
   });
-  return exists ? null : UPLOADS_DISABLED;
+  return usable ? null : UPLOADS_DISABLED;
 }
 
 /**

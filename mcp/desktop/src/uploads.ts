@@ -263,7 +263,7 @@ export function describe(state: UploadState, title: string): ToolResult {
 /** Handler of the upload_recording tool. */
 export async function uploadRecording(
   args: Record<string, unknown>,
-  remote: Pick<RemoteTools, 'call'>,
+  remote: Pick<RemoteTools, 'forward'>,
   manager: UploadManager,
 ): Promise<ToolResult> {
   let parsed;
@@ -275,6 +275,8 @@ export async function uploadRecording(
   }
 
   const account = await fetchAccount(remote);
+  // A refused key or MCP switched off by the organization: nothing is read or sent.
+  if (account.refusal) return errorResult(account.refusal);
   if (account.scopes && !account.scopes.includes('upload')) {
     return errorResult(explain(403, { error: 'insufficient scope', required: 'upload' }));
   }

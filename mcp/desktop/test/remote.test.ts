@@ -83,6 +83,7 @@ test('fetchAccount reads whoami from the server', async () => {
   const remote = remoteFor(fake.url);
   try {
     assert.deepEqual(await fetchAccount(remote), {
+      refusal: null,
       scopes: ['read', 'upload'],
       readBlocked: null,
       uploadMaxMb: 500,
@@ -94,8 +95,8 @@ test('fetchAccount reads whoami from the server', async () => {
 });
 
 test('fetchAccount maps missing and malformed fields to null', async () => {
-  const unknown = { scopes: null, readBlocked: null, uploadMaxMb: null, methods: null };
-  const stub = (result: unknown) => ({ call: async () => result as any });
+  const unknown = { refusal: null, scopes: null, readBlocked: null, uploadMaxMb: null, methods: null };
+  const stub = (result: unknown) => ({ forward: async () => result as any });
 
   assert.deepEqual(await fetchAccount(stub({ content: [], structuredContent: {} })), unknown);
   assert.deepEqual(await fetchAccount(stub({ content: [] })), unknown);
@@ -112,10 +113,21 @@ test('fetchAccount maps missing and malformed fields to null', async () => {
     read_blocked: 'secure_mode',
     upload_max_mb: -1,
     methods: { local: [], cloud: ['deepgram-nova3'] },
-  } })), { scopes: [], readBlocked: 'secure_mode', uploadMaxMb: null,
+  } })), { refusal: null, scopes: [], readBlocked: 'secure_mode', uploadMaxMb: null,
     methods: { local: [], cloud: ['deepgram-nova3'] } });
-  const failing = { call: async () => { throw new Error('boom'); } };
+  const failing = { forward: async () => { throw new Error('boom'); } };
   assert.deepEqual(await fetchAccount(failing), unknown);
+  // Only a refused key or a switched-off API or MCP stop the local tools.
+  const refusing = (status: number, error: string) => ({
+    forward: async () => { throw new RemoteError(`sentence ${status}`, { status, body: { error } }); },
+  });
+  assert.deepEqual(await fetchAccount(refusing(401, 'invalid api key')), { ...unknown, refusal: 'sentence 401' });
+  assert.deepEqual(await fetchAccount(refusing(403, 'mcp disabled')), { ...unknown, refusal: 'sentence 403' });
+  assert.deepEqual(await fetchAccount(refusing(403, 'api disabled')), { ...unknown, refusal: 'sentence 403' });
+  for (const [status, error] of [[403, 'origin not allowed'], [403, 'insufficient scope'], [429, 'rate limited'],
+    [500, 'mcp disabled'], [503, 'x']] as const) {
+    assert.deepEqual(await fetchAccount(refusing(status, error)), unknown, `${status} ${error}`);
+  }
 });
 
 test('a failing call does not break a healthy call in flight', async () => {

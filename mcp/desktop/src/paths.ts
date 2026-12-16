@@ -139,9 +139,28 @@ function isMpegAudio(head: Buffer): boolean {
   return second !== null && second.version === first.version && second.layer === first.layer;
 }
 
+/**
+ * Length of a valid ADTS (raw AAC) frame at `offset`, or null: 12 sync bits, layer
+ * 00, a defined sampling index and a frame length that holds at least the header.
+ */
+function adtsFrame(head: Buffer, offset: number): number | null {
+  if (head.length < offset + 7) return null;
+  if (head[offset] !== 0xff || (head[offset + 1] & 0xf6) !== 0xf0) return null;
+  if (((head[offset + 2] >> 2) & 0x0f) > 12) return null;
+  const headerLength = (head[offset + 1] & 0x01) === 1 ? 7 : 9;
+  const length = ((head[offset + 3] & 0x03) << 11) | (head[offset + 4] << 3) | (head[offset + 5] >> 5);
+  return length >= headerLength ? length : null;
+}
+
+/** Two consecutive ADTS frames, for the same reason as isMpegAudio. */
+function isAdts(head: Buffer): boolean {
+  const first = adtsFrame(head, 0);
+  return first !== null && adtsFrame(head, first) !== null;
+}
+
 // Major brands of audio and video ISO media files; image brands (heic, avif, crx, jp2) are not listed.
 const FTYP_BRANDS = new Set(['isom', 'iso2', 'iso3', 'iso4', 'iso5', 'iso6', 'iso7', 'iso8', 'iso9', 'mp41',
-  'mp42', 'avc1', 'M4A ', 'M4B ', 'M4V ', 'f4v ', 'f4a ', 'qt  ', 'dash', 'mmp4', 'MSNV']);
+  'mp42', 'avc1', 'M4A ', 'M4B ', 'M4V ', 'f4v ', 'f4a ', 'qt  ', 'dash', 'mmp4', 'MSNV', 'XAVC']);
 
 function isIsoMedia(head: Buffer): boolean {
   if (head.length < 12 || head.toString('latin1', 4, 8) !== 'ftyp') return false;
@@ -160,21 +179,29 @@ function looksLikeMedia(head: Buffer): boolean {
   const ascii = (start: number, text: string): boolean =>
     head.length >= start + text.length && head.toString('latin1', start, start + text.length) === text;
   if (ascii(0, 'RIFF') && (ascii(8, 'WAVE') || ascii(8, 'AVI '))) return true;
-  if (isId3(head) || isMpegAudio(head) || isIsoMedia(head)) return true;
+  if (isId3(head) || isMpegAudio(head) || isAdts(head) || isIsoMedia(head)) return true;
   if (ascii(0, 'OggS') || ascii(0, 'fLaC')) return true;
   if (head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) return true;
   return false;
 }
 
-async function resolvedDirs(allowedDirs: unknown, platform: string): Promise<string[]> {
-  const dirs: string[] = [];
+interface AllowedDirs {
+  /** Configured folders as spelled (home expanded), absolute and existing. */
+  raw: string[];
+  /** Their resolved paths. */
+  real: string[];
+}
+
+async function allowedFolders(allowedDirs: unknown, platform: string): Promise<AllowedDirs> {
+  const dirs: AllowedDirs = { raw: [], real: [] };
   if (!Array.isArray(allowedDirs)) return dirs;
   for (const dir of allowedDirs) {
     if (typeof dir !== 'string') continue;
     const expanded = expandHome(dir, platform);
     if (!pathApi(platform).isAbsolute(expanded)) continue;
     try {
-      dirs.push(await fs.realpath(expanded));
+      dirs.real.push(await fs.realpath(expanded));
+      dirs.raw.push(expanded);
     } catch {
       // A folder that does not exist (any more) matches nothing.
     }
@@ -232,6 +259,15 @@ export async function openUpload(
   const expanded = expandHome(input, platform);
   if (!expanded || !api.isAbsolute(expanded)) throw new UploadRefused('not_absolute');
 
+  // A path that is not even spelled inside an allowed folder is refused before the
+  // file system is asked: no existence oracle outside the folders, and no lookup of
+  // a network path (on Windows that could send the user's credentials).
+  const allowed = await allowedFolders(allowedDirs, platform);
+  const dirs = allowed.real;
+  if (![...allowed.raw, ...dirs].some((dir) => isInside(expanded, dir, platform))) {
+    throw new UploadRefused('outside_allowed');
+  }
+
   let realPath: string;
   try {
     realPath = await fs.realpath(expanded);
@@ -248,7 +284,6 @@ export async function openUpload(
     throw lookupRefusal(error);
   }
 
-  const dirs = await resolvedDirs(allowedDirs, platform);
   if (!dirs.some((dir) => isInside(realPath, dir, platform))) throw new UploadRefused('outside_allowed');
   if (!checked.isFile()) throw new UploadRefused('not_a_file');
 
