@@ -7196,3 +7196,9 @@ msgstr ""
 
 msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
 msgstr ""
+
+msgid "MCP enabled"
+msgstr ""
+
+msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
+msgstr ""

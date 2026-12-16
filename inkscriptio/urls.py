@@ -8,6 +8,7 @@ from django.shortcuts import render
 from django.utils.translation import gettext as _
 from accounts import views as accounts_views
 from core import views as core_views
+from core.mcp import views as mcp_views
 
 
 def handler403(request, exception=None):
@@ -60,6 +61,7 @@ urlpatterns = [
     path('demo/<path:token>/', accounts_views.demo_login, name='demo_login'),
 
     path('api/v1/', include('core.api_v1.urls')),
+    path('mcp', mcp_views.endpoint, name='mcp'),
 ]
 
 # i18n-wrapped patterns: admin, accounts, core app

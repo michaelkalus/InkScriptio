@@ -5,6 +5,8 @@ InkScriptio has an HTTP API (version 1, base path `/api/v1/`) for external devic
 - **Upload and poll** — a hardware voice recorder or an internal tool uploads audio and collects the finished transcription.
 - **Read and search** — an application or an AI assistant (for example Claude through an MCP connector) lists your transcriptions, searches them on the server and reads their content page by page, without you copying text by hand. A machine-readable description of the whole API is served at `GET /api/v1/openapi.json`.
 
+AI assistants can also be connected through the MCP standard, without programming: see [AI assistants (MCP)](mcp.md).
+
 Access is authenticated with **API keys**.
 
 ## Before you start

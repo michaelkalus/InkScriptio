@@ -543,7 +543,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'in .env (or the AZURE_SSO_* variables for Entra ID).')
         }),
         (_('API'), {
-            'fields': ('api_enabled', 'api_read_sign_in_max_age_days'),
+            'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled'),
         }),
         (_('Sharing'), {
             'fields': (

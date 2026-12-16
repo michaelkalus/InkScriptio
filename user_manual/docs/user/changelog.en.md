@@ -6,6 +6,8 @@
 
 - **API version 1 (`/api/v1/`)** — besides uploading, the API can list your transcriptions, search them on the server and read their content page by page, for example for an AI assistant (such as Claude through MCP). Keys have the permissions `read` and `upload`, the administrator turns the API on with a master switch, and secure mode for summaries blocks reading. Reading works only while you have signed in to the web within the last 30 days. The API is also described in machine-readable form (`/api/v1/openapi.json`). See [API access](api.md)
 
+- **AI assistants through MCP** — InkScriptio has an `/mcp` endpoint through which an AI assistant (for example Claude Code or a local model in opencode) lists your transcriptions, searches them and reads them page by page. Read-only, same visibility as the read API, switch `mcp_enabled` in the site settings. See [AI assistants (MCP)](mcp.md)
+
 ### Changed
 
 - **Breaking:** the old `/api/device/*` routes were removed. `ping` is replaced by `GET /api/v1/me`, the job status by `GET /api/v1/jobs/<id>` (only jobs of the same key are visible), ephemeral notes are uploaded with `POST /api/v1/recordings` and `meta.ephemeral: true`. Existing keys keep working with the `upload` permission. See [Migrating from the Device API](api.md#migrating-from-the-device-api)

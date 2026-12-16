@@ -1292,6 +1292,12 @@ class SiteSettings(models.Model):
                     'application within this many days, so a person removed from SSO also loses '
                     'API read access. Empty = no limit.')
     )
+    mcp_enabled = models.BooleanField(
+        _('MCP enabled'),
+        default=False,
+        help_text=_('Allow AI assistants to list, search and read transcriptions through the MCP '
+                    'endpoint (/mcp) with personal API keys. Needs the API switched on.')
+    )
 
     # SSO (OpenID Connect)
     sso_enabled = models.BooleanField(

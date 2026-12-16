@@ -65,6 +65,7 @@ nav:
           - Fronty zpracování: user/queues.md
           - Bezpečnost a soukromí: user/privacy.md
           - API přístup: user/api.md
+          - AI asistenti (MCP): user/mcp.md
       - Nastavení:
           - Uživatelský profil: user/settings.md
       - FAQ: user/faq.md
@@ -159,6 +160,7 @@ plugins:
             Fronty zpracování: Processing queues
             Bezpečnost a soukromí: Security and privacy
             API přístup: API access
+            AI asistenti (MCP): AI assistants (MCP)
             Nastavení: Settings
             Uživatelský profil: User profile
             FAQ: FAQ

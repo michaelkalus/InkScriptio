@@ -5,6 +5,8 @@ InkScriptio má HTTP API (verze 1, základní cesta `/api/v1/`) pro externí za�
 - **Nahrání a dotazování na úlohu** — hardwarový diktafon nebo interní nástroj nahraje zvuk a vyzvedne hotový přepis.
 - **Čtení a hledání** — aplikace nebo AI asistent (například Claude přes MCP konektor) vypíše vaše přepisy, hledá v nich na serveru a čte jejich obsah po stránkách, aniž byste text kopírovali ručně. Strojově čitelný popis celého API vrací `GET /api/v1/openapi.json`.
 
+AI asistenty lze připojit i přes standard MCP, bez vlastního programování: viz [AI asistenti (MCP)](mcp.md).
+
 Přístup se ověřuje pomocí **API klíčů**.
 
 ## Než začnete
@@ -67,7 +69,7 @@ curl -H "Authorization: Bearer $KEY" $BASE/api/v1/me
 
 Libovolné oprávnění. Vrací uživatele (`username`, `name`; bez e-mailu), klíč (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` a `read_blocked_by_sign_in_age` (`true` = čtení čeká na přihlášení do webu). Nahrazuje dřívější kontrolu spojení.
 
-## Co čtecí API vidí
+## Co čtecí API vidí { #co-cteci-api-vidi }
 
 - Vaše vlastní přepisy a přepisy **sdílené s vámi, pokud sdílení povoluje export**. Sdílení bez exportu není vidět.
 - Shrnutí sdíleného přepisu se objeví jen tehdy, když sdílení shrnutí zahrnuje; název šablony je u sdílených skrytý. Štítky jsou vaše vlastní, sdílené položky je nemají.
