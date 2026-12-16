@@ -259,6 +259,18 @@ test('a done job with unknown scopes names both ways to read it', async () => {
   assert.ok(!text(result).includes('secret'));
 });
 
+test('MCP switched off during the wait stops the upload-only text', async () => {
+  uploadOnly();
+  const id = job({ status: 'done', transcript: 'secret words' });
+  // The early whoami still works; the switch goes off with the first status look.
+  fake.onJobRequest = () => { fake.fail = { status: 403, body: { error: 'mcp disabled' } }; };
+  const result = await call({ job_id: id });
+  assert.equal(text(result), SWITCHED_OFF);
+  assert.equal(result.isError, true);
+  assert.equal(fullFetches(id), 0);
+  assert.equal(fake.meRequests, 0);
+});
+
 test('404 sentence', async () => {
   const result = await call({ job_id: randomUUID() });
   assert.equal(text(result), 'No such job for this API key. Jobs are visible only to the key that uploaded them.');

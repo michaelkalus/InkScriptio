@@ -84,6 +84,16 @@ export function isInside(child: string, parent: string, platform: string = proce
   return first !== '..';
 }
 
+/**
+ * The lexical pre-check of openUpload. On darwin letter case is ignored too, as
+ * the default macOS volume does; the realpath containment check that follows
+ * still decides.
+ */
+function lexicallyInside(child: string, parent: string, platform: string): boolean {
+  if (platform === 'darwin') return isInside(child.toLowerCase(), parent.toLowerCase(), platform);
+  return isInside(child, parent, platform);
+}
+
 // Kilobits per second by bitrate index 1..14 (index 0 is free format, 15 is invalid).
 const MPEG_BITRATES = {
   v1l1: [32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448],
@@ -264,7 +274,7 @@ export async function openUpload(
   // a network path (on Windows that could send the user's credentials).
   const allowed = await allowedFolders(allowedDirs, platform);
   const dirs = allowed.real;
-  if (![...allowed.raw, ...dirs].some((dir) => isInside(expanded, dir, platform))) {
+  if (![...allowed.raw, ...dirs].some((dir) => lexicallyInside(expanded, dir, platform))) {
     throw new UploadRefused('outside_allowed');
   }
 

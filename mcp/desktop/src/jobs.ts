@@ -278,6 +278,9 @@ class Watcher {
     if (seen.status === 'queued' || seen.status === 'processing') return textResult(`Job ${jobId}: ${seen.status}.`);
     if (seen.status === 'error') return textResult(failedSentence(jobId, seen.error));
     if (account.scopes && !account.scopes.includes('read')) {
+      // The first look may be up to ~50 s old: ask again right before any text is sent.
+      const fresh = await fetchAccount(this.#remote);
+      if (fresh.refusal) return errorResult(fresh.refusal);
       const blocked = await this.#readBlocked();
       if (blocked) return textResult(BLOCKED[blocked](jobId));
       return this.#page(jobId, parsed.offset);

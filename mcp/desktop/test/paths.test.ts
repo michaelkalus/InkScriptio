@@ -118,6 +118,34 @@ test('a path through the resolved form of an allowed folder still works', async 
   await viaRaw.handle.close();
 });
 
+/** True when the temp volume ignores letter case (the default on macOS). */
+async function caseInsensitiveTemp(): Promise<boolean> {
+  try {
+    await fs.stat(root.toUpperCase());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test('on darwin a path differing in letter case from an allowed folder is accepted', async (t) => {
+  if (process.platform !== 'darwin' || !(await caseInsensitiveTemp())) {
+    t.skip('needs macOS with a case-insensitive temp volume');
+    return;
+  }
+  const file = await write(allowed, 'case.wav', WAV);
+  const variant = path.join(path.dirname(allowed), path.basename(allowed).toUpperCase(), 'case.wav');
+  const upload = await openUpload(variant, [allowed]);
+  await upload.handle.close();
+  assert.equal(upload.realPath, await fs.realpath(file));
+});
+
+test('a case-variant path that is lexically outside is refused without a lookup', async () => {
+  // A lookup would answer not_found; the lexical pre-check answers first.
+  await refused(openUpload(path.join(root, 'ELSEWHERE', 'missing.wav'), [allowed], 'darwin'), 'outside_allowed');
+  await refused(openUpload(path.join(root, 'DOWNLOADS', 'missing.wav'), [allowed], 'darwin'), 'outside_allowed');
+});
+
 test('symlink pointing outside refused', async () => {
   const secret = await write(outside, 'secret.wav', WAV);
   const link = path.join(allowed, 'innocent.wav');
