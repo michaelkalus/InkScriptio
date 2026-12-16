@@ -10,6 +10,15 @@ InkScriptio umí s AI asistentem spolupracovat přes standard **MCP** (Model Con
 
 Asistent má k dispozici pět nástrojů: zjistit, komu klíč patří (`whoami`), vypsat přepisy (`list_transcriptions`), hledat v nich (`search_transcriptions`), zobrazit jeden přepis se shrnutím (`get_transcription`) a přečíst jeho text po stránkách (`read_transcript`). Dlouhý přepis čte asistent po částech.
 
+Nástroj `whoami` kromě oprávnění klíče uvádí také metody přepisu, které účet smí použít, a výchozí metodu, například:
+
+```text
+Transcription methods you may use: local: turbo, nvidia-parakeet; cloud: none.
+Default: turbo (local).
+```
+
+Seznamy se řídí nastavením administrátora a zabezpečeným režimem (v něm je u `cloud` vždy `none`). Výchozí metoda je ta, kterou by použilo nahrání bez volby metody; když účet nesmí použít žádnou, řádek zní `Default: none available.` Oba řádky popisují účet, takže je vidí i klíč bez oprávnění `read`.
+
 Velikost jedné stránky textu přepisu omezuje parametr `max_chars` (výchozí 12 000 znaků, nejvýše 60 000), takže malý lokální model si může říct o menší stránky. Jediný promluvený úsek delší než stránka se zkrátí a poznámka na konci řádku uvede, kolik znaků se nezobrazilo.
 
 !!! note "Nahrávání se v této verzi nepodporuje"
