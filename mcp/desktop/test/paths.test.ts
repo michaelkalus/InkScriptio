@@ -314,6 +314,10 @@ const SAMPLES: Array<[string, Buffer]> = [
   ['webm', ebml('webm')],
   ['mkv', ebml('matroska')],
   ['wav-unfinished', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVEJUNK'), Buffer.alloc(16)])],
+  ...['fmt ', 'junk', 'bext', 'LIST', 'fact', 'ds64', 'PAD ', 'id3 ', 'ID3 ', 'cue '].map((id): [string, Buffer] => [
+    `wav-first-${id.trim()}`,
+    Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from(`WAVE${id}`, 'latin1'), Buffer.alloc(16)]),
+  ]),
   ['adts-aac-mpeg4', adtsFrames(0xf1, 200)],
   ['adts-aac-mpeg2', adtsFrames(0xf9, 371)],
   ['adts-aac-crc', adtsFrames(0xf0, 180)],
@@ -338,6 +342,7 @@ test('near misses of the signatures are refused', async () => {
     Buffer.from('OggS is the capture pattern of an Ogg page.\n'),
     Buffer.from('fLaC notes: lossless audio, see the spec.\n'),
     Buffer.from('RIFF WAVE files are described here.\n'),
+    Buffer.from('RIFF1234WAVEhello world, this is only text.\n'),
     // Structures that are almost right.
     oggPage(Buffer.from('OpusHead'), 0x08), // undefined header type flag
     Buffer.concat([oggPage(Buffer.from('nothing known')), Buffer.alloc(40)]), // no codec, no second page
@@ -347,6 +352,7 @@ test('near misses of the signatures are refused', async () => {
     Buffer.concat([Buffer.from('RIFF'), Buffer.from([4, 0, 0, 0]), Buffer.from('WAVEfmt '), Buffer.alloc(16)]), // size too small
     Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('WAVE'), Buffer.from([0, 1, 2, 3]), Buffer.alloc(16)]),
     Buffer.concat([Buffer.from('RIFF'), Buffer.from([0x24, 0, 0, 0]), Buffer.from('AVI JUNK'), Buffer.alloc(16)]),
+    Buffer.concat([Buffer.from('RF64'), Buffer.from([0xff, 0xff, 0xff, 0xff]), Buffer.from('WAVEds64'), Buffer.alloc(16)]), // RF64 stays refused
     Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(16)]), // EBML without a DocType
     ebml('xyzw'),
   ];

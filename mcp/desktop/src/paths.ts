@@ -205,22 +205,20 @@ function ascii(head: Buffer, start: number, text: string): boolean {
   return head.length >= start + text.length && head.toString('latin1', start, start + text.length) === text;
 }
 
-/** Four printable ASCII characters, as every RIFF chunk id is. */
-function chunkId(head: Buffer, start: number): boolean {
-  if (head.length < start + 4) return false;
-  return head.subarray(start, start + 4).every((byte) => byte >= 0x20 && byte <= 0x7e);
-}
+// Chunks a WAVE file starts with: the format chunk, padding, metadata (BWF bext,
+// LIST, id3, cue), fact, and the ds64 of an RF64-style header written as RIFF.
+const WAVE_FIRST_CHUNKS = new Set(['fmt ', 'JUNK', 'junk', 'bext', 'LIST', 'fact', 'ds64', 'PAD ', 'id3 ', 'ID3 ', 'cue ']);
 
 /**
  * RIFF WAVE or AVI: a plausible size (a placeholder 0 or 0xFFFFFFFF, written by
  * recorders that never finished, or at least form type plus one chunk header),
- * then the form type and a chunk id; an AVI starts with its LIST chunk.
+ * then the form type and a known first chunk; an AVI starts with its LIST chunk.
  */
 function isRiffMedia(head: Buffer): boolean {
   if (!ascii(head, 0, 'RIFF') || head.length < 16) return false;
   const size = head.readUInt32LE(4);
   if (size !== 0 && size !== 0xffffffff && size < 12) return false;
-  if (ascii(head, 8, 'WAVE')) return chunkId(head, 12);
+  if (ascii(head, 8, 'WAVE')) return head.length >= 16 && WAVE_FIRST_CHUNKS.has(head.toString('latin1', 12, 16));
   if (ascii(head, 8, 'AVI ')) return ascii(head, 12, 'LIST');
   return false;
 }

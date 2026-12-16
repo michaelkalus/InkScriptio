@@ -373,11 +373,29 @@ test('a failed whoami still allows a status answer', async () => {
   assert.equal(text(await call({ job_id: queued, wait_seconds: 0 })), `Job ${queued}: queued.`);
   const failed = job({ status: 'error', error: 'cancelled' });
   assert.equal(text(await call({ job_id: failed })), `Job ${failed}: failed (cancelled).`);
+});
+
+test('a rate-limited whoami at the start of a call for a done job asks for the same offset again', async () => {
+  const ASK = 'InkScriptio is limiting requests right now. Try again in a minute. Ask again with the same offset.';
   uploadOnly();
   const done = job({ status: 'done', transcript: 'secret words' });
-  const result = await call({ job_id: done });
-  assert.equal(text(result), `Job ${done}: done. Read it with read_transcript if this API key can read, or open it in InkScriptio.`);
+  for (const limit of ['http', 'tool'] as const) {
+    if (limit === 'http') fake.failTool = { name: 'whoami', failure: { status: 429, body: { error: 'rate limited' } } };
+    else fake.whoamiError = 'Rate limit reached. Try again in 60 seconds.';
+    try {
+      for (const args of [{ job_id: done }, { job_id: done, offset: 12000 }]) {
+        const result = await call(args);
+        assert.equal(text(result), ASK, `${limit} ${JSON.stringify(args)}`);
+        assert.equal(result.isError, true);
+        assert.ok(!text(result).includes('read_transcript'));
+      }
+    } finally {
+      fake.failTool = null;
+      fake.whoamiError = null;
+    }
+  }
   assert.equal(fullFetches(done), 0);
+  assert.equal(fake.meRequests, 0);
 });
 
 test('the wait budget ends a status look that is still running', async () => {

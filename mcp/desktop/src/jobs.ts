@@ -334,6 +334,9 @@ class Watcher {
         return this.#page(jobId, parsed.offset);
       }
     }
+    // A whoami that hit the rate limit says nothing about the key: no pointer, ask
+    // for the same page again (a paging call does not wait, so this is the usual case).
+    if (account.problem === 'rate_limited') return errorResult(ASK_AGAIN);
     return this.#doneWithoutText(jobId, account);
   }
 
