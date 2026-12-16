@@ -98,11 +98,12 @@ def check_method(user, model, strategy, language=None, site=None):
     """Raise MethodNotAllowed unless the user may transcribe with this method."""
     site = site or SiteSettings.get()
     strategy = _strategy(strategy)
+    # Secure mode first: a cloud request in secure mode is refused whatever the model.
+    if strategy == CLOUD and user.profile.is_transcription_secure:
+        raise MethodNotAllowed('secure_mode')
     _check_model_type(model)
     _check_language_type(language)
     if strategy == CLOUD:
-        if user.profile.is_transcription_secure:
-            raise MethodNotAllowed('secure_mode')
         if model not in _enabled_cloud(site):
             raise MethodNotAllowed('model_not_allowed')
     else:
@@ -114,8 +115,15 @@ def check_method(user, model, strategy, language=None, site=None):
         raise MethodNotAllowed('language_unsupported')
 
 
-def resolve_method(user, model=None, strategy=None, language=None, site=None):
-    """The method to use; an explicit model or strategy is never replaced."""
+def resolve_method(user, model=None, strategy=None, language=None, site=None,
+                   language_fallback=False):
+    """The method to use; an explicit model or strategy is never replaced.
+
+    With neither model nor strategy the stored defaults are used. Allowed defaults
+    whose model lacks the language raise language_unsupported, unless
+    language_fallback is True: then they are replaced by an allowed local model
+    that supports the language, as disallowed defaults are.
+    """
     site = site or SiteSettings.get()
     _check_language_type(language)
 
@@ -156,14 +164,17 @@ def resolve_method(user, model=None, strategy=None, language=None, site=None):
     profile = user.profile
     default_model = profile.effective_default_model
     default_strategy = profile.effective_default_strategy
+    defaults_allowed = False
     try:
         check_method(user, default_model, default_strategy, None, site)
+        defaults_allowed = True
     except MethodNotAllowed:
         pass
-    else:
-        if not _supports(default_model, language):
+    if defaults_allowed:
+        if _supports(default_model, language):
+            return Method(default_model, _strategy(default_strategy))
+        if not language_fallback:
             raise MethodNotAllowed('language_unsupported')
-        return Method(default_model, _strategy(default_strategy))
 
     local = allowed_methods(user, site)['local']
     for candidate in [site.default_model] + local:
@@ -172,4 +183,4 @@ def resolve_method(user, model=None, strategy=None, language=None, site=None):
         if not _supports(candidate, language):
             continue
         return Method(candidate, LOCAL, replaced_default=True)
-    raise MethodNotAllowed('none_available')
+    raise MethodNotAllowed('language_unsupported' if defaults_allowed else 'none_available')

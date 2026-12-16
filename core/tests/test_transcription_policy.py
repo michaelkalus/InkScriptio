@@ -212,6 +212,46 @@ class TranscriptionPolicyTest(TestCase):
         self.assert_reason('language_unsupported', policy.resolve_method,
                            self.user, strategy='cloud', language='xx')
 
+    # --- language fallback for the stored defaults -------------------------
+
+    def test_language_fallback_off_keeps_raising(self):
+        # Default Parakeet is allowed but has no Japanese.
+        self.assert_reason('language_unsupported', policy.resolve_method,
+                           self.user, language='ja')
+        self.assert_reason('language_unsupported', policy.resolve_method,
+                           self.user, language='ja', language_fallback=False)
+
+    def test_language_fallback_picks_a_local_model_that_supports_the_language(self):
+        self.assertEqual(
+            policy.resolve_method(self.user, language='ja', language_fallback=True),
+            Method(TURBO, policy.LOCAL, replaced_default=True))
+        # A default that supports the language is kept.
+        self.assertEqual(
+            policy.resolve_method(self.user, language='cs', language_fallback=True),
+            Method(PARAKEET, policy.LOCAL))
+
+    def test_language_fallback_never_returns_cloud(self):
+        self.save_site(enabled_local_models=[PARAKEET], enabled_cloud_models=[GOOGLE])
+        self.set_profile(model=PARAKEET, strategy=Transcription.Strategy.LOCAL)
+        self.assert_reason('language_unsupported', policy.resolve_method,
+                           self.user, language='ja', language_fallback=True)
+
+    def test_language_fallback_raises_when_no_local_model_supports_it(self):
+        self.save_site(enabled_local_models=[PARAKEET])
+        self.assert_reason('language_unsupported', policy.resolve_method,
+                           self.user, language='ja', language_fallback=True)
+
+    # --- secure mode comes first for a cloud strategy ---------------------
+
+    def test_secure_mode_is_checked_before_the_model(self):
+        self.set_profile(secure=True)
+        for model in ('no-such-model', SMALL, TURBO, 1):
+            for strategy in ('cloud', policy.CLOUD):
+                self.assert_reason('secure_mode', policy.check_method,
+                                   self.user, model, strategy)
+                self.assert_reason('secure_mode', policy.resolve_method,
+                                   self.user, model=model, strategy=strategy)
+
     # --- non-string input ---------------------------------------------------
 
     def test_non_string_input_raises_method_not_allowed(self):

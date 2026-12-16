@@ -7,6 +7,8 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
 
+from accounts.models import AuditEvent
+from core import languages as transcription_languages
 from core.models import LiveSession, MediaFile, SiteSettings, Transcription
 from core.transcription_policy import MethodNotAllowed, resolve_method
 from core.upload_defaults import resolve_quick_upload_defaults
@@ -116,6 +118,17 @@ class CreateFromFileTest(PolicyWebBase):
         self.assertEqual(resp.content.decode(), 'Cloud processing is disabled in secure mode')
         self.assertFalse(Transcription.objects.exists())
 
+    def test_create_from_file_secure_mode_cloud_is_403_for_any_model(self):
+        self.set_profile(secure=True)
+        for strategy in (CLOUD, 'cloud'):
+            for model in ('no-such-model', TURBO):
+                with self.subTest(strategy=strategy, model=model):
+                    resp = self.post_create(model, strategy)
+                    self.assertEqual(resp.status_code, 403)
+                    self.assertEqual(resp.content.decode(),
+                                     'Cloud processing is disabled in secure mode')
+        self.assertFalse(Transcription.objects.exists())
+
     def test_create_from_file_rejects_disabled_model_as_before(self):
         resp = self.post_create(SMALL, LOCAL)
         self.assertEqual(resp.status_code, 400)
@@ -154,6 +167,28 @@ class RecordUploadTest(PolicyWebBase):
         t = Transcription.objects.get(owner=self.user)
         self.assertEqual((t.whisper_model, t.processing_strategy), (TURBO, LOCAL))
         self.assertEqual(LiveSession.objects.get(owner=self.user).model_name, TURBO)
+
+    def test_record_only_upload_with_default_lacking_the_language_uses_another_local_model(self):
+        # Default Parakeet is allowed but has no Japanese; Turbo has.
+        self.site.enabled_transcription_languages = ['cs', 'en', 'ja']
+        self.site.save()
+        resp = self.post_recording(language='ja')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertTrue(MediaFile.objects.filter(owner=self.user, source='recording').exists())
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.language), (TURBO, LOCAL, 'ja'))
+        self.assertTrue(transcription_languages.model_supports(t.whisper_model, 'ja'))
+
+    def test_record_only_upload_audits_a_replaced_default(self):
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        self.post_recording()
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertIs(event.details['replaced_default'], True)
+
+    def test_record_only_upload_audits_nothing_extra_for_kept_default(self):
+        self.post_recording()
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertNotIn('replaced_default', event.details)
 
     def test_record_only_upload_keeps_allowed_default(self):
         self.set_profile(model=DEEPGRAM, strategy=CLOUD)
@@ -224,6 +259,21 @@ class QuickUploadDefaultsTest(PolicyWebBase):
 
 
 class WebAndApiAgreeTest(PolicyWebBase):
+    """The upload form and resolve_method accept or refuse the same model and strategy.
+
+    This proves agreement on model and strategy only. Whether a language is
+    enabled in Site Settings is checked by the web form itself, not by the policy;
+    every language in the table is enabled.
+    """
+    # The text the web shows for each policy reason. In secure mode the form offers
+    # no cloud strategy, so the form refuses the choice itself.
+    WEB_TEXT = {
+        'secure_mode': 'Select a valid choice. cloud_fast is not one of the available choices.',
+        'model_missing': 'is not available. Available models:',
+        'language_unsupported': 'does not support',
+    }
+    DEFAULT_WEB_TEXT = 'is not available for the selected processing strategy.'
+
     # (secure, model, strategy, language)
     ROWS = [
         (False, TURBO, LOCAL, 'cs'),
@@ -246,11 +296,14 @@ class WebAndApiAgreeTest(PolicyWebBase):
                 self.set_profile(secure=secure)
                 self.missing = {PARAKEET} if model == 'missing' else set()
                 real_model = PARAKEET if model == 'missing' else model
+                reason = None
                 try:
                     resolve_method(self.user, real_model, strategy, language)
-                    api_ok = True
-                except MethodNotAllowed:
-                    api_ok = False
-                self.post_upload(real_model, strategy, language)
+                except MethodNotAllowed as exc:
+                    reason = exc.reason
+                api_ok = reason is None
+                resp = self.post_upload(real_model, strategy, language)
                 web_ok = Transcription.objects.filter(owner=self.user).exists()
                 self.assertEqual(web_ok, api_ok)
+                if not web_ok:
+                    self.assertContains(resp, self.WEB_TEXT.get(reason, self.DEFAULT_WEB_TEXT))

@@ -37,7 +37,6 @@ from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, T
 from . import languages as transcription_languages
 from .transcription_policy import MethodNotAllowed, check_method, resolve_method
 from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
-from .utils import is_whisper_model_available  # noqa: F401 (patched by core/tests/test_upload_batch.py)
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -2117,11 +2116,7 @@ def file_create_transcription(request, pk):
     delete_after = request.POST.get('delete_after') == 'on'
     notify = request.POST.get('notify_on_completion') == 'on'
 
-    # Validate secure mode first, so a cloud request in secure mode is always a 403
-    if user_profile.is_transcription_secure and strategy == 'cloud_fast':
-        return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
-
-    # Validate the model is enabled and available for the strategy
+    # Validate secure mode, and that the model is enabled and available for the strategy
     try:
         strategy = resolve_method(request.user, model, strategy, site=site_settings).strategy
     except MethodNotAllowed as exc:
@@ -2528,6 +2523,7 @@ def record_upload(request):
     # Get or create LiveSession
     from core.models import LiveSession
     session = None
+    method = None
     if session_id:
         try:
             session = LiveSession.objects.get(id=session_id, owner=request.user)
@@ -2537,7 +2533,7 @@ def record_upload(request):
         # Record-only mode -- no WebSocket session was created.
         # The user's defaults, or an allowed local model when they cannot be used.
         try:
-            method = resolve_method(request.user, language=language)
+            method = resolve_method(request.user, language=language, language_fallback=True)
         except MethodNotAllowed as exc:
             if exc.reason == 'language_unsupported':
                 error = _('The selected model does not support %(language)s. Choose another model or language.') % {
@@ -2660,19 +2656,18 @@ def record_upload(request):
     transcription.save(update_fields=['celery_task_id'])
 
     # Audit log
-    AuditEvent.log(
-        AuditEvent.EventType.UPLOAD_FILE,
-        request=request,
-        details={
-            'filename': filename,
-            'file_size': audio_file.size,
-            'mime_type': detected_mime,
-            'source': 'recording',
-            'mode': mode,
-            'session_id': str(session.id),
-            'transcription_id': str(transcription.id),
-        }
-    )
+    details = {
+        'filename': filename,
+        'file_size': audio_file.size,
+        'mime_type': detected_mime,
+        'source': 'recording',
+        'mode': mode,
+        'session_id': str(session.id),
+        'transcription_id': str(transcription.id),
+    }
+    if method is not None and method.replaced_default:
+        details['replaced_default'] = True
+    AuditEvent.log(AuditEvent.EventType.UPLOAD_FILE, request=request, details=details)
 
     return JsonResponse({
         'transcription_id': str(transcription.id),
