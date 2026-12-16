@@ -275,8 +275,12 @@ function textResult(text: string): ToolResult {
   return { content: [{ type: 'text', text }] };
 }
 
-/** The tool result for a state. Never contains transcript text, a path or server error text. */
-export function describe(state: UploadState, title: string): ToolResult {
+/**
+ * The tool result for a state. Never contains transcript text, a path or server error text.
+ * `canRead`: the key has the read scope, so read_transcript works for it; an
+ * upload-only key gets the text from get_job instead.
+ */
+export function describe(state: UploadState, title: string, canRead = true): ToolResult {
   if (state.phase === 'failed') return errorResult(state.error ?? 'The upload failed.');
   if (state.phase === 'uploading') {
     const percent = state.totalBytes > 0 ? Math.floor((state.sentBytes * 100) / state.totalBytes) : 0;
@@ -287,8 +291,10 @@ export function describe(state: UploadState, title: string): ToolResult {
     return textResult(`This file was uploaded before. Job id ${state.jobId}, status ${state.jobStatus}.`);
   }
   const method = state.model && state.strategy ? ` Transcription runs with ${state.model} (${state.strategy}).` : '';
-  return textResult(`Uploaded "${title}". Job id ${state.jobId}, status ${state.jobStatus}.${method} `
-    + 'Use get_job to wait, then read_transcript with the same id.');
+  const next = canRead
+    ? 'Use get_job to wait, then read_transcript with the same id.'
+    : 'Use get_job to wait; it returns the transcript text.';
+  return textResult(`Uploaded "${title}". Job id ${state.jobId}, status ${state.jobStatus}.${method} ${next}`);
 }
 
 /**
@@ -340,5 +346,5 @@ export async function uploadRecording(
 
   const title = parsed.meta.title ?? file.name.slice(0, MAX_TITLE_CHARS);
   const state = await manager.start(file, { ...parsed.meta, title });
-  return describe(state, title);
+  return describe(state, title, account.scopes.includes('read'));
 }

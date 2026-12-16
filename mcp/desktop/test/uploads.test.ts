@@ -610,3 +610,15 @@ test('close during hashing stops the hash and closes the handle', async () => {
   await until(() => opened.handle.fd === -1);
   assert.equal(fake.uploadRequests, before);
 });
+
+test('an upload-only key is pointed to get_job for the text, a read key to read_transcript', async () => {
+  freshManager();
+  fake.whoami.key = { name: 'recorder', scopes: ['upload'] };
+  const uploadOnly = await upload({ path: await write('upload-only.wav', wav()) });
+  assert.match(text(uploadOnly), new RegExp(`^Uploaded "upload-only\\.wav"\\. Job id ${UUID}, status queued\\. `
+    + 'Transcription runs with large-v3 \\(local\\)\\. Use get_job to wait; it returns the transcript text\\.$'));
+  assert.ok(!text(uploadOnly).includes('read_transcript'));
+  fake.whoami.key = { name: 'desktop', scopes: ['read', 'upload'] };
+  const reader = await upload({ path: await write('reader.wav', wav()) });
+  assert.match(text(reader), /Use get_job to wait, then read_transcript with the same id\.$/);
+});
