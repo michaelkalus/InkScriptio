@@ -267,6 +267,20 @@ class RecordUploadTest(PolicyWebBase):
         t = Transcription.objects.get(owner=self.user)
         self.assertEqual((t.whisper_model, t.processing_strategy), (PARAKEET, LOCAL))
 
+    def test_live_session_local_method_never_falls_back_to_cloud(self):
+        # The user's default is an allowed cloud model; the session stored a local
+        # model that has been disabled since.
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD)
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=SMALL, language='cs')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual(t.processing_strategy, LOCAL)
+        self.assertIn(t.whisper_model, allowed_methods(self.user)['local'])
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertIs(event.details['replaced_default'], True)
+
     def test_live_session_without_segments_and_allowed_method_keeps_it(self):
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='en')

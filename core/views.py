@@ -2550,9 +2550,14 @@ def record_upload(request):
                 check_method(request.user, session.model_name, session.strategy, session.language)
                 method = Method(session.model_name, session.strategy)
             except MethodNotAllowed:
+                # A fallback never moves a local session to cloud processing.
                 try:
-                    method = resolve_method(
-                        request.user, language=session.language, language_fallback=True)
+                    if session.strategy == Transcription.Strategy.CLOUD:
+                        method = resolve_method(
+                            request.user, language=session.language, language_fallback=True)
+                    else:
+                        method = resolve_method(
+                            request.user, strategy='local', language=session.language)
                 except MethodNotAllowed as exc:
                     return method_error(exc, session.language)
                 replaced_default = True
