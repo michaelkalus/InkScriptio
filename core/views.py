@@ -2555,6 +2555,39 @@ def record_upload(request):
             return in_progress()
         return None
 
+    def session_method(sess):
+        """(method, replaced_default, error response) for an upload to this live session.
+
+        With live text only diarization runs (method None). Without it a full batch
+        job starts, so the stored method must be allowed now; otherwise the
+        record-only fallback applies.
+        """
+        if sess.streaming_segments:
+            return None, False, None
+        try:
+            check_method(request.user, sess.model_name, sess.strategy, sess.language)
+            return Method(sess.model_name, sess.strategy), False, None
+        except MethodNotAllowed:
+            pass
+        # A fallback never moves a local session to cloud processing.
+        try:
+            if sess.strategy == Transcription.Strategy.CLOUD:
+                fallback = resolve_method(
+                    request.user, language=sess.language, language_fallback=True)
+            else:
+                fallback = resolve_method(
+                    request.user, strategy='local', language=sess.language)
+        except MethodNotAllowed:
+            return None, False, method_error(sess.language)
+        return fallback, True, None
+
+    def secure_mode_error(strategy):
+        if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
+            if strategy == 'cloud_fast':
+                return JsonResponse(
+                    {'error': _('Cloud processing is disabled in secure mode')}, status=403)
+        return None
+
     # Get or create LiveSession
     from core.models import LiveSession
     session = None
@@ -2568,24 +2601,10 @@ def record_upload(request):
         answer = replay_or_busy(session)
         if answer is not None:
             return answer
-        if not session.streaming_segments:
-            # No live text: a full batch job starts, so the stored method must be
-            # allowed now; otherwise the record-only fallback applies.
-            try:
-                check_method(request.user, session.model_name, session.strategy, session.language)
-                method = Method(session.model_name, session.strategy)
-            except MethodNotAllowed:
-                # A fallback never moves a local session to cloud processing.
-                try:
-                    if session.strategy == Transcription.Strategy.CLOUD:
-                        method = resolve_method(
-                            request.user, language=session.language, language_fallback=True)
-                    else:
-                        method = resolve_method(
-                            request.user, strategy='local', language=session.language)
-                except MethodNotAllowed:
-                    return method_error(session.language)
-                replaced_default = True
+        # Pre-check, so a refused upload claims nothing; decided again after the claim.
+        method, replaced_default, error = session_method(session)
+        if error is not None:
+            return error
     else:
         # Record-only mode -- no WebSocket session was created.
         # The user's defaults, or an allowed local model when they cannot be used.
@@ -2604,9 +2623,9 @@ def record_upload(request):
 
     # Enforce secure mode
     strategy = method.strategy if method else session.strategy
-    if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
-        if strategy == 'cloud_fast':
-            return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
+    error = secure_mode_error(strategy)
+    if error is not None:
+        return error
 
     # Claim the session before storing anything: one conditional UPDATE, so of two
     # overlapping requests only one proceeds (also on SQLite, where
@@ -2628,6 +2647,16 @@ def record_upload(request):
         LiveSession.objects.filter(
             pk=session.pk, transcription__isnull=True, status=LiveSession.Status.UPLOADING,
         ).update(status=previous_status)
+
+    if session_id:
+        # Decide the method from the claimed row, the same row whose live text picks
+        # the live or batch path below (the live text may have changed since the pre-check).
+        method, replaced_default, error = session_method(session)
+        strategy = method.strategy if method else session.strategy
+        error = error or secure_mode_error(strategy)
+        if error is not None:
+            release_claim()
+            return error
 
     try:
         # Detect duration via ffprobe
@@ -2759,9 +2788,15 @@ def record_upload(request):
         # connection details).
         logger.error("Could not queue recording %s of session %s: %s",
                      transcription.id, session.id, type(exc).__name__)
+        # Never back to 'active': the recording has ended, and a 'stopped' the consumer
+        # wrote after the claim must not be undone (an active session blocks a new one).
+        # No status condition here: a session still linked to this transcription must
+        # be unlinked, or deleting the transcription below would cascade to it.
+        restore_status = (LiveSession.Status.STOPPED if previous_status == LiveSession.Status.ACTIVE
+                          else previous_status)
         LiveSession.objects.filter(pk=session.pk, transcription=transcription).update(
             transcription=None,
-            status=previous_status,
+            status=restore_status,
             audio_duration_seconds=previous_duration,
             streaming_segments=previous_segments,
         )

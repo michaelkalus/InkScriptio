@@ -396,6 +396,69 @@ class RecordUploadTest(PolicyWebBase):
         self.assertEqual(list(Transcription.objects.values_list('pk', flat=True)), [foreign.pk])
         self.assertEqual(list(MediaFile.objects.values_list('pk', flat=True)), [foreign_media.pk])
 
+    def live_text_gone_at_claim(self, session):
+        """Patch the claim read so the live text vanishes between pre-check and claim."""
+        original = LiveSession.objects.select_for_update
+
+        def clear_then_lock(*args, **kwargs):
+            LiveSession.objects.filter(pk=session.pk).update(streaming_segments=[])
+            return original(*args, **kwargs)
+
+        return mock.patch.object(LiveSession.objects, 'select_for_update',
+                                 side_effect=clear_then_lock)
+
+    def test_method_is_decided_from_the_claimed_row(self):
+        # The pre-check saw live text (no method check); the claimed row has none, so
+        # a batch job starts and its stored, now disabled model must be replaced.
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=SMALL, language='cs',
+            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        with self.live_text_gone_at_claim(session):
+            resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.batch_task.assert_called_once()
+        self.live_task.assert_not_called()
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (PARAKEET, LOCAL))
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertIs(event.details['replaced_default'], True)
+
+    def test_refusal_decided_from_the_claimed_row_releases_the_claim(self):
+        self.missing.update({TURBO, PARAKEET})
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=SMALL, language='cs',
+            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        with self.live_text_gone_at_claim(session):
+            resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {'error': NO_LOCAL_MODEL_CS})
+        self.assertFalse(MediaFile.objects.exists())
+        self.batch_task.assert_not_called()
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
+
+    def test_dispatch_rollback_never_restores_an_active_session(self):
+        # The browser uploaded before the consumer stored 'stopped'; the consumer
+        # writes it during the upload. The rollback must not turn it back to 'active'.
+        session = LiveSession.objects.create(
+            owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs',
+            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+
+        def consumer_stops_then_broker_down(*_args, **_kwargs):
+            LiveSession.objects.filter(pk=session.pk).update(status='stopped')
+            raise OSError('broker down')
+
+        with self.assertLogs('core.views', 'ERROR'), \
+                self.assertLogs('django.request', 'ERROR'):
+            resp = self.post_recording(session_id=str(session.id),
+                                       dispatch_error=consumer_stops_then_broker_down)
+        self.assertEqual(resp.status_code, 503)
+        session.refresh_from_db()
+        self.assertIsNone(session.transcription_id)
+        self.assertEqual(session.status, 'stopped')
+        retry = self.post_recording(session_id=str(session.id))
+        self.assertEqual(retry.status_code, 200, retry.content)
+
     def test_error_after_the_claim_releases_it(self):
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
