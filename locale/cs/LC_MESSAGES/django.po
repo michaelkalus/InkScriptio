@@ -7413,3 +7413,6 @@ msgstr "MCP zapnuto"
 
 msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
 msgstr "Povolit AI asistentům vypisovat, hledat a číst přepisy přes MCP endpoint (/mcp) s osobními API klíči. Vyžaduje zapnuté API."
+
+msgid "This recording has already been uploaded."
+msgstr "Tato nahrávka už byla nahrána."

@@ -7130,3 +7130,6 @@ msgstr ""
 
 msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
 msgstr ""
+
+msgid "This recording has already been uploaded."
+msgstr ""

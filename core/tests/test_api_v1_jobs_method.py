@@ -82,7 +82,7 @@ class ApiV1UploadMethodTest(TestCase):
 
     def assert_refused(self, response, detail):
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json(), {'error': 'method not allowed', 'detail': detail})
+        self.assertEqual(response.json(), {'error': 'transcription method not allowed', 'detail': detail})
         self.assertFalse(MediaFile.objects.exists())
         self.assertFalse(Transcription.objects.exists())
         self.task.delay.assert_not_called()
@@ -109,6 +109,21 @@ class ApiV1UploadMethodTest(TestCase):
 
     def test_upload_unknown_strategy_is_400(self):
         self.assert_refused(self.post({'strategy': 'fast'}), 'unknown_strategy')
+
+    def test_upload_stored_strategy_spellings_are_unknown_strategy(self):
+        for strategy in (LOCAL, CLOUD):
+            with self.subTest(strategy=strategy):
+                self.assert_refused(self.post({'strategy': strategy}), 'unknown_strategy')
+                self.assert_refused(
+                    self.post({'model': DEEPGRAM if strategy == CLOUD else TURBO,
+                               'strategy': strategy}),
+                    'unknown_strategy')
+
+    def test_refusal_code_differs_from_the_405_body(self):
+        refused = self.post({'model': SMALL}).json()
+        wrong_method = self.client.get('/api/v1/recordings', **self.auth).json()
+        self.assertEqual(wrong_method, {'error': 'method not allowed'})
+        self.assertNotEqual(refused['error'], wrong_method['error'])
 
     def test_upload_cloud_in_secure_mode_is_400(self):
         self.set_profile(secure=True)
@@ -139,6 +154,32 @@ class ApiV1UploadMethodTest(TestCase):
         self.assertEqual(response.status_code, 201)
         t = self.job(response)
         self.assertEqual((t.whisper_model, t.processing_strategy), (TURBO, LOCAL))
+
+    def test_stored_cloud_default_in_secure_mode_uploads_with_a_local_model(self):
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD, secure=True)
+        response = self.post({'language': 'cs'})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual((response.json()['model'], response.json()['strategy']), (TURBO, 'local'))
+        t = self.job(response)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (TURBO, LOCAL))
+
+    def test_ephemeral_cloud_model_in_secure_mode_is_400(self):
+        self.set_profile(secure=True)
+        self.assert_refused(self.post({'ephemeral': True, 'model': DEEPGRAM}), 'secure_mode')
+
+    def test_audit_reports_the_method(self):
+        from accounts.models import AuditEvent
+
+        self.post({'model': DEEPGRAM})
+        self.set_profile(model=SMALL)
+        self.post()
+        events = AuditEvent.objects.filter(event_type=AuditEvent.EventType.API_UPLOAD)
+        details = [{k: e.details[k] for k in ('model', 'strategy', 'replaced_default')}
+                   for e in events]
+        self.assertCountEqual(details, [
+            {'model': DEEPGRAM, 'strategy': 'cloud', 'replaced_default': False},
+            {'model': TURBO, 'strategy': 'local', 'replaced_default': True},
+        ])
 
     def test_upload_non_string_method_fields_are_ignored(self):
         for meta in ({'model': 123}, {'strategy': ['cloud']}, {'model': None},

@@ -14,6 +14,10 @@ secure mode and the profile defaults are always read from the stored settings.
 Input that is not a string (or None for the language) is refused with
 MethodNotAllowed, never with a TypeError.
 
+The policy does not check whether a language is enabled in Site Settings;
+callers normalise or validate the language first (web forms validate it, the
+API replaces a disabled language by the default).
+
 core/models.py, core/utils.py and core/tasks.py import CLOUD_MODELS inside
 functions, because this module imports core.models at load time.
 """

@@ -35,7 +35,7 @@ from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
-from .transcription_policy import MethodNotAllowed, check_method, resolve_method
+from .transcription_policy import Method, MethodNotAllowed, check_method, resolve_method
 from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
 from django.utils.html import escape
@@ -2520,30 +2520,50 @@ def record_upload(request):
     if detected_mime not in allowed:
         return JsonResponse({'error': _('Invalid file type: %(mime)s') % {'mime': detected_mime}}, status=400)
 
+    def method_error(exc, language):
+        if exc.reason == 'language_unsupported':
+            error = _('The selected model does not support %(language)s. Choose another model or language.') % {
+                'language': transcription_languages.label(language),
+            }
+        else:
+            error = _('Model %(model)s is not available') % {
+                'model': request.user.profile.effective_default_model,
+            }
+        return JsonResponse({'error': error}, status=400)
+
     # Get or create LiveSession
     from core.models import LiveSession
     session = None
     method = None
+    replaced_default = False
     if session_id:
         try:
             session = LiveSession.objects.get(id=session_id, owner=request.user)
         except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': _('Session not found')}, status=404)
+        if session.transcription_id:
+            return JsonResponse({'error': _('This recording has already been uploaded.')}, status=409)
+        if not session.streaming_segments:
+            # No live text: a full batch job starts, so the stored method must be
+            # allowed now; otherwise the record-only fallback applies.
+            try:
+                check_method(request.user, session.model_name, session.strategy, session.language)
+                method = Method(session.model_name, session.strategy)
+            except MethodNotAllowed:
+                try:
+                    method = resolve_method(
+                        request.user, language=session.language, language_fallback=True)
+                except MethodNotAllowed as exc:
+                    return method_error(exc, session.language)
+                replaced_default = True
     else:
         # Record-only mode -- no WebSocket session was created.
         # The user's defaults, or an allowed local model when they cannot be used.
         try:
             method = resolve_method(request.user, language=language, language_fallback=True)
         except MethodNotAllowed as exc:
-            if exc.reason == 'language_unsupported':
-                error = _('The selected model does not support %(language)s. Choose another model or language.') % {
-                    'language': transcription_languages.label(language),
-                }
-            else:
-                error = _('Model %(model)s is not available') % {
-                    'model': request.user.profile.effective_default_model,
-                }
-            return JsonResponse({'error': error}, status=400)
+            return method_error(exc, language)
+        replaced_default = method.replaced_default
         session = LiveSession.objects.create(
             owner=request.user,
             status='stopped',
@@ -2553,8 +2573,9 @@ def record_upload(request):
         )
 
     # Enforce secure mode
+    strategy = method.strategy if method else session.strategy
     if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
-        if session.strategy == 'cloud_fast':
+        if strategy == 'cloud_fast':
             return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
 
     # Detect duration via ffprobe
@@ -2625,8 +2646,8 @@ def record_upload(request):
         is_live=True,
         live_session_id=session.id,
         language=session.language,
-        whisper_model=session.model_name if session.model_name else '',
-        processing_strategy=session.strategy,
+        whisper_model=method.model if method else (session.model_name or ''),
+        processing_strategy=strategy,
         text=initial_text,
         segments=streaming_segments,
         status='completed' if has_live_segments else 'pending',
@@ -2665,7 +2686,7 @@ def record_upload(request):
         'session_id': str(session.id),
         'transcription_id': str(transcription.id),
     }
-    if method is not None and method.replaced_default:
+    if replaced_default:
         details['replaced_default'] = True
     AuditEvent.log(AuditEvent.EventType.UPLOAD_FILE, request=request, details=details)
 

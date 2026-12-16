@@ -22,7 +22,7 @@ from accounts.models import AuditEvent
 from core import languages as transcription_languages
 from core.models import AIToolResult, MediaFile, SiteSettings, Transcription
 from core.tasks import transcribe_audio
-from core.transcription_policy import CLOUD, MethodNotAllowed, resolve_method
+from core.transcription_policy import CLOUD, STRATEGY_ALIASES, MethodNotAllowed, resolve_method
 from core.utils import validate_content_is_media
 
 logger = logging.getLogger(__name__)
@@ -303,12 +303,17 @@ def _resolve_upload_method(user, meta: dict, language: str):
     strategy = meta.get('strategy')
     model = model if isinstance(model, str) else None
     strategy = strategy if isinstance(strategy, str) else None
+    # The API speaks 'local' / 'cloud' only; the stored spellings are web form values.
+    if strategy is not None and strategy not in STRATEGY_ALIASES:
+        return JsonResponse(
+            {'error': 'transcription method not allowed', 'detail': 'unknown_strategy'},
+            status=400)
     try:
         return resolve_method(user, model=model, strategy=strategy, language=language)
     except MethodNotAllowed as exc:
         if model is not None or strategy is not None:
             return JsonResponse(
-                {'error': 'method not allowed', 'detail': exc.reason}, status=400)
+                {'error': 'transcription method not allowed', 'detail': exc.reason}, status=400)
         if exc.reason == 'language_unsupported':
             return JsonResponse({
                 'error': f'The default model does not support the language "{language}"',
@@ -443,6 +448,7 @@ def upload_recording(request):
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 
+    api_strategy = 'cloud' if method.strategy == CLOUD else 'local'
     AuditEvent.log(
         AuditEvent.EventType.API_UPLOAD,
         request=request,
@@ -453,6 +459,9 @@ def upload_recording(request):
             'file_size': audio.size,
             'api_key_prefix': request.api_key.key_prefix,
             'kind': endpoint_kind,
+            'model': method.model,
+            'strategy': api_strategy,
+            'replaced_default': method.replaced_default,
         },
     )
     logger.info(
@@ -464,5 +473,5 @@ def upload_recording(request):
         'job_id': str(transcription.id),
         'status': 'queued',
         'model': method.model,
-        'strategy': 'cloud' if method.strategy == CLOUD else 'local',
+        'strategy': api_strategy,
     }, status=201)

@@ -1767,6 +1767,17 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
         # Cloud Logic
         if force_cloud or (is_cloud_strategy and is_cloud_model):
             print(f"[InkScriptio] DISPATCHER: Selected CLOUD branch for {model_choice}")
+            # Re-check the method policy right before audio goes to a provider
+            # (secure mode or the model lists may have changed since queueing).
+            if transcription.owner_id:
+                from core.transcription_policy import allowed_methods
+                owner = transcription.owner
+                if owner.profile.is_transcription_secure:
+                    logger.warning(f"Transcription {transcription.id} denied at execution time: secure_mode")
+                    raise Exception("Cloud processing is no longer allowed for this account.")
+                if is_cloud_model and model_choice not in allowed_methods(owner)['cloud']:
+                    logger.warning(f"Transcription {transcription.id} denied at execution time: model_not_allowed")
+                    raise Exception("This cloud model is no longer enabled.")
             if model_choice in ['openai-whisper', Transcription.WhisperModel.OPENAI]:
                 transcription.update_step("Processing with OpenAI Whisper...")
                 full_text, segments_list = transcribe_openai(audio_path, transcription.language)

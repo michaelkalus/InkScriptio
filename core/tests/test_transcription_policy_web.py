@@ -3,6 +3,7 @@ import struct
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -10,7 +11,7 @@ from django.urls import reverse
 from accounts.models import AuditEvent
 from core import languages as transcription_languages
 from core.models import LiveSession, MediaFile, SiteSettings, Transcription
-from core.transcription_policy import MethodNotAllowed, resolve_method
+from core.transcription_policy import MethodNotAllowed, allowed_methods, resolve_method
 from core.upload_defaults import resolve_quick_upload_defaults
 
 TURBO = 'turbo'
@@ -32,6 +33,7 @@ def wav_bytes():
 
 class PolicyWebBase(TestCase):
     def setUp(self):
+        cache.clear()  # the recording upload is rate limited per user
         self.missing = set()
         patcher = mock.patch(
             'core.transcription_policy.is_whisper_model_available',
@@ -218,12 +220,74 @@ class RecordUploadTest(PolicyWebBase):
                          (OPENAI, CLOUD, 'en'))
 
     def test_live_session_upload_keeps_secure_mode_check(self):
+        # A session with live text only gets diarization; its stored method stays checked.
+        self.set_profile(secure=True)
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs',
+            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'Cloud processing is disabled in secure mode'})
+
+    def test_live_session_reuse_is_refused(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
+        first = self.post_recording(session_id=str(session.id))
+        self.assertEqual(first.status_code, 200, first.content)
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(resp.json(), {'error': 'This recording has already been uploaded.'})
+        self.assertEqual(Transcription.objects.filter(owner=self.user).count(), 1)
+        self.assertEqual(MediaFile.objects.filter(owner=self.user).count(), 1)
+
+    def test_live_session_without_segments_and_disallowed_model_falls_back_to_local(self):
+        # Deepgram is enabled for live transcription only, not for batch jobs.
+        self.site.enabled_cloud_models = [GOOGLE]
+        self.site.enabled_live_cloud_models = [DEEPGRAM]
+        self.site.save()
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs')
+        with mock.patch('core.tasks.transcribe_cloud_task.delay') as cloud_task:
+            resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        cloud_task.assert_not_called()
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual(t.processing_strategy, LOCAL)
+        self.assertIn(t.whisper_model, allowed_methods(self.user)['local'])
+        self.assertEqual((t.whisper_model, t.language), (PARAKEET, 'cs'))
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertIs(event.details['replaced_default'], True)
+
+    def test_live_session_without_segments_in_secure_mode_falls_back_to_local(self):
         self.set_profile(secure=True)
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs')
         resp = self.post_recording(session_id=str(session.id))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json(), {'error': 'Cloud processing is disabled in secure mode'})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (PARAKEET, LOCAL))
+
+    def test_live_session_without_segments_and_allowed_method_keeps_it(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='en')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.language),
+                         (DEEPGRAM, CLOUD, 'en'))
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertNotIn('replaced_default', event.details)
+
+    def test_live_session_without_segments_and_nothing_available_is_refused(self):
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        self.missing.update({TURBO, PARAKEET})
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.json(), {'error': 'Model small is not available'})
+        self.assertFalse(Transcription.objects.exists())
+        self.assertFalse(MediaFile.objects.exists())
 
 
 class QuickUploadDefaultsTest(PolicyWebBase):
@@ -258,8 +322,10 @@ class QuickUploadDefaultsTest(PolicyWebBase):
         self.assertEqual((result['model'], result['strategy']), (DEEPGRAM, CLOUD))
 
 
-class WebAndApiAgreeTest(PolicyWebBase):
-    """The upload form and resolve_method accept or refuse the same model and strategy.
+class WebUploadFormAndPolicyAgreeTest(PolicyWebBase):
+    """The web upload form and resolve_method accept or refuse the same model and strategy.
+
+    The API view is driven end to end in test_api_v1_jobs_method.py.
 
     This proves agreement on model and strategy only. Whether a language is
     enabled in Site Settings is checked by the web form itself, not by the policy;
@@ -289,7 +355,7 @@ class WebAndApiAgreeTest(PolicyWebBase):
         (True, DEEPGRAM, CLOUD, 'cs'),
     ]
 
-    def test_web_and_api_agree(self):
+    def test_web_upload_form_and_policy_agree(self):
         for secure, model, strategy, language in self.ROWS:
             with self.subTest(secure=secure, model=model, strategy=strategy):
                 Transcription.objects.all().delete()
@@ -301,9 +367,9 @@ class WebAndApiAgreeTest(PolicyWebBase):
                     resolve_method(self.user, real_model, strategy, language)
                 except MethodNotAllowed as exc:
                     reason = exc.reason
-                api_ok = reason is None
+                policy_ok = reason is None
                 resp = self.post_upload(real_model, strategy, language)
                 web_ok = Transcription.objects.filter(owner=self.user).exists()
-                self.assertEqual(web_ok, api_ok)
+                self.assertEqual(web_ok, policy_ok)
                 if not web_ok:
                     self.assertContains(resp, self.WEB_TEXT.get(reason, self.DEFAULT_WEB_TEXT))
