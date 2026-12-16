@@ -1,0 +1,28 @@
+{
+  "name": "inkscriptio-mcp-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Desktop extension that connects to an InkScriptio server",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "esbuild src/server.ts --bundle --platform=node --target=node20 --format=esm --outfile=dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run build",
+    "test": "node --test --test-timeout=60000 --experimental-strip-types test/*.test.ts",
+    "pack": "npm run build && mcpb pack"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@modelcontextprotocol/server": "^2.5.0"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

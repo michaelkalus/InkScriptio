@@ -1,0 +1,83 @@
+// Sentences for failed HTTP answers of the server. Only fixed server codes are
+// copied into a sentence; any other part of a response body is never shown.
+
+const CODE = /^[a-z0-9_]{1,64}$/;
+const DEFAULT_WAIT_SECONDS = 60;
+
+function field(body: unknown, name: string): string | undefined {
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    const value = (body as Record<string, unknown>)[name];
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
+function waitSeconds(retryAfter: string | undefined): number {
+  const value = (retryAfter ?? '').trim();
+  if (/^\d{1,6}$/.test(value)) {
+    const seconds = Number(value);
+    if (seconds > 0) return seconds;
+  }
+  return DEFAULT_WAIT_SECONDS;
+}
+
+export function explain(status: number, body: unknown, retryAfter?: string): string {
+  const error = field(body, 'error');
+  switch (status) {
+    case 401:
+      return 'The API key is not valid. Create a new key in InkScriptio (Settings, API keys) '
+        + 'and update the extension settings.';
+    case 403:
+      if (error === 'api disabled' || error === 'mcp disabled') {
+        return 'An administrator has switched this off in InkScriptio (Site Settings, API).';
+      }
+      if (error === 'insufficient scope') {
+        const required = field(body, 'required');
+        return required && CODE.test(required)
+          ? `This API key lacks the "${required}" permission.`
+          : 'This API key lacks a permission this needs.';
+      }
+      break;
+    case 409:
+      if (error === 'duplicate') {
+        return 'This file was already uploaded with another key; open it in InkScriptio.';
+      }
+      break;
+    case 413:
+      return 'The file is larger than the server allows.';
+    case 429:
+    case 503:
+      return `The server asks to wait ${waitSeconds(retryAfter)} seconds, then try again.`;
+    case 400:
+      if (error === 'transcription method not allowed') {
+        const detail = field(body, 'detail');
+        return detail && CODE.test(detail)
+          ? `This transcription method is not allowed for your account (${detail}).`
+          : 'This transcription method is not allowed for your account.';
+      }
+      if (error === 'no transcription method available') {
+        return 'No transcription method is available for your account. Ask an administrator of InkScriptio.';
+      }
+      break;
+    default:
+      break;
+  }
+  return `InkScriptio refused the request (HTTP ${status}).`;
+}
+
+function originOf(serverUrl: string): string {
+  try {
+    return new URL(serverUrl).origin;
+  } catch {
+    return serverUrl;
+  }
+}
+
+/** The origin only: a path could hold something the user did not mean to show. */
+export function unreachable(serverUrl: string): string {
+  return `Cannot reach InkScriptio at ${originOf(serverUrl)}. Check the address and your network.`;
+}
+
+export function unexpected(serverUrl: string): string {
+  return `InkScriptio at ${originOf(serverUrl)} did not answer as expected. Try again later.`;
+}

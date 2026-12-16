@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { ConfigError, loadConfig } from '../src/config.ts';
+
+const KEY = 'ink_test_FAKEKEY_do_not_use';
+
+test('config normalizes trailing slash, /mcp suffix and key whitespace', () => {
+  const cases: Array<[string, string]> = [
+    ['https://inkscriptio.example', 'https://inkscriptio.example'],
+    ['https://inkscriptio.example/', 'https://inkscriptio.example'],
+    ['https://inkscriptio.example/mcp', 'https://inkscriptio.example'],
+    ['https://inkscriptio.example/mcp/', 'https://inkscriptio.example'],
+    ['https://inkscriptio.example/api/v1', 'https://inkscriptio.example'],
+    ['https://inkscriptio.example/api/v1/', 'https://inkscriptio.example'],
+    ['  http://127.0.0.1:8140/sub/mcp  ', 'http://127.0.0.1:8140/sub'],
+    ['HTTPS://InkScriptio.Example//', 'https://inkscriptio.example'],
+  ];
+  for (const [input, expected] of cases) {
+    const config = loadConfig({ INK_SERVER: input, INK_API_KEY: KEY });
+    assert.equal(config.serverUrl, expected, input);
+  }
+  const config = loadConfig({ INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: `  ${KEY}\n` });
+  assert.equal(config.apiKey, KEY);
+});
+
+test('config rejects non-http address', () => {
+  for (const address of ['ftp://inkscriptio.example', 'inkscriptio.example', 'file:///etc/passwd',
+    'javascript:alert(1)', '']) {
+    assert.throws(() => loadConfig({ INK_SERVER: address, INK_API_KEY: KEY }),
+      (error: unknown) => error instanceof ConfigError && error.message.includes('INK_SERVER'),
+      address);
+  }
+});
+
+test('config rejects a missing key and names the setting', () => {
+  for (const key of [undefined, '', '   ']) {
+    assert.throws(() => loadConfig({ INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: key }),
+      (error: unknown) => error instanceof ConfigError && error.message.includes('INK_API_KEY'));
+  }
+});
+
+test('config reads upload folders from arguments, else from INK_UPLOAD_DIRS', () => {
+  const env = { INK_SERVER: 'https://inkscriptio.example', INK_API_KEY: KEY };
+  const fromArgs = loadConfig(env, ['/Users/a/Downloads', ' /Users/a/Music ', '']);
+  assert.deepEqual(fromArgs.uploadDirs, ['/Users/a/Downloads', '/Users/a/Music']);
+
+  const joined = ['/Users/a/Downloads', '/Users/a/Music'].join(path.delimiter);
+  const fromEnv = loadConfig({ ...env, INK_UPLOAD_DIRS: joined });
+  assert.deepEqual(fromEnv.uploadDirs, ['/Users/a/Downloads', '/Users/a/Music']);
+
+  // An unsubstituted manifest placeholder means "nothing chosen", not a folder.
+  const placeholder = loadConfig({ ...env, INK_UPLOAD_DIRS: '${user_config.upload_dirs}' },
+    ['${user_config.upload_dirs}']);
+  assert.deepEqual(placeholder.uploadDirs, []);
+});
