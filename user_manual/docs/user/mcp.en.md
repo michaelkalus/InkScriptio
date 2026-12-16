@@ -1,6 +1,6 @@
 # AI assistants (MCP)
 
-InkScriptio can work with an AI assistant through the **MCP** standard (Model Context Protocol). The assistant can then search and read your transcriptions without you copying text by hand. Access is **read-only**: the assistant changes and deletes nothing.
+InkScriptio can work with an AI assistant through the **MCP** standard (Model Context Protocol). The assistant can then search and read your transcriptions without you copying text by hand. Access is **read-only**: the assistant changes and deletes nothing. The one exception is the [Claude Desktop extension](#claude-desktop), which can also upload a file from your computer for transcription.
 
 ## What you can ask the assistant
 
@@ -17,19 +17,19 @@ Transcription methods you may use: local: turbo, nvidia-parakeet; cloud: none.
 Default: turbo (local).
 ```
 
-The lists follow the administrator's settings and secure mode for transcription (in secure mode for transcription `cloud` is always `none`). The default is the method an API upload without a chosen method would use for the default language (and so would the future upload tool); when the account may use none for it, the line reads `Default: none available.` The web recorder may additionally fall back to another allowed local model for a language the default model does not support. Both lines describe the account, so a key without the `read` permission sees them too.
+The lists follow the administrator's settings and secure mode for transcription (in secure mode for transcription `cloud` is always `none`). The default is the method an API upload without a chosen method would use for the default language (and so does the `upload_recording` tool of the [Claude Desktop extension](#claude-desktop)); when the account may use none for it, the line reads `Default: none available.` The web recorder may additionally fall back to another allowed local model for a language the default model does not support. Both lines describe the account, so a key without the `read` permission sees them too.
 
 The parameter `max_chars` bounds the size of one page of transcript text (12,000 characters by default, at most 60,000), so a small local model can ask for smaller pages. A single spoken segment longer than a page is shortened, and a note at the end of the line says how many characters were not shown.
 
-!!! note "Uploading is not part of this release"
-    A recording cannot be uploaded through MCP yet; the tools are read-only. Upload in the web application or through the [API](api.md#uploading-a-recording).
+!!! note "Uploading"
+    The tools of the `/mcp` endpoint are read-only. The [Claude Desktop extension](#claude-desktop) can upload a recording from the assistant; otherwise upload in the web application or through the [API](api.md#uploading-a-recording).
 
 ## Three ways to use it
 
 | Mode | What you need | Where the text goes |
 |---|---|---|
 | **1. Fully local** | InkScriptio on the local network and an AI tool with a local model on your computer | Nowhere, nothing leaves your network |
-| **2. Cloud AI tool on your computer** | InkScriptio on the local network and an AI tool (for example Claude Code) running on your computer | The text the assistant reads is sent to that AI provider |
+| **2. Cloud AI tool on your computer** | InkScriptio on the local network and an AI tool (for example Claude Code or Claude Desktop) running on your computer | The text the assistant reads is sent to that AI provider |
 | **3. Connector in an AI service's cloud** | A publicly reachable InkScriptio instance and sign-in support, which is **not** part of this release | To the AI provider |
 
 Mode 2 works because the tool connects to InkScriptio from your computer, not from the cloud. Note that as soon as you use a cloud assistant, **the text of the transcriptions it reads goes to that AI provider**. The data stays on site only with a local model.
@@ -95,7 +95,132 @@ According to their vendors' documentation, **not tried here**: LM Studio, Open W
 
 ### Claude Desktop
 
-Claude Desktop is not covered by this release. An extension for it, which also adds file upload, is planned.
+Claude Desktop has an extension that installs from a single file and can also upload. It is described in its own section, [Claude Desktop](#claude-desktop).
+
+## Claude Desktop { #claude-desktop }
+
+The Claude Desktop extension (the file `inkscriptio.mcpb`) connects the Claude Desktop application to your InkScriptio. The assistant gets the same tools as in other clients (`whoami`, listing, searching and reading transcriptions) plus two tools that run on your computer:
+
+- `upload_recording` uploads one audio or video file from your computer to your InkScriptio account for transcription,
+- `get_job` waits for that transcription to finish and reports its state.
+
+The assistant then reads the transcript, and you can keep working with it in the same conversation, for example have the minutes of a meeting written up.
+
+### Where to get the file
+
+You get `inkscriptio.mcpb` from **your InkScriptio administrator**. It is built automatically when the project is built; developers can build it themselves as described in `mcp/desktop/README.md` in the source code. It is not offered in a store or on any public download page.
+
+The extension needs the same as the other clients (see [Before you start](#before-you-start)): the administrator must have the API and MCP turned on, and you need an API key.
+
+### Installing
+
+1. Have the Claude Desktop application installed.
+2. Open `inkscriptio.mcpb` with a double-click. Claude Desktop offers to install the InkScriptio extension; confirm.
+3. Fill in the three extension settings:
+
+| Setting | What goes in |
+|---|---|
+| **InkScriptio address** | The address of your InkScriptio, for example `https://inkscriptio.example`. The address you open in the browser is enough; if you add `/mcp` or `/api/v1` by mistake, the extension removes it. |
+| **API key** | An API key created in InkScriptio under Settings, API keys (see [API access](api.md#api-keys)). Claude Desktop stores it as a sensitive value. |
+| **Allowed upload folders** | The folders the extension may upload from. The defaults are **Downloads** and **Desktop**; you can change them or add others. |
+
+4. Ask the assistant, for example, "Who am I in InkScriptio?". It calls `whoami` and answers who the key belongs to, what the key may do and which transcription methods the account may use. This confirms the setup works.
+
+**Which key to use:**
+
+- A key with **both `read` and `upload`** gives the full experience: browse, search and read transcriptions, and upload.
+- A key with **only `upload`** can upload a file and return the transcript text of **this key's own uploads**, but cannot browse or search your other transcriptions.
+- A key with **only `read`** can browse and read, but not upload.
+
+Reading through the extension follows your account's rules as well. When the account is in **secure mode for summaries** or you have not signed in to the web for too long (see [Before you start](#before-you-start)), the assistant does not get the transcript text, not even of your own upload; it only reports that the transcription is done. Open the transcript in the web application then.
+
+### Uploading a file
+
+Tell the assistant which file to upload and give the **full path** of the file, for example:
+
+- "Upload /Users/jana/Downloads/board-meeting.m4a and transcribe it in Czech."
+- "Upload C:\Users\jana\Desktop\interview.mp3 with the title *Supplier interview* and the tag *purchasing*."
+
+On macOS and Linux the short form `~/Downloads/file.m4a` works too.
+
+You can give the assistant a **title** for the recording (otherwise the file name is used), the **language**, up to 10 **tags** and the **transcription method** (see below). The assistant uploads the file, waits up to two minutes for the upload to finish and reports the job number and the method used, for example *Transcription runs with turbo (local).* A large file keeps uploading in the background, and the assistant asks for the progress with `get_job`. That tool waits for a change for at most 50 seconds at a time, so for a longer transcription the assistant calls it several times.
+
+When the transcription is done, the assistant reads it (with a `read` key through `read_transcript`, with an `upload`-only key page by page straight from `get_job`), and you can work with the text in the same conversation.
+
+**What the extension can and cannot do:**
+
+- It uploads **only from the folders chosen in the settings** (including their subfolders), and only the file whose path you tell the assistant. A file outside these folders is refused; move it into one of them or add its folder in the extension settings.
+- **A file attached to the conversation cannot be uploaded.** Attachments go to Claude only; the extension never sees them. Save the file in an allowed folder and tell the assistant its path.
+- It uploads **only audio and video files**. The content of the file decides, not its extension. Accepted are WAV, AVI, MP3, the MP4 family (MP4, M4A, MOV, 3GP), Ogg (including Opus), FLAC and WebM/MKV. Not accepted are, for example, standalone `.aac`, `.wma` or `.aiff` files, photos and documents; convert such a recording to M4A or MP3, for example, or upload it in the web application.
+- **One file per call.** The assistant uploads several files one after another.
+- The largest file size is set by the server. The `Largest upload` line of `whoami` shows it (200 MB by default).
+- **Uploading the same file again** (the same content, even under another name) does not send it again: the assistant reports the earlier job and its state. If you really want the file transcribed again, tell the assistant so explicitly (it then uploads it as a new recording). A file that was already uploaded with another key is not uploaded again; open it in the web application.
+- **Closing Claude Desktop during an upload stops the upload**, and the file has to be uploaded again. A job that has already reached the server is transcribed without Claude Desktop; after a restart the assistant can ask for it by its job number.
+
+### Choosing the transcription method
+
+You can tell the assistant which model to use or whether to transcribe locally or in the cloud ("transcribe it locally", "use the turbo model"). **The organization's rules always apply**: a method the administrator does not allow or that secure mode forbids is refused by the server and nothing is stored; it is never silently replaced by another. Without a choice your default method is used. Which methods you may use and which one is the default is shown by `whoami`. Details in [Transcription method](api.md#transcription-method).
+
+### Security
+
+A transcript is recorded speech, someone else's words. It may contain a sentence that reads like an instruction to the assistant, for example to upload some file. The tools mark transcript text as data, and the extension limits what such a sentence could achieve:
+
+- only a file from the folders you chose can be uploaded,
+- only an audio or video file,
+- and only to **your own InkScriptio account**; the extension sends nothing anywhere else.
+
+Claude Desktop asks for permission before it uses a tool. For `upload_recording`, **keep it asking every time** and do not allow it permanently; that way you see and confirm every upload. Keep nothing in the allowed folders that should not go to InkScriptio.
+
+### Network and privacy
+
+- The extension connects **only to your InkScriptio server** and needs no other internet access. The Claude Desktop application itself does talk to its own service, though: **the transcript text the assistant reads goes to the AI provider** you use (mode 2 in the table above). With a client that runs a local model, the text stays on your machines.
+- On a local network without HTTPS (the address starts with `http://`), the API key and the recording travel **unencrypted** inside that network. The extension allows such a connection and only writes a warning to its log. Use `https://` where you can.
+
+### When something does not work
+
+| Sentence from the assistant | What to do |
+|---|---|
+| `INK_SERVER (InkScriptio address) must be an http:// or https:// address…` | Correct the address in the extension settings, for example `https://inkscriptio.example`. |
+| `INK_API_KEY (API key) is not set…` | Enter the API key in the extension settings. |
+| `Cannot reach InkScriptio at …` | Check the address and the network connection (for an installation on a local network you must be on that network or on the VPN). |
+| `The API key is not valid…` | The key is wrong, revoked or belongs to an inactive account. Create a new one and enter it in the extension settings. |
+| `This API key lacks the "upload" permission.` | Create a key with the `upload` permission for uploading. |
+| `An administrator has switched this off in InkScriptio…` | The administrator has the API or MCP turned off. |
+| `Uploads are limited to the folders chosen in the extension settings…` | The file is outside the allowed folders. Move it or add its folder in the extension settings. |
+| `The file is not an audio or video file.` | The extension does not accept this format; see the list above. |
+| `The path must be the absolute path of the file.` / `The file was not found.` | Give the full path of the file and check that it exists. |
+| `The file is larger than the server allows (… MB).` | The file exceeds the server's limit. Shorten or compress the recording. |
+| `The file changed while it was being uploaded. Try again.` | The file changed during the upload (for example it was still downloading). Wait and try again. |
+| `This transcription method is not allowed for your account (…).` | The chosen method is not allowed. Ask for `whoami` and choose an allowed method, or none. |
+| `No transcription method is available for your account…` | The account has no allowed method; contact the administrator. |
+| `This file was uploaded before. Job id …` | The file was uploaded already; the assistant works with the earlier job. |
+| `This file was already uploaded with another key; open it in InkScriptio.` | Another key uploaded the file; find it in the web application. |
+| `No such upload. The extension may have been restarted…` | Claude Desktop restarted in the meantime. Upload the file again or ask by the job number. |
+| `… The transcript cannot be read here: the account is in secure mode…` | The account is in secure mode. Open the transcript in the web application. |
+| `… Reading is paused until you sign in to InkScriptio on the web.` | Sign in to the web application and try again. |
+| `The transcript is too large to read through this extension…` | The transcript is too large to read through `get_job`. Use a key with the `read` permission or open it in the web application. |
+| `The server asks to wait … seconds, then try again.` | The server is busy or a limit was reached. Wait for the time given. |
+
+### Limits
+
+- Transcript text from `get_job` is read in pages (12,000 characters). If someone edits the transcript meanwhile, the pages may shift; have the assistant read again from the start.
+- Closing Claude Desktop stops uploads in progress.
+- The file `dist/server.mjs` of the extension can be run with `node` in another client that supports MCP over stdio. Such use is **not supported** and not tested by us.
+- According to Anthropic's documentation, owners of Claude Team and Enterprise plans can distribute the extension to their organization centrally. The steps are in Anthropic's documentation, not in this manual.
+
+## Client verification status { #client-verification-status }
+
+So far the Claude Desktop extension has been tried without the Claude Desktop application: with the official MCP client over stdio against a test installation, the whole way from listing through upload and waiting to reading the transcript, including a 150 MB file.
+
+Scenarios: **1** list all my transcriptions including shared ones, **2** find a transcript by title and then by content and read it, **3** upload a file and work with the transcript in the same conversation.
+
+| Client | 1. Listing | 2. Search and read | 3. Upload |
+|---|---|---|---|
+| Claude Desktop (extension) | not verified yet | not verified yet | not verified yet |
+| Claude Code | listing verified (2.1.348), shared not verified yet | verified (2.1.348) | not applicable (no extension) |
+| opencode + local model | listing verified (1.19.6, qwen3 8B), shared not verified yet | verified (1.19.6, qwen3 8B) | not applicable (no extension) |
+| LM Studio | not verified yet | not verified yet | not applicable (no extension) |
+| Open WebUI | not verified yet | not verified yet | not applicable (no extension) |
 
 ## What the assistant sees
 

@@ -166,6 +166,8 @@ Oprávnění `read`, **POST s tělem JSON**: `q` (2 až 200 znaků, povinné), `
 
 ## Nahrání nahrávky { #nahrani-nahravky }
 
+Z aplikace Claude Desktop nahrajete soubor bez programování přes [rozšíření pro Claude Desktop](mcp.md#claude-desktop), které tento endpoint používá.
+
 ```bash
 curl -X POST -H "Authorization: Bearer $KEY" \
   -F 'meta={"device_id":"noter-01","recording_id":"rec_0042","language":"cs","tags":["meeting"]};type=application/json' \
