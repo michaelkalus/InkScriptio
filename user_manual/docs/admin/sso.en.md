@@ -434,6 +434,23 @@ What removing a user at the provider does **not** end:
   existing SSO sessions are no longer checked at all and last until the normal
   session expiry.
 
+### Offboarding a user
+
+Blocking the account at the provider is not enough on its own: an open tab
+that never loads a page can keep working up to the cap (8 hours by default).
+When a user leaves, do both:
+
+1. Block or remove the account at the provider.
+2. Right after that, **deactivate the account in InkScriptio** (untick
+   **Active**, see [Users](users.md#deactivating-and-deleting-an-account)).
+   Deactivation is immediate: a running session stops working with the next
+   request, and the local password and all API keys of the account stop
+   working too.
+
+The only thing deactivation does not interrupt is a live-transcription
+connection that is already open; it runs until it closes, but its recording
+is no longer saved.
+
 ### Sign-out
 
 - **Sign out** in the application menu ends only the InkScriptio session. The

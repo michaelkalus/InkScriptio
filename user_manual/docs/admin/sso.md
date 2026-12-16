@@ -429,6 +429,21 @@ Co odebrání uživatele u poskytovatele **neukončí**:
   existující relace SSO se přestanou kontrolovat úplně a platí až do běžného
   vypršení relace.
 
+### Odchod uživatele
+
+Zablokování účtu u poskytovatele samo nestačí: otevřená záložka, která žádnou
+stránku nenačte, může fungovat až do horní meze (výchozí 8 hodin). Při odchodu
+uživatele proto udělejte obojí:
+
+1. Zablokujte nebo odeberte účet u poskytovatele.
+2. Hned poté **deaktivujte účet v InkScriptiu** (zrušte zaškrtnutí **Active**,
+   viz [Uživatelé](users.md#deaktivace-a-smazani-uctu)). Deaktivace platí
+   okamžitě: běžící relace přestane fungovat s dalším požadavkem, přestane
+   fungovat lokální heslo i všechny API klíče účtu.
+
+Jediné, co deaktivace nepřeruší, je už otevřené spojení pro živý přepis; to
+běží, dokud se nezavře, ale jeho záznam se už neuloží.
+
 ### Odhlášení
 
 - **Odhlásit se** v menu aplikace ukončí jen relaci v InkScriptiu. Relace

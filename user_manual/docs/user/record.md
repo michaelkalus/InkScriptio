@@ -69,3 +69,6 @@ Jakmile skončíte, klikněte na tlačítko **Zastavit**. Aplikace nahrávku ulo
 
 !!! tip "Záloha nahrávky"
     Během nahrávání si můžete stáhnout audio soubor jako lokální zálohu do svého počítače.
+
+!!! warning "Nejdelší nahrávka při přihlášení přes SSO: 8 hodin"
+    Pokud se přihlašujete přes jednotné přihlášení (SSO), musí být nahrávka uložena nejpozději asi 8 hodin po otevření stránky nahrávání (administrátor může tuto dobu změnit); počítá se i čas, kdy je stránka otevřená a nenahrává. Stránka nahrávání totiž vaše přihlášení neobnovuje, a po této době ho aplikace ukončí. Delší nahrávka se po zastavení neuloží; stránka vám ji nabídne ke stažení, abyste ji po novém přihlášení mohli nahrát jako soubor. Delší jednání rozdělte na více nahrávek.
