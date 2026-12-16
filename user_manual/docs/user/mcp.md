@@ -143,7 +143,7 @@ Rozšíření potřebuje stejné předpoklady jako ostatní klienty (viz [Než z
 
 Na macOS a Linuxu stačí i zkratka `~/Downloads/soubor.m4a`.
 
-K nahrávce můžete asistentovi zadat **název** (jinak se použije jméno souboru), **jazyk**, až 10 **štítků** a **metodu přepisu** (viz níže). Asistent nahraje soubor, počká až dvě minuty, než nahrávání skončí, a ohlásí číslo úlohy a použitou metodu, například *Transcription runs with turbo (local).* Velký soubor se nahrává dál na pozadí a asistent se na průběh zeptá nástrojem `get_job`. Ten čeká na změnu nejvýše 50 sekund najednou, asistent ho proto u delšího přepisu zavolá několikrát.
+K nahrávce můžete asistentovi zadat **název** (jinak se použije jméno souboru), **jazyk**, až 10 **štítků** a **metodu přepisu** (viz níže). Asistent nahraje soubor, počká až dvě minuty, než nahrávání skončí, a ohlásí číslo úlohy a použitou metodu, například *Transcription runs with turbo (local).* Velký soubor se nahrává dál na pozadí a asistent se na průběh zeptá nástrojem `get_job`. Ten čeká na změnu nejvýše 50 sekund najednou, asistent ho proto u delšího přepisu zavolá několikrát. Po uplynutí této doby se už serveru na nic neptá a dotaz na stav, který v tu chvíli ještě běží, ukončí; čekání může prodloužit jen první dotaz na stav v daném volání (u pomalého serveru nejvýše 20 sekund) a čtení stránky přepisu (nejvýše 60 sekund).
 
 Když je přepis hotový, asistent ho přečte (s klíčem `read` nástrojem `read_transcript`, s klíčem jen `upload` po stránkách přímo z `get_job`) a můžete s textem pracovat ve stejné konverzaci.
 
@@ -151,11 +151,12 @@ Když je přepis hotový, asistent ho přečte (s klíčem `read` nástrojem `re
 
 - Nahrává **jen ze složek, které jste zvolili v nastavení** (včetně jejich podsložek), a jen soubor, jehož cestu asistentovi řeknete. Soubor mimo tyto složky odmítne; přesuňte ho do některé z nich, nebo jeho složku přidejte v nastavení rozšíření.
 - **Soubor přiložený do konverzace nahrát nelze.** Přílohy dostává jen Claude, rozšíření je nikdy nevidí. Soubor uložte do povolené složky a řekněte asistentovi jeho cestu.
-- Nahrává **jen zvukové a video soubory**. Rozhoduje obsah souboru, ne přípona. Přijme WAV, AVI, MP3, samostatné AAC (`.aac` ve formátu ADTS), soubory rodiny MP4 (MP4, M4A, MOV, 3GP, Sony XAVC), Ogg (včetně Opus), FLAC a WebM/MKV. Nepřijme například soubory `.wma` nebo `.aiff`, fotografie ani dokumenty; takovou nahrávku převeďte například do M4A nebo MP3, nebo ji nahrajte ve webové aplikaci.
+- Nahrává **jen zvukové a video soubory**. Rozšíření zkontroluje začátek souboru, zda jde o známý zvukový nebo video formát (rozhoduje obsah, ne přípona), a server soubor kontroluje znovu. Přijme WAV, AVI, MP3, samostatné AAC (`.aac` ve formátu ADTS), soubory rodiny MP4 (MP4, M4A, MOV, 3GP, Sony XAVC), Ogg (včetně Opus), FLAC a WebM/MKV. Nepřijme například soubory `.wma` nebo `.aiff`, fotografie ani dokumenty; takovou nahrávku převeďte například do M4A nebo MP3, nebo ji nahrajte ve webové aplikaci.
 - **Jeden soubor na jedno volání.** Více souborů asistent nahraje postupně.
 - Největší velikost souboru určuje server. Řádek `Largest upload` ve výsledku `whoami` ji uvádí (výchozí je 200 MB).
 - Server přijme nejvýše **20 nahrání za hodinu** na účet (počítá se každý pokus, i opakované nahrání). Nad tento limit asistent ohlásí `The server asks to wait … seconds, then try again.`
 - **Opakované nahrání téhož souboru** (stejného obsahu, i pod jiným jménem) soubor znovu odešle, server ho ale rozpozná a znovu ho neuloží ani nepřepíše: asistent ohlásí dřívější úlohu a její stav. Kdybyste soubor opravdu chtěli přepsat znovu, řekněte to asistentovi výslovně (nahraje ho jako novou nahrávku). Soubor, který už byl nahrán jiným klíčem, se také odešle, server ho rozpozná a znovu neuloží; otevřete ho ve webové aplikaci.
+- Rozšíření nahrává jen tehdy, když v témže volání odpověděl `whoami`. Když nezjistí, co klíč smí (server je nedostupný, omezuje požadavky nebo odpoví nečekaně), nic nenahraje a soubor ani neotevře.
 - **Zavřete-li Claude Desktop během nahrávání, nahrávání se přeruší** a soubor je potřeba nahrát znovu. Úloha, která už na server dorazila, se přepíše i bez Claude Desktop; po novém spuštění se na ni asistent zeptá číslem úlohy.
 
 ### Volba metody přepisu
@@ -167,7 +168,7 @@ Asistentovi můžete říct, jakým modelem nebo zda lokálně či v cloudu se m
 Přepis je zaznamenaná řeč, tedy slova někoho jiného. Může v něm zaznít věta, která vypadá jako pokyn pro asistenta, třeba aby nahrál nějaký soubor. Nástroje text přepisu označují jako data a rozšíření omezuje, čeho by taková věta mohla dosáhnout:
 
 - nahrát lze jen soubor z vámi zvolených složek,
-- jen zvukový nebo video soubor,
+- jen soubor, jehož začátek odpovídá známému zvukovému nebo video formátu (server ho kontroluje znovu),
 - a jen do **vašeho vlastního účtu InkScriptio**; nikam jinam rozšíření nic neposílá.
 
 Claude Desktop se před použitím nástroje ptá na svolení. U nástroje `upload_recording` **nechte dotaz pokaždé** a nepovolujte ho natrvalo; každé nahrání tak uvidíte a potvrdíte. Do povolených složek nedávejte nic, co by nemělo odejít do InkScriptio.
@@ -187,6 +188,9 @@ Claude Desktop se před použitím nástroje ptá na svolení. U nástroje `uplo
 | `The API key is not valid…` | Klíč je chybný, zrušený nebo patří neaktivnímu účtu. Vytvořte nový a zadejte ho do nastavení rozšíření. |
 | `This API key lacks the "upload" permission.` | Pro nahrávání vytvořte klíč s oprávněním `upload`. |
 | `An administrator has switched this off in InkScriptio…` | Administrátor má vypnuté API nebo MCP. Rozšíření pak nic nenahraje a `get_job` se na nic nezeptá. |
+| `InkScriptio is limiting requests right now. Try again in a minute.` | Server omezuje počet požadavků (například `whoami` nejvýše 30krát za minutu). Rozšíření nic nenahrálo; zkuste to za minutu. |
+| `InkScriptio is limiting requests right now. Try again in a minute. Ask again with the same offset.` | Čtení stránky přepisu narazilo na limit. Za minutu se zeptejte na stejnou stránku znovu. |
+| `The extension is shutting down; nothing was uploaded.` | Claude Desktop rozšíření právě ukončoval. Po novém spuštění soubor nahrajte znovu. |
 | `Uploads are limited to the folders chosen in the extension settings…` | Soubor je mimo povolené složky. Přesuňte ho, nebo přidejte jeho složku v nastavení rozšíření. |
 | `The file is not an audio or video file.` | Rozšíření tento formát nepřijímá, viz seznam výše. |
 | `The path must be the absolute path of the file.` / `The file was not found.` | Uveďte celou cestu k souboru a zkontrolujte, že soubor existuje. |
@@ -202,10 +206,12 @@ Claude Desktop se před použitím nástroje ptá na svolení. U nástroje `uplo
 | `No such upload. The extension may have been restarted…` | Claude Desktop se mezitím restartoval. Soubor nahrajte znovu, nebo se zeptejte na číslo úlohy. |
 | `… The transcript cannot be read here: the account is in secure mode…` | Účet je v zabezpečeném režimu. Přepis otevřete ve webové aplikaci. |
 | `… Reading is paused until you sign in to InkScriptio on the web.` | Přihlaste se do webové aplikace a zkuste to znovu. |
-| `The transcript is too large to read through this extension…` | Přepis je pro čtení přes `get_job` příliš velký. Použijte klíč s oprávněním `read`, nebo ho otevřete ve webové aplikaci. |
+| `The job answer is too large to read here. Open the transcript in InkScriptio.` | Odpověď úlohy (přepis, shrnutí a upozornění AI dohromady, víc než 2 MB) je pro čtení přes `get_job` příliš velká. Použijte klíč s oprávněním `read`, nebo přepis otevřete ve webové aplikaci. |
+| `InkScriptio at … sent an answer that is too large. Try again later.` | Odpověď serveru byla větší, než rozšíření čte (4 MB, chybová odpověď 64 kB). Zkontrolujte adresu, jinak to zkuste později. |
+| `InkScriptio refused the call (JSON-RPC error …).` | Server odmítl volání některého ze svých nástrojů (například neznámý nástroj). Rozšíření předá jen číslo chyby, ne text serveru. |
 | `The server asks to wait … seconds, then try again.` | Server je vytížený nebo jste narazili na limit (například 20 nahrání za hodinu). Počkejte uvedenou dobu. |
 | `InkScriptio refused the request (HTTP …).` | Server požadavek odmítl z jiného důvodu. Zkuste to později; když se to opakuje, sdělte číslo administrátorovi. |
-| `InkScriptio at … did not answer as expected. Try again later.` | Server poslal odpověď, které rozšíření nerozumí (například chybná adresa vede na jiný web). Zkontrolujte adresu, jinak to zkuste později. |
+| `InkScriptio at … did not answer as expected. Try again later.` | Server poslal odpověď, které rozšíření nerozumí (například chybná adresa vede na jiný web, nebo místo odpovědi `whoami` přišla stránka proxy). Rozšíření nic nenahrálo. Zkontrolujte adresu, jinak to zkuste později. |
 | `Still uploading: … % of … MB. Call get_job with id …` | Velký soubor se ještě nahrává. Asistent ho sleduje nástrojem `get_job`; nechte Claude Desktop otevřený. |
 | `No such job for this API key. Jobs are visible only to the key that uploaded them.` | Číslo úlohy je chybné nebo patří jinému klíči. Přepis najdete ve webové aplikaci. |
 | `Job …: failed.` / `Job …: failed (…).` | Přepis na serveru selhal. Zkuste jinou metodu nebo se obraťte na administrátora; podrobnosti jsou ve webové aplikaci. |
@@ -216,6 +222,9 @@ Claude Desktop se před použitím nástroje ptá na svolení. U nástroje `uplo
 
 - Text přepisu z `get_job` se čte po stránkách (12 000 znaků). Když někdo přepis mezitím upraví, mohou se stránky posunout; nechte asistenta číst znovu od začátku.
 - Zavřením Claude Desktop se rozpracovaná nahrávání přeruší.
+- Rozšíření ověřuje účet (`whoami` a u textu přepisu z `get_job` i blokaci čtení) těsně před nahráním nebo čtením. Změna, kterou administrátor udělá ve stejné chvíli (vypne MCP, zapne zabezpečený režim), se nemusí projevit u požadavku, který už je na cestě; samotné REST API serveru vypínač MCP nekontroluje.
+- Zástupce (symbolický odkaz) v povolené složce, který vede mimo ni, se nenahraje. Z odpovědi ale asistent pozná, zda jeho cíl existuje, a na Windows může takový odkaz přimět počítač kontaktovat síťové umístění. Takové odkazy v povolených složkách nenechávejte.
+- Vše, co asistent čte nástroji samotného serveru (`list_transcriptions`, `read_transcript` a další), pochází z vašeho serveru InkScriptio přesně tak, jak to server pošle. Rozšíření to předává beze změny, jen z toho všude odstraní API klíč.
 - Soubor `dist/server.mjs` z rozšíření lze spustit přes `node` i v jiném klientu, který podporuje MCP přes stdio. Takové použití **není podporované** a neověřujeme ho.
 - Vlastníci plánů Claude Team a Enterprise mohou podle dokumentace Anthropic rozšíření rozdávat své organizaci centrálně. Postup popisuje dokumentace Anthropic, ne tento manuál.
 

@@ -45,6 +45,21 @@ bundle has no `package.json`: Node 20 before 20.19 would read an ESM `.js` file
 as CommonJS. `manifest.json` lists the two local tools; a test in
 `test/server.test.ts` fails when they differ from what the server registers.
 
+## Safety rules in the code
+
+- `src/redact.ts` is the one credential filter: the tool list, every tool result
+  (at any depth, property names included), error messages and stderr lines have
+  the API key replaced by `[redacted]` (keys shorter than 8 characters are not
+  filtered). A JSON-RPC error of the server keeps its code, never its text.
+- Local tools fail closed: `upload_recording` opens and sends a file only after a
+  successful `whoami` in the same call; `get_job` returns transcript text only
+  after a successful `whoami` (reused when younger than 5 s) and `GET /api/v1/me`.
+- Answers are bounded: on the SDK path 4 MiB (64 kB for an error answer), job
+  text 2 MiB; REST requests have an idle timer and an absolute deadline (20 s
+  status and `/me`, 60 s job text, 120 s for the answer after an upload body).
+- On shutdown no upload starts, hashing stops, every MCP client (also one still
+  connecting) is closed, and `main` exits at the latest 2 s after the close.
+
 ## Running by hand
 
 ```bash

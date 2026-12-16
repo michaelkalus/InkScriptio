@@ -143,7 +143,7 @@ Tell the assistant which file to upload and give the **full path** of the file, 
 
 On macOS and Linux the short form `~/Downloads/file.m4a` works too.
 
-You can give the assistant a **title** for the recording (otherwise the file name is used), the **language**, up to 10 **tags** and the **transcription method** (see below). The assistant uploads the file, waits up to two minutes for the upload to finish and reports the job number and the method used, for example *Transcription runs with turbo (local).* A large file keeps uploading in the background, and the assistant asks for the progress with `get_job`. That tool waits for a change for at most 50 seconds at a time, so for a longer transcription the assistant calls it several times.
+You can give the assistant a **title** for the recording (otherwise the file name is used), the **language**, up to 10 **tags** and the **transcription method** (see below). The assistant uploads the file, waits up to two minutes for the upload to finish and reports the job number and the method used, for example *Transcription runs with turbo (local).* A large file keeps uploading in the background, and the assistant asks for the progress with `get_job`. That tool waits for a change for at most 50 seconds at a time, so for a longer transcription the assistant calls it several times. When the wait is over it asks the server nothing more, and a status request still running at that moment is ended; only the first status request of a call (at most 20 seconds when the server is slow) and reading a page of the transcript (at most 60 seconds) can add to the wait.
 
 When the transcription is done, the assistant reads it (with a `read` key through `read_transcript`, with an `upload`-only key page by page straight from `get_job`), and you can work with the text in the same conversation.
 
@@ -151,11 +151,12 @@ When the transcription is done, the assistant reads it (with a `read` key throug
 
 - It uploads **only from the folders chosen in the settings** (including their subfolders), and only the file whose path you tell the assistant. A file outside these folders is refused; move it into one of them or add its folder in the extension settings.
 - **A file attached to the conversation cannot be uploaded.** Attachments go to Claude only; the extension never sees them. Save the file in an allowed folder and tell the assistant its path.
-- It uploads **only audio and video files**. The content of the file decides, not its extension. Accepted are WAV, AVI, MP3, raw AAC (`.aac` in the ADTS format), the MP4 family (MP4, M4A, MOV, 3GP, Sony XAVC), Ogg (including Opus), FLAC and WebM/MKV. Not accepted are, for example, `.wma` or `.aiff` files, photos and documents; convert such a recording to M4A or MP3, for example, or upload it in the web application.
+- It uploads **only audio and video files**. The extension checks the beginning of the file for a known audio or video format (the content decides, not the extension), and the server checks the file again. Accepted are WAV, AVI, MP3, raw AAC (`.aac` in the ADTS format), the MP4 family (MP4, M4A, MOV, 3GP, Sony XAVC), Ogg (including Opus), FLAC and WebM/MKV. Not accepted are, for example, `.wma` or `.aiff` files, photos and documents; convert such a recording to M4A or MP3, for example, or upload it in the web application.
 - **One file per call.** The assistant uploads several files one after another.
 - The largest file size is set by the server. The `Largest upload` line of `whoami` shows it (200 MB by default).
 - The server accepts at most **20 uploads per hour** per account (every attempt counts, a repeated upload too). Beyond that the assistant says `The server asks to wait … seconds, then try again.`
 - **Uploading the same file again** (the same content, even under another name) sends the file once more, but the server recognises it and neither stores nor transcribes it again: the assistant reports the earlier job and its state. If you really want the file transcribed again, tell the assistant so explicitly (it then uploads it as a new recording). A file that was already uploaded with another key is likewise sent, recognised and not stored again; open it in the web application.
+- The extension uploads only after `whoami` answered in the same call. When the extension cannot find out what the key may do (the server is unreachable, limits requests or answers unexpectedly), it uploads nothing and does not even open the file.
 - **Closing Claude Desktop during an upload stops the upload**, and the file has to be uploaded again. A job that has already reached the server is transcribed without Claude Desktop; after a restart the assistant can ask for it by its job number.
 
 ### Choosing the transcription method
@@ -167,7 +168,7 @@ You can tell the assistant which model to use or whether to transcribe locally o
 A transcript is recorded speech, someone else's words. It may contain a sentence that reads like an instruction to the assistant, for example to upload some file. The tools mark transcript text as data, and the extension limits what such a sentence could achieve:
 
 - only a file from the folders you chose can be uploaded,
-- only an audio or video file,
+- only a file whose beginning matches a known audio or video format (the server checks it again),
 - and only to **your own InkScriptio account**; the extension sends nothing anywhere else.
 
 Claude Desktop asks for permission before it uses a tool. For `upload_recording`, **keep it asking every time** and do not allow it permanently; that way you see and confirm every upload. Keep nothing in the allowed folders that should not go to InkScriptio.
@@ -187,6 +188,9 @@ Claude Desktop asks for permission before it uses a tool. For `upload_recording`
 | `The API key is not valid…` | The key is wrong, revoked or belongs to an inactive account. Create a new one and enter it in the extension settings. |
 | `This API key lacks the "upload" permission.` | Create a key with the `upload` permission for uploading. |
 | `An administrator has switched this off in InkScriptio…` | The administrator has the API or MCP turned off. The extension then uploads nothing and `get_job` asks for nothing. |
+| `InkScriptio is limiting requests right now. Try again in a minute.` | The server limits requests (for example `whoami` at most 30 times a minute). The extension uploaded nothing; try again in a minute. |
+| `InkScriptio is limiting requests right now. Try again in a minute. Ask again with the same offset.` | Reading a page of the transcript hit the limit. Ask for the same page again in a minute. |
+| `The extension is shutting down; nothing was uploaded.` | Claude Desktop was closing the extension. Upload the file again after a restart. |
 | `Uploads are limited to the folders chosen in the extension settings…` | The file is outside the allowed folders. Move it or add its folder in the extension settings. |
 | `The file is not an audio or video file.` | The extension does not accept this format; see the list above. |
 | `The path must be the absolute path of the file.` / `The file was not found.` | Give the full path of the file and check that it exists. |
@@ -202,10 +206,12 @@ Claude Desktop asks for permission before it uses a tool. For `upload_recording`
 | `No such upload. The extension may have been restarted…` | Claude Desktop restarted in the meantime. Upload the file again or ask by the job number. |
 | `… The transcript cannot be read here: the account is in secure mode…` | The account is in secure mode. Open the transcript in the web application. |
 | `… Reading is paused until you sign in to InkScriptio on the web.` | Sign in to the web application and try again. |
-| `The transcript is too large to read through this extension…` | The transcript is too large to read through `get_job`. Use a key with the `read` permission or open it in the web application. |
+| `The job answer is too large to read here. Open the transcript in InkScriptio.` | The job's answer (transcript, summary and AI notice together, more than 2 MB) is too large to read through `get_job`. Use a key with the `read` permission or open it in the web application. |
+| `InkScriptio at … sent an answer that is too large. Try again later.` | An answer of the server was larger than the extension reads (4 MB, an error answer 64 kB). Check the address; otherwise try again later. |
+| `InkScriptio refused the call (JSON-RPC error …).` | The server refused a call of one of its tools (for example an unknown tool). The extension passes on only the number, not the server's text. |
 | `The server asks to wait … seconds, then try again.` | The server is busy or a limit was reached (for example 20 uploads per hour). Wait for the time given. |
 | `InkScriptio refused the request (HTTP …).` | The server refused the request for another reason. Try again later; if it repeats, tell the administrator the number. |
-| `InkScriptio at … did not answer as expected. Try again later.` | The server sent an answer the extension does not understand (for example a wrong address that leads to another website). Check the address; otherwise try again later. |
+| `InkScriptio at … did not answer as expected. Try again later.` | The server sent an answer the extension does not understand (for example a wrong address that leads to another website, or a proxy page instead of the answer of `whoami`). The extension uploaded nothing. Check the address; otherwise try again later. |
 | `Still uploading: … % of … MB. Call get_job with id …` | A large file is still uploading. The assistant follows it with `get_job`; keep Claude Desktop open. |
 | `No such job for this API key. Jobs are visible only to the key that uploaded them.` | The job number is wrong or belongs to another key. Find the transcription in the web application. |
 | `Job …: failed.` / `Job …: failed (…).` | The transcription failed on the server. Try another method or ask the administrator; the details are in the web application. |
@@ -216,6 +222,9 @@ Claude Desktop asks for permission before it uses a tool. For `upload_recording`
 
 - Transcript text from `get_job` is read in pages (12,000 characters). If someone edits the transcript meanwhile, the pages may shift; have the assistant read again from the start.
 - Closing Claude Desktop stops uploads in progress.
+- The extension checks the account (`whoami`, and for transcript text from `get_job` also the read block) right before it uploads or reads. A change the administrator makes in that same moment (switching MCP off, turning on secure mode) may not apply to a request already on its way; the server's REST API itself does not check the MCP switch.
+- A shortcut (symbolic link) inside an allowed folder that leads outside it is not uploaded. From the answer the assistant can still tell whether its target exists, and on Windows such a link may make the computer contact a network location. Keep no such links in the allowed folders.
+- Everything the assistant reads through the server's own tools (`list_transcriptions`, `read_transcript` and the others) comes from your InkScriptio server exactly as the server sends it. The extension passes it on unchanged, except that it removes the API key wherever it appears.
 - The file `dist/server.mjs` of the extension can be run with `node` in another client that supports MCP over stdio. Such use is **not supported** and not tested by us.
 - According to Anthropic's documentation, owners of Claude Team and Enterprise plans can distribute the extension to their organization centrally. The steps are in Anthropic's documentation, not in this manual.
 
