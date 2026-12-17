@@ -2,9 +2,11 @@ import hashlib
 import secrets
 import uuid
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils.translation import gettext, gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 
 from auditlog.registry import auditlog
 
@@ -158,11 +160,14 @@ class ApiKey(models.Model):
     """Generic per-user API key (Bearer token). Only the SHA-256 hash is stored."""
 
     KEY_PREFIX = 'ink_'
-    SCOPES = ('read', 'upload')
+    SCOPES = ('read', 'upload', 'automation')
     SCOPE_CHOICES = (
         ('read', _('Read transcriptions')),
         ('upload', _('Upload recordings')),
+        ('automation', _('Read transcriptions announced by a webhook')),
     )
+    # a key with this scope holds nothing else
+    EXCLUSIVE_SCOPES = ('automation',)
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
@@ -172,7 +177,8 @@ class ApiKey(models.Model):
     scopes = models.JSONField(
         default=default_scopes,
         help_text=_('What the key may do: "read" (list, search and read transcriptions) '
-                    'and/or "upload" (upload recordings and poll their jobs)')
+                    'and/or "upload" (upload recordings and poll their jobs), or alone '
+                    '"automation" (read only the transcriptions a webhook announced)')
     )
     is_active = models.BooleanField(default=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
@@ -187,6 +193,7 @@ class ApiKey(models.Model):
         return f'{self.name} ({self.key_prefix}…)'
 
     @staticmethod
+    @sensitive_variables('plaintext')
     def hash_key(plaintext: str) -> str:
         return hashlib.sha256(plaintext.encode()).hexdigest()
 
@@ -196,8 +203,45 @@ class ApiKey(models.Model):
         return cls.KEY_PREFIX + secrets.token_urlsafe(32)
 
     @classmethod
+    def validate_scopes(cls, scopes):
+        """Return the scopes as a list or raise ValidationError.
+
+        The one place that knows the rules: only known scopes, at least one,
+        and an exclusive scope (automation) is never combined with another.
+        """
+        if isinstance(scopes, (str, bytes)) or not isinstance(scopes, (list, tuple)):
+            raise ValidationError(_('Select at least one permission.'))
+        # element types first: an unhashable item must not reach the de-duplication
+        if any(not isinstance(s, str) or s not in cls.SCOPES for s in scopes):
+            raise ValidationError(_('Unknown API key permission.'))
+        # duplicates are dropped, order kept
+        scopes = list(dict.fromkeys(scopes))
+        if not scopes:
+            raise ValidationError(_('Select at least one permission.'))
+        if any(s in cls.EXCLUSIVE_SCOPES for s in scopes) and len(set(scopes)) > 1:
+            raise ValidationError(_('The automation permission cannot be combined with another one.'))
+        return scopes
+
+    def clean(self):
+        super().clean()
+        self.scopes = self.validate_scopes(self.scopes)
+
+    def effective_scope(self, accepted):
+        """The first of `accepted` that this key holds, or None.
+
+        Goes through has_scope, so a key holding an exclusive scope can only
+        ever act with that scope.
+        """
+        for scope in accepted:
+            if self.has_scope(scope):
+                return scope
+        return None
+
+    @classmethod
+    @sensitive_variables('plaintext')
     def create_key(cls, owner, name: str, scopes=('upload',)):
         """Generate a new key. Returns (instance, plaintext) — plaintext is shown once, never stored."""
+        scopes = cls.validate_scopes(scopes)
         plaintext = cls.generate_plaintext()
         instance = cls.objects.create(
             owner=owner,
@@ -209,7 +253,18 @@ class ApiKey(models.Model):
         return instance, plaintext
 
     def has_scope(self, scope: str) -> bool:
-        return isinstance(self.scopes, list) and scope in self.scopes
+        """True when the key may act with `scope`.
+
+        Fails closed on a scope list written past validation: when an exclusive
+        scope (automation) is among the scopes, only that scope counts, so a row
+        such as ["automation", "read"] never passes a read or upload gate.
+        """
+        if not isinstance(self.scopes, list):
+            return False
+        exclusive = [s for s in self.EXCLUSIVE_SCOPES if s in self.scopes]
+        if exclusive:
+            return scope in exclusive
+        return scope in self.scopes
 
 
 class Organization(models.Model):
@@ -274,6 +329,7 @@ class UserIdentity(models.Model):
         return f'{self.user.username} ({self.provider})'
 
 
-auditlog.register(ApiKey, exclude_fields=['last_used_at'])
+# key_hash: the hash of a bearer token is never copied into the change log
+auditlog.register(ApiKey, exclude_fields=['last_used_at', 'key_hash'])
 auditlog.register(Organization)
 auditlog.register(UserIdentity, exclude_fields=['last_login_at'])

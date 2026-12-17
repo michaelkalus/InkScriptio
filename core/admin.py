@@ -560,7 +560,8 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'and AZURE_SSO_TENANT_ID to be set in .env')
         }),
         (_('API'), {
-            'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled'),
+            'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled',
+                       'automation_keys_self_service'),
         }),
         (_('Sharing'), {
             'fields': (

@@ -166,10 +166,37 @@ owner, prefix, whether it is active, last use):
 
 - to block a key, untick **Is active**;
 - **Scopes** decide what the key may do: `read` (list, search and read
-  transcriptions) and `upload` (upload recordings and poll its own jobs). Keys
-  from before API v1 have `upload`;
+  transcriptions) and `upload` (upload recordings and poll its own jobs), or
+  `automation` alone (read only the user's own transcriptions a webhook signal
+  announced, for 7 days after the signal; see
+  [API access](../user/api.md#automation-key)). Keys from before API v1 have
+  `upload`. A key combining `automation` with another scope is refused;
 - a key created in the admin interface is displayed once, on the list page
   right after saving. Only its hash is stored, so it cannot be shown again.
+  **Save and add another** and **Save and continue editing** also lead to that
+  list, so a second key never replaces the first one before you saw it;
+- **owner** and **scopes** of an existing key cannot be changed (a key must not
+  move to another person or gain a permission quietly). To change them, untick
+  **Is active** and create a new key.
+
+**Automation keys.** By default only an administrator creates `automation`
+keys: add a key here with the user as **owner** and the scope
+**Read transcriptions announced by a webhook**, then hand the key over to the
+user, who puts it into the scenario (Make, Power Automate...). Hand it over by a
+channel you would use for a password. The user sees the key in **Settings → API
+Keys** and can revoke it. When `automation_keys_self_service` is on
+([Site Settings → API](site-settings.md#api)), users create such keys
+themselves, except users in secure mode for summaries. Switching it off later
+does not disable keys that already exist; untick **Is active** for those you
+want to stop. A user who has a webhook step but no active `automation` key (and is
+not in secure mode for summaries) is told on the API keys page to ask the
+administrator.
+
+Creating a key in the admin interface writes `API Key Created` with the acting
+administrator as the user and the details `key_id`, `name`, `key_prefix`,
+`scopes`, `owner_id` and `created_by_admin` (never the key itself), in the same
+transaction as the key: if the audit row cannot be written, no key is created
+and none is displayed.
 
 Keys that users create or revoke in their settings are recorded in the audit
 log (`API Key Created`, `API Key Revoked`). Use of a key is logged as `API Upload`,

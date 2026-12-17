@@ -150,7 +150,7 @@ The step sends `POST` with a JSON body like this:
 - `summary` is `null` when no summary comes before the step.
 - `transcript_incomplete` is `true` when a part of a long recording could not be transcribed.
 - The paths are **relative**: your scenario joins them to the address of your Inkscriptio server, which you type into the scenario yourself (for example `https://inkscriptio.example.com`). The signal never carries the server's address, so the API key is only sent where you decided.
-- `readable_until` is 7 days after the signal. A key with the **Read transcriptions** permission reads the transcription regardless of this time; treat `readable_until` as the time by which your scenario should fetch the data.
+- `readable_until` is 7 days after the signal. Until then the scenario reads the transcription with an `automation` key (see below); after that the key gets `404` for it. A new signal for the same transcription opens a new 7-day window.
 
 Headers: `Content-Type: application/json`, `User-Agent: Inkscriptio-Webhook`, `X-Inkscriptio-Event` (`transcription.ready`, or `ping` for a test), `X-Inkscriptio-Delivery` (the same `delivery_id`) and `X-Inkscriptio-Signature`.
 
@@ -162,14 +162,17 @@ Headers: `Content-Type: application/json`, `User-Agent: Inkscriptio-Webhook`, `X
 
 ### Reading the transcription
 
-The scenario reads the data through the [API](api.md) with an API key of yours with the **Read transcriptions** permission (**Settings → API keys**; the administrator has to switch the API on):
+The scenario reads the data through the [API](api.md) with an API key of yours with the permission **Read transcriptions announced by a webhook** (an `automation` key, see [API access](api.md#automation-key)). Such a key reads only the detail and the content of your own transcriptions that a signal announced, and only until `readable_until`; it cannot list or search your transcriptions, and nothing else. If the key leaks, it reveals much less than a key with the **Read transcriptions** permission.
+
+- **Where to get it:** usually from your administrator, who creates the key in your name and hands it over to you. When the administrator allows users to create such keys, you create it yourself in **Settings → API keys**. Users in secure mode for summaries are not offered it. Either way the key is listed in your **Settings → API keys** and you can revoke it there. While one of your automations calls a webhook and you have no such key (and are not in secure mode for summaries), the API keys page tells you to ask the administrator.
+- The API has to be switched on by the administrator.
 
 ```bash
 curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/transcriptions/5f0c..."
 curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/transcriptions/5f0c.../content?format=text"
 ```
 
-The first request returns the detail including the latest summary, the second the text (see [Transcription content](api.md#transcription-content) for formats and paging). The usual rules of the read API apply: secure mode for summaries refuses reading, and reading needs a recent sign-in to the web application. Keep the key in the scenario's secure storage (a connection or a secret variable), not in plain text.
+The first request returns the detail including the latest summary, the second the text (see [Transcription content](api.md#transcription-content) for formats and paging). Both show the transcription as it is when the scenario asks, not a copy from the time of the signal. The usual rules of the read API apply: secure mode for summaries refuses reading, and reading needs a recent sign-in to the web application. Both requests are also refused (`403 automation disabled`) while the administrator has automations or webhooks switched off; `/api/v1/me` keeps answering. `404` means that the transcription was not announced to you, its 7 days are over, or it was deleted. Keep the key in the scenario's secure storage (a connection or a secret variable), not in plain text.
 
 ### Example: Make
 
@@ -227,6 +230,8 @@ The most common reasons for a failure:
 | The webhook could not be delivered | Send a test from **Settings → Webhook endpoints**; check that the scenario is switched on and answers with `2xx`. |
 | The webhook address is not allowed | The administrator removed the host from the allowed list; contact them or use another endpoint. |
 | The endpoint must be created again | The server's secret key changed; delete the endpoint, add it again and update the scenario with the new secret. |
+| The scenario gets `404` when reading | The transcription was not announced by a signal to the key's owner, `readable_until` has passed, or the transcription was deleted. A key of another user never reads your transcriptions. |
+| The scenario gets `403` | `automation disabled`: the administrator switched automations or webhooks off. `insufficient scope`: the key is not an `automation` (or `read`) key, or the scenario calls the list or search, which an `automation` key cannot use. `secure mode` / `sign in again`: see [API access](api.md). |
 
 ## Editing, disabling and deleting
 

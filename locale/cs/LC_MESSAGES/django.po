@@ -7812,3 +7812,33 @@ msgstr "Webhookový cíl otestován"
 
 msgid "The name must not be a web address or contain one."
 msgstr "Název nesmí být webovou adresou ani ji obsahovat."
+
+msgid "Read transcriptions announced by a webhook"
+msgstr "Číst přepisy oznámené webhookem"
+
+msgid "What the key may do: \"read\" (list, search and read transcriptions) and/or \"upload\" (upload recordings and poll their jobs), or alone \"automation\" (read only the transcriptions a webhook announced)"
+msgstr "Co klíč smí: \"read\" (výpis, hledání a čtení přepisů) a/nebo \"upload\" (nahrávání záznamů a dotazování na jejich úlohy), nebo samostatně \"automation\" (čtení jen těch přepisů, které oznámil webhook)"
+
+msgid "Unknown API key permission."
+msgstr "Neznámé oprávnění API klíče."
+
+msgid "The automation permission cannot be combined with another one."
+msgstr "Oprávnění automation nelze kombinovat s jiným oprávněním."
+
+msgid "Users may create automation keys"
+msgstr "Uživatelé smějí vytvářet klíče pro automatizace"
+
+msgid "Off = only an administrator creates keys with the automation permission (read only the transcriptions a webhook announced) and hands them over. On = users create them on their API keys page, except users in secure mode for summaries. Switching it off later leaves existing keys working."
+msgstr "Vypnuto = klíče s oprávněním automation (čtení jen těch přepisů, které oznámil webhook) vytváří jen administrátor a předá je. Zapnuto = uživatelé si je vytvoří sami na stránce API klíčů, kromě uživatelů v bezpečném režimu sumarizace. Pozdější vypnutí ponechá existující klíče funkční."
+
+msgid "This permission is not available to you."
+msgstr "Toto oprávnění pro vás není k dispozici."
+
+msgid "A key that reads transcriptions announced by a webhook holds no other permission. Put it into the scenario that receives your webhook (for example Make or Power Automate)."
+msgstr "Klíč, který čte přepisy oznámené webhookem, nemá žádné další oprávnění. Vložte ho do scénáře, který váš webhook přijímá (například Make nebo Power Automate)."
+
+msgid "One of your automations calls a webhook. To pick up the announced transcription, ask your administrator for a key with the permission to read transcriptions announced by a webhook."
+msgstr "Některá z vašich automatizací volá webhook. Abyste si mohli oznámený přepis vyzvednout, požádejte administrátora o klíč s oprávněním číst přepisy oznámené webhookem."
+
+msgid "After saving, the key list shows the new key once. Copy it there: it cannot be shown again."
+msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si ho zkopírujte: znovu ho zobrazit nelze."

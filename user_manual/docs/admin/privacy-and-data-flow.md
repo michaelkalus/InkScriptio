@@ -119,9 +119,11 @@ aplikace běží, například k AI asistentovi, kterého uživatel připojil př
 Proto:
 
 - API je **ve výchozím stavu vypnuté** (Nastavení webu → API) a každý klíč má
-  výslovná oprávnění (`read`, `upload`);
+  výslovná oprávnění (`read`, `upload`, `automation`, viz
+  [níže](#automation-key));
 - **zabezpečený režim pro shrnutí čtení blokuje**: takový účet nemůže vytvořit
-  klíč `read` a existující klíče `read` dostanou `403 secure mode`;
+  klíč `read` ani `automation` a existující klíče `read` a `automation`
+  dostanou `403 secure mode`;
 - čtení vyžaduje **nedávné přihlášení do webu** (výchozí 30 dní,
   `api_read_sign_in_max_age_days`), takže klíč nepřežije odebrání člověka ze
   SSO o víc než tuto lhůtu;
@@ -163,6 +165,46 @@ odvozeným ze `SECRET_KEY` a nikdy se nezapisuje do auditního logu,
 Změna `SECRET_KEY` znepřístupní všechny cíle (je nutné je vytvořit znovu).
 Záznamy o doručení obsahují jen stav a mažou se 30 dní po skončení 7denní lhůty
 k vyzvednutí.
+
+### Kam se dostane uniklý klíč `automation` { #automation-key }
+
+Scénář, který signál přijme, čte data klíčem `automation` (oprávnění **Číst
+přepisy oznámené webhookem**). Ve výchozím stavu takové klíče vytváří jen
+administrátor a předává je; uživatelé si je vytvářejí sami, jen když je zapnuté
+`automation_keys_self_service`, a nikdy v zabezpečeném režimu pro shrnutí
+([Uživatelé → API klíče](users.md#api-klice)). Klíč je uložen v cizí službě,
+počítejte proto s tím, že může uniknout. Kdo ho drží, dostane se:
+
+- **nejvýše na 7 dní po každém signálu** k detailu a obsahu vlastních přepisů
+  vlastníka, které signál oznámil, bez ohledu na to, kterému cíli byly oznámeny;
+- **jen se znalostí id přepisu**: klíč neumí vypisovat ani hledat, nahrávat ani
+  číst úlohy; sdílené přepisy, dočasné poznámky a přepisy jiných uživatelů
+  vracejí `404`, stejně jako id, které neexistuje. Přes MCP nečte nic;
+- k **aktuálnímu** záznamu, ne ke zmrazené kopii: detail ukazuje název, štítky,
+  mluvčí a poslední shrnutí tak, jak jsou v okamžiku dotazu, obsah aktuální
+  revizi.
+
+Zabezpečený režim pro shrnutí a `api_read_sign_in_max_age_days` klíč zastaví
+stejně jako klíč `read`; stejně tak deaktivace účtu vlastníka. Smazání cíle nebo
+automatizace už otevřená okna neukončí.
+
+- **Jeden klíč:** uživatel ho zruší v **Nastavení → API klíče**, nebo
+  v administraci (API Keys) zrušíte zaškrtnutí **Is active**.
+- **Všechny klíče `automation` najednou:** odškrtněte kanál `webhook`
+  v [Nastavení webu → Automatizace](site-settings.md#automations) (stejně
+  funguje vyprázdnění seznamu povolených hostitelů nebo vypnutí
+  `automations_enabled`). Od dalšího požadavku každý takový klíč dostane na
+  detailu a obsahu přepisu `403 automation disabled` a zastaví se i kroky
+  s webhookem. `/api/v1/me` a `/api/v1/openapi.json` odpovídají dál; žádný
+  obsah přepisů nenesou. Odebrání jednoho
+  hostitele, když jiní na seznamu zůstanou, klíče nezastaví. Vypnutí API zastaví
+  všechny klíče.
+
+**Zbývající výjimka (úlohy zařízení).** Klíč `upload` čte na
+`/api/v1/jobs/<id>` výsledek (přepis a případné shrnutí) nahrávek nahraných
+právě tímto klíčem. Zabezpečený režim pro shrnutí, stáří přihlášení ani vypínač
+výše se na něj nevztahují; nedostane se k ničemu, co klíč sám nenahrál. Zastaví
+se zrušením klíče, deaktivací účtu nebo vypnutím API.
 
 ## Retence a mazání
 

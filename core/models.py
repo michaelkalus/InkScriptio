@@ -1303,6 +1303,14 @@ class SiteSettings(models.Model):
         help_text=_('Allow AI assistants to list, search and read transcriptions through the MCP '
                     'endpoint (/mcp) with personal API keys. Needs the API switched on.')
     )
+    automation_keys_self_service = models.BooleanField(
+        _('Users may create automation keys'),
+        default=False,
+        help_text=_('Off = only an administrator creates keys with the automation permission '
+                    '(read only the transcriptions a webhook announced) and hands them over. '
+                    'On = users create them on their API keys page, except users in secure mode '
+                    'for summaries. Switching it off later leaves existing keys working.')
+    )
 
     # SSO / Azure AD
     sso_enabled = models.BooleanField(

@@ -12,9 +12,9 @@ Access is authenticated with **API keys**.
 ## Before you start
 
 - **The administrator must switch the API on** (Site Settings, section *API*). While it is off, every call returns `403 {"error": "api disabled"}` and the API keys page says so. See [Site Settings](../admin/site-settings.md).
-- Every key has **permissions (scopes)**: `read` (list, search and read transcriptions) and `upload` (upload recordings and poll the jobs of that key). Choose them when you create the key; permissions cannot be changed in Settings afterwards, create a new key instead.
-- **Secure mode for summaries** blocks reading: the text would otherwise reach an external AI assistant. An account in that mode cannot create a `read` key, and an existing `read` key gets `403 {"error": "secure mode"}` on every read endpoint. Uploading and polling your own jobs keep working.
-- **Reading needs a recent web sign-in.** A `read` key works only while you have signed in to the web application within the last 30 days (the administrator sets the limit). Otherwise read endpoints answer `403 {"error": "sign in again"}`; signing in to the web unlocks them again. Whoever loses SSO access thus also loses API read access. Uploads and jobs are not affected.
+- Every key has **permissions (scopes)**: `read` (list, search and read transcriptions) and `upload` (upload recordings and poll the jobs of that key), or `automation` alone (read only the transcriptions a webhook signal announced, see [Key for automations](#automation-key)). Choose them when you create the key; permissions cannot be changed in Settings afterwards, create a new key instead.
+- **Secure mode for summaries** blocks reading: the text would otherwise reach an external AI assistant. An account in that mode cannot create a `read` or `automation` key, and an existing `read` or `automation` key gets `403 {"error": "secure mode"}` on every read endpoint. Uploading and polling your own jobs keep working.
+- **Reading needs a recent web sign-in.** A `read` or `automation` key works only while you have signed in to the web application within the last 30 days (the administrator sets the limit). Otherwise read endpoints answer `403 {"error": "sign in again"}`; signing in to the web unlocks them again. Whoever loses SSO access thus also loses API read access. Uploads and jobs are not affected.
 
 ## API keys
 
@@ -23,7 +23,7 @@ An API key is a long secret string starting with `ink_` that stands in for your 
 ### Creating a key
 
 1. Open **Settings → API keys** (the circle with your initials in the top bar → **Settings**, *Developers* group in the side menu).
-2. Enter a name for the key (e.g. "AI Noter" or "Claude"), tick the permissions and click **Create key**.
+2. Enter a name for the key (e.g. "AI Noter" or "Claude"), tick the permissions and click **Create key**. The permission **Read transcriptions announced by a webhook** is offered only when the administrator allows users to create such keys (and not in secure mode for summaries); otherwise the administrator creates the key for you.
 3. The full key is shown with a yellow warning — **copy it straight away**. For security reasons the key is displayed only once; the application stores only its hash and the first 12 characters for identification.
 
 !!! warning "The key is shown only once"
@@ -34,6 +34,7 @@ An API key is a long secret string starting with `ink_` that stands in for your 
 The table in Settings shows the name, prefix, permissions, creation date and **when it was last used** for each key.
 
 - **Revoke** — invalidates the key immediately and irreversibly. Applications using it lose access.
+- The table also lists keys the administrator created in your name, and you can revoke them the same way.
 - The number of keys is not limited — it is a good idea to have a separate key for each device or application so they can be revoked independently.
 
 ## Conventions
@@ -49,6 +50,7 @@ The examples assume `KEY=ink_...` and `BASE=https://your-server`.
 | 401 | `missing or invalid authorization header`, `invalid api key` | no or wrong key |
 | 403 | `api disabled` | the administrator has the API switched off |
 | 403 | `insufficient scope` (+ `required`) | the key lacks the permission |
+| 403 | `automation disabled` | an `automation` key while the administrator has automations or webhooks switched off |
 | 403 | `secure mode` | reading refused because of secure mode |
 | 403 | `sign in again` | reading refused, the last web sign-in is older than the administrator's limit (30 days by default) |
 | 404 | `not found` | unknown, malformed or inaccessible id (all look the same); on the read endpoints also an ephemeral note (`/jobs` returns your own notes) |
@@ -68,13 +70,26 @@ When the administrator has the AI disclosure switched on (AI Act art. 50), the d
 curl -H "Authorization: Bearer $KEY" $BASE/api/v1/me
 ```
 
-Any scope. Returns the user (`username`, `name`; no e-mail address), the key (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` and `read_blocked_by_sign_in_age` (`true` = reads wait for a web sign-in). It replaces the former connection check.
+Any scope. Returns the user (`username`, `name`; no e-mail address), the key (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` and `read_blocked_by_sign_in_age` (`true` = reads wait for a web sign-in; both apply to `read` and `automation` keys). It replaces the former connection check.
 
 ## What the read API sees
 
 - Your own transcriptions, and transcriptions **shared with you when the share allows export**. Shares without export are not visible.
 - The summary of a shared transcription appears only when the share includes summaries; the template name is hidden for shared items. Tags are your own, so shared items have none.
 - Ephemeral notes (see below) and deleted transcriptions are never visible.
+
+## Key for automations (`automation`) { #automation-key }
+
+A scenario in Make, Power Automate or a similar service that receives a [webhook signal](automations.md#picking-up-the-data) needs a key to fetch the announced transcription. The `automation` key is made for that and is much narrower than a `read` key:
+
+- It reads only `GET /api/v1/transcriptions/<id>` (detail) and `GET /api/v1/transcriptions/<id>/content`, and only **your own** transcriptions that a webhook signal of one of your automations announced, for **7 days** after the signal (`readable_until` in the signal). A new signal for the same transcription opens a new window.
+- `404 not found`: the transcription was not announced to you, its window is over, it belongs to somebody else (shared transcriptions included), it is an ephemeral note or it was deleted. All of these look the same as an id that does not exist.
+- `403 insufficient scope`: the list and the search (`required: read`), uploads and jobs (`required: upload`). The key holds no other permission; a key combining `automation` with another permission cannot be created.
+- `403 automation disabled`: the administrator has automations switched off, the webhook channel unticked or no allowed host listed. It is returned on the detail and the content; `GET /api/v1/me` and `GET /api/v1/openapi.json` keep answering `200` (`me` has no field for this state). `403 secure mode`, `403 sign in again` and `403 api disabled` apply as for a `read` key.
+- The detail and the content show the transcription as it is when the scenario asks (current title, tags, speakers, latest summary, current revision), not a copy from the time of the signal.
+- The paths in the signal are relative (`/api/v1/transcriptions/<id>`). Join them to the address of your server that you typed into the scenario yourself; the signal never carries the server's address.
+- Through [MCP](mcp.md) the key can only call `whoami`, like a key without the `read` permission.
+- **Who creates it:** the administrator, in your name (the key then appears in your list and you can revoke it), or you yourself in **Settings → API keys** when the administrator allows it. Switching that permission off later does not disable keys that already exist.
 
 ## Listing transcriptions
 
@@ -116,7 +131,7 @@ Scope `read`. Query parameters:
 curl -H "Authorization: Bearer $KEY" $BASE/api/v1/transcriptions/<id>
 ```
 
-Scope `read`. The same fields as in the list plus `summary` (`{"text", "created_at", "template"}` or `null`), `ai_disclosure` and, for a failed job, `error` (`failed` or `cancelled`).
+Scope `read`, or `automation` for an announced transcription. The same fields as in the list plus `summary` (`{"text", "created_at", "template"}` or `null`), `ai_disclosure` and, for a failed job, `error` (`failed` or `cancelled`).
 
 ## Transcription content
 
@@ -124,7 +139,7 @@ Scope `read`. The same fields as in the list plus `summary` (`{"text", "created_
 curl -H "Authorization: Bearer $KEY" "$BASE/api/v1/transcriptions/<id>/content?format=segments&offset=0&limit=200"
 ```
 
-Scope `read`. Works only for a finished transcription (`409 {"error": "not ready", "status": "processing"}` otherwise).
+Scope `read`, or `automation` for an announced transcription. Works only for a finished transcription (`409 {"error": "not ready", "status": "processing"}` otherwise).
 
 | `format` | what you get | paging |
 |---|---|---|

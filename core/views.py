@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_variables
 from django.db import transaction
 from django.utils.http import urlencode
 from django.db.models import Count, Q
@@ -28,7 +29,7 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
+from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile, AutomationStep
 from . import revisions, sharing
 from .summaries import is_usable_summary, _UNFINISHED_SUMMARY_STATUSES  # noqa: F401 (re-exported)
 from .access import get_transcription_or_404, require, still_allowed
@@ -1391,21 +1392,39 @@ def settings_privacy(request):
                                     'core/settings/privacy.html')
 
 
+def _needs_automation_key_from_admin(user, api_keys):
+    """True when the user has a webhook step, no active automation key and may not create one.
+
+    A user in secure mode for summaries gets no hint: such a key would be
+    refused on every read anyway.
+    """
+    if ApiKeyCreateForm.automation_offered(user) or user.profile.is_summarization_secure:
+        return False
+    if any(k.is_active and k.has_scope('automation') for k in api_keys):
+        return False
+    return AutomationStep.objects.filter(
+        automation__owner=user, action_type='send_webhook').exists()
+
+
 @login_required
 def settings_api_keys(request):
     """Settings: API keys; a newly created key is shown once."""
     api_enabled = SiteSettings.get().api_enabled
+    api_keys = list(request.user.api_keys.all())
     context = {
-        'api_keys': request.user.api_keys.all(),
+        'api_keys': api_keys,
         'new_api_key': request.session.pop('new_api_key', None),
         'api_enabled': api_enabled,
         'key_form': ApiKeyCreateForm(user=request.user) if api_enabled else None,
+        'automation_key_hint': api_enabled and _needs_automation_key_from_admin(
+            request.user, api_keys),
     }
     context.update(settings_context(request, 'api_keys'))
     return render(request, 'core/settings/api_keys.html', context)
 
 
 @login_required
+@sensitive_variables('plaintext')
 def api_key_create(request):
     """Create a new API key; plaintext is flashed once via session."""
     if request.method != 'POST':
@@ -1417,6 +1436,9 @@ def api_key_create(request):
     if not form.is_valid():
         if 'name' in form.errors:
             messages.error(request, _('Please provide a name for the API key.'))
+        elif form.errors.get('scopes'):
+            # fixed texts only: required, not available, or a forbidden combination
+            messages.error(request, form.errors['scopes'][0])
         else:
             messages.error(request, _('Select at least one permission.'))
         return redirect('core:settings_api_keys')
