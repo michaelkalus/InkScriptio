@@ -7419,3 +7419,15 @@ msgstr "Tento účet se přihlašuje přes SSO, heslo nelze nastavit."
 
 msgid "User \"%(username)s\" signs in through SSO; a password reset is not possible."
 msgstr "Uživatel „%(username)s“ se přihlašuje přes SSO, obnovení hesla není možné."
+
+msgid "Email with summary"
+msgstr "E-mail se sumarizací"
+
+msgid "Email notification (no content)"
+msgstr "E-mailové upozornění (bez obsahu)"
+
+msgid "Sign-in max age for API reads and outgoing automation steps (days)"
+msgstr "Max. stáří přihlášení pro čtení přes API a odchozí kroky automatizací (dny)"
+
+msgid "A key with the read scope or the automation scope works only while its owner has signed in to the web application within this many days, and so do outgoing automation steps (e-mail, webhook), so a person removed from SSO also loses API read access and outgoing automations. Empty = no limit."
+msgstr "Klíč s oprávněním ke čtení nebo s oprávněním automatizace funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace; totéž platí pro odchozí kroky automatizací (e-mail, webhook). Kdo byl odebrán ze SSO, tak ztratí čtení přes API i odchozí automatizace. Prázdné = bez omezení."

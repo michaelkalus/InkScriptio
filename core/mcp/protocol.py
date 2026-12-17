@@ -14,7 +14,7 @@ import logging
 
 from django_ratelimit.core import is_ratelimited
 
-from accounts.api_auth import read_sign_in_expired
+from accounts.api_auth import sign_in_expired
 from core.api_v1.read import ApiError, BadParam
 from core.mcp import registry
 from core.mcp.registry import ToolError
@@ -298,7 +298,7 @@ def _check_access(request, tool):
         from core.models import SiteSettings
         if request.user.profile.is_summarization_secure:
             raise ToolError('Reading is blocked because this account is in secure mode for summaries.')
-        if read_sign_in_expired(request.user, SiteSettings.get()):
+        if sign_in_expired(request.user, SiteSettings.get()):
             raise ToolError('Reading is paused: sign in to the InkScriptio web application, then try again.')
     if is_ratelimited(request, group=tool.rate_group, key='user', rate=tool.rate, increment=True):
         raise ToolError('Rate limit reached. Try again in 60 seconds.')

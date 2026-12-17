@@ -79,7 +79,7 @@ def api_key_required(view_func):
     return wrapper
 
 
-def read_sign_in_expired(user, site) -> bool:
+def sign_in_expired(user, site) -> bool:
     """True when reads need a fresh web sign-in (SiteSettings limit exceeded).
 
     Bounds how long a read key outlives its owner's access: a person removed
@@ -124,7 +124,7 @@ def api_v1_endpoint(scope=None, methods=('GET',)):
                     return JsonResponse({'error': 'secure mode'}, status=403)
                 if scope == 'read':
                     from core.models import SiteSettings
-                    if read_sign_in_expired(request.user, SiteSettings.get()):
+                    if sign_in_expired(request.user, SiteSettings.get()):
                         return JsonResponse({'error': 'sign in again'}, status=403)
             return view_func(request, *args, **kwargs)
 
