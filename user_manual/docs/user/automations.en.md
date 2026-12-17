@@ -1,6 +1,6 @@
 # Automations
 
-An automation does the routine work after a transcription completes: it creates a summary with a template you choose and can email it to you. It suits recordings you always handle the same way — for example, every meeting should end up as a short summary in your inbox.
+An automation does the routine work after a transcription completes: it creates a summary with a template you choose and can email it to you. It suits recordings you always handle the same way — for example, every meeting should end up as a short summary in your inbox. Of the summary modes only Cloud needs a recent sign-in to the web application (the email with the summary does too).
 
 Every automation has three parts:
 
@@ -78,7 +78,7 @@ You find the finished summary on the transcription detail, in the **Summary** ta
 
 Sends a short notice to the email address in your profile saying that the automation has finished, with a link to the transcription and to the automations. The email contains **no** text, file name, automation name or template name. It suits you when you want to know the result is ready but do not want content sent by mail. It does not need a summary.
 
-Tip: put this action **first**. It is then sent even when a later step fails, and it does not wait for the summary.
+Tip: put this action **first**. It is then sent even when a later step fails, and it does not wait for the summary. It is then sent before the later steps run, so it does not confirm that they succeeded.
 
 ### Send summary by email
 
@@ -94,8 +94,8 @@ The email with the summary and a cloud summary started by an automation need you
 
 - **The email with the summary** is not sent and the step ends with a message that you need to sign in again. A skipped step is **not delivered later**, not even after you sign in; this only affects later runs. It counts toward the single notice below.
 - **A summary in Cloud mode**: the step fails and the summary is not made later. The check is repeated right before the text is sent to the provider. It counts toward the single notice below.
-- **A summary in Automatic mode** is made by the local model. Nothing is skipped and no notice is sent.
-- You get **one** email notice (without content) for each period without a sign-in; after you sign in the automations work again and another notice comes only when the limit is exceeded again. The notice is not sent while email notifications are switched off on the server.
+- **A summary in Automatic mode** is made by the local model. Nothing is skipped and no notice is sent. The local model is chosen when the step starts; a cloud summary that was already queued when the limit passed fails at send time and counts toward the notice.
+- You get **one** email notice (without content) for each period without a sign-in; after you sign in the automations work again and another notice comes only when the limit is exceeded again. One notice is sent per sign-in period; if that one email cannot be delivered it is not repeated. The notice is not sent while email notifications are switched off on the server.
 
 ## Recent runs
 

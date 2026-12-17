@@ -172,7 +172,7 @@ is on the [Automations](../user/automations.md) page.
 | Field | Default | Meaning |
 |---|---|---|
 | `automations_enabled` | off | Main switch. Off means automations do not run and users cannot create, edit or enable them; they can still delete them. |
-| `automation_external_channels` | empty | Channels through which automations may send content out. `email` (**Email with summary**) and `email_notification` (**Email notification (no content)**: a short message with links, no text, file name, automation name or template name) are available. The existing `email` channel keeps working. An empty list means automations cannot send anything; they can still create summaries. |
+| `automation_external_channels` | empty | Channels through which automations may send content out. `email` (**Email with summary**) and `email_notification` (**Email notification (no content)**: a short message with links, no text, file name, automation name or template name) are available. The existing `email` channel keeps working. An empty list means automations cannot send any content out; they can still create summaries. Exception: the notice about skipped steps (see below) is a service message to the owner's own address and is not governed by this list. |
 | `automation_summaries_per_hour` | 20 | How many summaries the automations of one user may create per hour. Emails are not counted. |
 
 Sending by email also needs `email_notifications_enabled` and working SMTP (see
@@ -187,13 +187,16 @@ fails (and is not made later) and a summary in Automatic mode is made by the
 local model, nothing is skipped and no notice is sent; the check is repeated
 right before the text is sent. For the email and a refused cloud summary together
 the owner gets one notice without content for each period without a sign-in (audit event `AUTOMATION_SKIP_NOTICE`) when
-`email_notifications_enabled` is on and mail works. The email notification
+`email_notifications_enabled` is on and mail works. The notice is sent at most once per period without a sign-in; if that one email cannot be delivered it is not repeated. In Automatic mode the local model is chosen when the step starts; a cloud summary that was already queued when the limit passed fails at send time and counts toward the notice. The email notification
 (`email_notification`) is not blocked by this.
 
 Summaries from automations follow the same rules as manual ones: secure mode and
 disabled cloud summarization apply here too. Every run and every send outside
 the system is written to the audit log (`AUTOMATION_*` events); the record of a
-send is written before the send itself. The audit log holds identifiers and
+send is written before the send itself. The one exception is the notice about
+skipped steps: it is a service message to the owner's own address, the channel
+list does not apply to it and it is audited (`AUTOMATION_SKIP_NOTICE`) after it
+is sent. The audit log holds identifiers and
 names only, never transcript or summary text.
 
 ## Sharing { #sharing }

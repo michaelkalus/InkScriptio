@@ -154,7 +154,7 @@ The same limit applies to the outgoing steps of automations: the email with the
 summary and a Cloud-mode summary started by an automation need the owner to
 have signed in within the limit. Otherwise the email is not sent and the cloud
 summary fails (neither is delivered or made later) and the owner gets one notice
-without content for each period without a sign-in; in Automatic mode the summary
+without content for each period without a sign-in (if that one email cannot be delivered it is not repeated); in Automatic mode the summary
 is made by the local model, nothing is skipped and no notice is sent (`Automation Skip Notice` in the audit log). The notice is tracked in
 the `automation_skip_notified_at` column of the profile.
 

@@ -1,6 +1,6 @@
 # Automatizace
 
-Automatizace udělá po dokončení přepisu práci za vás: vytvoří souhrn podle zvolené šablony a může vám ho poslat e-mailem. Hodí se pro nahrávky, které zpracováváte pořád stejně — například každá porada má dostat stručný souhrn do pošty.
+Automatizace udělá po dokončení přepisu práci za vás: vytvoří souhrn podle zvolené šablony a může vám ho poslat e-mailem. Hodí se pro nahrávky, které zpracováváte pořád stejně — například každá porada má dostat stručný souhrn do pošty. Nedávné přihlášení do webu vyžaduje ze souhrnů jen režim Cloud (stejně jako e-mail se souhrnem).
 
 Každá automatizace má tři části:
 
@@ -78,7 +78,7 @@ Hotový souhrn najdete v detailu přepisu v záložce **Souhrn** s poznámkou **
 
 Pošle na e-mailovou adresu z vašeho profilu krátké upozornění, že automatizace doběhla, s odkazem na přepis a na automatizace. E-mail **neobsahuje** žádný text, název souboru, název automatizace ani šablony. Hodí se, když chcete vědět, že je výsledek hotový, ale obsah nechcete posílat poštou. Souhrn k tomu nepotřebujete.
 
-Tip: dejte tuto akci na **první místo**. Odešle se i tehdy, když pozdější krok selže, a nemusí čekat na souhrn.
+Tip: dejte tuto akci na **první místo**. Odešle se i tehdy, když pozdější krok selže, a nemusí čekat na souhrn. Odešle se pak dřív, než se provedou další kroky, takže nepotvrzuje, že se jim podařilo.
 
 ### Odeslat souhrn e-mailem
 
@@ -94,8 +94,8 @@ E-mail se souhrnem i souhrn z cloudu, který spustila automatizace, vyžadují, 
 
 - **E-mail se souhrnem** se neodešle a krok skončí zprávou, že je potřeba se znovu přihlásit. Přeskočený krok se **nedoručuje později**, ani po novém přihlášení; platí jen pro další běhy. Počítá se do jednoho upozornění níže.
 - **Souhrn v režimu Cloud**: krok selže a souhrn se později nevytvoří. Kontrola se opakuje těsně před odesláním textu poskytovateli. Počítá se do jednoho upozornění níže.
-- **Souhrn v režimu Automaticky** vznikne v lokálním modelu. Nic se nepřeskočí a žádné upozornění nepřijde.
-- Dostanete **jedno** upozornění e-mailem (bez obsahu) na každé období bez přihlášení; po přihlášení se automatizace znovu zapnou a další upozornění přijde, až když se opět překročí limit. Upozornění bez obsahu se neposílá, když jsou e-mailová oznámení na serveru vypnuta.
+- **Souhrn v režimu Automaticky** vznikne v lokálním modelu. Nic se nepřeskočí a žádné upozornění nepřijde. Lokální model se volí při spuštění kroku; cloudový souhrn, který už byl ve frontě, když limit uplynul, selže při odeslání a počítá se do upozornění.
+- Dostanete **jedno** upozornění e-mailem (bez obsahu) na každé období bez přihlášení; po přihlášení se automatizace znovu zapnou a další upozornění přijde, až když se opět překročí limit. Upozornění se posílá nejvýše jednou za období bez přihlášení; pokud se tento jediný e-mail nepodaří doručit, znovu se neodesílá. Upozornění bez obsahu se neposílá, když jsou e-mailová oznámení na serveru vypnuta.
 
 ## Poslední běhy
 

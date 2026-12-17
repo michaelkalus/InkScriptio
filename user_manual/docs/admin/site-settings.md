@@ -175,7 +175,7 @@ stránce [Automatizace](../user/automations.md).
 | Pole | Výchozí | Význam |
 |---|---|---|
 | `automations_enabled` | vypnuto | Hlavní vypínač. Vypnuto znamená, že automatizace neběží a uživatelé je nemohou vytvářet, upravovat ani zapínat; smazat je mohou. |
-| `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici jsou `email` (**E-mail se souhrnem**) a `email_notification` (**E-mailové upozornění (bez obsahu)**: krátká zpráva s odkazy, bez textu, názvů souboru, automatizace i šablony). Dosavadní kanál `email` funguje dál. Prázdný seznam znamená, že automatizace nesmí nic odeslat; souhrny vytvářet mohou. |
+| `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici jsou `email` (**E-mail se souhrnem**) a `email_notification` (**E-mailové upozornění (bez obsahu)**: krátká zpráva s odkazy, bez textu, názvů souboru, automatizace i šablony). Dosavadní kanál `email` funguje dál. Prázdný seznam znamená, že automatizace nesmí odeslat žádný obsah; souhrny vytvářet mohou. Výjimka: upozornění o přeskočených krocích (viz níže) je servisní zpráva na vlastní adresu vlastníka a tímto seznamem se neřídí. |
 | `automation_summaries_per_hour` | 20 | Kolik souhrnů smí automatizace jednoho uživatele vytvořit za hodinu. E-maily se do limitu nepočítají. |
 
 Odeslání e-mailem navíc vyžaduje zapnuté `email_notifications_enabled` a funkční
@@ -190,12 +190,14 @@ v režimu Automaticky vznikne v lokálním modelu, nic se nepřeskočí a upozor
 nepřijde; kontrola se opakuje těsně před odesláním textu. Za e-mail se souhrnem a za
 odmítnutý cloudový souhrn dostane vlastník dohromady jedno upozornění bez obsahu na každé období bez přihlášení (událost auditu
 `AUTOMATION_SKIP_NOTICE`), pokud je zapnuté `email_notifications_enabled` a
-funguje pošta. E-mailové upozornění (`email_notification`) se tím neblokuje.
+funguje pošta. Upozornění se posílá nejvýše jednou za období bez přihlášení; pokud se tento jediný e-mail nepodaří doručit, znovu se neodesílá. V režimu Automaticky se lokální model volí při spuštění kroku; cloudový souhrn, který už byl zařazen do fronty, když limit uplynul, selže při odeslání a počítá se do upozornění. E-mailové upozornění (`email_notification`) se tím neblokuje.
 
 Pro souhrny z automatizací platí stejná pravidla jako pro ruční: secure mode
 i vypnutá cloudová sumarizace se uplatní i zde. Každé spuštění a každé odeslání
 mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslání
-vzniká ještě před samotným odesláním. Audit obsahuje jen identifikátory a názvy,
+vzniká ještě před samotným odesláním. Výjimkou je upozornění o přeskočených
+krocích: je to servisní zpráva na vlastní adresu vlastníka, seznam kanálů se na
+ně nevztahuje a do auditu (`AUTOMATION_SKIP_NOTICE`) se zapisuje až po odeslání. Audit obsahuje jen identifikátory a názvy,
 nikdy text přepisu nebo souhrnu.
 
 ## Sdílení (Sharing) { #sharing }

@@ -132,7 +132,7 @@ the user connected through MCP. Therefore:
   not sent and a Cloud-mode summary fails, neither is delivered later; a
   summary in Automatic mode is made by the local model without a notice. Both
   refusals count toward one notice without content for each period without a
-  sign-in. The
+  sign-in; if that one email cannot be delivered it is not repeated. The
   notification email (`email_notification`) carries links only;
 - every read and every search is audited (`API Read`, `API Search`) with
   identifiers, the key prefix and, for shared transcriptions, the share ids.

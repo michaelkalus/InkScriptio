@@ -155,7 +155,7 @@ Stejný limit se vztahuje na odchozí kroky automatizací: e-mail se souhrnem a
 cloudový souhrn spuštěný automatizací (režim Cloud) vyžadují, aby se vlastník
 v limitu přihlásil. Jinak se e-mail neodešle a cloudový souhrn selže (ani jedno
 se později nedoručí ani nevytvoří) a vlastník dostane jedno upozornění bez obsahu
-na každé období bez přihlášení; v režimu Automaticky vzniká souhrn v lokálním
+na každé období bez přihlášení (pokud se ho nepodaří doručit, neopakuje se); v režimu Automaticky vzniká souhrn v lokálním
 modelu, nic se nepřeskočí a upozornění nepřijde
 (`Automation Skip Notice` v auditu). Upozornění si sleduje sloupec
 `automation_skip_notified_at` v profilu.

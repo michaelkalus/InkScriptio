@@ -7151,3 +7151,6 @@ msgstr ""
 
 msgid "automation skip notified at"
 msgstr ""
+
+msgid "This action is not available: %(reason)s"
+msgstr ""

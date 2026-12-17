@@ -1288,10 +1288,11 @@ class SiteSettings(models.Model):
     api_read_sign_in_max_age_days = models.PositiveIntegerField(
         _('Sign-in max age for API reads and outgoing automation steps (days)'),
         default=30, null=True, blank=True,
-        help_text=_('A key with the read scope or the automation scope works only while its owner '
-                    'has signed in to the web application within this many days, and so do '
-                    'outgoing automation steps (e-mail, webhook), so a person removed from SSO '
-                    'also loses API read access and outgoing automations. Empty = no limit.')
+        help_text=_('A key with the read scope works only while its owner has signed in to '
+                    'the web application within this many days, and so do outgoing automation '
+                    'steps (e-mail with a summary, cloud summaries started by automations), so '
+                    'a person removed from SSO also loses API read access and these automation '
+                    'steps. Empty = no limit.')
     )
     mcp_enabled = models.BooleanField(
         _('MCP enabled'),

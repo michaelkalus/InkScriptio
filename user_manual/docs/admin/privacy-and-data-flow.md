@@ -129,7 +129,7 @@ Proto:
   odchozí kroky automatizací: e-mail se souhrnem se neodešle a souhrn v režimu
   Cloud selže, nic z toho se později nedoručí; souhrn v režimu Automaticky
   vzniká v lokálním modelu bez upozornění. Obě odmítnutí se počítají do jednoho
-  upozornění bez obsahu na každé období bez přihlášení. Upozornění o dokončení bez obsahu
+  upozornění bez obsahu na každé období bez přihlášení; pokud se tento jediný e-mail nepodaří doručit, znovu se neodesílá. Upozornění o dokončení bez obsahu
   (`email_notification`) obsahuje jen odkazy;
 - každé čtení i hledání se zapisuje do auditu (`API Read`, `API Search`)
   s identifikátory, prefixem klíče a u sdílených přepisů s id sdílení. Text,
