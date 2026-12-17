@@ -1,5 +1,5 @@
 {% extends 'core/settings/base.html' %}
-{% load i18n %}
+{% load i18n static %}
 
 {% block title %}{% if automation %}{{ automation.name }}{% else %}{% trans "New automation" %}{% endif %} - InkScriptio{% endblock %}
 
@@ -167,11 +167,11 @@
             <div class="rounded-lg border border-stone-200 bg-white p-4 sm:p-5 flex gap-4">
                 <div class="relative flex-shrink-0">
                     <div class="h-10 w-10 rounded-lg text-white flex items-center justify-center"
-                         :class="step.action_type === 'send_email' ? 'bg-ink-600' : (step.action_type === 'create_summary' ? 'bg-ink-600' : 'bg-stone-400')">
+                         :class="step.action_type ? 'bg-ink-600' : 'bg-stone-400'">
                         <svg x-show="step.action_type === 'create_summary'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                         </svg>
-                        <svg x-show="step.action_type === 'send_email'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                        <svg x-show="step.action_type === 'send_email' || step.action_type === 'send_notification'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
                         </svg>
                         <svg x-show="!step.action_type" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
@@ -198,9 +198,14 @@
                                 <option value="create_summary">{{ action_labels.create_summary }}</option>
                                 <option value="send_email" {% if email_reason %}disabled{% endif %}
                                         :disabled="emailLocked && step.initial_action !== 'send_email'">{{ action_labels.send_email }}{% if email_reason %} ({{ email_reason }}){% endif %}</option>
+                                <option value="send_notification" {% if notification_reason %}disabled{% endif %}
+                                        :disabled="notificationLocked && step.initial_action !== 'send_notification'">{{ action_labels.send_notification }}{% if notification_reason %} ({{ notification_reason }}){% endif %}</option>
                             </select>
                             {% if email_reason %}
                             <p class="mt-1 text-xs text-stone-500" x-show="step.action_type !== 'send_email'">{{ action_labels.send_email }}: {{ email_reason }}</p>
+                            {% endif %}
+                            {% if notification_reason %}
+                            <p class="mt-1 text-xs text-stone-500" x-show="step.action_type !== 'send_notification'">{{ action_labels.send_notification }}: {{ notification_reason }}</p>
                             {% endif %}
                         </div>
 
@@ -235,6 +240,13 @@
                             <span class="font-medium text-stone-900">{{ request.user.email|default:_("no email address") }}</span>
                             <span class="text-xs text-stone-500">({% trans "from your profile" %})</span>
                             <p class="mt-1 text-xs text-stone-500">{% trans "Sends the nearest preceding summary." %}</p>
+                        </div>
+
+                        <div x-show="step.action_type === 'send_notification'" class="rounded-md bg-stone-50 p-3">
+                            <span class="text-stone-500">{% trans "To:" %}</span>
+                            <span class="font-medium text-stone-900">{{ request.user.email|default:_("no email address") }}</span>
+                            <span class="text-xs text-stone-500">({% trans "from your profile" %})</span>
+                            <p class="mt-1 text-xs text-stone-500">{% trans "Sends a short notice with a link to the transcription. It contains no file name and no text." %}</p>
                         </div>
 
                         <p x-show="step.error" x-text="step.error" class="text-xs text-red-600"></p>
@@ -275,32 +287,5 @@
 </div>
 {% endif %}
 
-<script nonce="{{ request.csp_nonce }}">
-function automationEditor() {
-    const data = JSON.parse(document.getElementById('automation-editor-data').textContent);
-    let nextUid = 0;
-    const withUid = function (step) { return Object.assign({ uid: nextUid++ }, step); };
-    return {
-        data: data,
-        trigger: data.trigger_type,
-        steps: data.steps.map(withUid),
-        maxSteps: data.max_steps,
-        cloudLocked: data.cloud_locked,
-        emailLocked: data.email_locked,
-        actionLabel(step) {
-            return data.action_labels[step.action_type] || data.choose_action;
-        },
-        add() {
-            if (this.steps.length >= this.maxSteps) { return; }
-            this.steps.push(withUid({
-                action_type: '', summary_template: '', mode: 'auto',
-                initial_action: '', initial_mode: '', error: ''
-            }));
-        },
-        remove(index) {
-            if (this.steps.length > 1) { this.steps.splice(index, 1); }
-        }
-    };
-}
-</script>
+<script src="{% static 'js/automation_edit.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
 {% endblock %}

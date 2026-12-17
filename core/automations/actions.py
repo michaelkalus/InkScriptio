@@ -124,16 +124,14 @@ class CreateSummaryAction(Action):
         return StepOutcome('waiting', {'ai_tool_result_id': str(result.id)})
 
 
-class SendEmailAction(Action):
-    """Email the nearest preceding summary to the owner's own address.
+class _EmailStepAction(Action):
+    """Shared base of the two e-mail steps (summary, content-free notification).
 
     Order in execute (the engine runs it in autocommit, no lock held):
-    authorize -> find summary -> refuse a repeat -> store attempt_id (committed)
+    authorize -> prepare -> refuse a repeat -> store attempt_id (committed)
     -> audit 'attempt' (committed) -> send -> audit 'outcome'.
     """
-    key = 'send_email'
-    label = gettext_lazy('Send summary by email')
-    external_channel = 'email'
+    content_type = ''
 
     def validate_config(self, step_data):
         return {}  # the recipient is never configurable
@@ -141,8 +139,8 @@ class SendEmailAction(Action):
     def availability(self, user, site_settings):
         from django.conf import settings as django_settings
         from core import notifications
-        if not site_settings.is_automation_channel_enabled('email'):
-            return _('Email delivery of automation results is not enabled')
+        if not site_settings.is_automation_channel_enabled(self.external_channel):
+            return self.channel_off_reason
         if not site_settings.email_notifications_enabled:
             return _('Email notifications are disabled')
         if not django_settings.EMAIL_HOST or not notifications.is_real_email_backend():
@@ -160,9 +158,15 @@ class SendEmailAction(Action):
                 return entry.get('attempt_id') or ''
         return ''
 
+    def prepare(self, run, order):
+        """Return (extra_ids, error). extra_ids go into every audit row and output_ref."""
+        return {}, ''
+
+    def send(self, run, owner, extra_ids):
+        raise NotImplementedError
+
     def execute(self, run, step):
         from django.contrib.auth.models import User
-        from core import notifications
         from core.automations import engine
 
         order = step['order']
@@ -174,9 +178,9 @@ class SendEmailAction(Action):
         if reason:
             return StepOutcome('failed', error=reason)
 
-        result = find_summary_result(run, before_order=order)
-        if result is None:
-            return StepOutcome('failed', error=_('There is no summary to send.'))
+        extra_ids, error = self.prepare(run, order)
+        if error:
+            return StepOutcome('failed', error=error)
 
         if self._stored_attempt(run.id, order):
             return StepOutcome('failed', error=_(
@@ -187,11 +191,11 @@ class SendEmailAction(Action):
         destination = owner.email
         base = {
             'attempt_id': attempt_id,
-            'channel': 'email',
+            'channel': self.external_channel,
             'destination': destination,
-            'content_type': 'summary',
+            'content_type': self.content_type,
             'transcription_id': str(transcription.id),
-            'ai_tool_result_id': str(result.id),
+            **extra_ids,
             'automation_id': str(run.automation_id),
             'run_id': str(run.id),
         }
@@ -209,11 +213,7 @@ class SendEmailAction(Action):
 
         success = False
         try:
-            producing_run = result.automation_run
-            notifications.send_automation_summary_email(
-                owner, transcription, result, run.automation.name,
-                transcript_incomplete=(run.transcript_incomplete or bool(
-                    producing_run is not None and producing_run.transcript_incomplete)))
+            self.send(run, owner, extra_ids)
             success = True
         except Exception:
             logger.exception('Automation %s: email delivery failed', run.id)
@@ -221,19 +221,63 @@ class SendEmailAction(Action):
             AuditEvent.log(
                 AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
                 details={'phase': 'outcome', 'attempt_id': attempt_id,
-                         'channel': 'email', 'success': success,
-                         'destination': destination,
-                         'ai_tool_result_id': str(result.id),
+                         'channel': self.external_channel, 'success': success,
+                         'destination': destination, **extra_ids,
                          'run_id': str(run.id)})
         except Exception:
             logger.exception('Automation %s: outcome audit failed', run.id)
         if not success:
             return StepOutcome('failed', error=_('The email could not be delivered.'))
-        return StepOutcome('done', {
-            'ai_tool_result_id': str(result.id), 'attempt_id': attempt_id})
+        return StepOutcome('done', {**extra_ids, 'attempt_id': attempt_id})
 
 
-REGISTRY = {action.key: action for action in (CreateSummaryAction(), SendEmailAction())}
+class SendEmailAction(_EmailStepAction):
+    """Email the nearest preceding summary to the owner's own address."""
+    key = 'send_email'
+    label = gettext_lazy('Send summary by email')
+    external_channel = 'email'
+    content_type = 'summary'
+
+    @property
+    def channel_off_reason(self):
+        return _('Email delivery of automation results is not enabled')
+
+    def prepare(self, run, order):
+        result = find_summary_result(run, before_order=order)
+        if result is None:
+            return {}, _('There is no summary to send.')
+        return {'ai_tool_result_id': str(result.id)}, ''
+
+    def send(self, run, owner, extra_ids):
+        from core import notifications
+        result = AIToolResult.objects.select_related('automation_run').get(
+            pk=extra_ids['ai_tool_result_id'])
+        producing_run = result.automation_run
+        notifications.send_automation_summary_email(
+            owner, run.transcription, result, run.automation.name,
+            transcript_incomplete=(run.transcript_incomplete or bool(
+                producing_run is not None and producing_run.transcript_incomplete)))
+
+
+class SendNotificationAction(_EmailStepAction):
+    """E-mail the owner a content-free notice with two links, no summary needed."""
+    key = 'send_notification'
+    label = gettext_lazy('Send notification by email')
+    external_channel = 'email_notification'
+    content_type = 'notification'
+
+    @property
+    def channel_off_reason(self):
+        return _('Email notifications of automation results are not enabled')
+
+    def send(self, run, owner, extra_ids):
+        from core import notifications
+        notifications.send_automation_notification_email(
+            owner, run.transcription, transcript_incomplete=run.transcript_incomplete)
+
+
+REGISTRY = {action.key: action for action in (
+    CreateSummaryAction(), SendEmailAction(), SendNotificationAction())}
 
 
 def get_action(key):

@@ -127,6 +127,33 @@ def send_automation_summary_email(user, transcription, ai_result, automation_nam
         raise RuntimeError('Email backend reported no message sent')
 
 
+def send_automation_notification_email(user, transcription, transcript_incomplete=False):
+    """Email a content-free notice that an automation finished (synchronous).
+
+    The mail carries no file name, automation name, template name or text:
+    only a link to the transcription, a link to the automations and an
+    optional incomplete-transcript warning. Raises on SMTP failure and when
+    the backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+
+    ctx = {
+        'username': user.username,
+        'transcript_incomplete': bool(transcript_incomplete),
+        'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
+    }
+    with translation.override(get_user_language(user)):
+        ctx['automations_url'] = _build_absolute_url(reverse('core:automation_list'))
+        sent = _send_email_counted(
+            subject=_('Automation finished'),
+            template_name='automation_notification',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
+
+
 @shared_task(
     bind=True,
     autoretry_for=(smtplib.SMTPException, ConnectionError, OSError),

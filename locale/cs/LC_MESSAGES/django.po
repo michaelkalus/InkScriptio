@@ -7431,3 +7431,27 @@ msgstr "Max. stáří přihlášení pro čtení přes API a odchozí kroky auto
 
 msgid "A key with the read scope or the automation scope works only while its owner has signed in to the web application within this many days, and so do outgoing automation steps (e-mail, webhook), so a person removed from SSO also loses API read access and outgoing automations. Empty = no limit."
 msgstr "Klíč s oprávněním ke čtení nebo s oprávněním automatizace funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace; totéž platí pro odchozí kroky automatizací (e-mail, webhook). Kdo byl odebrán ze SSO, tak ztratí čtení přes API i odchozí automatizace. Prázdné = bez omezení."
+
+msgid "Send notification by email"
+msgstr "Poslat upozornění e-mailem"
+
+msgid "Email notifications of automation results are not enabled"
+msgstr "E-mailová upozornění na výsledky automatizací nejsou povolena"
+
+msgid "Notification"
+msgstr "Upozornění"
+
+msgid "Automation finished"
+msgstr "Automatizace dokončena"
+
+msgid "One of your automations has finished. Open the transcription to see the result."
+msgstr "Jedna z vašich automatizací skončila. Výsledek uvidíte v přepisu."
+
+msgid "Note: the automation ran on an incomplete transcript - some parts of the recording could not be transcribed."
+msgstr "Poznámka: automatizace proběhla nad neúplným přepisem - některé části nahrávky se nepodařilo přepsat."
+
+msgid "This email was sent by one of your automations."
+msgstr "Tento e-mail odeslala jedna z vašich automatizací."
+
+msgid "Sends a short notice with a link to the transcription. It contains no file name and no text."
+msgstr "Odešle krátké upozornění s odkazem na přepis. Neobsahuje název souboru ani žádný text."
