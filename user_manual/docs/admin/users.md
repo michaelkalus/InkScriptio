@@ -34,7 +34,8 @@ vytvořené přes SSO mají jako uživatelské jméno e-mailovou adresu.
 
 Otevřete stránku uživatele. Panel **Password Reset** pošle na e-mailovou adresu
 uživatele odkaz pro nastavení nového hesla. Panel se zobrazuje jen u účtů,
-které mají e-mailovou adresu a lokální heslo; u účtů SSO se nenabízí.
+které mají e-mailovou adresu a lokální heslo; u účtů SSO se nenabízí a akce
+je u nich odmítnuta.
 
 ## Účty vytvořené přes jednotné přihlášení
 
@@ -67,6 +68,19 @@ automaticky **nepřihlásí**. Přihlášení je odmítnuto a auditní log zazna
 3. Požádejte uživatele, aby se přihlásil přes SSO. Účet se naváže na jeho
    identitu, přepínač se sám vypne a auditní log zaznamená
    `SSO Identity Linked`.
+
+Navázáním účet **ztrácí lokální heslo**: od té chvíle se přihlašuje jen přes
+SSO, na přihlašovací stránce i v `/admin/`, a to i superuživatel. Heslo mu nelze
+nastavit ani na stránce uživatele. Účtům navázaným před touto změnou se heslo
+odstraní při jejich příštím přihlášení přes SSO.
+
+**Nouzový účet.** Ponechte alespoň jednoho lokálního administrátora, který
+není navázán na SSO; musí existovat dřív, než aktualizaci nasadíte. Bez něj se
+do administrace nedostanete, když poskytovatel identity nefunguje.
+
+**Odvázání.** Smažte řádek účtu v **Identity SSO** a potom na stránce uživatele
+(**Change password**) nastavte dočasné heslo. Samotný e-mail s odkazem na obnovu
+nestačí, protože účet nemá použitelné heslo.
 
 Přepínač zaškrtněte jen tehdy, když víte, že osoba u poskytovatele je
 majitelem účtu. Smazáním řádku v **Identity SSO** účet zase odvážete.

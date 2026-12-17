@@ -181,6 +181,13 @@ def send_notification_email(self, notification_type, user_id, context=None):
         _log_skipped('user has no email address', user)
         return
 
+    # An account linked to SSO gets no password reset link (it cannot use a password)
+    if notification_type == 'password_reset':
+        from accounts.backends import has_sso_identity
+        if has_sso_identity(user):
+            _log_skipped('account signs in through SSO', user)
+            return
+
     # Note: user.profile.email_notifications is ONLY used as default checkbox value on upload form
     # The actual decision to send email is controlled by transcription.notify_on_completion
     # (i.e., what the user explicitly checked when uploading)
@@ -240,7 +247,8 @@ def send_notification_email(self, notification_type, user_id, context=None):
 
 def _send_welcome_email(user, ctx):
     """Send welcome email with password-reset link or SSO login link."""
-    if not user.has_usable_password():
+    from accounts.backends import has_sso_identity
+    if not user.has_usable_password() or has_sso_identity(user):
         ctx['login_url'] = _build_absolute_url('/accounts/login/')
         ctx['is_sso'] = True
     else:

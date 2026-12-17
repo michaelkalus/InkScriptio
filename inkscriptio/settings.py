@@ -291,7 +291,7 @@ LOGOUT_REDIRECT_URL = 'accounts:login'
 # Authentication backends — OIDC first, then standard Django
 AUTHENTICATION_BACKENDS = [
     'accounts.oidc.InkscriptioOIDCBackend',
-    'django.contrib.auth.backends.ModelBackend',
+    'accounts.backends.PasswordBackend',
 ]
 
 # Whisper configuration

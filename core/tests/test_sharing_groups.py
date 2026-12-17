@@ -33,6 +33,11 @@ class GroupBase(SharingViewsBase):
                                  'groups': groups, 'last_login_at': timezone.now()})
         return identity
 
+    def login(self, user):
+        """Linked accounts cannot use a password, so sign in without one."""
+        self.client.logout()
+        self.client.force_login(user, backend='accounts.backends.PasswordBackend')
+
     def share(self, role='viewer', **kwargs):
         return sharing.share_with_group(self.t, self.owner, self.legal, role, **kwargs)
 

@@ -7413,3 +7413,9 @@ msgstr "MCP zapnuto"
 
 msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
 msgstr "Povolit AI asistentům vypisovat, hledat a číst přepisy přes MCP endpoint (/mcp) s osobními API klíči. Vyžaduje zapnuté API."
+
+msgid "This account signs in through SSO; a password cannot be set."
+msgstr "Tento účet se přihlašuje přes SSO, heslo nelze nastavit."
+
+msgid "User \"%(username)s\" signs in through SSO; a password reset is not possible."
+msgstr "Uživatel „%(username)s“ se přihlašuje přes SSO, obnovení hesla není možné."
