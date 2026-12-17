@@ -2417,6 +2417,8 @@ RETENTION_AUDIT_MAX_ITEMS = 500
 
 # Live sessions without a transcription (abandoned/failed) are purged after this many days
 LIVE_SESSION_ORPHAN_DAYS = 2
+# Webhook delivery rows are kept this many days after readable_until.
+WEBHOOK_DELIVERY_KEEP_DAYS = 30
 
 
 @shared_task
@@ -2583,6 +2585,23 @@ def cleanup_expired_files(dry_run=False, report=None):
             logger.info(f"[InkScriptio] {verb} {deleted_live_sessions} orphaned live sessions")
     except Exception as e:
         logger.warning(f"[InkScriptio] Failed to clean up orphaned live sessions: {e}")
+
+    # Delete webhook delivery rows 30 days after their read grant ended. Done here,
+    # not by the audit cleanup, which can be switched off. Logged on its own line:
+    # the returned counts string stays as it is.
+    try:
+        from core.models import WebhookDelivery
+        old_deliveries = WebhookDelivery.objects.filter(
+            readable_until__lt=now - timedelta(days=WEBHOOK_DELIVERY_KEEP_DAYS))
+        if dry_run:
+            deleted_deliveries = old_deliveries.count()
+        else:
+            deleted_deliveries = old_deliveries.delete()[0]
+        if deleted_deliveries:
+            logger.info(f"[InkScriptio] {verb} {deleted_deliveries} old webhook delivery rows")
+    except Exception as e:
+        logger.warning(f"[InkScriptio] Failed to clean up webhook delivery rows "
+                       f"({type(e).__name__})")
 
     # Delete expired temporary audio extractions (older than 1 hour)
     deleted_extractions = 0

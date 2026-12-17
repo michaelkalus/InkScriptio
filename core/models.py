@@ -1291,7 +1291,8 @@ class SiteSettings(models.Model):
         default=30, null=True, blank=True,
         help_text=_('A key with the read scope works only while its owner has signed in to '
                     'the web application within this many days, and so do outgoing automation '
-                    'steps (e-mail with a summary, cloud summaries started by automations), so '
+                    'steps (e-mail with a summary, webhook steps, cloud summaries started by '
+                    'automations), so '
                     'a person removed from SSO also loses API read access and these automation '
                     'steps. Empty = no limit.')
     )
