@@ -174,6 +174,9 @@
                         <svg x-show="step.action_type === 'send_email' || step.action_type === 'send_notification'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
                         </svg>
+                        <svg x-show="step.action_type === 'send_webhook'" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                        </svg>
                         <svg x-show="!step.action_type" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                         </svg>
@@ -200,12 +203,17 @@
                                         :disabled="emailLocked && step.initial_action !== 'send_email'">{{ action_labels.send_email }}{% if email_reason %} ({{ email_reason }}){% endif %}</option>
                                 <option value="send_notification" {% if notification_reason %}disabled{% endif %}
                                         :disabled="notificationLocked && step.initial_action !== 'send_notification'">{{ action_labels.send_notification }}{% if notification_reason %} ({{ notification_reason }}){% endif %}</option>
+                                <option value="send_webhook" {% if webhook_reason %}disabled{% endif %}
+                                        :disabled="webhookLocked && step.initial_action !== 'send_webhook'">{{ action_labels.send_webhook }}{% if webhook_reason %} ({{ webhook_reason }}){% endif %}</option>
                             </select>
                             {% if email_reason %}
                             <p class="mt-1 text-xs text-stone-500" x-show="step.action_type !== 'send_email'">{{ action_labels.send_email }}: {{ email_reason }}</p>
                             {% endif %}
                             {% if notification_reason %}
                             <p class="mt-1 text-xs text-stone-500" x-show="step.action_type !== 'send_notification'">{{ action_labels.send_notification }}: {{ notification_reason }}</p>
+                            {% endif %}
+                            {% if webhook_reason %}
+                            <p class="mt-1 text-xs text-stone-500" x-show="step.action_type !== 'send_webhook'">{{ action_labels.send_webhook }}: {{ webhook_reason }}</p>
                             {% endif %}
                         </div>
 
@@ -247,6 +255,28 @@
                             <span class="font-medium text-stone-900">{{ request.user.email|default:_("no email address") }}</span>
                             <span class="text-xs text-stone-500">({% trans "from your profile" %})</span>
                             <p class="mt-1 text-xs text-stone-500">{% trans "Sends a short notice with a link to the transcription. It contains no file name and no text." %}</p>
+                        </div>
+
+                        <div x-show="step.action_type === 'send_webhook'" class="space-y-2">
+                            <div>
+                                <label class="block font-medium text-stone-700" :for="'id_steps_' + index + '_webhook_endpoint'">{% trans "Endpoint" %}</label>
+                                <select x-model="step.webhook_endpoint" :name="'steps-' + index + '-webhook_endpoint'" :id="'id_steps_' + index + '_webhook_endpoint'"
+                                        class="mt-1 block w-full max-w-xs rounded-md border-0 py-1.5 pl-3 pr-8 text-stone-900 ring-1 ring-inset ring-stone-300 focus:ring-2 focus:ring-ink-600 sm:text-sm">
+                                    <option value="">{% trans "Choose an endpoint" %}</option>
+                                    {% for endpoint in webhook_endpoints %}
+                                    <option value="{{ endpoint.pk }}">{{ endpoint.name }} ({{ endpoint.host }})</option>
+                                    {% endfor %}
+                                </select>
+                                <p class="mt-1 text-xs text-stone-500">
+                                    <a href="{% url 'core:webhook_endpoints' %}" class="text-ink-600 hover:text-ink-800">{% trans "Manage webhook endpoints" %}</a>
+                                </p>
+                            </div>
+                            <div class="rounded-md bg-stone-50 p-3 text-xs text-stone-500">
+                                {% trans "Sends a signal with ids and API paths only, no text and no file name. Your scenario then reads the transcription through the API with your API key." %}
+                                {% if secure_mode %}
+                                <p class="mt-1 text-amber-700">{% trans "In secure mode the content cannot be fetched through the API: the signal still goes out, but reading the transcription with an API key is refused." %}</p>
+                                {% endif %}
+                            </div>
                         </div>
 
                         <p x-show="step.error" x-text="step.error" class="text-xs text-red-600"></p>

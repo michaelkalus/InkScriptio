@@ -128,7 +128,7 @@ Proto:
 - ze stejného důvodu se po této lhůtě nepřihlášenému vlastníkovi přeskočí
   odchozí kroky automatizací: e-mail se souhrnem se neodešle a souhrn v režimu
   Cloud selže, nic z toho se později nedoručí; souhrn v režimu Automaticky
-  vzniká v lokálním modelu bez upozornění. Obě odmítnutí se počítají do jednoho
+  vzniká v lokálním modelu bez upozornění. Obě odmítnutí (i odmítnutý signál webhooku) se počítají do jednoho
   upozornění bez obsahu na každé období bez přihlášení; pokud se tento jediný e-mail nepodaří doručit, znovu se neodesílá. Upozornění o dokončení bez obsahu
   (`email_notification`) obsahuje jen odkazy;
 - každé čtení i hledání se zapisuje do auditu (`API Read`, `API Search`)
@@ -137,6 +137,32 @@ Proto:
   uchovává jen délka výrazu;
 - které exportní formáty existují, určuje administrátor a označení AI
   (`ai_disclosure`) putuje s obsahem.
+
+## Webhooky { #webhooks }
+
+Krok automatizace **Zavolat webhook** (vypnutý, dokud administrátor nezaškrtne
+kanál `webhook` a nevyplní povolené hostitele) pošle signál na hostitele z tohoto
+seznamu, typicky Make, Zapier nebo Power Automate. Co odchází:
+
+- **že přepis uživatele existuje a kdy byl dokončen**: signál nese
+  identifikátory (přepis, souhrn, automatizace, běh, doručení), relativní cesty
+  API, časy a příznak neúplného přepisu. Žádný text, souhrn, název souboru,
+  název automatizace ani šablony, ani adresu serveru;
+- nic dalšího samo neodchází: obsah zůstává na serveru, dokud si ho scénář
+  uživatele nepřečte přes API vlastním klíčem uživatele, a pak platí pravidla
+  [API](#api) (zabezpečený režim, stáří přihlášení, audit);
+- signál jde jen na povoleného hostitele, přes HTTPS s kontrolou certifikátu,
+  jen na veřejné adresy, pokud není zapnuté `automation_webhook_allow_private`;
+  odchozí krok se zastaví u vlastníka, který se nepřihlásil během
+  `api_read_sign_in_max_age_days`, stejně jako e-mail se souhrnem.
+
+Adresa cíle často obsahuje přístupový údaj cizí služby (cesta a parametry)
+a podpisový klíč dokládá původ signálu, proto se obojí ukládá zašifrované klíčem
+odvozeným ze `SECRET_KEY` a nikdy se nezapisuje do auditního logu,
+`steps_snapshot` ani do logů; uživatel adresu vidí jen při zadání a klíč jednou.
+Změna `SECRET_KEY` znepřístupní všechny cíle (je nutné je vytvořit znovu).
+Záznamy o doručení obsahují jen stav a mažou se 30 dní po skončení 7denní lhůty
+k vyzvednutí.
 
 ## Retence a mazání
 

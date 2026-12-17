@@ -420,9 +420,11 @@ class RefusalTest(WebhookBase):
     def test_owner_deleted_endpoint_after_run_started(self):
         run = self.start()
         self.endpoint.delete()
+        self.assertFalse(Automation.objects.get(pk=run.automation_id).enabled)
         post, _sleep = self.advance(run)
         post.assert_not_called()
-        self.assertEqual(self.entry(run)['error'], 'The webhook endpoint no longer exists.')
+        self.assertEqual(self.entry(run)['error'], 'The automation is disabled')
+        self.assertEqual(WebhookDelivery.objects.count(), 0)
 
 
 class RecheckTest(WebhookBase):
@@ -463,7 +465,8 @@ class RecheckTest(WebhookBase):
     def test_endpoint_deleted_between_tries_stops(self):
         run, post, sleep = self.run_with_change(lambda: WebhookEndpoint.objects.all().delete())
         self.assertEqual(post.call_count, 1)
-        self.assertEqual(self.entry(run)['error'], 'The webhook endpoint no longer exists.')
+        # Deleting the endpoint disables the automation, which the engine re-check sees first.
+        self.assertEqual(self.entry(run)['error'], 'The automation is disabled')
         delivery = WebhookDelivery.objects.get()
         self.assertIsNone(delivery.endpoint_id)
         self.assertEqual(delivery.status, WebhookDelivery.Status.FAILED)

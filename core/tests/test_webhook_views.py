@@ -1,0 +1,500 @@
+"""Settings -> Automations -> Webhook endpoints, and the webhook step in the editor."""
+import json
+import logging
+from contextlib import contextmanager
+from datetime import timedelta
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import override as translation_override
+
+from accounts.models import AuditEvent
+from auditlog.models import LogEntry
+from core.automations import engine
+from core.automations.webhooks import PostResult
+from core.models import (
+    Automation, AutomationStep, SiteSettings, Transcription, WebhookDelivery, WebhookEndpoint,
+)
+
+HOST = 'hook.example.com'
+PATH = '/scenario/abc123'
+QUERY = '?sig=QUERYSECRET'
+URL = f'https://{HOST}{PATH}{QUERY}'
+POST = 'core.automations.webhooks.post'
+OK = PostResult(200, '200', False)
+
+
+class _Capture(logging.Handler):
+    def __init__(self):
+        super().__init__(level=logging.DEBUG)
+        self.records = []
+
+    def emit(self, record):
+        self.records.append(record)
+
+
+@contextmanager
+def captured_logs():
+    """Every log record of every logger while the block runs."""
+    handler = _Capture()
+    root = logging.getLogger()
+    old_level = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.DEBUG)
+    try:
+        yield handler
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(old_level)
+
+
+class WebhookViewBase(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('owner', 'owner@example.com', 'pw')
+        self.other = User.objects.create_user('other', 'other@example.com', 'pw')
+        self.site = SiteSettings.get()
+        self.site.automations_enabled = True
+        self.site.automation_external_channels = ['webhook']
+        self.site.automation_webhook_allowed_hosts = [HOST]
+        self.site.save()
+        self.client.login(username='owner', password='pw')
+        self.url = reverse('core:webhook_endpoints')
+
+    def endpoint(self, owner=None, name='Make', url=URL):
+        endpoint, _secret = WebhookEndpoint.create_for(owner or self.user, name, url)
+        return endpoint
+
+    def ping_url(self, endpoint):
+        return reverse('core:webhook_endpoint_test', args=[endpoint.pk])
+
+    def delete_url(self, endpoint):
+        return reverse('core:webhook_endpoint_delete', args=[endpoint.pk])
+
+    def webhook_automation(self, endpoint, enabled=True, name='Hook'):
+        automation = Automation.objects.create(
+            owner=endpoint.owner, name=name, enabled=enabled,
+            trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        AutomationStep.objects.create(automation=automation, order=0,
+                                      action_type='send_webhook', webhook_endpoint=endpoint)
+        return automation
+
+
+class CreateTest(WebhookViewBase):
+    def test_create_shows_secret_once_in_the_response_not_in_session(self):
+        resp = self.client.post(self.url, {'name': 'Make', 'url': URL})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('no-store', resp['Cache-Control'])
+        endpoint = WebhookEndpoint.objects.get()
+        self.assertEqual(endpoint.owner, self.user)
+        self.assertEqual(endpoint.host, HOST)
+        self.assertEqual(endpoint.get_url(), URL)
+        secret = endpoint.get_secret()
+        self.assertContains(resp, secret)
+        self.assertContains(resp, 'shown only once')
+        self.assertNotIn(secret, json.dumps(dict(self.client.session)))
+        # The full URL is not shown back, not even on the create response.
+        self.assertNotContains(resp, PATH)
+        self.assertNotContains(resp, 'QUERYSECRET')
+        reload = self.client.get(self.url)
+        self.assertNotContains(reload, secret)
+        self.assertNotContains(reload, PATH)
+        # No message carries it into a later page either.
+        self.assertNotContains(self.client.get(reverse('core:automation_list')), secret)
+
+    def test_create_audited_with_host_only(self):
+        self.client.post(self.url, {'name': 'Make', 'url': URL})
+        endpoint = WebhookEndpoint.objects.get()
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_CREATED)
+        self.assertEqual(event.details, {'endpoint_id': str(endpoint.id), 'name': 'Make',
+                                         'destination': HOST})
+        dump = json.dumps([e.details for e in AuditEvent.objects.all()])
+        dump += json.dumps([e.changes for e in LogEntry.objects.all()], default=str)
+        self.assertNotIn(PATH, dump)
+        self.assertNotIn('QUERYSECRET', dump)
+        self.assertNotIn(endpoint.get_secret(), dump)
+
+    def test_list_shows_host_never_path(self):
+        self.endpoint(name='Make scenario')
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Make scenario')
+        self.assertContains(resp, HOST)
+        self.assertNotContains(resp, PATH)
+        self.assertNotContains(resp, 'QUERYSECRET')
+
+    def test_create_rejects_url_outside_the_list_with_translated_reason(self):
+        bad = 'https://evil.example.org/collect?token=LEAKME'
+        resp = self.client.post(self.url, {'name': 'Evil', 'url': bad})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'This host is not on the list your administrator allows.')
+        self.assertNotContains(resp, 'LEAKME')
+        self.assertNotContains(resp, 'evil.example.org')
+        self.assertFalse(WebhookEndpoint.objects.exists())
+        self.user.profile.language = 'cs'
+        self.user.profile.save()
+        with translation_override('cs'):
+            resp = self.client.post(reverse('core:webhook_endpoints'), {'name': 'Evil', 'url': bad},
+                                    HTTP_ACCEPT_LANGUAGE='cs')
+        self.assertContains(resp, 'Tento hostitel')
+        self.assertNotContains(resp, 'LEAKME')
+
+    def test_each_url_error_code_has_a_fixed_message(self):
+        cases = {
+            'http://hook.example.com/x': 'The address must start with https://.',
+            'https://user:pw@hook.example.com/x': 'The address must not contain a user name or password.',
+            'https://hook.example.com:8443/x': 'The address must not name a port other than 443.',
+            'https://hook.example.com/x#frag': 'The address must not contain a fragment (a part after #).',
+            'https://10.0.0.1/x': 'The address has no valid host name.',
+            'https://hook.example.com/' + 'a' * 2001: 'The address is too long (at most 2000 characters).',
+            '': 'Enter the webhook address.',
+        }
+        for url, message in cases.items():
+            with self.subTest(url=url[:40]):
+                resp = self.client.post(self.url, {'name': 'N', 'url': url})
+                self.assertContains(resp, message)
+                if url:
+                    self.assertNotContains(resp, url)
+        self.assertFalse(WebhookEndpoint.objects.exists())
+
+    def test_name_required_and_at_most_100_characters(self):
+        resp = self.client.post(self.url, {'name': '  ', 'url': URL})
+        self.assertContains(resp, 'Please enter a name.')
+        resp = self.client.post(self.url, {'name': 'x' * 101, 'url': URL})
+        self.assertContains(resp, 'The name can have at most 100 characters.')
+        self.assertFalse(WebhookEndpoint.objects.exists())
+
+    def test_limit_of_ten(self):
+        for index in range(WebhookEndpoint.MAX_PER_USER):
+            self.endpoint(name=f'E{index}')
+        resp = self.client.post(self.url, {'name': 'Eleventh', 'url': URL})
+        self.assertContains(resp, 'You can have at most 10 webhook endpoints.')
+        self.assertEqual(WebhookEndpoint.objects.filter(owner=self.user).count(), 10)
+        # Another user's endpoints do not count.
+        self.client.login(username='other', password='pw')
+        self.client.post(self.url, {'name': 'Theirs', 'url': URL})
+        self.assertEqual(WebhookEndpoint.objects.filter(owner=self.other).count(), 1)
+
+    def test_secret_and_url_absent_from_logs_on_create_and_ping(self):
+        with captured_logs() as logs:
+            self.client.post(self.url, {'name': 'Make', 'url': URL})
+            endpoint = WebhookEndpoint.objects.get()
+            with patch(POST, return_value=OK):
+                self.client.post(self.ping_url(endpoint))
+            with patch(POST, side_effect=RuntimeError(f'boom {URL}')):
+                self.client.post(self.ping_url(endpoint))
+            self.client.post(self.url, {'name': 'Bad', 'url': 'https://other.example.org' + PATH})
+        secret = endpoint.get_secret()
+        for record in logs.records:
+            text = record.getMessage()
+            self.assertNotIn(PATH, text)
+            self.assertNotIn('QUERYSECRET', text)
+            self.assertNotIn(secret, text)
+            self.assertIsNone(record.exc_info)
+
+    def test_page_says_unavailable_when_webhooks_disabled(self):
+        for change, text in (
+                ({'automation_external_channels': []}, 'Webhooks of automation results are not enabled'),
+                ({'automation_webhook_allowed_hosts': []}, 'No webhook hosts are allowed'),
+                ({'automations_enabled': False}, 'Automations are disabled')):
+            with self.subTest(change=change):
+                SiteSettings.objects.filter(pk=1).update(
+                    automations_enabled=True, automation_external_channels=['webhook'],
+                    automation_webhook_allowed_hosts=[HOST])
+                SiteSettings.objects.filter(pk=1).update(**change)
+                resp = self.client.get(self.url)
+                self.assertEqual(resp.status_code, 200)
+                self.assertContains(resp, text)
+                self.assertNotContains(resp, 'name="url"')
+                resp = self.client.post(self.url, {'name': 'Make', 'url': URL})
+                self.assertEqual(resp.status_code, 403)
+                self.assertFalse(WebhookEndpoint.objects.exists())
+
+    def test_list_renders_when_secret_key_changed(self):
+        self.endpoint(name='Old one')
+        with override_settings(SECRET_KEY='a-rotated-secret-key'):
+            self.client.force_login(self.user)   # the session hash changes with the key
+            resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Old one')
+        self.assertContains(resp, HOST)
+
+    def test_placeholder_secret_key_refuses_create(self):
+        with override_settings(SECRET_KEY='django-insecure-xyz'):
+            self.client.force_login(self.user)
+            resp = self.client.post(self.url, {'name': 'Make', 'url': URL})
+        self.assertContains(resp, 'The server cannot store webhook endpoints')
+        self.assertFalse(WebhookEndpoint.objects.exists())
+
+    def test_login_required_and_get_only_lists(self):
+        self.client.logout()
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('login', resp['Location'])
+
+    def test_nav_link_under_automations(self):
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.context['settings_section'], 'webhooks')
+        keys = [item['key'] for group in resp.context['settings_nav'] for item in group['items']]
+        self.assertEqual(keys[keys.index('automations') + 1], 'webhooks')
+        SiteSettings.objects.filter(pk=1).update(automation_external_channels=[])
+        resp = self.client.get(reverse('core:automation_list'))
+        keys = [item['key'] for group in resp.context['settings_nav'] for item in group['items']]
+        self.assertNotIn('webhooks', keys)
+        self.endpoint()
+        resp = self.client.get(reverse('core:automation_list'))
+        keys = [item['key'] for group in resp.context['settings_nav'] for item in group['items']]
+        self.assertIn('webhooks', keys)
+
+
+class PingTest(WebhookViewBase):
+    def test_ping_sends_ping_body_and_creates_no_delivery(self):
+        endpoint = self.endpoint()
+        with patch(POST, return_value=OK) as post:
+            resp = self.client.post(self.ping_url(endpoint))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('no-store', resp['Cache-Control'])
+        self.assertContains(resp, 'Test signal delivered (HTTP 200).')
+        self.assertEqual(post.call_count, 1)
+        target, body, headers, allow_private = post.call_args.args
+        self.assertEqual(target.host, HOST)
+        self.assertEqual(target.request_target, PATH + QUERY)
+        self.assertFalse(allow_private)
+        payload = json.loads(body)
+        self.assertEqual(set(payload), {'event', 'delivery_id', 'sent_at'})
+        self.assertEqual(payload['event'], 'ping')
+        self.assertEqual(headers['X-Inkscriptio-Event'], 'ping')
+        self.assertEqual(headers['X-Inkscriptio-Delivery'], payload['delivery_id'])
+        self.assertTrue(headers['X-Inkscriptio-Signature'].startswith('t='))
+        self.assertFalse(WebhookDelivery.objects.exists())
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_TESTED)
+        self.assertEqual(event.details, {'endpoint_id': str(endpoint.id), 'destination': HOST,
+                                         'success': True, 'status': '200'})
+
+    def test_ping_passes_allow_private_switch(self):
+        SiteSettings.objects.filter(pk=1).update(automation_webhook_allow_private=True)
+        endpoint = self.endpoint()
+        with patch(POST, return_value=OK) as post:
+            self.client.post(self.ping_url(endpoint))
+        self.assertTrue(post.call_args.args[3])
+
+    def test_ping_reports_fixed_outcomes(self):
+        endpoint = self.endpoint()
+        for result, text in (
+                (PostResult(404, '404', False), 'Test signal not delivered: the receiver answered HTTP 404.'),
+                (PostResult(None, 'timeout', True), 'Test signal not delivered: the receiver did not answer in time.'),
+                (PostResult(None, 'private_address', False),
+                 'Test signal not delivered: the host resolves to an internal address.')):
+            with self.subTest(code=result.code):
+                cache.clear()
+                with patch(POST, return_value=result):
+                    resp = self.client.post(self.ping_url(endpoint))
+                self.assertContains(resp, text)
+
+    def test_ping_refused_when_stale_sign_in_or_channel_off(self):
+        endpoint = self.endpoint()
+        SiteSettings.objects.filter(pk=1).update(api_read_sign_in_max_age_days=30)
+        User.objects.filter(pk=self.user.pk).update(last_login=timezone.now() - timedelta(days=60))
+        with patch(POST) as post:
+            resp = self.client.post(self.ping_url(endpoint))
+        post.assert_not_called()
+        self.assertContains(resp, 'sign in to the web application')
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_TESTED)
+        self.assertEqual(event.details['status'], 'refused')
+        self.assertFalse(event.details['success'])
+        User.objects.filter(pk=self.user.pk).update(last_login=timezone.now())
+        for change, text in (
+                ({'automation_external_channels': []}, 'Webhooks of automation results are not enabled'),
+                ({'automation_webhook_allowed_hosts': ['other.example.com']},
+                 'The webhook address is not allowed.'),
+                ({'automations_enabled': False}, 'Automations are disabled')):
+            with self.subTest(change=change):
+                cache.clear()
+                SiteSettings.objects.filter(pk=1).update(
+                    automations_enabled=True, automation_external_channels=['webhook'],
+                    automation_webhook_allowed_hosts=[HOST])
+                SiteSettings.objects.filter(pk=1).update(**change)
+                with patch(POST) as post:
+                    resp = self.client.post(self.ping_url(endpoint))
+                post.assert_not_called()
+                self.assertContains(resp, text)
+
+    def test_ping_after_secret_key_rotation_gives_fixed_reason(self):
+        endpoint = self.endpoint()
+        with override_settings(SECRET_KEY='a-rotated-secret-key'):
+            self.client.force_login(self.user)
+            with patch(POST) as post:
+                resp = self.client.post(self.ping_url(endpoint))
+        post.assert_not_called()
+        self.assertContains(resp, 'The endpoint must be created again.')
+
+    def test_ping_rate_limited(self):
+        endpoint = self.endpoint()
+        with patch(POST, return_value=OK) as post:
+            codes = [self.client.post(self.ping_url(endpoint)).status_code for _ in range(6)]
+        self.assertEqual(codes[:5], [200] * 5)
+        self.assertIn(codes[5], (403, 429))
+        self.assertEqual(post.call_count, 5)
+
+    def test_ping_is_post_only(self):
+        endpoint = self.endpoint()
+        with patch(POST) as post:
+            resp = self.client.get(self.ping_url(endpoint))
+        self.assertEqual(resp.status_code, 405)
+        post.assert_not_called()
+
+
+class DeleteTest(WebhookViewBase):
+    def test_delete_disables_automations_using_it_and_blocks_enable(self):
+        endpoint = self.endpoint()
+        using = self.webhook_automation(endpoint)
+        other_endpoint = self.endpoint(name='Other')
+        unaffected = self.webhook_automation(other_endpoint, name='Unaffected')
+        resp = self.client.post(self.delete_url(endpoint))
+        self.assertRedirects(resp, self.url, fetch_redirect_response=False)
+        self.assertFalse(WebhookEndpoint.objects.filter(pk=endpoint.pk).exists())
+        using.refresh_from_db()
+        unaffected.refresh_from_db()
+        self.assertFalse(using.enabled)
+        self.assertTrue(unaffected.enabled)
+        self.assertIn('webhook endpoint was deleted', using.get_invalid_reason())
+        self.client.post(reverse('core:automation_toggle', args=[using.pk]))
+        using.refresh_from_db()
+        self.assertFalse(using.enabled)
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_DELETED)
+        self.assertEqual(event.details, {'endpoint_id': str(endpoint.id), 'name': 'Make',
+                                         'destination': HOST, 'disabled_automations': 1})
+        page = self.client.get(self.url)
+        self.assertContains(page, '1 automation using it was disabled')
+
+    def test_delete_keeps_delivery_rows_without_endpoint(self):
+        endpoint = self.endpoint()
+        t = Transcription.objects.create(owner=self.user, status=Transcription.Status.COMPLETED)
+        delivery = WebhookDelivery.objects.create(
+            owner=self.user, transcription=t, endpoint=endpoint,
+            readable_until=timezone.now() + WebhookDelivery.READ_WINDOW)
+        self.client.post(self.delete_url(endpoint))
+        delivery.refresh_from_db()
+        self.assertIsNone(delivery.endpoint_id)
+
+    def test_delete_is_post_only(self):
+        endpoint = self.endpoint()
+        self.assertEqual(self.client.get(self.delete_url(endpoint)).status_code, 405)
+        self.assertTrue(WebhookEndpoint.objects.filter(pk=endpoint.pk).exists())
+
+    def test_other_users_endpoint_is_404(self):
+        theirs = self.endpoint(owner=self.other)
+        with patch(POST) as post:
+            self.assertEqual(self.client.post(self.ping_url(theirs)).status_code, 404)
+        post.assert_not_called()
+        self.assertEqual(self.client.post(self.delete_url(theirs)).status_code, 404)
+        self.assertTrue(WebhookEndpoint.objects.filter(pk=theirs.pk).exists())
+        self.assertNotContains(self.client.get(self.url), theirs.name + '</')
+
+
+class ListStatusTest(WebhookViewBase):
+    def test_latest_delivery_status_shown_and_ping_not_counted(self):
+        endpoint = self.endpoint()
+        page = self.client.get(self.url)
+        self.assertContains(page, 'No signal sent yet')
+        with patch(POST, return_value=OK):
+            self.client.post(self.ping_url(endpoint))
+        page = self.client.get(self.url)
+        self.assertContains(page, 'No signal sent yet')
+        t = Transcription.objects.create(owner=self.user, status=Transcription.Status.COMPLETED)
+        old = WebhookDelivery.objects.create(
+            owner=self.user, transcription=t, endpoint=endpoint, status='delivered',
+            last_status='200', tries=1,
+            readable_until=timezone.now() + WebhookDelivery.READ_WINDOW)
+        WebhookDelivery.objects.filter(pk=old.pk).update(
+            created_at=timezone.now() - timedelta(days=1))
+        WebhookDelivery.objects.create(
+            owner=self.user, transcription=t, endpoint=endpoint, status='failed',
+            last_status='503', tries=3,
+            readable_until=timezone.now() + WebhookDelivery.READ_WINDOW)
+        page = self.client.get(self.url)
+        self.assertNotContains(page, 'No signal sent yet')
+        rows = page.context['endpoint_rows']
+        self.assertEqual(rows[0]['latest_status'], 'failed')
+        self.assertContains(page, 'Failed')
+        self.assertContains(page, '503')
+
+
+class EditorTest(WebhookViewBase):
+    def post_data(self, endpoint, **overrides):
+        data = {
+            'name': 'Signal Make',
+            'trigger_type': 'transcription_completed',
+            'tags': '', 'tag_mode': 'any',
+            'enabled': 'on',
+            'steps-0-action_type': 'send_webhook',
+            'steps-0-webhook_endpoint': str(endpoint.pk),
+        }
+        data.update(overrides)
+        return data
+
+    def test_editor_saves_and_reloads_webhook_step(self):
+        endpoint = self.endpoint()
+        resp = self.client.post(reverse('core:automation_create'), self.post_data(endpoint))
+        self.assertEqual(resp.status_code, 302)
+        automation = Automation.objects.get(name='Signal Make')
+        self.assertTrue(automation.enabled)
+        step = automation.steps.get()
+        self.assertEqual(step.action_type, 'send_webhook')
+        self.assertEqual(step.webhook_endpoint, endpoint)
+        page = self.client.get(reverse('core:automation_edit', args=[automation.pk]))
+        self.assertEqual(page.context['editor_data']['steps'][0]['webhook_endpoint'],
+                         str(endpoint.pk))
+        self.assertContains(page, 'Make')
+        self.assertContains(page, HOST)
+        self.assertNotContains(page, PATH)
+        t = Transcription.objects.create(owner=self.user, status=Transcription.Status.COMPLETED)
+        run = engine.start_run(automation, t)
+        self.assertEqual(run.steps_snapshot[0]['webhook_endpoint_id'], str(endpoint.pk))
+        listing = self.client.get(reverse('core:automation_list'))
+        self.assertContains(listing, f'Webhook ({HOST})')
+
+    def test_editor_rejects_foreign_endpoint(self):
+        self.endpoint()   # the step is available: the owner has an endpoint of their own
+        theirs = self.endpoint(owner=self.other)
+        resp = self.client.post(reverse('core:automation_create'), self.post_data(theirs))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Choose a webhook endpoint.')
+        self.assertFalse(Automation.objects.filter(name='Signal Make').exists())
+
+    def test_editor_offers_own_endpoints_only(self):
+        mine = self.endpoint(name='Mine')
+        theirs = self.endpoint(owner=self.other, name='Theirs')
+        page = self.client.get(reverse('core:automation_create'))
+        self.assertContains(page, str(mine.pk))
+        self.assertNotContains(page, str(theirs.pk))
+        self.assertFalse(page.context['editor_data']['webhook_locked'])
+
+    def test_webhook_option_locked_without_endpoint(self):
+        page = self.client.get(reverse('core:automation_create'))
+        self.assertTrue(page.context['editor_data']['webhook_locked'])
+        self.assertContains(page, 'You have no webhook endpoint')
+
+    def test_secure_mode_note_shown_in_editor(self):
+        self.endpoint()
+        page = self.client.get(reverse('core:automation_create'))
+        self.assertNotContains(page, 'In secure mode the content cannot be fetched')
+        profile = self.user.profile
+        profile.secure_mode_summarization_user = True
+        profile.save()
+        page = self.client.get(reverse('core:automation_create'))
+        self.assertContains(page, 'In secure mode the content cannot be fetched')
+
+    def test_run_history_names_a_delivered_webhook(self):
+        endpoint = self.endpoint()
+        automation = self.webhook_automation(endpoint)
+        t = Transcription.objects.create(owner=self.user, status=Transcription.Status.COMPLETED)
+        run = engine.start_run(automation, t)
+        with patch(POST, return_value=OK):
+            engine.advance(run.id)
+        page = self.client.get(reverse('core:automation_edit', args=[automation.pk]))
+        self.assertContains(page, 'Webhook signal delivered')

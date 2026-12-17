@@ -7591,3 +7591,221 @@ msgstr "Běh automatizace už neprobíhá."
 
 msgid "Choose a webhook endpoint."
 msgstr "Vyberte webhookový cíl."
+
+msgid "The address must start with https://."
+msgstr "Adresa musí začínat https://."
+
+msgid "The address has no valid host name."
+msgstr "Adresa nemá platný název hostitele."
+
+msgid "The address must not contain a user name or password."
+msgstr "Adresa nesmí obsahovat uživatelské jméno ani heslo."
+
+msgid "The address must not name a port other than 443."
+msgstr "Adresa nesmí uvádět jiný port než 443."
+
+msgid "The address must not contain a fragment (a part after #)."
+msgstr "Adresa nesmí obsahovat fragment (část za #)."
+
+msgid "This host is not on the list your administrator allows."
+msgstr "Tento hostitel není na seznamu povoleném správcem."
+
+#, python-format
+msgid "The address is too long (at most %(count)d characters)."
+msgstr "Adresa je příliš dlouhá (nejvýše %(count)d znaků)."
+
+msgid "The address is not valid."
+msgstr "Adresa není platná."
+
+#, python-format
+msgid "Test signal delivered (HTTP %(status)d)."
+msgstr "Testovací signál byl doručen (HTTP %(status)d)."
+
+#, python-format
+msgid "Test signal not delivered: the receiver answered HTTP %(status)d."
+msgstr "Testovací signál nebyl doručen: příjemce odpověděl HTTP %(status)d."
+
+msgid "Test signal not delivered: the receiver did not answer in time."
+msgstr "Testovací signál nebyl doručen: příjemce neodpověděl včas."
+
+msgid "Test signal not delivered: the host name could not be resolved."
+msgstr "Testovací signál nebyl doručen: název hostitele se nepodařilo přeložit."
+
+msgid "Test signal not delivered: the connection was refused."
+msgstr "Testovací signál nebyl doručen: spojení bylo odmítnuto."
+
+msgid "Test signal not delivered: the secure connection failed."
+msgstr "Testovací signál nebyl doručen: zabezpečené spojení selhalo."
+
+msgid "Test signal not delivered: the host resolves to an internal address."
+msgstr "Testovací signál nebyl doručen: hostitel vede na interní adresu."
+
+msgid "Test signal not delivered: the request failed."
+msgstr "Testovací signál nebyl doručen: požadavek selhal."
+
+msgid "Automations are disabled by your administrator"
+msgstr "Automatizace jsou vypnuté správcem"
+
+msgid "Enter the webhook address."
+msgstr "Zadejte adresu webhooku."
+
+#, python-format
+msgid "You can have at most %(count)d webhook endpoints."
+msgstr "Můžete mít nejvýše %(count)d webhookových cílů."
+
+msgid ""
+"The server cannot store webhook endpoints: its secret key is not set up. "
+"Ask your administrator."
+msgstr ""
+"Server nemůže ukládat webhookové cíle: nemá nastavený tajný klíč. Obraťte "
+"se na správce."
+
+#, python-format
+msgid "Webhook endpoint \"%(name)s\" deleted."
+msgstr "Webhookový cíl „%(name)s“ byl smazán."
+
+#, python-format
+msgid "%(count)d automation using it was disabled."
+msgid_plural "%(count)d automations using it were disabled."
+msgstr[0] "%(count)d automatizace, která ho používala, byla vypnuta."
+msgstr[1] "%(count)d automatizace, které ho používaly, byly vypnuty."
+msgstr[2] "%(count)d automatizace, které ho používaly, bylo vypnuto."
+msgstr[3] "%(count)d automatizací, které ho používaly, bylo vypnuto."
+
+msgid "Webhook endpoints"
+msgstr "Webhookové cíle"
+
+msgid ""
+"Addresses at Make, Zapier, Power Automate or a similar service that a \"Call "
+"webhook\" step can signal. The signal holds only ids and API paths, no text; "
+"your scenario then reads the transcription through the API with your API "
+"key."
+msgstr ""
+"Adresy v Make, Zapier, Power Automate nebo podobné službě, kterým může krok "
+"„Zavolat webhook“ poslat signál. Signál obsahuje jen identifikátory a cesty "
+"API, žádný text; váš scénář si pak přepis přečte přes API se svým API "
+"klíčem."
+
+msgid "Webhooks are not available:"
+msgstr "Webhooky nejsou k dispozici:"
+
+msgid ""
+"Endpoints cannot be added or tested until your administrator allows "
+"webhooks; you can still delete them."
+msgstr ""
+"Cíle nelze přidávat ani testovat, dokud správce webhooky nepovolí; smazat je "
+"můžete i tak."
+
+msgid "Latest signal:"
+msgstr "Poslední signál:"
+
+msgid "No signal sent yet"
+msgstr "Zatím nebyl odeslán žádný signál"
+
+msgid "Added"
+msgstr "Přidáno"
+
+msgid "Send test"
+msgstr "Poslat test"
+
+msgid "Delete this webhook endpoint? Automations that use it are disabled."
+msgstr "Smazat tento webhookový cíl? Automatizace, které ho používají, se vypnou."
+
+msgid "No webhook endpoints yet"
+msgstr "Zatím žádné webhookové cíle"
+
+msgid "Add endpoint"
+msgstr "Přidat cíl"
+
+msgid "e.g. Make scenario"
+msgstr "např. Scénář v Make"
+
+msgid "Webhook address (URL)"
+msgstr "Adresa webhooku (URL)"
+
+msgid "Allowed hosts:"
+msgstr "Povolení hostitelé:"
+
+msgid ""
+"The address is stored encrypted and is never shown again; only its host name "
+"is. To change it, delete the endpoint and add it again."
+msgstr ""
+"Adresa se ukládá zašifrovaně a už se nikdy nezobrazí; zobrazuje se jen název "
+"hostitele. Chcete-li ji změnit, cíl smažte a přidejte znovu."
+
+#, python-format
+msgid "Used by %(count)s automation"
+msgid_plural "Used by %(count)s automations"
+msgstr[0] "Používá ho %(count)s automatizace"
+msgstr[1] "Používají ho %(count)s automatizace"
+msgstr[2] "Používá ho %(count)s automatizace"
+msgstr[3] "Používá ho %(count)s automatizací"
+
+#, python-format
+msgid "You have reached the limit of %(count)s webhook endpoints."
+msgstr "Dosáhli jste limitu %(count)s webhookových cílů."
+
+msgid ""
+"Copy the signing secret now: it is shown only once and cannot be displayed "
+"again. Your scenario uses it to verify the X-Inkscriptio-Signature header; "
+"verification is optional."
+msgstr ""
+"Zkopírujte si podpisový klíč hned: zobrazí se jen jednou a znovu ho zobrazit "
+"nelze. Scénář jím ověřuje hlavičku X-Inkscriptio-Signature; ověření je "
+"volitelné."
+
+msgid ""
+"Lost it? Delete the endpoint and add it again; the scenario then needs the "
+"new secret."
+msgstr ""
+"Ztratili jste ho? Cíl smažte a přidejte znovu; scénář pak potřebuje nový "
+"klíč."
+
+msgid "I have saved it"
+msgstr "Mám ho uložený"
+
+#, python-format
+msgid "Endpoint \"%(name)s\" (%(host)s) added."
+msgstr "Cíl „%(name)s“ (%(host)s) byl přidán."
+
+msgid "Endpoint"
+msgstr "Cíl"
+
+msgid "Choose an endpoint"
+msgstr "Vyberte cíl"
+
+msgid "Manage webhook endpoints"
+msgstr "Spravovat webhookové cíle"
+
+msgid ""
+"Sends a signal with ids and API paths only, no text and no file name. Your "
+"scenario then reads the transcription through the API with your API key."
+msgstr ""
+"Pošle signál jen s identifikátory a cestami API, bez textu a bez názvu "
+"souboru. Váš scénář si pak přepis přečte přes API se svým API klíčem."
+
+msgid ""
+"In secure mode the content cannot be fetched through the API: the signal "
+"still goes out, but reading the transcription with an API key is refused."
+msgstr ""
+"V zabezpečeném režimu nelze obsah získat přes API: signál se odešle, ale "
+"čtení přepisu API klíčem bude odmítnuto."
+
+#, python-format
+msgid "Webhook (%(host)s)"
+msgstr "Webhook (%(host)s)"
+
+msgid "Webhook (endpoint deleted)"
+msgstr "Webhook (cíl smazán)"
+
+msgid "Webhook signal delivered"
+msgstr "Signál webhooku byl doručen"
+
+msgid "Webhook Endpoint Created"
+msgstr "Webhookový cíl vytvořen"
+
+msgid "Webhook Endpoint Deleted"
+msgstr "Webhookový cíl smazán"
+
+msgid "Webhook Endpoint Tested"
+msgstr "Webhookový cíl otestován"
