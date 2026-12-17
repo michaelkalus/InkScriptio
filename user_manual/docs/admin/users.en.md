@@ -35,7 +35,7 @@ through SSO use the email address as the username.
 Open the user's page. The **Password Reset** panel sends a link for setting a
 new password to the user's email address. The panel is shown only for accounts
 that have an email address and a local password; it is not offered for SSO
-accounts.
+accounts, and the action is refused for them.
 
 ## Accounts created through single sign-on
 
@@ -68,6 +68,19 @@ refused and the audit log records `SSO Link Refused`. To let them in:
 3. Ask the person to sign in through SSO. The account is bound to their
    identity, the switch turns itself off and the audit log records
    `SSO Identity Linked`.
+
+Linking **removes the account's local password**: from then on it signs in
+through SSO only, on the sign-in page and in `/admin/`, superusers included,
+and a password cannot be set on the user page. Accounts linked before this
+change lose the password at their next SSO sign-in.
+
+**Emergency account.** Keep at least one local administrator that is not
+linked to SSO; it must exist before you upgrade. Without it you cannot reach
+the administration while the identity provider is down.
+
+**Unlinking.** Delete the account's row in **SSO Identities**, then set a
+temporary password on the user page (**Change password**). A reset email alone
+does not work, because the account has no usable password.
 
 Tick the switch only when you know the person at the provider is the owner of
 the account. Deleting a row in **SSO Identities** unbinds the account again.

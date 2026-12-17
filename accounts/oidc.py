@@ -115,7 +115,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
                 self._refuse('link_not_allowed', claims, user)
                 return None
             profile.sso_link_allowed = False
-            profile.save(update_fields=['sso_link_allowed'])
+            profile.is_sso_user = True
+            profile.save(update_fields=['sso_link_allowed', 'is_sso_user'])
+            # A linked account signs in through SSO only: drop the local password.
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
             AuditEvent.log(
                 AuditEvent.EventType.SSO_IDENTITY_LINKED, request=getattr(self, 'request', None), user=user,
                 details={'user_id': user.pk, 'issuer': claims['iss']},
@@ -134,6 +138,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         identity.groups = list(groups) if isinstance(groups, (list, tuple)) else []
         identity.last_login_at = timezone.now()
         identity.save(update_fields=['tenant_id', 'groups', 'last_login_at'])
+
+        # Accounts linked before passwords were removed still carry a usable hash.
+        if identity.user.has_usable_password():
+            identity.user.set_unusable_password()
+            identity.user.save(update_fields=['password'])
 
         profile = getattr(identity.user, 'profile', None)
         organization = Organization.get_default()
