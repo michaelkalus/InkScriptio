@@ -239,6 +239,14 @@ def demo_login(request, token):
         })
         return render(request, 'core/demo_link_invalid.html', status=403)
 
+    # An account linked to SSO signs in through SSO only
+    from accounts.backends import has_sso_identity
+    if has_sso_identity(user):
+        AuditEvent.log(AuditEvent.EventType.DEMO_LOGIN_FAILED, request=request, details={
+            'reason': 'sso_account', 'token_prefix': token[:8],
+        })
+        return render(request, 'core/demo_link_invalid.html', status=403)
+
     # Login and audit
     auth_login(request, user, backend='accounts.backends.PasswordBackend')
     log_security_event('DEMO_LOGIN_SUCCESS', f'Demo login as "{user.username}"', request, level='INFO')

@@ -16,6 +16,7 @@ import requests
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.core.exceptions import SuspiciousOperation
 from django.db import transaction
 from django.urls import reverse
@@ -143,6 +144,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         if identity.user.has_usable_password():
             identity.user.set_unusable_password()
             identity.user.save(update_fields=['password'])
+            # A session of this user would see a stale auth hash and end on the
+            # next request; keep it (the library skips auth.login() for a refresh).
+            request = getattr(self, 'request', None)
+            if request is not None and hasattr(request, 'session'):
+                update_session_auth_hash(request, identity.user)
 
         profile = getattr(identity.user, 'profile', None)
         organization = Organization.get_default()

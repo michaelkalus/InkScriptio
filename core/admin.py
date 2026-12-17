@@ -1060,6 +1060,28 @@ admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
 
 
+def _guard_own_password_change(site):
+    """The admin's own password page refuses an account linked to SSO.
+
+    Same message as UserAdmin.user_change_password; the stored hash stays as it is.
+    The wrapper replaces the site's bound method, which get_urls() reads, so
+    password_change_done and the URL names stay as they are.
+    """
+    original = site.password_change
+
+    def password_change(request, extra_context=None):
+        user = request.user
+        if user.is_authenticated and has_sso_identity(user):
+            messages.error(request, gettext('This account signs in through SSO; a password cannot be set.'))
+            return redirect(reverse('admin:index'))
+        return original(request, extra_context)
+
+    site.password_change = password_change
+
+
+_guard_own_password_change(admin.site)
+
+
 class AutomationStepInline(UnfoldStackedInline):
     model = AutomationStep
     extra = 0
