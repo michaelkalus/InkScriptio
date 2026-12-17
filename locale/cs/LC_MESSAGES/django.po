@@ -7429,8 +7429,8 @@ msgstr "E-mailové upozornění (bez obsahu)"
 msgid "Sign-in max age for API reads and outgoing automation steps (days)"
 msgstr "Max. stáří přihlášení pro čtení přes API a odchozí kroky automatizací (dny)"
 
-msgid "A key with the read scope works only while its owner has signed in to the web application within this many days, and so do outgoing automation steps (e-mail with a summary, cloud summaries started by automations), so a person removed from SSO also loses API read access and these automation steps. Empty = no limit."
-msgstr "Klíč s oprávněním ke čtení funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace; totéž platí pro odchozí kroky automatizací (e-mail se souhrnem, cloudové souhrny spuštěné automatizací). Kdo byl odebrán ze SSO, ztratí čtení přes API i tyto kroky automatizací. Prázdné = bez omezení."
+msgid "A key with the read scope works only while its owner has signed in to the web application within this many days, and so do outgoing automation steps (e-mail with a summary, webhook steps, cloud summaries started by automations), so a person removed from SSO also loses API read access and these automation steps. Empty = no limit."
+msgstr "Klíč s oprávněním ke čtení funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace; totéž platí pro odchozí kroky automatizací (e-mail se souhrnem, kroky webhooku, cloudové souhrny spuštěné automatizací). Kdo byl odebrán ze SSO, ztratí čtení přes API i tyto kroky automatizací. Prázdné = bez omezení."
 
 msgid "Send notification by email"
 msgstr "Poslat upozornění e-mailem"
@@ -7483,3 +7483,332 @@ msgstr "upozornění na přeskočené kroky odesláno"
 #: core/automations/validation.py
 msgid "This action is not available: %(reason)s"
 msgstr "Tato akce není dostupná: %(reason)s"
+
+msgid "Webhook (signal only)"
+msgstr "Webhook (jen signál)"
+
+msgid "automation webhook allowed hosts"
+msgstr "povolené hostitele webhooků automatizací"
+
+msgid "automation webhook allow private"
+msgstr "povolit webhooky automatizací na interní adresy"
+
+msgid "Host names automation webhooks may be sent to, one per line. Empty = webhooks are off."
+msgstr "Názvy hostitelů, na které smí automatizace posílat webhooky, jeden na řádek. Prázdné = webhooky jsou vypnuté."
+
+msgid "Allow webhooks to listed hosts that resolve to internal addresses (for example a self-hosted n8n on the LAN). Off = public addresses only."
+msgstr "Povolit webhooky na uvedené hostitele, které se překládají na interní adresy (například vlastní n8n v LAN). Vypnuto = jen veřejné adresy."
+
+msgid "Allowed webhook hosts"
+msgstr "Povolení hostitelé webhooků"
+
+msgid "One host per line: an exact host (hook.eu2.make.com) or a leading wildcard (*.logic.azure.com, any sub-domain but not the bare domain). ASCII only, no scheme, path or port. Empty = webhooks are off."
+msgstr "Jeden hostitel na řádek: přesný hostitel (hook.eu2.make.com) nebo úvodní zástupný znak (*.logic.azure.com, libovolná subdoména, ale ne samotná doména). Jen ASCII, bez schématu, cesty a portu. Prázdné = webhooky jsou vypnuté."
+
+msgid "Line %(number)s: %(reason)s"
+msgstr "Řádek %(number)s: %(reason)s"
+
+msgid "Enter a host name."
+msgstr "Zadejte název hostitele."
+
+msgid "Only ASCII host names are allowed (enter an IDN as punycode)."
+msgstr "Jsou povoleny jen ASCII názvy hostitelů (IDN zadejte jako punycode)."
+
+msgid "Enter only a host name, without scheme, path, port or user info."
+msgstr "Zadejte jen název hostitele, bez schématu, cesty, portu a uživatelských údajů."
+
+msgid "A trailing dot is not allowed."
+msgstr "Tečka na konci není povolena."
+
+msgid "A wildcard must be a leading \"*.\" followed by a domain."
+msgstr "Zástupný znak musí být úvodní \"*.\" následované doménou."
+
+msgid "A wildcard needs at least two labels after it."
+msgstr "Za zástupným znakem musí následovat alespoň dvě části názvu."
+
+msgid "A wildcard is allowed only at the start."
+msgstr "Zástupný znak je povolen jen na začátku."
+
+msgid "Not a valid host name (IP addresses are not allowed)."
+msgstr "Neplatný název hostitele (IP adresy nejsou povoleny)."
+
+msgid "Step %(position)d: the webhook endpoint was deleted."
+msgstr "Krok %(position)d: webhookový cíl byl smazán."
+
+msgid "webhook endpoint"
+msgstr "webhookový cíl"
+
+msgid "Webhook Endpoint"
+msgstr "Webhookový cíl"
+
+msgid "Webhook Endpoints"
+msgstr "Webhookové cíle"
+
+msgid "Webhook Delivery"
+msgstr "Doručení webhooku"
+
+msgid "Webhook Deliveries"
+msgstr "Doručení webhooků"
+
+msgid "Delivered"
+msgstr "Doručeno"
+
+msgid "Call webhook"
+msgstr "Zavolat webhook"
+
+msgid "Webhooks of automation results are not enabled"
+msgstr "Webhooky s výsledky automatizací nejsou povoleny"
+
+msgid "No webhook hosts are allowed"
+msgstr "Nejsou povoleni žádní hostitelé webhooků"
+
+msgid "You have no webhook endpoint"
+msgstr "Nemáte žádný webhookový cíl"
+
+msgid "The webhook endpoint no longer exists."
+msgstr "Webhookový cíl už neexistuje."
+
+msgid "The endpoint must be created again."
+msgstr "Cíl je potřeba vytvořit znovu."
+
+msgid "The webhook address is not allowed."
+msgstr "Adresa webhooku není povolena."
+
+msgid "Delivery state unknown, the webhook was not sent again."
+msgstr "Stav doručení není znám, webhook nebyl odeslán znovu."
+
+msgid "The delivery could not be recorded, the webhook was not sent."
+msgstr "Doručení se nepodařilo zaznamenat, webhook nebyl odeslán."
+
+msgid "The automation run is no longer on this step, the webhook was not sent."
+msgstr "Běh automatizace už není u tohoto kroku, webhook nebyl odeslán."
+
+msgid "The webhook could not be delivered."
+msgstr "Webhook se nepodařilo doručit."
+
+msgid "The automation run is no longer running."
+msgstr "Běh automatizace už neprobíhá."
+
+msgid "Choose a webhook endpoint."
+msgstr "Vyberte webhookový cíl."
+
+msgid "The address must start with https://."
+msgstr "Adresa musí začínat https://."
+
+msgid "The address has no valid host name."
+msgstr "Adresa nemá platný název hostitele."
+
+msgid "The address must not contain a user name or password."
+msgstr "Adresa nesmí obsahovat uživatelské jméno ani heslo."
+
+msgid "The address must not name a port other than 443."
+msgstr "Adresa nesmí uvádět jiný port než 443."
+
+msgid "The address must not contain a fragment (a part after #)."
+msgstr "Adresa nesmí obsahovat fragment (část za #)."
+
+msgid "This host is not on the list your administrator allows."
+msgstr "Tento hostitel není na seznamu povoleném správcem."
+
+#, python-format
+msgid "The address is too long (at most %(count)d characters)."
+msgstr "Adresa je příliš dlouhá (nejvýše %(count)d znaků)."
+
+msgid "The address is not valid."
+msgstr "Adresa není platná."
+
+#, python-format
+msgid "Test signal delivered (HTTP %(status)d)."
+msgstr "Testovací signál byl doručen (HTTP %(status)d)."
+
+#, python-format
+msgid "Test signal not delivered: the receiver answered HTTP %(status)d."
+msgstr "Testovací signál nebyl doručen: příjemce odpověděl HTTP %(status)d."
+
+msgid "Test signal not delivered: the receiver did not answer in time."
+msgstr "Testovací signál nebyl doručen: příjemce neodpověděl včas."
+
+msgid "Test signal not delivered: the host name could not be resolved."
+msgstr "Testovací signál nebyl doručen: název hostitele se nepodařilo přeložit."
+
+msgid "Test signal not delivered: the connection was refused."
+msgstr "Testovací signál nebyl doručen: spojení bylo odmítnuto."
+
+msgid "Test signal not delivered: the secure connection failed."
+msgstr "Testovací signál nebyl doručen: zabezpečené spojení selhalo."
+
+msgid "Test signal not delivered: the host resolves to an internal address."
+msgstr "Testovací signál nebyl doručen: hostitel vede na interní adresu."
+
+msgid "Test signal not delivered: the request failed."
+msgstr "Testovací signál nebyl doručen: požadavek selhal."
+
+msgid "Automations are disabled by your administrator"
+msgstr "Automatizace jsou vypnuté správcem"
+
+msgid "Enter the webhook address."
+msgstr "Zadejte adresu webhooku."
+
+#, python-format
+msgid "You can have at most %(count)d webhook endpoints."
+msgstr "Můžete mít nejvýše %(count)d webhookových cílů."
+
+msgid ""
+"The server cannot store webhook endpoints: its secret key is not set up. "
+"Ask your administrator."
+msgstr ""
+"Server nemůže ukládat webhookové cíle: nemá nastavený tajný klíč. Obraťte "
+"se na správce."
+
+#, python-format
+msgid "Webhook endpoint \"%(name)s\" deleted."
+msgstr "Webhookový cíl „%(name)s“ byl smazán."
+
+#, python-format
+msgid "%(count)d automation using it was disabled."
+msgid_plural "%(count)d automations using it were disabled."
+msgstr[0] "%(count)d automatizace, která ho používala, byla vypnuta."
+msgstr[1] "%(count)d automatizace, které ho používaly, byly vypnuty."
+msgstr[2] "%(count)d automatizace, které ho používaly, bylo vypnuto."
+msgstr[3] "%(count)d automatizací, které ho používaly, bylo vypnuto."
+
+msgid "Webhook endpoints"
+msgstr "Webhookové cíle"
+
+msgid ""
+"Addresses at Make, Zapier, Power Automate or a similar service that a \"Call "
+"webhook\" step can signal. The signal holds only ids and API paths, no text; "
+"your scenario then reads the transcription through the API with your API "
+"key."
+msgstr ""
+"Adresy v Make, Zapier, Power Automate nebo podobné službě, kterým může krok "
+"„Zavolat webhook“ poslat signál. Signál obsahuje jen identifikátory a cesty "
+"API, žádný text; váš scénář si pak přepis přečte přes API se svým API "
+"klíčem."
+
+msgid "Webhooks are not available:"
+msgstr "Webhooky nejsou k dispozici:"
+
+msgid ""
+"Endpoints cannot be added or tested until your administrator allows "
+"webhooks; you can still delete them."
+msgstr ""
+"Cíle nelze přidávat ani testovat, dokud správce webhooky nepovolí; smazat je "
+"můžete i tak."
+
+msgid "Latest signal:"
+msgstr "Poslední signál:"
+
+msgid "No signal sent yet"
+msgstr "Zatím nebyl odeslán žádný signál"
+
+msgid "Added"
+msgstr "Přidáno"
+
+msgid "Send test"
+msgstr "Poslat test"
+
+msgid "Delete this webhook endpoint? Automations that use it are disabled."
+msgstr "Smazat tento webhookový cíl? Automatizace, které ho používají, se vypnou."
+
+msgid "No webhook endpoints yet"
+msgstr "Zatím žádné webhookové cíle"
+
+msgid "Add endpoint"
+msgstr "Přidat cíl"
+
+msgid "e.g. Make scenario"
+msgstr "např. Scénář v Make"
+
+msgid "Webhook address (URL)"
+msgstr "Adresa webhooku (URL)"
+
+msgid "Allowed hosts:"
+msgstr "Povolení hostitelé:"
+
+msgid ""
+"The address is stored encrypted and is never shown again; only its host name "
+"is. To change it, delete the endpoint and add it again."
+msgstr ""
+"Adresa se ukládá zašifrovaně a už se nikdy nezobrazí; zobrazuje se jen název "
+"hostitele. Chcete-li ji změnit, cíl smažte a přidejte znovu."
+
+#, python-format
+msgid "Used by %(count)s automation"
+msgid_plural "Used by %(count)s automations"
+msgstr[0] "Používá ho %(count)s automatizace"
+msgstr[1] "Používají ho %(count)s automatizace"
+msgstr[2] "Používá ho %(count)s automatizace"
+msgstr[3] "Používá ho %(count)s automatizací"
+
+#, python-format
+msgid "You have reached the limit of %(count)s webhook endpoints."
+msgstr "Dosáhli jste limitu %(count)s webhookových cílů."
+
+msgid ""
+"Copy the signing secret now: it is shown only once and cannot be displayed "
+"again. Your scenario uses it to verify the X-Inkscriptio-Signature header; "
+"verification is optional."
+msgstr ""
+"Zkopírujte si podpisový klíč hned: zobrazí se jen jednou a znovu ho zobrazit "
+"nelze. Scénář jím ověřuje hlavičku X-Inkscriptio-Signature; ověření je "
+"volitelné."
+
+msgid ""
+"Lost it? Delete the endpoint and add it again; the scenario then needs the "
+"new secret."
+msgstr ""
+"Ztratili jste ho? Cíl smažte a přidejte znovu; scénář pak potřebuje nový "
+"klíč."
+
+msgid "I have saved it"
+msgstr "Mám ho uložený"
+
+#, python-format
+msgid "Endpoint \"%(name)s\" (%(host)s) added."
+msgstr "Cíl „%(name)s“ (%(host)s) byl přidán."
+
+msgid "Endpoint"
+msgstr "Cíl"
+
+msgid "Choose an endpoint"
+msgstr "Vyberte cíl"
+
+msgid "Manage webhook endpoints"
+msgstr "Spravovat webhookové cíle"
+
+msgid ""
+"Sends a signal with ids and API paths only, no text and no file name. Your "
+"scenario then reads the transcription through the API with your API key."
+msgstr ""
+"Pošle signál jen s identifikátory a cestami API, bez textu a bez názvu "
+"souboru. Váš scénář si pak přepis přečte přes API se svým API klíčem."
+
+msgid ""
+"In secure mode the content cannot be fetched through the API: the signal "
+"still goes out, but reading the transcription with an API key is refused."
+msgstr ""
+"V zabezpečeném režimu nelze obsah získat přes API: signál se odešle, ale "
+"čtení přepisu API klíčem bude odmítnuto."
+
+#, python-format
+msgid "Webhook (%(host)s)"
+msgstr "Webhook (%(host)s)"
+
+msgid "Webhook (endpoint deleted)"
+msgstr "Webhook (cíl smazán)"
+
+msgid "Webhook signal delivered"
+msgstr "Signál webhooku byl doručen"
+
+msgid "Webhook Endpoint Created"
+msgstr "Webhookový cíl vytvořen"
+
+msgid "Webhook Endpoint Deleted"
+msgstr "Webhookový cíl smazán"
+
+msgid "Webhook Endpoint Tested"
+msgstr "Webhookový cíl otestován"
+
+msgid "The name must not be a web address or contain one."
+msgstr "Název nesmí být webovou adresou ani ji obsahovat."

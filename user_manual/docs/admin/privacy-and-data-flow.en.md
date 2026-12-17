@@ -131,7 +131,7 @@ the user connected through MCP. Therefore:
   are refused for an owner who has not signed in: the email with the summary is
   not sent and a Cloud-mode summary fails, neither is delivered later; a
   summary in Automatic mode is made by the local model without a notice. Both
-  refusals count toward one notice without content for each period without a
+  refusals (and a refused webhook signal) count toward one notice without content for each period without a
   sign-in; if that one email cannot be delivered it is not repeated. The
   notification email (`email_notification`) carries links only;
 - every read and every search is audited (`API Read`, `API Search`) with
@@ -140,6 +140,33 @@ the user connected through MCP. Therefore:
   a search only the length of the query is kept;
 - the administrator decides which export formats exist, and the AI notice
   (`ai_disclosure`) travels with the content.
+
+## Webhooks { #webhooks }
+
+A **Call webhook** automation step (off until the administrator ticks the
+`webhook` channel and lists allowed hosts) sends a signal to a host on that list,
+typically Make, Zapier or Power Automate. What leaves:
+
+- **that a transcription of the user exists and when it finished**: the signal
+  carries identifiers (transcription, summary, automation, run, delivery), the
+  relative API paths, times and whether the transcript is incomplete. No text,
+  no summary, no file name, no automation or template name, not the server's
+  address;
+- nothing else leaves by itself: the content stays on the server until the
+  user's scenario reads it through the API with the user's own key, and then the
+  rules of [the API](#api) apply (secure mode, sign-in age, audit);
+- the signal goes only to a listed host, over HTTPS with certificate checks,
+  only to public addresses unless `automation_webhook_allow_private` is on; the
+  outgoing step stops for an owner who has not signed in within
+  `api_read_sign_in_max_age_days`, like the email with the summary.
+
+The endpoint URL often holds a credential of the outside service (path and
+query) and the signing secret proves the signal's origin, so both are stored
+encrypted with a key derived from `SECRET_KEY` and are never written to the
+audit log, `steps_snapshot` or logs; the user sees the URL only when typing it
+and the secret once. Rotating `SECRET_KEY` makes all endpoints unusable (they
+must be created again). Delivery rows hold status only and are deleted 30 days
+after their 7-day pick-up window.
 
 ## Retention and deletion
 

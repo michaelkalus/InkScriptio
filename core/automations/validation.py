@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from core.automations.actions import REGISTRY
-from core.models import Automation, MediaFile, SiteSettings, SummaryTemplate
+from core.models import Automation, MediaFile, SiteSettings, SummaryTemplate, WebhookEndpoint
 from core.utils import normalize_tag_name
 
 MAX_CONDITION_TAGS = 20
@@ -192,6 +192,18 @@ def validate_automation(owner, data, instance=None):
                 if template is None:
                     errors[key] = _('Choose a summary template.')
                     continue
+            endpoint = None
+            if action.key == 'send_webhook':
+                endpoint_id = step.get('webhook_endpoint_id')
+                if endpoint_id:
+                    try:
+                        endpoint = WebhookEndpoint.objects.filter(
+                            owner=owner, pk=endpoint_id).first()
+                    except ValidationError:  # malformed UUID
+                        endpoint = None
+                if endpoint is None:
+                    errors[key] = _('Choose a webhook endpoint.')
+                    continue
             try:
                 config = action.validate_config(step)
             except ValidationError as exc:
@@ -202,7 +214,7 @@ def validate_automation(owner, data, instance=None):
                     'Sending by email needs a summary: add a "Create summary" action before it.')
                 continue
             steps.append({'action_type': action.key, 'summary_template': template,
-                          'config': config})
+                          'webhook_endpoint': endpoint, 'config': config})
     cleaned['steps'] = steps
 
     if errors:

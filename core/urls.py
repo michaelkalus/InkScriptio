@@ -1,6 +1,6 @@
 from django.urls import path
 from django.views.generic import RedirectView
-from . import automation_views, share_views, views
+from . import automation_views, share_views, views, webhook_views
 
 app_name = 'core'
 
@@ -49,6 +49,9 @@ urlpatterns = [
     path('settings/api-keys/<uuid:pk>/revoke/', views.api_key_revoke, name='api_key_revoke'),
     path('settings/automations/', automation_views.automation_list, name='automation_list'),
     path('settings/automations/new/', automation_views.automation_create, name='automation_create'),
+    path('settings/automations/webhooks/', webhook_views.webhook_endpoints, name='webhook_endpoints'),
+    path('settings/automations/webhooks/<uuid:pk>/test/', webhook_views.webhook_endpoint_test, name='webhook_endpoint_test'),
+    path('settings/automations/webhooks/<uuid:pk>/delete/', webhook_views.webhook_endpoint_delete, name='webhook_endpoint_delete'),
     path('settings/automations/<uuid:pk>/', automation_views.automation_edit, name='automation_edit'),
     path('settings/automations/<uuid:pk>/toggle/', automation_views.automation_toggle, name='automation_toggle'),
     path('settings/automations/<uuid:pk>/delete/', automation_views.automation_delete, name='automation_delete'),

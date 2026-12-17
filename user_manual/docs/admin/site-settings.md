@@ -177,12 +177,14 @@ stránce [Automatizace](../user/automations.md).
 | `automations_enabled` | vypnuto | Hlavní vypínač. Vypnuto znamená, že automatizace neběží a uživatelé je nemohou vytvářet, upravovat ani zapínat; smazat je mohou. |
 | `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici jsou `email` (**E-mail se souhrnem**) a `email_notification` (**E-mailové upozornění (bez obsahu)**: krátká zpráva s odkazy, bez textu, názvů souboru, automatizace i šablony). Dosavadní kanál `email` funguje dál. Prázdný seznam znamená, že automatizace nesmí odeslat žádný obsah; souhrny vytvářet mohou. Výjimka: upozornění o přeskočených krocích (viz níže) je servisní zpráva na vlastní adresu vlastníka a tímto seznamem se neřídí. |
 | `automation_summaries_per_hour` | 20 | Kolik souhrnů smí automatizace jednoho uživatele vytvořit za hodinu. E-maily se do limitu nepočítají. |
+| `automation_webhook_allowed_hosts` | prázdné | Hostitelé, na které smí krok **Zavolat webhook** posílat, jeden na řádek: přesný hostitel (`hook.eu2.make.com`) nebo zástupný znak na začátku (`*.logic.azure.com`: libovolná subdoména, nikdy samotná doména). Jen ASCII (IDN zadejte jako punycode); bez schématu, cesty, portu, IP adresy a tečky na konci. Webhooky fungují, jen když je zaškrtnutý kanál `webhook` (**Webhook (jen signál)**) **a** tento seznam není prázdný. |
+| `automation_webhook_allow_private` | vypnuto | Vypnuto: webhook jde jen na veřejné adresy; povolený hostitel, který vede na interní adresu, se odmítne. Zapnuto: povolení hostitelé smějí být interní (například vlastní n8n v lokální síti). |
 
 Odeslání e-mailem navíc vyžaduje zapnuté `email_notifications_enabled` a funkční
 SMTP (viz [Email Notifications](#email-notifications)). E-mail jde vždy jen na
 adresu z profilu vlastníka automatizace.
 
-Odchozí kroky (e-mail se souhrnem) a cloudové souhrny spuštěné automatizací
+Odchozí kroky (e-mail se souhrnem, signál webhooku) a cloudové souhrny spuštěné automatizací
 navíc závisí na `api_read_sign_in_max_age_days` (sekce API): když se vlastník
 nepřihlásil do webu v tomto limitu, e-mail se souhrnem se neodešle (a nikdy se
 neodešle později), souhrn v režimu Cloud selže (a později se nevytvoří) a souhrn
@@ -192,12 +194,37 @@ odmítnutý cloudový souhrn dostane vlastník dohromady jedno upozornění bez 
 `AUTOMATION_SKIP_NOTICE`), pokud je zapnuté `email_notifications_enabled` a
 funguje pošta. Upozornění se posílá nejvýše jednou za období bez přihlášení; pokud se tento jediný e-mail nepodaří doručit, znovu se neodesílá. V režimu Automaticky se lokální model volí při spuštění kroku; cloudový souhrn, který už byl zařazen do fronty, když limit uplynul, selže při odeslání a počítá se do upozornění. E-mailové upozornění (`email_notification`) se tím neblokuje.
 
+**Webhooky.** Krok webhooku pošle signál bez obsahu (identifikátory, relativní
+cesty API, časy) na cíl, který uživatel přidal v **Nastavení → Webhookové
+cíle**; scénář uživatele si pak data přečte přes API vlastním klíčem uživatele
+(API musí být zapnuté, viz [API](#api)). Před každým jednotlivým pokusem
+aplikace znovu zkontroluje kanál, seznam povolených hostitelů, stáří přihlášení
+vlastníka, cíl a pravidla adresy; hostitele přeloží jen jednou, interní adresy
+odmítne, pokud není zapnuté `automation_webhook_allow_private`, nenásleduje
+přesměrování a nečte tělo odpovědi. Nejvýše 3 pokusy po 10 sekundách. Odškrtnutí
+kanálu nebo odebrání hostitele zastaví hned další pokus a nic nesmaže; kroky
+uživatelů selhávají s pevným důvodem, dokud se znovu nepovolí. Adresa cíle (její
+cesta a parametry jsou přístupovým údajem cizí služby) i podpisový klíč se
+ukládají zašifrované klíčem odvozeným ze `SECRET_KEY`; adresa se po zadání už
+nikdy nezobrazí, jen název hostitele. **Po změně `SECRET_KEY` nelze cíle
+dešifrovat:** jejich kroky i testy selžou s hlášením *Cíl je potřeba vytvořit
+znovu.* a uživatelé je musí smazat a přidat znovu (jejich scénáře potřebují nový
+podpisový klíč). Každý uživatel může mít 10 cílů a poslat 5 testovacích signálů
+za minutu. Záznamy o doručení (jen stav, žádný obsah) se mažou 30 dní po konci
+lhůty k vyzvednutí. Události auditu: `AUTOMATION_EXTERNAL_SEND` s `channel:
+webhook` a hostitelem jako `destination`, `WEBHOOK_ENDPOINT_CREATED`,
+`_DELETED`, `_TESTED` (identifikátory, hostitel, stav; nikdy cesta, parametry ani
+klíč).
+
 Pro souhrny z automatizací platí stejná pravidla jako pro ruční: secure mode
 i vypnutá cloudová sumarizace se uplatní i zde. Každé spuštění a každé odeslání
 mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslání
 vzniká ještě před samotným odesláním. Výjimkou je upozornění o přeskočených
 krocích: je to servisní zpráva na vlastní adresu vlastníka, seznam kanálů se na
-ně nevztahuje a do auditu (`AUTOMATION_SKIP_NOTICE`) se zapisuje až po odeslání. Audit obsahuje jen identifikátory a názvy,
+ně nevztahuje a do auditu (`AUTOMATION_SKIP_NOTICE`) se zapisuje až po odeslání.
+Druhou výjimkou je testovací signál webhooku (**Poslat test** na stránce cílů):
+do auditu (`WEBHOOK_ENDPOINT_TESTED`) se zapisuje až po odeslání a nevzniká k němu
+záznam o doručení ani lhůta k vyzvednutí. Audit obsahuje jen identifikátory a názvy,
 nikdy text přepisu nebo souhrnu.
 
 ## Sdílení (Sharing) { #sharing }

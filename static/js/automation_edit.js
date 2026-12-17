@@ -10,13 +10,14 @@ function automationEditor() {
         cloudLocked: data.cloud_locked,
         emailLocked: data.email_locked,
         notificationLocked: data.notification_locked,
+        webhookLocked: data.webhook_locked,
         actionLabel(step) {
             return data.action_labels[step.action_type] || data.choose_action;
         },
         add() {
             if (this.steps.length >= this.maxSteps) { return; }
             this.steps.push(withUid({
-                action_type: '', summary_template: '', mode: 'auto',
+                action_type: '', summary_template: '', mode: 'auto', webhook_endpoint: '',
                 initial_action: '', initial_mode: '', error: ''
             }));
         },
