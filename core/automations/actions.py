@@ -8,20 +8,12 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
-from accounts.api_auth import sign_in_expired
+from accounts.api_auth import SIGN_IN_REASON, outward_blocked  # noqa: F401 - re-exported
 from accounts.models import AuditEvent
 from core import summary_service
 from core.models import AIToolResult, SiteSettings, SummaryTemplate
 
 logger = logging.getLogger(__name__)
-
-SIGN_IN_REASON = gettext_lazy(
-    'Not delivered: sign in to the web application to allow outgoing steps again.')
-
-
-def outward_blocked(owner, site_settings):
-    """True when the owner's web sign-in is too old for content to leave."""
-    return sign_in_expired(owner, site_settings)
 
 
 @dataclass

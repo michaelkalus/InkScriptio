@@ -95,24 +95,66 @@ class EmailStepTest(SignInBase):
         self.assertEqual(out.status, 'done')
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_run_is_terminal_and_not_resent_after_sign_in(self):
-        self.add_summary()
-        self.login_days_ago(31)
+    def start_mail_run(self):
+        """A fresh run whose only step is send_email, with a summary it can find."""
         automation = Automation.objects.create(
-            owner=self.user, name='Mailer',
+            owner=self.user, name='Mailer', enabled=True,
             trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
         AutomationStep.objects.create(automation=automation, order=1, action_type='send_email')
         with patch('core.tasks.advance_run', MagicMock(), create=True):
             run = engine.start_run(automation, self.t)
+        res = AIToolResult.objects.create(
+            transcription=self.t, tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template, llm_provider='ollama',
+            result={'status': 'completed', 'text': 'Body.'}, automation_run=run)
+        run.step_results = [{
+            'order': 0, 'action_type': 'create_summary', 'status': 'done',
+            'output_ref': {'ai_tool_result_id': str(res.id)}}]
+        run.save()
+        return run
+
+    def test_same_run_succeeds_when_recent(self):
+        self.login_days_ago(1)
+        run = self.start_mail_run()
+        with patch('core.tasks.advance_run', MagicMock(), create=True):
+            engine.advance(run.id)
+        run.refresh_from_db()
+        self.assertEqual(run.status, AutomationRun.Status.COMPLETED)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_run_is_terminal_and_not_resent_after_sign_in(self):
+        self.login_days_ago(31)
+        run = self.start_mail_run()
+        with patch('core.tasks.advance_run', MagicMock(), create=True):
             engine.advance(run.id)
             run.refresh_from_db()
             self.assertEqual(run.status, AutomationRun.Status.FAILED)
+            entry = next(e for e in run.step_results if e['order'] == 1)
+            self.assertEqual(entry['status'], 'failed')
+            self.assertEqual(entry['error'], str(actions.SIGN_IN_REASON))
             self.login_days_ago(0)
             engine.reconcile_runs()
             engine.advance(run.id)
         run.refresh_from_db()
         self.assertEqual(run.status, AutomationRun.Status.FAILED)
         self.assertEqual(len(mail.outbox), 0)
+
+    def test_limit_set_and_never_signed_in_refuses_email(self):
+        self.add_summary()
+        self.login_days_ago(None)
+        out = self.execute(SendEmailAction(), 'send_email')
+        self.assertEqual(out.status, 'failed')
+        self.assertEqual(out.error, str(actions.SIGN_IN_REASON))
+
+
+class BoundaryTest(SignInBase):
+    def test_exactly_at_limit_is_not_expired_one_second_older_is(self):
+        now = timezone.now()
+        with patch('accounts.api_auth.timezone.now', return_value=now):
+            self.user.last_login = now - timedelta(days=30)
+            self.assertFalse(actions.outward_blocked(self.user, self.site))
+            self.user.last_login = now - timedelta(days=30, seconds=1)
+            self.assertTrue(actions.outward_blocked(self.user, self.site))
 
 
 @patch('core.summary_service.generate_summary_task')
@@ -158,3 +200,59 @@ class SummaryProviderTest(SignInBase):
         self.login_days_ago(31)
         out = CreateSummaryAction().execute(self.run, self.step('local'))
         self.assertEqual(out.status, 'waiting')
+
+    def test_execute_auto_mode_stale_owner_goes_local(self, *_):
+        self.allow_cloud()
+        self.login_days_ago(31)
+        out = CreateSummaryAction().execute(self.run, self.step('auto'))
+        self.assertEqual(out.status, 'waiting')
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.GENERATE_SUMMARY)
+        self.assertEqual(event.details['provider'], 'ollama')
+        self.assertEqual(AIToolResult.objects.get().llm_provider, 'ollama')
+
+
+@patch.dict('os.environ', {'ANTHROPIC_API_KEY': 'k'})
+class TaskSendTimeTest(SignInBase):
+    def setUp(self):
+        super().setUp()
+        self.site.cloud_summarization_enabled = True
+        self.site.save()
+
+    def queued(self, run=None):
+        return AIToolResult.objects.create(
+            transcription=self.t, tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template, llm_provider='anthropic', result={'status': 'queued'},
+            automation_run=run)
+
+    def run_task(self, result, run_id):
+        from core.tasks import generate_summary_task
+        try:
+            return generate_summary_task(
+                str(self.t.id), str(self.template.id), provider='anthropic',
+                result_id=str(result.id), automation_run_id=run_id)
+        except Exception:
+            return None
+
+    @patch('core.tasks._notify_automation')
+    @patch('core.anthropic_utils.generate_summary_with_anthropic')
+    def test_automation_cloud_summary_stopped_when_sign_in_lapses(self, llm, notify):
+        self.login_days_ago(1)
+        result = self.queued(self.run)
+        self.login_days_ago(31)
+        out = self.run_task(result, str(self.run.id))
+        llm.assert_not_called()
+        self.assertFalse(out['success'])
+        result.refresh_from_db()
+        self.assertEqual(result.result['status'], 'failed')
+        self.assertEqual(result.result['error'], str(actions.SIGN_IN_REASON))
+        notify.assert_called_once_with(str(self.run.id), result.id, False)
+
+    @patch('core.tasks._notify_automation')
+    @patch('core.anthropic_utils.generate_summary_with_anthropic')
+    def test_manual_cloud_summary_unaffected_for_stale_owner(self, llm, notify):
+        llm.return_value = {'model': 'm', 'tokens': 1, 'generation_time': 0.1, 'text': 'S'}
+        self.login_days_ago(31)
+        result = self.queued()
+        out = self.run_task(result, None)
+        llm.assert_called_once()
+        self.assertTrue(out['success'])

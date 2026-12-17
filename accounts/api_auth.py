@@ -6,6 +6,7 @@ from functools import wraps
 from django.db.models import Q
 from django.http import JsonResponse
 from django.utils import timezone
+from django.utils.translation import gettext_lazy
 from django.views.decorators.csrf import csrf_exempt
 from django_ratelimit.core import is_ratelimited
 
@@ -92,6 +93,15 @@ def sign_in_expired(user, site) -> bool:
     if user.last_login is None:
         return True
     return user.last_login < timezone.now() - timedelta(days=days)
+
+
+SIGN_IN_REASON = gettext_lazy(
+    'Not delivered: sign in to the web application to allow outgoing steps again.')
+
+
+def outward_blocked(owner, site) -> bool:
+    """True when the owner's web sign-in is too old for content to leave."""
+    return sign_in_expired(owner, site)
 
 
 def api_v1_endpoint(scope=None, methods=('GET',)):

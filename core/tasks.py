@@ -2948,6 +2948,7 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
     from django.utils import timezone
     from core.models import Transcription, SiteSettings, SummaryTemplate, AIToolResult
     from core.ollama_utils import generate_summary_with_ollama
+    from accounts.api_auth import SIGN_IN_REASON, outward_blocked
     from core.summary_service import SummaryNotAllowed, check_summary_policy
 
     logger.info(
@@ -3012,6 +3013,12 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
             with translation.override(_owner_language_of(transcription.id)):
                 check_summary_policy(transcription.owner, transcription, template, provider,
                                      site_settings)
+                # Automation summaries to a cloud provider need a recent web sign-in
+                # (manual summaries are started by a signed-in person).
+                if (automation_run_id and provider != 'ollama'
+                        and outward_blocked(transcription.owner, site_settings)):
+                    raise SummaryNotAllowed(
+                        str(SIGN_IN_REASON), 'sign_in_expired', 403)
         except SummaryNotAllowed as denied:
             logger.warning(f"Summary {result.id} denied at execution time: {denied.code}")
             result.result = {"status": "failed", "error": denied.message}
