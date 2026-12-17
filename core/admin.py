@@ -386,6 +386,14 @@ class SiteSettingsAdminForm(forms.ModelForm):
         label=_('Automation external channels'),
         help_text=_('Nothing checked = automations cannot send content anywhere'),
     )
+    automation_webhook_allowed_hosts = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 5}),
+        required=False,
+        label=_('Allowed webhook hosts'),
+        help_text=_('One host per line: an exact host (hook.eu2.make.com) or a leading wildcard '
+                    '(*.logic.azure.com, any sub-domain but not the bare domain). ASCII only, '
+                    'no scheme, path or port. Empty = webhooks are off.'),
+    )
     # Closed list: only formats the export views can produce.
     enabled_export_formats = forms.MultipleChoiceField(
         choices=SiteSettings.EXPORT_FORMATS,
@@ -406,6 +414,27 @@ class SiteSettingsAdminForm(forms.ModelForm):
             self.fields['secure_mode_both'].initial = (
                 instance.secure_mode_transcription and instance.secure_mode_summarization
             )
+            self.initial['automation_webhook_allowed_hosts'] = '\n'.join(
+                instance.automation_webhook_allowed_hosts or [])
+
+    def clean_automation_webhook_allowed_hosts(self):
+        from core.automations.hosts import normalize_pattern
+        patterns, errors = [], []
+        for number, line in enumerate((self.cleaned_data.get('automation_webhook_allowed_hosts') or '').splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                pattern = normalize_pattern(line)
+            except forms.ValidationError as exc:
+                errors.append(forms.ValidationError(
+                    _('Line %(number)s: %(reason)s'),
+                    params={'number': number, 'reason': ' '.join(exc.messages)}))
+                continue
+            if pattern not in patterns:
+                patterns.append(pattern)
+        if errors:
+            raise forms.ValidationError(errors)
+        return patterns
 
 
 @admin.register(SiteSettings)
@@ -504,6 +533,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         }),
         (_('Automations'), {
             'fields': ['automations_enabled', 'automation_external_channels',
+                       'automation_webhook_allowed_hosts', 'automation_webhook_allow_private',
                        'automation_summaries_per_hour'],
         }),
         (_('AI Disclosure (AI Act art. 50)'), {

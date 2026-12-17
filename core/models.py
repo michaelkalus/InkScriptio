@@ -1361,13 +1361,29 @@ class SiteSettings(models.Model):
         default=20,
         help_text=_('Maximum number of summaries automations may generate per user per hour')
     )
+    automation_webhook_allowed_hosts = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_('Host names automation webhooks may be sent to, one per line. '
+                    'Empty = webhooks are off.')
+    )
+    automation_webhook_allow_private = models.BooleanField(
+        default=False,
+        help_text=_('Allow webhooks to listed hosts that resolve to internal addresses '
+                    '(for example a self-hosted n8n on the LAN). Off = public addresses only.')
+    )
     AUTOMATION_CHANNEL_CHOICES = [
         ('email', _('Email with summary')),
         ('email_notification', _('Email notification (no content)')),
+        ('webhook', _('Webhook (signal only)')),
     ]
 
     def is_automation_channel_enabled(self, channel):
         return channel in (self.automation_external_channels or [])
+
+    def webhooks_enabled(self):
+        return bool(self.is_automation_channel_enabled('webhook')
+                    and self.automation_webhook_allowed_hosts)
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(

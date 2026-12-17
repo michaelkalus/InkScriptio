@@ -7483,3 +7483,51 @@ msgstr "upozornění na přeskočené kroky odesláno"
 #: core/automations/validation.py
 msgid "This action is not available: %(reason)s"
 msgstr "Tato akce není dostupná: %(reason)s"
+
+msgid "Webhook (signal only)"
+msgstr "Webhook (jen signál)"
+
+msgid "automation webhook allowed hosts"
+msgstr "povolené hostitele webhooků automatizací"
+
+msgid "automation webhook allow private"
+msgstr "povolit webhooky automatizací na interní adresy"
+
+msgid "Host names automation webhooks may be sent to, one per line. Empty = webhooks are off."
+msgstr "Názvy hostitelů, na které smí automatizace posílat webhooky, jeden na řádek. Prázdné = webhooky jsou vypnuté."
+
+msgid "Allow webhooks to listed hosts that resolve to internal addresses (for example a self-hosted n8n on the LAN). Off = public addresses only."
+msgstr "Povolit webhooky na uvedené hostitele, které se překládají na interní adresy (například vlastní n8n v LAN). Vypnuto = jen veřejné adresy."
+
+msgid "Allowed webhook hosts"
+msgstr "Povolení hostitelé webhooků"
+
+msgid "One host per line: an exact host (hook.eu2.make.com) or a leading wildcard (*.logic.azure.com, any sub-domain but not the bare domain). ASCII only, no scheme, path or port. Empty = webhooks are off."
+msgstr "Jeden hostitel na řádek: přesný hostitel (hook.eu2.make.com) nebo úvodní zástupný znak (*.logic.azure.com, libovolná subdoména, ale ne samotná doména). Jen ASCII, bez schématu, cesty a portu. Prázdné = webhooky jsou vypnuté."
+
+msgid "Line %(number)s: %(reason)s"
+msgstr "Řádek %(number)s: %(reason)s"
+
+msgid "Enter a host name."
+msgstr "Zadejte název hostitele."
+
+msgid "Only ASCII host names are allowed (enter an IDN as punycode)."
+msgstr "Jsou povoleny jen ASCII názvy hostitelů (IDN zadejte jako punycode)."
+
+msgid "Enter only a host name, without scheme, path, port or user info."
+msgstr "Zadejte jen název hostitele, bez schématu, cesty, portu a uživatelských údajů."
+
+msgid "A trailing dot is not allowed."
+msgstr "Tečka na konci není povolena."
+
+msgid "A wildcard must be a leading \"*.\" followed by a domain."
+msgstr "Zástupný znak musí být úvodní \"*.\" následované doménou."
+
+msgid "A wildcard needs at least two labels after it."
+msgstr "Za zástupným znakem musí následovat alespoň dvě části názvu."
+
+msgid "A wildcard is allowed only at the start."
+msgstr "Zástupný znak je povolen jen na začátku."
+
+msgid "Not a valid host name (IP addresses are not allowed)."
+msgstr "Neplatný název hostitele (IP adresy nejsou povoleny)."
