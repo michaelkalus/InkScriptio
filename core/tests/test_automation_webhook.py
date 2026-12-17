@@ -353,8 +353,10 @@ class RefusalTest(WebhookBase):
         self.assertEqual(mail.outbox[0].to, ['hooker@example.com'])
 
     def test_unavailable_when_channel_off_or_list_empty(self):
-        for change in ({'automation_external_channels': []},
-                       {'automation_webhook_allowed_hosts': []}):
+        for change, expected in (
+                ({'automation_external_channels': []},
+                 'Webhooks of automation results are not enabled'),
+                ({'automation_webhook_allowed_hosts': []}, 'No webhook hosts are allowed')):
             with self.subTest(change=change):
                 WebhookDelivery.objects.all().delete()
                 AutomationRun.objects.all().delete()
@@ -367,7 +369,7 @@ class RefusalTest(WebhookBase):
                 post.assert_not_called()
                 run = self.refresh(run)
                 self.assertEqual(run.status, AutomationRun.Status.FAILED)
-                self.assertTrue(self.entry(run)['error'])
+                self.assertEqual(self.entry(run)['error'], expected)
                 self.assertEqual(WebhookDelivery.objects.count(), 0)
         action = SendWebhookAction()
         site = SiteSettings.get()
@@ -476,13 +478,19 @@ class RecheckTest(WebhookBase):
             lambda: SiteSettings.objects.filter(pk=1).update(automations_enabled=False))
         self.assert_stopped(run, post, sleep, 'Automations are disabled')
 
+    @override_settings(**MAIL)
     def test_sign_in_expired_between_tries_stops(self):
+        SiteSettings.objects.filter(pk=1).update(email_notifications_enabled=True)
+
         def expire():
             SiteSettings.objects.filter(pk=1).update(api_read_sign_in_max_age_days=30)
             User.objects.filter(pk=self.user.pk).update(
                 last_login=timezone.now() - timedelta(days=60))
         run, post, sleep = self.run_with_change(expire)
         self.assert_stopped(run, post, sleep, str(SIGN_IN_REASON))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.AUTOMATION_SKIP_NOTICE).count(), 1)
 
     def test_transcription_deleted_between_tries_fails_cleanly(self):
         run, post, sleep = self.run_with_change(lambda: Transcription.objects.all().delete())
@@ -527,6 +535,95 @@ class RecheckTest(WebhookBase):
         self.assertFalse(engine.may_continue(str(run.id), 2))
         engine.finish_run(self.refresh(run), AutomationRun.Status.FAILED, 'x')
         self.assertFalse(engine.may_continue(str(run.id), 1))
+
+
+class SendPhaseFailureTest(WebhookBase):
+    """Follow-ups: no read window without a try; unexpected errors after the row."""
+
+    def test_signal_never_attempted_grants_no_read_window(self):
+        from core.automations import webhooks
+        real_build = webhooks.build_signal
+
+        def build_then_remove_host(*args, **kwargs):
+            # Host removed between the pre-check and the first try of the loop.
+            SiteSettings.objects.filter(pk=1).update(
+                automation_webhook_allowed_hosts=['other.example.com'])
+            return real_build(*args, **kwargs)
+
+        run = self.start()
+        with patch('core.automations.webhooks.build_signal', side_effect=build_then_remove_host):
+            post, _sleep = self.advance(run)
+        post.assert_not_called()
+        self.assertEqual(self.entry(run)['error'], 'The webhook address is not allowed.')
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.tries, delivery.last_status),
+                         (WebhookDelivery.Status.FAILED, 0, 'not_sent'))
+        self.assertLessEqual(delivery.readable_until, timezone.now())
+
+    def assert_no_exception_text(self, logs, text):
+        self.assertTrue(logs.records)
+        for record in logs.records:
+            self.assertNotIn(text, record.getMessage())
+            self.assertIsNone(record.exc_info)
+
+    def test_build_signal_raising_closes_row_and_writes_outcome(self):
+        run = self.start()
+        with self.assertLogs('core', level='INFO') as logs:
+            with patch('core.automations.webhooks.build_signal',
+                       side_effect=RuntimeError('LEAKED-DETAIL')):
+                post, _sleep = self.advance(run)
+        post.assert_not_called()
+        self.assert_no_exception_text(logs, 'LEAKED-DETAIL')
+        self.assertTrue(any('RuntimeError' in r.getMessage() for r in logs.records))
+        run = self.refresh(run)
+        self.assertEqual(run.status, AutomationRun.Status.FAILED)
+        self.assertEqual(self.entry(run)['error'], 'The webhook could not be delivered.')
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.tries, delivery.last_status),
+                         (WebhookDelivery.Status.FAILED, 0, 'error'))
+        self.assertLessEqual(delivery.readable_until, timezone.now())
+        outcome = self.events('outcome')
+        self.assertEqual(len(outcome), 1)
+        self.assertFalse(outcome[0].details['success'])
+        self.assertEqual(outcome[0].details['status'], 'error')
+        self.assertNotIn('LEAKED-DETAIL', json.dumps(outcome[0].details))
+
+    def test_post_raising_is_failed_with_class_name_only(self):
+        run = self.start()
+        with self.assertLogs('core', level='INFO') as logs:
+            post, _sleep = self.advance(run, side_effect=RuntimeError('LEAKED-DETAIL'))
+        self.assertEqual(post.call_count, 1)
+        self.assert_no_exception_text(logs, 'LEAKED-DETAIL')
+        run = self.refresh(run)
+        self.assertEqual(run.status, AutomationRun.Status.FAILED)
+        self.assertEqual(self.entry(run)['error'], 'The webhook could not be delivered.')
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.tries, delivery.last_status),
+                         (WebhookDelivery.Status.FAILED, 1, 'error'))
+        self.assertEqual(len(self.events('outcome')), 1)
+
+    def test_error_after_a_post_marks_the_row_unknown_and_keeps_the_window(self):
+        run = self.start()
+        real_filter = WebhookDelivery.objects.filter
+        calls = []
+
+        def flaky_filter(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:   # the row update right after the first POST
+                raise RuntimeError('LEAKED-DETAIL')
+            return real_filter(*args, **kwargs)
+
+        with self.assertLogs('core', level='INFO') as logs:
+            with patch.object(WebhookDelivery.objects, 'filter', side_effect=flaky_filter):
+                post, _sleep = self.advance(run)
+        self.assertEqual(post.call_count, 1)
+        self.assert_no_exception_text(logs, 'LEAKED-DETAIL')
+        self.assertEqual(self.entry(run)['error'], 'The webhook could not be delivered.')
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.last_status),
+                         (WebhookDelivery.Status.UNKNOWN, 'error'))
+        self.assertGreater(delivery.readable_until, timezone.now())
+        self.assertEqual(len(self.events('outcome')), 1)
 
 
 class InterruptionTest(WebhookBase):
@@ -651,6 +748,23 @@ class ValidationTest(WebhookBase):
                 with self.assertRaises(ValidationError) as ctx:
                     validate_automation(self.user, self.data(webhook_endpoint_id=value))
                 self.assertIn('steps-0', ctx.exception.message_dict)
+
+    def test_new_webhook_step_refused_while_channel_off_existing_one_saved(self):
+        automation = self.make_automation()
+        SiteSettings.objects.filter(pk=1).update(automation_external_channels=[])
+        data = self.data(webhook_endpoint_id=str(self.endpoint.id))
+        # The existing step is kept: saving the unchanged automation works.
+        validate_automation(self.user, data, instance=automation)
+        # A new automation with the step, or a second step, is refused.
+        with self.assertRaises(ValidationError) as ctx:
+            validate_automation(self.user, data)
+        self.assertIn('Webhooks of automation results are not enabled',
+                      ctx.exception.message_dict['steps-0'][0])
+        data['steps'].append(dict(data['steps'][0]))
+        with self.assertRaises(ValidationError) as ctx:
+            validate_automation(self.user, data, instance=automation)
+        self.assertIn('steps-1', ctx.exception.message_dict)
+        self.assertNotIn('steps-0', ctx.exception.message_dict)
 
     def test_other_steps_carry_no_endpoint(self):
         cleaned = validate_automation(self.user, {

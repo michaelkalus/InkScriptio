@@ -474,7 +474,7 @@ class SendWebhookAction(Action):
         }
 
     def execute(self, run, step):
-        from core.automations import engine, webhooks
+        from core.automations import engine
         from core.models import WebhookDelivery
 
         order = step['order']
@@ -527,6 +527,53 @@ class SendWebhookAction(Action):
             return StepOutcome('failed', error=_(
                 'The automation run is no longer on this step, the webhook was not sent.'))
         delivery_id = str(delivery.id)
+        progress = {'tries': 0, 'posted': False}
+
+        def audit_outcome(success, status, tries):
+            try:
+                AuditEvent.log(
+                    AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
+                    details={'phase': 'outcome', 'attempt_id': delivery_id,
+                             'delivery_id': delivery_id, 'channel': self.external_channel,
+                             'success': success, 'status': status, 'tries': tries,
+                             'destination': host, 'ai_tool_result_id': summary_id,
+                             'run_id': run_id})
+            except Exception as exc:
+                logger.error('Automation %s step %s: outcome audit failed (%s)',
+                             run_id, order, type(exc).__name__)
+
+        try:
+            delivered, tries, last_status, stop_reason = self._send_series(
+                run, order, owner_id, endpoint_id, ctx, delivery, summary_id,
+                transcript_incomplete, progress)
+        except Exception as exc:
+            # Anything outside the expected failures (database error, signal build...):
+            # ids and the class name only, the row closed honestly, an outcome row.
+            logger.error('Automation %s step %s: webhook delivery %s failed unexpectedly (%s)',
+                         run_id, order, delivery_id, type(exc).__name__)
+            self._close_unexpected(delivery, progress, run_id, order)
+            audit_outcome(False, 'error', progress['tries'])
+            return StepOutcome('failed', error=_('The webhook could not be delivered.'))
+
+        audit_outcome(delivered, last_status, tries)
+
+        # 6. step result
+        if delivered:
+            return StepOutcome('done', {'delivery_id': delivery_id,
+                                        'ai_tool_result_id': summary_id})
+        if stop_reason:
+            return StepOutcome('failed', error=stop_reason)
+        return StepOutcome('failed', error=_('The webhook could not be delivered.'))
+
+    def _send_series(self, run, order, owner_id, endpoint_id, ctx, delivery, summary_id,
+                     transcript_incomplete, progress):
+        """Steps 4 and 5 (tries, row outcome). Returns (delivered, tries, last_status,
+        stop_reason). progress['posted'] turns True right before the first POST."""
+        from core.automations import engine, webhooks
+        from core.models import WebhookDelivery
+
+        run_id = str(run.id)
+        delivery_id = str(delivery.id)
         body = json.dumps(webhooks.build_signal(
             delivery, run.automation_id, run.id, summary_id, transcript_incomplete),
             separators=(',', ':')).encode('utf-8')
@@ -544,15 +591,17 @@ class SendWebhookAction(Action):
                 stop_reason, ctx = self._checks(owner_id, endpoint_id)
             if stop_reason:
                 break
+            headers = self._headers(delivery_id, ctx['secret'], body)
+            progress['posted'] = True
             try:
-                result = webhooks.post(ctx['target'], body,
-                                       self._headers(delivery_id, ctx['secret'], body),
+                result = webhooks.post(ctx['target'], body, headers,
                                        ctx['site'].automation_webhook_allow_private)
             except Exception as exc:  # post never raises; keep the engine safe anyway
                 logger.error('Automation %s step %s: webhook transport raised (%s)',
                              run_id, order, type(exc).__name__)
                 result = webhooks.PostResult(None, 'error', False)
             tries += 1
+            progress['tries'] = tries
             last_status = str(result.code)[:20]
             WebhookDelivery.objects.filter(
                 pk=delivery.pk, status=WebhookDelivery.Status.PENDING,
@@ -565,30 +614,33 @@ class SendWebhookAction(Action):
             if not result.retryable:
                 break
 
-        # 5. outcome on the row and in the audit log
+        # 5. outcome on the row; a signal never attempted grants no read window
         final = WebhookDelivery.Status.DELIVERED if delivered else WebhookDelivery.Status.FAILED
+        update = {'status': final, 'tries': tries, 'last_status': last_status}
+        if tries == 0:
+            update['readable_until'] = timezone.now()
         WebhookDelivery.objects.filter(
-            pk=delivery.pk, status=WebhookDelivery.Status.PENDING,
-        ).update(status=final, tries=tries, last_status=last_status)
-        try:
-            AuditEvent.log(
-                AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
-                details={'phase': 'outcome', 'attempt_id': delivery_id,
-                         'delivery_id': delivery_id, 'channel': self.external_channel,
-                         'success': delivered, 'status': last_status, 'tries': tries,
-                         'destination': host, 'ai_tool_result_id': summary_id,
-                         'run_id': run_id})
-        except Exception as exc:
-            logger.error('Automation %s step %s: outcome audit failed (%s)',
-                         run_id, order, type(exc).__name__)
+            pk=delivery.pk, status=WebhookDelivery.Status.PENDING).update(**update)
+        return delivered, tries, last_status, stop_reason
 
-        # 6. step result
-        if delivered:
-            return StepOutcome('done', {'delivery_id': delivery_id,
-                                        'ai_tool_result_id': summary_id})
-        if stop_reason:
-            return StepOutcome('failed', error=stop_reason)
-        return StepOutcome('failed', error=_('The webhook could not be delivered.'))
+    @staticmethod
+    def _close_unexpected(delivery, progress, run_id, order):
+        """Close a pending row after an unexpected error. No POST made: failed, read
+        window ended. A POST may have gone out: unknown (the receiver may have it),
+        the read window stays. Never raises."""
+        from core.models import WebhookDelivery
+        try:
+            if progress['posted']:
+                update = {'status': WebhookDelivery.Status.UNKNOWN}
+            else:
+                update = {'status': WebhookDelivery.Status.FAILED,
+                          'readable_until': timezone.now()}
+            WebhookDelivery.objects.filter(
+                pk=delivery.pk, status=WebhookDelivery.Status.PENDING,
+            ).update(tries=progress['tries'], last_status='error', **update)
+        except Exception as exc:
+            logger.error('Automation %s step %s: delivery row not closed (%s)',
+                         run_id, order, type(exc).__name__)
 
 
 REGISTRY = {action.key: action for action in (
