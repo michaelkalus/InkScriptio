@@ -213,6 +213,43 @@ class SendEmailTest(EmailBase):
         self.assertFalse(outcome[0].details['success'])
         self.assertNotIn('secret detail', json.dumps(outcome[0].details))
 
+    def assert_clean_error_log(self, logs, marker):
+        self.assertTrue(logs.records)
+        for record in logs.records:
+            self.assertIsNone(record.exc_info)
+            self.assertNotIn(marker, record.getMessage())
+            self.assertNotIn(marker, str(record.args))
+
+    def test_send_failure_log_has_no_exception_text(self):
+        marker = 'MARKER-SUBJECT-LEAK'
+        with patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                   side_effect=smtplib.SMTPException(marker)):
+            with self.assertLogs('core.automations.actions', level='ERROR') as logs:
+                self.run_step()
+        self.assert_clean_error_log(logs, marker)
+        self.assertIn('SMTPException', logs.records[0].getMessage())
+
+    def test_attempt_failure_and_outcome_audit_logs_have_no_exception_text(self):
+        marker = 'MARKER-DB-LEAK'
+        with patch('core.automations.actions.AuditEvent.log', side_effect=RuntimeError(marker)):
+            with self.assertLogs('core.automations.actions', level='ERROR') as logs:
+                self.run_step()
+        self.assert_clean_error_log(logs, marker)
+
+    def test_outcome_audit_failure_log_has_no_exception_text(self):
+        marker = 'MARKER-OUTCOME-LEAK'
+        real = AuditEvent.log
+
+        def flaky(*args, **kwargs):
+            if (kwargs.get('details') or {}).get('phase') == 'outcome':
+                raise RuntimeError(marker)
+            return real(*args, **kwargs)
+
+        with patch('core.automations.actions.AuditEvent.log', side_effect=flaky):
+            with self.assertLogs('core.automations.actions', level='ERROR') as logs:
+                self.run_step()
+        self.assert_clean_error_log(logs, marker)
+
     def test_zero_sent_counts_as_failure(self):
         with patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
                    return_value=0):

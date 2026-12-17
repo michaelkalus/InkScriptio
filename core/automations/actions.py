@@ -143,8 +143,12 @@ def _claim_skip_notice(owner, checked_last_login):
     due = Q(automation_skip_notified_at__isnull=True)
     if checked_last_login is not None:
         due |= Q(automation_skip_notified_at__lt=checked_last_login)
-    return UserProfile.objects.filter(user_id=owner.pk).filter(due).update(
-        automation_skip_notified_at=timezone.now()) == 1
+    if checked_last_login is None:
+        still_checked = Q(user__last_login__isnull=True)
+    else:
+        still_checked = Q(user__last_login=checked_last_login)
+    return UserProfile.objects.filter(user_id=owner.pk).filter(due).filter(
+        still_checked).update(automation_skip_notified_at=timezone.now()) == 1
 
 
 def notify_outward_skipped(owner, checked_last_login):
@@ -276,8 +280,9 @@ class _EmailStepAction(Action):
             AuditEvent.log(
                 AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
                 details={'phase': 'attempt', **base})
-        except Exception:
-            logger.exception('Automation %s: attempt record failed, email not sent', run.id)
+        except Exception as exc:
+            logger.error('Automation %s step %s: attempt record failed, email not sent (%s)',
+                         run.id, order, type(exc).__name__)
             return StepOutcome('failed', error=_(
                 'The delivery could not be recorded, the email was not sent.'))
 
@@ -285,8 +290,9 @@ class _EmailStepAction(Action):
         try:
             self.send(run, owner, payload)
             success = True
-        except Exception:
-            logger.exception('Automation %s: email delivery failed', run.id)
+        except Exception as exc:
+            logger.error('Automation %s step %s: email delivery failed (%s)',
+                         run.id, order, type(exc).__name__)
         try:
             AuditEvent.log(
                 AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=owner,
@@ -294,8 +300,9 @@ class _EmailStepAction(Action):
                          'channel': self.external_channel, 'success': success,
                          'destination': destination, **extra_ids,
                          'run_id': str(run.id)})
-        except Exception:
-            logger.exception('Automation %s: outcome audit failed', run.id)
+        except Exception as exc:
+            logger.error('Automation %s step %s: outcome audit failed (%s)',
+                         run.id, order, type(exc).__name__)
         if not success:
             return StepOutcome('failed', error=_('The email could not be delivered.'))
         return StepOutcome('done', {**extra_ids, 'attempt_id': attempt_id})

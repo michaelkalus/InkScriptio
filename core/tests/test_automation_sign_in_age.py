@@ -231,12 +231,9 @@ class TaskSendTimeTest(SignInBase):
 
     def run_task(self, result, run_id):
         from core.tasks import generate_summary_task
-        try:
-            return generate_summary_task(
-                str(self.t.id), str(self.template.id), provider='anthropic',
-                result_id=str(result.id), automation_run_id=run_id)
-        except Exception:
-            return None
+        return generate_summary_task(
+            str(self.t.id), str(self.template.id), provider='anthropic',
+            result_id=str(result.id), automation_run_id=run_id)
 
     @patch('core.tasks._notify_automation')
     @patch('core.anthropic_utils.generate_summary_with_anthropic')

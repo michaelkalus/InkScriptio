@@ -155,6 +155,34 @@ class SkipNoticeTest(TestCase):
         # Had the check seen the new login, a notice would be due again.
         self.assertTrue(actions._claim_skip_notice(self.user, self.user.last_login))
 
+    def test_claim_refused_when_owner_signed_in_after_the_check(self):
+        notified = timezone.now() - timedelta(days=100)
+        UserProfile.objects.filter(user=self.user).update(
+            automation_skip_notified_at=notified)
+        # The check saw the stale value, then the owner signed in before the claim.
+        self.set_login(timezone.now())
+        with self.assertNumQueries(1):
+            self.assertFalse(actions._claim_skip_notice(self.user, self.stale))
+        profile = UserProfile.objects.get(user=self.user)
+        self.assertEqual(profile.automation_skip_notified_at, notified)
+
+    def test_claim_refused_when_never_signed_in_check_but_owner_signed_in(self):
+        self.set_login(timezone.now())
+        self.assertFalse(actions._claim_skip_notice(self.user, None))
+
+    def test_sign_in_between_check_and_claim_sends_nothing_then_one_later(self):
+        owner = User.objects.get(pk=self.user.pk)
+        self.set_login(timezone.now())  # signed in after the owner object was read
+        self.assertFalse(notify_outward_skipped(owner, self.stale))
+        self.assertEqual(mail.outbox, [])
+        self.assertIsNone(UserProfile.objects.get(
+            user=self.user).automation_skip_notified_at)
+        # that new sign-in expires later: one notice for the new period
+        self.set_login(timezone.now() - timedelta(days=45))
+        self.refuse()
+        self.refuse()
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_never_raises(self):
         with patch.object(actions, '_claim_skip_notice', side_effect=RuntimeError('x')):
             self.assertFalse(notify_outward_skipped(self.user, self.stale))
