@@ -110,8 +110,18 @@
                 </label>
                 {% endfor %}
             </div>
+            {% for value, label in key_form.fields.scopes.choices %}{% if value == 'automation' %}
+            <p class="mt-2 text-xs text-stone-500">
+                {% trans "A key that reads transcriptions announced by a webhook holds no other permission. Put it into the scenario that receives your webhook (for example Make or Power Automate)." %}
+            </p>
+            {% endif %}{% endfor %}
         </fieldset>
     </form>
+    {% if automation_key_hint %}
+    <p class="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
+        {% trans "One of your automations calls a webhook. To pick up the announced transcription, ask your administrator for a key with the permission to read transcriptions announced by a webhook." %}
+    </p>
+    {% endif %}
     {% else %}
     <p class="mt-4 rounded-md bg-stone-50 px-3 py-2 text-sm text-stone-600 ring-1 ring-stone-200">
         {% trans "The API is switched off by the administrator." %}

@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
@@ -59,15 +60,43 @@ class ApiKeyAdmin(ModelAdmin):
     readonly_fields = ('key_prefix', 'last_used_at', 'created_at')
     fields = ('owner', 'name', 'scopes', 'is_active', 'key_prefix', 'last_used_at', 'created_at')
 
+    # Owner and scopes of an existing key never change: a token must not move to
+    # another person or gain a permission quietly. Anything else = revoke and create.
+    LOCKED_ON_CHANGE = ('owner', 'scopes')
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = tuple(super().get_readonly_fields(request, obj))
+        if obj is not None:
+            fields += self.LOCKED_ON_CHANGE
+        return fields
+
     def save_model(self, request, obj, form, change):
-        if not change:
-            plaintext = ApiKey.generate_plaintext()
-            obj.key_prefix = plaintext[:12]
-            obj.key_hash = ApiKey.hash_key(plaintext)
-            # single-use server-side flash (NOT messages — default fallback
-            # message storage is cookie-backed)
-            request.session['new_api_key_admin'] = plaintext
-        super().save_model(request, obj, form, change)
+        if change:
+            # belt and braces: whatever reaches save_model, the stored values stay
+            stored = ApiKey.objects.filter(pk=obj.pk).values('owner_id', 'scopes').first()
+            if stored is not None:
+                obj.owner_id = stored['owner_id']
+                obj.scopes = stored['scopes']
+            super().save_model(request, obj, form, change)
+            return
+        plaintext = ApiKey.generate_plaintext()
+        obj.key_prefix = plaintext[:12]
+        obj.key_hash = ApiKey.hash_key(plaintext)
+        obj.scopes = ApiKey.validate_scopes(obj.scopes)
+        # the key row and its audit row are written together or not at all
+        with transaction.atomic():
+            super().save_model(request, obj, form, change)
+            AuditEvent.log(
+                AuditEvent.EventType.API_KEY_CREATED,
+                request=request,
+                user=request.user,
+                details={'key_id': str(obj.pk), 'name': obj.name,
+                         'key_prefix': obj.key_prefix, 'scopes': list(obj.scopes),
+                         'owner_id': obj.owner_id, 'created_by_admin': True},
+            )
+        # single-use server-side flash (NOT messages - default fallback message
+        # storage is cookie-backed), set only after both rows were written
+        request.session['new_api_key_admin'] = plaintext
 
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}
