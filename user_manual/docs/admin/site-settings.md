@@ -221,7 +221,10 @@ i vypnutá cloudová sumarizace se uplatní i zde. Každé spuštění a každé
 mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslání
 vzniká ještě před samotným odesláním. Výjimkou je upozornění o přeskočených
 krocích: je to servisní zpráva na vlastní adresu vlastníka, seznam kanálů se na
-ně nevztahuje a do auditu (`AUTOMATION_SKIP_NOTICE`) se zapisuje až po odeslání. Audit obsahuje jen identifikátory a názvy,
+ně nevztahuje a do auditu (`AUTOMATION_SKIP_NOTICE`) se zapisuje až po odeslání.
+Druhou výjimkou je testovací signál webhooku (**Poslat test** na stránce cílů):
+do auditu (`WEBHOOK_ENDPOINT_TESTED`) se zapisuje až po odeslání a nevzniká k němu
+záznam o doručení ani lhůta k vyzvednutí. Audit obsahuje jen identifikátory a názvy,
 nikdy text přepisu nebo souhrnu.
 
 ## Sdílení (Sharing) { #sharing }

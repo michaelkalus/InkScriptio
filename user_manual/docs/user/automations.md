@@ -125,7 +125,7 @@ Co je dobré vědět:
 
 ## Vyzvednutí dat { #picking-up-the-data }
 
-### Co signál obsahuje
+### Co signál obsahuje { #what-the-signal-contains }
 
 Krok pošle `POST` s tělem JSON jako toto:
 
@@ -174,7 +174,7 @@ První požadavek vrátí detail včetně posledního souhrnu, druhý text (form
 ### Příklad: Make
 
 1. V Make vytvořte scénář začínající modulem **Webhooks → Custom webhook**, přidejte webhook a zkopírujte jeho adresu.
-2. V Inkscriptio ji přidejte jako cíl a klikněte na **Poslat test**; Make se z něj naučí strukturu signálu.
+2. V Inkscriptio ji přidejte jako cíl a klikněte na **Poslat test**, abyste ověřili spojení (a podpis, pokud ho ověřujete). Testovací signál nese jen `event`, `delivery_id` a `sent_at`, takže se z něj Make strukturu skutečného signálu nenaučí. Datovou strukturu webhooku nastavte podle vzoru `transcription.ready` v části [Co signál obsahuje](#what-the-signal-contains) (vložte ho jako vzorový JSON při přidání datové struktury), nebo ji nechte Make naučit ze skutečného běhu (**Redetermine data structure** a pak nechte automatizaci jednou proběhnout).
 3. Přidejte filtr `event` = `transcription.ready` (testovací signál má `ping`).
 4. Volitelně si `delivery_id` ukládejte do **Data store** a skončete, když už tam je.
 5. Přidejte **HTTP → Make a request**: metoda `GET`, URL = adresa vašeho serveru, za ní `transcription.content_path` a `?format=text`, hlavička `Authorization` = `Bearer <váš klíč>`.
@@ -183,7 +183,7 @@ První požadavek vrátí detail včetně posledního souhrnu, druhý text (form
 ### Příklad: Power Automate
 
 1. Vytvořte tok se spouštěčem **When an HTTP request is received** (kdo může spustit: kdokoli). Po uložení zkopírujte vygenerovanou adresu a přidejte ji v Inkscriptio jako cíl. Administrátor musí povolit jejího hostitele (například `*.logic.azure.com`).
-2. Klikněte na **Poslat test** a z přijatého těla vygenerujte schéma spouštěče.
+2. Klikněte na **Poslat test**, abyste ověřili spojení (a podpis, pokud ho ověřujete). Testovací signál nese jen `event`, `delivery_id` a `sent_at`, schéma z něj proto negenerujte: ve spouštěči zvolte **Use sample payload to generate schema** a vložte vzor `transcription.ready` z části [Co signál obsahuje](#what-the-signal-contains), nebo použijte tělo skutečného běhu (historie běhů toku).
 3. Přidejte **Podmínku** `event` je rovno `transcription.ready`.
 4. Přidejte akci **HTTP**: metoda `GET`, URI = adresa vašeho serveru, za ní `content_path` a `?format=text`, hlavička `Authorization: Bearer <váš klíč>`.
 

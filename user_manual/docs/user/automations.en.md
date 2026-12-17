@@ -125,7 +125,7 @@ What you need to know:
 
 ## Picking up the data { #picking-up-the-data }
 
-### What the signal contains
+### What the signal contains { #what-the-signal-contains }
 
 The step sends `POST` with a JSON body like this:
 
@@ -174,7 +174,7 @@ The first request returns the detail including the latest summary, the second th
 ### Example: Make
 
 1. In Make create a scenario starting with **Webhooks → Custom webhook**, add a webhook and copy its address.
-2. In Inkscriptio add it as an endpoint and click **Send test**; Make learns the structure of the signal from it.
+2. In Inkscriptio add it as an endpoint and click **Send test** to check the connection (and the signature, if you verify it). The test signal carries only `event`, `delivery_id` and `sent_at`, so Make cannot learn the structure of a real signal from it. Set the data structure of the webhook from the `transcription.ready` sample in [What the signal contains](#what-the-signal-contains) (paste it as the JSON sample when you add the data structure), or let Make learn it from a real run (**Redetermine data structure**, then let the automation run once).
 3. Add a filter `event` = `transcription.ready` (the test signal has `ping`).
 4. Optionally keep `delivery_id` in a **Data store** and stop when it is already there.
 5. Add **HTTP → Make a request**: method `GET`, URL = your server address followed by `transcription.content_path` and `?format=text`, header `Authorization` = `Bearer <your key>`.
@@ -183,7 +183,7 @@ The first request returns the detail including the latest summary, the second th
 ### Example: Power Automate
 
 1. Create a flow with the trigger **When an HTTP request is received** (who can trigger: anyone). After saving, copy the generated address and add it in Inkscriptio as an endpoint. The administrator has to allow its host (for example `*.logic.azure.com`).
-2. Click **Send test** and use the received body to generate the schema of the trigger.
+2. Click **Send test** to check the connection (and the signature, if you verify it). The test signal carries only `event`, `delivery_id` and `sent_at`, so do not generate the schema from it: in the trigger choose **Use sample payload to generate schema** and paste the `transcription.ready` sample from [What the signal contains](#what-the-signal-contains), or use the body of a real run (the flow's run history).
 3. Add a **Condition** `event` is equal to `transcription.ready`.
 4. Add the **HTTP** action: method `GET`, URI = your server address followed by `content_path` and `?format=text`, header `Authorization: Bearer <your key>`.
 

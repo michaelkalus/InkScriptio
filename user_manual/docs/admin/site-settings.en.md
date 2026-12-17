@@ -220,7 +220,9 @@ the system is written to the audit log (`AUTOMATION_*` events); the record of a
 send is written before the send itself. The one exception is the notice about
 skipped steps: it is a service message to the owner's own address, the channel
 list does not apply to it and it is audited (`AUTOMATION_SKIP_NOTICE`) after it
-is sent. The audit log holds identifiers and
+is sent. A webhook test signal (**Send test** on the endpoints page) is the other
+exception: it is audited (`WEBHOOK_ENDPOINT_TESTED`) after it was sent, and it
+creates no delivery row and no pick-up window. The audit log holds identifiers and
 names only, never transcript or summary text.
 
 ## Sharing { #sharing }
