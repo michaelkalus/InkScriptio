@@ -151,6 +151,15 @@ navíc přestanou číst samy, jakmile se vlastník déle než
 `api_read_sign_in_max_age_days` (výchozí 30 dní) nepřihlásí do webu; nahrávací
 klíče (`upload`) dál fungují až do deaktivace.
 
+Stejný limit se vztahuje na odchozí kroky automatizací: e-mail se souhrnem a
+cloudový souhrn spuštěný automatizací (režim Cloud) vyžadují, aby se vlastník
+v limitu přihlásil. Jinak se e-mail neodešle a cloudový souhrn selže (ani jedno
+se později nedoručí ani nevytvoří) a vlastník dostane jedno upozornění bez obsahu
+na každé období bez přihlášení (pokud se ho nepodaří doručit, neopakuje se); v režimu Automaticky vzniká souhrn v lokálním
+modelu, nic se nepřeskočí a upozornění nepřijde
+(`Automation Skip Notice` v auditu). Upozornění si sleduje sloupec
+`automation_skip_notified_at` v profilu.
+
 ## API klíče
 
 Uživatelé si klíče vytvářejí a ruší sami v **Nastavení → API klíče**.

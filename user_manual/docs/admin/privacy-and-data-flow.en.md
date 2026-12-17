@@ -127,6 +127,13 @@ the user connected through MCP. Therefore:
 - reading needs a **recent web sign-in** (30 days by default,
   `api_read_sign_in_max_age_days`), so a key does not outlive a person's
   removal from SSO by more than that period;
+- for the same reason, after that period the outgoing steps of automations
+  are refused for an owner who has not signed in: the email with the summary is
+  not sent and a Cloud-mode summary fails, neither is delivered later; a
+  summary in Automatic mode is made by the local model without a notice. Both
+  refusals count toward one notice without content for each period without a
+  sign-in; if that one email cannot be delivered it is not repeated. The
+  notification email (`email_notification`) carries links only;
 - every read and every search is audited (`API Read`, `API Search`) with
   identifiers, the key prefix and, for shared transcriptions, the share ids.
   Text, summaries and the search query are never written to the audit log; for

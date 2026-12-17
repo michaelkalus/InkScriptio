@@ -67,6 +67,8 @@ def describe_automation(automation):
             steps.append(_('Summary (%(template)s)') % {'template': template_name})
         elif step.action_type == 'send_email':
             steps.append(_('Email'))
+        elif step.action_type == 'send_notification':
+            steps.append(_('Notification'))
         else:
             steps.append(_('Unknown action'))
     return {'start': start, 'steps': steps}
@@ -216,6 +218,7 @@ def _editor_context(request, instance, state, errors, site):
     email_action = get_action('send_email')
     cloud_reason = summary_action.cloud_unavailable_reason(user, site)
     email_reason = email_action.availability(user, site)
+    notification_reason = get_action('send_notification').availability(user, site)
 
     errors = errors or {}
     steps_json = []
@@ -250,6 +253,7 @@ def _editor_context(request, instance, state, errors, site):
         'tag_modes': Automation.TagMode.choices,
         'cloud_reason': cloud_reason,
         'email_reason': email_reason,
+        'notification_reason': notification_reason,
         'action_labels': action_labels,
         'invalid_reason': instance.get_invalid_reason() if instance is not None else '',
         'editor_data': {
@@ -258,6 +262,7 @@ def _editor_context(request, instance, state, errors, site):
             'trigger_type': state['trigger_type'],
             'cloud_locked': bool(cloud_reason),
             'email_locked': bool(email_reason),
+            'notification_locked': bool(notification_reason),
             'action_labels': action_labels,
             'choose_action': _('Choose an action'),
             'trigger_labels': {value: str(label) for value, label in Automation.Trigger.choices},

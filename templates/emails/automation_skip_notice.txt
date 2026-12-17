@@ -1,0 +1,11 @@
+{% load i18n %}{% autoescape off %}{% trans "Automation steps are being skipped" %}
+=====================
+
+{% blocktrans %}Hello {{ username }},{% endblocktrans %}
+
+{% trans "Your automations skipped a step that sends results out of the application, because you have not signed in to the web application for too long. Skipped steps are not delivered later." %}
+
+{% trans "Sign in to the web application to allow outgoing steps again:" %} {{ login_url }}
+
+---
+{% trans "You get this notice once for each period without a sign-in." %}{% endautoescape %}

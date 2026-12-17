@@ -1286,11 +1286,13 @@ class SiteSettings(models.Model):
         help_text=_('Allow devices and applications (e.g. Claude) to use the API with personal API keys.')
     )
     api_read_sign_in_max_age_days = models.PositiveIntegerField(
-        _('API read: sign-in max age (days)'),
+        _('Sign-in max age for API reads and outgoing automation steps (days)'),
         default=30, null=True, blank=True,
-        help_text=_('A key with the read scope works only while its owner has signed in to the web '
-                    'application within this many days, so a person removed from SSO also loses '
-                    'API read access. Empty = no limit.')
+        help_text=_('A key with the read scope works only while its owner has signed in to '
+                    'the web application within this many days, and so do outgoing automation '
+                    'steps (e-mail with a summary, cloud summaries started by automations), so '
+                    'a person removed from SSO also loses API read access and these automation '
+                    'steps. Empty = no limit.')
     )
     mcp_enabled = models.BooleanField(
         _('MCP enabled'),
@@ -1359,7 +1361,10 @@ class SiteSettings(models.Model):
         default=20,
         help_text=_('Maximum number of summaries automations may generate per user per hour')
     )
-    AUTOMATION_CHANNEL_CHOICES = [('email', _('Email'))]
+    AUTOMATION_CHANNEL_CHOICES = [
+        ('email', _('Email with summary')),
+        ('email_notification', _('Email notification (no content)')),
+    ]
 
     def is_automation_channel_enabled(self, channel):
         return channel in (self.automation_external_channels or [])
@@ -1631,6 +1636,14 @@ class UserProfile(models.Model):
         default=False,
         help_text=_('Let the next SSO sign-in with the email address of this account '
                     'bind to it. Switched off again once used')
+    )
+
+    # Skip notice: when the owner was last told that outgoing automation steps
+    # are skipped (claimed by a conditional UPDATE, see notify_outward_skipped)
+    automation_skip_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=_('When the account was last told that outgoing automation steps are skipped')
     )
 
     # Language preference

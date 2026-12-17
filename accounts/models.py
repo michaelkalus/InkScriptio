@@ -53,6 +53,7 @@ class AuditEvent(models.Model):
         AUTOMATION_DELETED = 'automation_deleted', _('Automation Deleted')
         AUTOMATION_RUN = 'automation_run', _('Automation Run')
         AUTOMATION_EXTERNAL_SEND = 'automation_external_send', _('Automation External Send')
+        AUTOMATION_SKIP_NOTICE = 'automation_skip_notice', _('Automation Skip Notice')
         SSO_IDENTITY_LINKED = 'sso_identity_linked', _('SSO Identity Linked')
         SSO_LINK_REFUSED = 'sso_link_refused', _('SSO Link Refused')
         SHARE_CREATED = 'share_created', _('Share Created')

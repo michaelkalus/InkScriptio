@@ -1,0 +1,14 @@
+{% load i18n %}{% autoescape off %}{% trans "Automation finished" %}
+=====================
+
+{% blocktrans %}Hello {{ username }},{% endblocktrans %}
+
+{% trans "One of your automations has finished. Open the transcription to see the result." %}
+{% if transcript_incomplete %}
+{% trans "Note: the automation ran on an incomplete transcript - some parts of the recording could not be transcribed." %}
+{% endif %}
+{% trans "View transcription:" %} {{ detail_url }}
+
+---
+{% trans "This email was sent by one of your automations." %}
+{% trans "Manage automations" %}: {{ automations_url }}{% endautoescape %}
