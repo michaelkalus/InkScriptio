@@ -235,11 +235,15 @@ class TransportTest(TransportTestBase):
                    '::ffff:0:a00:5',           # SIIT IPv4-translated (::ffff:0:0:0/96)
                    '::5db8:d822:0:1',          # elsewhere in ::/8 (no public address there)
                    '224.0.0.1', '239.1.2.3',   # IPv4 multicast (224.0.0.0/4)
-                   'ff0e::1'):                 # IPv6 global-scope multicast
+                   'ff0e::1',                  # IPv6 global-scope multicast
+                   'ff02::1',                  # IPv6 link-local multicast
+                   'fec0::1',                  # deprecated site-local (is_global on 3.11)
+                   'fc00::1',                  # unique-local (fc00::/7)
+                   'fe80::1'):                 # link-local
             with self.subTest(ip=ip):
                 net = FakeNet()
                 result, _gai = self.run_post(net, answers=(ip,))
-                self.assertEqual(result, webhooks.PostResult(None, 'private_address', False))
+                self.assertEqual(result, webhooks.PostResult(None, 'private_address', False, False))
                 self.assertEqual(net.sockets, [])
                 self.assertEqual(net.sent, b'')
 
@@ -268,7 +272,7 @@ class TransportTest(TransportTestBase):
         result, _gai = self.run_post(net, getaddrinfo=gai)
         self.assertEqual(result.code, '200')
         self.assertEqual(gai.call_count, 1)                 # resolved exactly once
-        self.assertEqual(gai.call_args.args[0], 'prod-1.westeurope.logic.azure.com')
+        self.assertEqual(gai.call_args.args[0], 'prod-1.westeurope.logic.azure.com.')
         self.assertEqual(net.connects, [(socket.AF_INET, (PUBLIC_V4, 443))])
 
     def test_next_checked_address_tried_when_first_refuses(self):
@@ -305,6 +309,18 @@ class TransportTest(TransportTestBase):
                          ['Connection: close'])
         self.assertFalse([line for line in lines if line.lower().startswith('transfer-encoding')])
 
+    def test_resolver_gets_the_absolute_name_tls_and_host_header_do_not(self):
+        # The trailing root dot keeps a resolver search list from appending a suffix.
+        net = FakeNet()
+        result, gai = self.run_post(net)
+        self.assertEqual(result.code, '200')
+        self.assertEqual(gai.call_args.args[0], 'prod-1.westeurope.logic.azure.com.')
+        self.assertEqual(net.server_hostnames, ['prod-1.westeurope.logic.azure.com'])
+        lines, _body = self.request_head(net)
+        self.assertIn('Host: prod-1.westeurope.logic.azure.com', lines)
+        self.assertFalse([line for line in lines if line.lower().startswith('host:')
+                          and line.endswith('.')])
+
     def test_tls_context_ignores_sslkeylogfile(self):
         path = os.path.join(tempfile.gettempdir(), f'keylog-test-{uuid.uuid4().hex}.txt')
         try:
@@ -326,7 +342,7 @@ class TransportTest(TransportTestBase):
             with self.subTest(target=target, headers=list(headers)):
                 net = FakeNet()
                 result, gai = self.run_post(net, target=target, headers=headers)
-                self.assertEqual(result, webhooks.PostResult(None, 'error', False))
+                self.assertEqual(result, webhooks.PostResult(None, 'error', False, False))
                 self.assertEqual(net.sent, b'')
                 self.assertEqual(net.sockets, [])
                 gai.assert_not_called()
@@ -380,7 +396,7 @@ class TransportTest(TransportTestBase):
             with self.subTest(headers=list(headers)):
                 net = FakeNet()
                 result, _gai = self.run_post(net, headers=headers)
-                self.assertEqual(result, webhooks.PostResult(None, 'error', False))
+                self.assertEqual(result, webhooks.PostResult(None, 'error', False, False))
                 self.assertEqual(net.sent, b'')
 
     def test_bad_request_target_refused(self):
@@ -415,7 +431,7 @@ class TransportTest(TransportTestBase):
                     thread.join(2)
         self.assertTrue(started.is_set())
         self.assertLess(elapsed, 2)          # gave up at the deadline, did not wait for DNS
-        self.assertEqual(result, webhooks.PostResult(None, 'timeout', True))
+        self.assertEqual(result, webhooks.PostResult(None, 'timeout', True, False))
         self.assertEqual(net.sockets, [])
         self.assertEqual(net.sent, b'')
         self.assertFalse([t for t in threading.enumerate() if t.name == webhooks.DNS_THREAD_NAME])
@@ -431,12 +447,43 @@ class TransportTest(TransportTestBase):
         self.assertEqual(net.timeouts, sorted(net.timeouts, reverse=True))
         self.assertLess(net.timeouts[-1], webhooks.DEADLINE_SECONDS - 5)
 
-    def test_deadline_passed_before_sending_is_timeout(self):
-        net = FakeNet()
-        clock = iter([100.0, 100.5] + [111.0] * 200)
-        with mock.patch.object(webhooks.time, 'monotonic', lambda: next(clock)):
+    def run_with_clock_jump(self, net, jump_in):
+        """run_post with a clock at 100.0 that jumps past the deadline inside `jump_in`
+        ('context': while the TLS context is built, 'handshake': during wrap_socket)."""
+        now = [100.0]
+        real_context, real_wrap = net.tls_context, FakeContext.wrap_socket
+
+        def slow_context():
+            if jump_in == 'context':
+                now[0] = 111.0              # loading trust roots took the rest of the budget
+            return real_context()
+
+        def slow_wrap(ctx, sock, server_hostname=None, **kwargs):
+            tls = real_wrap(ctx, sock, server_hostname=server_hostname, **kwargs)
+            if jump_in == 'handshake':
+                now[0] = 111.0
+            return tls
+
+        net.tls_context = slow_context
+        with mock.patch.object(webhooks.time, 'monotonic', lambda: now[0]), \
+                mock.patch.object(FakeContext, 'wrap_socket', slow_wrap):
             result, _gai = self.run_post(net)
-        self.assertEqual(result, webhooks.PostResult(None, 'timeout', True))
+        return result
+
+    def test_deadline_passed_while_building_tls_context_is_timeout_without_handshake(self):
+        net = FakeNet()
+        result = self.run_with_clock_jump(net, 'context')
+        self.assertEqual((result.status, result.code, result.retryable), (None, 'timeout', True))
+        self.assertEqual(net.server_hostnames, [])         # no handshake started
+        self.assertEqual(net.sent, b'')
+        self.assertEqual(len(net.connects), 1)              # the TCP connect happened in time
+
+    def test_deadline_passed_before_sending_is_timeout(self):
+        # Runs through _exchange: connected, handshake done, then the budget is gone.
+        net = FakeNet()
+        result = self.run_with_clock_jump(net, 'handshake')
+        self.assertEqual((result.status, result.code, result.retryable), (None, 'timeout', True))
+        self.assertEqual(net.server_hostnames, ['prod-1.westeurope.logic.azure.com'])
         self.assertEqual(net.sent, b'')
 
     def test_slow_response_is_timeout(self):
@@ -471,7 +518,7 @@ class TransportTest(TransportTestBase):
             result, gai = self.run_post(net)
         self.assertEqual(result.code, '200')
         self.assertEqual(net.connects, [(socket.AF_INET, (PUBLIC_V4, 443))])
-        self.assertEqual(gai.call_args.args[0], 'prod-1.westeurope.logic.azure.com')
+        self.assertEqual(gai.call_args.args[0], 'prod-1.westeurope.logic.azure.com.')
         lines, _body = self.request_head(net)
         self.assertFalse([line for line in lines
                           if line.lower().startswith(('authorization', 'proxy-'))])
@@ -496,18 +543,75 @@ class TransportTest(TransportTestBase):
 
     def test_transport_failures_map_to_codes(self):
         cases = [
-            (dict(connect_error=socket.timeout()), ('timeout', True)),
-            (dict(connect_error=ConnectionRefusedError()), ('refused', True)),
-            (dict(connect_error=OSError('unreachable')), ('refused', True)),
-            (dict(tls_error=ssl.SSLCertVerificationError('bad cert')), ('tls', False)),
-            (dict(tls_error=ssl.SSLError('handshake')), ('tls', True)),
-            (dict(tls_error=socket.timeout()), ('timeout', True)),
-            (dict(send_error=ConnectionResetError()), ('error', True)),
+            (dict(connect_error=socket.timeout()), ('timeout', True, False)),
+            (dict(connect_error=ConnectionRefusedError()), ('refused', True, False)),
+            (dict(connect_error=OSError('unreachable')), ('refused', True, False)),
+            (dict(tls_error=ssl.SSLCertVerificationError('bad cert')), ('tls', False, False)),
+            (dict(tls_error=ssl.SSLError('handshake')), ('tls', True, False)),
+            (dict(tls_error=socket.timeout()), ('timeout', True, False)),
+            (dict(send_error=ConnectionResetError()), ('error', True, True)),
         ]
-        for kwargs, (code, retryable) in cases:
+        for kwargs, (code, retryable, sent) in cases:
             with self.subTest(code=code, kwargs=list(kwargs)):
                 result, _gai = self.run_post(FakeNet(**kwargs))
-                self.assertEqual(result, webhooks.PostResult(None, code, retryable))
+                self.assertEqual(result, webhooks.PostResult(None, code, retryable, sent))
+
+    def test_sent_says_whether_request_bytes_were_written(self):
+        not_written = {
+            'dns': dict(getaddrinfo=mock.Mock(side_effect=socket.gaierror(-2, 'x'))),
+            'private_address': dict(answers=(PRIVATE_V4,)),
+            'connect refused': dict(net=FakeNet(connect_error=ConnectionRefusedError())),
+            'connect timeout': dict(net=FakeNet(connect_error=socket.timeout())),
+            'tls certificate': dict(net=FakeNet(tls_error=ssl.SSLCertVerificationError('x'))),
+            'tls': dict(net=FakeNet(tls_error=ssl.SSLError('x'))),
+            'bad header': dict(headers={'X-A': 'v\r\n'}),
+        }
+        for label, kwargs in not_written.items():
+            with self.subTest(label=label):
+                net = kwargs.pop('net', FakeNet())
+                result, _gai = self.run_post(net, **kwargs)
+                self.assertIsNone(result.status)
+                self.assertIs(result.sent, False)
+                self.assertEqual(net.sent, b'')
+        written = {
+            '200': FakeNet(),
+            '500': FakeNet(response=b'HTTP/1.1 500 Internal\r\n\r\n'),
+            'closed without answer': FakeNet(response=b''),
+            'reset while sending': FakeNet(send_error=ConnectionResetError()),
+        }
+        for label, net in written.items():
+            with self.subTest(label=label):
+                result, _gai = self.run_post(net)
+                self.assertIs(result.sent, True)
+
+    def test_sent_false_for_timeout_before_the_write_true_for_timeout_after(self):
+        self.assertIs(self.run_with_clock_jump(FakeNet(), 'context').sent, False)
+        self.assertIs(self.run_with_clock_jump(FakeNet(), 'handshake').sent, False)
+
+        class SlowTLS(FakeTLSSocket):
+            def recv(self, n):
+                raise socket.timeout()
+
+        net = FakeNet()
+        with mock.patch.object(FakeContext, 'wrap_socket',
+                               lambda self, sock, server_hostname=None, **kw: SlowTLS(net)):
+            result, _gai = self.run_post(net)
+        self.assertEqual((result.code, result.sent), ('timeout', True))
+        # Deadline reached while waiting for the status line (raised by _remaining).
+        now = [100.0]
+
+        class LateTLS(FakeTLSSocket):
+            def sendall(self, data):
+                super().sendall(data)
+                now[0] = 111.0
+
+        net = FakeNet()
+        with mock.patch.object(webhooks.time, 'monotonic', lambda: now[0]), \
+                mock.patch.object(FakeContext, 'wrap_socket',
+                                  lambda self, sock, server_hostname=None, **kw: LateTLS(net)):
+            result, _gai = self.run_post(net)
+        self.assertEqual((result.code, result.sent), ('timeout', True))
+        self.assertNotEqual(net.sent, b'')
 
     def test_dns_failure(self):
         for gai in (mock.Mock(side_effect=socket.gaierror(-2, 'Name or service not known')),
@@ -515,7 +619,7 @@ class TransportTest(TransportTestBase):
             with self.subTest(gai=gai):
                 net = FakeNet()
                 result, _gai = self.run_post(net, getaddrinfo=gai)
-                self.assertEqual(result, webhooks.PostResult(None, 'dns', True))
+                self.assertEqual(result, webhooks.PostResult(None, 'dns', True, False))
                 self.assertEqual(net.sockets, [])
 
     def test_never_raises(self):

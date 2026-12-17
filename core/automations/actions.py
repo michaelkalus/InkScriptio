@@ -533,7 +533,7 @@ class SendWebhookAction(Action):
             return StepOutcome('failed', error=_(
                 'The automation run is no longer on this step, the webhook was not sent.'))
         delivery_id = str(delivery.id)
-        progress = {'tries': 0, 'posted': False}
+        progress = {'tries': 0, 'posted': False, 'in_post': False, 'sent': False}
 
         def audit_outcome(success, status, tries):
             try:
@@ -575,7 +575,9 @@ class SendWebhookAction(Action):
     def _send_series(self, run, order, owner_id, endpoint_id, ctx, delivery, summary_id,
                      transcript_incomplete, progress):
         """Steps 4 and 5 (tries, row outcome). Returns (delivered, tries, last_status,
-        stop_reason). progress['posted'] turns True right before the first POST."""
+        stop_reason). progress['posted'] turns True right before the first POST,
+        progress['in_post'] is True while a POST call is running, progress['sent']
+        turns True once a POST reported that request bytes may have been written."""
         from core.automations import engine, webhooks
         from core.models import WebhookDelivery
 
@@ -600,13 +602,17 @@ class SendWebhookAction(Action):
                 break
             headers = self._headers(delivery_id, ctx['secret'], body)
             progress['posted'] = True
+            progress['in_post'] = True
             try:
                 result = webhooks.post(ctx['target'], body, headers,
                                        ctx['site'].automation_webhook_allow_private)
             except Exception as exc:  # post never raises; keep the engine safe anyway
                 logger.error('Automation %s step %s: webhook transport raised (%s)',
                              run_id, order, type(exc).__name__)
-                result = webhooks.PostResult(None, 'error', False)
+                result = webhooks.PostResult(None, 'error', False)   # sent unknown: True
+            if result.sent:
+                progress['sent'] = True
+            progress['in_post'] = False
             tries += 1
             progress['tries'] = tries
             last_status = str(result.code)[:20]
@@ -621,10 +627,11 @@ class SendWebhookAction(Action):
             if not result.retryable:
                 break
 
-        # 5. outcome on the row; a signal never attempted grants no read window
+        # 5. outcome on the row; a signal of which no byte was written (never
+        # attempted, or every try refused before the write) grants no read window
         final = WebhookDelivery.Status.DELIVERED if delivered else WebhookDelivery.Status.FAILED
         update = {'status': final, 'tries': tries, 'last_status': last_status}
-        if tries == 0:
+        if not delivered and not progress.get('sent'):
             update['readable_until'] = timezone.now()
         WebhookDelivery.objects.filter(
             pk=delivery.pk, status=WebhookDelivery.Status.PENDING).update(**update)
@@ -632,12 +639,13 @@ class SendWebhookAction(Action):
 
     @staticmethod
     def _close_unexpected(delivery, progress, run_id, order):
-        """Close a pending row after an unexpected error. No POST made: failed, read
-        window ended. A POST may have gone out: unknown (the receiver may have it),
-        the read window stays. Never raises."""
+        """Close a pending row after an unexpected error. No request byte written
+        (no POST made, or every POST reported sent=False): failed, read window
+        ended. A POST may have gone out, or one was interrupted: unknown (the
+        receiver may have it), the read window stays. Never raises."""
         from core.models import WebhookDelivery
         try:
-            if progress['posted']:
+            if progress.get('sent') or progress.get('in_post'):
                 update = {'status': WebhookDelivery.Status.UNKNOWN}
             else:
                 update = {'status': WebhookDelivery.Status.FAILED,

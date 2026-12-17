@@ -642,6 +642,68 @@ class SendPhaseFailureTest(WebhookBase):
         self.assertEqual(len(self.events('outcome')), 1)
 
 
+class ReadWindowWithoutWriteTest(WebhookBase):
+    """A series in which no request byte was written grants no read window."""
+
+    DNS = PostResult(None, 'dns', True, False)
+
+    def test_three_dns_failures_close_the_window(self):
+        run = self.start()
+        post, _sleep = self.advance(run, results=(self.DNS, self.DNS, self.DNS))
+        self.assertEqual(post.call_count, 3)
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.tries, delivery.last_status),
+                         (WebhookDelivery.Status.FAILED, 3, 'dns'))
+        self.assertLessEqual(delivery.readable_until, timezone.now())
+        self.assertEqual(self.refresh(run).status, AutomationRun.Status.FAILED)
+
+    def test_tls_certificate_failure_closes_the_window(self):
+        run = self.start()
+        post, _sleep = self.advance(run, results=(PostResult(None, 'tls', False, False),))
+        self.assertEqual(post.call_count, 1)
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.last_status),
+                         (WebhookDelivery.Status.FAILED, 'tls'))
+        self.assertLessEqual(delivery.readable_until, timezone.now())
+
+    def test_500_after_the_write_keeps_the_window(self):
+        run = self.start()
+        error = PostResult(500, '500', True, True)
+        post, _sleep = self.advance(run, results=(error, error, error))
+        self.assertEqual(post.call_count, 3)
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual((delivery.status, delivery.last_status),
+                         (WebhookDelivery.Status.FAILED, '500'))
+        self.assertGreater(delivery.readable_until, timezone.now())
+
+    def test_one_written_try_among_unwritten_ones_keeps_the_window(self):
+        run = self.start()
+        written = PostResult(None, 'timeout', True, True)
+        self.advance(run, results=(self.DNS, written, self.DNS))
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual(delivery.status, WebhookDelivery.Status.FAILED)
+        self.assertGreater(delivery.readable_until, timezone.now())
+
+    def test_error_after_an_unwritten_try_fails_and_closes_the_window(self):
+        # Catch-all path: the only POST wrote nothing, so the receiver cannot have it.
+        run = self.start()
+        real_filter = WebhookDelivery.objects.filter
+        calls = []
+
+        def flaky_filter(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:   # the row update right after the first POST
+                raise RuntimeError('boom')
+            return real_filter(*args, **kwargs)
+
+        with patch.object(WebhookDelivery.objects, 'filter', side_effect=flaky_filter):
+            post, _sleep = self.advance(run, results=(self.DNS,))
+        self.assertEqual(post.call_count, 1)
+        delivery = WebhookDelivery.objects.get()
+        self.assertEqual(delivery.status, WebhookDelivery.Status.FAILED)
+        self.assertLessEqual(delivery.readable_until, timezone.now())
+
+
 class InterruptionTest(WebhookBase):
     def age(self, run, minutes):
         old = timezone.now() - timedelta(minutes=minutes)

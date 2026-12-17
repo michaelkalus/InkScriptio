@@ -7,8 +7,9 @@ is where server-side request forgery is stopped. It is built directly on
 so that every transport rule is visible here and nothing is inherited from the
 environment:
 
-- the host is resolved exactly once, in a worker thread the caller stops
-  waiting for at the deadline (getaddrinfo cannot be interrupted);
+- the host is resolved exactly once, as an absolute name (trailing dot), in a
+  worker thread the caller stops waiting for at the deadline (getaddrinfo
+  cannot be interrupted);
 - unless private addresses are allowed, every resolved address must be global
   (IPv4-mapped IPv6 unwrapped first); a mix is refused;
 - the TCP connection goes to one of the checked addresses, always port 443;
@@ -50,7 +51,11 @@ DNS_THREAD_NAME = 'webhook-dns'
 # Byte cap for everything read: the final status line plus any interim 1xx responses.
 MAX_RESPONSE_HEAD = 4096
 
-PostResult = namedtuple('PostResult', ['status', 'code', 'retryable'])
+# sent: whether any request byte may have been written. False only when the
+# transport knows nothing went out (refused before the write: bad request, DNS,
+# address check, connect, TLS, deadline before sendall); True once sendall was
+# started, and for anything the transport cannot tell apart (the default).
+PostResult = namedtuple('PostResult', ['status', 'code', 'retryable', 'sent'], defaults=(True,))
 
 # Headers the transport always sets itself; a caller's value is dropped.
 _OWN_HEADERS = {'host', 'content-length', 'connection', 'transfer-encoding'}
@@ -66,14 +71,21 @@ _STATUS_RE = re.compile(rb'HTTP/1\.[01] ([1-9][0-9][0-9])(?: [^\r\n]*)?\r?\n')
 # IPv4-mapped addresses (::ffff:0:0/96) are unwrapped before this check.
 _REFUSED_V6 = tuple(ipaddress.ip_network(net) for net in (
     '2002::/16', '64:ff9b::/96', '64:ff9b:1::/48', '2001::/32', '::/8'))
+# The IPv6 rule is positive: only global unicast (2000::/3) can pass. is_global
+# alone is not enough, e.g. Python 3.11 still calls site-local fec0::/10 global.
+_GLOBAL_UNICAST_V6 = ipaddress.ip_network('2000::/3')
 
 
 class _Refused(Exception):
-    """Internal: stop with a fixed result (never leaves this module)."""
+    """Internal: stop with a fixed result (never leaves this module).
+
+    Raised before the request is written, so the result says sent=False;
+    _exchange turns one raised while reading the answer into sent=True.
+    """
 
     def __init__(self, result):
         super().__init__(result.code)
-        self.result = result
+        self.result = result._replace(sent=False)
 
 
 # ---------------------------------------------------------------------------
@@ -171,13 +183,18 @@ def _build_request(target, body, headers):
 
 
 def _resolve(host, deadline):
-    """getaddrinfo once, in a daemon thread; give up waiting at the deadline."""
+    """getaddrinfo once, in a daemon thread; give up waiting at the deadline.
+
+    The absolute name (trailing root dot) is resolved so that a resolver search
+    list cannot append a suffix; SNI, certificate check and Host keep `host`.
+    """
     box = {}
     done = threading.Event()
+    absolute = host + '.'   # _build_request already refused a name with a dot at an end
 
     def work():
         try:
-            box['answer'] = socket.getaddrinfo(host, PORT, socket.AF_UNSPEC, socket.SOCK_STREAM,
+            box['answer'] = socket.getaddrinfo(absolute, PORT, socket.AF_UNSPEC, socket.SOCK_STREAM,
                                                socket.IPPROTO_TCP)
         except Exception as exc:  # noqa: BLE001 - reported as a fixed code
             box['error'] = type(exc).__name__
@@ -193,11 +210,18 @@ def _resolve(host, deadline):
 
 
 def _public(ip):
-    """True only for a global unicast address outside the IPv4-embedding IPv6 ranges."""
+    """True only for a global unicast address outside the IPv4-embedding IPv6 ranges.
+
+    IPv6 (already unwrapped from IPv4-mapped) must lie in 2000::/3, outside the
+    refused ranges, and pass the generic checks too.
+    """
     if not ip.is_global or ip.is_multicast:
         return False
-    if ip.version == 6 and any(ip in net for net in _REFUSED_V6):
-        return False
+    if ip.version == 6:
+        if ip not in _GLOBAL_UNICAST_V6:
+            return False
+        if any(ip in net for net in _REFUSED_V6):
+            return False
     return True
 
 
@@ -239,7 +263,7 @@ def _close(sock):
 def _exchange(host, addresses, request, deadline):
     """Connect to a checked address, TLS with the host name, send, read the status line."""
     raw = None
-    last = PostResult(None, 'refused', True)
+    last = PostResult(None, 'refused', True, False)
     for family, dial in addresses:
         sock = None
         try:
@@ -252,12 +276,12 @@ def _exchange(host, addresses, request, deadline):
         except TimeoutError as exc:
             _close(sock)
             _log_failure('timeout', exc)
-            last = PostResult(None, 'timeout', True)
+            last = PostResult(None, 'timeout', True, False)
             continue
         except OSError as exc:
             _close(sock)
             _log_failure('refused', exc)
-            last = PostResult(None, 'refused', True)
+            last = PostResult(None, 'refused', True, False)
             continue
         raw = sock
         break
@@ -267,31 +291,41 @@ def _exchange(host, addresses, request, deadline):
     conn = None
     try:
         try:
+            # The context first (loading trust roots takes time), then the budget
+            # that is really left for the handshake.
+            context = _tls_context()
             raw.settimeout(_remaining(deadline))
-            conn = _tls_context().wrap_socket(raw, server_hostname=host)
+            conn = context.wrap_socket(raw, server_hostname=host)
         except TimeoutError as exc:
             _log_failure('timeout', exc)
-            return PostResult(None, 'timeout', True)
+            return PostResult(None, 'timeout', True, False)
         except ssl.SSLCertVerificationError as exc:
             _log_failure('tls', exc)
-            return PostResult(None, 'tls', False)
+            return PostResult(None, 'tls', False, False)
         except ssl.SSLError as exc:
             _log_failure('tls', exc)
-            return PostResult(None, 'tls', True)
+            return PostResult(None, 'tls', True, False)
         except OSError as exc:
             _log_failure('error', exc)
-            return PostResult(None, 'error', True)
+            return PostResult(None, 'error', True, False)
 
+        written = False
         try:
-            conn.settimeout(_remaining(deadline))
+            conn.settimeout(_remaining(deadline))   # the budget left, right before the write
+            written = True
             conn.sendall(request)
             return _read_status(conn, deadline)
+        except _Refused as refused:
+            if not written:
+                raise
+            _log_failure(refused.result.code)       # deadline while waiting for the answer
+            return refused.result._replace(sent=True)
         except TimeoutError as exc:
             _log_failure('timeout', exc)
-            return PostResult(None, 'timeout', True)
+            return PostResult(None, 'timeout', True, written)
         except OSError as exc:
             _log_failure('error', exc)
-            return PostResult(None, 'error', True)
+            return PostResult(None, 'error', True, written)
     finally:
         _close(conn)
         if conn is None:
@@ -368,4 +402,4 @@ def post(target, body, headers, allow_private):
         return refused.result
     except Exception as exc:  # noqa: BLE001 - never raise into the engine
         _log_failure('error', exc)
-        return PostResult(None, 'error', False)
+        return PostResult(None, 'error', False)     # sent unknown: stays True
