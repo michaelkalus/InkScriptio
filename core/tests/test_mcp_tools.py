@@ -110,6 +110,37 @@ class McpToolsTest(ApiV1ReadTestCase):
         self.assertIn('\nReading: not permitted for this API key.\n', text)
         self.assertEqual(result['structuredContent']['read_blocked'], 'scope')
 
+    def test_automation_key_reads_nothing_through_mcp(self):
+        from core.models import WebhookDelivery
+        self.site.automations_enabled = True
+        self.site.automation_external_channels = ['webhook']
+        self.site.automation_webhook_allowed_hosts = ['hooks.example.com']
+        self.site.save()
+        # Even an announced transcription stays out of reach of /mcp.
+        WebhookDelivery.objects.create(owner=self.owner, transcription=self.t,
+                                       readable_until=timezone.now() + timedelta(days=7))
+        _key, plain = ApiKey.create_key(self.owner, 'Scenario', scopes=['automation'])
+        auth = {'HTTP_AUTHORIZATION': f'Bearer {plain}'}
+        result = self.rpc_call(self.owner, 'whoami', {}, headers=auth)
+        self.assertFalse(result['isError'])
+        text = result['content'][0]['text']
+        self.assertTrue(text.startswith('Permissions of this API key: automation.\n'))
+        self.assertIn('\nReading: not permitted for this API key.\n', text)
+        self.assertEqual(result['structuredContent']['read_blocked'], 'scope')
+        for name, args in (('get_transcription', {'id': str(self.t.pk)}),
+                           ('read_transcript', {'id': str(self.t.pk)}),
+                           ('list_transcriptions', {}),
+                           ('search_transcriptions', {'q': 'confidential'})):
+            result = self.rpc_call(self.owner, name, args, headers=auth)
+            self.assertTrue(result['isError'], name)
+            self.assertEqual(
+                result['content'][0]['text'],
+                'This API key lacks the "read" permission. Create a key with it in Settings, API keys.',
+                name)
+            self.assertNotIn(SECRET, str(result))
+        self.assertFalse(AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.API_READ).exists())
+
     def test_whoami_structured_content(self):
         result = self.rpc_call(self.owner, 'whoami', {})
         self.assertEqual(result['structuredContent'], {

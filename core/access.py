@@ -12,11 +12,12 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
-from .models import Share, SiteSettings, Transcription
+from .models import Share, SiteSettings, Transcription, WebhookDelivery
 
 
 class Role(IntEnum):
@@ -181,6 +182,33 @@ def api_readable(user):
         return Transcription.objects.none()
     exportable = Share.objects.usable_by(user).filter(allow_export=True).values('transcription_id')
     return Transcription.objects.visible().filter(Q(owner=user) | Q(pk__in=exportable))
+
+
+def api_announced(user):
+    """Transcriptions an `automation` API key may read: only what a webhook announced.
+
+    The user's own, non-ephemeral transcriptions for which one WebhookDelivery
+    row of the same user has an open read window. The row's status does not
+    matter, nor whether its endpoint or run still exist: the window alone is
+    the grant. Everything else is indistinguishable from "does not exist".
+    """
+    if not is_valid_principal(user):
+        return Transcription.objects.none()
+    announced = WebhookDelivery.objects.filter(
+        transcription=OuterRef('pk'), owner=user, readable_until__gt=timezone.now())
+    return Transcription.objects.visible().filter(owner=user).filter(Exists(announced))
+
+
+def api_readable_for_scope(user, scope):
+    """The read queryset for an API key's effective scope (`read` or `automation`).
+
+    Any other scope reads nothing.
+    """
+    if scope == 'read':
+        return api_readable(user)
+    if scope == 'automation':
+        return api_announced(user)
+    return Transcription.objects.none()
 
 
 def api_summary_visible_q(user):

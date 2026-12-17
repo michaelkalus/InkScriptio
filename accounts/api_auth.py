@@ -104,14 +104,31 @@ def outward_blocked(owner, site) -> bool:
     return sign_in_expired(owner, site)
 
 
+# Scopes that read transcription content: secure mode and the sign-in age apply.
+CONTENT_READ_SCOPES = ('read', 'automation')
+
+
+def automation_reads_allowed(site) -> bool:
+    """Lock-down for `automation` keys: one admin switch cuts every one off."""
+    return bool(site.automations_enabled and site.webhooks_enabled())
+
+
 def api_v1_endpoint(scope=None, methods=('GET',)):
     """Decorator for /api/v1/ views.
 
+    `scope` is None (any key), one scope or a tuple of accepted scopes; the
+    first accepted scope the key holds is its effective scope, stored as
+    request.api_scope (None when the view takes any key).
+
     Order: method (405) -> master switch (403) -> Bearer auth (401) ->
-    scope (403) -> secure mode for the `read` scope (403) -> stale web
-    sign-in for the `read` scope (403 `sign in again`). Rate limiting
-    stays a separate @ratelimit on each view (applied inside this decorator).
+    scope (403 `insufficient scope`, `required` = the first accepted scope) ->
+    for `automation` the lock-down (403 `automation disabled`) -> secure mode
+    for `read` and `automation` (403) -> stale web sign-in for `read` and
+    `automation` (403 `sign in again`). Rate limiting stays a separate
+    @ratelimit on each view (applied inside this decorator).
     """
+    accepted = (scope,) if isinstance(scope, str) else tuple(scope or ())
+
     def decorator(view_func):
         @csrf_exempt
         @wraps(view_func)
@@ -126,16 +143,22 @@ def api_v1_endpoint(scope=None, methods=('GET',)):
             return authed_with_scope(request, *args, **kwargs)
 
         def checked(request, *args, **kwargs):
-            if scope is not None:
-                if not request.api_key.has_scope(scope):
+            request.api_scope = None
+            if accepted:
+                effective = request.api_key.effective_scope(accepted)
+                if effective is None:
                     return JsonResponse(
-                        {'error': 'insufficient scope', 'required': scope},
+                        {'error': 'insufficient scope', 'required': accepted[0]},
                         status=403)
-                if scope == 'read' and request.user.profile.is_summarization_secure:
-                    return JsonResponse({'error': 'secure mode'}, status=403)
-                if scope == 'read':
+                request.api_scope = effective
+                if effective in CONTENT_READ_SCOPES:
                     from core.models import SiteSettings
-                    if sign_in_expired(request.user, SiteSettings.get()):
+                    site = SiteSettings.get()
+                    if effective == 'automation' and not automation_reads_allowed(site):
+                        return JsonResponse({'error': 'automation disabled'}, status=403)
+                    if request.user.profile.is_summarization_secure:
+                        return JsonResponse({'error': 'secure mode'}, status=403)
+                    if sign_in_expired(request.user, site):
                         return JsonResponse({'error': 'sign in again'}, status=403)
             return view_func(request, *args, **kwargs)
 
