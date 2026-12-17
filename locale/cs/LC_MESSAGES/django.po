@@ -7531,3 +7531,24 @@ msgstr "Zástupný znak je povolen jen na začátku."
 
 msgid "Not a valid host name (IP addresses are not allowed)."
 msgstr "Neplatný název hostitele (IP adresy nejsou povoleny)."
+
+msgid "Step %(position)d: the webhook endpoint was deleted."
+msgstr "Krok %(position)d: webhookový cíl byl smazán."
+
+msgid "webhook endpoint"
+msgstr "webhookový cíl"
+
+msgid "Webhook Endpoint"
+msgstr "Webhookový cíl"
+
+msgid "Webhook Endpoints"
+msgstr "Webhookové cíle"
+
+msgid "Webhook Delivery"
+msgstr "Doručení webhooku"
+
+msgid "Webhook Deliveries"
+msgstr "Doručení webhooků"
+
+msgid "Delivered"
+msgstr "Doručeno"

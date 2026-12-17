@@ -87,8 +87,8 @@ def host_allowed(host, patterns):
     return False
 
 
-def check_webhook_url(url, patterns):
-    """Validate a webhook URL against the rules and the allowed patterns.
+def parse_webhook_url(url):
+    """Validate the shape of a webhook URL, without the allowed-host list.
 
     Returns Target(host, request_target); request_target is the raw path and
     query exactly as typed ("/" when empty). Raises WebhookUrlError(code).
@@ -119,8 +119,14 @@ def check_webhook_url(url, patterns):
     host = host.lower()
     if not _valid_hostname(host):
         raise WebhookUrlError('host')
-    if not host_allowed(host, patterns):
-        raise WebhookUrlError('not_allowed')
     if not request_target.startswith('/'):
         request_target = '/' + request_target
     return Target(host=host, request_target=request_target)
+
+
+def check_webhook_url(url, patterns):
+    """Like parse_webhook_url, and the host must match one of the patterns."""
+    target = parse_webhook_url(url)
+    if not host_allowed(target.host, patterns):
+        raise WebhookUrlError('not_allowed')
+    return target
