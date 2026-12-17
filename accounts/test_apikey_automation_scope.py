@@ -29,6 +29,14 @@ class AutomationScopeModelTest(TestCase):
             with self.assertRaises(ValidationError):
                 ApiKey.validate_scopes(bad)
 
+    def test_validate_scopes_drops_duplicates(self):
+        self.assertEqual(ApiKey.validate_scopes(['read', 'read']), ['read'])
+        self.assertEqual(ApiKey.validate_scopes(['automation', 'automation']), ['automation'])
+        self.assertEqual(ApiKey.validate_scopes(['upload', 'read', 'upload']), ['upload', 'read'])
+        key, _plain = ApiKey.create_key(self.user, 'd', scopes=('automation', 'automation'))
+        key.refresh_from_db()
+        self.assertEqual(key.scopes, ['automation'])
+
     def test_clean_uses_validation(self):
         key = ApiKey(owner=self.user, name='k', key_prefix='ink_x', key_hash='h',
                      scopes=['automation', 'upload'])
@@ -69,6 +77,11 @@ class AutomationScopeUserFormTest(TestCase):
         self.client.post(reverse('core:api_key_create'),
                          {'name': 'k', 'scopes': ['automation']})
         self.assertEqual(ApiKey.objects.count(), 0)
+        # positive control: the same POST with an allowed scope does create a key,
+        # so the refusal above comes from the scope rule
+        self.client.post(reverse('core:api_key_create'),
+                         {'name': 'k', 'scopes': ['upload']})
+        self.assertEqual(ApiKey.objects.filter(owner=self.user, scopes=['upload']).count(), 1)
 
 
 class AutomationScopeAdminFormTest(TestCase):

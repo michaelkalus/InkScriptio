@@ -209,7 +209,8 @@ class ApiKey(models.Model):
         """
         if isinstance(scopes, (str, bytes)) or not isinstance(scopes, (list, tuple)):
             raise ValidationError(_('Select at least one permission.'))
-        scopes = list(scopes)
+        # duplicates are dropped, order kept
+        scopes = list(dict.fromkeys(scopes))
         if not scopes:
             raise ValidationError(_('Select at least one permission.'))
         if any(s not in cls.SCOPES for s in scopes):
