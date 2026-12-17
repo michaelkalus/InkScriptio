@@ -174,7 +174,9 @@ vlastník, prefix, zda je aktivní, poslední použití):
   Klíče z doby před API v1 mají `upload`. Klíč, který kombinuje `automation`
   s jiným oprávněním, se odmítne;
 - klíč vytvořený v administraci se zobrazí jednou, na stránce se seznamem hned
-  po uložení. Ukládá se jen jeho otisk, takže ho nelze zobrazit znovu;
+  po uložení. Ukládá se jen jeho otisk, takže ho nelze zobrazit znovu.
+  Také **Uložit a přidat další položku** a **Uložit a pokračovat v úpravách** vedou na
+  tento seznam, takže druhý klíč nikdy nenahradí první dřív, než jste ho viděli;
 - **owner** a **scopes** existujícího klíče nelze změnit (klíč nesmí potichu
   přejít na jiného člověka ani získat oprávnění). Chcete-li je změnit, zrušte
   zaškrtnutí **Is active** a vytvořte nový klíč.

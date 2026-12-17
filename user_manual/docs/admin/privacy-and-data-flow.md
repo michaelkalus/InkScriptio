@@ -193,8 +193,10 @@ automatizace už otevřená okna neukončí.
 - **Všechny klíče `automation` najednou:** odškrtněte kanál `webhook`
   v [Nastavení webu → Automatizace](site-settings.md#automations) (stejně
   funguje vyprázdnění seznamu povolených hostitelů nebo vypnutí
-  `automations_enabled`). Od dalšího požadavku každý takový klíč vrací
-  `403 automation disabled` a zastaví se i kroky s webhookem. Odebrání jednoho
+  `automations_enabled`). Od dalšího požadavku každý takový klíč dostane na
+  detailu a obsahu přepisu `403 automation disabled` a zastaví se i kroky
+  s webhookem. `/api/v1/me` a `/api/v1/openapi.json` odpovídají dál; žádný
+  obsah přepisů nenesou. Odebrání jednoho
   hostitele, když jiní na seznamu zůstanou, klíče nezastaví. Vypnutí API zastaví
   všechny klíče.
 

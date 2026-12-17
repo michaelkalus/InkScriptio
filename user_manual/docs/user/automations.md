@@ -172,7 +172,7 @@ curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/tra
 curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/transcriptions/5f0c.../content?format=text"
 ```
 
-První požadavek vrátí detail včetně posledního souhrnu, druhý text (formáty a stránkování viz [Obsah přepisu](api.md#obsah-prepisu)). Oba ukazují přepis tak, jak je v okamžiku dotazu, ne kopii z doby signálu. Platí obvyklá pravidla čtecího API: zabezpečený režim pro souhrny čtení odmítne a čtení vyžaduje nedávné přihlášení do webu. Klíč také přestane fungovat (`403 automation disabled`), dokud má administrátor automatizace nebo webhooky vypnuté. `404` znamená, že vám přepis nebyl oznámen, jeho 7 dní uplynulo, nebo byl smazán. Klíč uložte v zabezpečeném úložišti scénáře (připojení nebo tajná proměnná), ne jako prostý text.
+První požadavek vrátí detail včetně posledního souhrnu, druhý text (formáty a stránkování viz [Obsah přepisu](api.md#obsah-prepisu)). Oba ukazují přepis tak, jak je v okamžiku dotazu, ne kopii z doby signálu. Platí obvyklá pravidla čtecího API: zabezpečený režim pro souhrny čtení odmítne a čtení vyžaduje nedávné přihlášení do webu. Oba požadavky jsou také odmítnuty (`403 automation disabled`), dokud má administrátor automatizace nebo webhooky vypnuté; `/api/v1/me` odpovídá dál. `404` znamená, že vám přepis nebyl oznámen, jeho 7 dní uplynulo, nebo byl smazán. Klíč uložte v zabezpečeném úložišti scénáře (připojení nebo tajná proměnná), ne jako prostý text.
 
 ### Příklad: Make
 

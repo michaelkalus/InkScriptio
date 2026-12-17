@@ -172,7 +172,7 @@ curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/tra
 curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/transcriptions/5f0c.../content?format=text"
 ```
 
-The first request returns the detail including the latest summary, the second the text (see [Transcription content](api.md#transcription-content) for formats and paging). Both show the transcription as it is when the scenario asks, not a copy from the time of the signal. The usual rules of the read API apply: secure mode for summaries refuses reading, and reading needs a recent sign-in to the web application. The key also stops working (`403 automation disabled`) while the administrator has automations or webhooks switched off. `404` means that the transcription was not announced to you, its 7 days are over, or it was deleted. Keep the key in the scenario's secure storage (a connection or a secret variable), not in plain text.
+The first request returns the detail including the latest summary, the second the text (see [Transcription content](api.md#transcription-content) for formats and paging). Both show the transcription as it is when the scenario asks, not a copy from the time of the signal. The usual rules of the read API apply: secure mode for summaries refuses reading, and reading needs a recent sign-in to the web application. Both requests are also refused (`403 automation disabled`) while the administrator has automations or webhooks switched off; `/api/v1/me` keeps answering. `404` means that the transcription was not announced to you, its 7 days are over, or it was deleted. Keep the key in the scenario's secure storage (a connection or a secret variable), not in plain text.
 
 ### Example: Make
 

@@ -224,6 +224,27 @@ class AutomationGateTest(AutomationScopeTestCase):
                 self.assertEqual(resp.status_code, 403, switch)
                 self.assertEqual(resp.json(), DISABLED, switch)
 
+    def test_lockdown_leaves_me_and_openapi(self):
+        # Deliberate: while locked down the scenario can still ask who it is and
+        # read the description; every transcription read is refused.
+        self.announce()
+        self.set_site(automations_enabled=False)
+        for path in (f'{URL}/{self.t.pk}', f'{URL}/{self.t.pk}/content'):
+            resp = self.auto_get(path)
+            self.assertEqual(resp.status_code, 403, path)
+            self.assertEqual(resp.json(), DISABLED, path)
+        resp = self.auto_get('/api/v1/me')
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data['key']['scopes'], ['automation'])
+        # `me` has no field for the lock-down; the two flags keep their meaning.
+        self.assertFalse(data['read_blocked_by_secure_mode'])
+        self.assertFalse(data['read_blocked_by_sign_in_age'])
+        self.assertNotIn(SECRET, resp.content.decode())
+        resp = self.auto_get('/api/v1/openapi.json')
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('paths', resp.json())
+
     def test_lockdown_list_and_search_still_insufficient_scope(self):
         # The scope is checked before the lock-down.
         self.announce()

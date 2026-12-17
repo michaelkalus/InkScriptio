@@ -205,8 +205,10 @@ přesměrování a nečte tělo odpovědi. Nejvýše 3 pokusy po 10 sekundách. 
 kanálu nebo odebrání hostitele zastaví hned další pokus a nic nesmaže; kroky
 uživatelů selhávají s pevným důvodem, dokud se znovu nepovolí. Odškrtnutí
 kanálu, vyprázdnění seznamu hostitelů nebo vypnutí `automations_enabled` také
-hned zastaví všechny API klíče `automation` (`403 automation disabled`);
-odebrání jednoho hostitele, když jiní na seznamu zůstanou, je nezastaví. Adresa cíle (její
+hned zastaví všechny API klíče `automation`: čtení přepisu (detail a obsah)
+vrací `403 automation disabled`, `/api/v1/me` a `/api/v1/openapi.json` ale
+odpovídají dál, aby scénář poznal, jaký klíč drží. Odebrání jednoho hostitele,
+když jiní na seznamu zůstanou, klíče nezastaví. Adresa cíle (její
 cesta a parametry jsou přístupovým údajem cizí služby) i podpisový klíč se
 ukládají zašifrované klíčem odvozeným ze `SECRET_KEY`; adresa se po zadání už
 nikdy nezobrazí, jen název hostitele. **Po změně `SECRET_KEY` nelze cíle
@@ -358,8 +360,10 @@ shrnutí. Viz [Soukromí a tok dat](privacy-and-data-flow.md#api).
 Klíč `automation` čte jen detail a obsah vlastních přepisů svého vlastníka,
 které oznámil signál webhooku, po dobu 7 dní od signálu; vypisovat ani hledat
 neumí. Funguje jen tehdy, když je zapnuté `automations_enabled`, zaškrtnutý
-kanál `webhook` a seznam povolených hostitelů není prázdný; jinak každý požadavek
-s takovým klíčem vrátí `403 automation disabled`. Zabezpečený režim pro shrnutí
+kanál `webhook` a seznam povolených hostitelů není prázdný; jinak čtení přepisu
+(detail a obsah) takovým klíčem vrátí `403 automation disabled`. `/api/v1/me`
+a `/api/v1/openapi.json` odpovídají dál; žádný obsah přepisů nevracejí.
+Zabezpečený režim pro shrnutí
 a `api_read_sign_in_max_age_days` pro něj platí stejně jako pro klíč `read`.
 
 ## SSO / Azure AD

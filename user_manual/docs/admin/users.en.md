@@ -172,7 +172,9 @@ owner, prefix, whether it is active, last use):
   [API access](../user/api.md#automation-key)). Keys from before API v1 have
   `upload`. A key combining `automation` with another scope is refused;
 - a key created in the admin interface is displayed once, on the list page
-  right after saving. Only its hash is stored, so it cannot be shown again;
+  right after saving. Only its hash is stored, so it cannot be shown again.
+  **Save and add another** and **Save and continue editing** also lead to that
+  list, so a second key never replaces the first one before you saw it;
 - **owner** and **scopes** of an existing key cannot be changed (a key must not
   move to another person or gain a permission quietly). To change them, untick
   **Is active** and create a new key.

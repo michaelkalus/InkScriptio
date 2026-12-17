@@ -199,8 +199,10 @@ endpoint or the automation does not end windows that are already open.
 - **All `automation` keys at once:** untick the `webhook` channel in
   [Site Settings → Automations](site-settings.md#automations) (emptying the
   allowed host list or switching `automations_enabled` off works too). From the
-  next request every such key answers `403 automation disabled`, and webhook
-  steps stop as well. Removing one host while others stay listed does not stop
+  next request every such key gets `403 automation disabled` on the detail and
+  the content of a transcription, and webhook steps stop as well. `/api/v1/me`
+  and `/api/v1/openapi.json` keep answering; they carry no transcription
+  content. Removing one host while others stay listed does not stop
   the keys. Switching the API off stops every key.
 
 **The remaining exception (device jobs).** An `upload` key reads at

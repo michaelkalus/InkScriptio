@@ -203,8 +203,10 @@ redirects and reads no response body. At most 3 tries, 10 seconds each.
 Unticking the channel or removing a host stops the next try at once and deletes
 nothing; the users' steps fail with a fixed reason until it is allowed again.
 Unticking the channel, emptying the host list or switching `automations_enabled`
-off also stops every `automation` API key at once (`403 automation disabled`);
-removing one host while others stay listed does not.
+off also stops every `automation` API key at once: reading a transcription
+(detail and content) answers `403 automation disabled`, while `/api/v1/me` and
+`/api/v1/openapi.json` keep answering so the scenario can still tell which key
+it holds. Removing one host while others stay listed does not stop the keys.
 The endpoint URL (its path and query are a credential of the outside service)
 and the signing secret are stored encrypted with a key derived from
 `SECRET_KEY`; the URL is never shown again after it was entered, only the host
@@ -365,7 +367,9 @@ An `automation` key reads only the detail and the content of its owner's own
 transcriptions that a webhook signal announced, for 7 days after the signal; it
 cannot list or search. It works only while `automations_enabled` is on, the
 `webhook` channel is ticked and the list of allowed hosts is not empty;
-otherwise every request with such a key answers `403 automation disabled`.
+otherwise reading a transcription (detail and content) with such a key answers
+`403 automation disabled`. `/api/v1/me` and `/api/v1/openapi.json` keep
+answering; they return no transcription content.
 Secure mode for summaries and `api_read_sign_in_max_age_days` apply to it as to
 a `read` key.
 
