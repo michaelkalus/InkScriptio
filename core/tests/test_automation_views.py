@@ -18,6 +18,7 @@ MAIL = dict(EMAIL_HOST='smtp.test',
             EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 
 
+@override_settings(**MAIL)
 class AutomationViewBase(TestCase):
     def setUp(self):
         cache.clear()
@@ -25,6 +26,8 @@ class AutomationViewBase(TestCase):
         self.other = User.objects.create_user('other', 'other@example.com', 'pw')
         self.site = SiteSettings.get()
         self.site.automations_enabled = True
+        self.site.automation_external_channels = ['email', 'email_notification']
+        self.site.email_notifications_enabled = True
         self.site.save()
         self.template = SummaryTemplate.objects.create(name='Quick review', prompt='x', is_global=True)
         self.client.login(username='owner', password='pw')
@@ -614,3 +617,59 @@ class DisabledNoticeTest(AutomationViewBase):
             url = reverse('core:automation_list')
         response = self.client.get(url)
         self.assertContains(response, 'Smazat je ale m\u016f\u017eete.')
+
+
+class LockedStepServerRuleTest(AutomationViewBase):
+    """A posted step of an unavailable action follows the editor lock."""
+
+    def lock(self, channel):
+        self.site.automation_external_channels = [
+            c for c in ('email', 'email_notification') if c != channel]
+        self.site.save()
+
+    def post(self, url, action):
+        return self.client.post(url, {
+            'name': 'Locked', 'trigger_type': 'transcription_completed', 'tag_mode': 'any',
+            'steps-0-action_type': 'create_summary',
+            'steps-0-summary_template': str(self.template.pk),
+            'steps-0-mode': 'auto',
+            'steps-1-action_type': action,
+        })
+
+    def test_new_locked_step_cannot_be_added(self):
+        for action, channel in (('send_email', 'email'),
+                                ('send_notification', 'email_notification')):
+            with self.subTest(action=action):
+                self.site.automation_external_channels = ['email', 'email_notification']
+                self.site.save()
+                self.lock(channel)
+                response = self.post(self.create_url(), action)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'This action is not available')
+                self.assertFalse(Automation.objects.filter(name='Locked').exists())
+
+    def test_adding_a_locked_step_to_an_existing_automation_is_refused(self):
+        a = self.make(name='Old')
+        self.add_summary_step(a)
+        self.lock('email_notification')
+        response = self.post(self.edit_url(a), 'send_notification')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(a.steps.count(), 1)
+
+    def test_existing_locked_step_survives_an_unchanged_save(self):
+        for action, channel in (('send_email', 'email'),
+                                ('send_notification', 'email_notification')):
+            with self.subTest(action=action):
+                a = self.make(name='Keep ' + action)
+                self.add_summary_step(a)
+                AutomationStep.objects.create(automation=a, order=1, action_type=action)
+                self.lock(channel)
+                response = self.post(self.edit_url(a), action)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    list(a.steps.order_by('order').values_list('action_type', flat=True)),
+                    ['create_summary', action])
+
+    def test_available_step_can_be_added(self):
+        response = self.post(self.create_url(), 'send_notification')
+        self.assertEqual(response.status_code, 302)
