@@ -80,10 +80,11 @@ def api_key_required(view_func):
 
 
 def sign_in_expired(user, site) -> bool:
-    """True when reads need a fresh web sign-in (SiteSettings limit exceeded).
+    """True when the user's last web sign-in is older than the SiteSettings limit.
 
-    Bounds how long a read key outlives its owner's access: a person removed
-    from the SSO group can no longer sign in, so the key stops reading too.
+    Bounds how long API reads (the `read` scope), the `automation` scope and
+    outgoing automation steps outlive the owner's access: a person removed
+    from the SSO group can no longer sign in, so these stop too.
     """
     days = site.api_read_sign_in_max_age_days
     if not days:

@@ -7455,3 +7455,6 @@ msgstr "Tento e-mail odeslala jedna z vašich automatizací."
 
 msgid "Sends a short notice with a link to the transcription. It contains no file name and no text."
 msgstr "Odešle krátké upozornění s odkazem na přepis. Neobsahuje název souboru ani žádný text."
+
+msgid "Not delivered: sign in to the web application to allow outgoing steps again."
+msgstr "Nedoručeno: přihlaste se do webové aplikace, aby odchozí kroky znovu fungovaly."

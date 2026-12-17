@@ -8,11 +8,20 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
+from accounts.api_auth import sign_in_expired
 from accounts.models import AuditEvent
 from core import summary_service
 from core.models import AIToolResult, SiteSettings, SummaryTemplate
 
 logger = logging.getLogger(__name__)
+
+SIGN_IN_REASON = gettext_lazy(
+    'Not delivered: sign in to the web application to allow outgoing steps again.')
+
+
+def outward_blocked(owner, site_settings):
+    """True when the owner's web sign-in is too old for content to leave."""
+    return sign_in_expired(owner, site_settings)
 
 
 @dataclass
@@ -44,6 +53,7 @@ def resolve_provider(mode, user, site_settings):
     if mode == 'cloud':
         return 'anthropic'
     if (user.profile.is_summarization_secure
+            or outward_blocked(user, site_settings)
             or not site_settings.cloud_summarization_enabled
             or not site_settings.effective_anthropic_api_key):
         return 'ollama'
@@ -100,6 +110,8 @@ class CreateSummaryAction(Action):
 
         mode = (step.get('config') or {}).get('mode', 'auto')
         provider = resolve_provider(mode, owner, site_settings)
+        if provider != 'ollama' and outward_blocked(owner, site_settings):
+            return StepOutcome('failed', error=str(SIGN_IN_REASON))
         try:
             summary_service.check_summary_allowed(
                 owner, transcription, template, provider, site_settings)
@@ -159,6 +171,10 @@ class _EmailStepAction(Action):
                 return entry.get('attempt_id') or ''
         return ''
 
+    def refusal(self, owner, site_settings):
+        """'' to go on, else a translated reason. Runs before anything is stored."""
+        return ''
+
     def prepare(self, run, order):
         """Return (extra_ids, error, payload). extra_ids go into every audit row and
         output_ref; payload is passed unchanged to send."""
@@ -176,7 +192,11 @@ class _EmailStepAction(Action):
             pk=run.automation.owner_id).first()
         if owner is None:
             return StepOutcome('failed', error=_('The automation owner no longer exists.'))
-        reason = self.availability(owner, SiteSettings.get())
+        site_settings = SiteSettings.get()
+        reason = self.availability(owner, site_settings)
+        if reason:
+            return StepOutcome('failed', error=reason)
+        reason = self.refusal(owner, site_settings)
         if reason:
             return StepOutcome('failed', error=reason)
 
@@ -243,6 +263,14 @@ class SendEmailAction(_EmailStepAction):
     @property
     def channel_off_reason(self):
         return _('Email delivery of automation results is not enabled')
+
+    def refusal(self, owner, site_settings):
+        # Sign-in age: content must not leave for a person who no longer signs in.
+        # REFUSAL POINT (Task 1.4 adds the notice call here, using last_login).
+        last_login = owner.last_login  # noqa: F841 - read once, as the check saw it
+        if outward_blocked(owner, site_settings):
+            return str(SIGN_IN_REASON)
+        return ''
 
     def prepare(self, run, order):
         result = find_summary_result(run, before_order=order)

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from accounts.models import AuditEvent
 from core.automations.actions import REGISTRY, SendEmailAction
@@ -22,6 +23,8 @@ MAIL = dict(EMAIL_HOST='smtp.test',
 class EmailBase(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('mailer', 'mailer@example.com', 'pw')
+        self.user.last_login = timezone.now()
+        self.user.save(update_fields=['last_login'])
         self.site = SiteSettings.get()
         self.site.automation_external_channels = ['email']
         self.site.email_notifications_enabled = True
