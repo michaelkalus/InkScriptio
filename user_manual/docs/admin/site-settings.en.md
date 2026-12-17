@@ -182,10 +182,11 @@ address in the profile of the automation's owner.
 Outgoing steps (the email with the summary) and cloud summaries started by an
 automation also depend on `api_read_sign_in_max_age_days` (API section): when
 the owner has not signed in to the web application within that limit, the email
-with the summary is not sent (and never sent later), a summary in Automatic mode
-is made locally and in Cloud mode it fails; the check is repeated right before
-the text is sent. The owner gets one notice without content for each period
-without a sign-in (audit event `AUTOMATION_SKIP_NOTICE`) when
+with the summary is not sent (and never sent later), a summary in Cloud mode
+fails (and is not made later) and a summary in Automatic mode is made by the
+local model, nothing is skipped and no notice is sent; the check is repeated
+right before the text is sent. For the email and a refused cloud summary together
+the owner gets one notice without content for each period without a sign-in (audit event `AUTOMATION_SKIP_NOTICE`) when
 `email_notifications_enabled` is on and mail works. The email notification
 (`email_notification`) is not blocked by this.
 

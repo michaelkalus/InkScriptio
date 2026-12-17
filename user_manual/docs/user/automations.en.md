@@ -92,8 +92,9 @@ The action is available only when the administrator has allowed emailing automat
 
 The email with the summary and a cloud summary started by an automation need you to have signed in to the web application within the limit set by the administrator (default 30 days). If you have not:
 
-- **The email with the summary** is not sent and the step ends with a message that you need to sign in again. A skipped step is **not delivered later**, not even after you sign in; this only affects later runs.
-- **A summary in Automatic mode** is made locally; in **Cloud** mode the step fails. The check is repeated right before the text is sent to the provider.
+- **The email with the summary** is not sent and the step ends with a message that you need to sign in again. A skipped step is **not delivered later**, not even after you sign in; this only affects later runs. It counts toward the single notice below.
+- **A summary in Cloud mode**: the step fails and the summary is not made later. The check is repeated right before the text is sent to the provider. It counts toward the single notice below.
+- **A summary in Automatic mode** is made by the local model. Nothing is skipped and no notice is sent.
 - You get **one** email notice (without content) for each period without a sign-in; after you sign in the automations work again and another notice comes only when the limit is exceeded again. The notice is not sent while email notifications are switched off on the server.
 
 ## Recent runs

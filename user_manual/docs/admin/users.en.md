@@ -151,10 +151,11 @@ the web for longer than `api_read_sign_in_max_age_days` (30 days by default);
 upload keys (`upload`) keep working until the account is deactivated.
 
 The same limit applies to the outgoing steps of automations: the email with the
-summary and a cloud summary started by an automation need the owner to have
-signed in within the limit. Otherwise the step is skipped (never delivered
-later) and the owner gets one notice without content for each period without a
-sign-in (`Automation Skip Notice` in the audit log). The notice is tracked in
+summary and a Cloud-mode summary started by an automation need the owner to
+have signed in within the limit. Otherwise the email is not sent and the cloud
+summary fails (neither is delivered or made later) and the owner gets one notice
+without content for each period without a sign-in; in Automatic mode the summary
+is made by the local model, nothing is skipped and no notice is sent (`Automation Skip Notice` in the audit log). The notice is tracked in
 the `automation_skip_notified_at` column of the profile.
 
 ## API keys

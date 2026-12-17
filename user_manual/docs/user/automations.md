@@ -92,8 +92,9 @@ Akce je dostupná, jen pokud administrátor povolil odesílání výsledků auto
 
 E-mail se souhrnem i souhrn z cloudu, který spustila automatizace, vyžadují, abyste se během limitu nastaveného administrátorem (výchozí 30 dní) přihlásili do webové aplikace. Pokud ne:
 
-- **E-mail se souhrnem** se neodešle a krok skončí zprávou, že je potřeba se znovu přihlásit. Přeskočený krok se **nedoručuje později**, ani po novém přihlášení; platí jen pro další běhy.
-- **Souhrn v režimu Automaticky** vznikne lokálně, v režimu **Cloud** krok selže. Kontrola se opakuje těsně před odesláním textu poskytovateli.
+- **E-mail se souhrnem** se neodešle a krok skončí zprávou, že je potřeba se znovu přihlásit. Přeskočený krok se **nedoručuje později**, ani po novém přihlášení; platí jen pro další běhy. Počítá se do jednoho upozornění níže.
+- **Souhrn v režimu Cloud**: krok selže a souhrn se později nevytvoří. Kontrola se opakuje těsně před odesláním textu poskytovateli. Počítá se do jednoho upozornění níže.
+- **Souhrn v režimu Automaticky** vznikne v lokálním modelu. Nic se nepřeskočí a žádné upozornění nepřijde.
 - Dostanete **jedno** upozornění e-mailem (bez obsahu) na každé období bez přihlášení; po přihlášení se automatizace znovu zapnou a další upozornění přijde, až když se opět překročí limit. Upozornění bez obsahu se neposílá, když jsou e-mailová oznámení na serveru vypnuta.
 
 ## Poslední běhy

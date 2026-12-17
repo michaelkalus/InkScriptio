@@ -185,9 +185,10 @@ adresu z profilu vlastníka automatizace.
 Odchozí kroky (e-mail se souhrnem) a cloudové souhrny spuštěné automatizací
 navíc závisí na `api_read_sign_in_max_age_days` (sekce API): když se vlastník
 nepřihlásil do webu v tomto limitu, e-mail se souhrnem se neodešle (a nikdy se
-neodešle později), souhrn v režimu Automaticky vznikne lokálně a v režimu
-Cloud selže; kontrola se opakuje těsně před odesláním textu. Vlastník dostane
-jedno upozornění bez obsahu na každé období bez přihlášení (událost auditu
+neodešle později), souhrn v režimu Cloud selže (a později se nevytvoří) a souhrn
+v režimu Automaticky vznikne v lokálním modelu, nic se nepřeskočí a upozornění
+nepřijde; kontrola se opakuje těsně před odesláním textu. Za e-mail se souhrnem a za
+odmítnutý cloudový souhrn dostane vlastník dohromady jedno upozornění bez obsahu na každé období bez přihlášení (událost auditu
 `AUTOMATION_SKIP_NOTICE`), pokud je zapnuté `email_notifications_enabled` a
 funguje pošta. E-mailové upozornění (`email_notification`) se tím neblokuje.
 

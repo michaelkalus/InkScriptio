@@ -3015,8 +3015,11 @@ def generate_summary_task(self, transcription_id, template_id, provider="ollama"
                                      site_settings)
                 # Automation summaries to a cloud provider need a recent web sign-in
                 # (manual summaries are started by a signed-in person).
+                checked_last_login = transcription.owner.last_login
                 if (automation_run_id and provider != 'ollama'
                         and outward_blocked(transcription.owner, site_settings)):
+                    from core.automations.actions import notify_outward_skipped
+                    notify_outward_skipped(transcription.owner, checked_last_login)
                     raise SummaryNotAllowed(
                         str(SIGN_IN_REASON), 'sign_in_expired', 403)
         except SummaryNotAllowed as denied:

@@ -10,7 +10,7 @@ from django.utils import timezone
 from accounts.models import AuditEvent
 from core.automations import actions
 from core.automations.actions import (
-    SIGN_IN_REASON, SendEmailAction, notify_outward_skipped,
+    CreateSummaryAction, SIGN_IN_REASON, SendEmailAction, notify_outward_skipped,
 )
 from core.models import (
     Automation, AutomationRun, SiteSettings, SummaryTemplate, Transcription, UserProfile,
@@ -112,6 +112,28 @@ class SkipNoticeTest(TestCase):
         self.refuse()
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_not_sent_without_owner_address_and_claim_kept(self):
+        User.objects.filter(pk=self.user.pk).update(email='')
+        self.assertEqual(self.refuse(), str(SIGN_IN_REASON))
+        self.assertEqual(mail.outbox, [])
+        User.objects.filter(pk=self.user.pk).update(email='skipper@example.com')
+        self.refuse()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_not_sent_with_dummy_backend_and_claim_kept(self):
+        with override_settings(EMAIL_BACKEND='django.core.mail.backends.dummy.EmailBackend'):
+            self.assertEqual(self.refuse(), str(SIGN_IN_REASON))
+        self.assertEqual(mail.outbox, [])
+        self.refuse()
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_not_sent_without_mail_host_and_claim_kept(self):
+        with override_settings(EMAIL_HOST=''):
+            self.refuse()
+        self.assertEqual(mail.outbox, [])
+        self.refuse()
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_needs_no_automation_channel(self):
         self.assertEqual(self.site.automation_external_channels, [])
         owner = User.objects.get(pk=self.user.pk)
@@ -136,3 +158,74 @@ class SkipNoticeTest(TestCase):
     def test_never_raises(self):
         with patch.object(actions, '_claim_skip_notice', side_effect=RuntimeError('x')):
             self.assertFalse(notify_outward_skipped(self.user, self.stale))
+
+
+@override_settings(**MAIL)
+class SummarySkipNoticeTest(TestCase):
+    """The notice also follows a refused cloud summary."""
+
+    def setUp(self):
+        super().setUp()
+        self.user = User.objects.create_user('cloudy', 'cloudy@example.com', 'pw')
+        self.site = SiteSettings.get()
+        self.site.api_read_sign_in_max_age_days = 30
+        self.site.cloud_summarization_enabled = True
+        self.site.email_notifications_enabled = True
+        self.site.automation_external_channels = ['email']
+        self.site.save()
+        patcher = patch.dict('os.environ', {'ANTHROPIC_API_KEY': 'k'})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.t = Transcription.objects.create(
+            owner=self.user, status=Transcription.Status.COMPLETED, text='Transcript.')
+        self.template = SummaryTemplate.objects.create(name='tpl', prompt='x', is_global=True)
+        self.automation = Automation.objects.create(
+            owner=self.user, name='Auto',
+            trigger_type=Automation.Trigger.TRANSCRIPTION_COMPLETED)
+        self.run = AutomationRun.objects.create(automation=self.automation, transcription=self.t)
+        self.user.last_login = timezone.now() - timedelta(days=60)
+        self.user.save(update_fields=['last_login'])
+
+    def step(self, mode):
+        return {'order': 0, 'action_type': 'create_summary', 'config': {'mode': mode},
+                'summary_template_id': self.template.id}
+
+    def notices(self):
+        return AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.AUTOMATION_SKIP_NOTICE)
+
+    def subjects(self):
+        return [m.subject for m in mail.outbox]
+
+    def test_explicit_cloud_refused_sends_one_notice(self):
+        out = CreateSummaryAction().execute(self.run, self.step('cloud'))
+        self.assertEqual(out.error, str(SIGN_IN_REASON))
+        self.assertEqual(self.subjects(), ['Automation steps are being skipped'])
+
+    def test_cloud_refused_and_later_email_step_give_one_notice(self):
+        CreateSummaryAction().execute(self.run, self.step('cloud'))
+        owner = User.objects.select_related('profile').get(pk=self.user.pk)
+        SendEmailAction().refusal(owner, SiteSettings.get())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(self.notices().count(), 1)
+
+    def test_auto_mode_for_stale_owner_sends_no_notice(self):
+        with patch('core.summary_service.start_summary'), \
+                patch('core.summary_service.check_summary_allowed'):
+            CreateSummaryAction().execute(self.run, self.step('auto'))
+        self.assertEqual(mail.outbox, [])
+
+    @patch('core.tasks._notify_automation')
+    @patch('core.anthropic_utils.generate_summary_with_anthropic')
+    def test_send_time_refusal_sends_one_notice(self, llm, notify):
+        from core.models import AIToolResult
+        from core.tasks import generate_summary_task
+        result = AIToolResult.objects.create(
+            transcription=self.t, tool_type=AIToolResult.ToolType.SUMMARY,
+            template=self.template, llm_provider='anthropic', result={'status': 'queued'},
+            automation_run=self.run)
+        generate_summary_task(
+            str(self.t.id), str(self.template.id), provider='anthropic',
+            result_id=str(result.id), automation_run_id=str(self.run.id))
+        llm.assert_not_called()
+        self.assertEqual(self.subjects(), ['Automation steps are being skipped'])

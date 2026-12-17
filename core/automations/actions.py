@@ -103,7 +103,9 @@ class CreateSummaryAction(Action):
 
         mode = (step.get('config') or {}).get('mode', 'auto')
         provider = resolve_provider(mode, owner, site_settings)
+        checked_last_login = owner.last_login  # read once, as the check sees it
         if provider != 'ollama' and outward_blocked(owner, site_settings):
+            notify_outward_skipped(owner, checked_last_login)
             return StepOutcome('failed', error=str(SIGN_IN_REASON))
         try:
             summary_service.check_summary_allowed(
@@ -165,17 +167,20 @@ def notify_outward_skipped(owner, checked_last_login):
             return False
         try:
             notifications.send_automation_skip_notice_email(owner)
-        except Exception:
-            logger.exception('Skip notice for user %s could not be sent', owner.pk)
+        except Exception as exc:
+            logger.error('Skip notice for user %s could not be sent (%s)',
+                         owner.pk, type(exc).__name__)
             return False
         try:
             AuditEvent.log(AuditEvent.EventType.AUTOMATION_SKIP_NOTICE, user=owner,
                            details={'channel': 'email'})
-        except Exception:
-            logger.exception('Skip notice audit failed for user %s', owner.pk)
+        except Exception as exc:
+            logger.error('Skip notice audit failed for user %s (%s)',
+                         owner.pk, type(exc).__name__)
         return True
-    except Exception:
-        logger.exception('Skip notice failed for user %s', getattr(owner, 'pk', None))
+    except Exception as exc:
+        logger.error('Skip notice failed for user %s (%s)',
+                     getattr(owner, 'pk', None), type(exc).__name__)
         return False
 
 

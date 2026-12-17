@@ -59,10 +59,9 @@ class EmailStepTest(SignInBase):
         return action.execute(self.run, {'order': 1, 'action_type': key, 'config': {}})
 
     def assertOnlySkipNotice(self):
-        """The refused step sent no summary: at most the single skip notice left."""
-        self.assertLessEqual(len(mail.outbox), 1)
-        for message in mail.outbox:
-            self.assertEqual(message.subject, 'Automation steps are being skipped')
+        """The refused step sent no summary: only the single skip notice went out."""
+        self.assertEqual([m.subject for m in mail.outbox],
+                         ['Automation steps are being skipped'])
 
     def attempts(self):
         return AuditEvent.objects.filter(
