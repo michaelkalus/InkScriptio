@@ -154,6 +154,30 @@ def send_automation_notification_email(user, transcription, transcript_incomplet
         raise RuntimeError('Email backend reported no message sent')
 
 
+def send_automation_skip_notice_email(user):
+    """Email a content-free notice that outgoing automation steps are skipped.
+
+    Synchronous. Carries no file, automation or template name and no text,
+    only a link to the login page. Raises on SMTP failure and when the
+    backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+
+    with translation.override(get_user_language(user)):
+        ctx = {
+            'username': user.username,
+            'login_url': _build_absolute_url(reverse('accounts:login')),
+        }
+        sent = _send_email_counted(
+            subject=_('Automation steps are being skipped'),
+            template_name='automation_skip_notice',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
+
+
 @shared_task(
     bind=True,
     autoretry_for=(smtplib.SMTPException, ConnectionError, OSError),

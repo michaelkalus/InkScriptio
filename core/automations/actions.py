@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
 
 from accounts.api_auth import SIGN_IN_REASON, outward_blocked  # noqa: F401 - re-exported
+from django.db.models import Q
 from accounts.models import AuditEvent
 from core import summary_service
 from core.models import AIToolResult, SiteSettings, SummaryTemplate
@@ -126,6 +127,56 @@ class CreateSummaryAction(Action):
         except summary_service.SummaryNotAllowed as denied:
             return StepOutcome('failed', error=denied.message)
         return StepOutcome('waiting', {'ai_tool_result_id': str(result.id)})
+
+
+def _claim_skip_notice(owner, checked_last_login):
+    """Claim the right to send the skip notice for this sign-in period.
+
+    One conditional UPDATE on the database: it succeeds when no notice was
+    ever claimed, or the last one is older than the last_login the refusing
+    check saw (the owner signed in since). Never a read-then-save, so two
+    refused steps racing each other claim at most once.
+    """
+    from core.models import UserProfile
+    due = Q(automation_skip_notified_at__isnull=True)
+    if checked_last_login is not None:
+        due |= Q(automation_skip_notified_at__lt=checked_last_login)
+    return UserProfile.objects.filter(user_id=owner.pk).filter(due).update(
+        automation_skip_notified_at=timezone.now()) == 1
+
+
+def notify_outward_skipped(owner, checked_last_login):
+    """Tell the owner once per sign-in period that outgoing steps are skipped.
+
+    checked_last_login is the last_login value the refusing check read. Returns
+    True when this call sent the notice. Never raises. Preconditions (site
+    switch, mail backend, address) are checked before the claim, so a notice
+    that could not be sent anyway does not use it up; a failed send does.
+    """
+    try:
+        from django.conf import settings as django_settings
+        from core import notifications
+        site = SiteSettings.get()
+        if (not site.email_notifications_enabled or not owner.email
+                or not django_settings.EMAIL_HOST
+                or not notifications.is_real_email_backend()):
+            return False
+        if not _claim_skip_notice(owner, checked_last_login):
+            return False
+        try:
+            notifications.send_automation_skip_notice_email(owner)
+        except Exception:
+            logger.exception('Skip notice for user %s could not be sent', owner.pk)
+            return False
+        try:
+            AuditEvent.log(AuditEvent.EventType.AUTOMATION_SKIP_NOTICE, user=owner,
+                           details={'channel': 'email'})
+        except Exception:
+            logger.exception('Skip notice audit failed for user %s', owner.pk)
+        return True
+    except Exception:
+        logger.exception('Skip notice failed for user %s', getattr(owner, 'pk', None))
+        return False
 
 
 class _EmailStepAction(Action):
@@ -258,9 +309,9 @@ class SendEmailAction(_EmailStepAction):
 
     def refusal(self, owner, site_settings):
         # Sign-in age: content must not leave for a person who no longer signs in.
-        # REFUSAL POINT (Task 1.4 adds the notice call here, using last_login).
-        last_login = owner.last_login  # noqa: F841 - read once, as the check saw it
+        last_login = owner.last_login  # read once, as the check sees it
         if outward_blocked(owner, site_settings):
+            notify_outward_skipped(owner, last_login)
             return str(SIGN_IN_REASON)
         return ''
 

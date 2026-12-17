@@ -58,6 +58,12 @@ class EmailStepTest(SignInBase):
         self.run.refresh_from_db()
         return action.execute(self.run, {'order': 1, 'action_type': key, 'config': {}})
 
+    def assertOnlySkipNotice(self):
+        """The refused step sent no summary: at most the single skip notice left."""
+        self.assertLessEqual(len(mail.outbox), 1)
+        for message in mail.outbox:
+            self.assertEqual(message.subject, 'Automation steps are being skipped')
+
     def attempts(self):
         return AuditEvent.objects.filter(
             event_type=AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND)
@@ -68,7 +74,7 @@ class EmailStepTest(SignInBase):
         out = self.execute(SendEmailAction(), 'send_email')
         self.assertEqual(out.status, 'failed')
         self.assertEqual(out.error, str(actions.SIGN_IN_REASON))
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertOnlySkipNotice()
         self.assertFalse(self.attempts().exists())
         self.run.refresh_from_db()
         self.assertFalse(any(e.get('attempt_id') for e in self.run.step_results))
@@ -137,7 +143,7 @@ class EmailStepTest(SignInBase):
             engine.advance(run.id)
         run.refresh_from_db()
         self.assertEqual(run.status, AutomationRun.Status.FAILED)
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertOnlySkipNotice()
 
     def test_limit_set_and_never_signed_in_refuses_email(self):
         self.add_summary()

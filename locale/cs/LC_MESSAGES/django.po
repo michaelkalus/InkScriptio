@@ -7458,3 +7458,24 @@ msgstr "Odešle krátké upozornění s odkazem na přepis. Neobsahuje název so
 
 msgid "Not delivered: sign in to the web application to allow outgoing steps again."
 msgstr "Nedoručeno: přihlaste se do webové aplikace, aby odchozí kroky znovu fungovaly."
+
+msgid "Automation Skip Notice"
+msgstr "Upozornění na přeskočené kroky automatizace"
+
+msgid "When the account was last told that outgoing automation steps are skipped"
+msgstr "Kdy byl účet naposledy upozorněn, že odchozí kroky automatizací se přeskakují"
+
+msgid "Automation steps are being skipped"
+msgstr "Kroky automatizací se přeskakují"
+
+msgid "Your automations skipped a step that sends results out of the application, because you have not signed in to the web application for too long. Skipped steps are not delivered later."
+msgstr "Vaše automatizace přeskočila krok, který posílá výsledky mimo aplikaci, protože jste se příliš dlouho nepřihlásili do webové aplikace. Přeskočené kroky se později nedoručují."
+
+msgid "Sign in to the web application to allow outgoing steps again:"
+msgstr "Přihlaste se do webové aplikace, aby odchozí kroky znovu fungovaly:"
+
+msgid "You get this notice once for each period without a sign-in."
+msgstr "Toto upozornění dostanete jednou za každé období bez přihlášení."
+
+msgid "automation skip notified at"
+msgstr "upozornění na přeskočené kroky odesláno"

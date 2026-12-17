@@ -1637,6 +1637,14 @@ class UserProfile(models.Model):
                     'bind to it. Switched off again once used')
     )
 
+    # Skip notice: when the owner was last told that outgoing automation steps
+    # are skipped (claimed by a conditional UPDATE, see notify_outward_skipped)
+    automation_skip_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=_('When the account was last told that outgoing automation steps are skipped')
+    )
+
     # Language preference
     language = models.CharField(
         max_length=10,
