@@ -150,7 +150,7 @@ Krok pošle `POST` s tělem JSON jako toto:
 - `summary` je `null`, když před krokem není žádný souhrn.
 - `transcript_incomplete` je `true`, když se část dlouhé nahrávky nepodařilo přepsat.
 - Cesty jsou **relativní**: scénář je připojí k adrese vašeho serveru Inkscriptio, kterou do scénáře zadáte sami (například `https://inkscriptio.example.com`). Signál adresu serveru nikdy nenese, takže API klíč odchází jen tam, kam jste rozhodli.
-- `readable_until` je 7 dní po signálu. Klíč s oprávněním **Číst přepisy** přepis přečte bez ohledu na tento čas; berte `readable_until` jako čas, do kterého si má váš scénář data vyzvednout.
+- `readable_until` je 7 dní po signálu. Do té doby scénář přepis přečte klíčem `automation` (viz níže); potom klíč na tento přepis dostane `404`. Nový signál pro stejný přepis otevře nové sedmidenní okno.
 
 Hlavičky: `Content-Type: application/json`, `User-Agent: Inkscriptio-Webhook`, `X-Inkscriptio-Event` (`transcription.ready`, u testu `ping`), `X-Inkscriptio-Delivery` (totéž `delivery_id`) a `X-Inkscriptio-Signature`.
 
@@ -162,14 +162,17 @@ Hlavičky: `Content-Type: application/json`, `User-Agent: Inkscriptio-Webhook`, 
 
 ### Čtení přepisu
 
-Scénář čte data přes [API](api.md) vaším API klíčem s oprávněním **Číst přepisy** (**Nastavení → API klíče**; API musí zapnout administrátor):
+Scénář čte data přes [API](api.md) vaším API klíčem s oprávněním **Číst přepisy oznámené webhookem** (klíč `automation`, viz [Přístup přes API](api.md#automation-key)). Takový klíč čte jen detail a obsah vašich vlastních přepisů, které signál oznámil, a jen do `readable_until`; nevypíše ani neprohledá vaše přepisy a nic dalšího neumí. Když unikne, prozradí mnohem méně než klíč s oprávněním **Číst přepisy**.
+
+- **Kde ho vzít:** obvykle od administrátora, který klíč vytvoří na vaše jméno a předá vám ho. Když administrátor uživatelům vytváření takových klíčů povolí, vytvoříte si ho sami v **Nastavení → API klíče**. Uživatelům v zabezpečeném režimu pro souhrny se nenabízí. V obou případech klíč vidíte v **Nastavení → API klíče** a můžete ho tam zrušit. Když některá vaše automatizace volá webhook a takový klíč nemáte (a nejste v zabezpečeném režimu pro souhrny), stránka API klíčů vám poradí požádat administrátora.
+- API musí zapnout administrátor.
 
 ```bash
 curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/transcriptions/5f0c..."
 curl -H "Authorization: Bearer $KEY" "https://inkscriptio.example.com/api/v1/transcriptions/5f0c.../content?format=text"
 ```
 
-První požadavek vrátí detail včetně posledního souhrnu, druhý text (formáty a stránkování viz [Obsah přepisu](api.md#obsah-prepisu)). Platí obvyklá pravidla čtecího API: zabezpečený režim pro souhrny čtení odmítne a čtení vyžaduje nedávné přihlášení do webu. Klíč uložte v zabezpečeném úložišti scénáře (připojení nebo tajná proměnná), ne jako prostý text.
+První požadavek vrátí detail včetně posledního souhrnu, druhý text (formáty a stránkování viz [Obsah přepisu](api.md#obsah-prepisu)). Oba ukazují přepis tak, jak je v okamžiku dotazu, ne kopii z doby signálu. Platí obvyklá pravidla čtecího API: zabezpečený režim pro souhrny čtení odmítne a čtení vyžaduje nedávné přihlášení do webu. Klíč také přestane fungovat (`403 automation disabled`), dokud má administrátor automatizace nebo webhooky vypnuté. `404` znamená, že vám přepis nebyl oznámen, jeho 7 dní uplynulo, nebo byl smazán. Klíč uložte v zabezpečeném úložišti scénáře (připojení nebo tajná proměnná), ne jako prostý text.
 
 ### Příklad: Make
 
@@ -227,6 +230,8 @@ Nejčastější důvody selhání:
 | Webhook se nepodařilo doručit | Pošlete test v **Nastavení → Webhookové cíle**; zkontrolujte, že je scénář zapnutý a odpovídá `2xx`. |
 | Adresa webhooku není povolena | Administrátor hostitele odebral ze seznamu povolených; obraťte se na něj nebo použijte jiný cíl. |
 | Cíl je potřeba vytvořit znovu | Změnil se tajný klíč serveru; cíl smažte, přidejte znovu a ve scénáři použijte nový podpisový klíč. |
+| Scénář dostává při čtení `404` | Přepis nebyl signálem oznámen vlastníkovi klíče, `readable_until` uplynulo, nebo byl přepis smazán. Klíč jiného uživatele vaše přepisy nikdy nepřečte. |
+| Scénář dostává `403` | `automation disabled`: administrátor vypnul automatizace nebo webhooky. `insufficient scope`: klíč není klíč `automation` (ani `read`), nebo scénář volá výpis či hledání, které klíč `automation` použít nemůže. `secure mode` / `sign in again`: viz [Přístup přes API](api.md). |
 
 ## Úprava, vypnutí a smazání
 

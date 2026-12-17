@@ -202,6 +202,9 @@ internal addresses unless `automation_webhook_allow_private` is on, follows no
 redirects and reads no response body. At most 3 tries, 10 seconds each.
 Unticking the channel or removing a host stops the next try at once and deletes
 nothing; the users' steps fail with a fixed reason until it is allowed again.
+Unticking the channel, emptying the host list or switching `automations_enabled`
+off also stops every `automation` API key at once (`403 automation disabled`);
+removing one host while others stay listed does not.
 The endpoint URL (its path and query are a credential of the outside service)
 and the signing secret are stored encrypted with a key derived from
 `SECRET_KEY`; the URL is never shown again after it was entered, only the host
@@ -350,12 +353,21 @@ described in the [user guide](../user/sharing.md).
 | Field | Default | Meaning |
 |---|---|---|
 | `api_enabled` | off | Master switch of the API (`/api/v1/`). While off, every call returns `403 api disabled`, even with a valid key, and users see in Settings that the API is off. The migration turns it on when an active key with an active owner exists at upgrade time, so devices do not stop working. |
-| `api_read_sign_in_max_age_days` | 30 | A key with the `read` scope works only while its owner has signed in to the web within this period; otherwise reads answer `403 sign in again`. A person removed from the SSO group can no longer sign in, so after this period they also stop reading through the API, even if their account is still active. Empty = no limit. Uploads (`upload`) are not affected. |
+| `api_read_sign_in_max_age_days` | 30 | A key with the `read` or `automation` scope works only while its owner has signed in to the web within this period; otherwise reads answer `403 sign in again`. A person removed from the SSO group can no longer sign in, so after this period they also stop reading through the API, even if their account is still active. Empty = no limit. Uploads (`upload`) are not affected. |
 | `mcp_enabled` | off | Turns on the MCP endpoint (`/mcp`) through which AI assistants with personal API keys list, search and read transcriptions (read-only). Needs the API switched on; otherwise the server answers `403 mcp disabled`. An installation can be checked with `scripts/mcp_conformance.py` (the official MCP Python client; the key is passed in the environment variable `INK_API_KEY`). Plain `http://` on a LAN sends the key unencrypted, prefer HTTPS; a private certificate authority must be trusted on the client side. Behind your own reverse proxy, limit the request body for `/mcp` to 64 kB (nginx: `client_max_body_size 64k;`, the bundled `docker/nginx.conf` does this) and make the proxy overwrite the `X-Forwarded-Host` header instead of passing on the client's value (the application trusts it in production). See [AI assistants (MCP)](../user/mcp.md). |
+| `automation_keys_self_service` | off | **Users may create automation keys.** Off: only an administrator creates keys with the `automation` scope (read only the transcriptions a webhook announced) in the admin interface and hands them over (see [Users → API keys](users.md#api-keys)). On: users create them in **Settings → API Keys**, except users in secure mode for summaries. The server checks this when the form is submitted, not only when it is shown. Switching it off later leaves existing keys working; deactivate them in the admin interface if wanted. |
 
 The read API (scope `read`) sends the content of transcriptions and summaries to
 whatever application holds the key, for example an AI assistant. Secure mode for
 summaries therefore blocks it. See [Privacy and data flow](privacy-and-data-flow.md#api).
+
+An `automation` key reads only the detail and the content of its owner's own
+transcriptions that a webhook signal announced, for 7 days after the signal; it
+cannot list or search. It works only while `automations_enabled` is on, the
+`webhook` channel is ticked and the list of allowed hosts is not empty;
+otherwise every request with such a key answers `403 automation disabled`.
+Secure mode for summaries and `api_read_sign_in_max_age_days` apply to it as to
+a `read` key.
 
 ## SSO / Azure AD
 

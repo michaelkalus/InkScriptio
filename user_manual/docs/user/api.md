@@ -12,9 +12,9 @@ Přístup se ověřuje pomocí **API klíčů**.
 ## Než začnete
 
 - **Administrátor musí API zapnout** (Nastavení webu, sekce *API*). Dokud je vypnuté, každé volání vrací `403 {"error": "api disabled"}` a stránka API klíčů to říká. Viz [Nastavení webu](../admin/site-settings.md).
-- Každý klíč má **oprávnění (scope)**: `read` (výpis, hledání a čtení přepisů) a `upload` (nahrávání a dotazování na úlohy tohoto klíče). Vyberete je při vytvoření klíče; oprávnění se v Nastavení dodatečně nemění, vytvořte nový klíč.
-- **Zabezpečený režim pro shrnutí** čtení blokuje, protože by text jinak mohl odejít k externímu AI asistentovi. Účet v tomto režimu nemůže vytvořit klíč `read` a existující klíč `read` dostane na každém čtecím endpointu `403 {"error": "secure mode"}`. Nahrávání a dotazování na vlastní úlohy fungují dál.
-- **Čtení vyžaduje nedávné přihlášení do webu.** Klíč `read` funguje, jen pokud jste se do webové aplikace přihlásili v posledních 30 dnech (lhůtu nastavuje administrátor). Jinak čtecí endpointy vracejí `403 {"error": "sign in again"}`; stačí se přihlásit do webu a čtení zase funguje. Kdo přijde o přístup přes SSO, přijde tak i o čtení přes API. Nahrávání a úlohy se to netýká.
+- Každý klíč má **oprávnění (scope)**: `read` (výpis, hledání a čtení přepisů) a `upload` (nahrávání a dotazování na úlohy tohoto klíče), nebo samostatně `automation` (čtení jen těch přepisů, které oznámil signál webhooku, viz [Klíč pro automatizace](#automation-key)). Vyberete je při vytvoření klíče; oprávnění se v Nastavení dodatečně nemění, vytvořte nový klíč.
+- **Zabezpečený režim pro shrnutí** čtení blokuje, protože by text jinak mohl odejít k externímu AI asistentovi. Účet v tomto režimu nemůže vytvořit klíč `read` ani `automation` a existující klíč `read` nebo `automation` dostane na každém čtecím endpointu `403 {"error": "secure mode"}`. Nahrávání a dotazování na vlastní úlohy fungují dál.
+- **Čtení vyžaduje nedávné přihlášení do webu.** Klíč `read` nebo `automation` funguje, jen pokud jste se do webové aplikace přihlásili v posledních 30 dnech (lhůtu nastavuje administrátor). Jinak čtecí endpointy vracejí `403 {"error": "sign in again"}`; stačí se přihlásit do webu a čtení zase funguje. Kdo přijde o přístup přes SSO, přijde tak i o čtení přes API. Nahrávání a úlohy se to netýká.
 
 ## API klíče
 
@@ -23,7 +23,7 @@ API klíč je dlouhý tajný řetězec začínající `ink_`, který zastupuje v
 ### Vytvoření klíče
 
 1. Otevřete **Nastavení → API klíče** (kolečko s iniciálami v horní liště → **Nastavení**, v bočním menu skupina *Pro vývojáře*).
-2. Zadejte název klíče (např. „AI Noter" nebo „Claude"), zaškrtněte oprávnění a klikněte na **Vytvořit klíč**.
+2. Zadejte název klíče (např. „AI Noter" nebo „Claude"), zaškrtněte oprávnění a klikněte na **Vytvořit klíč**. Oprávnění **Číst přepisy oznámené webhookem** se nabízí, jen když administrátor uživatelům vytváření takových klíčů povolí (a ne v zabezpečeném režimu pro souhrny); jinak vám klíč vytvoří administrátor.
 3. Celý klíč se zobrazí se žlutým upozorněním — **ihned si ho zkopírujte**. Z bezpečnostních důvodů se zobrazí jen jednou; aplikace si uchovává pouze jeho hash a prvních 12 znaků pro identifikaci.
 
 !!! warning "Klíč se zobrazí jen jednou"
@@ -34,6 +34,7 @@ API klíč je dlouhý tajný řetězec začínající `ink_`, který zastupuje v
 Tabulka v Nastavení ukazuje u každého klíče název, prefix, oprávnění, datum vytvoření a **kdy byl naposledy použit**.
 
 - **Zrušit** — okamžitě a nevratně zneplatní klíč. Aplikace, které ho používají, ztratí přístup.
+- Tabulka ukazuje i klíče, které na vaše jméno vytvořil administrátor, a můžete je zrušit stejně.
 - Počet klíčů není omezen — doporučujeme mít pro každé zařízení nebo aplikaci vlastní klíč, aby je šlo rušit nezávisle.
 
 ## Konvence
@@ -49,6 +50,7 @@ Příklady předpokládají `KEY=ink_...` a `BASE=https://vas-server`.
 | 401 | `missing or invalid authorization header`, `invalid api key` | chybějící nebo špatný klíč |
 | 403 | `api disabled` | administrátor má API vypnuté |
 | 403 | `insufficient scope` (+ `required`) | klíč nemá potřebné oprávnění |
+| 403 | `automation disabled` | klíč `automation`, zatímco má administrátor automatizace nebo webhooky vypnuté |
 | 403 | `secure mode` | čtení odmítnuto kvůli zabezpečenému režimu |
 | 403 | `sign in again` | čtení odmítnuto, poslední přihlášení do webu je starší než lhůta administrátora (výchozí 30 dní) |
 | 404 | `not found` | neznámé, chybně zadané nebo nepřístupné id (všechny vypadají stejně); u čtecích endpointů i dočasná poznámka (`/jobs` vaše vlastní poznámky vrací) |
@@ -68,13 +70,26 @@ Má-li administrátor zapnuté označení AI (AI Act čl. 50), nese detail, kaž
 curl -H "Authorization: Bearer $KEY" $BASE/api/v1/me
 ```
 
-Libovolné oprávnění. Vrací uživatele (`username`, `name`; bez e-mailu), klíč (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` a `read_blocked_by_sign_in_age` (`true` = čtení čeká na přihlášení do webu). Nahrazuje dřívější kontrolu spojení.
+Libovolné oprávnění. Vrací uživatele (`username`, `name`; bez e-mailu), klíč (`name`, `prefix`, `scopes`), `sharing_enabled`, `read_blocked_by_secure_mode` a `read_blocked_by_sign_in_age` (`true` = čtení čeká na přihlášení do webu; obojí platí pro klíče `read` i `automation`). Nahrazuje dřívější kontrolu spojení.
 
 ## Co čtecí API vidí { #co-cteci-api-vidi }
 
 - Vaše vlastní přepisy a přepisy **sdílené s vámi, pokud sdílení povoluje export**. Sdílení bez exportu není vidět.
 - Shrnutí sdíleného přepisu se objeví jen tehdy, když sdílení shrnutí zahrnuje; název šablony je u sdílených skrytý. Štítky jsou vaše vlastní, sdílené položky je nemají.
 - Dočasné poznámky (viz níže) a smazané přepisy nejsou vidět nikdy.
+
+## Klíč pro automatizace (`automation`) { #automation-key }
+
+Scénář v Make, Power Automate nebo podobné službě, který přijímá [signál webhooku](automations.md#picking-up-the-data), potřebuje klíč, aby si oznámený přepis vyzvedl. Klíč `automation` je pro to určený a je mnohem užší než klíč `read`:
+
+- Čte jen `GET /api/v1/transcriptions/<id>` (detail) a `GET /api/v1/transcriptions/<id>/content`, a jen **vaše vlastní** přepisy, které oznámil signál webhooku některé vaší automatizace, po dobu **7 dní** od signálu (`readable_until` v signálu). Nový signál pro stejný přepis otevře nové okno.
+- `404 not found`: přepis vám nebyl oznámen, jeho okno skončilo, patří někomu jinému (i sdílený), je to dočasná poznámka nebo byl smazán. Všechny tyto případy vypadají stejně jako id, které neexistuje.
+- `403 insufficient scope`: výpis a hledání (`required: read`), nahrávání a úlohy (`required: upload`). Klíč nemá žádné jiné oprávnění; klíč, který by `automation` kombinoval s jiným oprávněním, nelze vytvořit.
+- `403 automation disabled`: administrátor má vypnuté automatizace, nezaškrtnutý kanál webhooků nebo prázdný seznam povolených hostitelů. `403 secure mode`, `403 sign in again` a `403 api disabled` platí jako u klíče `read`.
+- Detail i obsah ukazují přepis tak, jak je v okamžiku dotazu (aktuální název, štítky, mluvčí, poslední souhrn, aktuální revize), ne kopii z doby signálu.
+- Cesty v signálu jsou relativní (`/api/v1/transcriptions/<id>`). Připojte je k adrese svého serveru, kterou jste do scénáře zadali sami; signál adresu serveru nikdy nenese.
+- Přes [MCP](mcp.md) klíč umí zavolat jen `whoami`, stejně jako klíč bez oprávnění `read`.
+- **Kdo ho vytváří:** administrátor na vaše jméno (klíč se pak objeví ve vašem seznamu a můžete ho zrušit), nebo vy sami v **Nastavení → API klíče**, když to administrátor povolí. Pozdější vypnutí tohoto povolení existující klíče nezruší.
 
 ## Výpis přepisů
 
@@ -116,7 +131,7 @@ Na poslední stránce je `next_page` `null`. `access` je `owner` nebo `shared` (
 curl -H "Authorization: Bearer $KEY" $BASE/api/v1/transcriptions/<id>
 ```
 
-Oprávnění `read`. Stejná pole jako ve výpisu plus `summary` (`{"text", "created_at", "template"}` nebo `null`), `ai_disclosure` a u neúspěšné úlohy `error` (`failed` nebo `cancelled`).
+Oprávnění `read`, nebo `automation` u oznámeného přepisu. Stejná pole jako ve výpisu plus `summary` (`{"text", "created_at", "template"}` nebo `null`), `ai_disclosure` a u neúspěšné úlohy `error` (`failed` nebo `cancelled`).
 
 ## Obsah přepisu { #obsah-prepisu }
 
@@ -124,7 +139,7 @@ Oprávnění `read`. Stejná pole jako ve výpisu plus `summary` (`{"text", "cre
 curl -H "Authorization: Bearer $KEY" "$BASE/api/v1/transcriptions/<id>/content?format=segments&offset=0&limit=200"
 ```
 
-Oprávnění `read`. Funguje jen pro dokončený přepis (jinak `409 {"error": "not ready", "status": "processing"}`).
+Oprávnění `read`, nebo `automation` u oznámeného přepisu. Funguje jen pro dokončený přepis (jinak `409 {"error": "not ready", "status": "processing"}`).
 
 | `format` | co dostanete | stránkování |
 |---|---|---|

@@ -203,7 +203,10 @@ vlastníka, cíl a pravidla adresy; hostitele přeloží jen jednou, interní ad
 odmítne, pokud není zapnuté `automation_webhook_allow_private`, nenásleduje
 přesměrování a nečte tělo odpovědi. Nejvýše 3 pokusy po 10 sekundách. Odškrtnutí
 kanálu nebo odebrání hostitele zastaví hned další pokus a nic nesmaže; kroky
-uživatelů selhávají s pevným důvodem, dokud se znovu nepovolí. Adresa cíle (její
+uživatelů selhávají s pevným důvodem, dokud se znovu nepovolí. Odškrtnutí
+kanálu, vyprázdnění seznamu hostitelů nebo vypnutí `automations_enabled` také
+hned zastaví všechny API klíče `automation` (`403 automation disabled`);
+odebrání jednoho hostitele, když jiní na seznamu zůstanou, je nezastaví. Adresa cíle (její
 cesta a parametry jsou přístupovým údajem cizí služby) i podpisový klíč se
 ukládají zašifrované klíčem odvozeným ze `SECRET_KEY`; adresa se po zadání už
 nikdy nezobrazí, jen název hostitele. **Po změně `SECRET_KEY` nelze cíle
@@ -344,12 +347,20 @@ Opened`…), vždy bez textu přepisu. Role a co která smí popisuje
 | Pole | Výchozí | Význam |
 |---|---|---|
 | `api_enabled` | vypnuto | Hlavní vypínač API (`/api/v1/`). Dokud je vypnutý, všechna volání vracejí `403 api disabled`, i s platným klíčem, a uživatelé v Nastavení vidí, že je API vypnuté. Migrace ho zapne, pokud při aktualizaci existuje aktivní klíč s aktivním vlastníkem (zařízení po upgradu nepřestanou fungovat). |
-| `api_read_sign_in_max_age_days` | 30 | Klíč s oprávněním `read` funguje, jen pokud se jeho vlastník během této doby přihlásil do webu; jinak čtení vrací `403 sign in again`. Člověk odebraný ze skupiny v SSO se už nepřihlásí, takže po této lhůtě přestane číst i přes API, i když jeho účet zůstal aktivní. Prázdné = bez omezení. Nahrávání (`upload`) se to netýká. |
+| `api_read_sign_in_max_age_days` | 30 | Klíč s oprávněním `read` nebo `automation` funguje, jen pokud se jeho vlastník během této doby přihlásil do webu; jinak čtení vrací `403 sign in again`. Člověk odebraný ze skupiny v SSO se už nepřihlásí, takže po této lhůtě přestane číst i přes API, i když jeho účet zůstal aktivní. Prázdné = bez omezení. Nahrávání (`upload`) se to netýká. |
 | `mcp_enabled` | vypnuto | Zapne koncový bod MCP (`/mcp`), přes který AI asistenti s osobními API klíči vypisují, hledají a čtou přepisy (jen čtení). Vyžaduje zapnuté API; jinak server odpoví `403 mcp disabled`. Instalaci lze ověřit skriptem `scripts/mcp_conformance.py` (oficiální klient MCP pro Python, klíč se předává v proměnné prostředí `INK_API_KEY`). Prostý `http://` v místní síti posílá klíč nešifrovaně, preferujte HTTPS; soukromá certifikační autorita musí být důvěryhodná na straně klienta. Za vlastní reverzní proxy omezte tělo požadavku na `/mcp` na 64 kB (v nginx `client_max_body_size 64k;`, přiložený `docker/nginx.conf` to dělá) a nastavte, aby proxy hlavičku `X-Forwarded-Host` přepisovala, ne předávala od klienta (aplikace jí v produkci věří). Viz [AI asistenti (MCP)](../user/mcp.md). |
+| `automation_keys_self_service` | vypnuto | **Uživatelé smějí vytvářet klíče pro automatizace.** Vypnuto: klíče s oprávněním `automation` (čtení jen přepisů, které oznámil webhook) vytváří jen administrátor v administraci a předá je (viz [Uživatelé → API klíče](users.md#api-klice)). Zapnuto: uživatelé si je vytvoří v **Nastavení → API klíče**, kromě uživatelů v zabezpečeném režimu pro souhrny. Server to kontroluje při odeslání formuláře, nejen při jeho zobrazení. Pozdější vypnutí ponechá existující klíče funkční; pokud chcete, deaktivujte je v administraci. |
 
 Čtecí API (oprávnění `read`) posílá obsah přepisů a shrnutí ven k aplikaci, která
 klíč drží, například k AI asistentovi. Proto ho blokuje zabezpečený režim pro
 shrnutí. Viz [Soukromí a tok dat](privacy-and-data-flow.md#api).
+
+Klíč `automation` čte jen detail a obsah vlastních přepisů svého vlastníka,
+které oznámil signál webhooku, po dobu 7 dní od signálu; vypisovat ani hledat
+neumí. Funguje jen tehdy, když je zapnuté `automations_enabled`, zaškrtnutý
+kanál `webhook` a seznam povolených hostitelů není prázdný; jinak každý požadavek
+s takovým klíčem vrátí `403 automation disabled`. Zabezpečený režim pro shrnutí
+a `api_read_sign_in_max_age_days` pro něj platí stejně jako pro klíč `read`.
 
 ## SSO / Azure AD
 
