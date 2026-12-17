@@ -68,12 +68,14 @@ def login(request):
                 request,
                 level='WARNING'
             )
-            # Audit log (no user, just username)
-            AuditEvent.log(
-                AuditEvent.EventType.LOGIN_FAILED,
-                request=request,
-                username=username,
-            )
+            # Audit log (no user, just username); the backend already wrote
+            # its own row when it refused an SSO-linked account
+            if not getattr(request, 'sso_password_refused', False):
+                AuditEvent.log(
+                    AuditEvent.EventType.LOGIN_FAILED,
+                    request=request,
+                    username=username,
+                )
             messages.error(request, _('Invalid username or password.'))
 
     # SSO context
@@ -238,7 +240,7 @@ def demo_login(request, token):
         return render(request, 'core/demo_link_invalid.html', status=403)
 
     # Login and audit
-    auth_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    auth_login(request, user, backend='accounts.backends.PasswordBackend')
     log_security_event('DEMO_LOGIN_SUCCESS', f'Demo login as "{user.username}"', request, level='INFO')
     AuditEvent.log(AuditEvent.EventType.DEMO_LOGIN, request=request, user=user, details={
         'token_prefix': token[:8], 'demo_username': user.username,

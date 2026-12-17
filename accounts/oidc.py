@@ -259,6 +259,12 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             return None
         return user
 
+    async def aauthenticate(self, request, **kwargs):
+        """Django 5.2 calls this for async sign-in. ModelBackend would check a
+        password here; run the sync OIDC path instead, which never does."""
+        from asgiref.sync import sync_to_async
+        return await sync_to_async(self.authenticate)(request, **kwargs)
+
     def authenticate(self, request, **kwargs):
         """Override to add audit logging."""
         try:
