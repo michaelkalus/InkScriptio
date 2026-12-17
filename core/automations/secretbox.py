@@ -20,7 +20,11 @@ class SecretUnavailable(Exception):
 
 
 def _fernet():
-    key = settings.SECRET_KEY or ''
+    key = settings.SECRET_KEY
+    if isinstance(key, bytes):
+        key = key.decode('utf-8', 'replace')
+    if not isinstance(key, str):
+        raise SecretUnavailable('placeholder key')
     if (not key
             or key == getattr(settings, '_INSECURE_DEV_SECRET_KEY', None)
             or key.lower().startswith(_PLACEHOLDER_PREFIXES)):
@@ -31,11 +35,15 @@ def _fernet():
 
 
 def encrypt(plain):
+    if not isinstance(plain, str):
+        raise SecretUnavailable('not a string')
     return _fernet().encrypt(plain.encode('utf-8')).decode('ascii')
 
 
 def decrypt(token):
     f = _fernet()
+    if not isinstance(token, str):
+        raise SecretUnavailable('cannot decrypt')
     try:
         return f.decrypt(token.encode('ascii')).decode('utf-8')
     except (InvalidToken, UnicodeError, ValueError):
