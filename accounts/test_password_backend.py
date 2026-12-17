@@ -37,10 +37,12 @@ class PasswordBackendTest(TestCase):
     def test_linked_superuser_cannot_sign_in_to_admin(self):
         self.client.post(reverse('admin:login'), {'username': 'boss', 'password': 'pw'})
         self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertEqual(self._failed().filter(details__reason='sso_account').count(), 1)
 
     async def test_async_authenticate_also_refuses(self):
         self.assertIsNone(await aauthenticate(username='linked', password='pw'))
         self.assertIsNotNone(await aauthenticate(username='local', password='pw'))
+        self.assertEqual(await self._failed().filter(details__reason='sso_account').acount(), 1)
 
     def test_demo_link_login_survives_the_redirect(self):
         from core.models import SiteSettings

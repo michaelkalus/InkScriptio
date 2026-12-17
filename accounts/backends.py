@@ -36,7 +36,7 @@ class PasswordBackend(ModelBackend):
 
     async def aauthenticate(self, request, username=None, password=None, **kwargs):
         user = await super().aauthenticate(request, username=username, password=password, **kwargs)
-        if user is not None and await user.identities.aexists():
+        if user is not None and await sync_to_async(has_sso_identity)(user):
             await sync_to_async(self._refuse)(request, user)
             return None
         return user
