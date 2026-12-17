@@ -62,6 +62,54 @@ class HostRulesTest(SimpleTestCase):
             self.assertEqual(ctx.exception.code, 'host')
 
 
+HOSTILE_URLS = {
+    'https://hook.eu2.make.com\\@evil.com/x': 'userinfo',
+    'https://evil.com\\.hook.eu2.make.com/x': 'host',
+    'https://hook%2eeu2.make.com/x': 'host',
+    'https://hook.eu2\t.make.com/x': 'host',
+    'https:///hook.eu2.make.com/x': 'host',
+    'https:/hook.eu2.make.com/x': 'scheme',
+    'https://hook.eu2.make.com:443@evil.com/x': 'userinfo',
+    'https://hook..eu2.make.com/x': 'host',
+    'https://' + 'a' * 64 + '.hook.eu2.make.com/x': 'host',
+    'https://hook.eu2.make.com:0443/x': 'port',
+    'https://hook.eu2.make.com:443:/x': 'port',
+    'https://[::1]:443/x': 'host',
+    'https://127.1/x': 'host',
+    'https://2130706433/x': 'host',
+    'https://0x7f000001/x': 'host',
+    'https://0x7f.0x1/x': 'host',
+    'https://1.0x7f.0x1/x': 'host',
+}
+HEX_PATTERNS = ['0x7f000001', '0x7f.0x1', '*.0x7f.0x1', '1.0x7f.0x1']
+
+
+class HostileUrlTest(SimpleTestCase):
+    def test_hostile_urls_rejected_with_code(self):
+        for url, code in HOSTILE_URLS.items():
+            with self.subTest(url=url):
+                with self.assertRaises(hosts.WebhookUrlError) as ctx:
+                    hosts.check_webhook_url(url, PATTERNS)
+                self.assertEqual(ctx.exception.code, code)
+
+    def test_hex_ip_patterns_rejected(self):
+        for raw in HEX_PATTERNS:
+            with self.subTest(raw=raw):
+                with self.assertRaises(ValidationError):
+                    hosts.normalize_pattern(raw)
+
+    def test_hex_like_label_inside_name_is_fine(self):
+        self.assertEqual(hosts.normalize_pattern('0x1.example.com'), '0x1.example.com')
+
+    def test_at_sign_only_in_path_is_accepted(self):
+        target = hosts.check_webhook_url('https://hook.eu2.make.com/x@evil.com', PATTERNS)
+        self.assertEqual(target, ('hook.eu2.make.com', '/x@evil.com'))
+
+    def test_query_only_url(self):
+        target = hosts.check_webhook_url('https://hook.eu2.make.com?x', PATTERNS)
+        self.assertEqual(target, ('hook.eu2.make.com', '/?x'))
+
+
 class WebhookSettingsTest(TestCase):
     def test_webhooks_enabled_needs_channel_and_list(self):
         s = SiteSettings.get()
@@ -103,4 +151,4 @@ class WebhookSettingsTest(TestCase):
         form = cls(data, instance=obj)
         self.assertFalse(form.is_valid())
         self.assertIn('automation_webhook_allowed_hosts', form.errors)
-        self.assertIn('2', str(form.errors['automation_webhook_allowed_hosts']))
+        self.assertIn('Line 2', str(form.errors['automation_webhook_allowed_hosts']))

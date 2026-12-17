@@ -17,6 +17,7 @@ MAX_URL_LENGTH = 2000
 Target = namedtuple('Target', ['host', 'request_target'])
 
 _LABEL_RE = re.compile(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?$')
+_HEX_LABEL_RE = re.compile(r'^0x[0-9a-f]*$')
 
 
 class WebhookUrlError(Exception):
@@ -40,8 +41,9 @@ def _valid_hostname(host):
     labels = host.split('.')
     if not all(_LABEL_RE.match(label) and len(label) <= 63 for label in labels):
         return False
-    # An IP literal (also shorthand like 10.1) has a numeric last label; no TLD is numeric.
-    if labels[-1].isdigit():
+    # An IP literal (also shorthand like 10.1 or hex like 0x7f.0x1) has a numeric
+    # last label; resolvers read such names as addresses, and no TLD looks like that.
+    if labels[-1].isdigit() or _HEX_LABEL_RE.match(labels[-1]):
         return False
     try:
         ipaddress.ip_address(host)
