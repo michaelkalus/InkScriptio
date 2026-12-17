@@ -74,13 +74,27 @@ Creates a summary of the transcription, the same one you would generate by hand 
 
 You find the finished summary on the transcription detail, in the **Summary** tab, with the note **Created by automation** and the name of the automation.
 
+### Send notification by email
+
+Sends a short notice to the email address in your profile saying that the automation has finished, with a link to the transcription and to the automations. The email contains **no** text, file name, automation name or template name. It suits you when you want to know the result is ready but do not want content sent by mail. It does not need a summary.
+
+Tip: put this action **first**. It is then sent even when a later step fails, and it does not wait for the summary.
+
 ### Send summary by email
 
 Sends the nearest preceding summary to the email address in your profile. The recipient cannot be changed — an automation never sends anything to anyone else.
 
 That is why a **Create summary** action has to come before it (in the same automation, or in the automation this one follows). Without it the application does not save the automation.
 
-The action is available only when the administrator has allowed emailing automation results, email works on the server and your account has an email address. Otherwise the reason is shown next to it.
+The action is available only when the administrator has allowed emailing automation results (channel **Email with summary**; the notice without content has its own channel, **Email notification (no content)**, allowed separately), email works on the server and your account has an email address. Otherwise the reason is shown next to it.
+
+### When outgoing steps are skipped
+
+The email with the summary and a cloud summary started by an automation need you to have signed in to the web application within the limit set by the administrator (default 30 days). If you have not:
+
+- **The email with the summary** is not sent and the step ends with a message that you need to sign in again. A skipped step is **not delivered later**, not even after you sign in; this only affects later runs.
+- **A summary in Automatic mode** is made locally; in **Cloud** mode the step fails. The check is repeated right before the text is sent to the provider.
+- You get **one** email notice (without content) for each period without a sign-in; after you sign in the automations work again and another notice comes only when the limit is exceeded again. The notice is not sent while email notifications are switched off on the server.
 
 ## Recent runs
 
@@ -122,4 +136,4 @@ A tag used by the condition of an automation is not deleted even when you remove
 
 ## Privacy
 
-An automation does nothing you could not do by hand. The same rules apply as for a manual summary: when secure mode is on or cloud summarization is not enabled, the summary is always created locally. The summary email goes only to your own address, and only when the administrator has allowed it. See [Security and privacy](privacy.md) for details.
+An automation does nothing you could not do by hand. The same rules apply as for a manual summary: when secure mode is on or cloud summarization is not enabled, the summary is always created locally. The summary email goes only to your own address, only when the administrator has allowed it, and only when you have signed in to the web application within the limit. See [Security and privacy](privacy.md) for details.

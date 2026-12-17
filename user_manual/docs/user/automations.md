@@ -74,13 +74,27 @@ Vytvoří souhrn přepisu, stejný, jaký byste vygenerovali ručně v detailu p
 
 Hotový souhrn najdete v detailu přepisu v záložce **Souhrn** s poznámkou **Vytvořeno automatizací** a názvem automatizace.
 
+### Odeslat upozornění e-mailem
+
+Pošle na e-mailovou adresu z vašeho profilu krátké upozornění, že automatizace doběhla, s odkazem na přepis a na automatizace. E-mail **neobsahuje** žádný text, název souboru, název automatizace ani šablony. Hodí se, když chcete vědět, že je výsledek hotový, ale obsah nechcete posílat poštou. Souhrn k tomu nepotřebujete.
+
+Tip: dejte tuto akci na **první místo**. Odešle se i tehdy, když pozdější krok selže, a nemusí čekat na souhrn.
+
 ### Odeslat souhrn e-mailem
 
 Pošle nejbližší předchozí souhrn na e-mailovou adresu z vašeho profilu. Adresu příjemce nelze změnit — automatizace neposílá nic nikomu jinému.
 
 Před tuto akci proto patří akce **Vytvořit souhrn** (v téže automatizaci, nebo v automatizaci, na kterou tato navazuje). Bez ní aplikace automatizaci neuloží.
 
-Akce je dostupná, jen pokud administrátor povolil odesílání výsledků automatizací e-mailem, na serveru funguje pošta a váš účet má vyplněnou e-mailovou adresu. Jinak je u ní uvedeno, proč ji nelze vybrat.
+Akce je dostupná, jen pokud administrátor povolil odesílání výsledků automatizací e-mailem (kanál **E-mail se souhrnem**; upozornění bez obsahu má kanál **E-mailové upozornění (bez obsahu)** a povoluje se zvlášť), na serveru funguje pošta a váš účet má vyplněnou e-mailovou adresu. Jinak je u ní uvedeno, proč ji nelze vybrat.
+
+### Kdy se odchozí kroky přeskočí
+
+E-mail se souhrnem i souhrn z cloudu, který spustila automatizace, vyžadují, abyste se během limitu nastaveného administrátorem (výchozí 30 dní) přihlásili do webové aplikace. Pokud ne:
+
+- **E-mail se souhrnem** se neodešle a krok skončí zprávou, že je potřeba se znovu přihlásit. Přeskočený krok se **nedoručuje později**, ani po novém přihlášení; platí jen pro další běhy.
+- **Souhrn v režimu Automaticky** vznikne lokálně, v režimu **Cloud** krok selže. Kontrola se opakuje těsně před odesláním textu poskytovateli.
+- Dostanete **jedno** upozornění e-mailem (bez obsahu) na každé období bez přihlášení; po přihlášení se automatizace znovu zapnou a další upozornění přijde, až když se opět překročí limit. Upozornění bez obsahu se neposílá, když jsou e-mailová oznámení na serveru vypnuta.
 
 ## Poslední běhy
 
@@ -122,4 +136,4 @@ Automatizace se vypne sama, když smažete šablonu, kterou používá. V seznam
 
 ## Soukromí
 
-Automatizace nedělá nic, co byste nemohli udělat ručně. Platí pro ni stejná pravidla jako pro ruční souhrn: je-li zapnutý secure mode nebo není-li cloudová sumarizace povolena, souhrn vzniká vždy lokálně. E-mail se souhrnem odchází jen na vaši vlastní adresu a jen tehdy, když to administrátor povolil. Podrobnosti viz [Bezpečnost a soukromí](privacy.md).
+Automatizace nedělá nic, co byste nemohli udělat ručně. Platí pro ni stejná pravidla jako pro ruční souhrn: je-li zapnutý secure mode nebo není-li cloudová sumarizace povolena, souhrn vzniká vždy lokálně. E-mail se souhrnem odchází jen na vaši vlastní adresu, jen tehdy, když to administrátor povolil, a jen když jste se v nastaveném limitu přihlásili do webu. Podrobnosti viz [Bezpečnost a soukromí](privacy.md).

@@ -172,12 +172,22 @@ is on the [Automations](../user/automations.md) page.
 | Field | Default | Meaning |
 |---|---|---|
 | `automations_enabled` | off | Main switch. Off means automations do not run and users cannot create, edit or enable them; they can still delete them. |
-| `automation_external_channels` | empty | Channels through which automations may send content out. `email` is available. An empty list means automations cannot send anything; they can still create summaries. |
+| `automation_external_channels` | empty | Channels through which automations may send content out. `email` (**Email with summary**) and `email_notification` (**Email notification (no content)**: a short message with links, no text, file name, automation name or template name) are available. The existing `email` channel keeps working. An empty list means automations cannot send anything; they can still create summaries. |
 | `automation_summaries_per_hour` | 20 | How many summaries the automations of one user may create per hour. Emails are not counted. |
 
 Sending by email also needs `email_notifications_enabled` and working SMTP (see
 [Email Notifications](#email-notifications)). The email always goes only to the
 address in the profile of the automation's owner.
+
+Outgoing steps (the email with the summary) and cloud summaries started by an
+automation also depend on `api_read_sign_in_max_age_days` (API section): when
+the owner has not signed in to the web application within that limit, the email
+with the summary is not sent (and never sent later), a summary in Automatic mode
+is made locally and in Cloud mode it fails; the check is repeated right before
+the text is sent. The owner gets one notice without content for each period
+without a sign-in (audit event `AUTOMATION_SKIP_NOTICE`) when
+`email_notifications_enabled` is on and mail works. The email notification
+(`email_notification`) is not blocked by this.
 
 Summaries from automations follow the same rules as manual ones: secure mode and
 disabled cloud summarization apply here too. Every run and every send outside

@@ -150,6 +150,13 @@ Read keys also stop reading on their own once the owner has not signed in to
 the web for longer than `api_read_sign_in_max_age_days` (30 days by default);
 upload keys (`upload`) keep working until the account is deactivated.
 
+The same limit applies to the outgoing steps of automations: the email with the
+summary and a cloud summary started by an automation need the owner to have
+signed in within the limit. Otherwise the step is skipped (never delivered
+later) and the owner gets one notice without content for each period without a
+sign-in (`Automation Skip Notice` in the audit log). The notice is tracked in
+the `automation_skip_notified_at` column of the profile.
+
 ## API keys
 
 Users create and revoke their own keys under **Settings → API Keys**.
