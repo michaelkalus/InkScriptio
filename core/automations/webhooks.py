@@ -3,7 +3,7 @@
 The signal is content free: ids, relative API paths and times only. `post` is
 the only function that opens a connection to a user chosen destination, so it
 is where server-side request forgery is stopped. It is built directly on
-`socket` + `ssl` (HTTP/1.1, `Connection: close`, only the status line is read)
+`socket` + `ssl` (HTTP/1.1, `Connection: close`, only status lines are read)
 so that every transport rule is visible here and nothing is inherited from the
 environment:
 
@@ -46,14 +46,22 @@ USER_AGENT = 'Inkscriptio-Webhook'
 DEADLINE_SECONDS = 10
 PORT = 443
 DNS_THREAD_NAME = 'webhook-dns'
-MAX_STATUS_LINE = 1024
+# Byte cap for everything read: the final status line plus any interim 1xx responses.
+MAX_RESPONSE_HEAD = 4096
 
 PostResult = namedtuple('PostResult', ['status', 'code', 'retryable'])
 
 # Headers the transport always sets itself; a caller's value is dropped.
 _OWN_HEADERS = {'host', 'content-length', 'connection', 'transfer-encoding'}
-_TOKEN_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
-_STATUS_RE = re.compile(rb'^HTTP/1\.[01] ([1-9][0-9][0-9])(?: [^\r\n]*)?\r?\n$')
+# Always used with fullmatch: `$` with match() would also accept a trailing newline.
+_TOKEN_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
+_STATUS_RE = re.compile(rb'HTTP/1\.[01] ([1-9][0-9][0-9])(?: [^\r\n]*)?\r?\n')
+
+# IPv6 ranges that embed or translate to an IPv4 address (6to4, NAT64, Teredo,
+# IPv4-compatible). Whether ipaddress calls them global differs between Python
+# patch releases, so they are refused explicitly when private addresses are off.
+_REFUSED_V6 = tuple(ipaddress.ip_network(net) for net in (
+    '2002::/16', '64:ff9b::/96', '64:ff9b:1::/48', '2001::/32', '::/96'))
 
 
 class _Refused(Exception):
@@ -118,6 +126,7 @@ def _tls_context():
     ctx.check_hostname = True
     ctx.verify_mode = ssl.CERT_REQUIRED
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.keylog_filename = None          # create_default_context honours SSLKEYLOGFILE
     return ctx
 
 
@@ -146,7 +155,7 @@ def _build_request(target, body, headers):
     lines = [f'POST {request_target} HTTP/1.1', f'Host: {host}']
     for name, value in (headers or {}).items():
         name, value = str(name), str(value)
-        if not _TOKEN_RE.match(name) or any(not (32 <= ord(ch) < 127) for ch in value):
+        if not _TOKEN_RE.fullmatch(name) or any(not (32 <= ord(ch) < 127) for ch in value):
             raise _Refused(bad)
         if name.lower() in _OWN_HEADERS:
             continue
@@ -178,6 +187,15 @@ def _resolve(host, deadline):
     return box['answer']
 
 
+def _public(ip):
+    """True only for a global unicast address outside the IPv4-embedding IPv6 ranges."""
+    if not ip.is_global or ip.is_multicast:
+        return False
+    if ip.version == 6 and any(ip in net for net in _REFUSED_V6):
+        return False
+    return True
+
+
 def _checked_addresses(answer, allow_private):
     """(family, sockaddr on port 443) for every resolved address, all checked."""
     out, seen = [], set()
@@ -191,7 +209,7 @@ def _checked_addresses(answer, allow_private):
             raise _Refused(PostResult(None, 'dns', True))
         if ip.version == 6 and ip.ipv4_mapped is not None:
             ip = ip.ipv4_mapped
-        if not allow_private and not ip.is_global:
+        if not allow_private and not _public(ip):
             raise _Refused(PostResult(None, 'private_address', False))
         if family == socket.AF_INET6:
             dial = (raw_ip, PORT, sockaddr[2], sockaddr[3])
@@ -218,8 +236,9 @@ def _exchange(host, addresses, request, deadline):
     raw = None
     last = PostResult(None, 'refused', True)
     for family, dial in addresses:
-        sock = _new_socket(family)
+        sock = None
         try:
+            sock = _new_socket(family)      # e.g. no IPv6 on this host: try the next address
             sock.settimeout(_remaining(deadline))
             sock.connect(dial)
         except _Refused:
@@ -258,19 +277,10 @@ def _exchange(host, addresses, request, deadline):
             _log_failure('error', exc)
             return PostResult(None, 'error', True)
 
-        line = b''
         try:
             conn.settimeout(_remaining(deadline))
             conn.sendall(request)
-            # Only the status line, one byte at a time: headers and body stay unread.
-            while len(line) < MAX_STATUS_LINE:
-                conn.settimeout(_remaining(deadline))
-                byte = conn.recv(1)
-                if not byte:
-                    break
-                line += byte
-                if byte == b'\n':
-                    break
+            return _read_status(conn, deadline)
         except TimeoutError as exc:
             _log_failure('timeout', exc)
             return PostResult(None, 'timeout', True)
@@ -282,13 +292,54 @@ def _exchange(host, addresses, request, deadline):
         if conn is None:
             _close(raw)
 
-    if not line:
-        return PostResult(None, 'error', True)       # closed without an answer
-    match = _STATUS_RE.match(line)
-    if not match:
-        return PostResult(None, 'error', False)
-    status = int(match.group(1))
-    return PostResult(status, str(status), status == 429 or 500 <= status <= 599)
+
+def _read_status(conn, deadline):
+    """Read up to the final status line, one byte at a time, never a body.
+
+    Interim 1xx responses (status line and their header block) are skipped; one
+    byte cap and the call's deadline bound all of it. Headers and body of the
+    final response stay unread.
+    """
+    budget = [MAX_RESPONSE_HEAD]
+
+    def read_line():
+        line = b''
+        while budget[0] > 0:
+            conn.settimeout(_remaining(deadline))
+            byte = conn.recv(1)
+            if not byte:
+                break
+            budget[0] -= 1
+            line += byte
+            if byte == b'\n':
+                break
+        if not line and budget[0] <= 0:
+            return None                              # byte cap reached
+        return line
+
+    while True:
+        line = read_line()
+        if line is None:
+            return PostResult(None, 'error', False)
+        if not line:
+            return PostResult(None, 'error', True)   # closed without an answer
+        match = _STATUS_RE.fullmatch(line)
+        if not match:
+            return PostResult(None, 'error', False)  # garbage or byte cap reached
+        status = int(match.group(1))
+        if status >= 200:
+            return PostResult(status, str(status), status == 429 or 500 <= status <= 599)
+        # Interim response: skip its header block up to the empty line.
+        while True:
+            header = read_line()
+            if header is None:
+                return PostResult(None, 'error', False)
+            if not header:
+                return PostResult(None, 'error', True)
+            if not header.endswith(b'\n'):
+                return PostResult(None, 'error', False)
+            if header in (b'\r\n', b'\n'):
+                break
 
 
 def _log_failure(code, exc=None):

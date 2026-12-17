@@ -11,6 +11,7 @@ import logging
 import os
 import socket
 import ssl
+import tempfile
 import threading
 import time
 import uuid
@@ -224,7 +225,15 @@ class TransportTest(TransportTestBase):
 
     def test_private_address_refused(self):
         for ip in (PRIVATE_V4, '127.0.0.1', '169.254.169.254', '::1', 'fd00::1',
-                   '::ffff:10.0.0.5', '::ffff:127.0.0.1', '100.64.0.1', '0.0.0.0'):
+                   '::ffff:10.0.0.5', '::ffff:127.0.0.1', '100.64.0.1', '0.0.0.0',
+                   # Ranges whose is_global differs between Python patch releases:
+                   '2002:5db8:d822::1',        # 6to4 (2002::/16), even of a public IPv4
+                   '64:ff9b::a00:5',           # NAT64 well-known prefix (64:ff9b::/96)
+                   '64:ff9b:1::5db8:d822',     # NAT64 local-use prefix (64:ff9b:1::/48)
+                   '::a00:5',                  # IPv4-compatible (::/96)
+                   '2001:0:5db8:d822::1',      # Teredo (2001::/32)
+                   '224.0.0.1', '239.1.2.3',   # IPv4 multicast (224.0.0.0/4)
+                   'ff0e::1'):                 # IPv6 global-scope multicast
             with self.subTest(ip=ip):
                 net = FakeNet()
                 result, _gai = self.run_post(net, answers=(ip,))
@@ -293,6 +302,69 @@ class TransportTest(TransportTestBase):
         self.assertEqual([line for line in lines if line.lower().startswith('connection:')],
                          ['Connection: close'])
         self.assertFalse([line for line in lines if line.lower().startswith('transfer-encoding')])
+
+    def test_tls_context_ignores_sslkeylogfile(self):
+        path = os.path.join(tempfile.gettempdir(), f'keylog-test-{uuid.uuid4().hex}.txt')
+        try:
+            with mock.patch.dict(os.environ, {'SSLKEYLOGFILE': path}):
+                ctx = webhooks._tls_context()
+            self.assertIsNone(ctx.keylog_filename)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+    def test_newline_in_target_host_or_header_name_refused(self):
+        cases = [
+            (hosts.Target('h.example.com\n', '/x'), {}),
+            (hosts.Target('prod-1.westeurope.logic.azure.com', '/x\n'), {}),
+            (None, {'X-A\n': 'v'}),
+            (None, {'X-A': 'v\n'}),
+        ]
+        for target, headers in cases:
+            with self.subTest(target=target, headers=list(headers)):
+                net = FakeNet()
+                result, gai = self.run_post(net, target=target, headers=headers)
+                self.assertEqual(result, webhooks.PostResult(None, 'error', False))
+                self.assertEqual(net.sent, b'')
+                self.assertEqual(net.sockets, [])
+                gai.assert_not_called()
+
+    def test_interim_1xx_responses_are_skipped(self):
+        net = FakeNet(response=b'HTTP/1.1 103 Early Hints\r\nLink: </a.css>; rel=preload\r\n\r\n'
+                               b'HTTP/1.1 100 Continue\r\n\r\n'
+                               b'HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nbody')
+        result, _gai = self.run_post(net)
+        self.assertEqual(result, webhooks.PostResult(200, '200', False))
+        self.assertEqual(net.response[net.read_pos:], b'Content-Length: 4\r\n\r\nbody')
+
+    def test_endless_1xx_is_bounded(self):
+        # 25-byte interim responses (cap hit mid-line) and 32-byte ones (cap hit exactly
+        # at a response boundary).
+        for interim in (b'HTTP/1.1 100 Continue\r\n\r\n',
+                        b'HTTP/1.1 100 ' + b'x' * 15 + b'\r\n\r\n'):
+            with self.subTest(size=len(interim)):
+                net = FakeNet(response=interim * 10000)
+                result, _gai = self.run_post(net)
+                self.assertEqual(result, webhooks.PostResult(None, 'error', False))
+                self.assertLessEqual(net.read_pos, webhooks.MAX_RESPONSE_HEAD)
+
+    def test_1xx_then_close_is_error(self):
+        result, _gai = self.run_post(FakeNet(response=b'HTTP/1.1 103 Early Hints\r\n\r\n'))
+        self.assertEqual(result, webhooks.PostResult(None, 'error', True))
+
+    def test_ipv6_socket_failure_falls_back_to_ipv4(self):
+        net = FakeNet()
+        original = net.new_socket
+
+        def new_socket(family):
+            if family == socket.AF_INET6:
+                raise OSError(97, 'Address family not supported by protocol')
+            return original(family)
+
+        net.new_socket = new_socket
+        result, _gai = self.run_post(net, answers=(PUBLIC_V6, PUBLIC_V4))
+        self.assertEqual(result, webhooks.PostResult(200, '200', False))
+        self.assertEqual(net.connects, [(socket.AF_INET, (PUBLIC_V4, 443))])
 
     def test_real_tls_context_verifies_certificate_and_host_name(self):
         ctx = webhooks._tls_context()

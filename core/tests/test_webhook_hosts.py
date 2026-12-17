@@ -105,6 +105,24 @@ class HostileUrlTest(SimpleTestCase):
         target = hosts.check_webhook_url('https://hook.eu2.make.com/x@evil.com', PATTERNS)
         self.assertEqual(target, ('hook.eu2.make.com', '/x@evil.com'))
 
+    def test_trailing_newline_is_not_a_host_name(self):
+        # `$` in a regex also matches before a final newline; the checks must not.
+        self.assertFalse(hosts._valid_hostname('hook.eu2.make.com\n'))
+        self.assertFalse(hosts._valid_hostname('0x7f\n'))
+        self.assertFalse(hosts._valid_hostname('a.0x7f\n.com'))
+        # normalize_pattern strips surrounding white space (as before) ...
+        self.assertEqual(hosts.normalize_pattern('hook.eu2.make.com\n'), 'hook.eu2.make.com')
+        # ... but an inner newline is still refused.
+        with self.assertRaises(ValidationError):
+            hosts.normalize_pattern('hook\n.eu2.make.com')
+        # parse_webhook_url does not strip: any control character is rejected (as before).
+        for url in ('https://hook.eu2.make.com\n', 'https://hook.eu2.make.com\n/x',
+                    'https://hook.eu2.make.com/x\n'):
+            with self.subTest(url=url):
+                with self.assertRaises(hosts.WebhookUrlError) as ctx:
+                    hosts.parse_webhook_url(url)
+                self.assertEqual(ctx.exception.code, 'host')
+
     def test_query_only_url(self):
         target = hosts.check_webhook_url('https://hook.eu2.make.com?x', PATTERNS)
         self.assertEqual(target, ('hook.eu2.make.com', '/?x'))
