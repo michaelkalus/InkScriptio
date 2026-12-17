@@ -7812,3 +7812,15 @@ msgstr "Webhookový cíl otestován"
 
 msgid "The name must not be a web address or contain one."
 msgstr "Název nesmí být webovou adresou ani ji obsahovat."
+
+msgid "Read transcriptions announced by a webhook"
+msgstr "Číst přepisy oznámené webhookem"
+
+msgid "What the key may do: \"read\" (list, search and read transcriptions) and/or \"upload\" (upload recordings and poll their jobs), or alone \"automation\" (read only the transcriptions a webhook announced)"
+msgstr "Co klíč smí: \"read\" (výpis, hledání a čtení přepisů) a/nebo \"upload\" (nahrávání záznamů a dotazování na jejich úlohy), nebo samostatně \"automation\" (čtení jen těch přepisů, které oznámil webhook)"
+
+msgid "Unknown API key permission."
+msgstr "Neznámé oprávnění API klíče."
+
+msgid "The automation permission cannot be combined with another one."
+msgstr "Oprávnění automation nelze kombinovat s jiným oprávněním."

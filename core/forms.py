@@ -259,7 +259,13 @@ class ApiKeyCreateForm(forms.Form):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # the automation scope is not offered to users yet (a later task adds the switch)
+        hidden = {'automation'}
         if user is not None and user.profile.is_summarization_secure:
             # reading through the API sends text to a cloud LLM
-            self.fields['scopes'].choices = [
-                c for c in ApiKey.SCOPE_CHOICES if c[0] != 'read']
+            hidden.add('read')
+        self.fields['scopes'].choices = [
+            c for c in ApiKey.SCOPE_CHOICES if c[0] not in hidden]
+
+    def clean_scopes(self):
+        return ApiKey.validate_scopes(self.cleaned_data['scopes'])

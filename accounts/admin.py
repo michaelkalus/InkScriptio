@@ -42,6 +42,9 @@ class ApiKeyAdminForm(forms.ModelForm):
         help_text=ApiKey._meta.get_field('scopes').help_text,
     )
 
+    def clean_scopes(self):
+        return ApiKey.validate_scopes(self.cleaned_data['scopes'])
+
     class Meta:
         model = ApiKey
         fields = '__all__'

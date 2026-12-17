@@ -2,6 +2,7 @@ import hashlib
 import secrets
 import uuid
 
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils.translation import gettext, gettext_lazy as _
@@ -158,11 +159,14 @@ class ApiKey(models.Model):
     """Generic per-user API key (Bearer token). Only the SHA-256 hash is stored."""
 
     KEY_PREFIX = 'ink_'
-    SCOPES = ('read', 'upload')
+    SCOPES = ('read', 'upload', 'automation')
     SCOPE_CHOICES = (
         ('read', _('Read transcriptions')),
         ('upload', _('Upload recordings')),
+        ('automation', _('Read transcriptions announced by a webhook')),
     )
+    # a key with this scope holds nothing else
+    EXCLUSIVE_SCOPES = ('automation',)
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='api_keys')
@@ -172,7 +176,8 @@ class ApiKey(models.Model):
     scopes = models.JSONField(
         default=default_scopes,
         help_text=_('What the key may do: "read" (list, search and read transcriptions) '
-                    'and/or "upload" (upload recordings and poll their jobs)')
+                    'and/or "upload" (upload recordings and poll their jobs), or alone '
+                    '"automation" (read only the transcriptions a webhook announced)')
     )
     is_active = models.BooleanField(default=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
@@ -196,8 +201,38 @@ class ApiKey(models.Model):
         return cls.KEY_PREFIX + secrets.token_urlsafe(32)
 
     @classmethod
+    def validate_scopes(cls, scopes):
+        """Return the scopes as a list or raise ValidationError.
+
+        The one place that knows the rules: only known scopes, at least one,
+        and an exclusive scope (automation) is never combined with another.
+        """
+        if isinstance(scopes, (str, bytes)) or not isinstance(scopes, (list, tuple)):
+            raise ValidationError(_('Select at least one permission.'))
+        scopes = list(scopes)
+        if not scopes:
+            raise ValidationError(_('Select at least one permission.'))
+        if any(s not in cls.SCOPES for s in scopes):
+            raise ValidationError(_('Unknown API key permission.'))
+        if any(s in cls.EXCLUSIVE_SCOPES for s in scopes) and len(set(scopes)) > 1:
+            raise ValidationError(_('The automation permission cannot be combined with another one.'))
+        return scopes
+
+    def clean(self):
+        super().clean()
+        self.scopes = self.validate_scopes(self.scopes)
+
+    def effective_scope(self, accepted):
+        """The first of `accepted` that this key holds, or None."""
+        for scope in accepted:
+            if self.has_scope(scope):
+                return scope
+        return None
+
+    @classmethod
     def create_key(cls, owner, name: str, scopes=('upload',)):
         """Generate a new key. Returns (instance, plaintext) — plaintext is shown once, never stored."""
+        scopes = cls.validate_scopes(scopes)
         plaintext = cls.generate_plaintext()
         instance = cls.objects.create(
             owner=owner,

@@ -51,7 +51,7 @@
                 <td class="py-2 pr-4 font-mono text-stone-500">{{ key.key_prefix }}&hellip;</td>
                 <td class="py-2 pr-4">
                     {% for scope in key.scopes %}
-                    <span class="inline-block rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700">{% if scope == 'read' %}{% trans "Read transcriptions" %}{% elif scope == 'upload' %}{% trans "Upload recordings" %}{% else %}{{ scope }}{% endif %}</span>
+                    <span class="inline-block rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-700">{% if scope == 'read' %}{% trans "Read transcriptions" %}{% elif scope == 'upload' %}{% trans "Upload recordings" %}{% elif scope == 'automation' %}{% trans "Read transcriptions announced by a webhook" %}{% else %}{{ scope }}{% endif %}</span>
                     {% endfor %}
                 </td>
                 <td class="py-2 pr-4 text-stone-500">{{ key.created_at|date:"SHORT_DATE_FORMAT" }}</td>
