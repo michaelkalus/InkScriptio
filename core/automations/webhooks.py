@@ -57,11 +57,14 @@ _OWN_HEADERS = {'host', 'content-length', 'connection', 'transfer-encoding'}
 _TOKEN_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
 _STATUS_RE = re.compile(rb'HTTP/1\.[01] ([1-9][0-9][0-9])(?: [^\r\n]*)?\r?\n')
 
-# IPv6 ranges that embed or translate to an IPv4 address (6to4, NAT64, Teredo,
-# IPv4-compatible). Whether ipaddress calls them global differs between Python
-# patch releases, so they are refused explicitly when private addresses are off.
+# IPv6 ranges that embed or translate to an IPv4 address (6to4, NAT64, Teredo).
+# Whether ipaddress calls them global differs between Python patch releases, so
+# they are refused explicitly when private addresses are off. The whole ::/8
+# block is refused too: it holds ::, ::1, IPv4-compatible (::/96), SIIT
+# IPv4-translated (::ffff:0:0:0/96) and 64:ff9b::/96, and no public address.
+# IPv4-mapped addresses (::ffff:0:0/96) are unwrapped before this check.
 _REFUSED_V6 = tuple(ipaddress.ip_network(net) for net in (
-    '2002::/16', '64:ff9b::/96', '64:ff9b:1::/48', '2001::/32', '::/96'))
+    '2002::/16', '64:ff9b::/96', '64:ff9b:1::/48', '2001::/32', '::/8'))
 
 
 class _Refused(Exception):

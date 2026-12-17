@@ -232,6 +232,8 @@ class TransportTest(TransportTestBase):
                    '64:ff9b:1::5db8:d822',     # NAT64 local-use prefix (64:ff9b:1::/48)
                    '::a00:5',                  # IPv4-compatible (::/96)
                    '2001:0:5db8:d822::1',      # Teredo (2001::/32)
+                   '::ffff:0:a00:5',           # SIIT IPv4-translated (::ffff:0:0:0/96)
+                   '::5db8:d822:0:1',          # elsewhere in ::/8 (no public address there)
                    '224.0.0.1', '239.1.2.3',   # IPv4 multicast (224.0.0.0/4)
                    'ff0e::1'):                 # IPv6 global-scope multicast
             with self.subTest(ip=ip):
