@@ -495,6 +495,19 @@ class RecheckTest(WebhookBase):
         self.assertEqual(AuditEvent.objects.filter(
             event_type=AuditEvent.EventType.AUTOMATION_SKIP_NOTICE).count(), 1)
 
+    def test_endpoint_replaced_and_deleted_between_tries_stops(self):
+        """The automation now uses another endpoint (so it stays enabled) and the one the
+        run snapshot names is deleted: the next try finds no endpoint."""
+        def replace_and_delete():
+            other, _secret = WebhookEndpoint.create_for(self.user, 'Other', URL)
+            AutomationStep.objects.filter(webhook_endpoint=self.endpoint).update(
+                webhook_endpoint=other)
+            self.endpoint.delete()
+        run, post, sleep = self.run_with_change(replace_and_delete)
+        self.assertTrue(Automation.objects.get(pk=run.automation_id).enabled)
+        self.assert_stopped(run, post, sleep, 'The webhook endpoint no longer exists.')
+        self.assertIsNone(WebhookDelivery.objects.get().endpoint_id)
+
     def test_transcription_deleted_between_tries_fails_cleanly(self):
         run, post, sleep = self.run_with_change(lambda: Transcription.objects.all().delete())
         self.assertEqual(post.call_count, 1)
@@ -782,3 +795,69 @@ class HelpTextTest(TestCase):
     def test_sign_in_age_help_mentions_webhook_steps(self):
         field = SiteSettings._meta.get_field('api_read_sign_in_max_age_days')
         self.assertIn('webhook steps', str(field.help_text))
+
+
+@override_settings(DEBUG=False)
+class ErrorReportTest(WebhookBase):
+    """Plain URL and secret never reach a Django error report from the step's frames."""
+
+    MASK = repr('********************')
+
+    def frames(self, exc):
+        from django.views.debug import ExceptionReporter
+        reporter = ExceptionReporter(None, type(exc), exc, exc.__traceback__)
+        out = {}
+        for frame in reporter.get_traceback_frames():
+            # Application frames only: the test's own locals and unittest.mock's record of
+            # the patched call are artefacts of the test, not of a real failure.
+            if '/core/tests/' in frame['filename'] or frame['filename'].endswith('mock.py'):
+                continue
+            values = dict(reporter.filter.get_traceback_frame_variables(None, frame['tb'].tb_frame))
+            out.setdefault(frame['function'], {}).update(
+                {key: repr(value) for key, value in values.items()})
+        return out
+
+    def assert_clean(self, frames):
+        text = repr(frames)
+        self.assertNotIn(PATH, text)
+        self.assertNotIn('QUERYSECRET', text)
+        self.assertNotIn(self.secret, text)
+
+    def test_checks_frame_masks_url_and_secret(self):
+        action = SendWebhookAction()
+        try:
+            with patch('core.automations.hosts.check_webhook_url', side_effect=RuntimeError('x')):
+                action._checks(self.user.pk, str(self.endpoint.id))
+        except RuntimeError as exc:
+            frames = self.frames(exc)
+        self.assertEqual(frames['_checks']['url'], self.MASK)
+        self.assertEqual(frames['_checks']['secret'], self.MASK)
+        self.assert_clean(frames)
+
+    def test_send_series_frame_masks_ctx(self):
+        action = SendWebhookAction()
+        run = self.start()
+        reason, ctx = action._checks(self.user.pk, str(self.endpoint.id))
+        self.assertEqual(reason, '')
+        delivery = WebhookDelivery.objects.create(
+            owner=self.user, transcription=self.t, endpoint=self.endpoint, run=run,
+            readable_until=timezone.now() + WebhookDelivery.READ_WINDOW)
+        try:
+            with patch('core.automations.engine.continue_reason', side_effect=RuntimeError('x')):
+                action._send_series(run, 1, self.user.pk, str(self.endpoint.id), ctx, delivery,
+                                    None, False, {'tries': 0, 'posted': False})
+        except RuntimeError as exc:
+            frames = self.frames(exc)
+        self.assertEqual(frames['_send_series']['ctx'], self.MASK)
+        self.assert_clean(frames)
+
+    def test_create_for_frame_masks_url_secret_target(self):
+        try:
+            with patch('core.automations.secretbox.encrypt', side_effect=['t', RuntimeError('x')]):
+                WebhookEndpoint.create_for(self.user, 'N', URL)
+        except RuntimeError as exc:
+            frames = self.frames(exc)
+        for name in ('url', 'secret', 'target'):
+            self.assertEqual(frames['create_for'][name], self.MASK)
+        self.assertNotIn(PATH, repr(frames))
+        self.assertNotIn('QUERYSECRET', repr(frames))

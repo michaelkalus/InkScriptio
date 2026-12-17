@@ -28,28 +28,34 @@ POST = 'core.automations.webhooks.post'
 OK = PostResult(200, '200', False)
 
 
-class _Capture(logging.Handler):
-    def __init__(self):
-        super().__init__(level=logging.DEBUG)
-        self.records = []
-
-    def emit(self, record):
-        self.records.append(record)
-
-
 @contextmanager
 def captured_logs():
-    """Every log record of every logger while the block runs."""
-    handler = _Capture()
-    root = logging.getLogger()
-    old_level = root.level
-    root.addHandler(handler)
-    root.setLevel(logging.DEBUG)
-    try:
-        yield handler
-    finally:
-        root.removeHandler(handler)
-        root.setLevel(old_level)
+    """Every record of every logger at any level, whatever its handlers and propagate.
+
+    The project config sets propagate=False on 'core' and 'django.request', so a
+    handler on the root logger would see nothing; Logger.handle is patched instead.
+    """
+    records = []
+
+    def handle(logger_self, record):
+        records.append(record)
+
+    with patch.object(logging.Logger, 'isEnabledFor', lambda self, level: True), \
+            patch.object(logging.Logger, 'handle', handle):
+        yield records
+
+
+def rendered(records):
+    """Message, args and exception text of the records, as one string."""
+    out = []
+    for record in records:
+        out.append(record.getMessage())
+        out.append(repr(record.args))
+        if record.exc_info:
+            out.append(logging.Formatter().formatException(record.exc_info))
+        if record.exc_text:
+            out.append(record.exc_text)
+    return '\n'.join(out)
 
 
 class WebhookViewBase(TestCase):
@@ -180,21 +186,32 @@ class CreateTest(WebhookViewBase):
         self.assertEqual(WebhookEndpoint.objects.filter(owner=self.other).count(), 1)
 
     def test_secret_and_url_absent_from_logs_on_create_and_ping(self):
-        with captured_logs() as logs:
-            self.client.post(self.url, {'name': 'Make', 'url': URL})
+        with captured_logs() as records:
+            self.client.post(self.url, {'name': 'Make', 'url': URL})               # success
             endpoint = WebhookEndpoint.objects.get()
-            with patch(POST, return_value=OK):
+            self.client.post(self.url, {'name': 'Bad',                             # refused
+                                        'url': 'https://other.example.org' + PATH + QUERY})
+            with patch(POST, return_value=OK):                                     # delivered
                 self.client.post(self.ping_url(endpoint))
-            with patch(POST, side_effect=RuntimeError(f'boom {URL}')):
+            with patch(POST, return_value=PostResult(503, '503', True)):           # failing
                 self.client.post(self.ping_url(endpoint))
-            self.client.post(self.url, {'name': 'Bad', 'url': 'https://other.example.org' + PATH})
-        secret = endpoint.get_secret()
-        for record in logs.records:
-            text = record.getMessage()
-            self.assertNotIn(PATH, text)
-            self.assertNotIn('QUERYSECRET', text)
-            self.assertNotIn(secret, text)
-            self.assertIsNone(record.exc_info)
+            with patch(POST, side_effect=RuntimeError(f'boom {URL}')):             # raises
+                self.client.post(self.ping_url(endpoint))
+        messages = [record.getMessage() for record in records]
+        # The expected lines were captured (the capture works) ...
+        self.assertTrue(any(m.startswith(f'Webhook endpoint {endpoint.id} created') for m in messages),
+                        messages)
+        self.assertTrue(any(f'host {HOST}' in m for m in messages))
+        tests = [m for m in messages if m.startswith(f'Webhook test for endpoint {endpoint.id}')]
+        self.assertEqual(len([m for m in tests if m.endswith('-> 200')]), 1, tests)
+        self.assertEqual(len([m for m in tests if m.endswith('-> 503')]), 1, tests)
+        self.assertEqual(len([m for m in tests if 'raised (RuntimeError)' in m]), 1, tests)
+        # ... and none of them carries the path, the query or the secret.
+        text = rendered(records)
+        self.assertNotIn(PATH, text)
+        self.assertNotIn('QUERYSECRET', text)
+        self.assertNotIn(endpoint.get_secret(), text)
+        self.assertNotIn('boom', text)
 
     def test_page_says_unavailable_when_webhooks_disabled(self):
         for change, text in (
@@ -498,3 +515,82 @@ class EditorTest(WebhookViewBase):
             engine.advance(run.id)
         page = self.client.get(reverse('core:automation_edit', args=[automation.pk]))
         self.assertContains(page, 'Webhook signal delivered')
+
+
+@override_settings(DEBUG=False)
+class ErrorReportTest(WebhookViewBase):
+    """An unexpected 500 must not carry the URL or the secret into the admin e-mail."""
+
+    @staticmethod
+    def raised(call):
+        """Run call, return the exception with its traceback (assertRaises drops it)."""
+        try:
+            call()
+        except RuntimeError as exc:
+            return exc
+        raise AssertionError('RuntimeError not raised')
+
+    def report(self, request, exc):
+        """(full text report incl. POST, {function: {var: rendered value}} of the frames)."""
+        from django.views.debug import ExceptionReporter
+        reporter = ExceptionReporter(request, type(exc), exc, exc.__traceback__)
+        frames = {}
+        for frame in reporter.get_traceback_frames():
+            values = dict(reporter.filter.get_traceback_frame_variables(request, frame['tb'].tb_frame))
+            frames.setdefault(frame['function'], {}).update(
+                {key: repr(value) for key, value in values.items()})
+        return reporter.get_traceback_text() + repr(frames), frames
+
+    def request(self, path, data=None):
+        from django.contrib.sessions.backends.db import SessionStore
+        from django.test import RequestFactory
+        request = RequestFactory().post(path, data or {})
+        request.user = User.objects.get(pk=self.user.pk)   # with the last_login of the sign-in
+        request.session = SessionStore()
+        request.csp_nonce = 'n'
+        return request
+
+    def assert_clean(self, text, secret=None):
+        self.assertIn('Traceback', text)
+        self.assertNotIn(PATH, text)
+        self.assertNotIn('QUERYSECRET', text)
+        if secret:
+            self.assertNotIn(secret, text)
+
+    def test_create_500_masks_posted_url_and_locals(self):
+        from core import webhook_views
+        request = self.request(self.url, {'name': 'Make', 'url': URL})
+        with patch('core.automations.secretbox.encrypt', side_effect=[
+                'token-url', RuntimeError('boom')]):
+            exc = self.raised(lambda: webhook_views.webhook_endpoints(request))
+        text, frames = self.report(request, exc)
+        self.assert_clean(text)
+        self.assertIn("url = '********************'", text)          # the posted field, masked
+        self.assertEqual(frames['_create']['url'], repr('********************'))
+        self.assertEqual(frames['create_for']['url'], repr('********************'))
+        self.assertEqual(frames['create_for']['secret'], repr('********************'))
+        self.assertEqual(frames['create_for']['target'], repr('********************'))
+
+    def test_test_signal_500_masks_decrypted_url_and_secret(self):
+        from core import webhook_views
+        endpoint = self.endpoint()
+        secret = endpoint.get_secret()
+        request = self.request(self.ping_url(endpoint))
+        with patch('core.automations.webhooks.build_ping', side_effect=RuntimeError('boom')):
+            exc = self.raised(lambda: webhook_views.webhook_endpoint_test(request, pk=endpoint.pk))
+        text, frames = self.report(request, exc)
+        self.assert_clean(text, secret)
+        for name in ('url', 'secret', 'target'):
+            self.assertEqual(frames['_ping'][name], repr('********************'))
+
+    def test_filter_masks_create_post_parameter(self):
+        from django.views.debug import SafeExceptionReporterFilter
+        from core import webhook_views
+        request = self.request(self.url, {'name': 'Make', 'url': URL})
+        with patch('core.webhook_views._create', side_effect=RuntimeError('boom')):
+            with self.assertRaises(RuntimeError):
+                webhook_views.webhook_endpoints(request)
+        params = SafeExceptionReporterFilter().get_post_parameters(request)
+        self.assertEqual(params['name'], 'Make')
+        self.assertNotEqual(params['url'], URL)
+        self.assertNotIn('QUERYSECRET', params['url'])

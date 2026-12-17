@@ -150,7 +150,7 @@ The step sends `POST` with a JSON body like this:
 - `summary` is `null` when no summary comes before the step.
 - `transcript_incomplete` is `true` when a part of a long recording could not be transcribed.
 - The paths are **relative**: your scenario joins them to the address of your Inkscriptio server, which you type into the scenario yourself (for example `https://inkscriptio.example.com`). The signal never carries the server's address, so the API key is only sent where you decided.
-- `readable_until` is 7 days after the signal. Plan the scenario to pick the data up within that time.
+- `readable_until` is 7 days after the signal. A key with the **Read transcriptions** permission reads the transcription regardless of this time; treat `readable_until` as the time by which your scenario should fetch the data.
 
 Headers: `Content-Type: application/json`, `User-Agent: Inkscriptio-Webhook`, `X-Inkscriptio-Event` (`transcription.ready`, or `ping` for a test), `X-Inkscriptio-Delivery` (the same `delivery_id`) and `X-Inkscriptio-Signature`.
 

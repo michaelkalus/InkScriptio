@@ -34,6 +34,7 @@ from collections import namedtuple
 from datetime import timezone as dt_timezone
 
 from django.urls import reverse
+from django.views.decorators.debug import sensitive_variables
 from django.utils import timezone
 
 from core.automations import hosts
@@ -108,6 +109,7 @@ def build_ping():
     return {'event': EVENT_PING, 'delivery_id': str(uuid.uuid4()), 'sent_at': _iso(timezone.now())}
 
 
+@sensitive_variables('secret')
 def signature_header(secret, body, timestamp):
     """`t=<ts>,v1=<hex HMAC-SHA256(secret, b'<ts>.' + body)>`."""
     ts = int(timestamp)

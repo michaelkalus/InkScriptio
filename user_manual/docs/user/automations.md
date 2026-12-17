@@ -150,7 +150,7 @@ Krok pošle `POST` s tělem JSON jako toto:
 - `summary` je `null`, když před krokem není žádný souhrn.
 - `transcript_incomplete` je `true`, když se část dlouhé nahrávky nepodařilo přepsat.
 - Cesty jsou **relativní**: scénář je připojí k adrese vašeho serveru Inkscriptio, kterou do scénáře zadáte sami (například `https://inkscriptio.example.com`). Signál adresu serveru nikdy nenese, takže API klíč odchází jen tam, kam jste rozhodli.
-- `readable_until` je 7 dní po signálu. Scénář navrhněte tak, aby si data vyzvedl v této lhůtě.
+- `readable_until` je 7 dní po signálu. Klíč s oprávněním **Číst přepisy** přepis přečte bez ohledu na tento čas; berte `readable_until` jako čas, do kterého si má váš scénář data vyzvednout.
 
 Hlavičky: `Content-Type: application/json`, `User-Agent: Inkscriptio-Webhook`, `X-Inkscriptio-Event` (`transcription.ready`, u testu `ping`), `X-Inkscriptio-Delivery` (totéž `delivery_id`) a `X-Inkscriptio-Signature`.
 

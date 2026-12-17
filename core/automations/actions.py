@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext as _, gettext_lazy
+from django.views.decorators.debug import sensitive_variables
 
 from accounts.api_auth import SIGN_IN_REASON, outward_blocked  # noqa: F401 - re-exported
 from django.db.models import Q
@@ -411,6 +412,9 @@ class SendWebhookAction(Action):
             return _('You have no webhook endpoint')
         return ''
 
+    # The plain URL (path and query are a credential) and the signing secret live in
+    # these locals: keep them out of Django error reports.
+    @sensitive_variables('url', 'secret', 'target', 'ctx')
     def _checks(self, owner_id, endpoint_id):
         """Return (reason, context). context: owner, site, endpoint, target, secret.
 
@@ -463,6 +467,7 @@ class SendWebhookAction(Action):
         return ''
 
     @staticmethod
+    @sensitive_variables('secret')
     def _headers(delivery_id, secret, body):
         from core.automations import webhooks
         return {
@@ -473,6 +478,7 @@ class SendWebhookAction(Action):
             'X-Inkscriptio-Signature': webhooks.signature_header(secret, body, time.time()),
         }
 
+    @sensitive_variables('ctx')
     def execute(self, run, step):
         from core.automations import engine
         from core.models import WebhookDelivery
@@ -565,6 +571,7 @@ class SendWebhookAction(Action):
             return StepOutcome('failed', error=stop_reason)
         return StepOutcome('failed', error=_('The webhook could not be delivered.'))
 
+    @sensitive_variables('ctx', 'headers')
     def _send_series(self, run, order, owner_id, endpoint_id, ctx, delivery, summary_id,
                      transcript_incomplete, progress):
         """Steps 4 and 5 (tries, row outcome). Returns (delivered, tries, last_status,

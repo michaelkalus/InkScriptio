@@ -16,6 +16,7 @@ from django.db.models import Count, OuterRef, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.cache import add_never_cache_headers
 from django.utils.translation import gettext as _, ngettext
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods, require_POST
 from django_ratelimit.decorators import ratelimit
 
@@ -123,6 +124,7 @@ def _render(request, site, status=200, **extra):
     return response
 
 
+@sensitive_variables('url')
 def _create(request, site):
     user = request.user
     reason = site_unavailable_reason(site)
@@ -168,6 +170,7 @@ def _create(request, site):
     return _render(request, site, new_secret=secret, new_endpoint=endpoint)
 
 
+@sensitive_post_parameters('url')
 @login_required
 @require_http_methods(['GET', 'POST'])
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -178,6 +181,7 @@ def webhook_endpoints(request):
     return _render(request, site)
 
 
+@sensitive_variables('url', 'secret', 'target', 'headers')
 def _ping(user, endpoint, site):
     """Send a test signal with the same checks as a real step.
 

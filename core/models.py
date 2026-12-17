@@ -4,6 +4,7 @@ import uuid
 from datetime import timedelta
 from django.conf import settings as django_settings
 from django.db import models
+from django.views.decorators.debug import sensitive_variables
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.text import get_valid_filename
@@ -2056,6 +2057,7 @@ class WebhookEndpoint(models.Model):
         return f'{self.name} ({self.host})'
 
     @classmethod
+    @sensitive_variables('url', 'secret', 'target')
     def create_for(cls, owner, name, url):
         """Store an endpoint; returns (endpoint, plain_secret). The URL is not checked
         against the allowed hosts here (the caller does that); the host column comes
