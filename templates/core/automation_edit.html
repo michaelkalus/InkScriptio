@@ -287,5 +287,6 @@
 </div>
 {% endif %}
 
-<script src="{% static 'js/automation_edit.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{# Not deferred on purpose: Alpine (deferred, in head) evaluates x-data="automationEditor()" right after it loads. #}
+<script src="{% static 'js/automation_edit.js' %}" nonce="{{ request.csp_nonce }}"></script>
 {% endblock %}

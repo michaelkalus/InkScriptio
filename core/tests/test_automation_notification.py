@@ -109,7 +109,7 @@ class SendNotificationTest(NotificationBase):
         attempt, outcome = self.events('attempt'), self.events('outcome')
         self.assertEqual(len(attempt), 1)
         self.assertEqual(len(outcome), 1)
-        self.assertLess(attempt[0].timestamp, outcome[0].timestamp)
+        self.assertLess(attempt[0].pk, outcome[0].pk)
         d = attempt[0].details
         self.assertEqual(d['channel'], 'email_notification')
         self.assertEqual(d['content_type'], 'notification')
@@ -162,7 +162,12 @@ class SendNotificationTest(NotificationBase):
         self.user.profile.language = 'cs'
         self.user.profile.save()
         self.run_step()
-        self.assertNotIn('Automation finished', mail.outbox[0].subject)
+        from django.utils import translation
+        from django.utils.translation import gettext
+        with translation.override('cs'):
+            expected = gettext('Automation finished')
+        self.assertNotEqual(expected, 'Automation finished')
+        self.assertEqual(mail.outbox[0].subject, expected)
 
 
 class NotificationValidationTest(NotificationBase):
@@ -187,6 +192,18 @@ class NotificationEditorTest(NotificationBase):
         self.assertContains(response, 'value="send_notification"')
         self.assertContains(response, 'js/automation_edit.')
         self.assertNotContains(response, 'function automationEditor')
+
+    def test_editor_script_is_not_deferred_and_follows_its_data(self):
+        import re
+        from django.urls import reverse
+        self.site.automations_enabled = True
+        self.site.save()
+        self.client.force_login(self.user)
+        html = self.client.get(reverse('core:automation_create')).content.decode()
+        tag = re.search(r'<script[^>]*js/automation_edit\.[^>]*>', html).group(0)
+        self.assertNotIn('defer', tag)
+        self.assertNotIn('async', tag)
+        self.assertLess(html.index('id="automation-editor-data"'), html.index(tag))
 
     def test_describe_names_the_step(self):
         from core.automation_views import describe_automation

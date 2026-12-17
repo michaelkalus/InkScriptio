@@ -132,6 +132,7 @@ class _EmailStepAction(Action):
     -> audit 'attempt' (committed) -> send -> audit 'outcome'.
     """
     content_type = ''
+    channel_off_reason = ''
 
     def validate_config(self, step_data):
         return {}  # the recipient is never configurable
@@ -159,10 +160,11 @@ class _EmailStepAction(Action):
         return ''
 
     def prepare(self, run, order):
-        """Return (extra_ids, error). extra_ids go into every audit row and output_ref."""
-        return {}, ''
+        """Return (extra_ids, error, payload). extra_ids go into every audit row and
+        output_ref; payload is passed unchanged to send."""
+        return {}, '', None
 
-    def send(self, run, owner, extra_ids):
+    def send(self, run, owner, payload):
         raise NotImplementedError
 
     def execute(self, run, step):
@@ -178,7 +180,7 @@ class _EmailStepAction(Action):
         if reason:
             return StepOutcome('failed', error=reason)
 
-        extra_ids, error = self.prepare(run, order)
+        extra_ids, error, payload = self.prepare(run, order)
         if error:
             return StepOutcome('failed', error=error)
 
@@ -213,7 +215,7 @@ class _EmailStepAction(Action):
 
         success = False
         try:
-            self.send(run, owner, extra_ids)
+            self.send(run, owner, payload)
             success = True
         except Exception:
             logger.exception('Automation %s: email delivery failed', run.id)
@@ -245,13 +247,12 @@ class SendEmailAction(_EmailStepAction):
     def prepare(self, run, order):
         result = find_summary_result(run, before_order=order)
         if result is None:
-            return {}, _('There is no summary to send.')
-        return {'ai_tool_result_id': str(result.id)}, ''
+            return {}, _('There is no summary to send.'), None
+        return {'ai_tool_result_id': str(result.id)}, '', result
 
-    def send(self, run, owner, extra_ids):
+    def send(self, run, owner, payload):
         from core import notifications
-        result = AIToolResult.objects.select_related('automation_run').get(
-            pk=extra_ids['ai_tool_result_id'])
+        result = payload
         producing_run = result.automation_run
         notifications.send_automation_summary_email(
             owner, run.transcription, result, run.automation.name,
@@ -270,7 +271,7 @@ class SendNotificationAction(_EmailStepAction):
     def channel_off_reason(self):
         return _('Email notifications of automation results are not enabled')
 
-    def send(self, run, owner, extra_ids):
+    def send(self, run, owner, payload):
         from core import notifications
         notifications.send_automation_notification_email(
             owner, run.transcription, transcript_incomplete=run.transcript_incomplete)
