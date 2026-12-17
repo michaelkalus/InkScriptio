@@ -124,15 +124,21 @@ def _incomplete_note(run):
 def _lock_owner_automations(owner):
     """Owner-level lock: the owner's user row, then their automation rows.
 
-    The editor save, webhook endpoint create and webhook endpoint delete all
-    take it, so the loop check sees a stable graph, the endpoint limit cannot
-    be raced and an endpoint cannot vanish while a step referencing it is saved.
-    The user row is locked first so the lock also holds for an owner without
-    automations.
+    The editor save, the enable toggle, webhook endpoint create and webhook
+    endpoint delete all take it, so the loop check sees a stable graph, the
+    endpoint limit cannot be raced and an endpoint cannot vanish while a step
+    referencing it is saved or its automation is enabled. The user row is locked
+    first so the lock also holds for an owner without automations.
+
+    FOR NO KEY UPDATE (no_key=True): these locks still exclude each other, but
+    not the FOR KEY SHARE lock an insert referencing the row takes (AuditEvent,
+    auditlog entry, run or step rows), so such inserts are not blocked.
     """
     from django.contrib.auth.models import User
-    list(User.objects.select_for_update().filter(pk=owner.pk).values_list('pk', flat=True))
-    list(Automation.objects.select_for_update().filter(owner=owner).values_list('pk', flat=True))
+    list(User.objects.select_for_update(no_key=True).filter(pk=owner.pk)
+         .values_list('pk', flat=True))
+    list(Automation.objects.select_for_update(no_key=True).filter(owner=owner)
+         .values_list('pk', flat=True))
 
 
 def _parse_post(post):
@@ -383,19 +389,27 @@ def automation_edit(request, pk):
 @require_POST
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def automation_toggle(request, pk):
-    automation = get_object_or_404(Automation, pk=pk, owner=request.user)
+    get_object_or_404(Automation, pk=pk, owner=request.user)
     if not SiteSettings.get().automations_enabled:
         return HttpResponseForbidden()
-    if automation.enabled:
-        automation.enabled = False
-    else:
-        reason = automation.get_invalid_reason()
-        if reason:
-            messages.error(request, _('Automation "%(name)s" cannot be enabled: %(reason)s') % {
-                'name': automation.name, 'reason': reason})
-            return redirect('core:automation_list')
-        automation.enabled = True
-    automation.save(update_fields=['enabled', 'updated_at'])
+    reason = ''
+    with transaction.atomic():
+        # Under the owner lock, re-read: an endpoint deleted meanwhile must not
+        # leave an enabled automation with a broken step.
+        _lock_owner_automations(request.user)
+        automation = get_object_or_404(Automation, pk=pk, owner=request.user)
+        if automation.enabled:
+            automation.enabled = False
+        else:
+            reason = automation.get_invalid_reason()
+            if not reason:
+                automation.enabled = True
+        if not reason:
+            automation.save(update_fields=['enabled', 'updated_at'])
+    if reason:
+        messages.error(request, _('Automation "%(name)s" cannot be enabled: %(reason)s') % {
+            'name': automation.name, 'reason': reason})
+        return redirect('core:automation_list')
     AuditEvent.log(AuditEvent.EventType.AUTOMATION_UPDATED, request=request,
                    details={'automation_id': str(automation.id), 'name': automation.name})
     return redirect('core:automation_list')

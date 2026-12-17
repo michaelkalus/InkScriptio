@@ -420,6 +420,36 @@ class ToggleDeleteTest(AutomationViewBase):
         a.refresh_from_db()
         self.assertFalse(a.enabled)
 
+    def test_owner_lock_takes_no_key_update_locks(self):
+        # FOR NO KEY UPDATE does not conflict with the FOR KEY SHARE lock that an
+        # insert referencing the user row (AuditEvent, auditlog entry) takes.
+        from unittest.mock import patch
+        from django.db.models.query import QuerySet
+        from core.automation_views import _lock_owner_automations
+        self.make()
+        calls = []
+        real = QuerySet.select_for_update
+
+        def recording(qs, *args, **kwargs):
+            calls.append((qs.model.__name__, args, kwargs))
+            return real(qs, *args, **kwargs)
+
+        with patch.object(QuerySet, 'select_for_update', recording):
+            _lock_owner_automations(self.user)
+        self.assertEqual([name for name, _a, _k in calls], ['User', 'Automation'])
+        for _name, args, kwargs in calls:
+            self.assertEqual(args, ())
+            self.assertIs(kwargs.get('no_key'), True)
+
+    def test_toggle_takes_the_owner_lock(self):
+        from unittest.mock import patch
+        a = self.make()
+        self.add_summary_step(a)
+        with patch('core.automation_views._lock_owner_automations') as lock:
+            self.client.post(reverse('core:automation_toggle', args=[a.pk]))
+        lock.assert_called_once()
+        self.assertEqual(lock.call_args.args[0].pk, self.user.pk)
+
     def test_delete_removes_automation_logs_and_cleans_orphan_tags(self):
         a = self.make(name='Gone', condition_tag_required=True)
         self.add_summary_step(a)

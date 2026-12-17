@@ -174,6 +174,64 @@ class CreateTest(WebhookViewBase):
         self.assertContains(resp, 'The name can have at most 100 characters.')
         self.assertFalse(WebhookEndpoint.objects.exists())
 
+    def test_settings_rechecked_inside_the_owner_lock(self):
+        from core import automation_views
+        real_lock = automation_views._lock_owner_automations
+
+        def lock_then_settings_change(changes):
+            def lock(user):
+                # Another request changed the settings while this one waited for the lock.
+                SiteSettings.objects.filter(pk=1).update(**changes)
+                return real_lock(user)
+            return lock
+
+        cases = [
+            ({'automation_webhook_allowed_hosts': ['other.example.com']},
+             'This host is not on the list your administrator allows.'),
+            ({'automation_external_channels': []},
+             'Webhooks of automation results are not enabled'),
+            ({'automations_enabled': False}, 'Automations are disabled by your administrator'),
+        ]
+        for changes, message in cases:
+            with self.subTest(changes=list(changes)):
+                SiteSettings.objects.filter(pk=1).update(
+                    automations_enabled=True, automation_external_channels=['webhook'],
+                    automation_webhook_allowed_hosts=[HOST])
+                with patch('core.webhook_views._lock_owner_automations',
+                           side_effect=lock_then_settings_change(changes)) as lock:
+                    resp = self.client.post(self.url, {'name': 'Make', 'url': URL})
+                lock.assert_called_once()
+                self.assertContains(resp, message, status_code=resp.status_code)
+                self.assertNotContains(resp, 'shown only once', status_code=resp.status_code)
+                self.assertFalse(WebhookEndpoint.objects.exists())
+                self.assertFalse(AuditEvent.objects.filter(
+                    event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_CREATED).exists())
+
+    def test_name_that_is_or_carries_a_url_refused(self):
+        message = 'The name must not be a web address or contain one.'
+        schemeless = 'hook.example.com/scenario/abc123?sig=QUERYSECRET'
+        cases = [(URL, URL), (f'  {URL}  ', URL), ('My hook https://x.example.org/p', URL),
+                 ('ftp://a', URL),
+                 # Equal to the submitted address after stripping, even without a scheme.
+                 (f' {schemeless} ', f'{schemeless}  ')]
+        for name, url in cases:
+            with self.subTest(name=name[:30]):
+                resp = self.client.post(self.url, {'name': name, 'url': url})
+                self.assertContains(resp, message)
+                self.assertNotContains(resp, 'QUERYSECRET')
+                self.assertFalse(WebhookEndpoint.objects.exists())
+        # An ordinary name with a host-like word stays allowed.
+        resp = self.client.post(self.url, {'name': 'Make (hook.example.com)', 'url': URL})
+        self.assertContains(resp, 'shown only once')
+        self.user.profile.language = 'cs'
+        self.user.profile.save()
+        WebhookEndpoint.objects.all().delete()
+        with translation_override('cs'):
+            resp = self.client.post(reverse('core:webhook_endpoints'), {'name': URL, 'url': URL},
+                                    HTTP_ACCEPT_LANGUAGE='cs')
+        self.assertContains(resp, 'webovou adresou')
+        self.assertFalse(WebhookEndpoint.objects.exists())
+
     def test_limit_of_ten(self):
         for index in range(WebhookEndpoint.MAX_PER_USER):
             self.endpoint(name=f'E{index}')
@@ -312,6 +370,15 @@ class PingTest(WebhookViewBase):
                     resp = self.client.post(self.ping_url(endpoint))
                 self.assertContains(resp, text)
 
+    def test_ping_result_without_a_write_reported_the_same(self):
+        endpoint = self.endpoint()
+        with patch(POST, return_value=PostResult(None, 'dns', True, False)):
+            resp = self.client.post(self.ping_url(endpoint))
+        self.assertContains(resp, 'Test signal not delivered: the host name could not be resolved.')
+        self.assertFalse(WebhookDelivery.objects.exists())
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_TESTED)
+        self.assertEqual((event.details['success'], event.details['status']), (False, 'dns'))
+
     def test_ping_refused_when_stale_sign_in_or_channel_off(self):
         endpoint = self.endpoint()
         SiteSettings.objects.filter(pk=1).update(api_read_sign_in_max_age_days=30)
@@ -411,6 +478,41 @@ class DeleteTest(WebhookViewBase):
         self.assertEqual(self.client.post(self.delete_url(theirs)).status_code, 404)
         self.assertTrue(WebhookEndpoint.objects.filter(pk=theirs.pk).exists())
         self.assertNotContains(self.client.get(self.url), theirs.name + '</')
+
+
+class ToggleRaceTest(WebhookViewBase):
+    def test_endpoint_deleted_before_the_locked_toggle_leaves_it_disabled(self):
+        from core import automation_views
+        endpoint = self.endpoint()
+        automation = self.webhook_automation(endpoint, enabled=False)
+        real_lock = automation_views._lock_owner_automations
+
+        def lock_after_concurrent_delete(user):
+            # The endpoint is deleted between the first read and the locked block.
+            WebhookEndpoint.objects.filter(pk=endpoint.pk).delete()
+            return real_lock(user)
+
+        with patch('core.automation_views._lock_owner_automations',
+                   side_effect=lock_after_concurrent_delete) as lock:
+            resp = self.client.post(reverse('core:automation_toggle', args=[automation.pk]),
+                                    follow=True)
+        lock.assert_called_once()
+        automation.refresh_from_db()
+        self.assertFalse(automation.enabled)
+        self.assertContains(resp, 'cannot be enabled')
+        self.assertContains(resp, 'Step 1: the webhook endpoint was deleted.')
+        self.assertFalse(AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.AUTOMATION_UPDATED).exists())
+
+    def test_toggle_with_intact_endpoint_enables_and_disables(self):
+        automation = self.webhook_automation(self.endpoint(), enabled=False)
+        toggle = reverse('core:automation_toggle', args=[automation.pk])
+        self.client.post(toggle)
+        automation.refresh_from_db()
+        self.assertTrue(automation.enabled)
+        self.client.post(toggle)
+        automation.refresh_from_db()
+        self.assertFalse(automation.enabled)
 
 
 class ListStatusTest(WebhookViewBase):
@@ -582,6 +684,57 @@ class ErrorReportTest(WebhookViewBase):
         self.assert_clean(text, secret)
         for name in ('url', 'secret', 'target'):
             self.assertEqual(frames['_ping'][name], repr('********************'))
+
+    def test_failed_secret_response_leaks_nothing_and_leaves_no_endpoint(self):
+        from core import webhook_views
+        request = self.request(self.url, {'name': 'Make', 'url': URL})
+        seen = {}
+        real_render = webhook_views.render
+
+        def failing_render(req, template, context=None, *args, **kwargs):
+            if context and context.get('new_secret'):
+                seen['secret'] = context['new_secret']
+                # Render for real so the template engine frames hold the context...
+                real_render(req, template, context, *args, **kwargs)
+                raise RuntimeError('render failed ' + context['new_secret'])   # ...then fail
+            return real_render(req, template, context, *args, **kwargs)
+
+        with patch('core.webhook_views.render', side_effect=failing_render):
+            exc = self.raised(lambda: webhook_views.webhook_endpoints(request))
+        secret = seen['secret']
+        self.assertIsNone(exc.__cause__)
+        self.assertTrue(exc.__suppress_context__)
+        text, frames = self.report(request, exc)
+        self.assert_clean(text, secret)
+        from django.views.debug import ExceptionReporter
+        html = ExceptionReporter(request, type(exc), exc, exc.__traceback__).get_traceback_html()
+        self.assertNotIn(secret, html)
+        self.assertNotIn(PATH, html)
+        self.assertNotIn('QUERYSECRET', html)
+        self.assertEqual(str(exc), 'The page with the new webhook secret could not be rendered.')
+        # No template engine frame and no _render frame in the report.
+        self.assertNotIn('_render', frames)
+        self.assertFalse([name for name in frames if name in ('render', 'render_to_string')])
+        # The endpoint whose secret was never shown is gone, audited with ids only.
+        self.assertFalse(WebhookEndpoint.objects.exists())
+        created = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_CREATED)
+        deleted = AuditEvent.objects.get(event_type=AuditEvent.EventType.WEBHOOK_ENDPOINT_DELETED)
+        self.assertEqual(deleted.details, {'endpoint_id': created.details['endpoint_id'],
+                                           'reason': 'secret_not_shown'})
+        dump = json.dumps([e.details for e in AuditEvent.objects.all()])
+        self.assertNotIn(secret, dump)
+        self.assertNotIn(PATH, dump)
+
+    def test_render_frames_mask_the_secret(self):
+        from core import webhook_views
+        request = self.request(self.url, {'name': 'Make', 'url': URL})
+        with patch('core.webhook_views.settings_context', side_effect=RuntimeError('boom')):
+            exc = self.raised(lambda: webhook_views._render(
+                request, SiteSettings.get(), new_secret='ONE-TIME-SECRET-VALUE'))
+        text, frames = self.report(request, exc)
+        self.assertNotIn('ONE-TIME-SECRET-VALUE', text)
+        for name in ('extra', 'context'):
+            self.assertEqual(frames['_render'][name], repr('********************'))
 
     def test_filter_masks_create_post_parameter(self):
         from django.views.debug import SafeExceptionReporterFilter

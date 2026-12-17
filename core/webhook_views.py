@@ -31,6 +31,19 @@ from .settings_nav import settings_context
 logger = logging.getLogger(__name__)
 
 
+class SecretNotShown(RuntimeError):
+    """The response with a new endpoint's one-time secret could not be rendered.
+
+    Raised with a fixed message and no chained exception, outside the frames
+    that held the secret, so an error report carries neither secret nor URL.
+    """
+
+
+def _name_carries_url(name, url):
+    """True for a name that looks like a web address or repeats the typed one."""
+    return '://' in name or (bool(url) and name == url)
+
+
 def _url_error_message(code):
     """Fixed, translated text per hosts.WebhookUrlError code (never the URL itself)."""
     messages_by_code = {
@@ -100,6 +113,8 @@ def _endpoint_rows(user):
     return rows
 
 
+# extra and context may carry the one-time secret, response its rendered page.
+@sensitive_variables('extra', 'context', 'response')
 def _render(request, site, status=200, **extra):
     rows = _endpoint_rows(request.user)
     unavailable = site_unavailable_reason(site)
@@ -125,6 +140,16 @@ def _render(request, site, status=200, **extra):
 
 
 @sensitive_variables('url')
+def _url_error(url, site):
+    """'' when the URL passes the rules and the site's allowed list, else a message."""
+    try:
+        hosts.check_webhook_url(url, site.automation_webhook_allowed_hosts)
+    except hosts.WebhookUrlError as exc:
+        return _url_error_message(exc.code)
+    return ''
+
+
+@sensitive_variables('url', 'secret')
 def _create(request, site):
     user = request.user
     reason = site_unavailable_reason(site)
@@ -138,19 +163,30 @@ def _create(request, site):
         errors['name'] = _('Please enter a name.')
     elif len(name) > 100:
         errors['name'] = _('The name can have at most 100 characters.')
+    elif _name_carries_url(name, url):
+        # Names are shown and audited; the URL path and query are a secret.
+        errors['name'] = _('The name must not be a web address or contain one.')
+        name = ''
     if not url:
         errors['url'] = _('Enter the webhook address.')
     else:
-        try:
-            hosts.check_webhook_url(url, site.automation_webhook_allowed_hosts)
-        except hosts.WebhookUrlError as exc:
-            errors['url'] = _url_error_message(exc.code)
+        url_error = _url_error(url, site)
+        if url_error:
+            errors['url'] = url_error
     if errors:
         return _render(request, site, errors=errors, form_name=name[:100])
 
     try:
         with transaction.atomic():
             _lock_owner_automations(user)
+            # The settings may have changed while this request waited for the lock.
+            site = SiteSettings.get()
+            reason = site_unavailable_reason(site)
+            if reason:
+                return _render(request, site, status=403, errors={'general': reason})
+            url_error = _url_error(url, site)
+            if url_error:
+                return _render(request, site, form_name=name, errors={'url': url_error})
             if WebhookEndpoint.objects.filter(owner=user).count() >= WebhookEndpoint.MAX_PER_USER:
                 return _render(request, site, form_name=name, errors={
                     'general': _('You can have at most %(count)d webhook endpoints.') % {
@@ -167,7 +203,42 @@ def _create(request, site):
             'Ask your administrator.')})
     logger.info('Webhook endpoint %s created for user %s (host %s)',
                 endpoint.id, user.pk, endpoint.host)
-    return _render(request, site, new_secret=secret, new_endpoint=endpoint)
+    return _secret_response(request, site, endpoint, secret)
+
+
+@sensitive_variables('secret')
+def _secret_response(request, site, endpoint, secret):
+    """The page that shows the new secret once. If it cannot be rendered, the
+    endpoint is removed again (nobody ever saw its secret) and a fixed error is
+    raised from here, so no template engine frame holding the secret ends up in
+    the error report."""
+    failure = ''
+    try:
+        return _render(request, site, new_secret=secret, new_endpoint=endpoint)
+    except Exception as exc:  # noqa: BLE001 - replaced by a fixed error below
+        failure = type(exc).__name__
+    secret = None
+    _discard_unshown(request, endpoint, failure)
+    raise SecretNotShown('The page with the new webhook secret could not be rendered.') from None
+
+
+def _discard_unshown(request, endpoint, failure):
+    """Delete an endpoint whose secret could not be shown; ids and class names only."""
+    user = request.user
+    endpoint_id = str(endpoint.id)
+    try:
+        with transaction.atomic():
+            _lock_owner_automations(user)
+            WebhookEndpoint.objects.filter(pk=endpoint.pk, owner=user).delete()
+            AuditEvent.log(
+                AuditEvent.EventType.WEBHOOK_ENDPOINT_DELETED, request=request,
+                details={'endpoint_id': endpoint_id, 'reason': 'secret_not_shown'})
+    except Exception as exc:  # noqa: BLE001
+        logger.error('Webhook endpoint %s of user %s: secret not shown (%s), not removed (%s)',
+                     endpoint_id, user.pk, failure, type(exc).__name__)
+        return
+    logger.error('Webhook endpoint %s of user %s removed: its secret could not be shown (%s)',
+                 endpoint_id, user.pk, failure)
 
 
 @sensitive_post_parameters('url')

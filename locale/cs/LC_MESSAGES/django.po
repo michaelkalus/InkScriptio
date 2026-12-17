@@ -7809,3 +7809,6 @@ msgstr "Webhookový cíl smazán"
 
 msgid "Webhook Endpoint Tested"
 msgstr "Webhookový cíl otestován"
+
+msgid "The name must not be a web address or contain one."
+msgstr "Název nesmí být webovou adresou ani ji obsahovat."
