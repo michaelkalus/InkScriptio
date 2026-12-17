@@ -224,6 +224,35 @@ class AutomationGateTest(AutomationScopeTestCase):
                 self.assertEqual(resp.status_code, 403, switch)
                 self.assertEqual(resp.json(), DISABLED, switch)
 
+    def test_lockdown_list_and_search_still_insufficient_scope(self):
+        # The scope is checked before the lock-down.
+        self.announce()
+        self.set_site(automations_enabled=False)
+        resp = self.auto_get(URL)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'insufficient scope', 'required': 'read'})
+        resp = self.client.post('/api/v1/search', data='{"q": "confidential"}',
+                                content_type='application/json',
+                                **self.auto_keys['owner'])
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(resp.json(), {'error': 'insufficient scope', 'required': 'read'})
+
+    def test_lockdown_before_secure_mode_and_sign_in_age(self):
+        # As the code has it: lock-down -> secure mode -> sign-in age.
+        self.announce()
+        profile = self.owner.profile
+        profile.secure_mode_summarization_user = True
+        profile.save()
+        self.owner.last_login = timezone.now() - timedelta(days=31)
+        self.owner.save(update_fields=['last_login'])
+        self.set_site(automations_enabled=False)
+        self.assertEqual(self.auto_detail().json(), DISABLED)
+        self.set_site(automations_enabled=True)
+        self.assertEqual(self.auto_detail().json(), {'error': 'secure mode'})
+        profile.secure_mode_summarization_user = False
+        profile.save()
+        self.assertEqual(self.auto_detail().json(), {'error': 'sign in again'})
+
     def test_lockdown_does_not_touch_read_keys(self):
         self.set_site(automations_enabled=False, automation_external_channels=[],
                       automation_webhook_allowed_hosts=[])
@@ -246,6 +275,24 @@ class AutomationGateTest(AutomationScopeTestCase):
         resp = self.client.get(f'{URL}/{self.t.pk}', HTTP_AUTHORIZATION=f'Bearer {plain}')
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(resp.json(), {'error': 'insufficient scope', 'required': 'read'})
+        # Stale web sign-in: exact body, on detail, content and list.
+        self.owner.last_login = timezone.now() - timedelta(days=31)
+        self.owner.save(update_fields=['last_login'])
+        for path in (f'{URL}/{self.t.pk}', f'{URL}/{self.t.pk}/content', URL):
+            resp = self.get(self.owner, path)
+            self.assertEqual(resp.status_code, 403, path)
+            self.assertEqual(resp.json(), {'error': 'sign in again'}, path)
+        # Secure mode wins over the stale sign-in (checked first), exact body.
+        profile = self.owner.profile
+        profile.secure_mode_summarization_user = True
+        profile.save()
+        for path in (f'{URL}/{self.t.pk}', f'{URL}/{self.t.pk}/content', URL):
+            resp = self.get(self.owner, path)
+            self.assertEqual(resp.status_code, 403, path)
+            self.assertEqual(resp.json(), {'error': 'secure mode'}, path)
+        # Neither depends on the automation switches.
+        self.set_site(automations_enabled=False)
+        self.assertEqual(self.detail(self.owner).json(), {'error': 'secure mode'})
 
     def test_audit_row_carries_scope(self):
         self.announce()

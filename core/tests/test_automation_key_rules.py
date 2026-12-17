@@ -205,10 +205,33 @@ class AdminKeyRulesTest(TestCase):
         self.assertNotIn(plaintext, self.client.get(LIST_URL).content.decode())
 
     def test_admin_audit_failure_creates_no_key_and_shows_no_plaintext(self):
+        from django.contrib import admin as django_admin
+        from django.db import connection
+        original_save = django_admin.ModelAdmin.save_model
+        seen = {}
+
+        def recording_save(model_admin, request, obj, form, change):
+            # depth of the atomic block the key row is written in
+            seen['save_depth'] = len(connection.atomic_blocks)
+            return original_save(model_admin, request, obj, form, change)
+
+        def failing_audit(*args, request=None, **kwargs):
+            # The audit runs inside the same atomic block as the key row (moved
+            # out of it, the depth would be one less), the row exists there
+            # already, and the plaintext is not in the session yet.
+            seen['audit_depth'] = len(connection.atomic_blocks)
+            seen['row_exists'] = ApiKey.objects.filter(owner=self.owner).exists()
+            seen['flash_set'] = 'new_api_key_admin' in request.session
+            raise RuntimeError('db down')
+
         self.client.raise_request_exception = False
-        with mock.patch.object(AuditEvent, 'log', side_effect=RuntimeError('db down')):
+        with mock.patch.object(django_admin.ModelAdmin, 'save_model', recording_save), \
+                mock.patch.object(AuditEvent, 'log', side_effect=failing_audit):
             resp = self.add()
         self.assertEqual(resp.status_code, 500)
+        self.assertEqual(seen['audit_depth'], seen['save_depth'])
+        self.assertTrue(seen['row_exists'])
+        self.assertFalse(seen['flash_set'])
         self.assertEqual(ApiKey.objects.count(), 0)
         self.assertNotIn('new_api_key_admin', self.client.session)
         self.assertIsNone(TOKEN_RE.search(self.client.get(LIST_URL).content.decode()))
