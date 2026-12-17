@@ -1,7 +1,9 @@
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.options import IS_POPUP_VAR
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 from unfold.admin import ModelAdmin
 
 from .models import AuditEvent, ApiKey, Organization, UserIdentity
@@ -43,6 +45,14 @@ class ApiKeyAdminForm(forms.ModelForm):
         help_text=ApiKey._meta.get_field('scopes').help_text,
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if 'is_active' in self.fields:
+            # The value the page was loaded with travels along, so changed_data
+            # tells what the admin changed, not how the row differs now: a key
+            # its owner revoked meanwhile is not switched on again by a rename.
+            self.fields['is_active'].show_hidden_initial = True
+
     def clean_scopes(self):
         return ApiKey.validate_scopes(self.cleaned_data['scopes'])
 
@@ -63,6 +73,18 @@ class ApiKeyAdmin(ModelAdmin):
     # Owner and scopes of an existing key never change: a token must not move to
     # another person or gain a permission quietly. Anything else = revoke and create.
     LOCKED_ON_CHANGE = ('owner', 'scopes')
+    # Buttons that would leave the add page anywhere but the key list, where
+    # the new key is shown once: they are ignored for this model.
+    ADD_REDIRECT_BUTTONS = ('_addanother', '_continue', '_saveasnew', IS_POPUP_VAR)
+    ADD_DESCRIPTION = _('After saving, the key list shows the new key once. Copy it '
+                        'there: it cannot be shown again.')
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is None:
+            fieldsets = [(name, {**options, 'description': self.ADD_DESCRIPTION})
+                         for name, options in fieldsets]
+        return fieldsets
 
     def get_readonly_fields(self, request, obj=None):
         fields = tuple(super().get_readonly_fields(request, obj))
@@ -70,14 +92,18 @@ class ApiKeyAdmin(ModelAdmin):
             fields += self.LOCKED_ON_CHANGE
         return fields
 
+    @sensitive_variables('plaintext')
     def save_model(self, request, obj, form, change):
         if change:
-            # belt and braces: whatever reaches save_model, the stored values stay
-            stored = ApiKey.objects.filter(pk=obj.pk).values('owner_id', 'scopes').first()
-            if stored is not None:
-                obj.owner_id = stored['owner_id']
-                obj.scopes = stored['scopes']
-            super().save_model(request, obj, form, change)
+            # Only what the admin changed is written, never owner or scopes
+            # (belt and braces: whatever reaches save_model). A full save would
+            # write back values a concurrent change (the owner revoking the key)
+            # has replaced meanwhile; nothing changed = nothing written.
+            model_fields = {f.name for f in obj._meta.concrete_fields}
+            changed = [name for name in (form.changed_data if form is not None else [])
+                       if name in model_fields and name not in self.LOCKED_ON_CHANGE]
+            if changed:
+                obj.save(update_fields=changed)
             return
         plaintext = ApiKey.generate_plaintext()
         obj.key_prefix = plaintext[:12]
@@ -97,6 +123,14 @@ class ApiKeyAdmin(ModelAdmin):
         # single-use server-side flash (NOT messages - default fallback message
         # storage is cookie-backed), set only after both rows were written
         request.session['new_api_key_admin'] = plaintext
+
+    def response_add(self, request, obj, post_url_continue=None):
+        # The plaintext waits in the session for the key list; "Save and add
+        # another" would let a second key overwrite it before anyone saw it.
+        request.POST = request.POST.copy()
+        for button in self.ADD_REDIRECT_BUTTONS:
+            request.POST.pop(button, None)
+        return super().response_add(request, obj, post_url_continue)
 
     def changelist_view(self, request, extra_context=None):
         extra_context = extra_context or {}

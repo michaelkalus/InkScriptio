@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_variables
 from django.db import transaction
 from django.utils.http import urlencode
 from django.db.models import Count, Q
@@ -1423,6 +1424,7 @@ def settings_api_keys(request):
 
 
 @login_required
+@sensitive_variables('plaintext')
 def api_key_create(request):
     """Create a new API key; plaintext is flashed once via session."""
     if request.method != 'POST':

@@ -83,10 +83,17 @@ class AnnouncedReadTest(AutomationScopeTestCase):
         self.assert_hidden(pk='not-a-uuid')
 
     def test_expired_grant_is_404(self):
+        # The window is compared with the database clock when the request runs.
+        # SQLite's 'now' has millisecond precision, so one second before it is
+        # clearly over and one minute after it is clearly open; the exact
+        # boundary (`>`, not `>=`) is pinned in test_api_v1_automation_hardening.
         self.announce(days=-1)
         self.assert_hidden()
-        WebhookDelivery.objects.update(readable_until=timezone.now())
+        WebhookDelivery.objects.update(readable_until=timezone.now() - timedelta(seconds=1))
         self.assert_hidden()
+        WebhookDelivery.objects.update(readable_until=timezone.now() + timedelta(seconds=60))
+        self.assertEqual(self.auto_detail().status_code, 200)
+        self.assertEqual(self.auto_content().status_code, 200)
 
     def test_other_users_delivery_does_not_grant(self):
         # A row of another user for the owner's transcription grants the owner nothing.

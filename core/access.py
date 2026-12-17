@@ -13,9 +13,9 @@ from enum import IntEnum
 
 from django.core.exceptions import PermissionDenied
 from django.db.models import Exists, OuterRef, Q
+from django.db.models.functions import Now
 from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 
 from .models import Share, SiteSettings, Transcription, WebhookDelivery
 
@@ -191,11 +191,13 @@ def api_announced(user):
     row of the same user has an open read window. The row's status does not
     matter, nor whether its endpoint or run still exist: the window alone is
     the grant. Everything else is indistinguishable from "does not exist".
+    The window is compared with the database clock when the query runs, not
+    with a time taken when the queryset was built.
     """
     if not is_valid_principal(user):
         return Transcription.objects.none()
     announced = WebhookDelivery.objects.filter(
-        transcription=OuterRef('pk'), owner=user, readable_until__gt=timezone.now())
+        transcription=OuterRef('pk'), owner=user, readable_until__gt=Now())
     return Transcription.objects.visible().filter(owner=user).filter(Exists(announced))
 
 

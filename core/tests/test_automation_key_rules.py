@@ -250,3 +250,102 @@ class AdminKeyRulesTest(TestCase):
         key.refresh_from_db()
         self.assertEqual(key.owner, self.owner)
         self.assertEqual(key.scopes, ['automation'])
+
+
+class AdminKeyHardeningTest(TestCase):
+    """Fixes after the whole-branch review: concurrent revocation, "Save and
+    add another", secret locals in error reports, order of audit and flash."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('kadm', 'kadm@example.com', 'pw')
+        self.owner = User.objects.create_user('kown', 'kown@example.com', 'pw')
+        self.client.force_login(self.admin)
+
+    def add(self, **extra):
+        return self.client.post(ADD_URL, {'owner': self.owner.pk, 'name': 'scenario',
+                                          'scopes': ['automation'], 'is_active': 'on',
+                                          **extra})
+
+    def form_as_loaded(self, change_url):
+        """What the browser posts back for the change form as it was loaded:
+        the editable fields and every hidden `initial-*` input on the page."""
+        page = self.client.get(change_url).content.decode()
+        posted = {name: value for name, value in re.findall(
+            r'<input[^>]*name="(initial-[^"]+)"[^>]*value="([^"]*)"', page)}
+        posted['name'] = re.search(r'<input[^>]*name="name"[^>]*value="([^"]*)"', page).group(1)
+        checkbox = re.search(r'<input[^>]*name="is_active"[^>]*>', page).group(0)
+        if 'checked' in checkbox:
+            posted['is_active'] = 'on'
+        return posted
+
+    def test_rename_does_not_undo_concurrent_revocation(self):
+        key, _plain = ApiKey.create_key(self.owner, 'scenario', scopes=['automation'])
+        change_url = f'/en/admin/accounts/apikey/{key.pk}/change/'
+        posted = self.form_as_loaded(change_url)
+        self.assertEqual(posted['is_active'], 'on')
+        posted['name'] = 'renamed'
+        # meanwhile the owner revokes the key in Settings
+        self.client.force_login(self.owner)
+        self.client.post(reverse('core:api_key_revoke', args=[key.pk]))
+        key.refresh_from_db()
+        self.assertFalse(key.is_active)
+        self.client.force_login(self.admin)
+        resp = self.client.post(change_url, posted)
+        self.assertEqual(resp.status_code, 302)
+        key.refresh_from_db()
+        self.assertEqual(key.name, 'renamed')
+        self.assertFalse(key.is_active)
+
+    def test_admin_can_still_revoke_and_unchanged_save_writes_nothing(self):
+        key, _plain = ApiKey.create_key(self.owner, 'scenario', scopes=['automation'])
+        change_url = f'/en/admin/accounts/apikey/{key.pk}/change/'
+        posted = self.form_as_loaded(change_url)
+        from auditlog.models import LogEntry
+        before = LogEntry.objects.get_for_object(key).count()
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        with CaptureQueriesContext(connection) as ctx:
+            self.assertEqual(self.client.post(change_url, posted).status_code, 302)
+        self.assertFalse([q for q in ctx.captured_queries
+                          if q['sql'].startswith('UPDATE "accounts_apikey"')])
+        self.assertEqual(LogEntry.objects.get_for_object(key).count(), before)
+        # unticking "is active" is a change and is saved
+        posted.pop('is_active')
+        self.assertEqual(self.client.post(change_url, posted).status_code, 302)
+        key.refresh_from_db()
+        self.assertFalse(key.is_active)
+
+    def test_save_and_add_another_goes_to_the_key_shown_once(self):
+        for button in ('_addanother', '_continue'):
+            ApiKey.objects.all().delete()
+            resp = self.add(**{button: '1'})
+            self.assertEqual(resp.status_code, 302, button)
+            self.assertEqual(resp['Location'], LIST_URL, button)
+            key = ApiKey.objects.get(owner=self.owner)
+            page = self.client.get(resp['Location']).content.decode()
+            plaintext = TOKEN_RE.search(page).group(0)
+            self.assertEqual(ApiKey.hash_key(plaintext), key.key_hash, button)
+            self.assertNotIn(plaintext, self.client.get(LIST_URL).content.decode())
+
+    def test_add_form_says_key_is_shown_once_on_the_list(self):
+        page = self.client.get(ADD_URL).content.decode()
+        self.assertIn('After saving, the key list shows the new key once', page)
+
+    def test_admin_create_error_report_hides_plaintext(self):
+        from django.contrib import admin as django_admin
+        from accounts.test_apikey_automation_scope import _frame_variables
+        from accounts import admin as accounts_admin
+        secret = 'ink_' + 'A' * 43
+        self.client.raise_request_exception = True
+        with mock.patch.object(ApiKey, 'generate_plaintext', return_value=secret), \
+                mock.patch.object(AuditEvent, 'log', side_effect=RuntimeError('db down')):
+            try:
+                self.add()
+            except RuntimeError as exc:
+                error = exc
+            else:
+                self.fail('no exception')
+        self.assertIsNotNone(django_admin)
+        variables = _frame_variables(error, 'save_model', accounts_admin.__file__, 'plaintext')
+        self.assertIn('plaintext', variables)
+        self.assertNotIn(secret, str(variables))

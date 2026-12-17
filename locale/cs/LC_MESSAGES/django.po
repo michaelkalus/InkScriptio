@@ -7839,3 +7839,6 @@ msgstr "Klíč, který čte přepisy oznámené webhookem, nemá žádné dalš�
 
 msgid "One of your automations calls a webhook. To pick up the announced transcription, ask your administrator for a key with the permission to read transcriptions announced by a webhook."
 msgstr "Některá z vašich automatizací volá webhook. Abyste si mohli oznámený přepis vyzvednout, požádejte administrátora o klíč s oprávněním číst přepisy oznámené webhookem."
+
+msgid "After saving, the key list shows the new key once. Copy it there: it cannot be shown again."
+msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si ho zkopírujte: znovu ho zobrazit nelze."

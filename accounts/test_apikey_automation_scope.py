@@ -96,3 +96,90 @@ class AutomationScopeAdminFormTest(TestCase):
         self.assertFalse(bad.is_valid())
         good = ApiKeyAdminForm({**base, 'scopes': ['automation']})
         self.assertTrue(good.is_valid(), good.errors)
+
+
+class ScopeValidationHardeningTest(TestCase):
+    def test_unhashable_item_is_validation_error(self):
+        for bad in ([['read']], [{'read': 1}], ['read', ['upload']], [1], [None]):
+            with self.assertRaises(ValidationError, msg=repr(bad)):
+                ApiKey.validate_scopes(bad)
+
+    def test_automation_with_duplicate_and_other_refused(self):
+        with self.assertRaises(ValidationError):
+            ApiKey.validate_scopes(['automation', 'read', 'automation'])
+
+
+def _frame_variables(exc, name, filename, local):
+    """Cleansed local variables of the traceback frame of function `name` in
+    `filename` that holds `local`, as an error report shows them."""
+    import os
+    from django.views.debug import SafeExceptionReporterFilter
+    tb = exc.__traceback__
+    while tb is not None:
+        frame = tb.tb_frame
+        if (frame.f_code.co_name == name
+                and os.path.samefile(frame.f_code.co_filename, filename)
+                and local in frame.f_locals):
+            return dict(SafeExceptionReporterFilter().get_traceback_frame_variables(
+                None, frame))
+        tb = tb.tb_next
+    raise AssertionError(f'frame {name} not in the traceback')
+
+
+class SecretLocalsTest(TestCase):
+    """Error reports never show a plaintext key or the raw Authorization header."""
+
+    SECRET_KEY_TEXT = 'ink_' + 'S' * 43
+
+    def setUp(self):
+        self.user = User.objects.create_user('sl', 'sl@example.com', 'pw')
+
+    def test_create_key_hides_plaintext(self):
+        from unittest import mock
+        with mock.patch.object(ApiKey, 'generate_plaintext', return_value=self.SECRET_KEY_TEXT), \
+                mock.patch.object(ApiKey.objects, 'create', side_effect=RuntimeError('boom')):
+            # not assertRaises: it clears the frames' locals of the traceback
+            try:
+                ApiKey.create_key(self.user, 'k', scopes=['read'])
+            except RuntimeError as exc:
+                error = exc
+            else:
+                self.fail('no exception')
+        from accounts import models as accounts_models
+        variables = _frame_variables(error, 'create_key', accounts_models.__file__,
+                                     'plaintext')
+        self.assertIn('plaintext', variables)
+        self.assertNotIn(self.SECRET_KEY_TEXT, str(variables))
+
+    def test_bearer_parsing_hides_header(self):
+        from unittest import mock
+        from accounts import api_auth
+        site = SiteSettings.get()
+        site.api_enabled = True
+        site.save()
+        _key, plain = ApiKey.create_key(self.user, 'k', scopes=['read'])
+        self.client.raise_request_exception = True
+        with mock.patch('core.api_v1.read.sign_in_expired', side_effect=RuntimeError('boom')):
+            try:
+                self.client.get('/api/v1/me', HTTP_AUTHORIZATION=f'Bearer {plain}')
+            except RuntimeError as exc:
+                error = exc
+            else:
+                self.fail('no exception')
+        variables = _frame_variables(error, 'wrapper', api_auth.__file__, 'header')
+        self.assertIn('header', variables)
+        self.assertNotIn(plain, str(variables))
+        self.assertNotIn(plain[len(ApiKey.KEY_PREFIX):], str(variables))
+
+
+class AuditlogKeyHashTest(TestCase):
+    def test_logentry_has_no_key_hash(self):
+        from auditlog.models import LogEntry
+        user = User.objects.create_user('al', 'al@example.com', 'pw')
+        key, _plain = ApiKey.create_key(user, 'k', scopes=['read'])
+        entries = LogEntry.objects.get_for_object(key)
+        self.assertEqual(entries.count(), 1)
+        changes = entries.get().changes
+        self.assertNotIn('key_hash', str(changes))
+        self.assertNotIn(key.key_hash, str(changes))
+        self.assertIn('name', str(changes))

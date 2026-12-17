@@ -8,6 +8,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.debug import sensitive_variables
 from django_ratelimit.core import is_ratelimited
 
 from accounts.models import ApiKey, AuditEvent
@@ -30,6 +31,7 @@ def api_key_required(view_func):
     All failure responses are JSON. The presented token is never logged.
     """
     @wraps(view_func)
+    @sensitive_variables('header', 'parts')
     def wrapper(request, *args, **kwargs):
         header = request.META.get('HTTP_AUTHORIZATION', '')
         parts = header.split()
@@ -153,12 +155,17 @@ def api_v1_endpoint(scope=None, methods=('GET',)):
                 request.api_scope = effective
                 if effective in CONTENT_READ_SCOPES:
                     from core.models import SiteSettings
-                    site = SiteSettings.get()
-                    if effective == 'automation' and not automation_reads_allowed(site):
-                        return JsonResponse({'error': 'automation disabled'}, status=403)
+                    # The settings are loaded before the secure-mode check only
+                    # for the automation lock-down; a `read` key keeps the order
+                    # of work it always had (secure mode, then the settings).
+                    site = None
+                    if effective == 'automation':
+                        site = SiteSettings.get()
+                        if not automation_reads_allowed(site):
+                            return JsonResponse({'error': 'automation disabled'}, status=403)
                     if request.user.profile.is_summarization_secure:
                         return JsonResponse({'error': 'secure mode'}, status=403)
-                    if sign_in_expired(request.user, site):
+                    if sign_in_expired(request.user, site or SiteSettings.get()):
                         return JsonResponse({'error': 'sign in again'}, status=403)
             return view_func(request, *args, **kwargs)
 

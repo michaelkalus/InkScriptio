@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.contrib.auth.models import User
 from django.utils.translation import gettext, gettext_lazy as _
+from django.views.decorators.debug import sensitive_variables
 
 from auditlog.registry import auditlog
 
@@ -192,6 +193,7 @@ class ApiKey(models.Model):
         return f'{self.name} ({self.key_prefix}…)'
 
     @staticmethod
+    @sensitive_variables('plaintext')
     def hash_key(plaintext: str) -> str:
         return hashlib.sha256(plaintext.encode()).hexdigest()
 
@@ -209,12 +211,13 @@ class ApiKey(models.Model):
         """
         if isinstance(scopes, (str, bytes)) or not isinstance(scopes, (list, tuple)):
             raise ValidationError(_('Select at least one permission.'))
+        # element types first: an unhashable item must not reach the de-duplication
+        if any(not isinstance(s, str) or s not in cls.SCOPES for s in scopes):
+            raise ValidationError(_('Unknown API key permission.'))
         # duplicates are dropped, order kept
         scopes = list(dict.fromkeys(scopes))
         if not scopes:
             raise ValidationError(_('Select at least one permission.'))
-        if any(s not in cls.SCOPES for s in scopes):
-            raise ValidationError(_('Unknown API key permission.'))
         if any(s in cls.EXCLUSIVE_SCOPES for s in scopes) and len(set(scopes)) > 1:
             raise ValidationError(_('The automation permission cannot be combined with another one.'))
         return scopes
@@ -224,13 +227,18 @@ class ApiKey(models.Model):
         self.scopes = self.validate_scopes(self.scopes)
 
     def effective_scope(self, accepted):
-        """The first of `accepted` that this key holds, or None."""
+        """The first of `accepted` that this key holds, or None.
+
+        Goes through has_scope, so a key holding an exclusive scope can only
+        ever act with that scope.
+        """
         for scope in accepted:
             if self.has_scope(scope):
                 return scope
         return None
 
     @classmethod
+    @sensitive_variables('plaintext')
     def create_key(cls, owner, name: str, scopes=('upload',)):
         """Generate a new key. Returns (instance, plaintext) — plaintext is shown once, never stored."""
         scopes = cls.validate_scopes(scopes)
@@ -245,7 +253,18 @@ class ApiKey(models.Model):
         return instance, plaintext
 
     def has_scope(self, scope: str) -> bool:
-        return isinstance(self.scopes, list) and scope in self.scopes
+        """True when the key may act with `scope`.
+
+        Fails closed on a scope list written past validation: when an exclusive
+        scope (automation) is among the scopes, only that scope counts, so a row
+        such as ["automation", "read"] never passes a read or upload gate.
+        """
+        if not isinstance(self.scopes, list):
+            return False
+        exclusive = [s for s in self.EXCLUSIVE_SCOPES if s in self.scopes]
+        if exclusive:
+            return scope in exclusive
+        return scope in self.scopes
 
 
 class Organization(models.Model):
@@ -310,6 +329,7 @@ class UserIdentity(models.Model):
         return f'{self.user.username} ({self.provider})'
 
 
-auditlog.register(ApiKey, exclude_fields=['last_used_at'])
+# key_hash: the hash of a bearer token is never copied into the change log
+auditlog.register(ApiKey, exclude_fields=['last_used_at', 'key_hash'])
 auditlog.register(Organization)
 auditlog.register(UserIdentity, exclude_fields=['last_login_at'])
