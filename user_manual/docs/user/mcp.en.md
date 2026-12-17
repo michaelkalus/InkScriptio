@@ -10,6 +10,15 @@ InkScriptio can work with an AI assistant through the **MCP** standard (Model Co
 
 The assistant has five tools: find out who the key belongs to (`whoami`), list transcriptions (`list_transcriptions`), search them (`search_transcriptions`), show one transcription with its summary (`get_transcription`) and read its text page by page (`read_transcript`). A long transcript is read in parts.
 
+Besides the key's permissions, `whoami` also lists the transcription methods the account may use and the default method, for example:
+
+```text
+Transcription methods you may use: local: turbo, nvidia-parakeet; cloud: none.
+Default: turbo (local).
+```
+
+The lists follow the administrator's settings and secure mode for transcription (in secure mode for transcription `cloud` is always `none`). The default is the method an API upload without a chosen method would use for the default language (and so would the future upload tool); when the account may use none for it, the line reads `Default: none available.` The web recorder may additionally fall back to another allowed local model for a language the default model does not support. Both lines describe the account, so a key without the `read` permission sees them too.
+
 The parameter `max_chars` bounds the size of one page of transcript text (12,000 characters by default, at most 60,000), so a small local model can ask for smaller pages. A single spoken segment longer than a page is shortened, and a note at the end of the line says how many characters were not shown.
 
 !!! note "Uploading is not part of this release"

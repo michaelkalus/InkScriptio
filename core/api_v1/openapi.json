@@ -683,7 +683,7 @@
                   "meta": {
                     "type": "string",
                     "contentMediaType": "application/json",
-                    "description": "JSON object, all fields optional: device_id, recording_id (both set = idempotent), title, language, tags (array or comma text, max 10), notify_on_completion, delete_after_transcription, ephemeral (boolean true = short-lived note, invisible in the UI and the read API)."
+                    "description": "JSON object, all fields optional: device_id, recording_id (both set = idempotent), title, language, tags (array or comma text, max 10), notify_on_completion, delete_after_transcription, ephemeral (boolean true = short-lived note, invisible in the UI and the read API), model (string, a transcription model key such as turbo or deepgram-nova3), strategy (string, one of local | cloud; any other value, also the stored spellings local_secure and cloud_fast, is refused with detail unknown_strategy). With model and/or strategy the choice is checked against what the organization allows and never replaced; without both the account defaults are used, and a default method that cannot be used is replaced by an allowed local model that supports the language. Values of model and strategy that are not strings are ignored. A retry with the same device_id + recording_id returns the existing job and ignores model and strategy."
                   },
                   "audio": {
                     "type": "string",
@@ -697,11 +697,17 @@
         },
         "responses": {
           "201": {
-            "description": "Job created.",
+            "description": "Job created. model and strategy report the method the job will use.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
+                  "required": [
+                    "job_id",
+                    "status",
+                    "model",
+                    "strategy"
+                  ],
                   "properties": {
                     "job_id": {
                       "type": "string",
@@ -712,14 +718,31 @@
                       "enum": [
                         "queued"
                       ]
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Transcription model key."
+                    },
+                    "strategy": {
+                      "type": "string",
+                      "enum": [
+                        "local",
+                        "cloud"
+                      ]
                     }
                   }
+                },
+                "example": {
+                  "job_id": "00000000-0000-0000-0000-000000000000",
+                  "status": "queued",
+                  "model": "turbo",
+                  "strategy": "local"
                 }
               }
             }
           },
           "200": {
-            "description": "Idempotent replay of a known device_id + recording_id by the key that created the job: the same payload as GET /api/v1/jobs/{job_id} (with transcript once done).",
+            "description": "Idempotent replay of a known device_id + recording_id by the key that created the job: a top-level job_id plus the job status payload of GET /api/v1/jobs/{job_id} in the default text format (status; transcript, summary and ai_disclosure once done; error on error). model and strategy are not repeated.",
             "content": {
               "application/json": {
                 "schema": {
@@ -729,7 +752,7 @@
             }
           },
           "400": {
-            "description": "missing audio part, not a media file, or the default model does not support the language.",
+            "description": "missing audio part; not a media file; the default method can be used but its model does not support the language (error: The default model does not support the language \"<code>\"); no transcription method available (no meta.model / meta.strategy given, the default method cannot be used and no allowed local model can transcribe the language); transcription method not allowed (meta.model / meta.strategy given but refused; detail is one of unknown_strategy, unknown_model, secure_mode, model_not_allowed, model_missing, language_unsupported, none_available). Nothing is stored.",
             "content": {
               "application/json": {
                 "schema": {
@@ -740,6 +763,32 @@
                   "properties": {
                     "error": {
                       "type": "string"
+                    },
+                    "detail": {
+                      "type": "string",
+                      "enum": [
+                        "unknown_strategy",
+                        "unknown_model",
+                        "secure_mode",
+                        "model_not_allowed",
+                        "model_missing",
+                        "language_unsupported",
+                        "none_available"
+                      ],
+                      "description": "Only with error = transcription method not allowed."
+                    }
+                  }
+                },
+                "examples": {
+                  "transcription_method_not_allowed": {
+                    "value": {
+                      "error": "transcription method not allowed",
+                      "detail": "model_not_allowed"
+                    }
+                  },
+                  "none_available": {
+                    "value": {
+                      "error": "no transcription method available"
                     }
                   }
                 }

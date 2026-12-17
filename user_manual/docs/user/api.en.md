@@ -52,6 +52,7 @@ The examples assume `KEY=ink_...` and `BASE=https://your-server`.
 | 403 | `secure mode` | reading refused because of secure mode |
 | 403 | `sign in again` | reading refused, the last web sign-in is older than the administrator's limit (30 days by default) |
 | 404 | `not found` | unknown, malformed or inaccessible id (all look the same); on the read endpoints also an ephemeral note (`/jobs` returns your own notes) |
+| 400 | `transcription method not allowed` (+ `detail`) / `no transcription method available` | see [transcription method](#transcription-method) |
 | 405 | `method not allowed` | wrong HTTP method; the `Allow` header names the right one |
 | 409 | `not ready` (+ `status`) / `revision changed` (+ `revision`) | see [content](#transcription-content) |
 | 409 | `duplicate` (+ `job_id`) | see [uploading](#uploading-a-recording) |
@@ -174,11 +175,27 @@ curl -X POST -H "Authorization: Bearer $KEY" \
 Scope `upload`, `multipart/form-data` with the parts `meta` (JSON, all fields optional) and `audio`.
 
 - `device_id` + `recording_id` — when both are set, **duplicate protection** applies: sending the same recording again (e.g. after a connection drop) creates no second transcription but returns the original job (`200` instead of `201`) with the same payload as [polling](#polling-a-job). When the job was created by another key, in the web interface or before the upgrade to API v1, the answer is `409 {"error": "duplicate", "job_id": "<id>"}` without any content.
-- `title`, `language` (an enabled transcription language; the default language if missing or invalid), `tags` (array or comma-separated text, max 10), `notify_on_completion`, `delete_after_transcription`. Invalid metadata does not fail the upload.
+- `title`, `language` (an enabled transcription language; the default language if missing or invalid), `tags` (array or comma-separated text, max 10), `notify_on_completion`, `delete_after_transcription`. Invalid metadata does not fail the upload, with the exception of `model` and `strategy` (see [Transcription method](#transcription-method)).
 - **Auto-tag:** every recording also gets a tag from the **name of the key** (key "AI Noter" → tag `ai noter`).
 - **`"ephemeral": true`** (a JSON boolean) makes the upload a short-lived note: it is invisible in the application and in the read API, gets no tags, its audio is deleted as soon as the transcription ends and the whole record is purged after `note_retention_hours` (default 24 h). The text stays available through the job endpoint for that time. Duplicate protection of notes is separate from recordings.
 
-Response: `201 {"job_id": "<id>", "status": "queued"}`. The transcription uses the default model and strategy from your preferences (secure mode is respected). The file limit is 200 MB by default (about 1.5 h of WAV 16 kHz mono).
+Response: `201 {"job_id": "<id>", "status": "queued", "model": "turbo", "strategy": "local"}`; `model` and `strategy` (`local` or `cloud`) say which method the job will use. The file limit is 200 MB by default (about 1.5 h of WAV 16 kHz mono).
+
+### Transcription method { #transcription-method }
+
+Two more optional fields in `meta` choose the method:
+
+- `model` — the key of a transcription model: local `tiny`, `base`, `small`, `medium`, `large-v3`, `turbo`, `whisperx-large-v3`, `qwen3-asr-1.7b`, `nvidia-parakeet`, `nvidia-canary-1b-v2`; cloud `openai-whisper`, `google-stt`, `elevenlabs-stt`, `deepgram-nova3` (descriptions on the [Models](models.md) page). Which of them you may use is decided by the administrator.
+- `strategy` — only `local` or `cloud`; any other value (also `local_secure` or `cloud_fast` from the web form) is refused with `detail` `unknown_strategy`. With a strategy alone, your default model is used only when it belongs to that strategy, the organization allows it, it is installed and it can transcribe the language; otherwise another allowed model of that strategy that can transcribe the language.
+
+**The organization's settings always win.** A chosen model or strategy is never quietly swapped: when the administrator does not allow it, when it is a cloud model and secure mode is on for you, when the model is not installed or cannot transcribe the language, the upload is refused with `400 {"error": "transcription method not allowed", "detail": "<reason>"}` and nothing is stored. `detail` is one of `unknown_strategy`, `unknown_model`, `secure_mode`, `model_not_allowed`, `model_missing`, `language_unsupported`, `none_available`. A value that is not a string (number, array, `null`…) is ignored as if it were missing.
+
+Without both fields the default model and strategy from your preferences are used (secure mode is respected). When your default method cannot be used (the organization does not allow it, it is cloud and secure mode is on for you, or the model is not installed), an allowed local model that can transcribe the language takes its place. When there is no such model, the answer is `400 {"error": "no transcription method available"}`. When your default method can be used but its model cannot transcribe the language, the answer is `400 {"error": "The default model does not support the language \"<code>\""}`.
+
+A retry with the same `device_id` + `recording_id` returns the existing job and ignores `model` and `strategy`, even when the job's method would be refused today.
+
+!!! note "Device firmware"
+    Nothing to change: a request without the new fields works as before unless your default method can no longer be used. The `201` response only has two more keys.
 
 ## Polling a job
 

@@ -576,7 +576,8 @@ def is_whisper_model_available(model_size: str) -> bool:
     - it is a cloud-based model or placeholder
     """
     # Cloud models are always "available" for the dispatcher
-    if model_size in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']:
+    from core.transcription_policy import CLOUD_MODELS
+    if model_size in CLOUD_MODELS:
         return True
 
     # macOS worker: only Apple Silicon (MLX) models, from the MLX model cache
@@ -970,13 +971,20 @@ def normalize_tag_name(name):
 
 
 def attach_tags_from_string(transcription, owner, raw):
-    """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner."""
+    """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner.
+
+    Returns the tags this call created (a caller that rolls back can remove them).
+    """
     from .models import Tag
     names = []
     for name in (raw or '')[:500].split(','):
         name = normalize_tag_name(name)
         if name and name not in names:
             names.append(name)
+    created_tags = []
     for name in names[:20]:
-        tag, _created = Tag.objects.get_or_create(name=name, owner=owner)
+        tag, created = Tag.objects.get_or_create(name=name, owner=owner)
         transcription.tags.add(tag)
+        if created:
+            created_tags.append(tag)
+    return created_tags

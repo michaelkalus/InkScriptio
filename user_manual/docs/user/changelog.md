@@ -4,13 +4,24 @@
 
 ### Přidáno
 
+- **API: volba metody přepisu při nahrání** — `POST /api/v1/recordings` přijímá v `meta` nepovinná pole `model` a `strategy` (jen `local` nebo `cloud`); nastavení organizace má vždy přednost a nepovolená volba vrátí `400 transcription method not allowed`. Odpověď `201` nově uvádí použitý `model` a `strategy`. Viz [Metoda přepisu](api.md#metoda-prepisu)
 - **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Čtení funguje, jen pokud jste se do webu přihlásili v posledních 30 dnech. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
 
 - **AI asistenti přes MCP** — InkScriptio má koncový bod `/mcp`, přes který AI asistent (například Claude Code nebo lokální model v opencode) vypisuje vaše přepisy, hledá v nich a čte je po stránkách. Jen čtení, stejná viditelnost jako čtecí API, vypínač `mcp_enabled` v nastavení webu. Viz [AI asistenti (MCP)](mcp.md)
 
 ### Změněno
 
+- **Nahrávání přes API dodržuje povolené metody přepisu.** Výchozí metodu, kterou nelze použít (organizace ji nepovoluje, jde o cloud v zabezpečeném režimu nebo model není nainstalovaný), nahradí povolený lokální model, který daný jazyk umí. Dřív se nepovolený výchozí model použil tak, jak byl uložen; jen nenainstalovaný lokální model skončil úlohou, která selhala. Když žádný povolený lokální model daný jazyk neumí, nahrání skončí `400 no transcription method available`. Požadavek bez `model` a `strategy`, jehož výchozí metodu nelze použít a jehož výchozí model jazyk neumí, nyní projde s jiným povoleným lokálním modelem, který jazyk umí (dřív `400`); když takový není, chyba je nově `no transcription method available` místo hlášky o jazyku. Pole `model` a `strategy` v `meta` se dřív ignorovala, nyní se čtou. Firmware zařízení nemusí nic měnit, ledaže výchozí metodu účtu už nelze použít
+- **Cloudový přepis čekající ve frontě se před spuštěním znovu ověří.** Když mezitím administrátor zapnul zabezpečený režim nebo cloudový model vypnul, přepis skončí chybou a zvuk k poskytovateli neodejde
+- **Nahrávka ze živého přepisu bez živého textu** se přepíše jen povolenou metodou. Jinak nahrávku z relace spuštěné lokálně přepíše vždy povolený lokální model; nahrávku z relace spuštěné v cloudu přepíše vaše výchozí metoda, pokud je povolená a jazyk umí, jinak povolený lokální model. Když prohlížeč po ztracené odpovědi nahrávku odešle znovu, dostane stejnou odpověď jako poprvé a nic se neuloží dvakrát; když úlohu nelze zařadit do fronty, nahrání skončí chybou, nic se neuloží a lze ho zopakovat
+- **Ověření před spuštěním platí i pro přepis bez vyplněného vlastníka:** rozhoduje vlastník nahraného souboru; přepis bez jakéhokoli vlastníka nebo profilu do cloudu nejde
+- **I lokální přepis čekající ve frontě se před spuštěním znovu ověří:** když mezitím administrátor model vypnul, přepis skončí chybou *This model is no longer enabled.* a model se nespustí
+- **Dvě souběžná nahrání nahrávky téže živé relace** už nespustí dva přepisy: druhé dostane odpověď, že se nahrávka ještě zpracovává, dokud první nahrání úlohu nezařadí; nepovedené nahrání vrátí jen své vlastní změny (i nově založené štítky) a relaci uvolní pro opakování
 - **Nekompatibilní změna:** staré cesty `/api/device/*` byly odstraněny. `ping` nahrazuje `GET /api/v1/me`, stav úlohy `GET /api/v1/jobs/<id>` (vidí jen úlohy téhož klíče), dočasné poznámky se nahrávají přes `POST /api/v1/recordings` s `meta.ephemeral: true`. Stávající klíče fungují dál s oprávněním `upload`. Viz [Přechod z Device API](api.md#prechod-z-device-api)
+
+### Opraveno
+
+- Nahrání přes API, které server odmítne, už po sobě nenechá uložený soubor
 
 ## 0.6.0 — prosinec 2026
 

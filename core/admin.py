@@ -18,9 +18,7 @@ from unfold.forms import UserChangeForm, UserCreationForm
 from .models import MediaFile, Share, ShareGroup, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import ModelListField
 from . import languages as transcription_languages
-
-# Cloud model keys (everything else in WhisperModel is a local model).
-_CLOUD_MODEL_KEYS = ('openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3')
+from .transcription_policy import CLOUD_MODELS as _CLOUD_MODEL_KEYS
 
 
 def _local_model_choices():
