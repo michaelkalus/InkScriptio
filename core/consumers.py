@@ -121,6 +121,12 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             await self._send_denial(self._policy_stopped)
             return
 
+        # One session per connection: a repeated "start" must not leak engines.
+        # A running session is checked by the re-check, which ends it properly.
+        if self.session is not None:
+            await self._send_error('Session already started', recoverable=False)
+            return
+
         # Never trust the client: the shared transcription policy decides here,
         # before any audio is accepted or forwarded.
         reason = await self._checked_denial(strategy, model, language)
@@ -132,11 +138,6 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             })
             await self._send_denial(reason)
             await self.close(code=4003)
-            return
-
-        # One session per connection: a repeated "start" must not leak engines
-        if self.session is not None:
-            await self._send_error('Session already started', recoverable=False)
             return
 
         session = await self._create_session(strategy, model, language)

@@ -354,6 +354,21 @@ class RecheckTest(LivePolicyBase):
         self.engine.stop.assert_awaited()
         self.assert_session_policy_stopped('check_failed')
 
+    def test_second_start_while_running_is_refused_and_session_ended_by_check(self):
+        async def run():
+            with patch.object(consumers, 'RECHECK_SECONDS', 60):
+                communicator = await self.started(CLOUD_START)
+                await database_sync_to_async(self.site_update)(secure_mode_transcription=True)
+                await communicator.send_json_to(CLOUD_START)
+                again = await communicator.receive_json_from(timeout=3)
+                self.assertEqual(again['message'], 'Session already started')
+                self.engine.stop.assert_not_awaited()
+                await communicator.send_json_to({'type': 'pause'})
+                await self.assert_policy_stopped(communicator, 'secure_mode')
+        async_to_sync(run)()
+        self.assertEqual(LiveSession.objects.filter(owner=self.user).count(), 1)
+        self.assert_session_policy_stopped('secure_mode')
+
     def test_stop_after_policy_stop_is_answered(self):
         async def run():
             communicator = await self.started(CLOUD_START)
