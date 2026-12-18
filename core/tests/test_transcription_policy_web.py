@@ -572,26 +572,48 @@ class RecordUploadTest(PolicyWebBase):
         self.assertEqual(event.details['mode'], 'record_only')
 
     def test_dispatch_rollback_never_restores_an_active_session(self):
-        # The browser uploaded before the consumer stored 'stopped'; the consumer
-        # writes it during the upload. The rollback must not turn it back to 'active'.
+        # The browser uploaded before the consumer stored 'stopped'. The consumer's
+        # conditional write cannot touch the claimed row, so the rollback itself
+        # must end it 'stopped', never back to 'active'.
         session = LiveSession.objects.create(
             owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs',
             streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
 
-        def consumer_stops_then_broker_down(*_args, **_kwargs):
-            LiveSession.objects.filter(pk=session.pk).update(status='stopped')
-            raise OSError('broker down')
-
         with self.assertLogs('core.views', 'ERROR'), \
                 self.assertLogs('django.request', 'ERROR'):
             resp = self.post_recording(session_id=str(session.id),
-                                       dispatch_error=consumer_stops_then_broker_down)
+                                       dispatch_error=OSError('broker down'))
         self.assertEqual(resp.status_code, 503)
         session.refresh_from_db()
         self.assertIsNone(session.transcription_id)
         self.assertEqual(session.status, 'stopped')
         retry = self.post_recording(session_id=str(session.id))
         self.assertEqual(retry.status_code, 200, retry.content)
+
+    def test_released_claim_never_restores_an_active_session(self):
+        # R3-1: an upload claims an 'active' row and fails after the claim. Releasing
+        # it as 'active' would leave a row no consumer stops again (4005, a live slot).
+        session = LiveSession.objects.create(
+            owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs')
+        with mock.patch('core.views.MediaFile.objects.create', side_effect=RuntimeError('disk')), \
+                self.assertRaises(RuntimeError):
+            self.post_recording(session_id=str(session.id))
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
+        self.assertFalse(LiveSession.objects.filter(owner=self.user, status='active').exists())
+        retry = self.post_recording(session_id=str(session.id))
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.batch_task.assert_called_once()
+
+    def test_refusal_after_the_claim_never_restores_an_active_session(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs')
+        with self.change_at_claim(lambda: self.missing.update({TURBO, PARAKEET})):
+            resp = self.post_recording(session_id=str(session.id))
+        self.assertTrue(self.claim_reached)
+        self.assertEqual(resp.status_code, 400)
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
 
     def test_error_after_the_claim_releases_it(self):
         session = LiveSession.objects.create(

@@ -2708,9 +2708,13 @@ def record_upload(request):
     session.status = LiveSession.Status.UPLOADING
 
     def release_claim():
+        # Never back to 'active': the consumer's writes are conditional on 'active'
+        # and the claim made them no-ops, so nothing would ever stop that row again.
+        restore = (LiveSession.Status.STOPPED if previous_status == LiveSession.Status.ACTIVE
+                   else previous_status)
         LiveSession.objects.filter(
             pk=session.pk, transcription__isnull=True, status=LiveSession.Status.UPLOADING,
-        ).update(status=previous_status)
+        ).update(status=restore)
 
     if session_id:
         # Decide the method from the claimed row, the same row whose live text picks
