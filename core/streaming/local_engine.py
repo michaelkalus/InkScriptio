@@ -194,6 +194,13 @@ class LocalStreamingEngine(StreamingEngine):
                 except OSError:
                     pass
 
+    async def abort(self) -> list[dict]:
+        """Stop at once: buffered speech is discarded, never transcribed or sent."""
+        self._running = False
+        await self._decoder.stop()
+        logger.info('[InkScriptio] Local streaming aborted.')
+        return self.segments
+
     async def stop(self) -> list[dict]:
         """Stop the engine, flush remaining audio, and return all segments."""
         self._running = False

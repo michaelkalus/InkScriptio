@@ -126,6 +126,20 @@ class DeepgramStreamingEngine(StreamingEngine):
         if self._socket and self._started:
             await self._socket.send_media(chunk)
 
+    async def _close_provider(self):
+        """Cancel the listener and close the provider socket (never raises)."""
+        if self._listen_task and not self._listen_task.done():
+            self._listen_task.cancel()
+            try:
+                await self._listen_task
+            except (asyncio.CancelledError, Exception):
+                pass
+        if self._context_manager:
+            try:
+                await self._context_manager.__aexit__(None, None, None)
+            except Exception as e:
+                logger.warning('[InkScriptio] Error closing Deepgram context: %s', type(e).__name__)
+
     async def abort(self) -> list[dict]:
         """Close at once, without CloseStream and without waiting for final results.
 
@@ -133,17 +147,7 @@ class DeepgramStreamingEngine(StreamingEngine):
         """
         if self._socket and self._started:
             self._started = False
-            if self._listen_task:
-                self._listen_task.cancel()
-                try:
-                    await self._listen_task
-                except (asyncio.CancelledError, Exception):
-                    pass
-            if self._context_manager:
-                try:
-                    await self._context_manager.__aexit__(None, None, None)
-                except Exception as e:
-                    logger.warning('[InkScriptio] Error closing Deepgram context: %s', type(e).__name__)
+            await self._close_provider()
             logger.info('[InkScriptio] Deepgram streaming aborted.')
         return self.segments
 
@@ -151,30 +155,23 @@ class DeepgramStreamingEngine(StreamingEngine):
         if self._socket and self._started:
             self._started = False
             try:
-                from deepgram.extensions.types.sockets import ListenV1ControlMessage
-                await self._socket.send_control(
-                    ListenV1ControlMessage(type='CloseStream'),
-                )
-            except Exception as e:
-                logger.warning('[InkScriptio] Error sending CloseStream: %s', e)
-
-            # Wait for listen loop to finish (server sends final results then closes)
-            if self._listen_task:
                 try:
-                    await asyncio.wait_for(self._listen_task, timeout=5.0)
-                except (asyncio.TimeoutError, Exception):
-                    self._listen_task.cancel()
-                    try:
-                        await self._listen_task
-                    except (asyncio.CancelledError, Exception):
-                        pass
-
-            # Exit the context manager (closes the underlying WebSocket)
-            if self._context_manager:
-                try:
-                    await self._context_manager.__aexit__(None, None, None)
+                    from deepgram.extensions.types.sockets import ListenV1ControlMessage
+                    await self._socket.send_control(
+                        ListenV1ControlMessage(type='CloseStream'),
+                    )
                 except Exception as e:
-                    logger.warning('[InkScriptio] Error closing Deepgram context: %s', e)
+                    logger.warning('[InkScriptio] Error sending CloseStream: %s', type(e).__name__)
+
+                # Wait for listen loop to finish (server sends final results then closes)
+                if self._listen_task:
+                    try:
+                        await asyncio.wait_for(asyncio.shield(self._listen_task), timeout=5.0)
+                    except (asyncio.TimeoutError, Exception):
+                        pass
+            finally:
+                # Also when the caller is cancelled: stop the listener, close the socket.
+                await self._close_provider()
 
             logger.info(
                 '[InkScriptio] Deepgram streaming closed. %d segments.',
