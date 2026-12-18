@@ -15,6 +15,7 @@ from .automations.actions import REGISTRY, get_action
 from .automations.validation import validate_automation
 from .models import (
     Automation, AutomationRun, AutomationStep, MediaFile, SiteSettings, SummaryTemplate, Tag,
+    WebhookEndpoint,
 )
 from .settings_nav import settings_context
 
@@ -67,6 +68,13 @@ def describe_automation(automation):
             steps.append(_('Summary (%(template)s)') % {'template': template_name})
         elif step.action_type == 'send_email':
             steps.append(_('Email'))
+        elif step.action_type == 'send_notification':
+            steps.append(_('Notification'))
+        elif step.action_type == 'send_webhook':
+            if step.webhook_endpoint is not None:
+                steps.append(_('Webhook (%(host)s)') % {'host': step.webhook_endpoint.host})
+            else:
+                steps.append(_('Webhook (endpoint deleted)'))
         else:
             steps.append(_('Unknown action'))
     return {'start': start, 'steps': steps}
@@ -78,6 +86,10 @@ def run_rows(runs):
     for run in runs:
         error = ''
         action_label = ''
+        notes = []
+        for entry in run.step_results or []:
+            if entry.get('action_type') == 'send_webhook' and entry.get('status') == 'done':
+                notes.append(_('Webhook signal delivered'))
         if run.status == AutomationRun.Status.FAILED:
             for entry in run.step_results or []:
                 if entry.get('status') == 'failed':
@@ -95,6 +107,7 @@ def run_rows(runs):
             'error': error,
             'action_label': action_label,
             'incomplete_note': _incomplete_note(run),
+            'notes': notes,
         })
     return rows
 
@@ -109,8 +122,23 @@ def _incomplete_note(run):
 
 
 def _lock_owner_automations(owner):
-    """Lock the owner's automation rows so the loop check sees a stable graph."""
-    list(Automation.objects.select_for_update().filter(owner=owner).values_list('pk', flat=True))
+    """Owner-level lock: the owner's user row, then their automation rows.
+
+    The editor save, the enable toggle, webhook endpoint create and webhook
+    endpoint delete all take it, so the loop check sees a stable graph, the
+    endpoint limit cannot be raced and an endpoint cannot vanish while a step
+    referencing it is saved or its automation is enabled. The user row is locked
+    first so the lock also holds for an owner without automations.
+
+    FOR NO KEY UPDATE (no_key=True): these locks still exclude each other, but
+    not the FOR KEY SHARE lock an insert referencing the row takes (AuditEvent,
+    auditlog entry, run or step rows), so such inserts are not blocked.
+    """
+    from django.contrib.auth.models import User
+    list(User.objects.select_for_update(no_key=True).filter(pk=owner.pk)
+         .values_list('pk', flat=True))
+    list(Automation.objects.select_for_update(no_key=True).filter(owner=owner)
+         .values_list('pk', flat=True))
 
 
 def _parse_post(post):
@@ -121,13 +149,15 @@ def _parse_post(post):
         action_type = (post.get(f'steps-{index}-action_type') or '').strip()
         template_id = (post.get(f'steps-{index}-summary_template') or '').strip()
         mode = (post.get(f'steps-{index}-mode') or '').strip() or 'auto'
-        if not action_type and not template_id and mode == 'auto':
+        endpoint_id = (post.get(f'steps-{index}-webhook_endpoint') or '').strip()
+        if not action_type and not template_id and not endpoint_id and mode == 'auto':
             continue  # gaps, removed cards and completely empty cards
         steps_state.append({'action_type': action_type, 'summary_template': template_id,
-                            'mode': mode})
+                            'mode': mode, 'webhook_endpoint': endpoint_id})
         config = {'mode': mode} if action_type == 'create_summary' else {}
         steps_data.append({'action_type': action_type,
-                           'summary_template_id': template_id or None, 'config': config})
+                           'summary_template_id': template_id or None,
+                           'webhook_endpoint_id': endpoint_id or None, 'config': config})
 
     tags_raw = post.get('tags', '')
     data = {
@@ -159,7 +189,8 @@ def _state_from_instance(automation):
             'trigger_type': Automation.Trigger.TRANSCRIPTION_COMPLETED,
             'trigger_automation': '', 'tags': '', 'tag_mode': Automation.TagMode.ANY,
             'sources': [],
-            'steps': [{'action_type': 'create_summary', 'summary_template': '', 'mode': 'auto'}],
+            'steps': [{'action_type': 'create_summary', 'summary_template': '', 'mode': 'auto',
+                       'webhook_endpoint': ''}],
         }
     return {
         'name': automation.name,
@@ -172,7 +203,8 @@ def _state_from_instance(automation):
         'steps': [
             {'action_type': step.action_type,
              'summary_template': str(step.summary_template_id or ''),
-             'mode': (step.config or {}).get('mode', 'auto')}
+             'mode': (step.config or {}).get('mode', 'auto'),
+             'webhook_endpoint': str(step.webhook_endpoint_id or '')}
             for step in automation.steps.all()
         ],
     }
@@ -198,7 +230,8 @@ def _save(owner, instance, cleaned, wants_enabled):
     for order, step in enumerate(cleaned['steps']):
         AutomationStep.objects.create(
             automation=automation, order=order, action_type=step['action_type'],
-            summary_template=step['summary_template'], config=step['config'])
+            summary_template=step['summary_template'],
+            webhook_endpoint=step.get('webhook_endpoint'), config=step['config'])
 
     enabled = bool(wants_enabled) and not automation.get_invalid_reason()
     if automation.enabled != enabled:
@@ -216,6 +249,8 @@ def _editor_context(request, instance, state, errors, site):
     email_action = get_action('send_email')
     cloud_reason = summary_action.cloud_unavailable_reason(user, site)
     email_reason = email_action.availability(user, site)
+    notification_reason = get_action('send_notification').availability(user, site)
+    webhook_reason = get_action('send_webhook').availability(user, site)
 
     errors = errors or {}
     steps_json = []
@@ -250,6 +285,10 @@ def _editor_context(request, instance, state, errors, site):
         'tag_modes': Automation.TagMode.choices,
         'cloud_reason': cloud_reason,
         'email_reason': email_reason,
+        'notification_reason': notification_reason,
+        'webhook_reason': webhook_reason,
+        'webhook_endpoints': WebhookEndpoint.objects.filter(owner=user),
+        'secure_mode': user.profile.is_summarization_secure,
         'action_labels': action_labels,
         'invalid_reason': instance.get_invalid_reason() if instance is not None else '',
         'editor_data': {
@@ -258,6 +297,8 @@ def _editor_context(request, instance, state, errors, site):
             'trigger_type': state['trigger_type'],
             'cloud_locked': bool(cloud_reason),
             'email_locked': bool(email_reason),
+            'notification_locked': bool(notification_reason),
+            'webhook_locked': bool(webhook_reason),
             'action_labels': action_labels,
             'choose_action': _('Choose an action'),
             'trigger_labels': {value: str(label) for value, label in Automation.Trigger.choices},
@@ -309,7 +350,8 @@ def automation_list(request):
         .select_related('trigger_automation')
         .prefetch_related(
             'condition_tags',
-            Prefetch('steps', queryset=AutomationStep.objects.select_related('summary_template')),
+            Prefetch('steps', queryset=AutomationStep.objects.select_related(
+                'summary_template', 'webhook_endpoint')),
         )
     )
     rows = []
@@ -347,19 +389,27 @@ def automation_edit(request, pk):
 @require_POST
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def automation_toggle(request, pk):
-    automation = get_object_or_404(Automation, pk=pk, owner=request.user)
+    get_object_or_404(Automation, pk=pk, owner=request.user)
     if not SiteSettings.get().automations_enabled:
         return HttpResponseForbidden()
-    if automation.enabled:
-        automation.enabled = False
-    else:
-        reason = automation.get_invalid_reason()
-        if reason:
-            messages.error(request, _('Automation "%(name)s" cannot be enabled: %(reason)s') % {
-                'name': automation.name, 'reason': reason})
-            return redirect('core:automation_list')
-        automation.enabled = True
-    automation.save(update_fields=['enabled', 'updated_at'])
+    reason = ''
+    with transaction.atomic():
+        # Under the owner lock, re-read: an endpoint deleted meanwhile must not
+        # leave an enabled automation with a broken step.
+        _lock_owner_automations(request.user)
+        automation = get_object_or_404(Automation, pk=pk, owner=request.user)
+        if automation.enabled:
+            automation.enabled = False
+        else:
+            reason = automation.get_invalid_reason()
+            if not reason:
+                automation.enabled = True
+        if not reason:
+            automation.save(update_fields=['enabled', 'updated_at'])
+    if reason:
+        messages.error(request, _('Automation "%(name)s" cannot be enabled: %(reason)s') % {
+            'name': automation.name, 'reason': reason})
+        return redirect('core:automation_list')
     AuditEvent.log(AuditEvent.EventType.AUTOMATION_UPDATED, request=request,
                    details={'automation_id': str(automation.id), 'name': automation.name})
     return redirect('core:automation_list')

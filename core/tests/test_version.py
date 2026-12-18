@@ -158,7 +158,7 @@ class PagesTest(TestCase):
         self.user = User.objects.create_user('ver', 'ver@example.com', 'pw')
 
     def login(self):
-        self.client.force_login(self.user, backend='django.contrib.auth.backends.ModelBackend')
+        self.client.force_login(self.user, backend='accounts.backends.PasswordBackend')
 
     def test_login_page_shows_no_version(self):
         response = self.client.get(reverse('accounts:login'))

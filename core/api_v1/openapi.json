@@ -3,7 +3,7 @@
   "info": {
     "title": "InkScriptio API v1",
     "version": "1.0.0",
-    "description": "Read and search transcriptions, upload recordings, poll jobs. All requests need `Authorization: Bearer ink_...`. The API is off until an administrator switches it on (Site Settings, API). Errors are always JSON `{\"error\": \"<code>\"}`. Search is case-insensitive but accent-sensitive. Read endpoints are refused for accounts in summarization secure mode (403 `secure mode`) and when the key owner has not signed in to the web application within the limit set by the administrator (403 `sign in again`, default 30 days)."
+    "description": "Read and search transcriptions, upload recordings, poll jobs. All requests need `Authorization: Bearer ink_...`. The API is off until an administrator switches it on (Site Settings, API). Errors are always JSON `{\"error\": \"<code>\"}`. Search is case-insensitive but accent-sensitive. Scopes: `read` reads, lists and searches; `upload` uploads recordings and polls their jobs; `automation` (always alone on a key) reads only the detail and content of the key owner's own transcriptions that a webhook announced, for 7 days after each announcement (`readable_until` in the signal, schema `WebhookSignal`), and nothing else: no list, no search. `x-scopes` on each operation lists the scopes it accepts (empty = any key). Read endpoints are refused for accounts in summarization secure mode (403 `secure mode`) and when the key owner has not signed in to the web application within the limit set by the administrator (403 `sign in again`, default 30 days). The same two refusals apply to `automation` keys, which are in addition refused with 403 `automation disabled` on the detail and the content while the administrator has automations or webhooks switched off; `/api/v1/me` and this description keep answering for such a key (`me` has no field for that state)."
   },
   "servers": [
     {
@@ -20,6 +20,7 @@
       "get": {
         "operationId": "me",
         "summary": "Who am I (any scope).",
+        "x-scopes": [],
         "tags": [
           "Account"
         ],
@@ -57,7 +58,8 @@
                             "type": "string",
                             "enum": [
                               "read",
-                              "upload"
+                              "upload",
+                              "automation"
                             ]
                           }
                         }
@@ -67,11 +69,12 @@
                       "type": "boolean"
                     },
                     "read_blocked_by_secure_mode": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "True when read endpoints answer 403 `secure mode`; applies to the `read` and the `automation` scope."
                     },
                     "read_blocked_by_sign_in_age": {
                       "type": "boolean",
-                      "description": "True when read endpoints answer 403 `sign in again`: sign in to the web application to unlock them."
+                      "description": "True when read endpoints answer 403 `sign in again`: sign in to the web application to unlock them. Applies to the `read` and the `automation` scope."
                     }
                   }
                 }
@@ -97,6 +100,9 @@
       "get": {
         "operationId": "listTranscriptions",
         "summary": "List readable transcriptions (scope read, 120/min).",
+        "x-scopes": [
+          "read"
+        ],
         "tags": [
           "Read"
         ],
@@ -254,7 +260,11 @@
     "/api/v1/transcriptions/{pk}": {
       "get": {
         "operationId": "getTranscription",
-        "summary": "Metadata and summary of one transcription (scope read, 120/min).",
+        "summary": "Metadata and summary of one transcription (scope read or automation, 120/min).",
+        "x-scopes": [
+          "read",
+          "automation"
+        ],
         "tags": [
           "Read"
         ],
@@ -336,13 +346,18 @@
           "405": {
             "$ref": "#/components/responses/MethodNotAllowed"
           }
-        }
+        },
+        "description": "A `read` key reads its own transcriptions and those shared with it with export allowed. An `automation` key reads only its owner's transcriptions announced by a webhook whose read window is open; it sees the current record, including the latest usable summary."
       }
     },
     "/api/v1/transcriptions/{pk}/content": {
       "get": {
         "operationId": "getContent",
-        "summary": "Paged transcript content (scope read, 120/min).",
+        "summary": "Paged transcript content (scope read or automation, 120/min).",
+        "x-scopes": [
+          "read",
+          "automation"
+        ],
         "tags": [
           "Read"
         ],
@@ -522,13 +537,17 @@
           "405": {
             "$ref": "#/components/responses/MethodNotAllowed"
           }
-        }
+        },
+        "description": "Same access rule as the detail: an `automation` key reads the current revision of an announced transcription only."
       }
     },
     "/api/v1/search": {
       "post": {
         "operationId": "search",
         "summary": "Search transcripts (scope read, 30/min). The status filter is not supported here.",
+        "x-scopes": [
+          "read"
+        ],
         "tags": [
           "Read"
         ],
@@ -667,6 +686,9 @@
       "post": {
         "operationId": "uploadRecording",
         "summary": "Upload audio for transcription (scope upload, 20/hour).",
+        "x-scopes": [
+          "upload"
+        ],
         "tags": [
           "Upload"
         ],
@@ -865,6 +887,9 @@
       "get": {
         "operationId": "getJob",
         "summary": "Poll a job created by this key (scope upload, 120/min).",
+        "x-scopes": [
+          "upload"
+        ],
         "tags": [
           "Upload"
         ],
@@ -965,6 +990,7 @@
       "get": {
         "operationId": "openapi",
         "summary": "This document (any scope, 30/min).",
+        "x-scopes": [],
         "tags": [
           "Account"
         ],
@@ -1000,7 +1026,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "API key created in Settings, API keys. Scopes: `read`, `upload`."
+        "description": "API key created in Settings, API keys. Scopes: `read`, `upload`, `automation` (alone on its key: detail and content of transcriptions a webhook announced)."
       }
     },
     "responses": {
@@ -1026,7 +1052,7 @@
         }
       },
       "Forbidden": {
-        "description": "API disabled (`api disabled`), key without the needed scope (`insufficient scope`, with `required`) read refused by secure mode (`secure mode`) or a read while the owner's last web sign-in is older than the administrator's limit (`sign in again`).",
+        "description": "API disabled (`api disabled`), key without the needed scope (`insufficient scope`, with `required` = the first accepted scope) read refused by secure mode (`secure mode`), a read while the owner's last web sign-in is older than the administrator's limit (`sign in again`), or an `automation` key while automations or webhooks are switched off by the administrator (`automation disabled`).",
         "content": {
           "application/json": {
             "schema": {
@@ -1079,7 +1105,7 @@
         }
       },
       "NotFound": {
-        "description": "Unknown, malformed or not accessible id (all look the same). On the read endpoints (/transcriptions/...) ephemeral notes also answer 404; /jobs returns your own ephemeral notes.",
+        "description": "Unknown, malformed or not accessible id (all look the same). On the read endpoints (/transcriptions/...) ephemeral notes also answer 404; /jobs returns your own ephemeral notes. For an `automation` key a transcription that was not announced by a webhook, whose read window has ended, that belongs to someone else or is only shared with the owner answers the same 404.",
         "content": {
           "application/json": {
             "schema": {
@@ -1367,6 +1393,95 @@
           "ai_disclosure": {
             "$ref": "#/components/schemas/AiDisclosure",
             "description": "Optional; present while the AI disclosure notice is switched on."
+          }
+        }
+      },
+      "WebhookSignal": {
+        "type": "object",
+        "description": "Body of a webhook delivery (event `transcription.ready`), signed with the endpoint secret. It carries no content: fetch the detail and content with an `automation` key at the relative paths, joined to the origin configured in the receiving scenario, before `readable_until`. The test button sends only `event` (`ping`), `delivery_id` and `sent_at`.",
+        "additionalProperties": false,
+        "required": [
+          "event",
+          "delivery_id",
+          "sent_at",
+          "automation_id",
+          "run_id",
+          "transcription",
+          "summary",
+          "transcript_incomplete",
+          "readable_until"
+        ],
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "transcription.ready"
+            ]
+          },
+          "delivery_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique per delivery; keep it to drop repeats."
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "automation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "transcription": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "path",
+              "content_path"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "path": {
+                "type": "string",
+                "description": "Relative path of the detail, e.g. /api/v1/transcriptions/<id>."
+              },
+              "content_path": {
+                "type": "string",
+                "description": "Relative path of the content."
+              }
+            }
+          },
+          "summary": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "description": "The summary created before this step, or null. Informative only: the detail returns the latest usable summary."
+          },
+          "transcript_incomplete": {
+            "type": "boolean"
+          },
+          "readable_until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the read window for an `automation` key."
           }
         }
       }

@@ -1,4 +1,8 @@
-"""Read endpoints of API v1 (stubs, replaced in later tasks)."""
+"""Read endpoints of API v1.
+
+Detail and content take a `read` key (access.api_readable) or an `automation`
+key (access.api_announced); list and search take `read` only.
+"""
 import datetime
 import json
 import uuid
@@ -9,7 +13,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django_ratelimit.decorators import ratelimit
 
-from accounts.api_auth import api_v1_endpoint, read_sign_in_expired
+from accounts.api_auth import api_v1_endpoint, sign_in_expired
 from accounts.models import AuditEvent
 from core import access, sharing
 from core.api_v1 import jobs, payloads
@@ -44,7 +48,7 @@ def me(request):
         },
         'sharing_enabled': bool(site.sharing_enabled),
         'read_blocked_by_secure_mode': bool(user.profile.is_summarization_secure),
-        'read_blocked_by_sign_in_age': read_sign_in_expired(user, site),
+        'read_blocked_by_sign_in_age': sign_in_expired(user, site),
     })
 
 
@@ -185,6 +189,15 @@ def transcription_list(request):
         return _error_response(exc)
 
 
+def _read_scope(request):
+    """Effective scope of a read: set by api_v1_endpoint; MCP calls (which gate
+    on the `read` permission per tool) arrive without it."""
+    scope = getattr(request, 'api_scope', None)
+    if scope is None and request.api_key.has_scope('read'):
+        return 'read'
+    return scope
+
+
 def _audit_read(request, t, endpoint, via='api', **extra):
     """API_READ audit row: ids and parameters only, never content."""
     user = request.user
@@ -192,6 +205,7 @@ def _audit_read(request, t, endpoint, via='api', **extra):
         'transcription_id': str(t.pk),
         'endpoint': endpoint,
         'api_key_prefix': request.api_key.key_prefix,
+        'scope': _read_scope(request),
         **extra,
     }
     if via != 'api':
@@ -209,7 +223,7 @@ def _readable_or_none(request, pk, with_relations=False):
         pk = uuid.UUID(pk)
     except ValueError:
         return None
-    qs = access.api_readable(request.user)
+    qs = access.api_readable_for_scope(request.user, _read_scope(request))
     if with_relations:
         qs = payloads.with_item_relations(qs)
     return qs.filter(pk=pk).first()
@@ -243,7 +257,7 @@ def detail_data(request, pk, via='api'):
     return data
 
 
-@api_v1_endpoint(scope='read')
+@api_v1_endpoint(scope=('read', 'automation'))
 @ratelimit(key='user', rate='120/m', block=True)
 def transcription_detail(request, pk):
     try:
@@ -354,7 +368,7 @@ def content_data(request, pk, params, via='api', char_budget=CONTENT_CHAR_BUDGET
     return data
 
 
-@api_v1_endpoint(scope='read')
+@api_v1_endpoint(scope=('read', 'automation'))
 @ratelimit(key='user', rate='120/m', block=True)
 def transcription_content(request, pk):
     try:

@@ -175,17 +175,61 @@ stránce [Automatizace](../user/automations.md).
 | Pole | Výchozí | Význam |
 |---|---|---|
 | `automations_enabled` | vypnuto | Hlavní vypínač. Vypnuto znamená, že automatizace neběží a uživatelé je nemohou vytvářet, upravovat ani zapínat; smazat je mohou. |
-| `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici je `email`. Prázdný seznam znamená, že automatizace nesmí nic odeslat; souhrny vytvářet mohou. |
+| `automation_external_channels` | prázdné | Kanály, kterými smí automatizace posílat obsah ven. K dispozici jsou `email` (**E-mail se souhrnem**) a `email_notification` (**E-mailové upozornění (bez obsahu)**: krátká zpráva s odkazy, bez textu, názvů souboru, automatizace i šablony). Dosavadní kanál `email` funguje dál. Prázdný seznam znamená, že automatizace nesmí odeslat žádný obsah; souhrny vytvářet mohou. Výjimka: upozornění o přeskočených krocích (viz níže) je servisní zpráva na vlastní adresu vlastníka a tímto seznamem se neřídí. |
 | `automation_summaries_per_hour` | 20 | Kolik souhrnů smí automatizace jednoho uživatele vytvořit za hodinu. E-maily se do limitu nepočítají. |
+| `automation_webhook_allowed_hosts` | prázdné | Hostitelé, na které smí krok **Zavolat webhook** posílat, jeden na řádek: přesný hostitel (`hook.eu2.make.com`) nebo zástupný znak na začátku (`*.logic.azure.com`: libovolná subdoména, nikdy samotná doména). Jen ASCII (IDN zadejte jako punycode); bez schématu, cesty, portu, IP adresy a tečky na konci. Webhooky fungují, jen když je zaškrtnutý kanál `webhook` (**Webhook (jen signál)**) **a** tento seznam není prázdný. |
+| `automation_webhook_allow_private` | vypnuto | Vypnuto: webhook jde jen na veřejné adresy; povolený hostitel, který vede na interní adresu, se odmítne. Zapnuto: povolení hostitelé smějí být interní (například vlastní n8n v lokální síti). |
 
 Odeslání e-mailem navíc vyžaduje zapnuté `email_notifications_enabled` a funkční
 SMTP (viz [Email Notifications](#email-notifications)). E-mail jde vždy jen na
 adresu z profilu vlastníka automatizace.
 
+Odchozí kroky (e-mail se souhrnem, signál webhooku) a cloudové souhrny spuštěné automatizací
+navíc závisí na `api_read_sign_in_max_age_days` (sekce API): když se vlastník
+nepřihlásil do webu v tomto limitu, e-mail se souhrnem se neodešle (a nikdy se
+neodešle později), souhrn v režimu Cloud selže (a později se nevytvoří) a souhrn
+v režimu Automaticky vznikne v lokálním modelu, nic se nepřeskočí a upozornění
+nepřijde; kontrola se opakuje těsně před odesláním textu. Za e-mail se souhrnem a za
+odmítnutý cloudový souhrn dostane vlastník dohromady jedno upozornění bez obsahu na každé období bez přihlášení (událost auditu
+`AUTOMATION_SKIP_NOTICE`), pokud je zapnuté `email_notifications_enabled` a
+funguje pošta. Upozornění se posílá nejvýše jednou za období bez přihlášení; pokud se tento jediný e-mail nepodaří doručit, znovu se neodesílá. V režimu Automaticky se lokální model volí při spuštění kroku; cloudový souhrn, který už byl zařazen do fronty, když limit uplynul, selže při odeslání a počítá se do upozornění. E-mailové upozornění (`email_notification`) se tím neblokuje.
+
+**Webhooky.** Krok webhooku pošle signál bez obsahu (identifikátory, relativní
+cesty API, časy) na cíl, který uživatel přidal v **Nastavení → Webhookové
+cíle**; scénář uživatele si pak data přečte přes API vlastním klíčem uživatele
+(API musí být zapnuté, viz [API](#api)). Před každým jednotlivým pokusem
+aplikace znovu zkontroluje kanál, seznam povolených hostitelů, stáří přihlášení
+vlastníka, cíl a pravidla adresy; hostitele přeloží jen jednou, interní adresy
+odmítne, pokud není zapnuté `automation_webhook_allow_private`, nenásleduje
+přesměrování a nečte tělo odpovědi. Nejvýše 3 pokusy po 10 sekundách. Odškrtnutí
+kanálu nebo odebrání hostitele zastaví hned další pokus a nic nesmaže; kroky
+uživatelů selhávají s pevným důvodem, dokud se znovu nepovolí. Odškrtnutí
+kanálu, vyprázdnění seznamu hostitelů nebo vypnutí `automations_enabled` také
+hned zastaví všechny API klíče `automation`: čtení přepisu (detail a obsah)
+vrací `403 automation disabled`, `/api/v1/me` a `/api/v1/openapi.json` ale
+odpovídají dál, aby scénář poznal, jaký klíč drží. Odebrání jednoho hostitele,
+když jiní na seznamu zůstanou, klíče nezastaví. Adresa cíle (její
+cesta a parametry jsou přístupovým údajem cizí služby) i podpisový klíč se
+ukládají zašifrované klíčem odvozeným ze `SECRET_KEY`; adresa se po zadání už
+nikdy nezobrazí, jen název hostitele. **Po změně `SECRET_KEY` nelze cíle
+dešifrovat:** jejich kroky i testy selžou s hlášením *Cíl je potřeba vytvořit
+znovu.* a uživatelé je musí smazat a přidat znovu (jejich scénáře potřebují nový
+podpisový klíč). Každý uživatel může mít 10 cílů a poslat 5 testovacích signálů
+za minutu. Záznamy o doručení (jen stav, žádný obsah) se mažou 30 dní po konci
+lhůty k vyzvednutí. Události auditu: `AUTOMATION_EXTERNAL_SEND` s `channel:
+webhook` a hostitelem jako `destination`, `WEBHOOK_ENDPOINT_CREATED`,
+`_DELETED`, `_TESTED` (identifikátory, hostitel, stav; nikdy cesta, parametry ani
+klíč).
+
 Pro souhrny z automatizací platí stejná pravidla jako pro ruční: secure mode
 i vypnutá cloudová sumarizace se uplatní i zde. Každé spuštění a každé odeslání
 mimo systém se zapisuje do auditu (události `AUTOMATION_*`); záznam o odeslání
-vzniká ještě před samotným odesláním. Audit obsahuje jen identifikátory a názvy,
+vzniká ještě před samotným odesláním. Výjimkou je upozornění o přeskočených
+krocích: je to servisní zpráva na vlastní adresu vlastníka, seznam kanálů se na
+ně nevztahuje a do auditu (`AUTOMATION_SKIP_NOTICE`) se zapisuje až po odeslání.
+Druhou výjimkou je testovací signál webhooku (**Poslat test** na stránce cílů):
+do auditu (`WEBHOOK_ENDPOINT_TESTED`) se zapisuje až po odeslání a nevzniká k němu
+záznam o doručení ani lhůta k vyzvednutí. Audit obsahuje jen identifikátory a názvy,
 nikdy text přepisu nebo souhrnu.
 
 ## Sdílení (Sharing) { #sharing }
@@ -305,12 +349,22 @@ Opened`…), vždy bez textu přepisu. Role a co která smí popisuje
 | Pole | Výchozí | Význam |
 |---|---|---|
 | `api_enabled` | vypnuto | Hlavní vypínač API (`/api/v1/`). Dokud je vypnutý, všechna volání vracejí `403 api disabled`, i s platným klíčem, a uživatelé v Nastavení vidí, že je API vypnuté. Migrace ho zapne, pokud při aktualizaci existuje aktivní klíč s aktivním vlastníkem (zařízení po upgradu nepřestanou fungovat). |
-| `api_read_sign_in_max_age_days` | 30 | Klíč s oprávněním `read` funguje, jen pokud se jeho vlastník během této doby přihlásil do webu; jinak čtení vrací `403 sign in again`. Člověk odebraný ze skupiny v SSO se už nepřihlásí, takže po této lhůtě přestane číst i přes API, i když jeho účet zůstal aktivní. Prázdné = bez omezení. Nahrávání (`upload`) se to netýká. |
+| `api_read_sign_in_max_age_days` | 30 | Klíč s oprávněním `read` nebo `automation` funguje, jen pokud se jeho vlastník během této doby přihlásil do webu; jinak čtení vrací `403 sign in again`. Člověk odebraný ze skupiny v SSO se už nepřihlásí, takže po této lhůtě přestane číst i přes API, i když jeho účet zůstal aktivní. Prázdné = bez omezení. Nahrávání (`upload`) se to netýká. |
 | `mcp_enabled` | vypnuto | Zapne koncový bod MCP (`/mcp`), přes který AI asistenti s osobními API klíči vypisují, hledají a čtou přepisy (jen čtení). Vyžaduje zapnuté API; jinak server odpoví `403 mcp disabled`. Instalaci lze ověřit skriptem `scripts/mcp_conformance.py` (oficiální klient MCP pro Python, klíč se předává v proměnné prostředí `INK_API_KEY`). Prostý `http://` v místní síti posílá klíč nešifrovaně, preferujte HTTPS; soukromá certifikační autorita musí být důvěryhodná na straně klienta. Za vlastní reverzní proxy omezte tělo požadavku na `/mcp` na 64 kB (v nginx `client_max_body_size 64k;`, přiložený `docker/nginx.conf` to dělá) a nastavte, aby proxy hlavičku `X-Forwarded-Host` přepisovala, ne předávala od klienta (aplikace jí v produkci věří). Viz [AI asistenti (MCP)](../user/mcp.md). |
+| `automation_keys_self_service` | vypnuto | **Uživatelé smějí vytvářet klíče pro automatizace.** Vypnuto: klíče s oprávněním `automation` (čtení jen přepisů, které oznámil webhook) vytváří jen administrátor v administraci a předá je (viz [Uživatelé → API klíče](users.md#api-klice)). Zapnuto: uživatelé si je vytvoří v **Nastavení → API klíče**, kromě uživatelů v zabezpečeném režimu pro souhrny. Server to kontroluje při odeslání formuláře, nejen při jeho zobrazení. Pozdější vypnutí ponechá existující klíče funkční; pokud chcete, deaktivujte je v administraci. |
 
 Čtecí API (oprávnění `read`) posílá obsah přepisů a shrnutí ven k aplikaci, která
 klíč drží, například k AI asistentovi. Proto ho blokuje zabezpečený režim pro
 shrnutí. Viz [Soukromí a tok dat](privacy-and-data-flow.md#api).
+
+Klíč `automation` čte jen detail a obsah vlastních přepisů svého vlastníka,
+které oznámil signál webhooku, po dobu 7 dní od signálu; vypisovat ani hledat
+neumí. Funguje jen tehdy, když je zapnuté `automations_enabled`, zaškrtnutý
+kanál `webhook` a seznam povolených hostitelů není prázdný; jinak čtení přepisu
+(detail a obsah) takovým klíčem vrátí `403 automation disabled`. `/api/v1/me`
+a `/api/v1/openapi.json` odpovídají dál; žádný obsah přepisů nevracejí.
+Zabezpečený režim pro shrnutí
+a `api_read_sign_in_max_age_days` pro něj platí stejně jako pro klíč `read`.
 
 ## SSO / Azure AD
 

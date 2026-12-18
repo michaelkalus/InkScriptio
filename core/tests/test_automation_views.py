@@ -18,6 +18,7 @@ MAIL = dict(EMAIL_HOST='smtp.test',
             EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend')
 
 
+@override_settings(**MAIL)
 class AutomationViewBase(TestCase):
     def setUp(self):
         cache.clear()
@@ -25,6 +26,8 @@ class AutomationViewBase(TestCase):
         self.other = User.objects.create_user('other', 'other@example.com', 'pw')
         self.site = SiteSettings.get()
         self.site.automations_enabled = True
+        self.site.automation_external_channels = ['email', 'email_notification']
+        self.site.email_notifications_enabled = True
         self.site.save()
         self.template = SummaryTemplate.objects.create(name='Quick review', prompt='x', is_global=True)
         self.client.login(username='owner', password='pw')
@@ -417,6 +420,36 @@ class ToggleDeleteTest(AutomationViewBase):
         a.refresh_from_db()
         self.assertFalse(a.enabled)
 
+    def test_owner_lock_takes_no_key_update_locks(self):
+        # FOR NO KEY UPDATE does not conflict with the FOR KEY SHARE lock that an
+        # insert referencing the user row (AuditEvent, auditlog entry) takes.
+        from unittest.mock import patch
+        from django.db.models.query import QuerySet
+        from core.automation_views import _lock_owner_automations
+        self.make()
+        calls = []
+        real = QuerySet.select_for_update
+
+        def recording(qs, *args, **kwargs):
+            calls.append((qs.model.__name__, args, kwargs))
+            return real(qs, *args, **kwargs)
+
+        with patch.object(QuerySet, 'select_for_update', recording):
+            _lock_owner_automations(self.user)
+        self.assertEqual([name for name, _a, _k in calls], ['User', 'Automation'])
+        for _name, args, kwargs in calls:
+            self.assertEqual(args, ())
+            self.assertIs(kwargs.get('no_key'), True)
+
+    def test_toggle_takes_the_owner_lock(self):
+        from unittest.mock import patch
+        a = self.make()
+        self.add_summary_step(a)
+        with patch('core.automation_views._lock_owner_automations') as lock:
+            self.client.post(reverse('core:automation_toggle', args=[a.pk]))
+        lock.assert_called_once()
+        self.assertEqual(lock.call_args.args[0].pk, self.user.pk)
+
     def test_delete_removes_automation_logs_and_cleans_orphan_tags(self):
         a = self.make(name='Gone', condition_tag_required=True)
         self.add_summary_step(a)
@@ -614,3 +647,59 @@ class DisabledNoticeTest(AutomationViewBase):
             url = reverse('core:automation_list')
         response = self.client.get(url)
         self.assertContains(response, 'Smazat je ale m\u016f\u017eete.')
+
+
+class LockedStepServerRuleTest(AutomationViewBase):
+    """A posted step of an unavailable action follows the editor lock."""
+
+    def lock(self, channel):
+        self.site.automation_external_channels = [
+            c for c in ('email', 'email_notification') if c != channel]
+        self.site.save()
+
+    def post(self, url, action):
+        return self.client.post(url, {
+            'name': 'Locked', 'trigger_type': 'transcription_completed', 'tag_mode': 'any',
+            'steps-0-action_type': 'create_summary',
+            'steps-0-summary_template': str(self.template.pk),
+            'steps-0-mode': 'auto',
+            'steps-1-action_type': action,
+        })
+
+    def test_new_locked_step_cannot_be_added(self):
+        for action, channel in (('send_email', 'email'),
+                                ('send_notification', 'email_notification')):
+            with self.subTest(action=action):
+                self.site.automation_external_channels = ['email', 'email_notification']
+                self.site.save()
+                self.lock(channel)
+                response = self.post(self.create_url(), action)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'This action is not available')
+                self.assertFalse(Automation.objects.filter(name='Locked').exists())
+
+    def test_adding_a_locked_step_to_an_existing_automation_is_refused(self):
+        a = self.make(name='Old')
+        self.add_summary_step(a)
+        self.lock('email_notification')
+        response = self.post(self.edit_url(a), 'send_notification')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(a.steps.count(), 1)
+
+    def test_existing_locked_step_survives_an_unchanged_save(self):
+        for action, channel in (('send_email', 'email'),
+                                ('send_notification', 'email_notification')):
+            with self.subTest(action=action):
+                a = self.make(name='Keep ' + action)
+                self.add_summary_step(a)
+                AutomationStep.objects.create(automation=a, order=1, action_type=action)
+                self.lock(channel)
+                response = self.post(self.edit_url(a), action)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(
+                    list(a.steps.order_by('order').values_list('action_type', flat=True)),
+                    ['create_summary', action])
+
+    def test_available_step_can_be_added(self):
+        response = self.post(self.create_url(), 'send_notification')
+        self.assertEqual(response.status_code, 302)

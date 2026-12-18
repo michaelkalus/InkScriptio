@@ -3,7 +3,7 @@ import re
 
 from django.conf import settings
 
-from accounts.api_auth import read_sign_in_expired
+from accounts.api_auth import sign_in_expired
 from core import languages as transcription_languages
 from core.api_v1 import read
 from core.api_v1.read import ApiError, BadParam, content_data, detail_data, list_data
@@ -89,7 +89,7 @@ def whoami(request, args):
         blocked, reading = 'scope', 'Reading: not permitted for this API key.'
     elif user.profile.is_summarization_secure:
         blocked, reading = 'secure_mode', 'Reading: blocked, account is in secure mode.'
-    elif read_sign_in_expired(user, site):
+    elif sign_in_expired(user, site):
         blocked, reading = 'sign_in', 'Reading: paused until you sign in to the web application.'
     else:
         blocked, reading = None, 'Reading: available.'
