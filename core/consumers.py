@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 
@@ -8,6 +9,33 @@ from django.db import models
 from core import languages as transcription_languages
 
 logger = logging.getLogger(__name__)
+
+# While an engine runs, the policy is checked again this often (seconds).
+RECHECK_SECONDS = 10
+
+LOCAL_STRATEGY = 'local_secure'
+CLOUD_STRATEGY = 'cloud_fast'
+
+# One fixed English sentence per refusal code. Never exception text.
+DENIAL_MESSAGES = {
+    'unknown_strategy': 'Unknown processing strategy',
+    'unknown_model': 'Model is not enabled for live transcription',
+    'model_not_allowed': 'Model is not enabled for live transcription',
+    'model_missing': 'The selected model is not available on this server',
+    'language_unsupported': 'Unsupported language',
+    'secure_mode': 'Cloud processing is disabled in secure mode',
+    'live_disabled': 'Live transcription is disabled',
+    'no_profile': 'Live transcription is not available for this account',
+    'check_failed': 'Live transcription could not be checked',
+}
+
+
+def _loaded_model(strategy, model):
+    """The model a live session really runs (local keys may map to another model)."""
+    if strategy != LOCAL_STRATEGY or not isinstance(model, str):
+        return model
+    from core.streaming.live_models import loaded_model_name
+    return loaded_model_name(model)
 
 
 class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
@@ -37,11 +65,15 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
 
         self.engine = None
         self.session = None
+        self._policy_stopped = None  # refusal code once the policy ended the session
+        self._recheck_task = None
+        self._policy_stop_task = None
         await self.accept()
         logger.info(f'[InkScriptio] WS connected: user={self.user.username}')
 
     async def disconnect(self, code):
-        if hasattr(self, 'engine') and self.engine:
+        await self._cancel_recheck()
+        if getattr(self, 'engine', None):
             try:
                 segments = await self.engine.stop()
                 if self.session:
@@ -58,10 +90,9 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
 
                 if msg_type == 'start':
                     await self._handle_start(msg)
-                elif msg_type == 'pause':
-                    await self._send_status('paused')
-                elif msg_type == 'resume':
-                    await self._send_status('connected')
+                elif msg_type in ('pause', 'resume'):
+                    if await self._policy_allows_control():
+                        await self._send_status('paused' if msg_type == 'pause' else 'connected')
                 elif msg_type == 'stop':
                     await self._handle_stop()
                 else:
@@ -69,7 +100,8 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             except json.JSONDecodeError:
                 await self._send_error('Invalid JSON')
         elif bytes_data:
-            if self.engine:
+            # The flag is set before the engine is stopped, so no frame slips through.
+            if self.engine and not self._policy_stopped:
                 try:
                     await self.engine.feed_audio(bytes_data)
                     if self.session:
@@ -84,16 +116,21 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         model = msg.get('model', '')
         language = msg.get('language', 'cs')
 
-        # Never trust the client: enforce secure mode and the admin's model
-        # allowlist here, before any audio is accepted or forwarded.
-        error = await self._validate_start(strategy, model, language)
-        if error:
+        # One session per connection; never a new one after the policy ended one.
+        if self._policy_stopped:
+            await self._send_denial(self._policy_stopped)
+            return
+
+        # Never trust the client: the shared transcription policy decides here,
+        # before any audio is accepted or forwarded.
+        reason = await self._checked_denial(strategy, model, language)
+        if reason:
             await self._log_audit('live_start', {
-                'denied': error,
+                'denied': reason,
                 'strategy': str(strategy)[:32],
                 'model': str(model)[:64],
             })
-            await self._send_error(error, recoverable=False)
+            await self._send_denial(reason)
             await self.close(code=4003)
             return
 
@@ -105,17 +142,23 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         session = await self._create_session(strategy, model, language)
         self.session = session
 
-        await self._log_audit('live_start', {
+        details = {
             'session_id': str(session.id),
             'strategy': strategy,
             'model': model,
             'language': language,
-        })
+        }
+        loaded = _loaded_model(strategy, model)
+        if loaded != model:
+            details['loaded_model'] = loaded
+        await self._log_audit('live_start', details)
 
         if mode == 'live':
             try:
                 self.engine = await self._create_engine(strategy, model, language)
                 await self.engine.start()
+                self._recheck_task = asyncio.create_task(
+                    self._recheck_loop(strategy, model, language))
             except Exception as e:
                 logger.error(f'[InkScriptio] Engine start failed: {e}')
                 await self._send_error(str(e), recoverable=False)
@@ -128,12 +171,14 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         await self._send_status('connected')
 
     async def _handle_stop(self):
+        await self._cancel_recheck()
         segments = []
         if self.engine:
             segments = await self.engine.stop()
             self.engine = None
 
-        if self.session:
+        # After a policy stop the session row is final; the stop is only answered.
+        if self.session and not self._policy_stopped:
             await self._update_session_stopped(segments)
             await self._log_audit('live_stop', {
                 'session_id': str(self.session.id),
@@ -146,6 +191,96 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             'segments_count': len(segments),
         }))
         await self._send_status('stopped')
+
+    # Policy re-check
+
+    async def _checked_denial(self, strategy, model, language):
+        """Refusal code or None; a failing check refuses (fail closed)."""
+        try:
+            return await self._session_denial(strategy, model, language)
+        except Exception as e:
+            logger.error('[InkScriptio] Live policy check failed: %s', type(e).__name__)
+            return 'check_failed'
+
+    async def _recheck_loop(self, strategy, model, language):
+        """End the session as soon as the policy no longer allows it.
+
+        Runs independently of audio frames, so a paused session is checked too.
+        """
+        while True:
+            await asyncio.sleep(RECHECK_SECONDS)
+            if self._policy_stopped or self.engine is None:
+                return
+            reason = await self._checked_denial(strategy, model, language)
+            if reason:
+                await self._policy_stop(reason)
+                return
+
+    async def _policy_allows_control(self):
+        """Check a control message of a started session without waiting for the timer."""
+        if self._policy_stopped:
+            await self._send_denial(self._policy_stopped)
+            return False
+        if self.session is None:
+            return True
+        reason = await self._checked_denial(
+            self.session.strategy, self.session.model_name, self.session.language)
+        if reason:
+            await self._policy_stop(reason)
+            return False
+        return True
+
+    async def _cancel_recheck(self):
+        task = getattr(self, '_recheck_task', None)
+        self._recheck_task = None
+        if task is None or task is asyncio.current_task() or task.done():
+            return
+        if task is getattr(self, '_policy_stop_task', None):
+            # The timer is ending the session: let that finish, never cut it short.
+            await asyncio.shield(task)
+            return
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    async def _policy_stop(self, reason):
+        """End a session the policy no longer allows: no more audio to the provider."""
+        if self._policy_stopped:
+            return
+        self._policy_stopped = reason  # first: audio frames are dropped from now on
+        self._policy_stop_task = asyncio.current_task()
+        engine, self.engine = self.engine, None
+        await self._cancel_recheck()
+        segments = []
+        if engine:
+            try:
+                segments = await engine.stop() or []
+            except Exception as e:
+                logger.error('[InkScriptio] Engine stop failed: %s', type(e).__name__)
+        if self.session:
+            # The live text is dropped: the uploaded recording is transcribed in full.
+            await self._update_session_stopped([])
+            await self._log_audit('live_stop', {
+                'session_id': str(self.session.id),
+                'denied': reason,
+                'segments_count': len(segments),
+            })
+        logger.info('[InkScriptio] Live session ended by policy: %s', reason)
+        try:
+            await self._send_denial(reason)
+            await self.close(code=4003)
+        except Exception as e:  # the socket may already be gone
+            logger.info('[InkScriptio] Could not report the policy stop: %s', type(e).__name__)
+
+    async def _send_denial(self, reason):
+        await self.send(text_data=json.dumps({
+            'type': 'error',
+            'code': reason,
+            'message': DENIAL_MESSAGES.get(reason, DENIAL_MESSAGES['check_failed']),
+            'recoverable': False,
+        }))
 
     async def _create_engine(self, strategy, model, language):
         async def on_transcript(data):
@@ -181,27 +316,52 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         return SiteSettings.get()
 
     @database_sync_to_async
-    def _validate_start(self, strategy, model, language):
-        """Return an error message when the requested session is not allowed."""
-        from core.models import SiteSettings, Transcription
+    def _session_denial(self, strategy, model, language):
+        """Refusal code when this live session is not allowed now, else None.
 
-        if strategy not in ('local_secure', 'cloud_fast'):
-            return 'Unknown processing strategy'
-        site_settings = SiteSettings.get()
-        if not transcription_languages.is_enabled(language, site_settings):
-            return 'Unsupported language'
-        if not transcription_languages.model_supports(model, language):
-            return 'The selected model does not support this language'
-        if strategy == 'cloud_fast':
-            profile = getattr(self.user, 'profile', None)
-            if profile is None or profile.is_transcription_secure:
-                return 'Cloud processing is disabled in secure mode'
-            allowed = [k for k, _label in site_settings.get_live_cloud_model_choices()]
+        The one decision for start and for every re-check. Reads fresh state:
+        the site settings and the user with the profile come from the database
+        on every call (self.user in the scope is a stale object).
+        """
+        from django.core.exceptions import ObjectDoesNotExist
+        from django.contrib.auth import get_user_model
+        from core.models import SiteSettings
+        from core import transcription_policy
+
+        if strategy not in (LOCAL_STRATEGY, CLOUD_STRATEGY):
+            return 'unknown_strategy'
+        site = SiteSettings.get()
+        if not site.live_streaming_enabled:
+            return 'live_disabled'
+        if not isinstance(language, str) or not transcription_languages.is_enabled(language, site):
+            return 'language_unsupported'
+        user = get_user_model().objects.select_related('profile').get(pk=self.user.pk)
+        try:
+            user.profile
+        except ObjectDoesNotExist:
+            return 'no_profile'
+
+        policy_strategy = transcription_policy.CLOUD if strategy == CLOUD_STRATEGY else transcription_policy.LOCAL
+        try:
+            transcription_policy.check_method(user, model, policy_strategy, language, site)
+        except transcription_policy.MethodNotAllowed as e:
+            return e.reason
+
+        # The live lists narrow further: only models that can stream.
+        if strategy == CLOUD_STRATEGY:
+            live = site.get_live_cloud_model_choices()
         else:
-            allowed = [k for k, _label in site_settings.get_live_local_model_choices()]
+            live = site.get_live_local_model_choices()
+        if model not in [key for key, _label in live]:
+            return 'model_not_allowed'
 
-        if model not in allowed:
-            return 'Model is not enabled for live transcription'
+        # The local engine may load another model than the chosen key: allow both.
+        loaded = _loaded_model(strategy, model)
+        if loaded != model:
+            try:
+                transcription_policy.check_method(user, loaded, policy_strategy, language, site)
+            except transcription_policy.MethodNotAllowed as e:
+                return e.reason
         return None
 
     @database_sync_to_async
