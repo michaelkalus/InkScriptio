@@ -565,7 +565,7 @@ class ConsumerRobustnessTest(LivePolicyBase):
 
     def test_engine_start_failure(self):
         # C2: the browser still gets the session id (record-only continues), then a
-        # fixed error; the session is finalised by the later stop.
+        # fixed error; the session is finalised at once, a later stop is only answered.
         self.engine.start.side_effect = RuntimeError('secret config hint')
 
         async def run():
@@ -811,8 +811,8 @@ class StopChecksPolicyTest(LivePolicyBase):
                 self.assertEqual(frame['code'], 'secure_mode')
                 closed = await communicator.receive_output(timeout=3)
                 self.assertEqual(closed, {'type': 'websocket.close', 'code': 4003})
-                stopped = await communicator.receive_json_from(timeout=3)
-                self.assertEqual(stopped['type'], 'session_stopped')
+                # Nothing after the close.
+                self.assertTrue(await communicator.receive_nothing(timeout=0.2))
                 await communicator.disconnect()
         async_to_sync(run)()
         self.engine.abort.assert_awaited()
@@ -1083,3 +1083,58 @@ class CatchAllLoggingTest(LivePolicyBase):
         self.assertIn('RuntimeError', line)
         self.assertRegex(line, r'at \S+:\S+:\d+')
         self.assertNotIn('secret', ' '.join(logs.output))
+
+
+class HangingCheckTest(LivePolicyBase):
+    """R3-2: a hanging denial check never leaves the engine running."""
+
+    async def hang(self, *args, **kwargs):
+        await asyncio.sleep(30)
+
+    def test_disconnect_cancelled_during_check_aborts_engine(self):
+        async def run():
+            with patch.object(consumers, 'RECHECK_SECONDS', 60):
+                communicator = await self.started(CLOUD_START)
+                with patch.object(LiveTranscriptionConsumer, '_session_denial',
+                                  AsyncMock(side_effect=self.hang)):
+                    await communicator.send_input({'type': 'websocket.disconnect', 'code': 1000})
+                    await asyncio.sleep(0.1)  # disconnect waits in the check
+                    communicator.future.cancel()
+                    try:
+                        await communicator.future
+                    except asyncio.CancelledError:
+                        pass
+                await asyncio.sleep(0.05)
+                self.assertEqual(recheck_tasks(), [])
+        async_to_sync(run)()
+        self.engine.abort.assert_awaited()
+        self.engine.stop.assert_not_awaited()
+
+    def test_check_timeout_on_disconnect_fails_closed(self):
+        async def run():
+            with patch.object(consumers, 'RECHECK_SECONDS', 60), \
+                    patch.object(consumers, 'DENIAL_CHECK_SECONDS', 0.2):
+                communicator = await self.started(CLOUD_START)
+                with patch.object(LiveTranscriptionConsumer, '_session_denial',
+                                  AsyncMock(side_effect=self.hang)):
+                    await communicator.disconnect(timeout=3)
+                self.assertEqual(recheck_tasks(), [])
+        async_to_sync(run)()
+        self.engine.abort.assert_awaited()
+        self.engine.stop.assert_not_awaited()
+        self.assert_session_policy_stopped('check_failed')
+
+    def test_check_timeout_on_stop_fails_closed(self):
+        async def run():
+            with patch.object(consumers, 'RECHECK_SECONDS', 60), \
+                    patch.object(consumers, 'DENIAL_CHECK_SECONDS', 0.2):
+                communicator = await self.started(CLOUD_START)
+                with patch.object(LiveTranscriptionConsumer, '_session_denial',
+                                  AsyncMock(side_effect=self.hang)):
+                    await communicator.send_json_to({'type': 'stop'})
+                    frame = await communicator.receive_json_from(timeout=3)
+                self.assertEqual(frame['code'], 'check_failed')
+                await communicator.disconnect()
+        async_to_sync(run)()
+        self.engine.abort.assert_awaited()
+        self.assert_session_policy_stopped('check_failed')

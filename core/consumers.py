@@ -18,6 +18,9 @@ RECHECK_SECONDS = 10
 # Longest wait for a policy stop in progress before it is cancelled (seconds).
 POLICY_STOP_WAIT_SECONDS = 10
 
+# Longest wait for the denial check on stop / disconnect; a timeout is a denial.
+DENIAL_CHECK_SECONDS = 10
+
 LOCAL_STRATEGY = 'local_secure'
 CLOUD_STRATEGY = 'cloud_fast'
 
@@ -123,8 +126,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 # dropped, also when the timer has not seen the change yet.
                 reason = None
                 if self.session and not self._policy_stopped:
-                    reason = await self._checked_denial(
-                        self.session.strategy, self.session.model_name, self.session.language)
+                    reason = await self._bounded_denial()
                 if reason:
                     await self._policy_stop(reason, report=False)
                 else:
@@ -137,6 +139,15 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                         logger.error('[InkScriptio] Engine cleanup error: %s at %s',
                                      type(e).__name__, _where(e))
         finally:
+            # Cancelled or failed half-way (e.g. during the check): never leave the
+            # engine running; abort it (bounded, results are not wanted).
+            if self.engine:
+                engine, self.engine = self.engine, None
+                try:
+                    await asyncio.wait_for(engine.abort(), timeout=POLICY_STOP_WAIT_SECONDS)
+                except Exception as e:
+                    logger.error('[InkScriptio] Engine abort failed: %s at %s',
+                                 type(e).__name__, _where(e))
             # No task outlives the consumer, also when it is cancelled.
             await _cancel_and_join(self._recheck_task)
             await _cancel_and_join(self._policy_stop_task)
@@ -289,11 +300,10 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         # A session the policy no longer allows is aborted and its live text
         # dropped, also when the timer has not seen the change yet.
         if self.engine and self.session:
-            reason = await self._checked_denial(
-                self.session.strategy, self.session.model_name, self.session.language)
+            reason = await self._bounded_denial()
             if reason:
+                # Error frame and close 4003; nothing is sent after the close.
                 await self._policy_stop(reason)
-                await self._send_stopped(0)
                 return
 
         segments = []
@@ -334,6 +344,17 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             return await self._session_denial(strategy, model, language)
         except Exception as e:
             logger.error('[InkScriptio] Live policy check failed: %s', type(e).__name__)
+            return 'check_failed'
+
+    async def _bounded_denial(self):
+        """The denial check for the running session, bounded: a timeout refuses."""
+        try:
+            return await asyncio.wait_for(
+                self._checked_denial(
+                    self.session.strategy, self.session.model_name, self.session.language),
+                timeout=DENIAL_CHECK_SECONDS)
+        except asyncio.TimeoutError:
+            logger.error('[InkScriptio] Live policy check timed out')
             return 'check_failed'
 
     async def _recheck_loop(self, strategy, model, language):
