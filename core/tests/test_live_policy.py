@@ -42,6 +42,8 @@ def fake_engine():
     engine = MagicMock()
     engine.start = AsyncMock()
     engine.stop = AsyncMock(return_value=[{'text': 'partial', 'start': 0.0, 'end': 1.0}])
+    # A policy stop aborts: results that would be thrown away are not awaited.
+    engine.abort = AsyncMock(return_value=[{'text': 'partial', 'start': 0.0, 'end': 1.0}])
     engine.feed_audio = AsyncMock()
     return engine
 
@@ -113,7 +115,8 @@ class LivePolicyBase(TransactionTestCase):
         self.assertNotIn('partial', frame['message'])
         closed = await communicator.receive_output(timeout=3)
         self.assertEqual(closed, {'type': 'websocket.close', 'code': 4003})
-        self.engine.stop.assert_awaited()
+        self.engine.abort.assert_awaited()
+        self.engine.stop.assert_not_awaited()
         # Audio after the stop never reaches the engine.
         fed_before = self.engine.feed_audio.await_count
         await communicator.send_to(bytes_data=b'\x00' * 32)
@@ -351,7 +354,7 @@ class RecheckTest(LivePolicyBase):
             await communicator.disconnect()
             self.assertEqual(recheck_tasks(), [])
         async_to_sync(run)()
-        self.engine.stop.assert_awaited()
+        self.engine.abort.assert_awaited()
         self.assert_session_policy_stopped('check_failed')
 
     def test_second_start_while_running_is_refused_and_session_ended_by_check(self):
@@ -362,7 +365,7 @@ class RecheckTest(LivePolicyBase):
                 await communicator.send_json_to(CLOUD_START)
                 again = await communicator.receive_json_from(timeout=3)
                 self.assertEqual(again['message'], 'Session already started')
-                self.engine.stop.assert_not_awaited()
+                self.engine.abort.assert_not_awaited()
                 await communicator.send_json_to({'type': 'pause'})
                 await self.assert_policy_stopped(communicator, 'secure_mode')
         async_to_sync(run)()
@@ -381,7 +384,8 @@ class RecheckTest(LivePolicyBase):
             self.assertEqual(stopped['type'], 'session_stopped')
             await communicator.disconnect()
         async_to_sync(run)()
-        self.assertEqual(self.engine.stop.await_count, 1)
+        self.assertEqual(self.engine.abort.await_count, 1)
+        self.engine.stop.assert_not_awaited()
         self.assert_session_policy_stopped('secure_mode')
 
 
@@ -429,3 +433,261 @@ class UploadAfterPolicyStopTest(LivePolicyBase):
         self.assertEqual(transcription.status, 'pending')
         self.assertEqual(transcription.processing_strategy, 'local_secure')
         self.assertEqual(transcription.whisper_model, 'large-v3')
+
+
+def slow_abort(engine, delay=0.5):
+    """Make the engine take a while to stop, like Deepgram waiting for results."""
+    async def abort():
+        await asyncio.sleep(delay)
+        return [{'text': 'partial', 'start': 0.0, 'end': 1.0}]
+    engine.abort.side_effect = abort
+
+
+class PolicyStopRaceTest(LivePolicyBase):
+    """Stop, disconnect and audio arriving while a timer-driven policy stop runs."""
+
+    def test_stop_during_policy_stop_waits_for_it(self):
+        slow_abort(self.engine)
+
+        async def run():
+            communicator = await self.started(CLOUD_START)
+            await database_sync_to_async(self.site_update)(secure_mode_transcription=True)
+            await asyncio.sleep(0.2)  # the timer is now inside the engine stop
+            self.engine.abort.assert_awaited()
+            await communicator.send_json_to({'type': 'stop'})
+            first = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(first['type'], 'error', first)
+            self.assertEqual(first['code'], 'secure_mode')
+            closed = await communicator.receive_output(timeout=3)
+            self.assertEqual(closed, {'type': 'websocket.close', 'code': 4003})
+            stopped = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(stopped['type'], 'session_stopped')
+            await communicator.disconnect()
+            self.assertEqual(recheck_tasks(), [])
+        async_to_sync(run)()
+        self.engine.stop.assert_not_awaited()
+        self.assert_session_policy_stopped('secure_mode')
+
+    def test_disconnect_during_policy_stop_waits_for_it(self):
+        slow_abort(self.engine)
+
+        async def run():
+            communicator = await self.started(CLOUD_START)
+            await database_sync_to_async(self.site_update)(secure_mode_transcription=True)
+            await asyncio.sleep(0.2)
+            self.engine.abort.assert_awaited()
+            await communicator.disconnect()
+            self.assertEqual(recheck_tasks(), [])
+            status = await database_sync_to_async(
+                lambda: LiveSession.objects.get(owner=self.user).status)()
+            self.assertEqual(status, 'stopped')
+        async_to_sync(run)()
+        self.assert_session_policy_stopped('secure_mode')
+
+    def test_policy_stop_never_resets_a_claimed_session(self):
+        slow_abort(self.engine)
+
+        async def run():
+            communicator = await self.started(CLOUD_START)
+            await database_sync_to_async(self.site_update)(secure_mode_transcription=True)
+            await asyncio.sleep(0.2)
+            # The upload claims the session while the engine is still stopping.
+            await database_sync_to_async(
+                lambda: LiveSession.objects.filter(owner=self.user).update(status='uploading'))()
+            frame = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(frame['code'], 'secure_mode')
+            await communicator.disconnect()
+        async_to_sync(run)()
+        self.assertEqual(LiveSession.objects.get(owner=self.user).status, 'uploading')
+
+    def test_audio_during_slow_policy_stop_is_dropped(self):
+        slow_abort(self.engine)
+
+        async def run():
+            communicator = await self.started(CLOUD_START)
+            await communicator.send_to(bytes_data=b'\x00' * 32)
+            await asyncio.sleep(0.01)
+            self.assertEqual(self.engine.feed_audio.await_count, 1)
+            await database_sync_to_async(self.site_update)(secure_mode_transcription=True)
+            await asyncio.sleep(0.2)
+            self.engine.abort.assert_awaited()
+            self.assertFalse(self.engine.abort.await_count == 0)
+            await communicator.send_to(bytes_data=b'\x00' * 32)
+            await asyncio.sleep(0.05)
+            self.assertEqual(self.engine.feed_audio.await_count, 1)
+            frame = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(frame['code'], 'secure_mode')
+            await communicator.disconnect()
+        async_to_sync(run)()
+
+
+class ConsumerRobustnessTest(LivePolicyBase):
+    def test_non_object_json_is_answered(self):
+        async def run():
+            communicator = await self.started(LOCAL_START)
+            for text in ('[]', '3', '"start"', 'null'):
+                await communicator.send_to(text_data=text)
+                frame = await communicator.receive_json_from(timeout=3)
+                self.assertEqual(frame['type'], 'error', text)
+                self.assertEqual(frame['message'], 'Invalid JSON')
+            # The session is still healthy.
+            await communicator.send_to(bytes_data=b'\x00' * 32)
+            await asyncio.sleep(0.01)
+            self.assertEqual(self.engine.feed_audio.await_count, 1)
+            self.assertEqual(len(recheck_tasks()), 1)
+            await communicator.disconnect()
+            self.assertEqual(recheck_tasks(), [])
+        async_to_sync(run)()
+
+    def test_unexpected_error_cleans_up(self):
+        async def run():
+            communicator = await self.started(LOCAL_START)
+            with patch.object(LiveTranscriptionConsumer, '_policy_allows_control',
+                              AsyncMock(side_effect=RuntimeError('secret detail'))):
+                await communicator.send_json_to({'type': 'pause'})
+                frame = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(frame['type'], 'error')
+            self.assertFalse(frame['recoverable'])
+            self.assertNotIn('secret', frame['message'])
+            closed = await communicator.receive_output(timeout=3)
+            self.assertEqual(closed['type'], 'websocket.close')
+            self.assertEqual(recheck_tasks(), [])
+            self.engine.stop.assert_awaited()
+            await communicator.send_to(bytes_data=b'\x00' * 32)
+            await asyncio.sleep(0.05)
+            self.engine.feed_audio.assert_not_awaited()
+            await communicator.disconnect()
+        async_to_sync(run)()
+        session = LiveSession.objects.get(owner=self.user)
+        self.assertEqual(session.status, 'stopped')
+        # The live text of a healthy session is kept, as with a normal stop.
+        self.assertEqual(len(session.streaming_segments), 1)
+
+    def test_engine_start_failure(self):
+        self.engine.start.side_effect = RuntimeError('secret config hint')
+
+        async def run():
+            communicator, reply = await self.start(LOCAL_START)
+            self.assertEqual(reply['type'], 'error')
+            self.assertFalse(reply['recoverable'])
+            self.assertNotIn('secret', reply['message'])
+            self.assertEqual(recheck_tasks(), [])
+            await communicator.send_to(bytes_data=b'\x00' * 32)
+            await asyncio.sleep(0.05)
+            self.engine.feed_audio.assert_not_awaited()
+            await communicator.disconnect()
+        async_to_sync(run)()
+        self.engine.stop.assert_awaited()
+
+    def test_audio_feed_error_sends_fixed_sentence(self):
+        self.engine.feed_audio.side_effect = RuntimeError('secret detail')
+
+        async def run():
+            communicator = await self.started(LOCAL_START)
+            await communicator.send_to(bytes_data=b'\x00' * 32)
+            frame = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(frame['type'], 'error')
+            self.assertNotIn('secret', frame['message'])
+            await communicator.disconnect()
+        async_to_sync(run)()
+
+    def test_unknown_message_type_not_echoed(self):
+        async def run():
+            communicator = await self.open()
+            await communicator.send_json_to({'type': 'evil<script>'})
+            frame = await communicator.receive_json_from(timeout=3)
+            self.assertNotIn('evil', frame['message'])
+            await communicator.disconnect()
+        async_to_sync(run)()
+
+    def test_late_control_after_stop_changes_nothing(self):
+        async def run():
+            communicator = await self.started(CLOUD_START)
+            await communicator.send_json_to({'type': 'stop'})
+            stopped = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(stopped['type'], 'session_stopped')
+            await communicator.receive_json_from(timeout=3)  # status stopped
+            await database_sync_to_async(self.site_update)(secure_mode_transcription=True)
+            await communicator.send_json_to({'type': 'pause'})
+            frame = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(frame, {'type': 'status', 'status': 'stopped'})
+            await communicator.send_json_to({'type': 'stop'})
+            again = await communicator.receive_json_from(timeout=3)
+            self.assertEqual(again['type'], 'session_stopped')
+            await communicator.disconnect()
+        async_to_sync(run)()
+        session = LiveSession.objects.get(owner=self.user)
+        self.assertEqual(session.status, 'stopped')
+        self.assertEqual(len(session.streaming_segments), 1)
+        self.assertEqual(AuditEvent.objects.filter(event_type='live_stop').count(), 1)
+        self.assertEqual(self.engine.stop.await_count, 1)
+
+    def test_denied_audit_stores_no_free_text(self):
+        async def run():
+            communicator, reply = await self.start(
+                {'type': 'start', 'mode': 'live', 'strategy': 'free text strategy',
+                 'model': 'free text model', 'language': 'cs'})
+            await communicator.disconnect()
+        async_to_sync(run)()
+        event = AuditEvent.objects.filter(event_type='live_start').get()
+        self.assertEqual(event.details, {
+            'denied': 'unknown_strategy', 'strategy': 'unknown', 'model': 'unknown'})
+
+    def test_denied_audit_keeps_known_values(self):
+        self.site_update(secure_mode_transcription=True)
+
+        async def run():
+            communicator, reply = await self.start(CLOUD_START)
+            await communicator.disconnect()
+        async_to_sync(run)()
+        event = AuditEvent.objects.filter(event_type='live_start').get()
+        self.assertEqual(event.details, {
+            'denied': 'secure_mode', 'strategy': 'cloud_fast', 'model': 'deepgram-nova3'})
+
+
+class DeepgramAbortTest(TransactionTestCase):
+    """abort() closes at once: no CloseStream, no wait for results."""
+
+    def test_abort_skips_waiting(self):
+        from core.streaming.deepgram_engine import DeepgramStreamingEngine
+
+        async def run():
+            sent = []
+            on_transcript = AsyncMock()
+            engine = DeepgramStreamingEngine(language='cs', on_transcript=on_transcript)
+            socket = MagicMock()
+            socket.send_control = AsyncMock(side_effect=lambda msg: sent.append(msg))
+            engine._socket = socket
+            engine._context_manager = MagicMock()
+            engine._context_manager.__aexit__ = AsyncMock()
+            engine._listen_task = asyncio.create_task(asyncio.sleep(60))
+            engine._started = True
+            engine.segments = [{'text': 'x'}]
+            loop = asyncio.get_running_loop()
+            began = loop.time()
+            result = await engine.abort()
+            self.assertLess(loop.time() - began, 1.0)
+            self.assertEqual(sent, [])
+            self.assertTrue(engine._listen_task.cancelled())
+            engine._context_manager.__aexit__.assert_awaited()
+            self.assertFalse(engine._started)
+            self.assertEqual(result, [{'text': 'x'}])
+            # Nothing is fed once aborted.
+            await engine.feed_audio(b'\x00')
+            socket.send_media.assert_not_called()
+        async_to_sync(run)()
+
+    def test_base_abort_falls_back_to_stop(self):
+        from core.streaming.base import StreamingEngine
+
+        class Engine(StreamingEngine):
+            async def start(self):
+                pass
+
+            async def feed_audio(self, chunk):
+                pass
+
+            async def stop(self):
+                return ['done']
+
+        self.assertEqual(async_to_sync(Engine('cs', AsyncMock()).abort)(), ['done'])

@@ -29,6 +29,21 @@ DENIAL_MESSAGES = {
     'check_failed': 'Live transcription could not be checked',
 }
 
+# Fixed sentences for other errors; exception text never goes to the browser.
+ENGINE_START_FAILED = 'Live transcription could not be started'
+AUDIO_FAILED = 'Audio could not be processed'
+INTERNAL_ERROR = 'Live transcription stopped after an internal error'
+
+
+def _known_or_unknown(value, known):
+    """A known value as is, anything a client made up as 'unknown' (for audit rows)."""
+    return value if isinstance(value, str) and value in known else 'unknown'
+
+
+def _known_model_or_unknown(model):
+    from core.models import Transcription
+    return _known_or_unknown(model, Transcription.WhisperModel.values)
+
 
 def _loaded_model(strategy, model):
     """The model a live session really runs (local keys may map to another model)."""
@@ -66,49 +81,65 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         self.engine = None
         self.session = None
         self._policy_stopped = None  # refusal code once the policy ended the session
+        self._stopped = False  # set once the session was stopped (normally or after an error)
         self._recheck_task = None
-        self._policy_stop_task = None
+        self._policy_stop_task = None  # the timer task while it ends the session
         await self.accept()
         logger.info(f'[InkScriptio] WS connected: user={self.user.username}')
 
     async def disconnect(self, code):
+        # Waits for a policy stop in progress; no task outlives the consumer.
         await self._cancel_recheck()
         if getattr(self, 'engine', None):
+            engine, self.engine = self.engine, None
             try:
-                segments = await self.engine.stop()
+                segments = await engine.stop()
                 if self.session:
                     await self._update_session_segments(segments)
             except Exception as e:
-                logger.error(f'[InkScriptio] Engine cleanup error: {e}')
+                logger.error('[InkScriptio] Engine cleanup error: %s', type(e).__name__)
         logger.info(f'[InkScriptio] WS disconnected: code={code}')
 
     async def receive(self, text_data=None, bytes_data=None):
+        try:
+            await self._receive(text_data, bytes_data)
+        except Exception as e:
+            # Never leave an engine, a timer or an active session behind.
+            logger.error('[InkScriptio] Live message handling failed: %s', type(e).__name__)
+            await self._fail_session()
+
+    async def _receive(self, text_data=None, bytes_data=None):
         if text_data:
+            # A policy stop the timer is running finishes (and reports) first.
+            await self._wait_policy_stop()
             try:
                 msg = json.loads(text_data)
-                msg_type = msg.get('type')
-
-                if msg_type == 'start':
-                    await self._handle_start(msg)
-                elif msg_type in ('pause', 'resume'):
-                    if await self._policy_allows_control():
-                        await self._send_status('paused' if msg_type == 'pause' else 'connected')
-                elif msg_type == 'stop':
-                    await self._handle_stop()
-                else:
-                    await self._send_error(f'Unknown message type: {msg_type}')
             except json.JSONDecodeError:
                 await self._send_error('Invalid JSON')
+                return
+            if not isinstance(msg, dict):
+                await self._send_error('Invalid JSON')
+                return
+            msg_type = msg.get('type')
+            if msg_type == 'start':
+                await self._handle_start(msg)
+            elif msg_type in ('pause', 'resume'):
+                if await self._policy_allows_control():
+                    await self._send_status('paused' if msg_type == 'pause' else 'connected')
+            elif msg_type == 'stop':
+                await self._handle_stop()
+            else:
+                await self._send_error('Unknown message type')
         elif bytes_data:
             # The flag is set before the engine is stopped, so no frame slips through.
-            if self.engine and not self._policy_stopped:
+            if self.engine and not self._policy_stopped and not self._stopped:
                 try:
                     await self.engine.feed_audio(bytes_data)
                     if self.session:
                         await self._increment_chunk_count()
                 except Exception as e:
-                    logger.error(f'[InkScriptio] Audio feed error: {e}')
-                    await self._send_error(str(e), recoverable=True)
+                    logger.error('[InkScriptio] Audio feed error: %s', type(e).__name__)
+                    await self._send_error(AUDIO_FAILED, recoverable=True)
 
     async def _handle_start(self, msg):
         mode = msg.get('mode', 'live')
@@ -133,8 +164,8 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         if reason:
             await self._log_audit('live_start', {
                 'denied': reason,
-                'strategy': str(strategy)[:32],
-                'model': str(model)[:64],
+                'strategy': _known_or_unknown(strategy, (LOCAL_STRATEGY, CLOUD_STRATEGY)),
+                'model': _known_model_or_unknown(model),
             })
             await self._send_denial(reason)
             await self.close(code=4003)
@@ -161,8 +192,16 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 self._recheck_task = asyncio.create_task(
                     self._recheck_loop(strategy, model, language))
             except Exception as e:
-                logger.error(f'[InkScriptio] Engine start failed: {e}')
-                await self._send_error(str(e), recoverable=False)
+                logger.error('[InkScriptio] Engine start failed: %s', type(e).__name__)
+                # No engine without a re-check timer: drop it and stop what started.
+                engine, self.engine = self.engine, None
+                await self._cancel_recheck()
+                if engine:
+                    try:
+                        await engine.stop()
+                    except Exception as stop_error:
+                        logger.error('[InkScriptio] Engine stop failed: %s', type(stop_error).__name__)
+                await self._send_error(ENGINE_START_FAILED, recoverable=False)
                 return
 
         await self.send(text_data=json.dumps({
@@ -173,13 +212,16 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
 
     async def _handle_stop(self):
         await self._cancel_recheck()
+        already_stopped = self._stopped
+        self._stopped = True
         segments = []
         if self.engine:
-            segments = await self.engine.stop()
-            self.engine = None
+            engine, self.engine = self.engine, None
+            segments = await engine.stop()
 
-        # After a policy stop the session row is final; the stop is only answered.
-        if self.session and not self._policy_stopped:
+        # After a policy stop or an earlier stop the session row is final;
+        # the stop is only answered (a repeated stop must not wipe the live text).
+        if self.session and not self._policy_stopped and not already_stopped:
             await self._update_session_stopped(segments)
             await self._log_audit('live_stop', {
                 'session_id': str(self.session.id),
@@ -214,6 +256,8 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 return
             reason = await self._checked_denial(strategy, model, language)
             if reason:
+                # Stop and disconnect wait for this task instead of cancelling it.
+                self._policy_stop_task = asyncio.current_task()
                 await self._policy_stop(reason)
                 return
 
@@ -221,6 +265,10 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         """Check a control message of a started session without waiting for the timer."""
         if self._policy_stopped:
             await self._send_denial(self._policy_stopped)
+            return False
+        if self._stopped:
+            # Late pause/resume after a stop: nothing to check, nothing to write.
+            await self._send_status('stopped')
             return False
         if self.session is None:
             return True
@@ -231,14 +279,21 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             return False
         return True
 
+    async def _wait_policy_stop(self):
+        """Wait for a policy stop the timer is running; never cut it short."""
+        task = getattr(self, '_policy_stop_task', None)
+        if task is None or task is asyncio.current_task() or task.done():
+            return
+        try:
+            await asyncio.shield(task)
+        except Exception as e:
+            logger.error('[InkScriptio] Policy stop failed: %s', type(e).__name__)
+
     async def _cancel_recheck(self):
+        await self._wait_policy_stop()
         task = getattr(self, '_recheck_task', None)
         self._recheck_task = None
         if task is None or task is asyncio.current_task() or task.done():
-            return
-        if task is getattr(self, '_policy_stop_task', None):
-            # The timer is ending the session: let that finish, never cut it short.
-            await asyncio.shield(task)
             return
         task.cancel()
         try:
@@ -251,18 +306,19 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         if self._policy_stopped:
             return
         self._policy_stopped = reason  # first: audio frames are dropped from now on
-        self._policy_stop_task = asyncio.current_task()
         engine, self.engine = self.engine, None
         await self._cancel_recheck()
         segments = []
         if engine:
             try:
-                segments = await engine.stop() or []
+                # The results are thrown away: do not wait for them.
+                segments = await engine.abort() or []
             except Exception as e:
                 logger.error('[InkScriptio] Engine stop failed: %s', type(e).__name__)
         if self.session:
             # The live text is dropped: the uploaded recording is transcribed in full.
-            await self._update_session_stopped([])
+            # Conditional: a session the upload already claimed is never reset.
+            await self._update_active_session_stopped([])
             await self._log_audit('live_stop', {
                 'session_id': str(self.session.id),
                 'denied': reason,
@@ -274,6 +330,35 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             await self.close(code=4003)
         except Exception as e:  # the socket may already be gone
             logger.info('[InkScriptio] Could not report the policy stop: %s', type(e).__name__)
+
+    async def _fail_session(self):
+        """Clean up after an unexpected error: like a stop, then close."""
+        if self._stopped and self.engine is None:
+            return
+        self._stopped = True
+        engine, self.engine = self.engine, None
+        try:
+            await self._cancel_recheck()
+            segments = []
+            if engine:
+                try:
+                    segments = await engine.stop() or []
+                except Exception as e:
+                    logger.error('[InkScriptio] Engine stop failed: %s', type(e).__name__)
+            if self.session and not self._policy_stopped:
+                await self._update_active_session_stopped(segments)
+                await self._log_audit('live_stop', {
+                    'session_id': str(self.session.id),
+                    'error': 'internal',
+                    'segments_count': len(segments),
+                })
+        except Exception as e:
+            logger.error('[InkScriptio] Live cleanup failed: %s', type(e).__name__)
+        try:
+            await self._send_error(INTERNAL_ERROR, recoverable=False)
+            await self.close(code=1011)
+        except Exception as e:
+            logger.info('[InkScriptio] Could not report the error: %s', type(e).__name__)
 
     async def _send_denial(self, reason):
         await self.send(text_data=json.dumps({
@@ -397,6 +482,19 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         from core.models import LiveSession
         LiveSession.objects.filter(id=self.session.id).update(
             status='stopped',
+            stopped_at=timezone.now(),
+            streaming_segments=segments,
+        )
+
+    @database_sync_to_async
+    def _update_active_session_stopped(self, segments):
+        """Mark an active, not yet uploaded session stopped; never touch a claimed one."""
+        from django.utils import timezone
+        from core.models import LiveSession
+        LiveSession.objects.filter(
+            id=self.session.id, status=LiveSession.Status.ACTIVE, transcription__isnull=True,
+        ).update(
+            status=LiveSession.Status.STOPPED,
             stopped_at=timezone.now(),
             streaming_segments=segments,
         )
