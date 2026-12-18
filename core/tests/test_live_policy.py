@@ -16,7 +16,7 @@ from channels.testing import WebsocketCommunicator
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DatabaseError
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import AuditEvent
@@ -29,6 +29,16 @@ CLOUD_START = {'type': 'start', 'mode': 'live', 'strategy': 'cloud_fast',
                'model': 'deepgram-nova3', 'language': 'cs'}
 LOCAL_START = {'type': 'start', 'mode': 'live', 'strategy': 'local_secure',
                'model': 'turbo', 'language': 'cs'}
+
+
+# No Redis in these tests (CI has none): the consumer needs a channel layer for
+# its channel name, so use the in-memory one, as LiveSocketPolicyTest does.
+IN_MEMORY_CHANNELS = {'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}}
+
+
+@override_settings(CHANNEL_LAYERS=IN_MEMORY_CHANNELS)
+class NoRedisTestCase(TransactionTestCase):
+    """Base for every test here; subclasses inherit the override."""
 
 
 def wav_bytes():
@@ -53,13 +63,13 @@ def recheck_tasks():
             if not t.done() and '_recheck_loop' in getattr(t.get_coro(), '__qualname__', '')]
 
 
-class LoadedModelNameTest(TransactionTestCase):
+class LoadedModelNameTest(NoRedisTestCase):
     def test_mapping(self):
         self.assertEqual(loaded_model_name('whisperx-large-v3'), 'large-v3')
         self.assertEqual(loaded_model_name('turbo'), 'turbo')
 
 
-class LivePolicyBase(TransactionTestCase):
+class LivePolicyBase(NoRedisTestCase):
     def setUp(self):
         self.user = User.objects.create_user('lp', 'lp@example.com', 'pw-lp-1')
         site = SiteSettings.get()
@@ -657,7 +667,7 @@ class ConsumerRobustnessTest(LivePolicyBase):
             'denied': 'secure_mode', 'strategy': 'cloud_fast', 'model': 'deepgram-nova3'})
 
 
-class DeepgramAbortTest(TransactionTestCase):
+class DeepgramAbortTest(NoRedisTestCase):
     """abort() closes at once: no CloseStream, no wait for results."""
 
     def test_abort_skips_waiting(self):
@@ -1024,7 +1034,7 @@ class CancellationTest(LivePolicyBase):
         async_to_sync(run)()
 
 
-class TranscriptAfterPolicyStopTest(TransactionTestCase):
+class TranscriptAfterPolicyStopTest(NoRedisTestCase):
     """C10: nothing from an engine reaches the browser once the policy ended the session."""
 
     def test_callback_silent_after_policy_stop(self):
