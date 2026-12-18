@@ -37,6 +37,7 @@ from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
+from .streaming.live_models import loaded_model_name
 from .transcription_policy import Method, MethodNotAllowed, check_method, resolve_method
 from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
@@ -2523,6 +2524,13 @@ def record_upload(request):
     audio_file = request.FILES.get('audio')
     language = request.POST.get('language', 'cs')
     mode = request.POST.get('mode', 'live')
+    # Only a fixed set reaches the audit log.
+    if mode not in ('live', 'record', 'record_only'):
+        mode = 'unknown'
+    # The strategy the page had selected when there is no live session (the socket
+    # never connected or the start was refused). Only a local choice is honoured:
+    # a recording the user started as local never goes to cloud.
+    selected_local = request.POST.get('strategy') == Transcription.Strategy.LOCAL
 
     if not audio_file:
         return JsonResponse({'error': _('No audio file provided')}, status=400)
@@ -2577,7 +2585,33 @@ def record_upload(request):
             return in_progress()
         return None
 
-    def session_method(sess):
+    def fresh_owner():
+        """The owner with the profile read from the database now.
+
+        request.user.profile may have been loaded by middleware before the upload
+        body arrived; the decisions must see the current secure mode.
+        """
+        from django.contrib.auth import get_user_model
+        return get_user_model().objects.select_related('profile').get(pk=request.user.pk)
+
+    def live_text_allowed(user, sess):
+        """True when live text made by this session may be kept.
+
+        A local session's text was made by the model the live engine loaded, which
+        may differ from the stored key (whisperx-large-v3 loads large-v3).
+        """
+        if sess.strategy != Transcription.Strategy.LOCAL:
+            return True
+        loaded = loaded_model_name(sess.model_name)
+        if loaded == sess.model_name:
+            return True
+        try:
+            check_method(user, loaded, sess.strategy, sess.language)
+        except MethodNotAllowed:
+            return False
+        return True
+
+    def session_method(user, sess):
         """(method, replaced_default, error response) for an upload to this live session.
 
         With live text whose method is still allowed only diarization runs (method
@@ -2587,8 +2621,8 @@ def record_upload(request):
         transcribed again instead of answering 403 (that would lose the recording).
         """
         try:
-            check_method(request.user, sess.model_name, sess.strategy, sess.language)
-            if sess.streaming_segments:
+            check_method(user, sess.model_name, sess.strategy, sess.language)
+            if sess.streaming_segments and live_text_allowed(user, sess):
                 return None, False, None
             return Method(sess.model_name, sess.strategy), False, None
         except MethodNotAllowed:
@@ -2597,16 +2631,16 @@ def record_upload(request):
         try:
             if sess.strategy == Transcription.Strategy.CLOUD:
                 fallback = resolve_method(
-                    request.user, language=sess.language, language_fallback=True)
+                    user, language=sess.language, language_fallback=True)
             else:
                 fallback = resolve_method(
-                    request.user, strategy='local', language=sess.language)
+                    user, strategy='local', language=sess.language)
         except MethodNotAllowed:
             return None, False, method_error(sess.language)
         return fallback, True, None
 
-    def secure_mode_error(strategy):
-        if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
+    def secure_mode_error(user, strategy):
+        if hasattr(user, 'profile') and user.profile.is_transcription_secure:
             if strategy == 'cloud_fast':
                 return JsonResponse(
                     {'error': _('Cloud processing is disabled in secure mode')}, status=403)
@@ -2625,15 +2659,21 @@ def record_upload(request):
         answer = replay_or_busy(session)
         if answer is not None:
             return answer
-        # Pre-check, so a refused upload claims nothing; decided again after the claim.
-        method, replaced_default, error = session_method(session)
+        # Pre-check, so a refused upload claims nothing; decided again after the
+        # claim from the claimed row and a freshly read profile (that one decides).
+        method, replaced_default, error = session_method(request.user, session)
         if error is not None:
             return error
     else:
         # Record-only mode -- no WebSocket session was created.
-        # The user's defaults, or an allowed local model when they cannot be used.
+        # The user's defaults, or an allowed local model when they cannot be used;
+        # a local selection on the page stays local.
+        owner = fresh_owner()
         try:
-            method = resolve_method(request.user, language=language, language_fallback=True)
+            if selected_local:
+                method = resolve_method(owner, strategy='local', language=language)
+            else:
+                method = resolve_method(owner, language=language, language_fallback=True)
         except MethodNotAllowed:
             return method_error(language)
         replaced_default = method.replaced_default
@@ -2647,7 +2687,7 @@ def record_upload(request):
 
     # Enforce secure mode
     strategy = method.strategy if method else session.strategy
-    error = secure_mode_error(strategy)
+    error = secure_mode_error(request.user, strategy)
     if error is not None:
         return error
 
@@ -2674,10 +2714,16 @@ def record_upload(request):
 
     if session_id:
         # Decide the method from the claimed row, the same row whose live text picks
-        # the live or batch path below (the live text may have changed since the pre-check).
-        method, replaced_default, error = session_method(session)
-        strategy = method.strategy if method else session.strategy
-        error = error or secure_mode_error(strategy)
+        # the live or batch path below (the live text may have changed since the
+        # pre-check), with the owner's profile read now. Any failure releases the claim.
+        try:
+            owner = fresh_owner()
+            method, replaced_default, error = session_method(owner, session)
+            strategy = method.strategy if method else session.strategy
+            error = error or secure_mode_error(owner, strategy)
+        except Exception:
+            release_claim()
+            raise
         if error is not None:
             release_claim()
             return error

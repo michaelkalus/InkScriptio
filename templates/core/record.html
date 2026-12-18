@@ -435,6 +435,9 @@ function liveRecorder() {
         reconnectTimeout: null,
         // Set after a non-recoverable error: the server refused, do not reconnect
         noReconnect: false,
+        // Strategy selected for live mode when recording started; sent with the
+        // upload so a recording without a live session stays local when chosen so
+        startedStrategy: '',
 
         // Transcript
         segments: [],
@@ -580,6 +583,8 @@ function liveRecorder() {
             this.mediaRecorder.onstop = function() {
                 // Recording finished
             }.bind(this);
+
+            this.startedStrategy = this.mode === 'live' ? this.strategy : '';
 
             // Connect WebSocket for live mode
             if (this.mode === 'live') {
@@ -802,6 +807,7 @@ function liveRecorder() {
             formData.append('session_id', this.sessionId || '');
             formData.append('language', this.language);
             formData.append('mode', this.mode);
+            formData.append('strategy', this.startedStrategy || '');
             formData.append('tags', this.tags);
             formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
             formData.append('pending_flag_timestamps', JSON.stringify(this.pendingFlagTimestamps));
@@ -903,6 +909,7 @@ function liveRecorder() {
             this.wsState = 'disconnected';
             this.reconnectAttempts = 0;
             this.noReconnect = false;
+            this.startedStrategy = '';
         },
     }
 }
