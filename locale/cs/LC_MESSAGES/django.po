@@ -7842,3 +7842,6 @@ msgstr "Některá z vašich automatizací volá webhook. Abyste si mohli oznáme
 
 msgid "After saving, the key list shows the new key once. Copy it there: it cannot be shown again."
 msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si ho zkopírujte: znovu ho zobrazit nelze."
+
+msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
+msgstr "Živý přepis byl ukončen nastavením vaší organizace. Nahrávání pokračuje a po dokončení se celé přepíše."
