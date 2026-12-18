@@ -60,6 +60,9 @@ Chcete-li zaznamenat i zvuk schůzky, zaškrtněte před spuštěním přepína�
 - **Označování (Flags)**: Pokud slyšíte něco důležitého, klikněte na ikonu praporku. Tím místo označíte pro pozdější rychlé vyhledání.
 - **Pauza**: Nahrávání můžete dočasně přerušit a poté znovu spustit.
 
+!!! note "Když organizace živý přepis zakáže"
+    Aplikace během nahrávání průběžně ověřuje, zda nastavení organizace zvolenou metodu stále povoluje (například když administrátor zapne zabezpečený režim nebo model vypne). Pokud ne, živý přepis se okamžitě ukončí a nahrávání pokračuje lokálně v prohlížeči. Po dokončení se celá nahrávka přepíše metodou, kterou nastavení povoluje; částečný živý text se nepoužije.
+
 ## Dokončení nahrávky
 
 Jakmile skončíte, klikněte na tlačítko **Zastavit**. Aplikace nahrávku uloží a spustí finální zpracování na pozadí:

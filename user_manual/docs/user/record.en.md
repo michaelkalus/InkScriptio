@@ -60,6 +60,9 @@ To capture the meeting audio as well, tick the **Capture meeting / system audio*
 - **Flags**: When you hear something important, click the flag icon. This marks the spot so you can find it quickly later.
 - **Pause**: You can pause the recording temporarily and then resume it.
 
+!!! note "When the organization no longer allows live transcription"
+    While you record, the application keeps checking that the organization's settings still allow the chosen method (for example when the administrator turns on secure mode or switches the model off). If not, live transcription ends at once and recording continues locally in the browser. When you finish, the whole recording is transcribed by a method the settings allow; the partial live text is not used.
+
 ## Finishing the recording
 
 When you are done, click the **Stop** button. The application saves the recording and starts the final processing in the background:
