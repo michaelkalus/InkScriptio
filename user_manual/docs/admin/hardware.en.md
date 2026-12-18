@@ -73,6 +73,16 @@ recording, 3,600 s):
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x real time | 44,657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x real time | 44,520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4.5x real time | 42,894 |
+| Parakeet Ultra 0.6B (Moondream) | 2 min 44 s | 22x real time | 45,260 |
+| Whisper `turbo` (faster-whisper, no diarization) | 2 min 9 s | 28x real time | 45,387 |
+
+Parakeet Ultra and Whisper `turbo` were measured later (December 2026) with
+the same pipeline the worker uses; Parakeet v3 rerun in the same session took
+2 min 47 s, so the rows compare. Speech recognition alone took 36 s with
+Parakeet Ultra, 42 s with Parakeet v3 and 2 min 9 s with `turbo`; the rest of
+the Parakeet jobs is diarization. Plain Whisper models do not diarize. Peak GPU
+memory was about 10.7 GB for both Parakeet models (10-minute chunks) and
+3.1 GB for `turbo`.
 
 Qwen3-ASR generates its text token by token, which makes it several times
 slower than the other models on long recordings; about 10.7 GB of GPU memory
@@ -96,6 +106,8 @@ in the book were left out. Lower is better.
 | Model | WER | CER | Words missing from the transcript |
 |---|---|---|---|
 | WhisperX `large-v3`, Silero voice detection (default) | 13.6 % | 3.6 % | 108 |
+| Whisper `turbo` (faster-whisper, beam 5) | 13.0 % | 3.1 % | 68 |
+| Parakeet Ultra 0.6B (Moondream) | 13.6 % | 3.2 % | 64 |
 | NVIDIA Parakeet TDT 0.6B v3 | 17.4 % | 4.2 % | 97 |
 | NVIDIA Canary 1B v2 | 18.7 % | 5.9 % | 129 |
 | WhisperX `large-v3`, pyannote voice detection | 19.3 % | 10.1 % | 523 |
@@ -113,6 +125,10 @@ Read these numbers as a ranking on one recording, not as the accuracy to
 expect in a meeting: it is one reader, read speech, older Czech and German
 proper names, which every model spells phonetically and which raise all the
 word error rates. Qwen3-ASR was much weaker on Czech than the other models.
+Parakeet Ultra cut the errors of Parakeet v3 by about a fifth (17.2 % to
+13.6 % WER in the same session) and comes close to Whisper `turbo`, at a
+quarter of `turbo`'s recognition time. The chunk length made no difference:
+with 5-minute chunks and full attention Ultra also scored 13.6 %.
 
 The timings above are not accuracy results: the first 60-minute recording is
 synthesized speech, which is easier than a real meeting. Not measured yet:
@@ -211,6 +227,15 @@ python3 scripts/benchmark_load.py web --url http://localhost:8000 \
 - **Parakeet TDT 0.6B v3**: recordings longer than 5 minutes are processed with
   local attention to keep memory bounded. With 10-minute chunks the peak is
   about 10 GB; lower the chunk length on smaller GPUs.
+- **Parakeet Ultra 0.6B**: Moondream's post-trained Parakeet TDT 0.6B v3
+  (CC-BY-4.0), same size and memory as Parakeet v3, run through the same
+  NeMo pipeline. Moondream publishes it only in the Hugging Face
+  transformers layout, so `scripts/download_parakeet_ultra_models.py` builds
+  the NeMo checkpoint (`PARAKEET_MODELS_DIR/parakeet-ultra/parakeet-ultra.nemo`,
+  2.5 GB) from it and the Parakeet v3 checkpoint; then enable
+  `parakeet-ultra` under Enabled Models. Not offered on the macOS worker.
+  Moondream's own runtime (Photon), which makes the smaller Parakeet Redux
+  fast on CPUs, is proprietary and is not used.
 - **Canary 1B v2**: needs the language chosen at upload. Each chunk is
   transcribed as speech windows of at most 20 s (Silero detector); on whole
   chunks the model dropped passages of meetings. Peak about 10 GB.

@@ -62,6 +62,15 @@ Specializovaný model pro **25 evropských jazyků** včetně češtiny s přesn
 - Jazyk nahrávky detekuje sám, volba jazyka při nahrání se u něj nepoužije
 - Podporuje live přepis: **Ne**
 
+### Parakeet Ultra 0.6B
+
+Parakeet TDT 0.6B dotrénovaný firmou Moondream: stejná velikost a rychlost, na češtině přesnější.
+
+- Na české audioknize měl o pětinu méně chyb než Parakeet (13,6 % místo 17,2 % chybovosti slov) a byl blízko modelu Whisper Turbo (13,0 %), viz [Hardware](../admin/hardware.md); čísla platí jen pro češtinu
+- Jazyk nahrávky detekuje sám a dlouhé nahrávky zpracovává po částech, stejně jako Parakeet
+- Administrátor ho musí nejdřív připravit (`python scripts/download_parakeet_ultra_models.py`)
+- Podporuje live přepis: **Ne**
+
 ### NVIDIA Canary 1B v2
 
 Větší model stejné rodiny pro **25 evropských jazyků** včetně češtiny s časovými značkami na úrovni slov.

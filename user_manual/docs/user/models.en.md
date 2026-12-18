@@ -62,6 +62,15 @@ A specialised model for **25 European languages** including Czech, with precise 
 - It detects the recording's language itself; the language chosen at upload is not used
 - Supports live transcription: **No**
 
+### Parakeet Ultra 0.6B
+
+Parakeet TDT 0.6B post-trained by Moondream: the same size and speed, more accurate on Czech.
+
+- On a Czech audiobook it made a fifth fewer errors than Parakeet (13.6 % instead of 17.2 % word error rate) and came close to Whisper Turbo (13.0 %); see [Hardware](../admin/hardware.md). These figures are for Czech only
+- It detects the recording's language itself and processes long recordings in chunks, like Parakeet
+- The administrator has to prepare it first (`python scripts/download_parakeet_ultra_models.py`)
+- Supports live transcription: **No**
+
 ### NVIDIA Canary 1B v2
 
 A larger model of the same family for **25 European languages** including Czech, with word-level timestamps.

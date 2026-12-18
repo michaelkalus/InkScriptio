@@ -74,6 +74,16 @@ nahrávka z LibriVox, 3 600 s):
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x rychleji než reálný čas | 44 657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x rychleji než reálný čas | 44 520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4,5x rychleji než reálný čas | 42 894 |
+| Parakeet Ultra 0.6B (Moondream) | 2 min 44 s | 22x rychleji než reálný čas | 45 260 |
+| Whisper `turbo` (faster-whisper, bez diarizace) | 2 min 9 s | 28x rychleji než reálný čas | 45 387 |
+
+Parakeet Ultra a Whisper `turbo` byly změřeny později (prosinec 2026) stejnými
+funkcemi, jaké používá worker; Parakeet v3 změřený znovu ve stejné relaci
+trval 2 min 47 s, řádky jsou tedy srovnatelné. Samotné rozpoznání řeči trvalo
+36 s s Parakeet Ultra, 42 s s Parakeet v3 a 2 min 9 s s `turbo`; zbytek úlohy
+u modelů Parakeet je diarizace. Čisté modely Whisper diarizaci nedělají.
+Špička paměti GPU byla asi 10,7 GB u obou modelů Parakeet (10minutové chunky)
+a 3,1 GB u `turbo`.
 
 Qwen3-ASR generuje text token po tokenu, takže je na dlouhých nahrávkách
 několikrát pomalejší než ostatní modely; při zpracování 10minutových chunků
@@ -97,6 +107,8 @@ nezapočítávají. Nižší hodnota je lepší.
 | Model | WER | CER | Slova chybějící v přepisu |
 |---|---|---|---|
 | WhisperX `large-v3`, detekce řeči Silero (výchozí) | 13,6 % | 3,6 % | 108 |
+| Whisper `turbo` (faster-whisper, beam 5) | 13,0 % | 3,1 % | 68 |
+| Parakeet Ultra 0.6B (Moondream) | 13,6 % | 3,2 % | 64 |
 | NVIDIA Parakeet TDT 0.6B v3 | 17,4 % | 4,2 % | 97 |
 | NVIDIA Canary 1B v2 | 18,7 % | 5,9 % | 129 |
 | WhisperX `large-v3`, detekce řeči pyannote | 19,3 % | 10,1 % | 523 |
@@ -113,7 +125,10 @@ přepnutím, kdy stejná úloha trvala 7 min 3 s a vrátila 42 259 znaků.
 lze čekat na schůzce: jde o jednu čtenářku, čtenou řeč, starší češtinu
 a německá vlastní jména, která každý model zapisuje foneticky a která zvyšují
 chybovost slov všem modelům. Qwen3-ASR byl na češtině výrazně slabší než
-ostatní modely.
+ostatní modely. Parakeet Ultra snížil chyby proti Parakeet v3 asi o pětinu
+(17,2 % na 13,6 % WER ve stejné relaci) a blíží se Whisper `turbo` za čtvrtinu
+jeho času rozpoznání. Délka chunku nehrála roli: s 5minutovými chunky a plnou
+pozorností měl Ultra také 13,6 %.
 
 Časy výše nejsou výsledky přesnosti: první 60minutová nahrávka je syntetická
 řeč, která je snazší než skutečná schůzka. Zatím neměřeno: menší modely
@@ -207,6 +222,15 @@ python3 scripts/benchmark_load.py web --url http://localhost:8000 \
 - **Parakeet TDT 0.6B v3**: nahrávky delší než 5 minut se zpracovávají
   s lokální pozorností (local attention), aby spotřeba paměti zůstala omezená.
   S 10minutovými chunky je špička asi 10 GB; na menších GPU délku chunku snižte.
+- **Parakeet Ultra 0.6B**: dotrénovaný Parakeet TDT 0.6B v3 od Moondream
+  (CC-BY-4.0), stejná velikost i paměť jako Parakeet v3, běží stejnou cestou
+  přes NeMo. Moondream ho vydává jen ve formátu Hugging Face transformers,
+  proto `scripts/download_parakeet_ultra_models.py` z něj a z checkpointu
+  Parakeet v3 sestaví checkpoint NeMo
+  (`PARAKEET_MODELS_DIR/parakeet-ultra/parakeet-ultra.nemo`, 2,5 GB); pak
+  povolte `parakeet-ultra` v Enabled Models. Na workeru pro macOS se nenabízí.
+  Vlastní runtime Moondream (Photon), díky kterému je menší Parakeet Redux
+  rychlý na CPU, je proprietární a nepoužívá se.
 - **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Každý chunk se
   přepisuje po úsecích řeči dlouhých nejvýš 20 s (detektor Silero); na celých
   chuncích model vynechával pasáže porad. Špička asi 10 GB.
