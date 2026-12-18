@@ -691,3 +691,87 @@ class DeepgramAbortTest(TransactionTestCase):
                 return ['done']
 
         self.assertEqual(async_to_sync(Engine('cs', AsyncMock()).abort)(), ['done'])
+
+
+class UploadRefusedLiveTextTest(LivePolicyBase):
+    """I3: a session with live text whose method is refused at upload goes to batch."""
+
+    LIVE_TEXT = [{'text': 'live words', 'start': 0.0, 'end': 1.0}]
+
+    def make_session(self, strategy, model):
+        return LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=strategy, model_name=model,
+            language='cs', streaming_segments=self.LIVE_TEXT)
+
+    def post(self, session):
+        self.client.login(username='lp', password='pw-lp-1')
+        with patch('core.views.magic.from_buffer', return_value='audio/webm'), \
+                patch('core.tasks.transcribe_audio.delay', return_value=MagicMock(id='t1')) as batch, \
+                patch('core.tasks.post_process_live_recording.delay',
+                      return_value=MagicMock(id='t2')) as live:
+            resp = self.client.post(reverse('core:record_upload'), {
+                'audio': SimpleUploadedFile('r.webm', wav_bytes(), content_type='audio/webm'),
+                'session_id': str(session.id), 'language': 'cs', 'mode': 'live'})
+        return resp, batch, live
+
+    def test_cloud_session_in_secure_mode_goes_local_batch(self):
+        session = self.make_session('cloud_fast', 'deepgram-nova3')
+        self.site_update(secure_mode_transcription=True)
+        resp, batch, live = self.post(session)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        batch.assert_called_once()
+        live.assert_not_called()
+        transcription = Transcription.objects.get(owner=self.user)
+        self.assertEqual(transcription.status, 'pending')
+        self.assertEqual(transcription.processing_strategy, 'local_secure')
+        self.assertEqual(transcription.segments, [])
+        self.assertEqual(transcription.text, '')
+        self.assertFalse(transcription.diarization_pending)
+        session.refresh_from_db()
+        self.assertEqual(session.streaming_segments, [])
+        self.assertEqual(session.transcription_id, transcription.id)
+
+        # A retry after a lost answer gets the same answer and stores nothing.
+        retry, batch_again, live_again = self.post(session)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(retry.json()['transcription_id'], str(transcription.id))
+        batch_again.assert_not_called()
+        live_again.assert_not_called()
+        self.assertEqual(Transcription.objects.filter(owner=self.user).count(), 1)
+
+    def test_local_session_with_removed_model_stays_local(self):
+        session = self.make_session('local_secure', 'turbo')
+        self.site_update(enabled_local_models=['large-v3'])
+        resp, batch, live = self.post(session)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        batch.assert_called_once()
+        live.assert_not_called()
+        transcription = Transcription.objects.get(owner=self.user)
+        self.assertEqual(transcription.processing_strategy, 'local_secure')
+        self.assertEqual(transcription.whisper_model, 'large-v3')
+        self.assertEqual(transcription.segments, [])
+
+    def test_allowed_session_keeps_live_text(self):
+        session = self.make_session('cloud_fast', 'deepgram-nova3')
+        resp, batch, live = self.post(session)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        live.assert_called_once()
+        batch.assert_not_called()
+        transcription = Transcription.objects.get(owner=self.user)
+        self.assertEqual(transcription.status, 'completed')
+        self.assertEqual(transcription.text, 'live words')
+
+    def test_queue_failure_restores_live_text(self):
+        session = self.make_session('cloud_fast', 'deepgram-nova3')
+        self.site_update(secure_mode_transcription=True)
+        self.client.login(username='lp', password='pw-lp-1')
+        with patch('core.views.magic.from_buffer', return_value='audio/webm'), \
+                patch('core.tasks.transcribe_audio.delay', side_effect=ConnectionError('down')):
+            resp = self.client.post(reverse('core:record_upload'), {
+                'audio': SimpleUploadedFile('r.webm', wav_bytes(), content_type='audio/webm'),
+                'session_id': str(session.id), 'language': 'cs', 'mode': 'live'})
+        self.assertEqual(resp.status_code, 503)
+        session.refresh_from_db()
+        self.assertEqual(session.streaming_segments, self.LIVE_TEXT)
+        self.assertIsNone(session.transcription_id)
+        self.assertFalse(Transcription.objects.filter(owner=self.user).exists())

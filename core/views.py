@@ -2580,14 +2580,16 @@ def record_upload(request):
     def session_method(sess):
         """(method, replaced_default, error response) for an upload to this live session.
 
-        With live text only diarization runs (method None). Without it a full batch
-        job starts, so the stored method must be allowed now; otherwise the
-        record-only fallback applies.
+        With live text whose method is still allowed only diarization runs (method
+        None). Otherwise a full batch job starts, so the stored method must be
+        allowed now, else the record-only fallback applies. Live text made by a
+        method that is no longer allowed is dropped: the whole recording is
+        transcribed again instead of answering 403 (that would lose the recording).
         """
-        if sess.streaming_segments:
-            return None, False, None
         try:
             check_method(request.user, sess.model_name, sess.strategy, sess.language)
+            if sess.streaming_segments:
+                return None, False, None
             return Method(sess.model_name, sess.strategy), False, None
         except MethodNotAllowed:
             pass
@@ -2719,7 +2721,8 @@ def record_upload(request):
         # Build transcription fields
         # Flags below change these segments in place; keep the stored ones for a rollback.
         previous_segments = copy.deepcopy(session.streaming_segments)
-        streaming_segments = session.streaming_segments or []
+        # A batch method (method set) never keeps live text, see session_method.
+        streaming_segments = (session.streaming_segments or []) if method is None else []
 
         # Parse pending flag timestamps from frontend and assign to nearest segments
         pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
@@ -2769,7 +2772,7 @@ def record_upload(request):
             transcription=transcription,
             status=LiveSession.Status.UPLOADING,
             audio_duration_seconds=duration,
-            streaming_segments=session.streaming_segments,
+            streaming_segments=streaming_segments,
         )
     except Exception:
         release_claim()

@@ -217,6 +217,20 @@ class RecordUploadTest(PolicyWebBase):
         self.assertFalse(LiveSession.objects.exists())
 
     def test_live_session_upload_keeps_its_stored_method(self):
+        # An allowed stored method keeps the live text (diarization only).
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM,
+            language='en', streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.language, t.text),
+                         (DEEPGRAM, CLOUD, 'en', 'Hi.'))
+
+    def test_live_session_upload_with_a_refused_method_drops_the_live_text(self):
+        # A stored method that is no longer allowed: the live text is dropped and the
+        # whole recording goes to an allowed local model (never a 403 that loses it).
         self.set_profile(model=SMALL, strategy=LOCAL)
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=OPENAI,
@@ -224,18 +238,19 @@ class RecordUploadTest(PolicyWebBase):
         resp = self.post_recording(session_id=str(session.id))
         self.assertEqual(resp.status_code, 200, resp.content)
         t = Transcription.objects.get(owner=self.user)
-        self.assertEqual((t.whisper_model, t.processing_strategy, t.language),
-                         (OPENAI, CLOUD, 'en'))
+        self.assertEqual(t.processing_strategy, LOCAL)
+        self.assertEqual((t.text, t.segments, t.status), ('', [], 'pending'))
 
-    def test_live_session_upload_keeps_secure_mode_check(self):
-        # A session with live text only gets diarization; its stored method stays checked.
+    def test_live_session_upload_in_secure_mode_goes_local(self):
+        # Secure mode refuses the cloud session's method: batch with a local model.
         self.set_profile(secure=True)
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs',
             streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
         resp = self.post_recording(session_id=str(session.id))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json(), {'error': 'Cloud processing is disabled in secure mode'})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.processing_strategy, t.segments, t.status), (LOCAL, [], 'pending'))
 
     def test_repeated_live_session_upload_returns_the_stored_recording(self):
         # A browser retry after a lost response gets the first answer again.
