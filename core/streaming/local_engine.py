@@ -17,27 +17,19 @@ import soundfile as sf
 
 from .audio_decoder import AudioDecoder
 from .base import StreamingEngine
+from .live_models import loaded_model_name
 from .vad import VoiceActivityDetector
 
 logger = logging.getLogger(__name__)
 
 SAMPLE_RATE = 16000
 
-# Mapping from UI model names to faster-whisper model identifiers.
-# WhisperX and Qwen3 model names use a different convention than
-# faster-whisper — we map them for the streaming engine which always
-# uses faster-whisper directly.
-_LIVE_MODEL_MAP = {
-    'whisperx-large-v3': 'large-v3',
-}
-
-
 class LocalStreamingEngine(StreamingEngine):
     """Local faster-whisper streaming via AudioDecoder + VAD pipeline."""
 
     def __init__(self, language: str, on_transcript, model_name: str = 'turbo'):
         super().__init__(language, on_transcript)
-        self.model_name = _LIVE_MODEL_MAP.get(model_name, model_name)
+        self.model_name = loaded_model_name(model_name)
         self.segments: list[dict] = []
         self.segment_index = 0
         self._running = False
