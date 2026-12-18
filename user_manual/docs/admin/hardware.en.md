@@ -83,8 +83,13 @@ twice the expected text; this did not happen on real speech.
 
 ### Accuracy on the audiobook
 
-The same 60-minute audiobook, compared with the original text of the book
-(6,974 words). Word error rate (WER) and character error rate (CER) after
+!!! note "Czech only"
+    All accuracy figures on this page (WER, CER) were measured on **Czech**
+    speech: the Czech audiobook described above. They say nothing about
+    English or other languages, where the ranking of the models can differ.
+
+The same 60-minute Czech audiobook, compared with the original Czech text of
+the book (6,974 words). Word error rate (WER) and character error rate (CER) after
 lowercasing and removing punctuation; the reader's announcements that are not
 in the book were left out. Lower is better.
 
@@ -129,7 +134,7 @@ loading and diarization included:
 | WhisperX `large-v3` (MLX `large-v3` + diarization) | 12 min 13 s | 11 min 31 s | 5x faster than real time | 1.3x to 2.1x slower |
 | NVIDIA Canary 1B v2 | not offered | not offered | | |
 
-Accuracy on the same audiobook, scored the same way as above:
+Accuracy on the same Czech audiobook, scored the same way as above:
 
 | Model | WER | CER | Words missing from the transcript | Characters transcribed |
 |---|---|---|---|---|

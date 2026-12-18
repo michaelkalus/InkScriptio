@@ -83,7 +83,13 @@ očekávaného textu; na skutečné řeči se to nestalo.
 
 ### Přesnost na audioknize
 
-Stejná 60minutová audiokniha porovnaná s původním textem knihy (6 974 slov).
+!!! note "Jen čeština"
+    Všechny údaje o přesnosti na této stránce (WER, CER) jsou změřené na
+    **české** řeči, na české audioknize popsané výše. O angličtině ani jiných
+    jazycích nic neříkají, pořadí modelů tam může být jiné.
+
+Stejná 60minutová česká audiokniha porovnaná s původním českým textem knihy
+(6 974 slov).
 Chybovost slov (WER) a chybovost znaků (CER) po převodu na malá písmena
 a odstranění interpunkce; hlášení čtenářky, která v knize nejsou, se
 nezapočítávají. Nižší hodnota je lepší.
@@ -127,7 +133,7 @@ výše. Časy celé úlohy v aplikaci včetně načtení modelu a diarizace:
 | WhisperX `large-v3` (MLX `large-v3` + diarizace) | 12 min 13 s | 11 min 31 s | 5x rychleji než reálný čas | 1,3x až 2,1x pomaleji |
 | NVIDIA Canary 1B v2 | nenabízí se | nenabízí se | | |
 
-Přesnost na stejné audioknize a stejným postupem jako výše:
+Přesnost na stejné české audioknize a stejným postupem jako výše:
 
 | Model | WER | CER | Slova chybějící v přepisu | Přepsaných znaků |
 |---|---|---|---|---|
