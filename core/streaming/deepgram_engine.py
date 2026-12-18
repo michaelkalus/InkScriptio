@@ -126,6 +126,27 @@ class DeepgramStreamingEngine(StreamingEngine):
         if self._socket and self._started:
             await self._socket.send_media(chunk)
 
+    async def abort(self) -> list[dict]:
+        """Close at once, without CloseStream and without waiting for final results.
+
+        Used when the session is ended by policy: the results would be dropped.
+        """
+        if self._socket and self._started:
+            self._started = False
+            if self._listen_task:
+                self._listen_task.cancel()
+                try:
+                    await self._listen_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            if self._context_manager:
+                try:
+                    await self._context_manager.__aexit__(None, None, None)
+                except Exception as e:
+                    logger.warning('[InkScriptio] Error closing Deepgram context: %s', type(e).__name__)
+            logger.info('[InkScriptio] Deepgram streaming aborted.')
+        return self.segments
+
     async def stop(self) -> list[dict]:
         if self._socket and self._started:
             self._started = False
