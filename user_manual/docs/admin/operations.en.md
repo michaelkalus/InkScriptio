@@ -50,7 +50,9 @@ the number of changes after that release. The image contains no git history,
 so without `APP_VERSION` the application only knows the latest release listed
 in `CHANGELOG.md` and shows for example `v0.6.0+dev` when the code is newer.
 
-Database migrations run automatically when the `web` container starts. New
+Database migrations run automatically when the `web` container starts; the
+Celery containers wait until they are applied (at most 15 minutes,
+`MIGRATION_WAIT_SECONDS`) and only then start. New
 settings appear in `.env.example`; compare it with your `.env` after each
 upgrade. Downgrading across migrations is not supported: restore the backup
 taken before the upgrade instead.

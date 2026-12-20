@@ -78,6 +78,9 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
     # --max-tasks-per-child: the worker process is replaced after 10 jobs, so GPU
     # memory that a model library does not give back cannot build up for weeks.
     command: celery -A inkscriptio worker -Q local_queue --concurrency=1 --max-tasks-per-child=10 -l info
@@ -111,6 +114,9 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
     command: celery -A inkscriptio worker -Q summary_queue --concurrency=1 -l info
     volumes:
       - ${DATA_DIR:-./data}/media:/app/media
@@ -128,6 +134,9 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
     command: celery -A inkscriptio worker -Q celery --concurrency=4 -l info
     volumes:
       - ${DATA_DIR:-./data}/media:/app/media
@@ -144,6 +153,9 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
     command: celery -A inkscriptio beat -l info
     volumes:
       - ${DATA_DIR:-./data}/logs:/app/logs
