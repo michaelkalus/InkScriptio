@@ -26,6 +26,22 @@ class FakeTranscription:
     def update_step(self, *a, **k): pass
 
 
+def _store_chunk_result(t, index, start, segments, end=None):
+    """In-memory stand-in for tasks._store_chunk_result (that one locks the database row)."""
+    from core.utils import chunk_result_entry, is_indexed_chunk_result
+    t.chunk_results = [x for x in (t.chunk_results or [])
+                       if not (is_indexed_chunk_result(x) and x["index"] == index)]
+    t.chunk_results.append(chunk_result_entry(index, start, segments, end))
+
+
+def _record_failed_chunk(t, info):
+    t.failed_chunks = [e for e in (t.failed_chunks or []) if e.get("index") != info["index"]] + [dict(info)]
+
+
+tasks._store_chunk_result = _store_chunk_result
+tasks._record_failed_chunk = _record_failed_chunk
+
+
 def turbo(path):
     model = tasks.get_whisper_model("turbo")
     segments, info = model.transcribe(path, language="cs", beam_size=5)
@@ -56,7 +72,8 @@ for m in models:
         stem = os.path.basename(audio).rsplit(".", 1)[0]
         out = os.path.join(outdir, stem, m + ".json")
         if os.path.exists(out):
-            continue
+            if json.load(open(out, encoding="utf-8")).get("error") is None:
+                continue                            # done; failed runs are repeated
         os.makedirs(os.path.dirname(out), exist_ok=True)
         torch.cuda.reset_peak_memory_stats()
         t = time.time()
