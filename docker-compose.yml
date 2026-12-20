@@ -39,6 +39,9 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # The one container that runs migrations; set here so .env cannot switch it off
+      RUN_MIGRATIONS: "true"
     ports:
       # WEB_BIND_IP: bind address for the published port. Default 0.0.0.0 (all
       # interfaces); set to the host's LAN IP so only the reverse proxy network

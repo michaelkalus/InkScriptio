@@ -51,8 +51,8 @@ zná aplikace jen poslední vydání uvedené v `CHANGELOG.md` a u novějšího 
 ukáže například `v0.6.0+dev`.
 
 Migrace databáze proběhnou automaticky při startu kontejneru `web`; kontejnery
-Celery počkají, až budou hotové (nejvýš 15 minut, `MIGRATION_WAIT_SECONDS`),
-a teprve pak se spustí. Nová
+Celery i nativní macOS worker počkají, až budou hotové (nejvýš 15 minut,
+`MIGRATION_WAIT_SECONDS`), a teprve pak se spustí. Nová
 nastavení se objevují v `.env.example`; po každé aktualizaci ho porovnejte se
 svým `.env`. Návrat ke starší verzi přes migrace není podporován: obnovte
 místo toho zálohu pořízenou před aktualizací.

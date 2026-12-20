@@ -13,18 +13,7 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     echo "Running database migrations..."
     python manage.py migrate --noinput
 else
-    WAIT_LIMIT="${MIGRATION_WAIT_SECONDS:-900}"
-    WAITED=0
-    echo "Waiting for database migrations (applied by the web container)..."
-    until python manage.py migrate --check >/dev/null 2>&1; do
-        if [ "$WAITED" -ge "$WAIT_LIMIT" ]; then
-            echo "ERROR: migrations still not applied after ${WAIT_LIMIT}s - is the web container running?"
-            exit 1
-        fi
-        sleep 5
-        WAITED=$((WAITED + 5))
-    done
-    echo "Database migrations are applied."
+    python scripts/wait_for_migrations.py manage.py
 fi
 
 # Collect static files
