@@ -97,6 +97,28 @@ ZONOS reactions need one more step: `scripts/cut_first_burst.py` keeps the first
 
 ## Licence and use
 
-- The script, the reference and the timeline files were written by the InkScriptio authors. They are licensed under CC BY-NC 4.0.
-- The rendered audio is generated speech, produced under each provider's terms as of December 2026. It is shared for non-commercial evaluation and labelled as synthetic.
-- **Evaluation only.** Do not train or fine-tune on this data, and do not select checkpoints with it. A model that has seen it can no longer be compared on it.
+**Our part.** We wrote the script, the reference, the timeline files and the manifest. They are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Attribution: "InkScriptio synthetic Czech meeting benchmark (meeting_v2)", with a link to this repository.
+
+**Additional permission.** We grant the following in addition to CC BY-NC 4.0: anyone, including companies, may use the dataset to evaluate any speech recognition or diarization model, commercial models included, and may publish the results with attribution.
+
+**The audio was made by third parties.** Each clip was generated with one of the providers below, and that provider's terms apply on top of our licence. `manifest.tsv` (column `source`) and `reference/meeting_v2.segments.json` (field `file`) show which provider made each clip.
+
+| Source | Speakers | Terms (as of December 2026) |
+|---|---|---|
+| ElevenLabs `eleven_v4` | S2, S4 | [ElevenLabs Terms of Service](https://elevenlabs.io/terms-of-use): output must not be used to research or develop products or models that compete with ElevenLabs. |
+| Google Cloud Text-to-Speech, Chirp 3 HD | S1, S3 | [Google Cloud terms](https://cloud.google.com/terms/service-terms): generated audio must not be used to train or improve a competing speech synthesis system. |
+| ZONOS3-Mini (Zyphra) | S5, S6 | Model under Apache-2.0. No restriction on output. |
+
+| Use | Allowed? |
+|---|---|
+| Measure any model, commercial models included, in a company too | Yes |
+| Publish results (papers, comparisons, product pages) | Yes, with attribution |
+| Share the dataset, changed or not (new variants, a corrected reference) | Yes, non-commercially, with attribution, under CC BY-NC 4.0 |
+| Train or fine-tune any model on it, or select checkpoints or settings with it | **No**: the ElevenLabs terms and the purpose of the set rule it out |
+| Use it to build or improve a speech synthesis or voice cloning system | **No** (provider terms) |
+| Sell the dataset or include it in a paid product | **No** (NC) |
+| Present the voices as real people | **No** |
+
+The audio is labelled as synthetic in this card and in the dataset metadata. Keep that label when you share it.
+
+This summary is not legal advice. The licence text and the providers' current terms decide.
