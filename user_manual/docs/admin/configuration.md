@@ -403,7 +403,7 @@ Všechna trvalá data jsou pod `DATA_DIR` (výchozí `./data` vedle
 | `logs/` | Logy aplikace |
 | `redis/` | Stav front |
 | `static/` | Shromážděné statické soubory |
-| `torch_cache/` | Model pro detekci hlasové aktivity, který používá lokální živý přepis |
+| `torch_cache/` | Model pro detekci hlasové aktivity, který používá lokální živý přepis, a modely diarizace mluvčích pyannote (`torch_cache/pyannote/`) |
 | `ollama/` | Modely Ollamy (jen s profilem `ollama`) |
 
 ```ini

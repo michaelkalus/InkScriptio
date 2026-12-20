@@ -440,7 +440,7 @@ All persistent data is under `DATA_DIR` (default `./data` next to
 | `logs/` | Application logs |
 | `redis/` | Queue state |
 | `static/` | Collected static files |
-| `torch_cache/` | Voice-activity-detection model used by local live transcription |
+| `torch_cache/` | Voice-activity-detection model used by local live transcription, and the pyannote speaker diarization models (`torch_cache/pyannote/`) |
 | `ollama/` | Ollama models (only with the `ollama` profile) |
 
 ```ini
