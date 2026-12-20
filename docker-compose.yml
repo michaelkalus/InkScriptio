@@ -42,6 +42,8 @@ services:
     environment:
       # The one container that runs migrations; set here so .env cannot switch it off
       RUN_MIGRATIONS: "true"
+      # ...and the one that downloads the speech models into ./data/models
+      DOWNLOAD_MODELS: "true"
     ports:
       # WEB_BIND_IP: bind address for the published port. Default 0.0.0.0 (all
       # interfaces); set to the host's LAN IP so only the reverse proxy network
@@ -84,6 +86,8 @@ services:
     environment:
       # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
       RUN_MIGRATIONS: "false"
+      # Only web downloads models (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     # --max-tasks-per-child: the worker process is replaced after 10 jobs, so GPU
     # memory that a model library does not give back cannot build up for weeks.
     command: celery -A inkscriptio worker -Q local_queue --concurrency=1 --max-tasks-per-child=10 -l info
@@ -120,6 +124,8 @@ services:
     environment:
       # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
       RUN_MIGRATIONS: "false"
+      # Only web downloads models (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     command: celery -A inkscriptio worker -Q summary_queue --concurrency=1 -l info
     volumes:
       - ${DATA_DIR:-./data}/media:/app/media
@@ -140,9 +146,14 @@ services:
     environment:
       # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
       RUN_MIGRATIONS: "false"
+      # Only web downloads models (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     command: celery -A inkscriptio worker -Q celery --concurrency=4 -l info
     volumes:
       - ${DATA_DIR:-./data}/media:/app/media
+      # pyannote cache (/root/.cache/torch/pyannote) for cloud providers without
+      # built-in diarization (Google STT); shared with web, which downloads it
+      - ${DATA_DIR:-./data}/torch_cache:/root/.cache/torch
       - ${DATA_DIR:-./data}/logs:/app/logs
       # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
       # - ./google_creds.json:/app/google_creds.json:ro
@@ -159,6 +170,8 @@ services:
     environment:
       # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
       RUN_MIGRATIONS: "false"
+      # Only web downloads models (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     command: celery -A inkscriptio beat -l info
     volumes:
       - ${DATA_DIR:-./data}/logs:/app/logs

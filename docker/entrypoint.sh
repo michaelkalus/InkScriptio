@@ -39,61 +39,72 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ] && [ -n "$DJANGO_SUPERUSER_USERNAME" ]
     esac
 fi
 
-# Download Whisper models (comma-separated list, e.g. "base,large-v3,turbo")
-MODEL_DIR="/app/models/whisper"
-DOWNLOAD_MODELS="${WHISPER_DOWNLOAD_MODELS:-${WHISPER_DEFAULT_MODEL:-base}}"
-IFS=',' read -ra MODELS <<< "$DOWNLOAD_MODELS"
-for model in "${MODELS[@]}"; do
-    model=$(echo "$model" | xargs)  # trim whitespace
-    model="${model#=}"              # strip a stray leading '=' (guards against a WHISPER_DEFAULT_MODEL==value typo)
-    model="${model#whisperx-}"      # WhisperX runs on the faster-whisper size (whisperx-large-v3 -> large-v3)
-    if [ -z "$model" ]; then
-        continue
-    fi
-    echo "Checking Whisper model: $model ..."
-    python scripts/download_models.py "$model" || echo "WARNING: Whisper model '$model' download failed."
-done
+# Model downloads run in one container only. docker-compose.yml sets
+# DOWNLOAD_MODELS=true on web, which shares ./data/models with celery-local, and
+# false on every Celery container: before, each of them fetched the models at
+# start, the ones without the models volume into their own layer (~3 GB each).
+# Default true, so a single container started on its own still gets them.
+if [ "${DOWNLOAD_MODELS:-true}" = "true" ]; then
+    # Download Whisper models (comma-separated list, e.g. "base,large-v3,turbo")
+    MODEL_DIR="/app/models/whisper"
+    WHISPER_MODEL_LIST="${WHISPER_DOWNLOAD_MODELS:-${WHISPER_DEFAULT_MODEL:-base}}"
+    IFS=',' read -ra MODELS <<< "$WHISPER_MODEL_LIST"
+    for model in "${MODELS[@]}"; do
+        model=$(echo "$model" | xargs)  # trim whitespace
+        model="${model#=}"              # strip a stray leading '=' (guards against a WHISPER_DEFAULT_MODEL==value typo)
+        model="${model#whisperx-}"      # WhisperX runs on the faster-whisper size (whisperx-large-v3 -> large-v3)
+        if [ -z "$model" ]; then
+            continue
+        fi
+        echo "Checking Whisper model: $model ..."
+        python scripts/download_models.py "$model" || echo "WARNING: Whisper model '$model' download failed."
+    done
 
-# Download Pyannote models if HF token is set and models not present
-PYANNOTE_DIR="/app/models/pyannote"
-if [ -n "$WHISPERX_HF_TOKEN" ]; then
-    if [ ! -d "$PYANNOTE_DIR" ] || [ -z "$(ls -A $PYANNOTE_DIR 2>/dev/null)" ]; then
-        echo "Pyannote models not found. Downloading (diarization support)..."
-        python scripts/download_pyannote_models.py || echo "WARNING: Pyannote model download failed. You can download manually later."
-    else
-        echo "Pyannote models found in $PYANNOTE_DIR"
+    # Download Pyannote models if HF token is set and models not present
+    # Same cache as diarization at run time (pyannote default, see
+    # scripts/download_pyannote_models.py); the pipeline repository marks it present
+    PYANNOTE_DIR="${PYANNOTE_CACHE:-/root/.cache/torch/pyannote}"
+    if [ -n "$WHISPERX_HF_TOKEN" ]; then
+        if [ ! -d "$PYANNOTE_DIR/models--pyannote--speaker-diarization-3.1" ]; then
+            echo "Pyannote models not found. Downloading (diarization support)..."
+            python scripts/download_pyannote_models.py || echo "WARNING: Pyannote model download failed. You can download manually later."
+        else
+            echo "Pyannote models found in $PYANNOTE_DIR"
+        fi
     fi
-fi
 
-# Download Qwen3-ASR model if enabled and not present
-QWEN3_DIR="/app/models/qwen3"
-if [ "${DOWNLOAD_QWEN3_MODEL:-false}" = "true" ]; then
-    if [ ! -d "$QWEN3_DIR/Qwen3-ASR-1.7B" ]; then
-        echo "Qwen3-ASR model not found. Downloading..."
-        python scripts/download_qwen3_models.py || echo "WARNING: Qwen3-ASR model download failed. You can download manually later."
-    else
-        echo "Qwen3-ASR model found in $QWEN3_DIR"
+    # Download Qwen3-ASR model if enabled and not present
+    QWEN3_DIR="/app/models/qwen3"
+    if [ "${DOWNLOAD_QWEN3_MODEL:-false}" = "true" ]; then
+        if [ ! -d "$QWEN3_DIR/Qwen3-ASR-1.7B" ]; then
+            echo "Qwen3-ASR model not found. Downloading..."
+            python scripts/download_qwen3_models.py || echo "WARNING: Qwen3-ASR model download failed. You can download manually later."
+        else
+            echo "Qwen3-ASR model found in $QWEN3_DIR"
+        fi
     fi
-fi
 
-PARAKEET_DIR="/app/models/parakeet"
-if [ "${DOWNLOAD_PARAKEET_MODEL:-false}" = "true" ]; then
-    if [ ! -d "$PARAKEET_DIR/parakeet-tdt-0.6b-v3" ]; then
-        echo "Downloading Parakeet TDT 0.6B model..."
-        python scripts/download_parakeet_models.py || echo "WARNING: Parakeet model download failed. You can download manually later."
-    else
-        echo "Parakeet model found in $PARAKEET_DIR"
+    PARAKEET_DIR="/app/models/parakeet"
+    if [ "${DOWNLOAD_PARAKEET_MODEL:-false}" = "true" ]; then
+        if [ ! -d "$PARAKEET_DIR/parakeet-tdt-0.6b-v3" ]; then
+            echo "Downloading Parakeet TDT 0.6B model..."
+            python scripts/download_parakeet_models.py || echo "WARNING: Parakeet model download failed. You can download manually later."
+        else
+            echo "Parakeet model found in $PARAKEET_DIR"
+        fi
     fi
-fi
 
-CANARY_DIR="/app/models/canary"
-if [ "${DOWNLOAD_CANARY_MODEL:-false}" = "true" ]; then
-    if [ ! -f "$CANARY_DIR/canary-1b-v2/canary-1b-v2.nemo" ]; then
-        echo "Downloading Canary 1B v2 model (~6.4 GB)..."
-        python scripts/download_canary_models.py || echo "WARNING: Canary model download failed. You can download manually later."
-    else
-        echo "Canary model found in $CANARY_DIR"
+    CANARY_DIR="/app/models/canary"
+    if [ "${DOWNLOAD_CANARY_MODEL:-false}" = "true" ]; then
+        if [ ! -f "$CANARY_DIR/canary-1b-v2/canary-1b-v2.nemo" ]; then
+            echo "Downloading Canary 1B v2 model (~6.4 GB)..."
+            python scripts/download_canary_models.py || echo "WARNING: Canary model download failed. You can download manually later."
+        else
+            echo "Canary model found in $CANARY_DIR"
+        fi
     fi
+else
+    echo "Model downloads skipped (DOWNLOAD_MODELS=false; the web container fetches them)"
 fi
 
 # Execute the command passed to docker run
