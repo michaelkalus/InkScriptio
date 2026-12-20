@@ -1292,9 +1292,46 @@ def _record_nemo_chunk_report(transcription, chunk_report):
     transcription.save(update_fields=['total_chunks', 'failed_chunks'])
 
 
+# Canary decodes short speech windows instead of whole chunks: given minutes of
+# audio, its decoder sometimes ends a window early and whole passages of quick
+# turn-taking are lost (issue #67).
+CANARY_WINDOW_SECONDS = 20.0
+SPEECH_WINDOW_BATCH = 8
+
+
+def _speech_window_files(wav_path: str, max_seconds: float, out_dir: str, prefix: str) -> list:
+    """
+    Cut the speech of a 16 kHz WAV into windows of at most max_seconds, found by
+    the Silero detector that ships with faster-whisper, and write each window to
+    its own WAV. Returns [(path, start, end)] with times relative to wav_path;
+    empty when the file has no speech.
+    """
+    import wave
+    import numpy as np
+    from faster_whisper.audio import decode_audio
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    from core.apple_silicon import merge_speech_chunks
+
+    sr = 16000
+    audio = decode_audio(wav_path, sampling_rate=sr)
+    stamps = get_speech_timestamps(audio, VadOptions(max_speech_duration_s=max_seconds), sampling_rate=sr)
+    windows = merge_speech_chunks([(s["start"] / sr, s["end"] / sr) for s in stamps], max_seconds)
+    files = []
+    for n, (start, end) in enumerate(windows):
+        path = os.path.join(out_dir, f"{prefix}_{n:05d}.wav")
+        pcm = (np.clip(audio[int(start * sr):int(end * sr)], -1.0, 1.0) * 32767).astype(np.int16)
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes(pcm.tobytes())
+        files.append((path, start, end))
+    return files
+
+
 def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: str, nemo_filename: str,
                      hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool,
-                     chunk_report: dict = None):
+                     chunk_report: dict = None, speech_window_seconds: float = None):
     """
     Shared NeMo pipeline for Parakeet and Canary.
 
@@ -1309,6 +1346,10 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
       5 min and a one-shot local-attention retry on CUDA OOM.
     - Word-level timestamps -> sentence segments, pyannote diarization on the
       original file, smart speaker merging.
+    - speech_window_seconds (Canary): each chunk is cut into speech windows of at
+      most this length (Silero detector) and the windows are decoded in batches
+      of SPEECH_WINDOW_BATCH; word times are offset by chunk + window start.
+      Silence between windows is not sent to the model.
     - chunk_report (optional dict, filled in place): 'total' = number of chunks,
       'failed' = chunks for which the model returned no output at all, in the
       Transcription.failed_chunks shape. A chunk with empty text (silence) is
@@ -1380,17 +1421,30 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
             half_overlap = overlap_seconds / 2.0
             for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
                 logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
-                try:
-                    output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
-                except torch.OutOfMemoryError:
-                    if not attention_switching or local_attention:
-                        raise
-                    # Last resort for a GPU shared with other models (e.g. Ollama)
-                    logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
-                    gc.collect()
-                    torch.cuda.empty_cache()
-                    _use_local_attention("CUDA OOM fallback")
-                    output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                if speech_window_seconds:
+                    windows = _speech_window_files(chunk_path, speech_window_seconds, work_dir, f"win{i:03d}")
+                    output = []
+                    for b in range(0, len(windows), SPEECH_WINDOW_BATCH):
+                        batch = windows[b:b + SPEECH_WINDOW_BATCH]
+                        kwargs = {**transcribe_kwargs, "batch_size": len(batch)}
+                        part = asr_model.transcribe([w[0] for w in batch], **kwargs) or []
+                        # A window the model returned nothing for counts as silence
+                        output.extend(zip(part, (w[1] for w in batch)))
+                    if not windows:
+                        continue
+                else:
+                    try:
+                        output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                    except torch.OutOfMemoryError:
+                        if not attention_switching or local_attention:
+                            raise
+                        # Last resort for a GPU shared with other models (e.g. Ollama)
+                        logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        _use_local_attention("CUDA OOM fallback")
+                        output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                    output = [(output[0], 0.0)] if output else []
                 if not output:
                     logger.warning(f"{label}: no output for chunk {i + 1}/{len(chunks)} "
                                    f"({chunk_start:.0f}-{chunk_end:.0f}s)")
@@ -1402,30 +1456,31 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
                         "retryable": False,
                     })
                     continue
-                result = output[0]
-                chunk_text = getattr(result, 'text', '').strip()
-                chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
-                if not chunk_words:
-                    if chunk_text:
-                        text_parts.append(chunk_text)
-                    continue
                 # Overlap de-duplication: consecutive chunks share `overlap_seconds` of
                 # audio; each chunk keeps the words whose midpoint lies on its side of
                 # the middle of that shared region.
                 lower = chunk_start + half_overlap if i > 0 else None
                 upper = chunk_end - half_overlap if i < len(chunks) - 1 else None
-                kept = []
-                for w in chunk_words:
-                    start = w.get('start', 0.0) + chunk_start
-                    end = w.get('end', 0.0) + chunk_start
-                    mid = (start + end) / 2.0
-                    if lower is not None and mid < lower:
+                for result, window_start in output:
+                    offset = chunk_start + window_start
+                    chunk_text = getattr(result, 'text', '').strip()
+                    chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
+                    if not chunk_words:
+                        if chunk_text:
+                            text_parts.append(chunk_text)
                         continue
-                    if upper is not None and mid >= upper:
-                        continue
-                    kept.append({**w, 'start': start, 'end': end})
-                word_timestamps.extend(kept)
-                text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
+                    kept = []
+                    for w in chunk_words:
+                        start = w.get('start', 0.0) + offset
+                        end = w.get('end', 0.0) + offset
+                        mid = (start + end) / 2.0
+                        if lower is not None and mid < lower:
+                            continue
+                        if upper is not None and mid >= upper:
+                            continue
+                        kept.append({**w, 'start': start, 'end': end})
+                    word_timestamps.extend(kept)
+                    text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
 
         finally:
             # Unload model VRAM, also when a chunk failed. The class-level caches
@@ -1503,8 +1558,9 @@ def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None)
     """
     NVIDIA Canary 1B v2 (NeMo, EncDecMultiTask). Needs an explicit language:
     source_lang == target_lang gives plain transcription (no translation).
-    Canary has its own dynamic long-form chunking and no attention switching;
-    our chunking still applies to bound VRAM. See _transcribe_nemo().
+    No attention switching. Each chunk is decoded as speech windows of at most
+    CANARY_WINDOW_SECONDS: on whole chunks Canary dropped passages of quick
+    turn-taking (issue #67). See _transcribe_nemo().
     """
     return _transcribe_nemo(
         audio_path,
@@ -1516,6 +1572,7 @@ def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None)
         transcribe_kwargs={"source_lang": language, "target_lang": language, "timestamps": True, "batch_size": 1},
         attention_switching=False,
         chunk_report=chunk_report,
+        speech_window_seconds=CANARY_WINDOW_SECONDS,
     )
 
 
