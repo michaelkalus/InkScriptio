@@ -3,9 +3,18 @@ set -e
 
 echo "=== InkScriptio Entrypoint ==="
 
-# Run migrations
-echo "Running database migrations..."
-python manage.py migrate --noinput
+# Run migrations in one container only. Every service starts from this image;
+# when all of them ran `migrate` at once they raced each other (duplicate
+# table / column errors and a restart). docker-compose.yml sets
+# RUN_MIGRATIONS=false on the workers, which wait here until the web
+# container has applied every migration. Default true, so a single container
+# started on its own still migrates.
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+    echo "Running database migrations..."
+    python manage.py migrate --noinput
+else
+    python scripts/wait_for_migrations.py manage.py
+fi
 
 # Collect static files
 echo "Collecting static files..."
@@ -15,8 +24,9 @@ python manage.py collectstatic --noinput
 echo "Compiling translation messages..."
 python manage.py compilemessages --ignore=.venv 2>/dev/null || echo "WARNING: compilemessages skipped"
 
-# Create superuser if env vars are set and user doesn't exist yet
-if [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
+# Create superuser if env vars are set and user doesn't exist yet (only in the
+# container that migrates, so two containers never try it at once)
+if [ "${RUN_MIGRATIONS:-true}" = "true" ] && [ -n "$DJANGO_SUPERUSER_USERNAME" ] && [ -n "$DJANGO_SUPERUSER_PASSWORD" ]; then
     case "$DJANGO_SUPERUSER_PASSWORD" in
         change-me*|changeme*|admin|password)
             echo "WARNING: DJANGO_SUPERUSER_PASSWORD is a placeholder - superuser NOT created."

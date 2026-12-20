@@ -118,6 +118,9 @@ mkdir -p "$MEDIA_ROOT" "$MLX_MODELS_DIR" "$PYANNOTE_MODELS_DIR" "$REPO_DIR/logs"
 
 echo "InkScriptio macOS worker: media=$MEDIA_ROOT models=$MLX_MODELS_DIR db=127.0.0.1:$DB_PORT broker=${CELERY_BROKER_URL#*@}"
 
+# Migrations are applied by the web container; do not take jobs against an old schema
+"$VENV/bin/python" "$REPO_DIR/scripts/wait_for_migrations.py" "$REPO_DIR/manage.py"
+
 # --pool=threads with one thread: Metal does not survive fork() (no prefork), and
 # unlike --pool=solo the main thread keeps answering inspect/ping while a job runs,
 # so cleanup_orphaned_transcriptions does not mistake a running job for an orphan.

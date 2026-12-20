@@ -53,6 +53,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Docker: only the `web` container runs database migrations at start. Every container used to run `migrate` at once, so an upgrade with several migrations failed in some of them (`already exists` errors) and they restarted before coming up. `web` sets `RUN_MIGRATIONS=true` and the Celery containers `RUN_MIGRATIONS=false` in `docker-compose.yml` (a value in `.env` does not change either); the Celery containers and the native macOS worker wait in `scripts/wait_for_migrations.py` until the migrations are applied (wall-clock limit `MIGRATION_WAIT_SECONDS`, default 900; then they exit with the last check's output and Docker restarts them). The admin account from `DJANGO_SUPERUSER_*` is also created by `web` only. A container started on its own still migrates (`RUN_MIGRATIONS` defaults to `true`)
 - API v1 upload: a refused upload no longer leaves a stored file behind (the language refusal used to come after the file was saved)
 - The deletion date shown with a transcription follows the retention of its owner (it used the settings of whoever was looking, which only matters now that transcriptions can be shared)
 - Deactivating an account now also ends its running sessions when the user signed in through SSO. Until now such a session kept working (pages, uploads, new API keys) until it expired; new sign-ins were already refused
