@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from accounts.models import ApiKey
 from core.models import SiteSettings
+from core.tests.ratelimit_clock import frozen_ratelimit_clock
 
 User = get_user_model()
 
@@ -134,6 +135,7 @@ class ApiV1AuthTests(TestCase):
         profile.save()
         self.assertEqual(self.get('/api/v1/me', self.read_key).status_code, 200)
 
+    @frozen_ratelimit_clock()
     def test_rate_limited_is_json_with_retry_after(self):
         for _ in range(30):
             self.assertEqual(self.get('/api/v1/me', self.read_key).status_code, 200)
@@ -148,6 +150,7 @@ class ApiV1AuthTests(TestCase):
         self.assertEqual(resp.status_code, 403)
         self.assertEqual(resp.json(), {'error': 'api disabled'})
 
+    @frozen_ratelimit_clock()
     def test_failed_auth_ip_limit_is_json_with_retry_after(self):
         bad = 'ink_' + 'x' * 40
         for _ in range(30):

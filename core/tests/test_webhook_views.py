@@ -16,6 +16,7 @@ from accounts.models import AuditEvent
 from auditlog.models import LogEntry
 from core.automations import engine
 from core.automations.webhooks import PostResult
+from core.tests.ratelimit_clock import frozen_ratelimit_clock
 from core.models import (
     Automation, AutomationStep, SiteSettings, Transcription, WebhookDelivery, WebhookEndpoint,
 )
@@ -416,6 +417,7 @@ class PingTest(WebhookViewBase):
         post.assert_not_called()
         self.assertContains(resp, 'The endpoint must be created again.')
 
+    @frozen_ratelimit_clock()
     def test_ping_rate_limited(self):
         endpoint = self.endpoint()
         with patch(POST, return_value=OK) as post:
