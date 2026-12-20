@@ -89,9 +89,12 @@ class RunDiarizationOnlyDeviceTest(SimpleTestCase):
 
     def test_cuda_without_a_gpu_runs_on_cpu(self):
         pipeline = fake_pipeline()
+        torch = fake_torch(cuda=False)
         with self.assertLogs('core.tasks', level='WARNING') as logs:
-            result = self.run_diarization(fake_torch(cuda=False), pipeline)
+            result = self.run_diarization(torch, pipeline)
         pipeline.to.assert_not_called()
+        # the CUDA cleanup follows the device actually used, not WHISPER_DEVICE
+        torch.cuda.empty_cache.assert_not_called()
         pipeline.assert_called_once()
         self.assertFalse(result.attrs.get(tasks.DIARIZATION_FAILED))
         self.assertIn('running on CPU', '\n'.join(logs.output))
@@ -100,6 +103,17 @@ class RunDiarizationOnlyDeviceTest(SimpleTestCase):
         pipeline = fake_pipeline()
         self.run_diarization(fake_torch(cuda=True), pipeline)
         pipeline.to.assert_called_once_with(('device', 'cuda'))
+
+    def test_setup_failure_is_marked_not_raised(self):
+        # torch is missing or the torch.load patch fails: the transcript must survive
+        modules = {'pandas': types.SimpleNamespace(DataFrame=FakeDataFrame)}
+        with mock.patch.dict(sys.modules, modules), \
+                mock.patch.object(tasks, 'WHISPERX_HF_TOKEN', 'hf-token'), \
+                mock.patch.object(tasks, '_patch_torch_load_for_pyannote', side_effect=ImportError('torch')), \
+                self.assertLogs('core.tasks', level='ERROR'):
+            result = tasks.run_diarization_only('/tmp/a.wav')
+        self.assertEqual(len(result), 0)
+        self.assertTrue(result.attrs[tasks.DIARIZATION_FAILED])
 
     def test_failure_is_marked_on_the_result(self):
         with self.assertLogs('core.tasks', level='ERROR'):
@@ -147,6 +161,14 @@ class GoogleDiarizationNoteTest(TestCase):
         with translation.override('cs'):
             self.assertEqual(transcription.get_processing_warnings(),
                              ['Mluvčí se nepodařilo rozpoznat, přepis proto nemá označení mluvčích.'])
+
+    def test_warning_goes_once_speakers_are_assigned_by_hand(self):
+        failed = FakeDataFrame()
+        failed.attrs[tasks.DIARIZATION_FAILED] = True
+        transcription = self.run_google(failed)
+        transcription.segments[0]['speaker'] = 'Anna'
+        transcription.save(update_fields=['segments'])
+        self.assertIsNone(transcription.get_processing_warnings())
 
     def test_no_note_when_diarization_found_nobody(self):
         transcription = self.run_google(FakeDataFrame())

@@ -650,6 +650,13 @@ def _usable_torch_device(requested: str, torch) -> str:
 DIARIZATION_FAILED = 'diarization_failed'
 
 
+def _diarization_failed(pd):
+    """Empty diarization result marked as failed (see run_diarization_only)."""
+    failed = pd.DataFrame()
+    failed.attrs[DIARIZATION_FAILED] = True
+    return failed
+
+
 def run_diarization_only(audio_path: str):
     """
     Run pyannote diarization on full audio file without transcription.
@@ -665,65 +672,69 @@ def run_diarization_only(audio_path: str):
         logger.warning("No HF token - skipping diarization")
         return pd.DataFrame()
 
-    with _patch_torch_load_for_pyannote():
-        try:
-            import torch
-            from pyannote.audio import Pipeline
+    # Setup outside the inner try (torch import, the torch.load patch) fails
+    # the same way: no speakers and a marker, never the whole transcription.
+    try:
+        with _patch_torch_load_for_pyannote():
+            try:
+                import torch
+                from pyannote.audio import Pipeline
 
-            # Configure HuggingFace cache for pyannote models
-            if PYANNOTE_MODELS_DIR:
-                os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
-                os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
-                os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
+                # Configure HuggingFace cache for pyannote models
+                if PYANNOTE_MODELS_DIR:
+                    os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
+                    os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
+                    os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
 
-            logger.info("Loading diarization pipeline...")
-            diarize_pipeline = Pipeline.from_pretrained(
-                "pyannote/speaker-diarization-3.1",
-                use_auth_token=WHISPERX_HF_TOKEN
-            )
+                logger.info("Loading diarization pipeline...")
+                diarize_pipeline = Pipeline.from_pretrained(
+                    "pyannote/speaker-diarization-3.1",
+                    use_auth_token=WHISPERX_HF_TOKEN
+                )
 
-            device = _usable_torch_device(WHISPER_DEVICE, torch)
-            if device in ("cuda", "mps"):
-                # mps: Apple Silicon worker, ~8x faster than CPU (core/apple_silicon.py)
-                diarize_pipeline.to(torch.device(device))
+                device = _usable_torch_device(WHISPER_DEVICE, torch)
+                if device in ("cuda", "mps"):
+                    # mps: Apple Silicon worker, ~8x faster than CPU (core/apple_silicon.py)
+                    diarize_pipeline.to(torch.device(device))
 
-            # ffmpeg-based loader, handles all formats including m4a
-            audio_np = load_audio_16k(audio_path)
-            waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
-            audio_input = {"waveform": waveform, "sample_rate": 16000}
+                # ffmpeg-based loader, handles all formats including m4a
+                audio_np = load_audio_16k(audio_path)
+                waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
+                audio_input = {"waveform": waveform, "sample_rate": 16000}
 
-            logger.info("Running diarization on full audio...")
-            diarization = diarize_pipeline(audio_input)
+                logger.info("Running diarization on full audio...")
+                diarization = diarize_pipeline(audio_input)
 
-            # Convert to DataFrame
-            diarize_df = pd.DataFrame([
-                {"start": segment.start, "end": segment.end, "speaker": speaker}
-                for segment, _, speaker in diarization.itertracks(yield_label=True)
-            ])
+                # Convert to DataFrame
+                diarize_df = pd.DataFrame([
+                    {"start": segment.start, "end": segment.end, "speaker": speaker}
+                    for segment, _, speaker in diarization.itertracks(yield_label=True)
+                ])
 
-            # Relabel speakers by order of first appearance
-            if len(diarize_df) > 0:
-                first_appearance = diarize_df.groupby('speaker')['start'].min().sort_values()
-                speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
-                diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
-                logger.info(f"Diarization complete: {len(diarize_df)} segments, {len(speaker_mapping)} speakers")
+                # Relabel speakers by order of first appearance
+                if len(diarize_df) > 0:
+                    first_appearance = diarize_df.groupby('speaker')['start'].min().sort_values()
+                    speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
+                    diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
+                    logger.info(f"Diarization complete: {len(diarize_df)} segments, {len(speaker_mapping)} speakers")
 
-            del diarize_pipeline
-            import gc
-            gc.collect()
-            if device == "cuda":
-                torch.cuda.empty_cache()
-            elif device == "mps":
-                torch.mps.empty_cache()
+                del diarize_pipeline
+                import gc
+                gc.collect()
+                if device == "cuda":
+                    torch.cuda.empty_cache()
+                elif device == "mps":
+                    torch.mps.empty_cache()
 
-            return diarize_df
+                return diarize_df
 
-        except Exception as e:
-            logger.error(f"Diarization failed: {e}")
-            failed = pd.DataFrame()
-            failed.attrs[DIARIZATION_FAILED] = True
-            return failed
+            except Exception as e:
+                logger.error(f"Diarization failed: {e}")
+                return _diarization_failed(pd)
 
+    except Exception as e:
+        logger.error(f"Diarization setup failed: {e}")
+        return _diarization_failed(pd)
 
 def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3") -> list:
     """
