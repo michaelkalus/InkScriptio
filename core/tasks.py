@@ -628,12 +628,36 @@ def load_audio_16k(audio_path: str):
     return np.frombuffer(out, np.int16).flatten().astype(np.float32) / 32768.0
 
 
+def _usable_torch_device(requested: str, torch) -> str:
+    """The torch device to run on: `requested` when this process can use it, else 'cpu'.
+
+    WHISPER_DEVICE comes from the shared .env, but not every container has the
+    GPU it names: celery-cloud runs pyannote for Google STT without a GPU
+    reservation, and moving the pipeline to 'cuda' there raised and dropped the
+    speakers (#65).
+    """
+    if requested == 'cuda' and not torch.cuda.is_available():
+        logger.warning("WHISPER_DEVICE=cuda but no CUDA device in this process - running on CPU")
+        return 'cpu'
+    if requested == 'mps':
+        mps = getattr(getattr(torch, 'backends', None), 'mps', None)
+        if mps is None or not mps.is_available():
+            logger.warning("WHISPER_DEVICE=mps but no MPS device in this process - running on CPU")
+            return 'cpu'
+    return requested
+
+
+DIARIZATION_FAILED = 'diarization_failed'
+
+
 def run_diarization_only(audio_path: str):
     """
     Run pyannote diarization on full audio file without transcription.
 
     Returns:
-        DataFrame with columns: start, end, speaker (or empty DataFrame if no HF token)
+        DataFrame with columns: start, end, speaker (or empty DataFrame if no HF token).
+        When diarization was attempted and failed, the empty DataFrame carries
+        attrs[DIARIZATION_FAILED] = True so callers can tell the user.
     """
     import pandas as pd
 
@@ -658,7 +682,7 @@ def run_diarization_only(audio_path: str):
                 use_auth_token=WHISPERX_HF_TOKEN
             )
 
-            device = WHISPER_DEVICE
+            device = _usable_torch_device(WHISPER_DEVICE, torch)
             if device in ("cuda", "mps"):
                 # mps: Apple Silicon worker, ~8x faster than CPU (core/apple_silicon.py)
                 diarize_pipeline.to(torch.device(device))
@@ -696,7 +720,9 @@ def run_diarization_only(audio_path: str):
 
         except Exception as e:
             logger.error(f"Diarization failed: {e}")
-            return pd.DataFrame()
+            failed = pd.DataFrame()
+            failed.attrs[DIARIZATION_FAILED] = True
+            return failed
 
 
 def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3") -> list:
@@ -1808,6 +1834,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 if segments_list:
                     transcription.update_step("Running speaker diarization...")
                     diarize_df = run_diarization_only(audio_path)
+                    if getattr(diarize_df, 'attrs', {}).get(DIARIZATION_FAILED):
+                        # shown on the detail page (Transcription.get_processing_warnings)
+                        processing_notes = (processing_notes or []) + [{'kind': DIARIZATION_FAILED}]
                     if len(diarize_df) > 0:
                         segments_list = assign_speakers_to_segments(segments_list, diarize_df)
                         unique_speakers = diarize_df['speaker'].nunique()

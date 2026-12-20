@@ -7154,3 +7154,6 @@ msgstr ""
 
 msgid "This action is not available: %(reason)s"
 msgstr ""
+
+msgid "Speakers could not be identified, so the transcript has no speaker labels."
+msgstr ""
