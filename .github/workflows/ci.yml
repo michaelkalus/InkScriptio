@@ -55,6 +55,8 @@ jobs:
           python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json /tmp/oracle \
             | tee /tmp/oracle.out
           grep -E '^oracle +0\.0% +0\.0%' /tmp/oracle.out
+          python -I bench/parliament/score_parliament.py bench/parliament/reference/parliament_v1.segments.json \
+            bench/parliament/reference/parliament_v1.ref.txt | grep -c 'WER=  0.0%' | grep -qx 2
       - name: Deployment check with production-like settings
         env:
           DEBUG: "False"

@@ -6,12 +6,13 @@ Skripty a data jsou v repozitáři ve složce [`bench/`](https://github.com/mich
 
 ## Co měříme
 
-Používáme dvě testovací sady, které se navzájem doplňují.
+Používáme tři testovací sady, které se navzájem doplňují. O výchozím modelu nerozhoduje žádná z nich sama.
 
 | Sada | Obsah | Délka | Co ukáže |
 |---|---|---|---|
 | **Krysař** | Audiokniha LibriVox (Viktor Dyk, volné dílo), jedna čtenářka | 60 min | Čtenou řeč, starší češtinu a vlastní jména |
 | **Porada** | Syntetická porada fiktivní firmy, 6 mluvčích, 5 zhoršených variant | 58 min | Dialog, překrývání mluvčích, hovorovou řeč, čísla, přízvuk, ozvěnu, šum a telefon |
+| **Sněmovna** | Skutečné projevy 30 poslanců z let 2014–2023 (ParCzech4Speech) | 60 min | Skutečné lidi, sál a ozvučení, spontánnější řeč a různé hlasy |
 
 Hlavní metrikou je **WER**, tedy podíl chybných slov: záměn, vynechaných a vložených slov vůči počtu slov reference. Doplňuje ji **CER**, stejná míra počítaná po znacích. Nižší hodnota je lepší.
 
@@ -59,6 +60,12 @@ Postup:
 
 Podrobný popis včetně licence je v [`bench/meeting/DATASET.md`](https://github.com/michaelkalus/InkScriptio/blob/dev/bench/meeting/DATASET.md). Sada slouží **jen k vyhodnocování**. Model, který se na ní učil nebo se podle ní vybíral, už na ní nelze férově porovnat.
 
+### Sněmovna
+
+- **Zvuk:** testovací část korpusu [ParCzech4Speech](https://huggingface.co/datasets/ufal/parczech4speech-unsegmented) (ÚFAL MFF UK, CC BY). Vybrali jsme jeden projev od každého z 30 poslanců, nejvýš jeho prvních 140 s. Výběr dělá skript `bench/parliament/select.py` se seedem a jeho výsledek je v repu (`selection.tsv`). Skript `build_audio.py` stáhne data v pevně dané verzi, ověří kontrolní součty a sestaví hodinovou nahrávku.
+- **Reference:** oficiální stenozáznam. Není doslovný: chybí v něm zaváhání a opakování, za která pak všechny modely dostanou chybu.
+- **Zkreslení:** korpus byl zarovnán a vyčištěn pomocí WhisperX. Pasáže, na kterých Whisper selhal, se do něj zčásti nedostaly, takže sada může Whisperu mírně nadržovat. Podrobnosti jsou v [`bench/parliament/README.md`](https://github.com/michaelkalus/InkScriptio/blob/dev/bench/parliament/README.md).
+
 ### Vyhodnocení
 
 - **Dvě úrovně normalizace.**
@@ -67,7 +74,7 @@ Podrobný popis včetně licence je v [`bench/meeting/DATASET.md`](https://githu
 
     Normalizér `cs-norm-1` má vlastní tabulky a 67 testů. Každý výpis uvádí jeho verzi a hash, aby šlo poznat, že dvě čísla vznikla stejně.
 - **Jedno zarovnání na celý přepis.** Každou chybu přiřadíme k replice, ke které patří. Díky tomu vidíme chybovost podle zdroje hlasu, mluvčího a druhu klipu: repliky zvlášť, krátké reakce zvlášť.
-- **Interval spolehlivosti 95 %.** Počítá se metodou bootstrap přes kapitoly Krysaře nebo přes 12 bloků scénáře porady. Rozdíl dvou modelů se počítá párově, na stejných vzorcích bloků. Rozdíl, jehož interval obsahuje nulu, nepovažujeme za prokázaný.
+- **Interval spolehlivosti 95 %.** Počítá se metodou bootstrap přes kapitoly Krysaře, přes 12 bloků scénáře porady nebo přes 30 projevů ve Sněmovně. Rozdíl dvou modelů se počítá párově, na stejných vzorcích bloků. Rozdíl, jehož interval obsahuje nulu, nepovažujeme za prokázaný.
 - **Kontrola správnosti.** Když se jako přepis vyhodnotí samotná reference, musí vyjít 0,0 %. To spolu s testy normalizéru ověřuje CI při každé změně.
 
 ### Jak jsme modely spouštěli

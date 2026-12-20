@@ -10,6 +10,7 @@ The scripts and data are in the [`bench/`](https://github.com/michaelkalus/InkSc
 |---|---|---|---|
 | **Krysar** | A LibriVox audiobook (Viktor Dyk, public domain) read by one reader | 60 min | Read speech, older Czech, proper names |
 | **Meeting** | A synthetic meeting of a fictional company: 6 speakers, 5 degraded variants | 58 min | Dialogue, overlapping speech, colloquial Czech, numbers, a foreign accent, room echo, noise, phone audio |
+| **Parliament** | Real speeches by 30 members of the Chamber of Deputies, 2014-2023 (ParCzech4Speech) | 60 min | Real people, a debating chamber and its PA system, less scripted speech, many voices |
 
 The main metric is **WER**, the word error rate. It counts substituted, deleted and inserted words, divided by the number of words in the reference. **CER** is the same measure counted in characters. Lower is better.
 
@@ -61,6 +62,12 @@ Steps:
 
 The full description and the licence are in [`bench/meeting/DATASET.md`](https://github.com/michaelkalus/InkScriptio/blob/dev/bench/meeting/DATASET.md). The set is **for evaluation only**. A model that was trained on it, or selected with it, can no longer be compared on it fairly.
 
+### Parliament
+
+- **Audio:** the test split of [ParCzech4Speech](https://huggingface.co/datasets/ufal/parczech4speech-unsegmented) (ÚFAL MFF UK, CC BY). We took one speech from each of the 30 speakers, at most its first 140 s. `bench/parliament/select.py` makes the seeded choice, and its output, `selection.tsv`, is in the repository. `build_audio.py` downloads the data at a pinned revision, checks the checksums and builds a one-hour recording.
+- **Reference:** the official stenographic record. It is not word-for-word: hesitations and repetitions are left out, and every model is counted wrong for transcribing them.
+- **Bias:** the corpus was aligned and filtered with WhisperX. Passages where Whisper failed were partly left out, so the set may slightly favour Whisper. Details are in [`bench/parliament/README.md`](https://github.com/michaelkalus/InkScriptio/blob/dev/bench/parliament/README.md).
+
 ### Scoring
 
 - **Two normalisation levels.**
@@ -74,7 +81,7 @@ The full description and the licence are in [`bench/meeting/DATASET.md`](https:/
 
     The normaliser `cs-norm-1` has its own tables and 67 tests. Every output prints its version and hash, so you can tell whether two numbers were produced the same way.
 - **One alignment per transcript.** Each error is assigned to the clip it belongs to. That gives the error per TTS source, per speaker and per clip kind (lines or short reactions).
-- **95 % confidence interval.** It is a bootstrap over the Krysar chapters or over the 12 blocks of the meeting script. The difference between two models is computed paired, on the same resampled blocks. We do not treat a difference as shown when its interval contains zero.
+- **95 % confidence interval.** It is a bootstrap over the Krysar chapters, over the 12 blocks of the meeting script, or over the 30 parliament speeches. The difference between two models is computed paired, on the same resampled blocks. We do not treat a difference as shown when its interval contains zero.
 - **Self-check.** Scoring the reference itself as a transcript must give 0.0 %. CI runs this, together with the normaliser tests, on every change.
 
 ### How we ran the models

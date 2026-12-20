@@ -1,0 +1,3870 @@
+{
+ "meta": {
+  "sample_rate": 16000,
+  "duration": 3585.721,
+  "source": "ufal/parczech4speech-unsegmented@dfc45c528d1f46ec6f09af1844b14b64f2ce16e5",
+  "selection": "selection.tsv"
+ },
+ "clips": [
+  {
+   "id": "p01-001",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 0.0,
+   "end": 18.887,
+   "text": "Hezké odpoledne, kolegyně a kolegové. Legislativa v oblasti pobytu cizinců je zde měněna v podstatě každoročně, byť ve srovnání s ostatními zeměmi Evropské unie patříme, a to i pokud jde o její dodržování, k těm lepším. Důvodem",
+   "source": "test_0000/0000002913"
+  },
+  {
+   "id": "p01-002",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 19.287,
+   "end": 26.27,
+   "text": "zpravidla je - a je tomu tak i tentokrát - potřeba implementace nějaké další evropské směrnice.",
+   "source": "test_0000/0000002914"
+  },
+  {
+   "id": "p01-003",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 26.67,
+   "end": 42.399,
+   "text": "A že se k tomu něco přidá, je rovněž obvyklé. V daném případě má být zajištěna transpozice směrnice z roku 2014 o podmínkách vstupu a pobytu státních příslušníků třetích zemí za účelem zaměstnání jako",
+   "source": "test_0000/0000002915"
+  },
+  {
+   "id": "p01-004",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 42.799,
+   "end": 58.588,
+   "text": "sezónních pracovníků a dále směrnice také z roku 2014 o podmínkách vstupu a pobytu státních příslušníků třetích zemí na základě převedení v rámci společnosti. Nově se",
+   "source": "test_0000/0000002916"
+  },
+  {
+   "id": "p01-005",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 58.988,
+   "end": 67.572,
+   "text": "pak zavádí nový druh pobytového oprávnění určeného pro zahraniční investory, kdy jde o zvýhodnění podmínek",
+   "source": "test_0000/0000002917"
+  },
+  {
+   "id": "p01-006",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 67.972,
+   "end": 73.934,
+   "text": "dlouhodobému pobytu pro potenciální investory z řad zahraničních podnikatelů.",
+   "source": "test_0000/0000002918"
+  },
+  {
+   "id": "p01-007",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 74.334,
+   "end": 77.156,
+   "text": "A konečně, pokud jde o to něco navíc",
+   "source": "test_0000/0000002919"
+  },
+  {
+   "id": "p01-008",
+   "speech": "p01",
+   "speaker": "ZuzkaBebarovaRujbrova.1951",
+   "kind": "line",
+   "start": 77.556,
+   "end": 99.789,
+   "text": "dochází ke zpřísnění povolovacího procesu ve správním řízení ve věcech pobytu cizinců zavedením řady odchylek právní úpravy správního řízení ve jménu posílení bezpečnostních aspektů. Některé z těchto otázek budou k diskusi a já navrhuji, aby proběhla na půdě výboru pro bezpečnost.",
+   "source": "test_0000/0000002920"
+  },
+  {
+   "id": "p02-001",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 101.289,
+   "end": 113.981,
+   "text": "skladbu ceny služby přepravy plynu, skladbu ceny služby distribuční soustavy a ostatních regulovaných cen v plynárenství a způsob a termíny předávání údajů mezi účastníky trhu s plynem",
+   "source": "test_0000/0000001292"
+  },
+  {
+   "id": "p02-002",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 114.381,
+   "end": 120.106,
+   "text": "vyúčtování regulovaných cen a způsob a termíny účtování a hrazení regulovaných cen mezi účastníky trhu s plynem",
+   "source": "test_0000/0000001293"
+  },
+  {
+   "id": "p02-003",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 120.506,
+   "end": 124.331,
+   "text": "Jak jsem řekl na začátku, nejasné nové termíny",
+   "source": "test_0000/0000001294"
+  },
+  {
+   "id": "p02-004",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 124.731,
+   "end": 129.875,
+   "text": "biomasy, biokapaliny nebo bioplynu, je povinen uchovávat dokumenty a záznamy o použitém palivu",
+   "source": "test_0000/0000001295"
+  },
+  {
+   "id": "p02-005",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 130.275,
+   "end": 139.782,
+   "text": "nedoporučení Energetického regulačního úřadu je ten, že budou omezeny archivační povinnosti, což věřím, že všichni cítíme",
+   "source": "test_0000/0000001296"
+  },
+  {
+   "id": "p02-006",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 140.182,
+   "end": 142.185,
+   "text": "v bodu 39 odstavce 1 a",
+   "source": "test_0000/0000001297"
+  },
+  {
+   "id": "p02-007",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 142.585,
+   "end": 144.327,
+   "text": "povinen na svůj náklad měřit",
+   "source": "test_0000/0000001298"
+  },
+  {
+   "id": "p02-008",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 144.727,
+   "end": 148.351,
+   "text": "technologické vlastní spotřeby elektřiny vyrobenou elektřinu zvlášť",
+   "source": "test_0000/0000001299"
+  },
+  {
+   "id": "p02-009",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 148.751,
+   "end": 151.334,
+   "text": "každého druhu obnovitelného zdroje nebo",
+   "source": "test_0000/0000001300"
+  },
+  {
+   "id": "p02-010",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 151.734,
+   "end": 156.16,
+   "text": "před místem odběru vyrobené technologické vlastní spotřeby",
+   "source": "test_0000/0000001301"
+  },
+  {
+   "id": "p02-011",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 156.56,
+   "end": 158.363,
+   "text": "každého druhu obnovitelného zdroje nebo",
+   "source": "test_0000/0000001302"
+  },
+  {
+   "id": "p02-012",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 158.763,
+   "end": 167.995,
+   "text": "druhotného zdroje, jakož i měřit samostatně technologickou vlastní spotřebu elektřiny stanoveným měřidlem podle zákona o metrologii. Povinnost uvedená",
+   "source": "test_0000/0000001303"
+  },
+  {
+   "id": "p02-013",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 168.395,
+   "end": 183.192,
+   "text": "a) a b) se nevztahuje na případy, kdy měření zajišťuje provozovatel přenosové soustavy nebo provozovatel distribuční soustavy nebo kdy výrobce vypočítává vyrobené množství elektřiny z obnovitelných zdrojů nebo druhotných zdrojů podle odstavce",
+   "source": "test_0000/0000001304"
+  },
+  {
+   "id": "p02-014",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 183.592,
+   "end": 189.535,
+   "text": "Měření technologické vlastní spotřeby elektřiny se nevyžaduje u výroben elektřiny s instalovaným výkonem",
+   "source": "test_0000/0000001305"
+  },
+  {
+   "id": "p02-015",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 189.935,
+   "end": 191.816,
+   "text": "kombinované výroby elektřiny a tepla",
+   "source": "test_0000/0000001306"
+  },
+  {
+   "id": "p02-016",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 192.216,
+   "end": 198.719,
+   "text": "povinen měřit množství vyrobené elektřiny na svorkách generátoru, užitečné teplo a spotřebované palivo",
+   "source": "test_0000/0000001307"
+  },
+  {
+   "id": "p02-017",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 199.119,
+   "end": 201.66,
+   "text": "způsobem podle prováděcího právního předpisu.",
+   "source": "test_0000/0000001308"
+  },
+  {
+   "id": "p02-018",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 202.06,
+   "end": 212.443,
+   "text": "Vzhledem k omezení povinností měřit vyráběnou elektřinu tento bod Energetický regulační úřad nedoporučuje. Omlouvám",
+   "source": "test_0000/0000001309"
+  },
+  {
+   "id": "p02-019",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 212.843,
+   "end": 219.045,
+   "text": "doplnil energii a tekutiny, mohu dále pokračovat po tomto krátkém úvodu.",
+   "source": "test_0000/0000001310"
+  },
+  {
+   "id": "p02-020",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 219.445,
+   "end": 227.387,
+   "text": "se odstavec 6 zrušuje, odstavce 7 až 10 se přečíslovávají na odstavce 6 až 9 a odstavec",
+   "source": "test_0000/0000001311"
+  },
+  {
+   "id": "p02-021",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 227.787,
+   "end": 232.028,
+   "text": "velice důležité, chci, abyste mě poslouchali - ten odstavec 5 zní takto",
+   "source": "test_0000/0000001312"
+  },
+  {
+   "id": "p02-022",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 232.428,
+   "end": 235.571,
+   "text": "udržovat a provozovat měřicí zařízení podle odstavce",
+   "source": "test_0000/0000001313"
+  },
+  {
+   "id": "p02-023",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 235.971,
+   "end": 239.814,
+   "text": "a 4 s platným ověřením podle zákona o metrologii",
+   "source": "test_0000/0000001314"
+  },
+  {
+   "id": "p02-024",
+   "speech": "p02",
+   "speaker": "PetrAdam.1982",
+   "kind": "line",
+   "start": 240.214,
+   "end": 250.282,
+   "text": "jakýchkoli neoprávněných zásahů do zajištění proti neoprávněné manipulaci nebo do měřicího zařízení podle odstavce 1 až 4 nebo do jeho součásti či příslušenství.",
+   "source": "test_0000/0000001315"
+  },
+  {
+   "id": "p03-001",
+   "speech": "p03",
+   "speaker": "MarcelaMelkova.1971",
+   "kind": "line",
+   "start": 251.782,
+   "end": 261.353,
+   "text": "Já mám určitě potřebu se k této problematice taky vyjádřit jako profesionální umělkyně, protože",
+   "source": "test_0000/0000004855"
+  },
+  {
+   "id": "p03-002",
+   "speech": "p03",
+   "speaker": "MarcelaMelkova.1971",
+   "kind": "line",
+   "start": 261.753,
+   "end": 264.055,
+   "text": "myslím, že největším problémem je",
+   "source": "test_0000/0000004856"
+  },
+  {
+   "id": "p03-003",
+   "speech": "p03",
+   "speaker": "MarcelaMelkova.1971",
+   "kind": "line",
+   "start": 264.455,
+   "end": 280.129,
+   "text": "vůbec pochopit, co to je duševní vlastnictví, protože to je ten důvod, proč tady potom narážíme na to, kdo má a kdo nemá právo pouštět si ve svých provozovnách, jakou chce muziku. Dál",
+   "source": "test_0000/0000004857"
+  },
+  {
+   "id": "p03-004",
+   "speech": "p03",
+   "speaker": "MarcelaMelkova.1971",
+   "kind": "line",
+   "start": 280.529,
+   "end": 297.216,
+   "text": "taky chtěla říct, že to, že umělec, ať už nazpívá, nahraje, nebo složí nějakou skladbu, jeho naprosto nemusí zajímat, když potom",
+   "source": "test_0000/0000004858"
+  },
+  {
+   "id": "p03-005",
+   "speech": "p03",
+   "speaker": "MarcelaMelkova.1971",
+   "kind": "line",
+   "start": 297.616,
+   "end": 308.38,
+   "text": "veřejném prostoru zazní, jestli je cílem hospodářský výsledek, nebo není. Jeho zajímá prostě to, že ve veřejném prostoru se hraje jeho hudba.",
+   "source": "test_0000/0000004859"
+  },
+  {
+   "id": "p03-006",
+   "speech": "p03",
+   "speaker": "MarcelaMelkova.1971",
+   "kind": "line",
+   "start": 308.78,
+   "end": 324.968,
+   "text": "pochopení, co je a kdo má právo na duševní vlastnictví. To když pochopíme, tak potom možná i lépe se nám budou autorské zákony psát a tvořit. Děkuju.",
+   "source": "test_0000/0000004860"
+  },
+  {
+   "id": "p04-001",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 326.468,
+   "end": 330.829,
+   "text": "poslanci. Nemám ani dárek pro pana poslance Kalouska",
+   "source": "test_0000/0000003770"
+  },
+  {
+   "id": "p04-002",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 331.229,
+   "end": 333.45,
+   "text": "stručný jako pan poslanec Hlavatý. Nicméně se",
+   "source": "test_0000/0000003771"
+  },
+  {
+   "id": "p04-003",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 333.85,
+   "end": 347.376,
+   "text": "pátek, splnili. Než učiním ono očekávaného prohlášení, tak bych vás rád seznámil se svými třemi postřehy z toho jednacího týdne a z těch tří jednacích dnů, které jsem",
+   "source": "test_0000/0000003772"
+  },
+  {
+   "id": "p04-004",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 347.776,
+   "end": 355.18,
+   "text": "Jsem rád, že vítězové voleb nakonec projevili alespoň jistou minimální míru velkorysosti a nakonec došlo také",
+   "source": "test_0000/0000003773"
+  },
+  {
+   "id": "p04-005",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 355.58,
+   "end": 373.009,
+   "text": "společnému jednání všech poslaneckých klubů o obsazení výborů a vedení Poslanecké sněmovny. Představený a schválený návrh umožní také poslancům těch menších poslaneckých klubů pracovat ve výborech a zároveň plně respektuje právo vítěze voleb",
+   "source": "test_0000/0000003774"
+  },
+  {
+   "id": "p04-006",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 373.409,
+   "end": 384.016,
+   "text": "odpovědnost promítnout do tohoto obsazení vedení Sněmovny a jednotlivých výborů svoje politické preference a osobní a životní zkušenosti. Ostatně",
+   "source": "test_0000/0000003775"
+  },
+  {
+   "id": "p04-007",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 384.416,
+   "end": 388.839,
+   "text": "slovy váženého pana předsedy Poslanecké sněmovny pana poslance Vondráčka, která řekl",
+   "source": "test_0000/0000003776"
+  },
+  {
+   "id": "p04-008",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 389.239,
+   "end": 401.454,
+   "text": "středu v České televizi, že nakonec každý sklidí to, co zasel. Ve středu jsem, stejně jako vy všichni v tomto sále, slyšel v rámci poněkud vyhrocené diskuse slova o tom",
+   "source": "test_0000/0000003777"
+  },
+  {
+   "id": "p04-009",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 401.854,
+   "end": 409.637,
+   "text": "spolu musíme všichni umět vycházet, umět jednat a respektovat právo na to mít odlišné názory.",
+   "source": "test_0000/0000003778"
+  },
+  {
+   "id": "p04-010",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 410.037,
+   "end": 412.818,
+   "text": "koneckonců naprosto souhlasím, protože bez respektu",
+   "source": "test_0000/0000003779"
+  },
+  {
+   "id": "p04-011",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 413.218,
+   "end": 416.319,
+   "text": "druhým se demokratická diskuse vést nedá. Přesto",
+   "source": "test_0000/0000003780"
+  },
+  {
+   "id": "p04-012",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 416.719,
+   "end": 424.79,
+   "text": "patrné, že osobní animozity bohužel cloumají majestátem nejednoho ze ctihodných kolegů. Pozorně jsem",
+   "source": "test_0000/0000003781"
+  },
+  {
+   "id": "p04-013",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 425.19,
+   "end": 433.573,
+   "text": "nováček poslouchal vystoupení a diskusi a slyšel tady výzvy ke vzájemnému respektu a k odstranění nesmyslných nálepek",
+   "source": "test_0000/0000003782"
+  },
+  {
+   "id": "p04-014",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 433.973,
+   "end": 441.396,
+   "text": "v tom případě, pokud se za tyto výzvy nebude schovávat snaha mlčet k temným letům naší minulosti",
+   "source": "test_0000/0000003783"
+  },
+  {
+   "id": "p04-015",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 441.796,
+   "end": 445.857,
+   "text": "anebo historické události překrucovat. Na to bych rád, a snad",
+   "source": "test_0000/0000003784"
+  },
+  {
+   "id": "p04-016",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 446.257,
+   "end": 450.96,
+   "text": "musíme. Kvůli všem statečným ženám a mužům, kteří se účastnili",
+   "source": "test_0000/0000003785"
+  },
+  {
+   "id": "p04-017",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 451.36,
+   "end": 454.863,
+   "text": "všem popraveným, kvůli všem umučeným. Také",
+   "source": "test_0000/0000003786"
+  },
+  {
+   "id": "p04-018",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 455.263,
+   "end": 461.628,
+   "text": "všem okradeným, vyhnaným z domovů a dlouhodobě ponižovaným. Kvůli všem, kteří",
+   "source": "test_0000/0000003787"
+  },
+  {
+   "id": "p04-019",
+   "speech": "p04",
+   "speaker": "MartinPuta.1971",
+   "kind": "line",
+   "start": 462.028,
+   "end": 465.89,
+   "text": "Celý týden, celou ustavující schůzi této Sněmovny",
+   "source": "test_0000/0000003788"
+  },
+  {
+   "id": "p05-001",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 467.39,
+   "end": 494.749,
+   "text": "je tristní, že ministerští úředníci naprosto opomněli ochránit nehmotné kulturní dědictví. Mezi ně patří lidové zvyky, tradice a dovednosti uměleckého charakteru. UNESCO v roce 2011 zapsalo například jízdu králů na seznam mistrovských děl ústního a nehmotného dědictví lidstva. Bylo proto pro mě překvapením, že jsem",
+   "source": "test_0000/0000003597"
+  },
+  {
+   "id": "p05-002",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 495.149,
+   "end": 505.313,
+   "text": "návrhu zákona o nehmotném dědictví o tomto nenašla ani slovo. Myslím, že tento základní nedostatek lidé, kteří udržují",
+   "source": "test_0000/0000003598"
+  },
+  {
+   "id": "p05-003",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 505.713,
+   "end": 518.502,
+   "text": "regionech s vypětím všech sil tradice, panu ministrovi nepoděkují. Čekala jsem také, že se tvůrci zákona pokusí narovnat již neudržitelný stav, kdy chce majitel parcely",
+   "source": "test_0000/0000003599"
+  },
+  {
+   "id": "p05-004",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 518.902,
+   "end": 529.486,
+   "text": "chráněném území postavit nový objekt a pracovníci Národního památkového ústavu mu naformulují požadavky, podle kterých prostě",
+   "source": "test_0000/0000003600"
+  },
+  {
+   "id": "p05-005",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 529.886,
+   "end": 538.073,
+   "text": "předá odboru památkové péče. Často se však stane, že orgán státní památkové péče vydá rozhodnutí, které",
+   "source": "test_0000/0000003601"
+  },
+  {
+   "id": "p05-006",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 538.473,
+   "end": 546.001,
+   "text": "naprosto protichůdné stanovisku odborné organizace, a investor se tak stává",
+   "source": "test_0000/0000003602"
+  },
+  {
+   "id": "p05-007",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 546.401,
+   "end": 551.247,
+   "text": "situaci tím, který vynaložil prostředky a vlastně",
+   "source": "test_0000/0000003603"
+  },
+  {
+   "id": "p05-008",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 551.647,
+   "end": 557.29,
+   "text": "tak vyhodil oknem. Před několika týdny jsme přijali zákon",
+   "source": "test_0000/0000003604"
+  },
+  {
+   "id": "p05-009",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 557.69,
+   "end": 570.46,
+   "text": "zefektivnění stavebních řízení. Návrh pana ministra jde bohužel proti tomuto duchu a právní nejistoty vlastníků, investorů i samotných kulturních památek zachovává. Každý",
+   "source": "test_0000/0000003605"
+  },
+  {
+   "id": "p05-010",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 570.86,
+   "end": 577.586,
+   "text": "vás kolegů ví minimálně o jedné památce či kulturní nemovitosti",
+   "source": "test_0000/0000003606"
+  },
+  {
+   "id": "p05-011",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 577.986,
+   "end": 589.387,
+   "text": "majiteli došly z důvodu úředních průtahů peníze a trpělivost. Dalším dokladem toho, že nám pan ministr předkládá prokorupční zákon, je",
+   "source": "test_0000/0000003607"
+  },
+  {
+   "id": "p05-012",
+   "speech": "p05",
+   "speaker": "GabrielaHubackova.1975",
+   "kind": "line",
+   "start": 589.787,
+   "end": 600.574,
+   "text": "který v praxi vypadá asi takto: Centrum Českých Budějovic je chráněno městskou památkovou rezervací. Chráněno je proto, aby historické jádro",
+   "source": "test_0000/0000003608"
+  },
+  {
+   "id": "p06-001",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 602.074,
+   "end": 604.817,
+   "text": "Dobrý den, děkuji. Vážený pane ministře",
+   "source": "test_0000/0000002340"
+  },
+  {
+   "id": "p06-002",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 605.217,
+   "end": 607.74,
+   "text": "února tohoto roku jsem vás interpelovala ve věci",
+   "source": "test_0000/0000002341"
+  },
+  {
+   "id": "p06-003",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 608.14,
+   "end": 611.524,
+   "text": "obchvatu města Kroměříže. Ve své odpovědi jste uvedl",
+   "source": "test_0000/0000002342"
+  },
+  {
+   "id": "p06-004",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 611.924,
+   "end": 614.667,
+   "text": "to samozřejmě spojeno s požadavkem na zvýšení rozpočtu",
+   "source": "test_0000/0000002343"
+  },
+  {
+   "id": "p06-005",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 615.067,
+   "end": 624.837,
+   "text": "Státního fondu dopravní infrastruktury, protože tady by byl podle odhadů, které máme, výpadek. Protože to nemůžeme udělat jenom pro Kroměříž, ale museli bychom to udělat",
+   "source": "test_0000/0000002344"
+  },
+  {
+   "id": "p06-006",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 625.237,
+   "end": 630.76,
+   "text": "všechna města, kde takováto situace je, tak ten výpadek by byl v řádu možná stovky milionů",
+   "source": "test_0000/0000002345"
+  },
+  {
+   "id": "p06-007",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 631.16,
+   "end": 637.144,
+   "text": "na to musíme najít nějakou dohodu. Pokud se na tom dohodneme, tak já nemám problém to navrhnout, ale bez té dohody",
+   "source": "test_0000/0000002346"
+  },
+  {
+   "id": "p06-008",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 637.544,
+   "end": 643.067,
+   "text": "to složité.\" Na základě vaší odpovědi jsem se tedy zeptala vašeho kolegy pana ministra financí",
+   "source": "test_0000/0000002347"
+  },
+  {
+   "id": "p06-009",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 643.467,
+   "end": 652.793,
+   "text": "dané věci staví on. Ten mi písemně odpověděl, a opět cituji: \"Vláda Česká republiky usnesením číslo 188 ze dne",
+   "source": "test_0000/0000002348"
+  },
+  {
+   "id": "p06-010",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 653.193,
+   "end": 658.697,
+   "text": "března 2015 k časovému harmonogramu přípravy systému elektronického mýta",
+   "source": "test_0000/0000002349"
+  },
+  {
+   "id": "p06-011",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 659.097,
+   "end": 672.487,
+   "text": "ministru dopravy předložit do 30. června 2016 koncepci zpoplatnění pozemních komunikací. Pokud při přípravě a projednávání této koncepce bude řešena problematika uplatnění požadavků na výjimku",
+   "source": "test_0000/0000002350"
+  },
+  {
+   "id": "p06-012",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 672.887,
+   "end": 690.757,
+   "text": "časového zpoplatnění některých dalších úseků dálnic, Ministerstvo financí je připraveno jednat s Ministerstvem dopravy o případných dopadech takovéhoto rozhodnutí do rozpočtu Státního fondu dopravní infrastruktury.\" Jestli to tedy dobře chápu, oba jste připraveni jednat, přesto se stále nejedná. A",
+   "source": "test_0000/0000002351"
+  },
+  {
+   "id": "p06-013",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 691.157,
+   "end": 696.393,
+   "text": "si dáváte přednost, kdo do těch dveří tedy vkročí první. Já jsem samozřejmě ráda",
+   "source": "test_0000/0000002352"
+  },
+  {
+   "id": "p06-014",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 696.793,
+   "end": 708.344,
+   "text": "jste oba připraveni, přesto bych byla ještě raději, kdybyste to už s vaším vládním kolegou i zkusili realizovat. Proto se vás ptám: Uděláte ten první krok směrem k Ministerstvu financí a zkusíte o problému",
+   "source": "test_0000/0000002353"
+  },
+  {
+   "id": "p06-015",
+   "speech": "p06",
+   "speaker": "MariePencikova.1979",
+   "kind": "line",
+   "start": 708.744,
+   "end": 713.869,
+   "text": "vaším kolegou jednat? A druhý dotaz: Zahrnete do zmiňované koncepce i problematiku",
+   "source": "test_0000/0000002354"
+  },
+  {
+   "id": "p07-001",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 715.369,
+   "end": 722.218,
+   "text": "určitému nedorozumění, pokud jde o pravomoci a odpovědnost veřejných ochránců práv obecně.",
+   "source": "test_0000/0000000068"
+  },
+  {
+   "id": "p07-002",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 722.618,
+   "end": 730.365,
+   "text": "světové válce se totiž ukázalo, že dosavadní záruky demokracie, svobodné volby a nezávislé soudnictví",
+   "source": "test_0000/0000000069"
+  },
+  {
+   "id": "p07-003",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 730.765,
+   "end": 737.377,
+   "text": "schopny zajistit demokratický vývoj. Oboje může být zneužito. Proto",
+   "source": "test_0000/0000000070"
+  },
+  {
+   "id": "p07-004",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 737.777,
+   "end": 751.686,
+   "text": "začaly ustavovat ústavní soudy. Soudy, které nesoudí, nerozhodují o věcech, nenahrazují soudní moc, ale upozorňují na to: Porušujete právo. Porušujete právo. Rozhodněte vy, kteří",
+   "source": "test_0000/0000000071"
+  },
+  {
+   "id": "p07-005",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 752.086,
+   "end": 766.972,
+   "text": "ombudsmani, kteří také nenahrazují státní správu. Nepřijímají rozhodnutí, nenahrazují, ale říkají: Porušujete právo. Podle mého názoru porušujete právo. A je třeba nenahrazovat",
+   "source": "test_0000/0000000072"
+  },
+  {
+   "id": "p07-006",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 767.372,
+   "end": 772.373,
+   "text": "aby rozhodly, aby samy zvážily. A je samozřejmě politická odpovědnost zákonodárných",
+   "source": "test_0000/0000000073"
+  },
+  {
+   "id": "p07-007",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 772.773,
+   "end": 775.594,
+   "text": "jste odpovědní voličům, nikoliv my. Zákonodárný",
+   "source": "test_0000/0000000074"
+  },
+  {
+   "id": "p07-008",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 775.994,
+   "end": 782.155,
+   "text": "voličům a ten se musí vypořádat s tím, zda naloží, nebo nenaloží. Řeknu příklad z poslední doby.",
+   "source": "test_0000/0000000075"
+  },
+  {
+   "id": "p07-009",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 782.555,
+   "end": 784.877,
+   "text": "Prohlídkám všech dutin, které jsou",
+   "source": "test_0000/0000000076"
+  },
+  {
+   "id": "p07-010",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 785.277,
+   "end": 788.379,
+   "text": "lidském těle, velmi často, v době",
+   "source": "test_0000/0000000077"
+  },
+  {
+   "id": "p07-011",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 788.779,
+   "end": 794.143,
+   "text": "porušení lidských práv, zbytečné šikanování. Je to jedna z věcí",
+   "source": "test_0000/0000000078"
+  },
+  {
+   "id": "p07-012",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 794.543,
+   "end": 810.984,
+   "text": "nám nebylo vyhověno. Ministerstvo spravedlnosti řeklo: \"Nikoliv, to není náš názor, tady nedochází k porušování, my máme jiný názor.\" Je to jeho odpovědnost a vaše odpovědnost, abyste zvážili. Ale nebylo by správné, aby existoval nějaký",
+   "source": "test_0000/0000000079"
+  },
+  {
+   "id": "p07-013",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 811.384,
+   "end": 815.745,
+   "text": "Ombudsman jenom upozorňuje na to, že podle jeho názoru se něco děje.",
+   "source": "test_0000/0000000080"
+  },
+  {
+   "id": "p07-014",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 816.145,
+   "end": 817.966,
+   "text": "aby znepokojoval politiky nebo aby",
+   "source": "test_0000/0000000081"
+  },
+  {
+   "id": "p07-015",
+   "speech": "p07",
+   "speaker": "StanislavKrecek",
+   "kind": "line",
+   "start": 818.366,
+   "end": 824.228,
+   "text": "politická rozhodnutí, není podle mého názoru vhodné, správné a není to ta funkce",
+   "source": "test_0000/0000000082"
+  },
+  {
+   "id": "p08-001",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 825.728,
+   "end": 841.336,
+   "text": "Děkuji za slovo, pane předsedající. Já jsem měla připraveno delší vystoupení, ale samozřejmě v rámci nějakého urychlení ho zkrátím. I já se chci vyjádřit k České poště, k rušení pošt panem ministrem Vítem Rakušanem, a to",
+   "source": "test_0001/0000003484"
+  },
+  {
+   "id": "p08-002",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 841.736,
+   "end": 845.478,
+   "text": "Jihomoravském kraji. Ano, padla tady už spousta",
+   "source": "test_0001/0000003485"
+  },
+  {
+   "id": "p08-003",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 845.878,
+   "end": 859.323,
+   "text": "ale já považuji za velmi důležité, aby zde zaznělo, že i my v Jihomoravském kraji máme problém. Ruší se u nás 23 poboček. Ta situace je velmi závažná, samozřejmě asi nejhorší",
+   "source": "test_0001/0000003486"
+  },
+  {
+   "id": "p08-004",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 859.723,
+   "end": 863.104,
+   "text": "v Brně, kde se ruší 12 poboček, ale i",
+   "source": "test_0001/0000003487"
+  },
+  {
+   "id": "p08-005",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 863.504,
+   "end": 870.969,
+   "text": "Břeclavi mají obrovský problém. Problém mají i v Tišnově, kde se sice ruší jenom jedna pobočka, ale",
+   "source": "test_0001/0000003488"
+  },
+  {
+   "id": "p08-006",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 871.369,
+   "end": 886.111,
+   "text": "která slouží dalším pěti obcím. Taky ve Znojmě ruší dvě pobočky, tam zase na velkých sídlištích. Paní starostka chce o tom jednat, protože jsou to sídliště, kde bydlí senioři",
+   "source": "test_0001/0000003489"
+  },
+  {
+   "id": "p08-007",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 886.511,
+   "end": 891.614,
+   "text": "které obsluhuje ta pošta další příměstské části. Já sama jsem",
+   "source": "test_0001/0000003490"
+  },
+  {
+   "id": "p08-008",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 892.014,
+   "end": 909.105,
+   "text": "město, tam se zatím uvažuje o tom, že se bude rušit jedna pobočka, ale také u nás na velkém sídlišti, kde žijí převážně senioři, a senioři, kteří si na tuto pobočku chodí pro své důchody. Ano, můžete",
+   "source": "test_0001/0000003491"
+  },
+  {
+   "id": "p08-009",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 909.505,
+   "end": 915.389,
+   "text": "říct, že už si to mohli zařídit úplně jinak, ale jsou to často senioři, kteří jsou sami, jsou takhle zvyklí",
+   "source": "test_0001/0000003492"
+  },
+  {
+   "id": "p08-010",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 915.789,
+   "end": 919.852,
+   "text": "prostě tato praxe funguje a teď to pro ně bude velký problém.",
+   "source": "test_0001/0000003493"
+  },
+  {
+   "id": "p08-011",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 920.252,
+   "end": 924.274,
+   "text": "že je to jenom proto, aby se udělala čárka.",
+   "source": "test_0001/0000003494"
+  },
+  {
+   "id": "p08-012",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 924.674,
+   "end": 938.042,
+   "text": "ukazuje na neskutečný amatérismus v komunikaci vlády. Neustále se všechno mění a teprve pod tlakem opozice, konkrétně naší poslankyně, paní Jany",
+   "source": "test_0001/0000003495"
+  },
+  {
+   "id": "p08-013",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 938.442,
+   "end": 942.985,
+   "text": "starostů a veřejnosti se objevují nové informace, které jsme",
+   "source": "test_0001/0000003496"
+  },
+  {
+   "id": "p08-014",
+   "speech": "p08",
+   "speaker": "LenkaDrazilova.1963",
+   "kind": "line",
+   "start": 943.385,
+   "end": 955.296,
+   "text": "neměli. Tento svůj bod bych chtěla zařadit jako šestý bod po již pevně zařazených bodech.",
+   "source": "test_0001/0000003497"
+  },
+  {
+   "id": "p09-001",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 956.796,
+   "end": 967.598,
+   "text": "Vážený pane předsedo, páni ministři, vážené paní poslankyně, páni poslanci, dovolte mi, abych vás podrobněji seznámil",
+   "source": "test_0000/0000002491"
+  },
+  {
+   "id": "p09-002",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 967.998,
+   "end": 975.661,
+   "text": "důvody pozměňovacích návrhů, které byly přijaty usnesením Senátu. Senátu byl postoupen",
+   "source": "test_0000/0000002492"
+  },
+  {
+   "id": "p09-003",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 976.061,
+   "end": 982.595,
+   "text": "pozdějších předpisů. Připomínky senátní legislativy se soustředily především na dva body, a to",
+   "source": "test_0000/0000002493"
+  },
+  {
+   "id": "p09-004",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 982.995,
+   "end": 991.679,
+   "text": "že zákon o právu shromažďovacím, který byl přijat v březnu roku 1990, přiznává právo",
+   "source": "test_0000/0000002494"
+  },
+  {
+   "id": "p09-005",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 992.079,
+   "end": 1009.266,
+   "text": "shromažďovat pouze občanům našeho státu. K legislativním změnám daných omezujících ustanovení nedošlo, takže jsou dosud součástí platného znění zákona Listiny základních práv a svobody, vyhlášené následně pod číslem",
+   "source": "test_0000/0000002495"
+  },
+  {
+   "id": "p09-006",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1009.666,
+   "end": 1020.684,
+   "text": "které v článku 19 zaručuje pokojný výkon shromažďovacího práva každému bez vázanosti na státní občanství. Součástí návrhu úpravy zákona",
+   "source": "test_0000/0000002496"
+  },
+  {
+   "id": "p09-007",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1021.084,
+   "end": 1033.992,
+   "text": "jsou mimo jiné návrhy změn ustanovení zákona, které odstraňují omezení výkonu shromažďovacího práva tak, že slovo občan nahrazuje slovem každý nebo osob, viz článek",
+   "source": "test_0000/0000002497"
+  },
+  {
+   "id": "p09-008",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1034.392,
+   "end": 1050.764,
+   "text": "zákona, které zůstalo v nezměněné podobě a zní: Shromáždění může svolat občan starší 18 let nebo právnická osoba se sídlem na území České republiky anebo skupina osob, dále jen svolavatel. Je",
+   "source": "test_0000/0000002498"
+  },
+  {
+   "id": "p09-009",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1051.164,
+   "end": 1057.386,
+   "text": "zákona, podle něhož svolavatelem shromáždění může být pouze občan České republiky, je",
+   "source": "test_0000/0000002499"
+  },
+  {
+   "id": "p09-010",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1057.786,
+   "end": 1071.886,
+   "text": "souladu s článkem 19 Listiny, jakož i se závazky vyplývajícími z mezinárodních smluv, jimiž je Česká republika vázána, které obsahují garanci pokojného výkonu práva shromažďovacího. Dále",
+   "source": "test_0000/0000002500"
+  },
+  {
+   "id": "p09-011",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1072.286,
+   "end": 1077.829,
+   "text": "třeba upozornit na výkladové problémy, které pravděpodobně nastanou, pokud ustanovení",
+   "source": "test_0000/0000002501"
+  },
+  {
+   "id": "p09-012",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1078.229,
+   "end": 1088.834,
+   "text": "zákona zůstane v nezměněné podobě. Nebude totiž jasné, zda ve vztahu k osobě svolavatele má být nadále aplikováno výkladové pravidlo podle článku",
+   "source": "test_0000/0000002502"
+  },
+  {
+   "id": "p09-013",
+   "speech": "p09",
+   "speaker": "JiriSestak",
+   "kind": "line",
+   "start": 1089.234,
+   "end": 1098.318,
+   "text": "Listiny, anebo požadováno naše občanství. Tolik k prvnímu pozměňovacímu návrhu. Dále zákon o právu shromažďovacím",
+   "source": "test_0000/0000002503"
+  },
+  {
+   "id": "p10-001",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1099.818,
+   "end": 1107.961,
+   "text": "Vážený pane předsedo, vážené poslankyně, vážení poslanci, přišla jsem do Poslanecké sněmovny pracovat a zúročit",
+   "source": "test_0000/0000000425"
+  },
+  {
+   "id": "p10-002",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1108.361,
+   "end": 1117.204,
+   "text": "desetileté zkušenosti z komunální politiky. Přišla jsem hájit zájmy zejména rodin s dětmi, seniorů a občanů nejen",
+   "source": "test_0000/0000000426"
+  },
+  {
+   "id": "p10-003",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1117.604,
+   "end": 1119.605,
+   "text": "našeho kraje. Proto mne velmi mrzí",
+   "source": "test_0000/0000000427"
+  },
+  {
+   "id": "p10-004",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1120.005,
+   "end": 1124.407,
+   "text": "se dnes musíme zabývat touto kauzou. Dovolte mi shrnout",
+   "source": "test_0000/0000000428"
+  },
+  {
+   "id": "p10-005",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1124.807,
+   "end": 1139.372,
+   "text": "Vítání občánků\" byl nejúspěšnějším projektem pro rodiny s dětmi v novodobé historii města a probíhal již od roku 2008. Byl koncipován jako velká společenská událost, jako poděkování mladým rodinám, které se rozhodly",
+   "source": "test_0000/0000000429"
+  },
+  {
+   "id": "p10-006",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1139.772,
+   "end": 1146.435,
+   "text": "založit rodinu a vychovávat děti. Každé prvorozené miminko dostalo též pětitisícový",
+   "source": "test_0000/0000000430"
+  },
+  {
+   "id": "p10-007",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1146.835,
+   "end": 1153.216,
+   "text": "Od roku 2008 jsme přivítali na svět 2300 dětí a kulturních akcí se za",
+   "source": "test_0000/0000000431"
+  },
+  {
+   "id": "p10-008",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1153.616,
+   "end": 1157.357,
+   "text": "souvislosti s akcí \"Vítání občánků\" probíhal na magistrátu města Ústí",
+   "source": "test_0000/0000000432"
+  },
+  {
+   "id": "p10-009",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1157.757,
+   "end": 1178.996,
+   "text": "Labem standardní schvalovací proces. Finanční rámec akce každoročně schválilo zastupitelstvo ve svém rozpočtu. Následně probíhalo otevřené podlimitní výběrové řízení. Veškeré materiály týkající se schvalování rámcové smlouvy na \"Vítání občánků\" prošly kontrolou právního oddělení včetně materiálu, který",
+   "source": "test_0000/0000000433"
+  },
+  {
+   "id": "p10-010",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1179.396,
+   "end": 1186.122,
+   "text": "radě města. Tento materiál byl podepsán vedoucím příslušného odboru, který měl akci",
+   "source": "test_0000/0000000434"
+  },
+  {
+   "id": "p10-011",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1186.522,
+   "end": 1196.867,
+   "text": "starosti, tajemníkem úřadu a již zmiňovaným vedoucím právního oddělení. Vítězný projekt schválilo deset přítomných radních, tedy zástupci",
+   "source": "test_0000/0000000435"
+  },
+  {
+   "id": "p10-012",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1197.267,
+   "end": 1202.949,
+   "text": "sociální demokracie, ale i dalších politických stran. Pro úplnost uvádím i to, že",
+   "source": "test_0000/0000000436"
+  },
+  {
+   "id": "p10-013",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1203.349,
+   "end": 1216.392,
+   "text": "byl realizován již od roku 2008, schvalovala ho každoročně tehdejší rada, smlouvy podepisoval bývalý primátor Kubata za ODS a roční náklady projektu byly vyšší než u rámcové smlouvy, která",
+   "source": "test_0000/0000000437"
+  },
+  {
+   "id": "p10-014",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1216.792,
+   "end": 1222.334,
+   "text": "nyní předmětem trestního řízení. A nyní mi dovolte vyslovit pár úvah, které",
+   "source": "test_0000/0000000438"
+  },
+  {
+   "id": "p10-015",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1222.734,
+   "end": 1230.591,
+   "text": "v souvislosti s tímto absurdním obviněním napadají. Prosím, je v pořádku to, že jsem se o žádosti policie",
+   "source": "test_0000/0000000439"
+  },
+  {
+   "id": "p10-016",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1230.991,
+   "end": 1233.733,
+   "text": "mému vydání dozvěděla od paní v obchodě",
+   "source": "test_0000/0000000440"
+  },
+  {
+   "id": "p10-017",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1234.133,
+   "end": 1237.315,
+   "text": "jsem nakupovala se svým dvouletým synem?",
+   "source": "test_0000/0000000441"
+  },
+  {
+   "id": "p10-018",
+   "speech": "p10",
+   "speaker": "ZuzanaKailova.1974",
+   "kind": "line",
+   "start": 1237.715,
+   "end": 1243.86,
+   "text": "kontaktoval, byli novináři s tím, že Policie České republiky uveřejnila tiskovou zprávu s celým",
+   "source": "test_0000/0000000442"
+  },
+  {
+   "id": "p11-001",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1245.36,
+   "end": 1260.22,
+   "text": "je mi líto, ale mám dojem, že hned na začátku této sněmovny ztrácí Sněmovna svoji důstojnost, neboť",
+   "source": "test_0000/0000000015"
+  },
+  {
+   "id": "p11-002",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1260.62,
+   "end": 1277.168,
+   "text": "jako zákonodárný sbor má dbát o to, aby Ústava, aby zákony byly pečlivě dodržovány a aby zákon opravdu platily pro všechny. My začínáme",
+   "source": "test_0000/0000000016"
+  },
+  {
+   "id": "p11-003",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1277.568,
+   "end": 1301.772,
+   "text": "tím, že uzákoníme zákon pro jednoho člověka. Je poměrně jedno pro koho. Ten fakt samotný se protiví principu práva. A na to bychom si měli vzpomenout. Pan poslanec Filip tady dosti zasvěceně",
+   "source": "test_0000/0000000017"
+  },
+  {
+   "id": "p11-004",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1302.172,
+   "end": 1308.093,
+   "text": "ale je to zákon, který by měl platit pro všechny. Ne aby se politická třída",
+   "source": "test_0000/0000000018"
+  },
+  {
+   "id": "p11-005",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1308.493,
+   "end": 1313.697,
+   "text": "zákoně, který potřebujeme. Služební zákon, ano, souhlasím, byl",
+   "source": "test_0000/0000000019"
+  },
+  {
+   "id": "p11-006",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1314.097,
+   "end": 1322.155,
+   "text": "kus hovínka, tak je zkažené. I nejlepší služební zákon tímto malým paragrafem",
+   "source": "test_0000/0000000020"
+  },
+  {
+   "id": "p11-007",
+   "speech": "p11",
+   "speaker": "KarelSchwarzenberg.1937",
+   "kind": "line",
+   "start": 1322.555,
+   "end": 1327.458,
+   "text": "svou cenu a my ztrácíme jako Sněmovna naši důstojnost.",
+   "source": "test_0000/0000000021"
+  },
+  {
+   "id": "p12-001",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1328.958,
+   "end": 1343.841,
+   "text": "Tradičně nejvíce lidí, asi čtvrtina všech, potřebovala pomoc v oblasti sociálního zabezpečení, tedy s důchody, ať invalidními, nebo starobními, a s dávkami. Vyřídili jsme celkem",
+   "source": "test_0000/0000002732"
+  },
+  {
+   "id": "p12-002",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1344.241,
+   "end": 1357.725,
+   "text": "podnětů a ukončili jsme 884 zahájených šetření. Z toho ve dvou třetinách případů jsme zjistili pochybení úřadů. Je třeba říci",
+   "source": "test_0000/0000002733"
+  },
+  {
+   "id": "p12-003",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1358.125,
+   "end": 1361.227,
+   "text": "že úřad většinou pochybení sám napravil. Pouze",
+   "source": "test_0000/0000002734"
+  },
+  {
+   "id": "p12-004",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1361.627,
+   "end": 1383.163,
+   "text": "musela vyrozumět nadřízený úřad nebo informovat veřejnost. Loňský rok byl také desátým rokem činnosti ochránce jako národního preventivního mechanismu. Již deset let zajišťujeme ochranu lidí před špatným zacházením tím, že pravidelně navštěvujeme zařízení",
+   "source": "test_0000/0000002735"
+  },
+  {
+   "id": "p12-005",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1383.563,
+   "end": 1386.185,
+   "text": "jsou lidé omezeni na svobodě, a to",
+   "source": "test_0000/0000002736"
+  },
+  {
+   "id": "p12-006",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1386.585,
+   "end": 1398.729,
+   "text": "Prostřednictvím souborné zprávy o těchto návštěvách jsme informovali a varovali odbornou i širokou veřejnost. Zprávu jsme předložili všem dotčeným státním orgánům včetně orgánů",
+   "source": "test_0000/0000002737"
+  },
+  {
+   "id": "p12-007",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1399.129,
+   "end": 1419.669,
+   "text": "jsem již podotkla, také na vládu. O dohledu nad omezováním osobní svobody jsme vydali samostatnou výroční zprávu. V loňském roce jsme také obdrželi 379 podnětů s námitkou diskriminace. Pouze",
+   "source": "test_0000/0000002738"
+  },
+  {
+   "id": "p12-008",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1420.069,
+   "end": 1425.694,
+   "text": "z uzavřených případů jsme posoudili jako diskriminaci. To však neznamená, že",
+   "source": "test_0000/0000002739"
+  },
+  {
+   "id": "p12-009",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1426.094,
+   "end": 1450.807,
+   "text": "diskriminaci nedochází. V některých případech chybějí dostatečné důkazy. Z našeho výzkumu také vyplynulo, že se většina obětí diskriminace nebrání. Nevěří, že se domohou nápravy, nemají dost důkazů, anebo se dokonce obávají zhoršení své situace. Jsem přesvědčena, že za stejnou práci by lidé",
+   "source": "test_0000/0000002740"
+  },
+  {
+   "id": "p12-010",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1451.207,
+   "end": 1461.015,
+   "text": "měli dostat stejnou odměnu. Proto jsme se loni soustředili na téma rovného odměňování mužů a žen i osob se zdravotním postižením.",
+   "source": "test_0000/0000002741"
+  },
+  {
+   "id": "p12-011",
+   "speech": "p12",
+   "speaker": "AnnaSabatova.1951",
+   "kind": "line",
+   "start": 1461.415,
+   "end": 1468.861,
+   "text": "Také v oblasti ochrany před diskriminací jsme vydali samostatnou výroční zprávu. Chci říci",
+   "source": "test_0000/0000002742"
+  },
+  {
+   "id": "p13-001",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1470.361,
+   "end": 1485.958,
+   "text": "Děkuji za slovo. Vážené dámy, vážení pánové. Pane ministře, je mi známo, že v únoru letošního roku schválila vláda koncepci vězeňství do roku 2025. Rád bych se vás",
+   "source": "test_0000/0000002457"
+  },
+  {
+   "id": "p13-002",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1486.358,
+   "end": 1497.603,
+   "text": "dotázal, jakým způsobem tuto koncepci naplňujete. Často se hovoří o potížích se zaměstnáváním vězňů. Jaké snahy vyvíjí ministerstvo a",
+   "source": "test_0000/0000002458"
+  },
+  {
+   "id": "p13-003",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1498.003,
+   "end": 1510.017,
+   "text": "služba na tomto poli? Jak hodláte plnit úkoly vlády uložené na základě podnětu Rady vlády pro lidská práva k otázce",
+   "source": "test_0000/0000002459"
+  },
+  {
+   "id": "p13-004",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1510.417,
+   "end": 1521.085,
+   "text": "a to zpracovat podrobnou analýzu možností provádění případné valorizace pracovních odměn odsouzených?",
+   "source": "test_0000/0000002460"
+  },
+  {
+   "id": "p13-005",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1521.485,
+   "end": 1522.746,
+   "text": "na toto peníze a neovlivní",
+   "source": "test_0000/0000002461"
+  },
+  {
+   "id": "p13-006",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1523.146,
+   "end": 1538.408,
+   "text": "negativně právě zaměstnanost odsouzených? Jaké další konkrétní aktivity ke zlepšení českého vězeňství vyvíjíte a byla již zahájena konkrétní spolupráce s dalšími ministerstvy či jinými úřady? V koncepci uvádíte",
+   "source": "test_0000/0000002462"
+  },
+  {
+   "id": "p13-007",
+   "speech": "p13",
+   "speaker": "JanSedlacek.1979",
+   "kind": "line",
+   "start": 1538.808,
+   "end": 1544.114,
+   "text": "věznici. Co jste za čtyři měsíce platnosti koncepce v daném směru již vykonal?",
+   "source": "test_0000/0000002463"
+  },
+  {
+   "id": "p14-001",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1545.614,
+   "end": 1554.116,
+   "text": "Budu velice stručný. Debata byla obsáhlá při všech fázích projednávání ve Sněmovně. Je to zhruba rok, co",
+   "source": "test_0000/0000003065"
+  },
+  {
+   "id": "p14-002",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1554.516,
+   "end": 1573.892,
+   "text": "Senátu, a chci, jako to dělám při každé příležitosti, upozornit, že 30. června ti státní zaměstnanci, kterým nebude poskytnuta možnost, kterou nabízí tato novela, budou muset skončit, čímž některé státní úřady přijdou o velké množství zaměstnanců a ocitnou se",
+   "source": "test_0000/0000003066"
+  },
+  {
+   "id": "p14-003",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1574.292,
+   "end": 1578.396,
+   "text": "potížích. Za zvláště závažné to pokládám",
+   "source": "test_0000/0000003067"
+  },
+  {
+   "id": "p14-004",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1578.796,
+   "end": 1585.902,
+   "text": "správy sociálního zabezpečení, protože to je služba pro významnou část obyvatel a bylo by nemilé, kdyby",
+   "source": "test_0000/0000003068"
+  },
+  {
+   "id": "p14-005",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1586.302,
+   "end": 1593.708,
+   "text": "rozkolísat na dobu třeba jednoho nebo dvou měsíců. Pokud dnes schválíte tento návrh",
+   "source": "test_0000/0000003069"
+  },
+  {
+   "id": "p14-006",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1594.108,
+   "end": 1598.551,
+   "text": "nějaké podobě, v Senátu se dostane na program v dubnu.",
+   "source": "test_0000/0000003070"
+  },
+  {
+   "id": "p14-007",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1598.951,
+   "end": 1610.138,
+   "text": "druhé polovině dubna a do 30. června bude zbývat jen něco málo přes dva měsíce. Ti lidé na těch úřadech čekají, co s nimi bude.",
+   "source": "test_0000/0000003071"
+  },
+  {
+   "id": "p14-008",
+   "speech": "p14",
+   "speaker": "JiriOberfalzer",
+   "kind": "line",
+   "start": 1610.538,
+   "end": 1627.324,
+   "text": "Tak bude jistě dobrou zprávou, pokud dneska tato novela zde projde, zejména v ohledu na tyto státní zaměstnance, aby mohli přejít do státní služby. Víc nebudu zdržovat. Děkuju za pozornost a prosím o podporu.",
+   "source": "test_0000/0000003072"
+  },
+  {
+   "id": "p15-001",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1628.824,
+   "end": 1633.089,
+   "text": "znečištění. Řekněme si to upřímně, největším zdrojem znečištění",
+   "source": "test_0000/0000004073"
+  },
+  {
+   "id": "p15-002",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1633.489,
+   "end": 1641.798,
+   "text": "se měli prioritně zaměřit, druhým největším, nebo ještě před ním jsou lokální topidla, která skutečně podchytilo Ministerstvo",
+   "source": "test_0000/0000004074"
+  },
+  {
+   "id": "p15-003",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1642.198,
+   "end": 1645.882,
+   "text": "že hodně slušně implementuje dotační titul kotlíková dotace.",
+   "source": "test_0000/0000004075"
+  },
+  {
+   "id": "p15-004",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1646.282,
+   "end": 1650.464,
+   "text": "potřeba říkat, že průmysl je ten největší znečišťovatel. Není to pravda.",
+   "source": "test_0000/0000004076"
+  },
+  {
+   "id": "p15-005",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1650.864,
+   "end": 1659.609,
+   "text": "skutečně bylo jednoznačně ukázáno na číslech, na grafech, jak dlouhodobě tato tendence je klesající a",
+   "source": "test_0000/0000004077"
+  },
+  {
+   "id": "p15-006",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1660.009,
+   "end": 1669.915,
+   "text": "skutečně průmysl, pokud se teď udělá rozbor za poslední rok, možná dva zpět, protože nová data zatím nemáme, ukáže, že nakonec průmysl je",
+   "source": "test_0000/0000004078"
+  },
+  {
+   "id": "p15-007",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1670.315,
+   "end": 1674.059,
+   "text": "merita věci, kdy skutečně tyto výjimky, prosazované",
+   "source": "test_0000/0000004079"
+  },
+  {
+   "id": "p15-008",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1674.459,
+   "end": 1680.521,
+   "text": "to na základě domněnek a jenom nějakých dojmů a nic z toho není podloženého. To, že",
+   "source": "test_0000/0000004080"
+  },
+  {
+   "id": "p15-009",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1680.921,
+   "end": 1683.022,
+   "text": "potom tady kolegyni nařkne z toho, že",
+   "source": "test_0000/0000004081"
+  },
+  {
+   "id": "p15-010",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1683.422,
+   "end": 1689.944,
+   "text": "energetických, my bohužel na životním prostředí, na celém výboru, máme opačný pocit. A to, že nám",
+   "source": "test_0000/0000004082"
+  },
+  {
+   "id": "p15-011",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1690.344,
+   "end": 1693.545,
+   "text": "nám tady Hnutí Duha prostřednictvím paní předsedkyně, tak",
+   "source": "test_0000/0000004083"
+  },
+  {
+   "id": "p15-012",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1693.945,
+   "end": 1701.887,
+   "text": "prosím požádat vaším prostřednictvím, pane předsedo, aby paní předsedkyně nenapadala nás, že jsme nějakými lobbisty za nějakou energetiku",
+   "source": "test_0000/0000004084"
+  },
+  {
+   "id": "p15-013",
+   "speech": "p15",
+   "speaker": "JanSchiller.1972",
+   "kind": "line",
+   "start": 1702.287,
+   "end": 1705.228,
+   "text": "vyjádřením stojí skutečně nějaký aktivista z",
+   "source": "test_0000/0000004085"
+  },
+  {
+   "id": "p16-001",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1706.728,
+   "end": 1714.694,
+   "text": "Děkuji za vynucené slovo, pane předsedající. Milé kolegyně, vážení kolegové, dovolte mi",
+   "source": "test_0000/0000000809"
+  },
+  {
+   "id": "p16-002",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1715.094,
+   "end": 1717.276,
+   "text": "Předložená norma má dvě části.",
+   "source": "test_0000/0000000810"
+  },
+  {
+   "id": "p16-003",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1717.676,
+   "end": 1722.078,
+   "text": "kterým se upravují pravidla související s poskytováním plnění spojených",
+   "source": "test_0000/0000000811"
+  },
+  {
+   "id": "p16-004",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1722.478,
+   "end": 1735.648,
+   "text": "bytů a nebytových prostorů v domě s byty. Jsou tam důležité změny, já tady mám čtyři odrážky. Tato novela reaguje na legislativní změny v oblasti rozúčtování nákladů na teplo a",
+   "source": "test_0000/0000000812"
+  },
+  {
+   "id": "p16-005",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1736.048,
+   "end": 1746.786,
+   "text": "vodu, stanovuje způsob úhrady služeb, zálohování, používání paušálních plateb a sankcí. Dále upravuje dosavadní nesrovnalosti",
+   "source": "test_0000/0000000813"
+  },
+  {
+   "id": "p16-006",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1747.186,
+   "end": 1751.048,
+   "text": "terminologii s novým občanským zákoníkem, poplatek",
+   "source": "test_0000/0000000814"
+  },
+  {
+   "id": "p16-007",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1751.448,
+   "end": 1755.65,
+   "text": "prodlení. Dále snižuje stanovenou pokutu za prodlení",
+   "source": "test_0000/0000000815"
+  },
+  {
+   "id": "p16-008",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1756.05,
+   "end": 1777.974,
+   "text": "Dále nově obsahuje zmocňovací ustanovení umožňující vydat vyhlášku, která stanovuje podstatné náležitosti pro zúčtování nákladů na tepelnou energii a na vytápění a nákladů na poskytování teplé vody mezi konečné spotřebitele. To, co se týká zákona o službách.",
+   "source": "test_0000/0000000816"
+  },
+  {
+   "id": "p16-009",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1778.374,
+   "end": 1782.837,
+   "text": "Druhá část novely se týká změny energetického zákona",
+   "source": "test_0000/0000000817"
+  },
+  {
+   "id": "p16-010",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1783.237,
+   "end": 1788.52,
+   "text": "V této části se ruší zmocňovací ustanovení v energetickém zákoně",
+   "source": "test_0000/0000000818"
+  },
+  {
+   "id": "p16-011",
+   "speech": "p16",
+   "speaker": "JosefUhlik.1963",
+   "kind": "line",
+   "start": 1788.92,
+   "end": 1799.894,
+   "text": "přesouvá jej do zákona o službách. V návaznosti na novelu je připraven návrh nové prováděcí vyhlášky, která nahradí stávající vyhlášku",
+   "source": "test_0000/0000000819"
+  },
+  {
+   "id": "p17-001",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1801.394,
+   "end": 1806.055,
+   "text": "Děkuji za slovo, paní předsedající, vážení páni ministři, vážené kolegyně",
+   "source": "test_0001/0000002344"
+  },
+  {
+   "id": "p17-002",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1806.455,
+   "end": 1811.178,
+   "text": "Jurečku ve věci problematiky vyloučených lokalit. Pocházím",
+   "source": "test_0001/0000002345"
+  },
+  {
+   "id": "p17-003",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1811.578,
+   "end": 1814.359,
+   "text": "Moravskoslezského kraje, který je jeden z krajů, který",
+   "source": "test_0001/0000002346"
+  },
+  {
+   "id": "p17-004",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1814.759,
+   "end": 1817.761,
+   "text": "nejvíce zasažený touto problematikou, dále jsou to",
+   "source": "test_0001/0000002347"
+  },
+  {
+   "id": "p17-005",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1818.161,
+   "end": 1826.29,
+   "text": "kraj Ústecký a kraj Karlovarský. Chtěla bych se zeptat pana ministra na to, jakým způsobem budou tedy řešit v době",
+   "source": "test_0001/0000002348"
+  },
+  {
+   "id": "p17-006",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1826.69,
+   "end": 1834.301,
+   "text": "uprchlické krize rozdělení obyvatel v těchto lokalitách. V této chvíli už máme jasné indicie k tomu, že",
+   "source": "test_0001/0000002349"
+  },
+  {
+   "id": "p17-007",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1834.701,
+   "end": 1842.069,
+   "text": "těchto lokalit proudí samozřejmě i velké množství ukrajinských uprchlíků, a majitelé stávajících objektů, které",
+   "source": "test_0001/0000002350"
+  },
+  {
+   "id": "p17-008",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1842.469,
+   "end": 1844.971,
+   "text": "těchto lokalitách stojí, dávají samozřejmě",
+   "source": "test_0001/0000002351"
+  },
+  {
+   "id": "p17-009",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1845.371,
+   "end": 1850.955,
+   "text": "klienty a obyvateli svých vlastních domovů a budov. Jaká z toho plynou",
+   "source": "test_0001/0000002352"
+  },
+  {
+   "id": "p17-010",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1851.355,
+   "end": 1856.856,
+   "text": "nás rizika, jsou zcela jasné. Především nám hrozí poměrně velká migrace těchto obyvatel",
+   "source": "test_0001/0000002353"
+  },
+  {
+   "id": "p17-011",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1857.256,
+   "end": 1860.837,
+   "text": "vyloučených lokalit, kteří zůstanou bez bydliště. Samozřejmě",
+   "source": "test_0001/0000002354"
+  },
+  {
+   "id": "p17-012",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1861.237,
+   "end": 1866.558,
+   "text": "ostatních krajích, městech a obcích mají své rozšířené rodiny, takže tam",
+   "source": "test_0001/0000002355"
+  },
+  {
+   "id": "p17-013",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1866.958,
+   "end": 1892.983,
+   "text": "se samozřejmě budou ke svým rodinám stěhovat a hrozí nám poměrně velká fluktuace obyvatelstva. Čekáme, jaké nám přijdou ještě k tomu další problémy. Kromě bezdomovectví očekáváme navýšení kriminality, protože se samozřejmě stávajícím občanům v těchto lokalitách sníží životní úroveň",
+   "source": "test_0001/0000002356"
+  },
+  {
+   "id": "p17-014",
+   "speech": "p17",
+   "speaker": "AndreaBabisova.1972",
+   "kind": "line",
+   "start": 1893.383,
+   "end": 1908.136,
+   "text": "v této chvíli pobývají. Takže se ptám nebo interpeluji pana ministra, jakým způsobem je Ministerstvo práce a sociálních věcí připraveno řešit problematiku vyloučených lokalit, migraci stávajícího obyvatelstva a umisťování",
+   "source": "test_0001/0000002357"
+  },
+  {
+   "id": "p18-001",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1909.636,
+   "end": 1923.712,
+   "text": "sněmovní tisk 707. Ve středu, kdy bylo toto téma na půdě Poslanecké sněmovny rozjednáno, byly tyto tisky zařazeny za",
+   "source": "test_0000/0000002833"
+  },
+  {
+   "id": "p18-002",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1924.112,
+   "end": 1944.792,
+   "text": "sebou, a já jsem tedy předpokládala a chtěla jsem tehdy i navrhnout, abychom rozpravu ke všem těmto sněmovním tiskům vedli souběžně, protože se týkají téhož. Dnes tomu tak není. Takže bych si dovolila",
+   "source": "test_0000/0000002834"
+  },
+  {
+   "id": "p18-003",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1945.192,
+   "end": 1954.974,
+   "text": "upozornit, že pokud tedy propustíme po dnešním prvním čtení tento zákon do čtení druhého a bude",
+   "source": "test_0000/0000002835"
+  },
+  {
+   "id": "p18-004",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1955.374,
+   "end": 1970.839,
+   "text": "jak je navrženo, přikázán k projednání výboru pro veřejnou správu a regionální rozvoj, pak je velký předpoklad, že kolegyně a kolegové poslanci, kteří své návrhy uplatnili",
+   "source": "test_0000/0000002836"
+  },
+  {
+   "id": "p18-005",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1971.239,
+   "end": 1974.801,
+   "text": "sněmovních tiscích, o kterých jsem hovořila, to znamená",
+   "source": "test_0000/0000002837"
+  },
+  {
+   "id": "p18-006",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1975.201,
+   "end": 1978.923,
+   "text": "budou navrhovat k předloženému vládnímu návrhu zákona",
+   "source": "test_0000/0000002838"
+  },
+  {
+   "id": "p18-007",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1979.323,
+   "end": 1983.206,
+   "text": "úplně nejšťastnější řešení, ale řekla bych, že",
+   "source": "test_0000/0000002839"
+  },
+  {
+   "id": "p18-008",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 1983.606,
+   "end": 2012.184,
+   "text": "velice pravděpodobné. Je přitom pochopitelné, že z hlediska kompenzačního zákona návrh zákona o pohřebnictví předkládá Ministerstvo pro místní rozvoj. Dovolte mi jenom připomenout, že tento zákon je jeden ze tří, o kterých jste, paní ministryně prostřednictvím pana předsedajícího, hovořila jako o jednom",
+   "source": "test_0000/0000002840"
+  },
+  {
+   "id": "p18-009",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 2012.584,
+   "end": 2017.925,
+   "text": "ze tří zákonů, které budou stěžejní z hlediska práce Ministerstva",
+   "source": "test_0000/0000002841"
+  },
+  {
+   "id": "p18-010",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 2018.325,
+   "end": 2044.365,
+   "text": "rozvoj pro toto volební období. Při uvádění tohoto zákona jste také uvedla, že cílem zákona je především zavést veřejnoprávní kontrolu a sladit zákon z roku 2002 se změnami v oblasti občanskoprávní, zdravotnické, sociálních",
+   "source": "test_0000/0000002842"
+  },
+  {
+   "id": "p18-011",
+   "speech": "p18",
+   "speaker": "MiladaHalikova.1950",
+   "kind": "line",
+   "start": 2044.765,
+   "end": 2053.329,
+   "text": "a v oblasti specializované odborné přípravy na koncesovaného živnosti. Potud v pořádku a jistě",
+   "source": "test_0000/0000002843"
+  },
+  {
+   "id": "p19-001",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2054.829,
+   "end": 2062.532,
+   "text": "vašim otázkám, abych tady dlouho nemluvila, bych ráda řekla toto: Ano",
+   "source": "test_0000/0000004903"
+  },
+  {
+   "id": "p19-002",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2062.932,
+   "end": 2073.52,
+   "text": "úřadu má řídit její předseda. Tak jak jste říkal, nejen z médií, ale i fakticky ta pětičlenná rada, která fungovala od doby,",
+   "source": "test_0000/0000004904"
+  },
+  {
+   "id": "p19-003",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2073.92,
+   "end": 2093.83,
+   "text": "kdy jsem já nastoupila do úřadu, měla mezi sebou řadu věcných a možná i jiných diskusí a sporů a velmi obtížně hledala konsenzuální řešení, ke kterému jsme ji několikrát vyzývali společně s panem premiérem. A navíc i",
+   "source": "test_0000/0000004905"
+  },
+  {
+   "id": "p19-004",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2094.23,
+   "end": 2101.875,
+   "text": "členy rady několikrát zpochybňován. Dneska rada je skutečně od",
+   "source": "test_0000/0000004906"
+  },
+  {
+   "id": "p19-005",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2102.275,
+   "end": 2107.318,
+   "text": "poloviny prosince bez předsedy, který rezignoval.",
+   "source": "test_0000/0000004907"
+  },
+  {
+   "id": "p19-006",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2107.718,
+   "end": 2115.603,
+   "text": "vypsáno nové výběrové řízení na doplnění pátého člena rady. Nicméně vzhledem k tomu, že to bylo skutečně před Vánoci",
+   "source": "test_0000/0000004908"
+  },
+  {
+   "id": "p19-007",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2116.003,
+   "end": 2128.495,
+   "text": "přihlášení do výběrového řízení na pátého člena rady končí dnešním dnem. Podmínky jsou jednoznačně dány zákonem a jsou poměrně náročné a přísné, to znamená, primárně",
+   "source": "test_0000/0000004909"
+  },
+  {
+   "id": "p19-008",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2128.895,
+   "end": 2135.58,
+   "text": "tam samozřejmě zapotřebí, aby ten člověk vyhověl podmínkám, které jsou dány zákonem. Já",
+   "source": "test_0000/0000004910"
+  },
+  {
+   "id": "p19-009",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2135.98,
+   "end": 2141.243,
+   "text": "tam přihlášených. Nicméně máme nastavenou výběrovou komisi, která",
+   "source": "test_0000/0000004911"
+  },
+  {
+   "id": "p19-010",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2141.643,
+   "end": 2145.185,
+   "text": "předloží na základě hodnocení těch uchazečů",
+   "source": "test_0000/0000004912"
+  },
+  {
+   "id": "p19-011",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2145.585,
+   "end": 2151.247,
+   "text": "mně jako ministryni průmyslu a obchodu nejvhodnějšího kandidáta.",
+   "source": "test_0000/0000004913"
+  },
+  {
+   "id": "p19-012",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2151.647,
+   "end": 2158.649,
+   "text": "poloviny února bychom měli mít doplněného pátého člena rady. V současné době jediné, co",
+   "source": "test_0000/0000004914"
+  },
+  {
+   "id": "p19-013",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2159.049,
+   "end": 2167.211,
+   "text": "fakticky nemohla vykonávat, je vydat vyhlášky, protože ty podle legislativy podepisuje předseda. Nicméně takováto vyhláška",
+   "source": "test_0000/0000004915"
+  },
+  {
+   "id": "p19-014",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2167.611,
+   "end": 2169.832,
+   "text": "rada se před Vánoci shodla na tom",
+   "source": "test_0000/0000004916"
+  },
+  {
+   "id": "p19-015",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2170.232,
+   "end": 2172.872,
+   "text": "všichni členové, aby nemohla být zpochybňována.",
+   "source": "test_0000/0000004917"
+  },
+  {
+   "id": "p19-016",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2173.272,
+   "end": 2180.636,
+   "text": "je tedy podepsána. Jinak žádný akutní aktuální problém s nějakým rozhodnutím rady jako takové",
+   "source": "test_0000/0000004918"
+  },
+  {
+   "id": "p19-017",
+   "speech": "p19",
+   "speaker": "MartaNovakova.1954",
+   "kind": "line",
+   "start": 2181.036,
+   "end": 2187.039,
+   "text": "okamžiku, kdy doplníme pátého člena rady, budeme schopni také jmenovat předsedu rady",
+   "source": "test_0000/0000004919"
+  },
+  {
+   "id": "p20-001",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2188.539,
+   "end": 2202.647,
+   "text": "Tento návrh zákona nesprávně transponoval evropské právo a v podobě, v jaké byl schválen Poslaneckou sněmovnou, ohrozil podnikání v oblasti cestovního ruchu. Jak již tady řekla paní ministryně, když to zjednoduším",
+   "source": "test_0000/0000002022"
+  },
+  {
+   "id": "p20-002",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2203.047,
+   "end": 2219.42,
+   "text": "Senátu jsme zasedli k jednomu stolu se zástupci ministerstva, cestovních kanceláří a pojišťoven a snažili jsme se najít a tuto nešťastnou implementaci napravit. Ačkoli osobně nejsem velkým příznivcem kompromisů",
+   "source": "test_0000/0000002023"
+  },
+  {
+   "id": "p20-003",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2219.82,
+   "end": 2226.485,
+   "text": "tomto případě jsem přesvědčen, že kompromis, kterým je Senátem přijatý pozměňovací návrh",
+   "source": "test_0000/0000002024"
+  },
+  {
+   "id": "p20-004",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2226.885,
+   "end": 2231.689,
+   "text": "velmi zdařilá legislativní změna. Jedná se o jednoduchou modifikaci",
+   "source": "test_0000/0000002025"
+  },
+  {
+   "id": "p20-005",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2232.089,
+   "end": 2250.677,
+   "text": "návrhu zákona, který zavádí tzv. sdílenou odpovědnost pojišťovny a cestovní kanceláře za stanovení správné výše limitu pojistného plnění při sjednání pojištění. Tento pozměňovací návrh zároveň reflektuje skutečnost, kterou tady zmínila již paní ministryně",
+   "source": "test_0000/0000002026"
+  },
+  {
+   "id": "p20-006",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2251.077,
+   "end": 2254.399,
+   "text": "rád zopakoval, protože ji považuji za důležitou, a to je",
+   "source": "test_0000/0000002027"
+  },
+  {
+   "id": "p20-007",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2254.799,
+   "end": 2264.344,
+   "text": "vytvoření garančního fondu cestovních kanceláří. Do tohoto fondu, který nám slíbilo ministerstvo, že vytvoří nejpozději do jednoho",
+   "source": "test_0000/0000002028"
+  },
+  {
+   "id": "p20-008",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2264.744,
+   "end": 2287.201,
+   "text": "roku, budou přispívat určitým procentem svých příjmů všechny cestovní kanceláře. Rád bych vyzval z tohoto místa paní ministryni, aby vážně uvažovala o tom, že do fondu budou přispívat i pojišťovny, protože podle návrhu této novely je to jejich odpovědnost, aby si důsledně hlídaly správné nastavení",
+   "source": "test_0000/0000002029"
+  },
+  {
+   "id": "p20-009",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2287.601,
+   "end": 2289.861,
+   "text": "bych poděkovat paní ministryni za jednání a vůli",
+   "source": "test_0000/0000002030"
+  },
+  {
+   "id": "p20-010",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2290.261,
+   "end": 2300.853,
+   "text": "nalezení této nápravy. Právo cestovního ruchu je odvětví velmi regulované evropským právem a návrh zákona, který zde máme před sebou, transponuje evropskou",
+   "source": "test_0000/0000002031"
+  },
+  {
+   "id": "p20-011",
+   "speech": "p20",
+   "speaker": "IvoValenta",
+   "kind": "line",
+   "start": 2301.253,
+   "end": 2314.085,
+   "text": "byl upřímný, nerozumím sice tomu, proč tak činíme až nyní, ale rád bych se v tomto ohledu zastal paní ministryně, protože se to mělo udělat již dávno před nástupem této vlády, a Ústavní soud",
+   "source": "test_0000/0000002032"
+  },
+  {
+   "id": "p21-001",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2315.585,
+   "end": 2318.507,
+   "text": "třetí, při zachování povinné školní docházky",
+   "source": "test_0000/0000004215"
+  },
+  {
+   "id": "p21-002",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2318.907,
+   "end": 2322.429,
+   "text": "do školy na území České republiky a kvartálně",
+   "source": "test_0000/0000004216"
+  },
+  {
+   "id": "p21-003",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2322.829,
+   "end": 2346.401,
+   "text": "dítětem školu navštěvovat k povinnému přezkoušení. Tyto povinnosti dopadly zvlášť tvrdě na rodiče a občany České republiky, kteří žijí dlouhodobě mimo Českou republiku a přitom si ponechali v České republice trvalé bydliště. Jde průběžně o desítky rodičů",
+   "source": "test_0000/0000004217"
+  },
+  {
+   "id": "p21-004",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2346.801,
+   "end": 2354.567,
+   "text": "cizině v rámci služby pro český stát, na ambasádách, v úředním aparátu Evropské unie",
+   "source": "test_0000/0000004218"
+  },
+  {
+   "id": "p21-005",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2354.967,
+   "end": 2360.251,
+   "text": "Proto návrh opravuje pravidla povinného předškolního vzdělávání tím",
+   "source": "test_0000/0000004219"
+  },
+  {
+   "id": "p21-006",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2360.651,
+   "end": 2379.88,
+   "text": "tématy, ale jde o návrh, kterým může Sněmovna zúžit předškolní vzdělávání na děti s odkladem povinné školní docházky i v případě, že přijme pozměňovací návrh novely doporučený výborem pro vědu, vzdělání, kulturu, mládež a",
+   "source": "test_0000/0000004220"
+  },
+  {
+   "id": "p21-007",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2380.28,
+   "end": 2395.106,
+   "text": "byl nahrán pod číslem 957, se týká individuálního vzdělávání dětí. Stávající zákonná úprava ukládá žadateli o individuální vzdělávání, tedy rodiči",
+   "source": "test_0000/0000004221"
+  },
+  {
+   "id": "p21-008",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2395.506,
+   "end": 2416.259,
+   "text": "důvody, proč má být individuální vzdělávání povoleno. I při splnění materiálního zabezpečení pro individuální vzdělávání ředitel vyhoví žádosti, jen pokud shledá důvody závažnými. Pro závažnost těchto důvodů nejsou závazná pravidla, a tak",
+   "source": "test_0000/0000004222"
+  },
+  {
+   "id": "p21-009",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2416.659,
+   "end": 2439.617,
+   "text": "zpravidla o udělení rozhoduje kombinace faktorů, která ale není v oficiální rovině nijak podchycena. Návrh neubírá ze svobody ředitele rozhodnout podle situace a svého přesvědčení. Návrh jen ukládá řediteli, aby uvedl důvody pro své rozhodnutí. Cílem návrhu",
+   "source": "test_0000/0000004223"
+  },
+  {
+   "id": "p21-010",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2440.017,
+   "end": 2453.305,
+   "text": "aby důvody pro odmítnutí individuálního vzdělávání ředitelem byly vedeny v oficiální rovině a aby tak mohly dále sloužit jako součást zpětné vazby",
+   "source": "test_0000/0000004224"
+  },
+  {
+   "id": "p21-011",
+   "speech": "p21",
+   "speaker": "LenkaKozlova.1960",
+   "kind": "line",
+   "start": 2453.705,
+   "end": 2459.309,
+   "text": "Tolik k těmto třem návrhům. Děkuji za pozornost.",
+   "source": "test_0000/0000004225"
+  },
+  {
+   "id": "p22-001",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2460.809,
+   "end": 2463.63,
+   "text": "Vážený pane předsedající, vážené poslankyně",
+   "source": "test_0000/0000001508"
+  },
+  {
+   "id": "p22-002",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2464.03,
+   "end": 2473.573,
+   "text": "vážení poslanci, já jsem strašně rád, že jsem tady zažil diskusi takovou trošku bohatou.",
+   "source": "test_0000/0000001509"
+  },
+  {
+   "id": "p22-003",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2473.973,
+   "end": 2475.573,
+   "text": "také si už něco pamatuji od roku",
+   "source": "test_0000/0000001510"
+  },
+  {
+   "id": "p22-004",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2475.973,
+   "end": 2486.658,
+   "text": "že nejde privatizovat voda a další věci, ale to se stalo. Byla tam zlatá akcie, bylo to ze zákona a",
+   "source": "test_0000/0000001511"
+  },
+  {
+   "id": "p22-005",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2487.058,
+   "end": 2501.264,
+   "text": "zlatá akcie měla vykonávat přes Ministerstvo zemědělství a nekonala. Proto si myslím, že je dobře mít zákon a ztížit to. Já vím, že to může vláda změnit a navrhnout, ale můžeme jí to ztížit a můžeme",
+   "source": "test_0000/0000001512"
+  },
+  {
+   "id": "p22-006",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2501.664,
+   "end": 2511.305,
+   "text": "To si myslím, že velmi ti, kteří jsou proti tomu zákonu, podceňují. Protože lesy, to není jenom výroba dřeva. To",
+   "source": "test_0000/0000001513"
+  },
+  {
+   "id": "p22-007",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2511.705,
+   "end": 2515.648,
+   "text": "i vodní zdroje, to jsou další komodity, které se v",
+   "source": "test_0000/0000001514"
+  },
+  {
+   "id": "p22-008",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2516.048,
+   "end": 2518.429,
+   "text": "lese nacházejí. A už za starého Říma",
+   "source": "test_0000/0000001515"
+  },
+  {
+   "id": "p22-009",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2518.829,
+   "end": 2527.054,
+   "text": "Řecka se říkalo - vzduch, voda, světlo by měly zůstat státu a neměly by se",
+   "source": "test_0000/0000001516"
+  },
+  {
+   "id": "p22-010",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2527.454,
+   "end": 2529.755,
+   "text": "ně vybírat daně a poplatky. Na",
+   "source": "test_0000/0000001517"
+  },
+  {
+   "id": "p22-011",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2530.155,
+   "end": 2534.838,
+   "text": "daně už jsme rezignovali. Tam už vybíráme. Tak prosím vás",
+   "source": "test_0000/0000001518"
+  },
+  {
+   "id": "p22-012",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2535.238,
+   "end": 2537.819,
+   "text": "lesy jsou pro vás důležité a že zůstanou",
+   "source": "test_0000/0000001519"
+  },
+  {
+   "id": "p22-013",
+   "speech": "p22",
+   "speaker": "MilosPetera",
+   "kind": "line",
+   "start": 2538.219,
+   "end": 2540.321,
+   "text": "majetku státu. Děkuji za pozornost.",
+   "source": "test_0000/0000001520"
+  },
+  {
+   "id": "p23-001",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2541.821,
+   "end": 2545.803,
+   "text": "jako vážně? To jako vážně budeme platit",
+   "source": "test_0001/0000003549"
+  },
+  {
+   "id": "p23-002",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2546.203,
+   "end": 2552.996,
+   "text": "jako fast food? To jako vážně se pořád bavíme o té České poště? To primátorovi",
+   "source": "test_0001/0000003550"
+  },
+  {
+   "id": "p23-003",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2553.396,
+   "end": 2563.205,
+   "text": "to bude 30? Tak existuje k tomu nějaký papír a nějaký podklad, za který se někdo postaví? Je k tomu nějaká analýza, nebo",
+   "source": "test_0001/0000003551"
+  },
+  {
+   "id": "p23-004",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2563.605,
+   "end": 2569.011,
+   "text": "Já jsem měl v pondělí jednání zastupitelstva. Vy jste, pane ministře",
+   "source": "test_0001/0000003552"
+  },
+  {
+   "id": "p23-005",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2569.411,
+   "end": 2579.541,
+   "text": "transformaci České pošty dokázal jednu zcela zajímavou věc a pro naše město celkem nevídanou. Všichni zastupitelé se shodli na tom, že je to hloupost",
+   "source": "test_0001/0000003553"
+  },
+  {
+   "id": "p23-006",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2579.941,
+   "end": 2584.405,
+   "text": "informace nemáme, a dokonce i ta naše opozice, která z principu",
+   "source": "test_0001/0000003554"
+  },
+  {
+   "id": "p23-007",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2584.805,
+   "end": 2592.289,
+   "text": "vždycky proti, tak najednou mlčela a souhlasila s námi. Takže se vám přece",
+   "source": "test_0001/0000003555"
+  },
+  {
+   "id": "p23-008",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2592.689,
+   "end": 2600.293,
+   "text": "tomto směru. Nicméně i zastupitelé v našem městě vyjádřili zájem, aby ta data, která vedou",
+   "source": "test_0001/0000003556"
+  },
+  {
+   "id": "p23-009",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2600.693,
+   "end": 2622.961,
+   "text": "ta transformace bude vypadat, dostali. Já pořád vnímám rušení poboček jako část nějakého restrukturalizačního projektu. Ale jak máme těm občanům říkat, jakou část a čeho, když nic takového neexistuje? A vzhledem k tomu, že to trvá nějakou dobu, tak jsem spoluautorem i druhé",
+   "source": "test_0001/0000003557"
+  },
+  {
+   "id": "p23-010",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2623.361,
+   "end": 2632.125,
+   "text": "výzvy, pane ministře, a tentokrát výzvy, kterou jsem adresoval vám jako předsedovi hnutí Starostové a nezávislí. Dovolím",
+   "source": "test_0001/0000003558"
+  },
+  {
+   "id": "p23-011",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2632.525,
+   "end": 2636.357,
+   "text": "ji odcitovat: Pane předsedo hnutí Starostové a nezávislí",
+   "source": "test_0001/0000003559"
+  },
+  {
+   "id": "p23-012",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2636.757,
+   "end": 2640.32,
+   "text": "jelikož jste opakovaně zklamal důvěru starostů a primátorů měst",
+   "source": "test_0001/0000003560"
+  },
+  {
+   "id": "p23-013",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2640.72,
+   "end": 2643.522,
+   "text": "obcí České republiky, vyzýváme vás, abyste",
+   "source": "test_0001/0000003561"
+  },
+  {
+   "id": "p23-014",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2643.922,
+   "end": 2662.058,
+   "text": "s vašimi kolegy přestal politicky sdružovat pod názvem Starostové. Nulová komunikace s vedením samospráv, žádný ohled na potřeby měst a obcí, tak lze shrnout styl vaší práce. Naposledy jste selhal při nepovedené transformaci České pošty",
+   "source": "test_0001/0000003562"
+  },
+  {
+   "id": "p23-015",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2662.458,
+   "end": 2665.46,
+   "text": "jste starosty a primátory zcela obešel a bez",
+   "source": "test_0001/0000003563"
+  },
+  {
+   "id": "p23-016",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2665.86,
+   "end": 2682.029,
+   "text": "managementem České pošty rozhodl o zrušení stovek poboček. Vnímejte naši výzvu jako logický a správný a legitimní krok, kterým chceme zabránit matení občanů České republiky. Vy ve skutečnosti nereprezentujete starosty, tak proč se za nás falešně schováváte?",
+   "source": "test_0001/0000003564"
+  },
+  {
+   "id": "p23-017",
+   "speech": "p23",
+   "speaker": "JosefBelica.1978",
+   "kind": "line",
+   "start": 2682.429,
+   "end": 2688.153,
+   "text": "Ctíme demokratické principy, respektujeme výsledek voleb a nijak nezpochybňujeme vaše právo zastávat funkci",
+   "source": "test_0001/0000003565"
+  },
+  {
+   "id": "p24-001",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2689.653,
+   "end": 2698.868,
+   "text": "ráda přednesla návrh usnesení, které přijal zahraniční výbor. Usnesení má několik bodů. Já ho přečtu nejdříve, jestli",
+   "source": "test_0001/0000001125"
+  },
+  {
+   "id": "p24-002",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2699.268,
+   "end": 2703.089,
+   "text": "celku, ale samozřejmě pokud bude požadavek na hlasování",
+   "source": "test_0001/0000001126"
+  },
+  {
+   "id": "p24-003",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2703.489,
+   "end": 2707.19,
+   "text": "po bodech per partes, což jsem zaznamenala, že zřejmě pro klub",
+   "source": "test_0001/0000001127"
+  },
+  {
+   "id": "p24-004",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2707.59,
+   "end": 2716.396,
+   "text": "Usnesení zahraničního výboru ze 45. schůze ze dne 11. června ke společnému prohlášení ministra zahraničních věcí Tomáše Petříčka",
+   "source": "test_0001/0000001128"
+  },
+  {
+   "id": "p24-005",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2716.796,
+   "end": 2727.243,
+   "text": "jeho dvou předchůdců týkající se Izraele: Po úvodním vystoupení ministra zahraničních věcí pana Petříčka, zpravodajské zprávě poslankyně Červíčkové a",
+   "source": "test_0001/0000001129"
+  },
+  {
+   "id": "p24-006",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2727.643,
+   "end": 2738.707,
+   "text": "vyjadřuje podporu strategickému partnerství mezi Českou republikou a Státem Izrael, které je založeno na vzájemném respektu, společných hodnotách a zájmech",
+   "source": "test_0001/0000001130"
+  },
+  {
+   "id": "p24-007",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2739.107,
+   "end": 2741.968,
+   "text": "jehož cílem je bezpečnost a prosperita obou zemí",
+   "source": "test_0001/0000001131"
+  },
+  {
+   "id": "p24-008",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2742.368,
+   "end": 2754.014,
+   "text": "z 19. října 2019, v němž Poslanecká sněmovna odmítá jakékoliv zpochybňování práva Státu Izrael na existenci a obranu",
+   "source": "test_0001/0000001132"
+  },
+  {
+   "id": "p24-009",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2754.414,
+   "end": 2759.957,
+   "text": "vyzývá vládu, aby se zasadila o brzké konání společného jednání s novou vládou Státu Izrael",
+   "source": "test_0001/0000001133"
+  },
+  {
+   "id": "p24-010",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2760.357,
+   "end": 2771.331,
+   "text": "odkazuje na platnou koncepci české zahraniční politiky z roku 2015 a připomíná, že Česká republika bude nadále podporovat cíle blízkovýchodního mírového procesu",
+   "source": "test_0001/0000001134"
+  },
+  {
+   "id": "p24-011",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2771.731,
+   "end": 2781.836,
+   "text": "Prosperity je konkrétním návrhem, který má potenciál dát blízkovýchodnímu mírovému procesu novou dynamiku, jež povede k obnovení přímých jednání obou stran",
+   "source": "test_0001/0000001135"
+  },
+  {
+   "id": "p24-012",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2782.236,
+   "end": 2789.759,
+   "text": "věří, že zveřejnění předmětného společného prohlášení nenarušilo vztahy mezi Českou republikou a Státem Izrael",
+   "source": "test_0001/0000001136"
+  },
+  {
+   "id": "p24-013",
+   "speech": "p24",
+   "speaker": "MonikaCervickova.1967",
+   "kind": "line",
+   "start": 2790.159,
+   "end": 2798.943,
+   "text": "pověřuje zpravodajku výboru poslankyni Moniku Červíčkovou, aby s výsledkem jednání zahraničního výboru seznámila Poslaneckou sněmovnu. Děkuji.",
+   "source": "test_0001/0000001137"
+  },
+  {
+   "id": "p25-001",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2800.443,
+   "end": 2804.544,
+   "text": "Děkuji. Dobrý den, vážené kolegyně, vážení kolegové. Dovolte",
+   "source": "test_0000/0000000788"
+  },
+  {
+   "id": "p25-002",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2804.944,
+   "end": 2814.427,
+   "text": "výboru. Návrh poslanců Petra Kořenka, Miroslavy Strnadlové, Lukáše Pletichy a dalších na vydání zákona, kterým se mění zákon",
+   "source": "test_0000/0000000789"
+  },
+  {
+   "id": "p25-003",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2814.827,
+   "end": 2819.549,
+   "text": "o soudních poplatcích, ve znění pozdějších předpisů, sněmovní tisk",
+   "source": "test_0000/0000000790"
+  },
+  {
+   "id": "p25-004",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2819.949,
+   "end": 2823.21,
+   "text": "Po odůvodnění člena návrhové skupiny poslanců poslance",
+   "source": "test_0000/0000000791"
+  },
+  {
+   "id": "p25-005",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2823.61,
+   "end": 2828.173,
+   "text": "zpravodajské zprávě poslankyně Markéty Wernerové a po rozpravě",
+   "source": "test_0000/0000000792"
+  },
+  {
+   "id": "p25-006",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2828.573,
+   "end": 2841.24,
+   "text": "výbor za prvé doporučuje Poslanecké sněmovně Parlamentu, aby návrh schválila. Za druhé doporučuje Poslanecké sněmovně Parlamentu, aby přijala k tomuto návrhu zákona tyto změny a doplňky",
+   "source": "test_0000/0000000793"
+  },
+  {
+   "id": "p25-007",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2841.64,
+   "end": 2854.667,
+   "text": "za slovo spolek se doplňují slova odborová organizace, mezinárodní odborová organizace, organizace zaměstnavatelů a mezinárodní organizace zaměstnavatelů a jejich pobočné organizace.",
+   "source": "test_0000/0000000794"
+  },
+  {
+   "id": "p25-008",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2855.067,
+   "end": 2861.016,
+   "text": "Tento zákon nabývá dnem jeho vyhlášení a pozbývá účinnosti posledním dnem",
+   "source": "test_0000/0000000795"
+  },
+  {
+   "id": "p25-009",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2861.416,
+   "end": 2884.252,
+   "text": "měsíce následujícího po dni jeho vyhlášení. Za třetí, pověřuje předsedu výboru, aby toto usnesení předložil předsedovi Poslanecké sněmovny Parlamentu. Za čtvrté, zmocňuje zpravodajku výboru, aby na schůzi Poslanecké sněmovny Parlamentu podala zprávu o výsledcích projednávání tohoto návrhu zákona na schůzi",
+   "source": "test_0000/0000000796"
+  },
+  {
+   "id": "p25-010",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2884.652,
+   "end": 2889.014,
+   "text": "výboru. Za páté, zmocňuje zpravodajku výboru, aby ve spolupráci",
+   "source": "test_0000/0000000797"
+  },
+  {
+   "id": "p25-011",
+   "speech": "p25",
+   "speaker": "MarketaWernerova.1983",
+   "kind": "line",
+   "start": 2889.414,
+   "end": 2896.638,
+   "text": "legislativním odborem Kanceláře Poslanecké sněmovny provedla příslušné legislativně technické úpravy",
+   "source": "test_0000/0000000798"
+  },
+  {
+   "id": "p26-001",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2898.138,
+   "end": 2917.797,
+   "text": "se ještě chtěla vyjádřit k pozměňovacímu návrhu, který vzešel z výboru pro sociální politiku a který jsem tam navrhovala já. Jedná se o úpravu kompetencí porodních asistentek.",
+   "source": "test_0000/0000003512"
+  },
+  {
+   "id": "p26-002",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2918.197,
+   "end": 2922.219,
+   "text": "Jednak tam docházelo k rozporu mezi vyhláškou a zákonem",
+   "source": "test_0000/0000003513"
+  },
+  {
+   "id": "p26-003",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2922.619,
+   "end": 2947.734,
+   "text": "to bylo, je, že musí za odborného dohledu, a v tom druhém je napsáno, bez odborného dohledu. Současný stav je takový, že porodní asistentka nesmí potvrzovat termín předpokládaného porodu, od kterého se odvíjí dávka",
+   "source": "test_0000/0000003514"
+  },
+  {
+   "id": "p26-004",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2948.134,
+   "end": 2955.84,
+   "text": "nemocenského pojištění na mateřskou dovolenou",
+   "source": "test_0000/0000003515"
+  },
+  {
+   "id": "p26-005",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2956.24,
+   "end": 2959.982,
+   "text": "Tato novela usilovala o to, aby porodní asistentka",
+   "source": "test_0000/0000003516"
+  },
+  {
+   "id": "p26-006",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2960.382,
+   "end": 2967.465,
+   "text": "nástup na mateřskou, potvrzovat. Já si myslím, že co patří do kompetence lékaře",
+   "source": "test_0000/0000003517"
+  },
+  {
+   "id": "p26-007",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2967.865,
+   "end": 2983.172,
+   "text": "nechat v kompetenci lékaře. Já osobně v tom spatřuji i určitou degradaci lékařského povolání. Současný",
+   "source": "test_0000/0000003518"
+  },
+  {
+   "id": "p26-008",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 2983.572,
+   "end": 3006.939,
+   "text": "je takový, že pokud matka nechce navštěvovat lékaře, gynekologa, odborníka, a svoje těhotenství prožívá v alternativní péči, tak musí jít ke gynekologovi, který by jí tuto dávku potvrdil",
+   "source": "test_0000/0000003519"
+  },
+  {
+   "id": "p26-009",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 3007.339,
+   "end": 3012.462,
+   "text": "termín předpokládaného porodu potvrdil. Dochází ke stavu, kdy",
+   "source": "test_0000/0000003520"
+  },
+  {
+   "id": "p26-010",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 3012.862,
+   "end": 3022.165,
+   "text": "gynekolog tu ženu vůbec nemusí vidět a ona ke konci těhotenství za ním přijde, aby jí tento termín",
+   "source": "test_0000/0000003521"
+  },
+  {
+   "id": "p26-011",
+   "speech": "p26",
+   "speaker": "ZuzanaSanova.1959",
+   "kind": "line",
+   "start": 3022.565,
+   "end": 3040.06,
+   "text": "vás chtěla požádat - a navíc tento pozměňovací návrh prošel i výborem pro zdravotnictví, a proto já bych vás z tohoto místa chtěla požádat, abyste tento pozměňovací návrh výboru pro sociální politiku podpořili. Děkuji.",
+   "source": "test_0000/0000003522"
+  },
+  {
+   "id": "p27-001",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3041.56,
+   "end": 3051.909,
+   "text": "vrací návrh zákona Poslanecké sněmovně ve znění přijatého pozměňovacího návrhu uvedeného",
+   "source": "test_0000/0000001022"
+  },
+  {
+   "id": "p27-002",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3052.309,
+   "end": 3062.182,
+   "text": "odůvodněním tohoto usnesení. Pozměňovací návrh k návrhu zákona, kterým se mění zákon",
+   "source": "test_0000/0000001023"
+  },
+  {
+   "id": "p27-003",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3062.582,
+   "end": 3073.893,
+   "text": "povolání, ve znění pozdějších předpisů, a další související zákony, v části páté článek",
+   "source": "test_0000/0000001024"
+  },
+  {
+   "id": "p27-004",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3074.293,
+   "end": 3078.677,
+   "text": "o státní sociální podpoře, ve znění zákona",
+   "source": "test_0000/0000001025"
+  },
+  {
+   "id": "p27-005",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3079.077,
+   "end": 3082.701,
+   "text": "a projednávaného zákona se slova",
+   "source": "test_0000/0000001026"
+  },
+  {
+   "id": "p27-006",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3083.101,
+   "end": 3098.97,
+   "text": "legislativně technickou úpravu, která nemění obsah tohoto zákona. V rámci 17. schůze Poslanecké sněmovny byla přijata",
+   "source": "test_0000/0000001027"
+  },
+  {
+   "id": "p27-007",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3099.37,
+   "end": 3110.299,
+   "text": "rozpětí pěti dnů dvojí úprava stejné věci se stejným cílem. Jedná se o doplnění jednoho bodu do",
+   "source": "test_0000/0000001028"
+  },
+  {
+   "id": "p27-008",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3110.699,
+   "end": 3127.228,
+   "text": "b) zákona o státní sociální podpoře. Nyní je tudíž tato úprava obsažena jednak v již oběma komorami schválené doprovodné novele zákona o pomoci",
+   "source": "test_0000/0000001029"
+  },
+  {
+   "id": "p27-009",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3127.628,
+   "end": 3133.092,
+   "text": "poslanecký tisk číslo 256, jednak",
+   "source": "test_0000/0000001030"
+  },
+  {
+   "id": "p27-010",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3133.492,
+   "end": 3145.913,
+   "text": "a to je poslanecký tisk 49. Senát se rozhodl odstranit tuto vadu dublované úpravy",
+   "source": "test_0000/0000001031"
+  },
+  {
+   "id": "p27-011",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3146.313,
+   "end": 3150.536,
+   "text": "předmětné doprovodné novele zákona o vojácích",
+   "source": "test_0000/0000001032"
+  },
+  {
+   "id": "p27-012",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3150.936,
+   "end": 3157.44,
+   "text": "povolání, neboť zde je stanovena pozdější účinnost, to znamená",
+   "source": "test_0000/0000001033"
+  },
+  {
+   "id": "p27-013",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3157.84,
+   "end": 3166.446,
+   "text": "Senátu plně podpořil. V případě, že by nedošlo k této úpravě, potom je tady riziko",
+   "source": "test_0000/0000001034"
+  },
+  {
+   "id": "p27-014",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3166.846,
+   "end": 3171.31,
+   "text": "nebezpečí, že by tento zákon o vojácích",
+   "source": "test_0000/0000001035"
+  },
+  {
+   "id": "p27-015",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3171.71,
+   "end": 3175.652,
+   "text": "povolání musel být znovu novelizován",
+   "source": "test_0000/0000001036"
+  },
+  {
+   "id": "p27-016",
+   "speech": "p27",
+   "speaker": "JosefTaborsky",
+   "kind": "line",
+   "start": 3176.052,
+   "end": 3179.455,
+   "text": "což si myslíme, že je téměř",
+   "source": "test_0000/0000001037"
+  },
+  {
+   "id": "p28-001",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3180.955,
+   "end": 3187.477,
+   "text": "Krásný podvečer, dámy a pánové, pane předsedající a ctěná vládo. Nejprve, než",
+   "source": "test_0000/0000004253"
+  },
+  {
+   "id": "p28-002",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3187.877,
+   "end": 3216.129,
+   "text": "bych chtěla předeslat, že jsem celý život pracovala ve školství. A nikdo by mě nemohl podezírat z toho, že kantorům chci upřít nějaké peníze. Naopak jsem velice ráda, protože programové prohlášení vlády jsem si přečetla a je to vlastně i prioritou našeho hnutí, vzdělanost naší nové generace. Ale tady k tomu sněmovnímu tisku",
+   "source": "test_0000/0000004254"
+  },
+  {
+   "id": "p28-003",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3216.529,
+   "end": 3228.437,
+   "text": "v příplatcích pedagogických pracovníků. Navýšení příplatků za výkon specializovaných činností pedagogickému pracovníku, který vedle přímé pedagogické činnosti vykonává také specializované činnosti",
+   "source": "test_0000/0000004255"
+  },
+  {
+   "id": "p28-004",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3228.837,
+   "end": 3234.221,
+   "text": "výkonu jsou nezbytné další kvalifikační předpoklady, se poskytuje příplatek ve výši",
+   "source": "test_0000/0000004256"
+  },
+  {
+   "id": "p28-005",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3234.621,
+   "end": 3254.797,
+   "text": "měsíčně. Slyšeli jsme, že zavedení příplatků za výkon práce třídního učitele a určení jeho rozsahu učiteli za výkon práce třídního učitele, vedoucího oddělení na konzervatoři nebo základní umělecké škole nebo vedoucího studijní skupiny na vyšší odborné škole přísluší příplatek ve výši",
+   "source": "test_0000/0000004257"
+  },
+  {
+   "id": "p28-006",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3255.197,
+   "end": 3262.662,
+   "text": "Odůvodnění hlavních principů navrhované právní úpravy jsme tady slyšeli. Výše příplatků za výkon specializovaných činností",
+   "source": "test_0000/0000004258"
+  },
+  {
+   "id": "p28-007",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3263.062,
+   "end": 3271.368,
+   "text": "měsíčně. Výše tohoto příplatku se od jeho zavedení v roce 2004 dlouhá léta nenavyšovala, přestože tarifní část",
+   "source": "test_0000/0000004259"
+  },
+  {
+   "id": "p28-008",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3271.768,
+   "end": 3285.945,
+   "text": "průměrné platy pedagogů výrazně rostly. Výkon specializovaných činností si vyžádá průměrně 20 hodin práce měsíčně navíc oproti práci pedagogů, kteří specializovanou činnost nevykonávají. To",
+   "source": "test_0000/0000004260"
+  },
+  {
+   "id": "p28-009",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3286.345,
+   "end": 3293.489,
+   "text": "jsou ty specializované činnosti. Pak tu máme ještě příplatek za výkon práce třídního učitele.",
+   "source": "test_0000/0000004261"
+  },
+  {
+   "id": "p28-010",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3293.889,
+   "end": 3305.655,
+   "text": "práce. Třídní učitelé pobírají zvláštní příplatek, jehož výši určuje nařízení vlády o platových poměrech zaměstnanců ve veřejných službách a správě. Jeho současná výše",
+   "source": "test_0000/0000004262"
+  },
+  {
+   "id": "p28-011",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3306.055,
+   "end": 3319.799,
+   "text": "vyžádá průměrně 20 hodin práce měsíčně navíc oproti práci učitele, který není třídním učitelem. Proto se navrhuje, aby byl příplatek za výkon práce třídního učitele navýšen na",
+   "source": "test_0000/0000004263"
+  },
+  {
+   "id": "p28-012",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3320.199,
+   "end": 3321.902,
+   "text": "řekl, že si to vyžádá",
+   "source": "test_0000/0000004264"
+  },
+  {
+   "id": "p28-013",
+   "speech": "p28",
+   "speaker": "MiloslavaRutova.1947",
+   "kind": "line",
+   "start": 3322.302,
+   "end": 3324.465,
+   "text": "tak mě to tedy velice zarazilo.",
+   "source": "test_0000/0000004265"
+  },
+  {
+   "id": "p29-001",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3325.965,
+   "end": 3327.306,
+   "text": "Proto mě to nabádá k tomu",
+   "source": "test_0001/0000003413"
+  },
+  {
+   "id": "p29-002",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3327.706,
+   "end": 3345.256,
+   "text": "ještě i s dalšími informacemi, že se chystáte snížit příspěvek na stavební spoření, uvažujete o zvýšení odvodů do sociálního systému pro živnostníky, uvažujete",
+   "source": "test_0001/0000003414"
+  },
+  {
+   "id": "p29-003",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3345.656,
+   "end": 3350.271,
+   "text": "narovnání nějaké... že byste snížili",
+   "source": "test_0001/0000003415"
+  },
+  {
+   "id": "p29-004",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3350.671,
+   "end": 3353.053,
+   "text": "začalo vylézat až po volbách.",
+   "source": "test_0001/0000003416"
+  },
+  {
+   "id": "p29-005",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3353.453,
+   "end": 3356.596,
+   "text": "dodneška nevím, co paní odpovědět. A já se ptám a",
+   "source": "test_0001/0000003417"
+  },
+  {
+   "id": "p29-006",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3356.996,
+   "end": 3367.321,
+   "text": "tady glosy. Byli bychom tu dnes a řešili toto zkrácené jednání, kdybyste včas zastropovali? Peníze na",
+   "source": "test_0001/0000003418"
+  },
+  {
+   "id": "p29-007",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3367.721,
+   "end": 3385.617,
+   "text": "má, aby se chlubila, jak úžasně zastropovala. Pojďte sem a řekněte to těm lidem do obličeje. Máme na to se pochlubit, že máme jedno z nejvyšších zastropování, ale nemáme na vaše důchody. Často slýcháme, nebude na vaše důchody.",
+   "source": "test_0001/0000003419"
+  },
+  {
+   "id": "p29-008",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3386.017,
+   "end": 3402.366,
+   "text": "bych ještě pochopila ten proces, kdybyste sem přišli s tím, že budete navrhovat současně zmrazení platů politikům, že budete řešit církevní restituce, že současně narovnáte, valorizaci na mateřské",
+   "source": "test_0001/0000003420"
+  },
+  {
+   "id": "p29-009",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3402.766,
+   "end": 3424.279,
+   "text": "vy si vyberete jenom jedno. Současně jste zrušili EET. Já vím, bylo to vaše programový prohlášení. Super, ale nevidím v tom moc jako řešení. Dotazovali jsme se, jestli jste hledali úspory jinde. Teď už víme, že",
+   "source": "test_0001/0000003421"
+  },
+  {
+   "id": "p29-010",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3424.679,
+   "end": 3430.243,
+   "text": "zastropované ceny energií nedosáhnou určitě toho stropu, a",
+   "source": "test_0001/0000003422"
+  },
+  {
+   "id": "p29-011",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3430.643,
+   "end": 3434.964,
+   "text": "na důchody? Prosím, nedělejte to. Ještě máte čas",
+   "source": "test_0001/0000003423"
+  },
+  {
+   "id": "p29-012",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3435.364,
+   "end": 3444.226,
+   "text": "přijít a říct, vezmeme to zpět. Máte pravdu, každý má jinou představu o hospodaření. Nevzali jste",
+   "source": "test_0001/0000003424"
+  },
+  {
+   "id": "p29-013",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3444.626,
+   "end": 3448.087,
+   "text": "ani navýšené příjmy. Nevzali jste v potaz ani to, že",
+   "source": "test_0001/0000003425"
+  },
+  {
+   "id": "p29-014",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3448.487,
+   "end": 3463.514,
+   "text": "důchodci to v těch obchodech utratí, prostě nic. Udělali jste si jednoduchou zkratku, která je pro vás jednodušší. Násilím a ohnutím jednacího řádu tady",
+   "source": "test_0001/0000003426"
+  },
+  {
+   "id": "p29-015",
+   "speech": "p29",
+   "speaker": "EvaFialova.1982",
+   "kind": "line",
+   "start": 3463.914,
+   "end": 3466.656,
+   "text": "zásadní argumenty neslyšíte. Je to o pohledu, kdo",
+   "source": "test_0001/0000003427"
+  },
+  {
+   "id": "p30-001",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3468.156,
+   "end": 3470.338,
+   "text": "Vážený pane předsedající, dámy a pánové",
+   "source": "test_0000/0000002010"
+  },
+  {
+   "id": "p30-002",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3470.738,
+   "end": 3480.146,
+   "text": "pozměňovacím návrhům. Jedná se o pozměňovací návrhy nepřítomného poslance pana Jiřího Zlatušky. První pozměňovací návrh",
+   "source": "test_0000/0000002011"
+  },
+  {
+   "id": "p30-003",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3480.546,
+   "end": 3491.965,
+   "text": "systému vložen pod číslem 2978 a týká se vícenásobných pracovních poměrů. Protože tyto vícenásobné pracovní poměry",
+   "source": "test_0000/0000002012"
+  },
+  {
+   "id": "p30-004",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3492.365,
+   "end": 3520.333,
+   "text": "z důvodu vícenásobného zaměstnání, nebo vykazování dílčích úvazků podle zdrojů financování uvnitř institucí, vzniká potenciálně nerovnoměrná distribuce aktivního i pasivního volebního práva do akademických senátů mezi různými členy akademických obcí. Tato úprava zajišťuje uplatnění zásady \"jedna osoba - jeden mandát - jeden hlas\". Tato úprava se týká",
+   "source": "test_0000/0000002013"
+  },
+  {
+   "id": "p30-005",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3520.733,
+   "end": 3525.297,
+   "text": "do kterého se doplňuje nový odstavec, který říká, že",
+   "source": "test_0000/0000002014"
+  },
+  {
+   "id": "p30-006",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3525.697,
+   "end": 3535.325,
+   "text": "osoba místo akademického pracovníka ve více pracovních poměrech, zvolí si právě jeden z nich jako pracovní poměr, který určuje jednu vysokou školu",
+   "source": "test_0000/0000002015"
+  },
+  {
+   "id": "p30-007",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3535.725,
+   "end": 3541.331,
+   "text": "je oprávněna volit a být volena do akademického senátu vysoké školy nebo",
+   "source": "test_0000/0000002016"
+  },
+  {
+   "id": "p30-008",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3541.731,
+   "end": 3558.003,
+   "text": "kde se doplňuje další odstavec, že místo akademického pracovníka může zastávat pouze osoba, která nezastává místo akademického pracovníka na jiné vysoké škol, nebo získala na kalendářní rok",
+   "source": "test_0000/0000002017"
+  },
+  {
+   "id": "p30-009",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3558.403,
+   "end": 3570.471,
+   "text": "kterém takové místo zastává, předběžný písemný souhlas rektora každé vysoké školy, na které zastává místo akademického pracovníka. A v článku 2 se",
+   "source": "test_0000/0000002018"
+  },
+  {
+   "id": "p30-010",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3570.871,
+   "end": 3572.973,
+   "text": "dosavadní bod 2 doplňuje nový bod",
+   "source": "test_0000/0000002019"
+  },
+  {
+   "id": "p30-011",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3573.373,
+   "end": 3577.776,
+   "text": "který zní, že na pracovní poměry akademických pracovníků vzniklé přede",
+   "source": "test_0000/0000002020"
+  },
+  {
+   "id": "p30-012",
+   "speech": "p30",
+   "speaker": "MartinaBerdychova.1971",
+   "kind": "line",
+   "start": 3578.176,
+   "end": 3585.721,
+   "text": "nabytí účinnosti tohoto zákona se po dobu jednoho roku ode dne nabytí účinnosti tohoto zákona nevztahuje ustanovení",
+   "source": "test_0000/0000002021"
+  }
+ ]
+}
