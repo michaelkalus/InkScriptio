@@ -617,6 +617,12 @@ class Transcription(models.Model):
                   "These parts were transcribed locally using Whisper.") % {'ranges': ranges_str}
             )
 
+        # stale once someone assigned speakers by hand after the failure
+        if any(isinstance(note, dict) and note.get('kind') == 'diarization_failed'
+               for note in self.processing_notes) \
+                and not any(isinstance(seg, dict) and seg.get('speaker') for seg in (self.segments or [])):
+            warnings.append(_("Speakers could not be identified, so the transcript has no speaker labels."))
+
         return warnings if warnings else None
 
     def get_unique_speakers(self):
