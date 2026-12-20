@@ -78,6 +78,7 @@ nav:
       - Site Settings: admin/site-settings.md
       - Uživatelé: admin/users.md
       - Hardware a platformy: admin/hardware.md
+      - Měření přesnosti: admin/benchmark.md
       - Provoz: admin/operations.md
       - Soukromí a tok dat: admin/privacy-and-data-flow.md
 
@@ -138,6 +139,7 @@ plugins:
             Jazyky přepisu: Transcription languages
             Uživatelé: Users
             Hardware a platformy: Hardware and platforms
+            Měření přesnosti: Measuring accuracy
             Provoz: Operations
             Soukromí a tok dat: Privacy and data flow
             Začínáme: Getting started

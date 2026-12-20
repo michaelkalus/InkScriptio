@@ -1,0 +1,36 @@
+6-001	S1	Bod pátý, školení a personální věci. Evo, začneš tou směrnicí?
+6-002	S6	Ano, děkuji. Připravila jsem novou směrnici o používání mobilních terminálů a skenerů. Ve zkratce: zařízení jsou majetek firmy, slouží jen k pracovním účelům a nesmí se na ně instalovat žádné jiné aplikace.
+6-003	S6	Druhá věc je, že skenery zaznamenávají, kdo je přihlášený a kdy co naskenoval. To jsou osobní údaje a zaměstnanci o tom musí být informováni předem. Písemně.
+6-004	S4	Počkej, takže to znamená, že budu vidět, kolik kdo naskenoval za hodinu?
+6-005	S6	Technicky ano. Ale můžete to používat jen pro řízení provozu, ne pro hodnocení jednotlivců. Tedy aspoň ne bez dalších pravidel a bez projednání s odborovou organizací.
+6-006	S4	Hm. To je škoda. To by se mi hodilo. Já vím, kdo se fláká, ale nemám to černý na bílým.
+6-007	S6	Tomáši, prosím. Tohle do zápisu dávat nebudeme.
+6-008	S4	Jo, jo, já jen tak. Beru zpátky.
+6-009	S1	Kdy má směrnice platit?
+6-010	S6	Od prvního ledna, tedy ještě před go-live. Potřebuji, aby ji všichni zaměstnanci skladu podepsali do dvacátého prosince. Formuláře připravím do pátku.
+6-011	S4	Do dvacátého? To je v tom předvánočním šílenství... No dobře, já to zařídím na ranní směně. Ale noční směna, to bude horší.
+6-012	S6	Pro noční směnu to můžu nechat u vedoucího směny. Kdo je teď vedoucí noční směny?
+6-013	S4	Pan Procházka. Ten je spolehlivý.
+6-014	S6	Výborně, tak to předám jemu.
+6-015	S1	Dobře. A teď školení. Petře, jak jsme na tom?
+6-016	S2	Školení na nový systém máme rozdělené do tří vln. První vlna proběhla minulý týden, byli to klíčoví uživatelé, takzvaní key useři. Celkem osm lidí, dva dny.
+6-017	S2	Druhá vlna je pro vedoucí směn a administrativu, tu máme sedmnáctého a osmnáctého prosince. A třetí vlna, pro všechny skladníky, je naplánovaná na šestého až devátého ledna.
+6-018	S4	Šestého až devátého ledna... to je těsně po svátcích. To bude ještě inventurní doběh. Kolik hodin to je na jednoho člověka?
+6-019	S2	Na jednoho skladníka dvě hodiny. Teorie zhruba půl hodiny, zbytek je praxe přímo ve skladu se skenerem.
+6-020	S4	Dvě hodiny se dají zvládnout. Čtyřicet dva lidí krát dvě hodiny, to je osmdesát čtyři hodin. Rozdělíme to na skupiny po šesti lidech, to je sedm skupin.
+6-021	S2	Přesně tak jsme to plánovali. Sedm skupin, čtyři dny, dvě skupiny denně, poslední den jen jedna.
+6-022	S6	A bude ze školení nějaký záznam? Prezenční listina? Protože u bezpečnosti práce potřebujeme mít doložené, že byli proškolení.
+6-023	S2	Ano, prezenční listina bude. A na konci bude krátký test v systému, deset otázek. Kdo nesplní aspoň sedm, musí školení zopakovat.
+6-024	S4	Test? No, to bude pro některý kluky stres. Někteří nemají rádi testy, zvlášť na počítači.
+6-025	S2	Bude to na skeneru, ne na počítači. A bude to jednoduché, třeba: ukaž, jak naskladníš paletu na pozici A 12 03.
+6-026	S4	Aha, tak to jo. To zvládnou.
+6-027	S5	Mohu přidat jednu věc? V Mnichově jsme natočili krátká videa, každé dvě nebo tři minuty. Jak naskladnit, jak vyskladnit, jak udělat inventuru. Lidé si to mohou pustit znovu, kdykoli potřebují.
+6-028	S5	Videa jsou v němčině, ale můžeme udělat české titulky. Nebo je můžete namluvit sami.
+6-029	S2	To je dobrý nápad. Kdybyste nám je poslal, podíváme se, jestli to sedí na náš proces. Ale náš proces je trochu jiný, máme víc ručních kroků.
+6-030	S1	Pošlete je prosím, pane Webere. A ještě poslední personální věc: posílení týmu na go-live. Tomáši, kolik lidí navíc budeš potřebovat?
+6-031	S4	Na první dva týdny po go-live bych chtěl aspoň čtyři brigádníky. Ideálně přes agenturu, co jsme měli loni. A nikoho nového do směnové funkce.
+6-032	S6	Agenturní zaměstnanci, to musí jít přes rámcovou smlouvu s agenturou. Ta platí do konce března, takže to je v pořádku. Cena je tuším dvě stě čtyřicet pět korun na hodinu.
+6-033	S3	Dvě stě čtyřicet pět krát čtyři lidi krát osm hodin krát deset dní... to je sedmdesát osm tisíc čtyři sta korun. To mám v té lednové rezervě, takže to projde.
+6-034	S1	Výborně, to je jednoduché. Takže úkoly: Eva rozešle směrnici a formuláře do pátku, Tomáš zajistí podpisy do dvacátého. Petr potvrdí termíny školení, pan Weber pošle videa.
+6-035	S4	A já objednám ty brigádníky.
+6-036	S1	Ano, a ty objednáš brigádníky. Díky.

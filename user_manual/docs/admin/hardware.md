@@ -38,6 +38,8 @@ jiném stroji.
 
 ## Měření
 
+Jak měříme přesnost a jak měření zopakovat s libovolným modelem popisuje stránka [Měření přesnosti](benchmark.md).
+
 Jednotlivé běhy na jednom stroji: **NVIDIA RTX 3060 12 GB**, délka chunku
 10 minut, modely se pro každou úlohu načítají z disku (jako v běžném provozu).
 Časy jsou skutečně uplynulá doba od nahrání po hotový přepis.

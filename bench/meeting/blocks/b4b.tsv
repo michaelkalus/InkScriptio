@@ -1,0 +1,31 @@
+4b-001	S1	Než půjdeme dál, ještě jsem slíbila krátce reklamace a dopravu, protože to s novým systémem souvisí. Tomáši, Marto, kdo začne?
+4b-002	S3	Já začnu čísly. Za listopad jsme měli šedesát tři reklamací. To je proti říjnu skoro dvojnásobek, tehdy jich bylo třicet čtyři. Náklady na reklamace za listopad jsou čtyřicet osm tisíc sedm set korun.
+4b-003	S4	Šedesát tři, jo. Ale musíte se podívat, co to je. Většina, tak čtyřicet, je špatně vychystaná objednávka. Někdo vezme ze špatné pozice. Ve starém systému nemáme kontrolu skenerem při vychystání.
+4b-004	S2	To je přesně to, co nový systém vyřeší. Při vychystání se musí naskenovat pozice i zboží. Když to nesedí, skener pípne a nepustí vás dál.
+4b-005	S4	No, jestli to bude fungovat s tou nulou na začátku EAN kódu.
+4b-006	S2	Bude. Do pátku.
+4b-007	S4	Do pátku, jasně.
+4b-008	S3	Druhá největší skupina jsou poškozené zásilky při přepravě, asi patnáct případů. A zbytek jsou různé věci, zákazník si to rozmyslel, špatná adresa a tak dále.
+4b-009	S1	Jak je to s přepravci? Minule jsme řešili, že jeden přepravce má výrazně víc poškozených zásilek.
+4b-010	S4	Jo. Máme tři přepravce. PPL, DPD a jednoho menšího, regionálního, ten jezdí hlavně po Moravě. A právě ten regionální má nejvíc poškození. Z patnácti případů je jich devět od něj.
+4b-011	S3	A přitom je nejlevnější. Jedna paleta po Moravě stojí u něj osm set padesát korun, u PPL je to tisíc sto dvacet.
+4b-012	S4	No jo, ale když potom polovinu zboží vracíme, tak to levný není.
+4b-013	S3	To je pravda. Spočítala jsem to: když připočtu náklady na reklamace, vychází regionální přepravce na tisíc sto osmdesát korun za paletu. Takže je ve skutečnosti dražší než PPL.
+4b-014	S1	To je zajímavé číslo. Navrhuješ ho vyměnit?
+4b-015	S3	Navrhuju s ním jednat. Smlouva má výpovědní lhůtu tři měsíce. Můžeme mu dát šanci, aby to zlepšil, a když ne, tak od dubna přejdeme k PPL.
+4b-016	S4	S tím souhlasím. Řidiči jsou jinak fajn, jen ty palety neumí pořádně zajistit. Možná by stačilo školení.
+4b-017	S5	Pardon, mohu se zeptat? Nový systém bude umět tisknout přepravní štítky přímo pro všechny tři přepravce? U nás to byl velký problém.
+4b-018	S2	Pro PPL a DPD ano, mají standardní rozhraní. Pro toho regionálního zatím ne. Ten posílá data přes Excel e-mailem. Ano, opravdu, v roce 2026.
+4b-019	S4	Excel e-mailem, to je jejich standard. Každý večer v osm.
+4b-020	S2	Takže pokud bychom ho nechali, musíme udělat speciální export do Excelu. To je dalších asi dvacet hodin vývoje.
+4b-021	S3	Dvacet hodin krát tisíc dvě stě korun, to je dvacet čtyři tisíc. Další argument pro výměnu.
+4b-022	S1	Dobře. Navrhuji tohle: Marta připraví pro ředitele srovnání přepravců i s náklady na reklamace a Tomáš domluví schůzku s regionálním přepravcem. Rozhodne se v lednu.
+4b-023	S4	Jo, to zvládnu. Jejich dispečer je pan Dostál, ten je rozumný.
+4b-024	S1	A ještě vrácené zboží. Kolik máme teď na skladě nevyřízených vratek?
+4b-025	S4	Asi sto dvacet. Jsou na paletách u rampy číslo čtyři. To je ten problém, co jsem říkal, kolega, který to dělá, teď není v práci.
+4b-026	S6	Mohl by to dočasně převzít někdo jiný? Nebo mu někdo pomoct, až se vrátí?
+4b-027	S4	Můžu tam dát Martina z příjmu, ten to zná. Ale pak mi chybí na příjmu. To je pořád dokola.
+4b-028	S2	A co kdybychom vratky naskladnili rovnou v novém systému, ještě před go-live? Máme tam testovací provoz. Ne, vlastně ne, to by nesedělo s inventurou. Zapomeňte to.
+4b-029	S1	Dobře. Tomáši, dej tam Martina na dva dny a pak uvidíme. Je to tak v pořádku?
+4b-030	S4	Jo. Dva dny to vydržíme.
+4b-031	S1	Fajn. Tak teď opravdu dál.

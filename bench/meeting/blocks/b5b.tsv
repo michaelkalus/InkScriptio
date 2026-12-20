@@ -1,0 +1,40 @@
+5b-001	S1	Ještě než opustíme integraci s koncernem. Evo, ty jsi mi včera psala, že tam vidíš problém s osobními údaji.
+5b-002	S6	Ano. Když budeme posílat data do koncernového systému, půjdou tam i jména řidičů, čísla jejich řidičských průkazů a registrační značky vozidel. To jsou osobní údaje a předáváme je jinému správci, i když je to mateřská firma.
+5b-003	S5	Ale to je stejná skupina. V Německu to posíláme mezi firmami běžně.
+5b-004	S6	Skupina ano, ale právně jsou to dvě samostatné společnosti. Potřebujeme mít uzavřenou smlouvu o předávání údajů a v záznamech o činnostech zpracování to musí být uvedené. Jinak porušujeme GDPR, konkrétně článek dvacet šest nebo dvacet osm, podle toho, jak to nastavíme.
+5b-005	S5	Rozumím. Máme na to v koncernu vzorovou smlouvu. Intra-group data transfer agreement. Mohu ji poslat.
+5b-006	S6	To by bylo skvělé. Pošlete mi ji prosím ve wordu, ne v pdf, ať do ní můžu psát připomínky.
+5b-007	S5	Ano, ve wordu. Dnes odpoledne.
+5b-008	S2	A můžu se zeptat, potřebuje koncern opravdu čísla řidičáků? Technicky je můžeme z exportu úplně vynechat. Je to jedno pole v mapování.
+5b-009	S5	Hm. Myslím, že ne. Pro reporting potřebujeme jen počet přeprav, dopravce a čas nakládky. Jméno řidiče asi také ne.
+5b-010	S6	Tak to je nejlepší řešení. Co nepošleme, to nemusíme chránit. Minimalizace údajů. Petře, můžeš ta pole vyřadit?
+5b-011	S2	Jo, jasně. Vyřadím jméno řidiče, číslo průkazu a telefon. Registrační značku bych nechal, tu potřebuje dispečink v Lipsku.
+5b-012	S6	Značka vozidla firmy dopravce je v pořádku, pokud to není soukromé auto. U živnostníků je to ale taky osobní údaj.
+5b-013	S4	Takových máme asi tak pět, šest. Ty malý dopravce z okolí. Většina jezdí pro velký spedice.	overlap
+5b-014	S6	Tak u nich bych značku anonymizovala. Stačí třeba poslední tři znaky.
+5b-015	S2	To jde udělat. Přidám transformaci do exportu. Bude to ale chtít seznam těch dopravců, kteří jsou fyzické osoby.
+5b-016	S3	Ten seznam mám já, z účetnictví. Podle IČ poznám, kdo je fyzická osoba. Pošlu ti ho, Petře.
+5b-017	S2	Díky, Marto.
+5b-018	S1	Dobře. A druhá věc, kterou jsi zmiňovala, Evo, byla přístupová práva do nového systému.
+5b-019	S6	Ano. Zatím má ve WMS administrátorská práva jedenáct lidí. To je zbytečně moc. Doporučuju, aby admina měli jen dva lidi u nás a jeden u dodavatele. Ostatní by měli role podle toho, co skutečně dělají.
+5b-020	S4	Jedenáct? Kdo to všechno je?
+5b-021	S2	To je z testování. Na začátku jsme dali všem klíčovým uživatelům plná práva, aby mohli zkoušet všechno. Před go-live to stejně musíme přenastavit.
+5b-022	S6	Já bych to chtěla mít písemně. Tabulka rolí, kdo má jakou roli a kdo ji schválil. Při auditu se na to ptají jako na první věc.
+5b-023	S2	Můžu připravit matici rolí. Navrhuju pět rolí: administrátor, vedoucí skladu, skladník, fakturace a jen pro čtení.
+5b-024	S3	Pro fakturaci potřebujeme vidět i ceny. Skladníci ceny vidět nemají, to je obchodní tajemství.
+5b-025	S2	Přesně tak. Ceny uvidí jen role fakturace, vedoucí skladu a administrátor.
+5b-026	S4	Já jako vedoucí skladu ceny ani nepotřebuju. Ale budiž.
+5b-027	S1	A kdo bude ty role schvalovat, když přijde nový zaměstnanec?
+5b-028	S6	Navrhuju, aby žádost podával vedoucí daného oddělení a schvaloval ji Petr jako správce systému. Já si jednou za čtvrt roku vyžádám přehled a zkontroluju ho.
+5b-029	S5	U nás v Lipsku máme recertifikaci každých šest měsíců. Čtvrtletně je přísnější, ale to je v pořádku.
+5b-030	S2	A ještě jedna věc k tomu. Hesla. Systém umí přihlášení přes firemní účty Microsoft, takže by nikdo neměl zvláštní heslo do WMS. Doporučuju to zapnout od prvního dne.
+5b-031	S4	A na terminálech na rampě? Tam se lidi přihlašujou rukavicema, to fakt nejde psát dlouhý heslo.
+5b-032	S2	Na terminálech bude přihlášení čipovou kartou, tou stejnou, kterou máte na docházku. Přiložíš kartu a jsi přihlášený.
+5b-033	S4	No to je dobrý. To beru.	overlap
+5b-034	S6	Jen prosím ať se po deseti minutách nečinnosti terminál odhlásí. Jinak pod jedním přihlášením budou dělat tři lidi a pak nevíme, kdo co udělal.
+5b-035	S4	Deset minut je málo, Evo. Když jdeš pro paletu do zadní uličky, je to pět minut tam a pět zpátky.
+5b-036	S6	Tak patnáct minut. Ale ne víc.
+5b-037	S4	Patnáct jo.
+5b-038	S1	Dobře, shrnu to. Pan Weber pošle vzorovou smlouvu dnes odpoledne. Petr vyřadí osobní údaje z exportu a připraví matici rolí do dvaadvacátého. Marta pošle seznam dopravců. A odhlášení po patnácti minutách.
+5b-039	S2	Do dvaadvacátého to stihnu.
+5b-040	S6	Děkuji. Pak to ještě projdu s naším pověřencem pro ochranu osobních údajů.
