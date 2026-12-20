@@ -199,8 +199,20 @@ Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:
 Parakeet TDT 0.6B transcribed it in about 12 s (about 95 s including
 diarization of 4 speakers); Canary 1B v2 in about 60 s (about 160 s including
 diarization, peak 10.7 GB VRAM). These are single runs on one machine, not a
-benchmark suite. Accuracy (WER) has not been measured yet. Details and VRAM
-guidance are in [Hardware and platforms](user_manual/docs/admin/hardware.en.md).
+benchmark suite. Details and VRAM guidance are in
+[Hardware and platforms](user_manual/docs/admin/hardware.en.md).
+
+## Accuracy benchmark
+
+We measure Czech accuracy on three one-hour test sets:
+
+- the *Krysar* audiobook,
+- a synthetic six-speaker meeting with five degraded variants (room, noise, phone, video call),
+- 30 real speeches from the Czech Chamber of Deputies (ParCzech4Speech).
+
+Every result comes with a 95 % confidence interval. The scripts, references and results live in [`bench/`](bench/), and this repository is their only source. Hugging Face stores only the meeting audio, which is too large for git: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
+
+Any model can be scored, because the scripts need only a plain-text transcript. Method, results and step-by-step instructions: [Measuring accuracy](user_manual/docs/admin/benchmark.en.md).
 
 ## Architecture
 
