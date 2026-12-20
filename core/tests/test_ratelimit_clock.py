@@ -31,13 +31,24 @@ class FrozenRatelimitClockTest(SimpleTestCase):
             with mock.patch.object(time, 'time', return_value=9_000_000.0):
                 self.assertEqual(self._window_end('k'), first)
 
-    def test_calls_across_a_window_end_still_reach_the_limit(self):
-        # Start one second before the window of this key ends: with a moving clock
-        # the fourth call would fall into the next window and be allowed.
-        with frozen_ratelimit_clock(at=0):
-            end = self._window_end(b'probe')
-        with frozen_ratelimit_clock(at=end - 1):
-            results = [self._limited() for _ in range(4)]
+    def _four_calls_with_a_jump(self):
+        """Three calls, then the wall clock jumps 61 s - past the end of any 60 s window."""
+        now = 1_000_000.0
+        results = []
+        with mock.patch.object(time, 'time', side_effect=lambda: now):
+            for _ in range(3):
+                results.append(self._limited())
+            now += 61
+            results.append(self._limited())
+        return results
+
+    def test_moving_clock_lets_the_fourth_call_through(self):
+        # control: without the freeze the jump starts a new window and resets the count
+        self.assertEqual(self._four_calls_with_a_jump(), [False, False, False, False])
+
+    def test_frozen_clock_keeps_all_calls_in_one_window(self):
+        with frozen_ratelimit_clock(at=1_000_000.0):
+            results = self._four_calls_with_a_jump()
         self.assertEqual(results, [False, False, False, True])
 
     def test_only_the_ratelimit_module_is_patched(self):
