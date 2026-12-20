@@ -100,8 +100,15 @@ export CELERY_RESULT_BACKEND="$(host_redis_url "$(env_value CELERY_RESULT_BACKEN
 # Same files as the containers (bind mounts under DATA_DIR)
 export MEDIA_ROOT="$DATA_DIR/media"
 export PYANNOTE_MODELS_DIR="$DATA_DIR/models/pyannote"
-# pyannote reads its own cache location at import time
-export PYANNOTE_CACHE="$PYANNOTE_MODELS_DIR"
+# pyannote reads its own cache location at import time. The web container fills
+# torch_cache/pyannote (its /root/.cache/torch/pyannote); installations that ran
+# this worker before keep using the copy under models/pyannote.
+if [ -d "$DATA_DIR/torch_cache/pyannote/models--pyannote--speaker-diarization-3.1" ] \
+    || [ ! -d "$PYANNOTE_MODELS_DIR/models--pyannote--speaker-diarization-3.1" ]; then
+    export PYANNOTE_CACHE="$DATA_DIR/torch_cache/pyannote"
+else
+    export PYANNOTE_CACHE="$PYANNOTE_MODELS_DIR"
+fi
 export MLX_MODELS_DIR="$DATA_DIR/models/mlx"
 
 # Apple Silicon backends (core/apple_silicon.py)
@@ -114,7 +121,7 @@ export WHISPER_LOCAL_FILES_ONLY="${WHISPER_LOCAL_FILES_ONLY:-False}"
 # Ops missing on MPS fall back to CPU instead of failing
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 
-mkdir -p "$MEDIA_ROOT" "$MLX_MODELS_DIR" "$PYANNOTE_MODELS_DIR" "$REPO_DIR/logs"
+mkdir -p "$MEDIA_ROOT" "$MLX_MODELS_DIR" "$PYANNOTE_MODELS_DIR" "$PYANNOTE_CACHE" "$REPO_DIR/logs"
 
 echo "InkScriptio macOS worker: media=$MEDIA_ROOT models=$MLX_MODELS_DIR db=127.0.0.1:$DB_PORT broker=${CELERY_BROKER_URL#*@}"
 

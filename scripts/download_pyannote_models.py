@@ -68,6 +68,7 @@ def download_pyannote_models():
         return original_load(*args, **kwargs)
     torch.load = patched_load
 
+    failed = []
     for model_name, kind in models_to_download:
         print(f"\nDownloading: {model_name}...")
         loader = Model if kind == "model" else Pipeline
@@ -79,6 +80,7 @@ def download_pyannote_models():
             )
             print(f"  OK: {model_name}")
         except Exception as e:
+            failed.append(model_name)
             print(f"  ERROR: {e}")
             if "401" in str(e) or "403" in str(e):
                 print("  -> Check that you accepted the model terms on HuggingFace")
@@ -92,6 +94,10 @@ def download_pyannote_models():
     print("\nDirectory contents:")
     for item in os.listdir(models_dir):
         print(f"  - {item}")
+    if failed:
+        # non-zero, so the entrypoint warns and the next start tries again
+        print("\nFailed:", ", ".join(failed))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
