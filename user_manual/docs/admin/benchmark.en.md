@@ -85,7 +85,7 @@ The full description and the licence are in [`bench/meeting/DATASET.md`](https:/
 | Intel i7-10700 + RTX 3060 12 GB | InkScriptio's production functions inside the `celery-local` container, with the same chunking and diarization as a real transcription | `bench/scripts/run_server.py` |
 | The same CPU, no GPU | Phonon 2.5 (`FERMION_DEVICE=cpu`) | `bench/scripts/run_phonon_cpu.sh` |
 
-Whisper on MLX runs with `condition_on_previous_text=False`. With the default setting it looped on the one-hour meeting and was not finished after 43 minutes.
+Whisper on the Mac runs the way InkScriptio runs it: the Silero detector finds speech, the speech is split into windows of at most 30 s, and each window is decoded on its own (`mlx_whisper_vad.py`). Decoding the whole file in one pass skipped 310 words on Krysar (WER 15.3 % instead of 12.1 %), and with the default settings it looped on the meeting.
 
 ## Results: meeting, Mac (MLX)
 
@@ -93,12 +93,21 @@ WER `norm` [95 % interval]. The "lines" column leaves out the short reactions: a
 
 | Model | Clean | Room | Noise 15 dB | Noise 5 dB | Phone | Video call | Lines (clean) | Time (clean) |
 |---|---|---|---|---|---|---|---|---|
-| Whisper large-v3-turbo (MLX) | **9.1 %** [7.5-10.8] | 11.5 % | 11.8 % | 16.4 % | 10.4 % | 12.9 % | 7.9 % | 2 min 11 s |
+| Whisper large-v3-turbo (MLX) | **7.2 %** [6.2-8.3] | **9.6 %** | **10.9 %** | **14.7 %** | **9.3 %** | **13.3 %** | 5.9 % | 2 min 33 s |
 | Phonon 2.5 (CPU) | 11.1 % [9.7-12.5] | 12.6 % | 14.0 % | 17.6 % | 12.8 % | 15.5 % | 9.8 % | 44 s |
 | Phonon 2.5 (MLX) | 11.4 % [9.9-13.0] | 12.7 % | 13.9 % | 17.2 % | 12.6 % | 15.3 % | 10.1 % | 2 min 37 s |
 | Parakeet TDT 0.6B v3 (MLX) | 23.0 % [21.5-24.6] | 23.2 % | 28.3 % | 36.9 % | 22.7 % | 31.2 % | 21.8 % | 1 min 2 s |
 
-Against Whisper, Phonon is worse by 2.0 points with a paired interval of -0.2 to +3.9, so the difference is not shown. Parakeet is worse by 13.9 points, and that difference is shown. Part of Parakeet's loss on the Mac is probably due to the 2-minute chunks in `parakeet-mlx`.
+Phonon is worse than Whisper by 2.0 to 3.9 points in all six versions, and the difference is shown: no paired interval contains zero. On the CPU, however, Phonon is 3.5 times faster. Parakeet is worse by 13 to 22 points. Part of Parakeet's loss on the Mac is probably due to the 2-minute chunks in `parakeet-mlx`.
+
+Krysar on the Mac, WER `norm` [95 % interval]:
+
+| Model | WER | CER | Missing words | Time |
+|---|---|---|---|---|
+| Whisper large-v3-turbo (MLX) | **12.1 %** [10.4-13.7] | 2.9 % | 61 | 2 min 39 s |
+| Phonon 2.5 (CPU) | 15.8 % [14.1-17.8] | 3.7 % | 86 | 43 s |
+| Phonon 2.5 (MLX) | 15.9 % [14.3-17.9] | 3.7 % | 87 | 3 min |
+| Parakeet TDT 0.6B v3 (MLX) | 21.3 % [19.5-23.8] | 5.8 % | 154 | 1 min 15 s |
 
 ## Repeat the measurement or test your own model
 

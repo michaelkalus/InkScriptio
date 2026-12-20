@@ -78,6 +78,8 @@ print(f"reference: {len(clips)} clips, {len(REF['norm'][0])} words (norm), {len(
       f"normaliser {NORM_VERSION} sha256:{NORM_SHA}")
 results = {}
 for vdir in sorted(glob.glob(os.path.join(hypdir, "*"))):
+    if not os.path.basename(vdir).startswith("meeting_v2"):   # other test sets in the same tree
+        continue
     if not os.path.isdir(vdir):
         continue
     variant = os.path.basename(vdir).replace("meeting_v2.", "").replace("meeting_v2", "clean")

@@ -78,7 +78,7 @@ Podrobný popis včetně licence je v [`bench/meeting/DATASET.md`](https://githu
 | Intel i7-10700 + RTX 3060 12 GB | Produkční funkce InkScriptia v kontejneru `celery-local`, se stejným dělením na úseky a diarizací jako při skutečném přepisu | `bench/scripts/run_server.py` |
 | Stejné CPU bez GPU | Phonon 2.5 (`FERMION_DEVICE=cpu`) | `bench/scripts/run_phonon_cpu.sh` |
 
-Whisper přes MLX běží s volbou `condition_on_previous_text=False`. S výchozím nastavením se na hodinové poradě zacyklil a za 43 minut nebyl hotový.
+Whisper na Macu běží stejně jako v InkScriptiu: detektor Silero najde řeč, ta se rozdělí na okna nejvýš 30 s a každé okno se dekóduje samostatně (`mlx_whisper_vad.py`). Dekódování celého souboru jedním průchodem na Krysaři vynechalo 310 slov (WER 15,3 % místo 12,1 %) a s výchozím nastavením se na poradě zacyklilo.
 
 ## Výsledky: porada, Mac (MLX)
 
@@ -86,12 +86,21 @@ WER `norm` [95% interval]. Sloupec „repliky“ nezahrnuje krátké reakce: ty 
 
 | Model | Čistá | Místnost | Šum 15 dB | Šum 5 dB | Telefon | Videohovor | Repliky (čistá) | Čas (čistá) |
 |---|---|---|---|---|---|---|---|---|
-| Whisper large-v3-turbo (MLX) | **9,1 %** [7,5–10,8] | 11,5 % | 11,8 % | 16,4 % | 10,4 % | 12,9 % | 7,9 % | 2 min 11 s |
+| Whisper large-v3-turbo (MLX) | **7,2 %** [6,2–8,3] | **9,6 %** | **10,9 %** | **14,7 %** | **9,3 %** | **13,3 %** | 5,9 % | 2 min 33 s |
 | Phonon 2.5 (CPU) | 11,1 % [9,7–12,5] | 12,6 % | 14,0 % | 17,6 % | 12,8 % | 15,5 % | 9,8 % | 44 s |
 | Phonon 2.5 (MLX) | 11,4 % [9,9–13,0] | 12,7 % | 13,9 % | 17,2 % | 12,6 % | 15,3 % | 10,1 % | 2 min 37 s |
 | Parakeet TDT 0.6B v3 (MLX) | 23,0 % [21,5–24,6] | 23,2 % | 28,3 % | 36,9 % | 22,7 % | 31,2 % | 21,8 % | 1 min 2 s |
 
-Phonon je oproti Whisperu horší o 2,0 bodu (párový interval −0,2 až +3,9), takže rozdíl není prokázaný. Parakeet je horší o 13,9 bodu a tento rozdíl prokázaný je. Část jeho ztráty na Macu jde nejspíš na vrub dělení nahrávky na 2minutové úseky v `parakeet-mlx`.
+Phonon je ve všech šesti verzích horší než Whisper o 2,0 až 3,9 bodu a rozdíl je prokázaný (párový interval nikde neobsahuje nulu). Na CPU je ale 3,5× rychlejší. Parakeet je horší o 13 až 22 bodů. Část jeho ztráty na Macu jde nejspíš na vrub dělení nahrávky na 2minutové úseky v `parakeet-mlx`.
+
+Krysař na Macu, WER `norm` [95% interval]:
+
+| Model | WER | CER | Vynechaná slova | Čas |
+|---|---|---|---|---|
+| Whisper large-v3-turbo (MLX) | **12,1 %** [10,4–13,7] | 2,9 % | 61 | 2 min 39 s |
+| Phonon 2.5 (CPU) | 15,8 % [14,1–17,8] | 3,7 % | 86 | 43 s |
+| Phonon 2.5 (MLX) | 15,9 % [14,3–17,9] | 3,7 % | 87 | 3 min |
+| Parakeet TDT 0.6B v3 (MLX) | 21,3 % [19,5–23,8] | 5,8 % | 154 | 1 min 15 s |
 
 ## Jak měření zopakovat nebo změřit vlastní model
 
