@@ -2,7 +2,15 @@
 
 > **Syntetická řeč, jen k vyhodnocování.** Všechny hlasy jsou strojově vygenerované. Osoby, firmy i čísla jsou smyšlené. Na datech netrénujte modely a nevybírejte podle nich checkpointy.
 
-Tento repozitář obsahuje **pouze zvuk** testovací sady porady z projektu [InkScriptio](https://github.com/michaelkalus/InkScriptio).
+## O InkScriptiu
+
+[InkScriptio](https://github.com/michaelkalus/InkScriptio) je open-source (MIT) aplikace pro přepis a shrnutí nahrávek, kterou si provozujete sami na vlastním serveru nebo Macu. Nahrávky tak nemusí opustit vaši infrastrukturu. Nabízí několik lokálních modelů pro převod řeči na text (Whisper, NVIDIA Parakeet a Canary, Qwen3-ASR a další) a volitelně i cloudové služby.
+
+Tuto sadu jsme vytvořili, abychom podle dat rozhodli, který model má InkScriptio pro češtinu používat ve výchozím nastavení. Zveřejňujeme ji, aby si naše čísla mohl kdokoli ověřit a stejným způsobem změřit i jakýkoli jiný model.
+
+## Co tu najdete
+
+Tento repozitář obsahuje **pouze zvuk** testovací sady porady.
 
 Reference, časová osa, RTTM, hodnoticí skripty, výsledky a úplný popis datasetu jsou v repozitáři InkScriptio, který je jejich jediným zdrojem: [`bench/meeting/`]({{GITHUB}}/tree/{{GIT_REF}}/bench/meeting). Nahrané soubory odpovídají commitu `{{GIT_REF}}`.
 
@@ -25,7 +33,40 @@ Stejná časová osa je v šesti verzích, takže pro všechny platí jedna refe
 | `audio/meeting_v2.phone.wav` | Telefon (G.711) |
 | `audio/meeting_v2.teams.wav` | Videohovor (Opus, výpadky paketů, šum) |
 
-## Jak změřit model
+## Jak spustit celý benchmark (všechny tři sady)
+
+Porada je jednou ze tří hodinových testovacích sad. Každá zachycuje jiný typ řeči, takže pořadí modelů neurčuje žádná z nich sama:
+
+| Sada | Řeč | Odkud je zvuk |
+|---|---|---|
+| Krysař | Audiokniha: jedna čtenářka, čtená řeč | Sestaví ho z volně dostupné nahrávky LibriVox skript `bench/krysar/build_audio.py` |
+| Porada | Syntetický dialog, 6 mluvčích, 6 verzí | **Tento repozitář** |
+| Sněmovna | Skutečné projevy 30 poslanců | Sestaví ho z korpusu ParCzech4Speech (ÚFAL MFF UK, CC BY) skript `bench/parliament/build_audio.py` |
+
+Úplný postup je v [`bench/README.md`]({{GITHUB}}/blob/{{GIT_REF}}/bench/README.md#run-the-whole-benchmark). Ve zkratce:
+
+```sh
+git clone https://github.com/michaelkalus/InkScriptio.git && cd InkScriptio && git checkout {{GIT_REF}}
+python3 -m venv .venv-score && .venv-score/bin/pip install -r bench/requirements-score.txt numpy huggingface_hub
+
+# 1. zvuk (skripty ověří každé stažení a vypíšou SHA-256 výsledku)
+python3 -I bench/krysar/build_audio.py /tmp/krysar krysar60.wav
+.venv-score/bin/python -I bench/parliament/build_audio.py /tmp/parczech bench/parliament/selection.tsv parliament_v1.wav
+.venv-score/bin/hf download InkScriptio/czech-meeting-asr-bench --repo-type dataset --local-dir meeting
+(cd meeting && shasum -a 256 -c SHA256SUMS)
+
+# 2. každý soubor přepište svým modelem do prostého textu:
+#    hyp_krysar/<model>.txt, hyp_parl/<model>.txt, hyp_meeting/<název souboru bez .wav>/<model>.txt
+
+# 3. vyhodnocení
+.venv-score/bin/python -I bench/scripts/score_krysar.py bench/krysar/ref hyp_krysar/*.txt
+.venv-score/bin/python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json hyp_meeting
+.venv-score/bin/python -I bench/parliament/score_parliament.py bench/parliament/reference/parliament_v1.segments.json hyp_parl/*.txt
+```
+
+Každý skript vypíše WER a CER na dvou úrovních (`raw` a `norm` s českým normalizátorem), 95% interval spolehlivosti a otisk normalizátoru. Výsledky lze porovnávat jen při stejném otisku.
+
+## Jak změřit jen poradu
 
 ```sh
 git clone https://github.com/michaelkalus/InkScriptio.git && cd InkScriptio && git checkout {{GIT_REF}}
