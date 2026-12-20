@@ -21,17 +21,21 @@ size_categories:
 
 **Česky: [README.cs.md](README.cs.md)**
 
-> **Synthetic speech. Evaluation only.** Every voice in this dataset is machine generated, and every person, company and number in it is invented. Do not use it to train models or to select checkpoints.
+> **Synthetic speech. Evaluation only.** Every voice is machine generated, and every person, company and number is invented. Do not train on it, and do not use it to select checkpoints.
 
-This is a 58-minute Czech business meeting with six speakers. We built it to compare speech recognition models on what makes real meetings hard:
+This repository holds **only the audio** of the meeting test set from [InkScriptio](https://github.com/michaelkalus/InkScriptio).
 
-- overlapping speech and short listener reactions,
-- colloquial Czech, unfinished sentences and self-corrections,
-- numbers, amounts, dates, invoice numbers and company IDs,
+The reference, the timeline, the RTTM, the scoring scripts, the results and the full dataset card all live in the InkScriptio repository, which is their single source: [`bench/meeting/`]({{GITHUB}}/tree/{{GIT_REF}}/bench/meeting). This upload matches commit `{{GIT_REF}}`.
+
+The recording is a 58-minute Czech business meeting with six speakers. It includes:
+
+- overlapping speech and short reactions,
+- colloquial Czech,
+- numbers, amounts, dates and IDs,
 - English loan words,
 - a German accent.
 
-The same timeline is rendered in six versions, so a single reference serves all of them.
+There are six versions of the same timeline, so one reference serves all of them. Every file is 16 kHz mono and 3,465.5 s long, and has a SHA-256 in `SHA256SUMS`.
 
 | File | Version |
 |---|---|
@@ -42,61 +46,26 @@ The same timeline is rendered in six versions, so a single reference serves all 
 | `audio/meeting_v2.phone.wav` | Phone line (G.711) |
 | `audio/meeting_v2.teams.wav` | Video call (Opus, packet loss, noise) |
 
-All files are 16 kHz mono and 3,465.5 s long. Each one has a SHA-256 in `audio/SHA256SUMS`.
-
-## Reference
-
-- 442 lines and 90 short reactions, 532 clips, 7,470 words after normalisation. Overlapped speech takes 144 s.
-- A person listened to every clip. Where the TTS voice said something other than the script, the reference follows what was actually said. `bench/meeting/reference.tsv` lists those clips.
-- `bench/meeting/reference/` holds:
-    - `meeting_v2.segments.json`: every clip with speaker, start, end, text and TTS source,
-    - `meeting_v2.ref.txt`: the reference text,
-    - `meeting_v2.rttm` and `meeting_v2.uem`: for diarization,
-    - `meeting_v2.variants.json`: the parameters of the degraded versions.
-
-## Score your model
-
-Save one plain-text transcript per version as `hyp/<version>/<model>.txt`. The version name is the audio file name without `.wav`: `meeting_v2`, `meeting_v2.room`, and so on. Then run:
+## Score a model
 
 ```sh
+git clone https://github.com/michaelkalus/InkScriptio.git && cd InkScriptio && git checkout {{GIT_REF}}
 pip install -r bench/requirements-score.txt
-python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json hyp \
-    [--baseline OTHER_MODEL] [--json results.json]
+# transcribe each file into hyp/<file name without .wav>/<model>.txt, then:
+python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json hyp
 ```
 
-The scorer prints:
-
-- WER at two levels: `raw`, and `norm`, where numbers written in words and in digits count as equal,
-- a 95 % bootstrap interval over the 12 blocks of the script,
-- CER,
-- WER per TTS source and for short reactions,
-- with `--baseline`, paired differences against the baseline model.
-
-Results are comparable only when the normaliser hash printed by the scorer is the same. You can test the normaliser with:
-
-```sh
-python -I bench/scripts/normalize_cs.py --test bench/scripts/normalize_cs_tests.tsv
-```
-
-## Voices
-
-| Speaker | Source | Voice |
-|---|---|---|
-| S1, S3 | Google Cloud TTS, Chirp 3 HD | Aoede, Leda |
-| S2, S4 | ElevenLabs `eleven_v4` | Library voices "Karel - Czech Broadcast Reporter", "HoMar - Friendly" |
-| S5, S6 | ZONOS3-Mini (Zyphra, Apache-2.0) | Built-in voice `wolfgang`; a mix of three embeddings (not a clone of a real person) |
+Method and results: [Measuring accuracy]({{GITHUB}}/blob/{{GIT_REF}}/user_manual/docs/admin/benchmark.en.md).
 
 ## Licence
 
-- **The script, the reference and the timeline files** are licensed under CC BY-NC 4.0.
-- **Additional permission:** anyone, companies included, may use the dataset to evaluate any model, commercial models too, and may publish the results with attribution.
-- **The audio** was made with the providers listed above, and their terms apply alongside our licence. The ElevenLabs terms forbid using the output to develop competing products or models. The Google Cloud terms forbid using it to train a competing speech synthesis system.
+- The audio and the InkScriptio reference files are licensed under **CC BY-NC 4.0**.
+- **Additional permission:** anyone, companies included, may evaluate any model with this set, commercial models too, and may publish the results with attribution.
+- The voices come from Google Cloud TTS (S1, S3), ElevenLabs (S2, S4) and ZONOS3-Mini (S5, S6), and the providers' terms apply alongside our licence.
 - **Not allowed:**
-    - training or fine-tuning on this data, or selecting checkpoints or settings with it,
+    - training or fine-tuning on this data, or selecting checkpoints with it,
     - building speech synthesis or voice cloning with it,
     - selling the dataset,
     - presenting the voices as real people.
 
-Full details, including the table of what is allowed, are in `bench/meeting/DATASET.md`.
-
-Attribution: "InkScriptio synthetic Czech meeting benchmark (meeting_v2)", https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench
+The full terms are in [DATASET.md]({{GITHUB}}/blob/{{GIT_REF}}/bench/meeting/DATASET.md).

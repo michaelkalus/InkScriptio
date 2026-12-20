@@ -2,15 +2,19 @@
 
 > **Syntetická řeč, jen k vyhodnocování.** Všechny hlasy jsou strojově vygenerované. Osoby, firmy i čísla jsou smyšlené. Na datech netrénujte modely a nevybírejte podle nich checkpointy.
 
-Dataset obsahuje 58 minut dlouhou poradu fiktivní firmy, na které mluví šest lidí. Vytvořili jsme ji, abychom mohli porovnávat modely pro přepis češtiny na tom, co dělá potíže na skutečných poradách:
+Tento repozitář obsahuje **pouze zvuk** testovací sady porady z projektu [InkScriptio](https://github.com/michaelkalus/InkScriptio).
 
-- skákání do řeči a krátké reakce („jo“, „přesně“),
-- hovorová čeština, nedokončené věty a opravy,
-- čísla, částky, data, čísla faktur a IČO,
+Reference, časová osa, RTTM, hodnoticí skripty, výsledky a úplný popis datasetu jsou v repozitáři InkScriptio, který je jejich jediným zdrojem: [`bench/meeting/`]({{GITHUB}}/tree/{{GIT_REF}}/bench/meeting). Nahrané soubory odpovídají commitu `{{GIT_REF}}`.
+
+Nahrávka zachycuje 58 minut dlouhou poradu šesti lidí. Obsahuje:
+
+- skákání do řeči a krátké reakce,
+- hovorovou češtinu,
+- čísla, částky, data a identifikátory,
 - anglicismy,
 - německý přízvuk.
 
-Stejná časová osa je ve šesti verzích, takže pro všechny platí jedna reference:
+Stejná časová osa je v šesti verzích, takže pro všechny platí jedna reference. Všechny soubory jsou 16 kHz mono a trvají 3 465,5 s. Kontrolní součty SHA-256 jsou v `SHA256SUMS`.
 
 | Soubor | Verze |
 |---|---|
@@ -21,68 +25,26 @@ Stejná časová osa je ve šesti verzích, takže pro všechny platí jedna ref
 | `audio/meeting_v2.phone.wav` | Telefon (G.711) |
 | `audio/meeting_v2.teams.wav` | Videohovor (Opus, výpadky paketů, šum) |
 
-Všechny soubory jsou 16 kHz mono a trvají 3 465,5 s. Kontrolní součty SHA-256 jsou v `audio/SHA256SUMS`.
-
-## Reference
-
-- Obsahuje 442 replik a 90 krátkých reakcí, celkem 532 klipů. Po normalizaci je to 7 470 slov. Lidé mluví přes sebe celkem 144 s.
-- Každý klip poslechl člověk. Kde hlas řekl něco jiného, než stálo ve scénáři, odpovídá reference tomu, co skutečně zaznělo. Seznam takových replik je v `bench/meeting/reference.tsv`.
-- Složka `bench/meeting/reference/` obsahuje:
-    - `meeting_v2.segments.json`: každý klip s mluvčím, začátkem, koncem, textem a zdrojem hlasu,
-    - `meeting_v2.ref.txt`: referenční text,
-    - `meeting_v2.rttm` a `meeting_v2.uem`: podklady pro měření diarizace,
-    - `meeting_v2.variants.json`: parametry zhoršených verzí.
-
-## Jak změřit vlastní model
-
-1. Přepište každou verzi svým modelem.
-2. Výsledek uložte jako prostý text do `hyp/<verze>/<model>.txt`. Verze se jmenuje stejně jako zvukový soubor bez `.wav`, například `meeting_v2` nebo `meeting_v2.room`.
-3. Spusťte vyhodnocení:
+## Jak změřit model
 
 ```sh
+git clone https://github.com/michaelkalus/InkScriptio.git && cd InkScriptio && git checkout {{GIT_REF}}
 pip install -r bench/requirements-score.txt
-python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json hyp \
-    [--baseline JINY_MODEL] [--json vysledky.json]
+# každý soubor přepište do hyp/<název souboru bez .wav>/<model>.txt, potom:
+python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json hyp
 ```
 
-Skript vypíše:
-
-- WER ve dvou úrovních: `raw` a `norm` (v `norm` platí čísla napsaná slovy i číslicemi za totéž),
-- 95% interval spolehlivosti metodou bootstrap přes 12 bloků scénáře,
-- CER,
-- WER zvlášť podle zdroje hlasu a pro krátké reakce,
-- s volbou `--baseline` párové rozdíly proti zvolenému modelu.
-
-Čísla jsou srovnatelná, jen když se shoduje hash normalizátoru, který skript vypíše. Normalizátor otestujete příkazem:
-
-```sh
-python -I bench/scripts/normalize_cs.py --test bench/scripts/normalize_cs_tests.tsv
-```
-
-## Hlasy
-
-| Mluvčí | Zdroj | Hlas |
-|---|---|---|
-| S1, S3 | Google Cloud TTS, Chirp 3 HD | Aoede, Leda |
-| S2, S4 | ElevenLabs `eleven_v4` | Knihovní hlasy „Karel – Czech Broadcast Reporter“ a „HoMar – Friendly“ |
-| S5, S6 | ZONOS3-Mini (Zyphra, Apache-2.0) | Vestavěný hlas `wolfgang`; směs tří embeddingů, nejde o klon skutečné osoby |
+Postup a výsledky popisuje stránka [Měření přesnosti]({{GITHUB}}/blob/{{GIT_REF}}/user_manual/docs/admin/benchmark.md).
 
 ## Licence
 
-- **Scénář, reference a soubory časové osy** jsou pod licencí CC BY-NC 4.0.
-- **Dodatečné svolení:** dataset smí kdokoli, i firma, použít k vyhodnocení jakéhokoli modelu, včetně komerčních, a výsledky zveřejnit s uvedením zdroje.
-- **Zvuk** vznikl u uvedených poskytovatelů a vedle naší licence platí i jejich podmínky. ElevenLabs zakazuje použít výstup k vývoji konkurenčních produktů a modelů. Google zakazuje trénovat jím konkurenční syntézu řeči.
+- Zvuk a referenční soubory InkScriptia jsou pod licencí **CC BY-NC 4.0**.
+- **Dodatečné svolení:** s touto sadou smí kdokoli, i firma, vyhodnotit jakýkoli model, včetně komerčních, a výsledky zveřejnit s uvedením zdroje.
+- Hlasy pocházejí z Google Cloud TTS (S1, S3), ElevenLabs (S2, S4) a ZONOS3-Mini (S5, S6). Vedle naší licence platí i podmínky těchto poskytovatelů.
+- **Zakázáno je:**
+    - trénovat nebo dolaďovat modely, vybírat podle sady checkpointy,
+    - stavět syntézu řeči nebo klonování hlasu,
+    - prodávat dataset,
+    - vydávat hlasy za skutečné lidi.
 
-| Použití | Smí se? |
-|---|---|
-| Měřit libovolný model, i komerční, i ve firmě | Ano |
-| Zveřejňovat výsledky (články, srovnání, stránky produktu) | Ano, s uvedením zdroje |
-| Šířit dataset dál, i upravený | Ano, nekomerčně, s uvedením zdroje a pod CC BY-NC 4.0 |
-| Trénovat nebo dolaďovat model, vybírat podle sady checkpointy či nastavení | **Ne** |
-| Stavět syntézu řeči nebo klonování hlasu | **Ne** |
-| Prodávat dataset nebo ho zahrnout do placeného produktu | **Ne** |
-| Vydávat hlasy za skutečné lidi | **Ne** |
-
-Podrobnosti jsou v `bench/meeting/DATASET.md` (anglicky). Toto shrnutí není právní rada, rozhoduje text licence a aktuální podmínky poskytovatelů.
-
-Citace: „InkScriptio synthetic Czech meeting benchmark (meeting_v2)“, https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench
+Úplné podmínky jsou v [DATASET.md]({{GITHUB}}/blob/{{GIT_REF}}/bench/meeting/DATASET.md).
