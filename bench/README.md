@@ -13,7 +13,7 @@ This file is the short version.
 | Set | What it is | Reference | Audio |
 |---|---|---|---|
 | Krysar | The first 60 min of a LibriVox audiobook: one reader, read speech | Wikisource text of chapters I-XI plus the spoken LibriVox announcements, 7,407 words | Built with `krysar/build_audio.py` (public domain) |
-| Meeting | A synthetic 58 min meeting with 6 speakers, overlaps, short reactions and numbers. There are 5 degraded variants: room echo, noise at 15 and 5 dB, phone line, video call with packet loss | `meeting/reference/meeting_v2.segments.json`, 532 clips, 7,470 words | Separate download, see `meeting/DATASET.md`; the files can also be regenerated |
+| Meeting | A synthetic 58 min meeting with 6 speakers, overlaps, short reactions and numbers. There are 5 degraded variants: room echo, noise at 15 and 5 dB, phone line, video call with packet loss | `meeting/reference/meeting_v2.segments.json`, 532 clips, 7,470 words | [Hugging Face](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench); the files can also be rebuilt (`meeting/DATASET.md`) |
 
 The meeting is **for evaluation only**. Do not use it to train a model or to select one, because that would make the results meaningless.
 

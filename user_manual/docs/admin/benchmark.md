@@ -114,7 +114,7 @@ Krysař na Macu, WER `norm` [95% interval]:
 
 2. **Připravte zvuk.**
     - Krysař: `python3 -I bench/krysar/build_audio.py /tmp/krysar krysar60.wav`. Ověřte, že vypsaný SHA-256 vzorků odpovídá hodnotě v této dokumentaci.
-    - Porada: zvukové soubory zatím nejsou ke stažení. Odkaz a kontrolní součty jsou v `DATASET.md`, kde je také popsané, jak zvuk sestavit z klipů.
+    - Porada: stáhněte zvukové soubory z [Hugging Face](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench) a ověřte je podle kontrolních součtů v `DATASET.md`. Tam je také popsané, jak zvuk sestavit z klipů.
 
 3. **Přepište nahrávky libovolným modelem** a výsledek uložte jako prostý text v UTF-8, jeden soubor na nahrávku. Na formátování, řádcích ani interpunkci nezáleží. U porady dodržte strukturu `hyp/<varianta>/<model>.txt`, kde varianta je `meeting_v2` (čistá), `meeting_v2.room`, `meeting_v2.room_snr15`, `meeting_v2.room_snr5`, `meeting_v2.phone` nebo `meeting_v2.teams`.
 

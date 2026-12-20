@@ -121,7 +121,7 @@ Krysar on the Mac, WER `norm` [95 % interval]:
 
 2. **Prepare the audio.**
     - Krysar: run `python3 -I bench/krysar/build_audio.py /tmp/krysar krysar60.wav` and check that the printed sample SHA-256 matches the value on this page.
-    - Meeting: the audio files cannot be downloaded yet. The link and the checksums are in `DATASET.md`, which also explains how to rebuild the audio from the clips.
+    - Meeting: download the audio files from [Hugging Face](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench) and check them against the checksums in `DATASET.md`, which also explains how to rebuild the audio from the clips.
 
 3. **Transcribe with any model.** Save each result as plain UTF-8 text, one file per recording. Formatting, line breaks and punctuation do not matter. For the meeting, use the layout `hyp/<variant>/<model>.txt`, where the variant is `meeting_v2` (clean), `meeting_v2.room`, `meeting_v2.room_snr15`, `meeting_v2.room_snr5`, `meeting_v2.phone` or `meeting_v2.teams`.
 

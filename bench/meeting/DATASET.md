@@ -61,7 +61,7 @@ Most of the remaining error is numbers, which Whisper writes as digits. Clips th
 
 ## Audio files and checksums
 
-The audio is not stored in git (about 650 MB as WAV). The download link will be added here when it is published. Until then you can rebuild the audio from the clips, as described below. Check every file against its SHA-256:
+The audio is not stored in git (about 650 MB as WAV). Download it from Hugging Face: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench). You can also rebuild it from the clips, as described below. Check every file against its SHA-256:
 
 | File | SHA-256 |
 |---|---|
