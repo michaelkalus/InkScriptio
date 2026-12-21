@@ -14,6 +14,7 @@ InkScriptio runs as a set of containers (the web application, PostgreSQL, Redis 
 | Change settings at runtime: models, retention, secure mode, live transcription, demo link | [Site Settings](site-settings.md) |
 | Create accounts, send password links, restrict or deactivate a user | [Users](users.md) |
 | Choose hardware or find out what runs without a GPU | [Hardware and platforms](hardware.md) |
+| Reach the application remotely without a public IP address or a reverse proxy | [Remote access via Tailscale](tailscale.md) |
 | Back up, upgrade, monitor and troubleshoot | [Operations](operations.md) |
 | Know what is stored, what leaves the server and how deletion works | [Privacy and data flow](privacy-and-data-flow.md) |
 
