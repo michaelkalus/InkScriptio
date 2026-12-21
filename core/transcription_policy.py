@@ -84,7 +84,7 @@ def _supports(model, language):
 
 
 def _enabled_local(site):
-    return [key for key, _label in site.get_local_model_choices() if key in LOCAL_MODELS]
+    return [key for key, _label in site.get_local_model_choices(include_unbuilt=True) if key in LOCAL_MODELS]
 
 
 def _enabled_cloud(site):

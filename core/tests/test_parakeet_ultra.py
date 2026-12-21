@@ -149,5 +149,102 @@ class ParakeetUltraModelChoiceTests(SimpleTestCase):
                 self.settings(PARAKEET_MODELS_DIR=models_dir):
             self.assertFalse(is_model_available("parakeet-ultra"))
             os.makedirs(os.path.join(models_dir, "parakeet-ultra"))
-            open(os.path.join(models_dir, "parakeet-ultra", "parakeet-ultra.nemo"), "wb").close()
+            path = os.path.join(models_dir, "parakeet-ultra", "parakeet-ultra.nemo")
+            open(path, "wb").close()
+            self.assertFalse(is_model_available("parakeet-ultra"))  # empty file is not a checkpoint
+            _write_nemo(path)
             self.assertTrue(is_model_available("parakeet-ultra"))
+
+    def test_offered_in_forms_only_when_built(self):
+        from core.models import SiteSettings
+
+        models_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, models_dir, ignore_errors=True)
+        site = SiteSettings(enabled_local_models=[])
+        with mock.patch("core.apple_silicon.is_macos_platform", return_value=False), \
+                self.settings(PARAKEET_MODELS_DIR=models_dir):
+            keys = [k for k, _ in site.get_local_model_choices()]
+            self.assertNotIn("parakeet-ultra", keys)
+            self.assertIn("turbo", keys)
+            os.makedirs(os.path.join(models_dir, "parakeet-ultra"))
+            _write_nemo(os.path.join(models_dir, "parakeet-ultra", "parakeet-ultra.nemo"))
+            keys = [k for k, _ in site.get_local_model_choices()]
+            self.assertIn("parakeet-ultra", keys)
+
+
+def _write_nemo(path, members=("model_config.yaml", "model_weights.ckpt"), payload=b"x" * 4096, mode="w:"):
+    import io
+    import tarfile
+    with tarfile.open(path, mode) as tar:
+        for name in members:
+            info = tarfile.TarInfo("./" + name)
+            info.size = len(payload)
+            tar.addfile(info, io.BytesIO(payload))
+
+
+class CompleteNemoTests(SimpleTestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.path = os.path.join(self.dir, "m.nemo")
+
+    def test_whole_archive(self):
+        _write_nemo(self.path)
+        self.assertTrue(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_truncated_archive(self):
+        _write_nemo(self.path)
+        size = os.path.getsize(self.path)
+        with open(self.path, "r+b") as fh:
+            fh.truncate(size // 2)
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_missing_weights(self):
+        _write_nemo(self.path, members=("model_config.yaml",))
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_not_an_archive(self):
+        with open(self.path, "wb") as fh:
+            fh.write(b"not a tar file" * 100)
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_missing_file(self):
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_gzip_archive(self):
+        _write_nemo(self.path, mode="w:gz")
+        self.assertTrue(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_directories_with_the_right_names(self):
+        import tarfile
+        with tarfile.open(self.path, "w:") as tar:
+            for name in ("model_config.yaml", "model_weights.ckpt"):
+                info = tarfile.TarInfo("./" + name)
+                info.type = tarfile.DIRTYPE
+                tar.addfile(info)
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_empty_weights(self):
+        _write_nemo(self.path, payload=b"")
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+    def test_cut_after_last_member(self):
+        _write_nemo(self.path)
+        # 2 headers + 2 x 4096 bytes of data: cut right after the last payload, no end blocks
+        with open(self.path, "r+b") as fh:
+            fh.truncate(2 * 512 + 2 * 4096)
+        self.assertFalse(parakeet_convert.is_complete_nemo(self.path))
+
+
+class UltraPolicyReasonTests(SimpleTestCase):
+    def test_unbuilt_ultra_is_reported_missing_not_disallowed(self):
+        from core.models import SiteSettings
+        from core.transcription_policy import _enabled_local
+
+        models_dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, models_dir, ignore_errors=True)
+        site = SiteSettings(enabled_local_models=["turbo", "parakeet-ultra"])
+        with mock.patch("core.apple_silicon.is_macos_platform", return_value=False), \
+                self.settings(PARAKEET_MODELS_DIR=models_dir):
+            self.assertIn("parakeet-ultra", _enabled_local(site))
+            self.assertNotIn("parakeet-ultra", [k for k, _ in site.get_local_model_choices()])

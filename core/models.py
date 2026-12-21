@@ -1496,8 +1496,12 @@ class SiteSettings(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1, defaults=defaults)
         return obj
 
-    def get_local_model_choices(self):
+    def get_local_model_choices(self, include_unbuilt=False):
         """Return enabled local models as form choices.
+
+        include_unbuilt=True keeps models whose locally built checkpoint is missing
+        (Parakeet Ultra); the policy uses it so that a missing file is reported as
+        model_missing, not model_not_allowed.
 
         With a macOS worker (LOCAL_WORKER_PLATFORM=macos) only models that run on
         Apple Silicon are offered (core/apple_silicon.py: MACOS_LOCAL_MODELS).
@@ -1515,6 +1519,12 @@ class SiteSettings(models.Model):
         from core import apple_silicon
         if apple_silicon.is_macos_platform():
             choices = [(k, v) for k, v in choices if apple_silicon.is_supported(k)]
+        # Parakeet Ultra has no hub fallback: offer it only once its checkpoint
+        # has been built (scripts/download_parakeet_ultra_models.py)
+        if not include_unbuilt and any(k == Transcription.WhisperModel.PARAKEET_ULTRA for k, _ in choices):
+            from core.utils import parakeet_ultra_ready
+            if not parakeet_ultra_ready():
+                choices = [(k, v) for k, v in choices if k != Transcription.WhisperModel.PARAKEET_ULTRA]
         return choices
 
     def get_cloud_model_choices(self):
