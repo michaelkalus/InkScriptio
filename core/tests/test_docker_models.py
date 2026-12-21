@@ -1,4 +1,4 @@
-"""Only the containers that share the model volumes download models (issue #61).
+"""Only the containers that share the model volumes download models (issue #6).
 
 Every service starts from the same entrypoint. celery-cloud, celery-summary and
 celery-beat used to download the models at start into their own layer (about

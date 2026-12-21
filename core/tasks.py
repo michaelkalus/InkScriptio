@@ -634,7 +634,7 @@ def _usable_torch_device(requested: str, torch) -> str:
     WHISPER_DEVICE comes from the shared .env, but not every container has the
     GPU it names: celery-cloud runs pyannote for Google STT without a GPU
     reservation, and moving the pipeline to 'cuda' there raised and dropped the
-    speakers (#65).
+    speakers (#8).
     """
     if requested == 'cuda' and not torch.cuda.is_available():
         logger.warning("WHISPER_DEVICE=cuda but no CUDA device in this process - running on CPU")
@@ -1331,7 +1331,7 @@ def _record_nemo_chunk_report(transcription, chunk_report):
 
 # Canary decodes short speech windows instead of whole chunks: given minutes of
 # audio, its decoder sometimes ends a window early and whole passages of quick
-# turn-taking are lost (issue #67).
+# turn-taking are lost (issue #9).
 CANARY_WINDOW_SECONDS = 20.0
 SPEECH_WINDOW_BATCH = 8
 
@@ -1597,7 +1597,7 @@ def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None)
     source_lang == target_lang gives plain transcription (no translation).
     No attention switching. Each chunk is decoded as speech windows of at most
     CANARY_WINDOW_SECONDS: on whole chunks Canary dropped passages of quick
-    turn-taking (issue #67). See _transcribe_nemo().
+    turn-taking (issue #9). See _transcribe_nemo().
     """
     return _transcribe_nemo(
         audio_path,

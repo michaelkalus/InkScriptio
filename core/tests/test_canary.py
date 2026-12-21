@@ -4,7 +4,7 @@ Tests for transcribe_canary() without NeMo installed.
 Reuses the fake-NeMo fixture from the Parakeet tests. Canary differs from
 Parakeet in four ways covered here: it needs an explicit source/target
 language, it never switches attention mode, CUDA OOM is not retried, and each
-chunk is decoded as short speech windows (issue #67).
+chunk is decoded as short speech windows (issue #9).
 """
 import os
 import shutil
