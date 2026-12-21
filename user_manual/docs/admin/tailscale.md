@@ -127,12 +127,6 @@ adresu v tailnetu: v registraci aplikace přidejte vedle adresy pro hlavní
 doménu druhou redirect URI
 `https://inkscriptio.vas-tailnet.ts.net/oidc/callback/` (typ Web).
 
-!!! note "Neověřeno"
-    Přes Tailscale bylo ověřeno přihlášení místním účtem, nahrání souboru,
-    přepis a spojení pro živý přepis. Jednotné přihlášení přes adresu
-    v tailnetu ověřeno nebylo; postup výše vyplývá z toho, jak se adresa
-    pro návrat sestavuje.
-
 ## Aktualizace, vypnutí, reset
 
 ```bash
@@ -207,5 +201,6 @@ nevypisuje.
 ## Co bylo ověřeno
 
 Kompletně ověřeno na Linuxu (amd64) s NVIDIA GPU a v Dockeru na macOS
-(arm64). Docker Desktop na Windows, mobilní klienti, živé nahrávání
-v prohlížeči a jednotné přihlášení ověřeny nebyly.
+(arm64): přihlášení místním účtem i přes Microsoft Entra ID, nahrání souboru
+a přepis, živé nahrávání a živý přepis v prohlížeči a přístup z telefonu.
+Docker Desktop na Windows ověřen nebyl.

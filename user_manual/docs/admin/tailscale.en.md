@@ -128,11 +128,6 @@ to be registered too: in the App registration add a second redirect URI
 `https://inkscriptio.your-tailnet.ts.net/oidc/callback/` (type Web) next to
 the one for your primary address.
 
-!!! note "Not tested"
-    Sign-in with local accounts, uploads, transcription and the connection
-    for live transcription were tested over Tailscale. Single sign-on over the tailnet address was
-    not; the step above follows from how the redirect address is built.
-
 ## Updating, disabling, resetting
 
 ```bash
@@ -205,5 +200,6 @@ auth key.
 ## What was tested
 
 Tested end to end on Linux (amd64) with an NVIDIA GPU and with Docker on
-macOS (arm64). Docker Desktop on Windows, mobile clients, live recording in a
-browser and single sign-on were not tested.
+macOS (arm64): sign-in with a local account and through Microsoft Entra ID,
+file upload and transcription, live recording and live transcription in a
+browser, and access from a phone. Docker Desktop on Windows was not tested.
