@@ -50,7 +50,7 @@ PARAKEET_MLX_REPO = 'mlx-community/parakeet-tdt-0.6b-v3'
 MACOS_LOCAL_MODELS = frozenset(MLX_WHISPER_REPOS) | {PARAKEET_MODEL}
 
 # Local models with no Apple Silicon backend (cloud models are not affected)
-UNSUPPORTED_LOCAL_MODELS = frozenset({'nvidia-canary-1b-v2', 'qwen3-asr-1.7b'})
+UNSUPPORTED_LOCAL_MODELS = frozenset({'nvidia-canary-1b-v2', 'qwen3-asr-1.7b', 'parakeet-ultra'})
 
 # Models that get pyannote diarization (same as on Linux: plain Whisper does not)
 _DIARIZED_MODELS = {WHISPERX_MODEL, PARAKEET_MODEL}
