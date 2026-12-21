@@ -594,9 +594,7 @@ def is_whisper_model_available(model_size: str) -> bool:
     # Parakeet Ultra has no NeMo checkpoint on the hub: available once built
     # by scripts/download_parakeet_ultra_models.py
     if model_size == 'parakeet-ultra':
-        parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', None)
-        return bool(parakeet_dir) and os.path.isfile(
-            os.path.join(parakeet_dir, 'parakeet-ultra', 'parakeet-ultra.nemo'))
+        return parakeet_ultra_ready()
 
     config = get_whisper_config()
 
@@ -997,3 +995,37 @@ def attach_tags_from_string(transcription, owner, raw):
         if created:
             created_tags.append(tag)
     return created_tags
+
+
+_ULTRA_CHECK_CACHE = {}
+
+
+def parakeet_ultra_path():
+    """Where scripts/download_parakeet_ultra_models.py puts the built checkpoint."""
+    parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', None)
+    if not parakeet_dir:
+        return None
+    return os.path.join(parakeet_dir, 'parakeet-ultra', 'parakeet-ultra.nemo')
+
+
+def parakeet_ultra_ready() -> bool:
+    """True when the Parakeet Ultra checkpoint exists and is a whole .nemo archive.
+
+    The archive check reads only tar headers and is cached per file identity,
+    size and change times, so model lists can call this on every request.
+    """
+    path = parakeet_ultra_path()
+    if not path:
+        return False
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    global _ULTRA_CHECK_CACHE
+    key = (path, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    verdict = _ULTRA_CHECK_CACHE.get(key)
+    if verdict is None:
+        from core.parakeet_convert import is_complete_nemo
+        verdict = is_complete_nemo(path)
+        _ULTRA_CHECK_CACHE = {key: verdict}  # replaced, never mutated: safe for concurrent readers
+    return verdict

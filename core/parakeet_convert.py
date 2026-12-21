@@ -14,6 +14,7 @@ The name mapping is exact: converting NVIDIA's own transformers export of
 parakeet-tdt-0.6b-v3 reproduces the weights of its .nemo checkpoint bit for bit
 (checked when the mapping was written).
 """
+import os
 import re
 
 # Moondream's voice-activity head, used only by its own runtime to cut audio
@@ -93,3 +94,37 @@ def convert_state_dict(hf_state: dict, nemo_state: dict) -> dict:
         if key.startswith(NEMO_ONLY_PREFIXES):
             converted[key] = tensor
     return converted
+
+
+NEMO_REQUIRED_MEMBERS = ("model_config.yaml", "model_weights.ckpt")
+
+
+def is_complete_nemo(path: str) -> bool:
+    """True when path is a whole .nemo archive (tar) holding config and weights.
+
+    The config and weights must be non-empty regular files. For a plain tar (what
+    NeMo writes) only the headers are read: a copy cut short either fails to parse,
+    has a member that ends past the end of the file, or lacks the end-of-archive
+    blocks. A gzip-compressed archive (NeMo can read those too) has to be read
+    through, and sizes are checked against the decompressed stream.
+    """
+    import tarfile
+    try:
+        size = os.path.getsize(path)
+        with open(path, "rb") as fh:
+            gzipped = fh.read(2) == b"\x1f\x8b"
+        found = {}
+        end = 0
+        with tarfile.open(path, "r:gz" if gzipped else "r:") as tar:
+            for member in tar:
+                end = max(end, member.offset_data + -(-member.size // 512) * 512)
+                if not gzipped and end > size:
+                    return False
+                name = os.path.basename(member.name)
+                if name in NEMO_REQUIRED_MEMBERS and member.isfile() and member.size > 0:
+                    found[name] = True
+    except (OSError, tarfile.TarError, EOFError, ValueError):
+        return False
+    if not gzipped and size < end + 2 * 512:
+        return False  # end-of-archive blocks missing
+    return all(found.get(name) for name in NEMO_REQUIRED_MEMBERS)

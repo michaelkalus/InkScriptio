@@ -1,4 +1,4 @@
-"""Diarization runs on a device the process actually has (#65).
+"""Diarization runs on a device the process actually has (#8).
 
 WHISPER_DEVICE comes from the shared .env. celery-cloud runs pyannote for
 Google STT but has no GPU, so moving the pipeline to 'cuda' raised, the broad

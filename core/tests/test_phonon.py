@@ -274,6 +274,14 @@ class PhononPolicyTests(PhononInstallation, TestCase):
             with self.assertRaises(MethodNotAllowed):
                 check_method(self.user, 'phonon-2.5', 'local')
 
+    def test_reason_tells_a_missing_model_from_an_unsupported_platform(self):
+        for platform, reason in ((WEB, 'model_missing'), (LINUX, 'model_not_allowed')):
+            with self.subTest(reason=reason), override_settings(**platform):
+                with self.assertRaises(MethodNotAllowed) as caught:
+                    check_method(self.user, 'phonon-2.5', 'local', 'cs')
+                self.assertEqual(caught.exception.reason, reason)
+                self.assertNotIn('phonon-2.5', allowed_methods(self.user)['local'])
+
     @override_settings(**WEB)
     def test_enabled_list_applies(self):
         self.install_model()
