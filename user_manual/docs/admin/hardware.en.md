@@ -128,7 +128,10 @@ word error rates. Qwen3-ASR was much weaker on Czech than the other models.
 Parakeet Ultra cut the errors of Parakeet v3 by about a fifth (17.2 % to
 13.6 % WER in the same session) and comes close to Whisper `turbo`, at a
 quarter of `turbo`'s recognition time. The chunk length made no difference:
-with 5-minute chunks and full attention Ultra also scored 13.6 %.
+with 5-minute chunks and full attention Ultra also scored 13.6 %. On real
+speech from the Czech parliament, however, Ultra switched into another
+language (Lithuanian, Polish) or garbled the start of a chunk in 2 of 30
+speeches, see [Measuring accuracy](benchmark.md).
 
 The timings above are not accuracy results: the first 60-minute recording is
 synthesized speech, which is easier than a real meeting. Not measured yet:
@@ -235,7 +238,10 @@ python3 scripts/benchmark_load.py web --url http://localhost:8000 \
   2.5 GB) from it and the Parakeet v3 checkpoint; then enable
   `parakeet-ultra` under Enabled Models. Not offered on the macOS worker.
   Moondream's own runtime (Photon), which makes the smaller Parakeet Redux
-  fast on CPUs, is proprietary and is not used.
+  fast on CPUs, is proprietary and is not used. The language cannot be set,
+  and on Czech the model sometimes switches into another language (see
+  [Measuring accuracy](benchmark.md)); it is up to users whether they use it
+  for important recordings.
 - **Canary 1B v2**: needs the language chosen at upload. Each chunk is
   transcribed as speech windows of at most 20 s (Silero detector); on whole
   chunks the model dropped passages of meetings. Peak about 10 GB.

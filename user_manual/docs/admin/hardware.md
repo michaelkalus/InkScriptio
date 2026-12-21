@@ -128,7 +128,9 @@ chybovost slov všem modelům. Qwen3-ASR byl na češtině výrazně slabší ne
 ostatní modely. Parakeet Ultra snížil chyby proti Parakeet v3 asi o pětinu
 (17,2 % na 13,6 % WER ve stejné relaci) a blíží se Whisper `turbo` za čtvrtinu
 jeho času rozpoznání. Délka chunku nehrála roli: s 5minutovými chunky a plnou
-pozorností měl Ultra také 13,6 %.
+pozorností měl Ultra také 13,6 %. Na skutečné řeči ze Sněmovny ale Ultra ve 2
+projevech ze 30 přešel do jiného jazyka (litevština, polština) nebo zkomolil
+začátek úseku, viz [Měření přesnosti](benchmark.md).
 
 Časy výše nejsou výsledky přesnosti: první 60minutová nahrávka je syntetická
 řeč, která je snazší než skutečná schůzka. Zatím neměřeno: menší modely
@@ -230,7 +232,9 @@ python3 scripts/benchmark_load.py web --url http://localhost:8000 \
   (`PARAKEET_MODELS_DIR/parakeet-ultra/parakeet-ultra.nemo`, 2,5 GB); pak
   povolte `parakeet-ultra` v Enabled Models. Na workeru pro macOS se nenabízí.
   Vlastní runtime Moondream (Photon), díky kterému je menší Parakeet Redux
-  rychlý na CPU, je proprietární a nepoužívá se.
+  rychlý na CPU, je proprietární a nepoužívá se. Jazyk nejde nastavit a na
+  češtině model občas přejde do jiného jazyka (viz [Měření přesnosti](benchmark.md));
+  je na uživatelích, zda ho pro důležité nahrávky použijí.
 - **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Každý chunk se
   přepisuje po úsecích řeči dlouhých nejvýš 20 s (detektor Silero); na celých
   chuncích model vynechával pasáže porad. Špička asi 10 GB.

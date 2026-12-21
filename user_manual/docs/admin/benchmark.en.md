@@ -89,7 +89,7 @@ The full description and the licence are in [`bench/meeting/DATASET.md`](https:/
 | Machine | Models | Script |
 |---|---|---|
 | MacBook Pro M2 Pro (MLX) | Whisper large-v3-turbo (`mlx-whisper`), Phonon 2.5 (MLX and CPU), Parakeet TDT 0.6B v3 (`parakeet-mlx`, 120 s chunks) | `bench/meeting/scripts/run_mac.py` |
-| Intel i7-10700 + RTX 3060 12 GB | InkScriptio's production functions inside the `celery-local` container (Whisper large-v3-turbo, WhisperX large-v3, Parakeet TDT 0.6B v3, Canary 1B v2, Qwen3-ASR), with the same chunking as a real transcription; also Parakeet Ultra from a development branch and BuzzASR through faster-whisper | `bench/scripts/run_server.py` |
+| Intel i7-10700 + RTX 3060 12 GB | InkScriptio's production functions inside the `celery-local` container (Whisper large-v3-turbo, WhisperX large-v3, Parakeet TDT 0.6B v3, Parakeet Ultra, Canary 1B v2, Qwen3-ASR), with the same chunking as a real transcription; also BuzzASR through faster-whisper | `bench/scripts/run_server.py` |
 | The same CPU, no GPU | Phonon 2.5 (`FERMION_DEVICE=cpu`) | `bench/scripts/run_phonon_cpu.sh` |
 
 Whisper on the Mac runs the way InkScriptio runs it: the Silero detector finds speech, the speech is split into windows of at most 30 s, and each window is decoded on its own (`mlx_whisper_vad.py`). Decoding the whole file in one pass skipped 310 words on Krysar (WER 15.3 % instead of 12.1 %), and with the default settings it looped on the meeting.
@@ -100,7 +100,6 @@ All numbers are WER `norm`, with the 95 % confidence interval in square brackets
 
 An asterisk after the machine means InkScriptio does not offer the model yet:
 
-- **Parakeet Ultra** is on a development branch.
 - **Phonon 2.5** was run on its own.
 - **BuzzASR** is a third-party fine-tune of Whisper large-v3. We measured it to compare with the numbers its authors publish (see [below](#comparison-with-official-benchmarks)).
 
@@ -111,7 +110,7 @@ An asterisk after the machine means InkScriptio does not offer the model yet:
 | Whisper large-v3-turbo (Mac, MLX) | **7.2 %** [6.2-8.3] | 14.7 % | 12.1 % [10.4-13.7] | 9.0 % [8.0-10.0] |
 | BuzzASR Czech (GPU*) | 8.3 % [7.0-9.7] | 14.5 % | 13.6 % [12.2-15.6] | 9.0 % [7.9-10.2] |
 | WhisperX large-v3 (InkScriptio, GPU) | 8.6 % [6.4-11.3] | **13.3 %** | 12.5 % [10.5-15.4] | 9.0 % [7.4-11.2] |
-| Parakeet Ultra (GPU*) | 8.7 % [7.7-9.8] | 14.6 % | 13.1 % [11.8-14.6] | 12.7 % [8.3-18.7] |
+| Parakeet Ultra (InkScriptio, GPU) | 8.7 % [7.7-9.8] | 14.6 % | 13.1 % [11.8-14.6] | 12.7 % [8.3-18.7] |
 | Whisper large-v3-turbo (InkScriptio, GPU) | 8.8 % [7.0-11.2] | 14.3 % | 12.0 % [10.4-13.7] | 8.8 % [7.7-10.0] |
 | BuzzASR Czech, VAD (GPU*) | 8.9 % [7.3-10.3] | 17.1 % | 14.0 % [12.0-16.3] | 8.1 % [6.8-9.6] |
 | Whisper large-v3, VAD (GPU) | 10.2 % [7.8-13.1] | 15.1 % | **11.3 %** [10.0-12.7] | 7.9 % [7.0-8.8] |
@@ -140,7 +139,7 @@ The "lines" column leaves out the short reactions: almost no model transcribes t
 | Whisper large-v3-turbo (Mac, MLX) | **7.2 %** | 9.6 % | 10.9 % | 14.7 % | 9.3 % | 13.3 % | 5.9 % | 3.6 % |
 | BuzzASR Czech (GPU*) | 8.3 % | 10.1 % | 12.0 % | 14.5 % | 9.6 % | 13.5 % | 7.0 % | 4.9 % |
 | WhisperX large-v3 (InkScriptio, GPU) | 8.6 % | **9.5 %** | **10.3 %** | **13.3 %** | 8.8 % | **11.4 %** | 7.4 % | 5.4 % |
-| Parakeet Ultra (GPU*) | 8.7 % | 10.4 % | 11.6 % | 14.6 % | 9.3 % | 12.9 % | 7.4 % | 4.9 % |
+| Parakeet Ultra (InkScriptio, GPU) | 8.7 % | 10.4 % | 11.6 % | 14.6 % | 9.3 % | 12.9 % | 7.4 % | 4.9 % |
 | Whisper large-v3-turbo (InkScriptio, GPU) | 8.8 % | 10.1 % | 11.3 % | 14.3 % | **8.5 %** | 11.9 % | 7.5 % | 5.4 % |
 | BuzzASR Czech, VAD (GPU*) | 8.9 % | 11.2 % | 12.3 % | 17.1 % | 9.0 % | 13.3 % | 7.6 % | 5.6 % |
 | Whisper large-v3, VAD (GPU) | 10.2 % | 10.3 % | 12.0 % | 15.1 % | 9.0 % | 13.6 % | 9.0 % | 7.0 % |
@@ -162,7 +161,7 @@ The ranking of the models is stable across the variants. Echo and noise make all
 | Whisper large-v3-turbo (InkScriptio, GPU) | 12.0 % [10.4-13.7] | 2.9 % | 76 |
 | Whisper large-v3-turbo (Mac, MLX) | 12.1 % [10.4-13.7] | 2.9 % | 61 |
 | WhisperX large-v3 (InkScriptio, GPU) | 12.5 % [10.5-15.4] | 3.5 % | 120 |
-| Parakeet Ultra (GPU*) | 13.1 % [11.8-14.6] | 3.0 % | 63 |
+| Parakeet Ultra (InkScriptio, GPU) | 13.1 % [11.8-14.6] | 3.0 % | 63 |
 | BuzzASR Czech (GPU*) | 13.6 % [12.2-15.6] | 3.9 % | 103 |
 | BuzzASR Czech, VAD (GPU*) | 14.0 % [12.0-16.3] | 4.4 % | 139 |
 | Phonon 2.5 (CPU*) | 15.8 % [14.1-17.8] | 3.7 % | 86 |
@@ -187,7 +186,7 @@ The ranking of the models is stable across the variants. Echo and noise make all
 | Whisper large-v3-turbo (Mac, MLX) | 9.0 % [8.0-10.0] | 3.3 % | 30 |
 | WhisperX large-v3 (InkScriptio, GPU) | 9.0 % [7.4-11.2] | 4.1 % | 133 |
 | Canary 1B v2, before the fix (InkScriptio, GPU) | 10.1 % [8.3-12.3] | 5.1 % | 187 |
-| Parakeet Ultra (GPU*) | 12.7 % [8.3-18.7] | 5.1 % | 101 |
+| Parakeet Ultra (InkScriptio, GPU) | 12.7 % [8.3-18.7] | 5.1 % | 101 |
 | Parakeet TDT 0.6B v3 (InkScriptio, GPU) | 13.4 % [11.7-15.2] | 5.1 % | 130 |
 | Parakeet TDT 0.6B v3 (Mac, MLX) | 14.1 % [12.3-16.2] | 5.2 % | 159 |
 | Qwen3-ASR 1.7B (InkScriptio, GPU) | 66.5 % [61.1-72.2] | 39.1 % | 1375 |
