@@ -2611,6 +2611,11 @@ def record_upload(request):
             return False
         return True
 
+    # The browser reports a live connection that was cut off during the recording:
+    # the live text has gaps, so the complete audio is transcribed instead and the
+    # method is checked like for a session without live text.
+    live_incomplete = request.POST.get('live_incomplete') == '1'
+
     def session_method(user, sess):
         """(method, replaced_default, error response) for an upload to this live session.
 
@@ -2622,7 +2627,7 @@ def record_upload(request):
         """
         try:
             check_method(user, sess.model_name, sess.strategy, sess.language)
-            if sess.streaming_segments and live_text_allowed(user, sess):
+            if sess.streaming_segments and not live_incomplete and live_text_allowed(user, sess):
                 return None, False, None
             return Method(sess.model_name, sess.strategy), False, None
         except MethodNotAllowed:
@@ -2771,7 +2776,8 @@ def record_upload(request):
         # Build transcription fields
         # Flags below change these segments in place; keep the stored ones for a rollback.
         previous_segments = copy.deepcopy(session.streaming_segments)
-        # A batch method (method set) never keeps live text, see session_method.
+        # A batch method (method set) never keeps live text, see session_method
+        # (also the case for live text the browser reported as incomplete).
         streaming_segments = (session.streaming_segments or []) if method is None else []
 
         # Parse pending flag timestamps from frontend and assign to nearest segments

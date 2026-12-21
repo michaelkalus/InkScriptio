@@ -39,6 +39,11 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # The one container that runs migrations; set here so .env cannot switch it off
+      RUN_MIGRATIONS: "true"
+      # Downloads the speech models into the shared volumes (with celery-local, under a lock)
+      DOWNLOAD_MODELS: "true"
     ports:
       # WEB_BIND_IP: bind address for the published port. Default 0.0.0.0 (all
       # interfaces); set to the host's LAN IP so only the reverse proxy network
@@ -78,6 +83,11 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
+      # Uses the shared models; downloads after web under a lock (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "true"
     # --max-tasks-per-child: the worker process is replaced after 10 jobs, so GPU
     # memory that a model library does not give back cannot build up for weeks.
     command: celery -A inkscriptio worker -Q local_queue --concurrency=1 --max-tasks-per-child=10 -l info
@@ -111,6 +121,11 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
+      # Uses no shared models volume; web and celery-local download them (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     command: celery -A inkscriptio worker -Q summary_queue --concurrency=1 -l info
     volumes:
       - ${DATA_DIR:-./data}/media:/app/media
@@ -128,9 +143,17 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
+      # Uses no shared models volume; web and celery-local download them (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     command: celery -A inkscriptio worker -Q celery --concurrency=4 -l info
     volumes:
       - ${DATA_DIR:-./data}/media:/app/media
+      # pyannote cache (/root/.cache/torch/pyannote) for cloud providers without
+      # built-in diarization (Google STT); shared with web, which downloads it
+      - ${DATA_DIR:-./data}/torch_cache:/root/.cache/torch
       - ${DATA_DIR:-./data}/logs:/app/logs
       # Uncomment for Google Cloud STT (place google_creds.json next to docker-compose.yml):
       # - ./google_creds.json:/app/google_creds.json:ro
@@ -144,6 +167,11 @@ services:
     build: *app-build
     restart: unless-stopped
     env_file: .env
+    environment:
+      # Only web runs migrations; this container waits for them (docker/entrypoint.sh)
+      RUN_MIGRATIONS: "false"
+      # Uses no shared models volume; web and celery-local download them (docker/entrypoint.sh)
+      DOWNLOAD_MODELS: "false"
     command: celery -A inkscriptio beat -l info
     volumes:
       - ${DATA_DIR:-./data}/logs:/app/logs
@@ -184,3 +212,37 @@ services:
       - ${DATA_DIR:-./data}/static:/app/staticfiles:ro
     depends_on:
       - web
+
+  # Private remote access over the user's own tailnet (no host install, no
+  # public IP). Tailscale Serve terminates HTTPS and proxies to http://web:8000
+  # over the compose network; nothing else is published to the tailnet.
+  # Userspace networking: no NET_ADMIN, no /dev/net/tun, no privileged mode.
+  # Keep the sidecar in its OWN network namespace: userspace tailscaled forwards
+  # inbound tailnet ports to its loopback, so "network_mode: service:web" would
+  # expose daphne directly, bypassing Serve. For the same reason nothing may
+  # listen inside this container (no health or metrics endpoint).
+  tailscale:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    profiles:
+      - tailscale
+    environment:
+      # Needed for the first login only; the identity then lives in the state dir
+      TS_AUTHKEY: "${TAILSCALE_AUTHKEY:-}"
+      TS_HOSTNAME: "${TAILSCALE_HOSTNAME:-inkscriptio}"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ${DATA_DIR:-./data}/tailscale:/var/lib/tailscale
+      - ./docker/tailscale:/config:ro
+    depends_on:
+      - web
+    healthcheck:
+      # Exits non-zero while logged out, stopped or still starting
+      test: ["CMD-SHELL", "tailscale status --peers=false >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

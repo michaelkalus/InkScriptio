@@ -1,0 +1,86 @@
+{
+ "source": "out/meeting_v2.segments.json",
+ "seed": 2026,
+ "room": {
+  "dim": [
+   7.0,
+   5.0,
+   3.0
+  ],
+  "rt60": 0.5,
+  "mic": [
+   3.5,
+   2.5,
+   0.8
+  ]
+ },
+ "seats": {
+  "S1": [
+   2.2,
+   2.5,
+   1.2
+  ],
+  "S2": [
+   3.0,
+   1.4,
+   1.2
+  ],
+  "S3": [
+   4.2,
+   1.5,
+   1.2
+  ],
+  "S4": [
+   5.3,
+   2.4,
+   1.2
+  ],
+  "S5": [
+   4.4,
+   3.7,
+   1.2
+  ],
+  "S6": [
+   2.9,
+   3.8,
+   1.2
+  ]
+ },
+ "variants": {
+  "room": {
+   "lag_samples": 16,
+   "peak_scale": 0.3606,
+   "sha256": "b8423bc85ca7662567f5438b3ac25d7d72fdcdeb260b1a0f45aad1ae08437282"
+  },
+  "room_snr15": {
+   "snr_measured_db": 15.0,
+   "snr_target_db": 15,
+   "lag_samples": 16,
+   "peak_scale": 0.3628,
+   "sha256": "7f9bda5b0aace035af47cd0ca8b4d3b917bcf8cc1e34f53e14dff1303831f2ff"
+  },
+  "room_snr5": {
+   "snr_measured_db": 5.0,
+   "snr_target_db": 5,
+   "lag_samples": 16,
+   "peak_scale": 0.3662,
+   "sha256": "645131b802f353655ed5cc4b91076bbcfe7d1e719bd8bfaca2ef1c3f9bfecfa0"
+  },
+  "phone": {
+   "channel": "300-3400 Hz, 8 kHz, G.711 mu-law",
+   "lag_samples": 10,
+   "peak_scale": 1.0,
+   "sha256": "3cca022555f09fa11d12f84c95eb6c82086709ce52f51ff507288a8b592571d6"
+  },
+  "teams": {
+   "snr_measured_db": 20.0,
+   "frames_lost_pct": 1.86,
+   "snr_target_db": 20,
+   "codec": "Opus 16 kb/s voip",
+   "loss": "Gilbert-Elliott 20 ms frames",
+   "lag_samples": 16,
+   "peak_scale": 0.9352,
+   "sha256": "f5652470f6083ab6b6d1fe5dabcf5a69a2ad71e55d663d6b8ca1a488bb4476a3"
+  }
+ }
+}

@@ -1,0 +1,41 @@
+5-001	S1	Bod čtvrtý, integrace s mateřskou firmou. Pane Webere, předávám vám slovo.
+5-002	S5	Děkuji. Takže, já bych začal obecně. Koncern chce, aby od příštího roku všechny sklady v Evropě posílaly data do jednoho centrálního systému. To je projekt, který u nás jmenuje Single Source.
+5-003	S5	Pro vás to znamená, že nový skladový systém musí každou noc posílat stav zásob do centrálního datového skladu v Mnichově. A ideálně taky pohyby, tedy příjem, výdej a přesuny, a to každou hodinu.
+5-004	S2	Každou hodinu? To jsme se bavili o jednou denně. Každou hodinu je úplně jiná architektura.
+5-005	S5	Já vím, já vím. To je nové rozhodnutí z minulého měsíce. Promiňte, je to tak, já to také nemám rád.
+5-006	S2	A jakým způsobem? Přes REST API, nebo budete chtít zase ty soubory přes SFTP jako minule?
+5-007	S5	Preferujeme REST API, formát JSON. Máme dokumentaci, je to verze tři celá jedna. Soubory přes SFTP budou podporované jen do konce roku 2027, potom už ne.
+5-008	S2	Dobře, tak to je aspoň dobrá zpráva. REST nám vyhovuje víc. Ale nemůžeme to udělat do go-live, to je jasné. To musí být až druhá fáze.
+5-009	S5	To je v pořádku. Koncern chce, aby to bylo hotové do konce prvního čtvrtletí, tedy do třicátého prvního března 2027.
+5-010	S2	Konec března... To je dost natěsno. Ale asi by to šlo, kdybychom měli k dispozici testovací prostředí včas. Což je zase ten tiket do SAP.
+5-011	S5	Ano, rozumím. Ten tiket je pro mě priorita číslo jedna.
+5-012	S1	A kdo to zaplatí? Protože tohle v našem rozpočtu není.
+5-013	S5	Integraci platí koncern. Je na to centrální rozpočet. Pro každý sklad je tam vyhrazeno až čtyřicet tisíc eur.
+5-014	S3	Čtyřicet tisíc eur? To je skoro milion korun. To by bylo výborné. Jak to bude fakturované? Přes nás, nebo přímo dodavateli?
+5-015	S5	Přímo. Dodavatel vystaví fakturu na mateřskou firmu, s odkazem na číslo projektu. Číslo je S S dash C Z dash nula nula tři. Pošlu to e-mailem, je to jednodušší.
+5-016	S3	Ano, prosím, pošlete to e-mailem, ať v tom nemám chybu.
+5-017	S2	Ještě technická otázka: jaká je autentizace? OAuth dva, nebo certifikáty?
+5-018	S5	OAuth 2 s klientskými certifikáty, takzvané mTLS. Certifikáty vydává naše interní certifikační autorita. Platnost je jeden rok.
+5-019	S2	Jo, to známe. A je tam nějaké omezení počtu volání? Rate limit?
+5-020	S5	Ano, tisíc volání za minutu na jeden sklad. To by mělo stačit. Pokud ne, můžeme navýšit.
+5-021	S2	Tisíc za minutu stačí v pohodě. My budeme posílat dávky, takže to bude spíš desítky volání za hodinu.
+5-022	S4	Můžu se na něco zeptat? Co z toho bude mít sklad? Protože to vypadá, že to je jen další práce pro IT a pro nás nic.
+5-023	S5	To je dobrá otázka. Pro sklad to znamená, že uvidíte zásoby ostatních skladů v koncernu. Když vám něco chybí, uvidíte, jestli to má například sklad v Linci nebo v Drážďanech, a můžete si to objednat přesunem.
+5-024	S4	Aha. No, to by vlastně bylo docela užitečný. Teď když nám něco chybí, tak volám do Lince a oni mi řeknou, že se podívaj, a za dva dny mi zavolaj zpátky.
+5-025	S5	Přesně. Tohle by mělo být online. Hledáte kód, vidíte množství, kliknete a vytvoří se přesunová objednávka.
+5-026	S6	A jak je to s daty o zaměstnancích? Budou se do Mnichova posílat i údaje o tom, kdo co naskladnil nebo vyskladnil? Protože to by byly osobní údaje.
+5-027	S5	Ne, ne. Jen agregovaná data. Žádná jména, žádná osobní čísla. Jen číslo skladu, kód zboží, množství a čas.
+5-028	S6	Dobře. Přesto bych prosila tu specifikaci, abych to mohla posoudit. Předávání dat v rámci koncernu do Německa je v rámci EU v pořádku, ale musí to být zdokumentované.
+5-029	S5	Samozřejmě. Specifikace je v angličtině, doufám, že to nevadí. Má asi čtyřicet stran.
+5-030	S6	Nevadí. Čtyřicet stran zvládnu.
+5-031	S2	Ještě jedna věc. Kódy zboží. My používáme naše interní kódy, osm číslic, a k tomu EAN. Jaké kódy používá centrální systém?
+5-032	S5	Centrální systém používá materiálová čísla ze SAP. Ta mají deset znaků. Ale máme převodní tabulku. Tu musíte udržovat vy, to je trochu problém.
+5-033	S2	Hm. Kolik položek je v té převodní tabulce?
+5-034	S5	Pro váš sklad asi osm tisíc tři sta položek. Ale asi patnáct procent z nich nemá přiřazení. To se musí dodělat ručně.
+5-035	S4	Patnáct procent z osmi tisíc? To je přes tisíc dvě stě položek. Kdo to bude dělat?
+5-036	S5	To je otázka. Možná můžeme poslat studenta z Mnichova, na dva týdny. Mluví trochu česky.
+5-037	S4	Trochu česky... no, uvidíme. Ale jestli to udělá on, tak klidně.
+5-038	S1	Dobře. Takže shrnu: integrace do centrálního systému bude druhá fáze, termín konec března 2027, platí koncern do čtyřiceti tisíc eur. Pan Weber pošle specifikaci a číslo projektu. Petr připraví odhad pracnosti. Eva posoudí ochranu dat.
+5-039	S2	Odhad pracnosti můžu mít do konce příštího týdne. Tedy do devatenáctého.
+5-040	S5	Výborně. Děkuji. A ještě jednou se omlouvám za ten tiket.
+5-041	S1	To nic. Hlavně ať to klapne.

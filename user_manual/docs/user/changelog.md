@@ -7,6 +7,8 @@
 - **API: volba metody přepisu při nahrání** — `POST /api/v1/recordings` přijímá v `meta` nepovinná pole `model` a `strategy` (jen `local` nebo `cloud`); nastavení organizace má vždy přednost a nepovolená volba vrátí `400 transcription method not allowed`. Odpověď `201` nově uvádí použitý `model` a `strategy`. Viz [Metoda přepisu](api.md#metoda-prepisu)
 - **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Čtení funguje, jen pokud jste se do webu přihlásili v posledních 30 dnech. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
 
+- **Rozšíření pro Claude Desktop** — soubor `inkscriptio.mcpb` (dostanete ho od administrátora) připojí Claude Desktop k InkScriptio jedním dvojklikem. Asistent v něm vypisuje, hledá a čte přepisy a navíc umí nahrát zvukový nebo video soubor ze složek, které povolíte (výchozí Stažené soubory a Plocha), počkat na přepis a pracovat s ním ve stejné konverzaci. Nahrává jen do vašeho účtu a dodržuje povolené metody přepisu. Viz [Claude Desktop](mcp.md#claude-desktop)
+
 - **AI asistenti přes MCP** — InkScriptio má koncový bod `/mcp`, přes který AI asistent (například Claude Code nebo lokální model v opencode) vypisuje vaše přepisy, hledá v nich a čte je po stránkách. Jen čtení, stejná viditelnost jako čtecí API, vypínač `mcp_enabled` v nastavení webu. Viz [AI asistenti (MCP)](mcp.md)
 
 ### Změněno
@@ -23,6 +25,7 @@
 
 ### Opraveno
 
+- **Model Canary 1B v2 vynechával části porad.** Při rychlém střídání mluvčích model občas předčasně ukončil výstup a celé pasáže chyběly (na testovací poradě asi 7 z 58 minut), i když se přepis tvářil jako dokončený. Canary teď přepisuje krátké úseky řeči (nejvýš 20 s). Chybovost na testovací poradě klesla z 29,6 % na 12,5 % a přepis je asi dvakrát rychlejší. (issue #67)
 - Nahrání přes API, které server odmítne, už po sobě nenechá uložený soubor
 
 ## 0.6.0 — prosinec 2026

@@ -6,7 +6,8 @@ import traceback
 
 from channels.generic.websocket import AsyncWebsocketConsumer
 from channels.db import database_sync_to_async
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 
 from core import languages as transcription_languages
 
@@ -20,6 +21,10 @@ POLICY_STOP_WAIT_SECONDS = 10
 
 # Longest wait for the denial check on stop / disconnect; a timeout is a denial.
 DENIAL_CHECK_SECONDS = 10
+
+HEARTBEAT_SECONDS = 30  # well below LiveSession.STALE_AFTER
+LIMIT_REACHED = 4004
+USER_HAS_SESSION = 4005
 
 LOCAL_STRATEGY = 'local_secure'
 CLOUD_STRATEGY = 'cloud_fast'
@@ -91,6 +96,15 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
     _stopped = False  # set once the session was stopped (normally or after an error)
     _recheck_task = None
     _policy_stop_task = None  # the timer task while it ends the session
+    heartbeat = None
+
+    async def __call__(self, scope, receive, send):
+        try:
+            return await super().__call__(scope, receive, send)
+        finally:
+            # Also runs when the server cancels a consumer that is still busy
+            # after the connection was lost; disconnect() is not called then.
+            await self._release_session()
 
     async def connect(self):
         self.user = self.scope.get('user')
@@ -104,14 +118,10 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             await self.close(code=4003)
             return
 
-        active_count = await self._count_active_sessions()
-        if active_count >= settings.max_concurrent_live_sessions:
-            await self.close(code=4004)
-            return
-
-        user_active = await self._user_has_active_session()
-        if user_active:
-            await self.close(code=4005)
+        # Early answer only; the binding check is in _create_session.
+        refusal = await self._check_limits(settings)
+        if refusal:
+            await self.close(code=refusal)
             return
 
         await self.accept()
@@ -121,6 +131,11 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         try:
             # Waits (bounded) for a policy stop in progress.
             await self._cancel_recheck()
+            # Free the slot before the engine is stopped: the browser reconnects
+            # within a second and transcribing the rest of the audio can take
+            # much longer. The live text is still saved below, as long as no
+            # upload has claimed the session.
+            await self._release_session()
             if self.engine:
                 # A session the policy no longer allows is aborted and its live text
                 # dropped, also when the timer has not seen the change yet.
@@ -133,7 +148,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                     engine, self.engine = self.engine, None
                     try:
                         segments = await engine.stop()
-                        if self.session:
+                        if self.session and not self._policy_stopped:
                             await self._update_session_segments(segments)
                     except Exception as e:
                         logger.error('[InkScriptio] Engine cleanup error: %s at %s',
@@ -226,8 +241,16 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             await self.close(code=4003)
             return
 
-        session = await self._create_session(strategy, model, language)
+        session, refusal = await self._create_session(strategy, model, language)
+        if refusal:
+            await self._send_error(
+                'You already have an active live session' if refusal == USER_HAS_SESSION
+                else 'Too many live sessions are running, try again later',
+                recoverable=False)
+            await self.close(code=refusal)
+            return
         self.session = session
+        self.heartbeat = asyncio.create_task(self._keep_session_alive())
 
         details = {
             'session_id': str(session.id),
@@ -271,6 +294,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             except Exception as e:
                 logger.error('[InkScriptio] Engine stop failed: %s at %s', type(e).__name__, _where(e))
         self._stopped = True
+        self._stop_heartbeat()
         try:
             await self._update_session_stopped([])
             await self._log_audit('live_stop', {
@@ -316,6 +340,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 logger.error('[InkScriptio] Engine stop failed: %s at %s', type(e).__name__, _where(e))
                 segments = []
 
+        self._stop_heartbeat()
         if self.session:
             try:
                 await self._update_session_stopped(segments)
@@ -335,6 +360,27 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
             'segments_count': segments_count,
         }))
         await self._send_status('stopped')
+
+    # Live slot: a running session is seen at least every HEARTBEAT_SECONDS
+
+    async def _keep_session_alive(self):
+        while True:
+            await asyncio.sleep(HEARTBEAT_SECONDS)
+            try:
+                await self._touch_session()
+            except Exception as e:
+                logger.warning('[InkScriptio] Live session heartbeat failed: %s', type(e).__name__)
+
+    def _stop_heartbeat(self):
+        if self.heartbeat:
+            self.heartbeat.cancel()
+            self.heartbeat = None
+
+    async def _release_session(self):
+        """Give the live slot back. Safe to call repeatedly."""
+        self._stop_heartbeat()
+        if self.session:
+            await self._mark_session_stopped()
 
     # Policy re-check
 
@@ -430,6 +476,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         if self._policy_stopped:
             return
         self._policy_stopped = reason  # first: audio frames are dropped from now on
+        self._stop_heartbeat()
         engine, self.engine = self.engine, None
         await self._cancel_recheck()
         segments = []
@@ -473,6 +520,7 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         if self._policy_stopped or (self._stopped and self.engine is None):
             return  # already ended and reported; never a second close
         self._stopped = True
+        self._stop_heartbeat()
         engine, self.engine = self.engine, None
         try:
             segments = []
@@ -589,29 +637,55 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
                 return e.reason
         return None
 
-    @database_sync_to_async
-    def _count_active_sessions(self):
+    def _limit_refusal(self, site_settings):
+        """Close code when no session may start now, otherwise None."""
         from core.models import LiveSession
-        return LiveSession.objects.filter(status='active').count()
+        running = LiveSession.running()
+        if running.filter(owner=self.user).exists():
+            return USER_HAS_SESSION
+        if running.count() >= site_settings.max_concurrent_live_sessions:
+            return LIMIT_REACHED
+        return None
 
     @database_sync_to_async
-    def _user_has_active_session(self):
-        from core.models import LiveSession
-        return LiveSession.objects.filter(owner=self.user, status='active').exists()
+    def _check_limits(self, site_settings):
+        return self._limit_refusal(site_settings)
 
     @database_sync_to_async
     def _create_session(self, strategy, model, language):
-        from core.models import LiveSession
-        return LiveSession.objects.create(
-            owner=self.user,
-            status='active',
-            strategy=strategy,
-            model_name=model,
-            language=language,
-        )
+        """Return (session, None), or (None, close code) when a limit is reached."""
+        from core.models import LiveSession, SiteSettings
+
+        SiteSettings.get()  # makes sure the row to lock exists
+        with transaction.atomic():
+            # The settings row serializes starts, so that two of them cannot
+            # both see the last free slot.
+            site_settings = SiteSettings.objects.select_for_update().get(pk=1)
+            refusal = self._limit_refusal(site_settings)
+            if refusal:
+                return None, refusal
+            now = timezone.now()
+            # Left behind by a server process that died
+            LiveSession.objects.filter(status='active').exclude(
+                pk__in=LiveSession.running().values('pk')
+            ).update(status='stopped', stopped_at=now)
+            return LiveSession.objects.create(
+                owner=self.user,
+                status='active',
+                strategy=strategy,
+                model_name=model,
+                language=language,
+                last_seen_at=now,
+            ), None
+
+    @database_sync_to_async
+    def _touch_session(self):
+        self._own_active_session().update(last_seen_at=timezone.now())
 
     # Every write to the session row is conditional: only an active session that
     # no upload has claimed or linked is changed (the upload owns it from then on).
+    # The one exception is the live text saved on disconnect, after the slot was
+    # given back: it also reaches a stopped session, still only an unclaimed one.
 
     def _own_active_session(self):
         from core.models import LiveSession
@@ -620,12 +694,24 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
 
     @database_sync_to_async
     def _update_session_segments(self, segments):
-        self._own_active_session().update(streaming_segments=segments)
+        from core.models import LiveSession
+        LiveSession.objects.filter(
+            id=self.session.id, transcription__isnull=True,
+            status__in=(LiveSession.Status.ACTIVE, LiveSession.Status.STOPPED),
+        ).update(streaming_segments=segments)
+
+    @database_sync_to_async
+    def _mark_session_stopped(self):
+        """Free the slot of an active, not yet uploaded session; the live text stays."""
+        from core.models import LiveSession
+        self._own_active_session().update(
+            status=LiveSession.Status.STOPPED,
+            stopped_at=timezone.now(),
+        )
 
     @database_sync_to_async
     def _update_session_stopped(self, segments):
         """Mark an active, not yet uploaded session stopped; never touch a claimed one."""
-        from django.utils import timezone
         from core.models import LiveSession
         self._own_active_session().update(
             status=LiveSession.Status.STOPPED,

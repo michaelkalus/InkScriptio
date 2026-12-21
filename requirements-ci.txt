@@ -23,3 +23,5 @@ reportlab
 anthropic
 elevenlabs
 deepgram-sdk
+# docker-compose.yml checks (core/tests/test_docker_migrations.py)
+PyYAML

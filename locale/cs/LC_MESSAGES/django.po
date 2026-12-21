@@ -6063,6 +6063,9 @@ msgstr "výsledky kroků"
 msgid "steps snapshot"
 msgstr "kopie kroků"
 
+msgid "last seen at"
+msgstr "naposledy aktivní"
+
 msgid "stopped at"
 msgstr "zastaveno"
 
@@ -7845,3 +7848,6 @@ msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si 
 
 msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
 msgstr "Živý přepis byl ukončen nastavením vaší organizace. Nahrávání pokračuje a po dokončení se celé přepíše."
+
+msgid "Speakers could not be identified, so the transcript has no speaker labels."
+msgstr "Mluvčí se nepodařilo rozpoznat, přepis proto nemá označení mluvčích."

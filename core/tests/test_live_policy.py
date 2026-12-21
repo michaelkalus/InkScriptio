@@ -861,7 +861,8 @@ class StopChecksPolicyTest(LivePolicyBase):
         async_to_sync(run)()
         self.engine.stop.assert_awaited()
         session = LiveSession.objects.get(owner=self.user)
-        self.assertEqual(session.status, 'active')
+        # The slot is given back at once (live session limits), the live text is kept.
+        self.assertEqual(session.status, 'stopped')
         self.assertEqual(len(session.streaming_segments), 1)
         self.assertFalse(AuditEvent.objects.filter(event_type='live_stop').exists())
 

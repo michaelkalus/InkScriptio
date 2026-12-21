@@ -628,12 +628,43 @@ def load_audio_16k(audio_path: str):
     return np.frombuffer(out, np.int16).flatten().astype(np.float32) / 32768.0
 
 
+def _usable_torch_device(requested: str, torch) -> str:
+    """The torch device to run on: `requested` when this process can use it, else 'cpu'.
+
+    WHISPER_DEVICE comes from the shared .env, but not every container has the
+    GPU it names: celery-cloud runs pyannote for Google STT without a GPU
+    reservation, and moving the pipeline to 'cuda' there raised and dropped the
+    speakers (#65).
+    """
+    if requested == 'cuda' and not torch.cuda.is_available():
+        logger.warning("WHISPER_DEVICE=cuda but no CUDA device in this process - running on CPU")
+        return 'cpu'
+    if requested == 'mps':
+        mps = getattr(getattr(torch, 'backends', None), 'mps', None)
+        if mps is None or not mps.is_available():
+            logger.warning("WHISPER_DEVICE=mps but no MPS device in this process - running on CPU")
+            return 'cpu'
+    return requested
+
+
+DIARIZATION_FAILED = 'diarization_failed'
+
+
+def _diarization_failed(pd):
+    """Empty diarization result marked as failed (see run_diarization_only)."""
+    failed = pd.DataFrame()
+    failed.attrs[DIARIZATION_FAILED] = True
+    return failed
+
+
 def run_diarization_only(audio_path: str):
     """
     Run pyannote diarization on full audio file without transcription.
 
     Returns:
-        DataFrame with columns: start, end, speaker (or empty DataFrame if no HF token)
+        DataFrame with columns: start, end, speaker (or empty DataFrame if no HF token).
+        When diarization was attempted and failed, the empty DataFrame carries
+        attrs[DIARIZATION_FAILED] = True so callers can tell the user.
     """
     import pandas as pd
 
@@ -641,63 +672,69 @@ def run_diarization_only(audio_path: str):
         logger.warning("No HF token - skipping diarization")
         return pd.DataFrame()
 
-    with _patch_torch_load_for_pyannote():
-        try:
-            import torch
-            from pyannote.audio import Pipeline
+    # Setup outside the inner try (torch import, the torch.load patch) fails
+    # the same way: no speakers and a marker, never the whole transcription.
+    try:
+        with _patch_torch_load_for_pyannote():
+            try:
+                import torch
+                from pyannote.audio import Pipeline
 
-            # Configure HuggingFace cache for pyannote models
-            if PYANNOTE_MODELS_DIR:
-                os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
-                os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
-                os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
+                # Configure HuggingFace cache for pyannote models
+                if PYANNOTE_MODELS_DIR:
+                    os.makedirs(PYANNOTE_MODELS_DIR, exist_ok=True)
+                    os.environ['HF_HOME'] = PYANNOTE_MODELS_DIR
+                    os.environ['HUGGINGFACE_HUB_CACHE'] = PYANNOTE_MODELS_DIR
 
-            logger.info("Loading diarization pipeline...")
-            diarize_pipeline = Pipeline.from_pretrained(
-                "pyannote/speaker-diarization-3.1",
-                use_auth_token=WHISPERX_HF_TOKEN
-            )
+                logger.info("Loading diarization pipeline...")
+                diarize_pipeline = Pipeline.from_pretrained(
+                    "pyannote/speaker-diarization-3.1",
+                    use_auth_token=WHISPERX_HF_TOKEN
+                )
 
-            device = WHISPER_DEVICE
-            if device in ("cuda", "mps"):
-                # mps: Apple Silicon worker, ~8x faster than CPU (core/apple_silicon.py)
-                diarize_pipeline.to(torch.device(device))
+                device = _usable_torch_device(WHISPER_DEVICE, torch)
+                if device in ("cuda", "mps"):
+                    # mps: Apple Silicon worker, ~8x faster than CPU (core/apple_silicon.py)
+                    diarize_pipeline.to(torch.device(device))
 
-            # ffmpeg-based loader, handles all formats including m4a
-            audio_np = load_audio_16k(audio_path)
-            waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
-            audio_input = {"waveform": waveform, "sample_rate": 16000}
+                # ffmpeg-based loader, handles all formats including m4a
+                audio_np = load_audio_16k(audio_path)
+                waveform = torch.from_numpy(audio_np).unsqueeze(0)  # Add channel dimension
+                audio_input = {"waveform": waveform, "sample_rate": 16000}
 
-            logger.info("Running diarization on full audio...")
-            diarization = diarize_pipeline(audio_input)
+                logger.info("Running diarization on full audio...")
+                diarization = diarize_pipeline(audio_input)
 
-            # Convert to DataFrame
-            diarize_df = pd.DataFrame([
-                {"start": segment.start, "end": segment.end, "speaker": speaker}
-                for segment, _, speaker in diarization.itertracks(yield_label=True)
-            ])
+                # Convert to DataFrame
+                diarize_df = pd.DataFrame([
+                    {"start": segment.start, "end": segment.end, "speaker": speaker}
+                    for segment, _, speaker in diarization.itertracks(yield_label=True)
+                ])
 
-            # Relabel speakers by order of first appearance
-            if len(diarize_df) > 0:
-                first_appearance = diarize_df.groupby('speaker')['start'].min().sort_values()
-                speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
-                diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
-                logger.info(f"Diarization complete: {len(diarize_df)} segments, {len(speaker_mapping)} speakers")
+                # Relabel speakers by order of first appearance
+                if len(diarize_df) > 0:
+                    first_appearance = diarize_df.groupby('speaker')['start'].min().sort_values()
+                    speaker_mapping = {old: f"SPEAKER_{i:02d}" for i, old in enumerate(first_appearance.index)}
+                    diarize_df['speaker'] = diarize_df['speaker'].map(speaker_mapping)
+                    logger.info(f"Diarization complete: {len(diarize_df)} segments, {len(speaker_mapping)} speakers")
 
-            del diarize_pipeline
-            import gc
-            gc.collect()
-            if device == "cuda":
-                torch.cuda.empty_cache()
-            elif device == "mps":
-                torch.mps.empty_cache()
+                del diarize_pipeline
+                import gc
+                gc.collect()
+                if device == "cuda":
+                    torch.cuda.empty_cache()
+                elif device == "mps":
+                    torch.mps.empty_cache()
 
-            return diarize_df
+                return diarize_df
 
-        except Exception as e:
-            logger.error(f"Diarization failed: {e}")
-            return pd.DataFrame()
+            except Exception as e:
+                logger.error(f"Diarization failed: {e}")
+                return _diarization_failed(pd)
 
+    except Exception as e:
+        logger.error(f"Diarization setup failed: {e}")
+        return _diarization_failed(pd)
 
 def transcribe_chunk(chunk_path: str, language: str, model_size: str = "large-v3") -> list:
     """
@@ -1292,9 +1329,46 @@ def _record_nemo_chunk_report(transcription, chunk_report):
     transcription.save(update_fields=['total_chunks', 'failed_chunks'])
 
 
+# Canary decodes short speech windows instead of whole chunks: given minutes of
+# audio, its decoder sometimes ends a window early and whole passages of quick
+# turn-taking are lost (issue #67).
+CANARY_WINDOW_SECONDS = 20.0
+SPEECH_WINDOW_BATCH = 8
+
+
+def _speech_window_files(wav_path: str, max_seconds: float, out_dir: str, prefix: str) -> list:
+    """
+    Cut the speech of a 16 kHz WAV into windows of at most max_seconds, found by
+    the Silero detector that ships with faster-whisper, and write each window to
+    its own WAV. Returns [(path, start, end)] with times relative to wav_path;
+    empty when the file has no speech.
+    """
+    import wave
+    import numpy as np
+    from faster_whisper.audio import decode_audio
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+    from core.apple_silicon import merge_speech_chunks
+
+    sr = 16000
+    audio = decode_audio(wav_path, sampling_rate=sr)
+    stamps = get_speech_timestamps(audio, VadOptions(max_speech_duration_s=max_seconds), sampling_rate=sr)
+    windows = merge_speech_chunks([(s["start"] / sr, s["end"] / sr) for s in stamps], max_seconds)
+    files = []
+    for n, (start, end) in enumerate(windows):
+        path = os.path.join(out_dir, f"{prefix}_{n:05d}.wav")
+        pcm = (np.clip(audio[int(start * sr):int(end * sr)], -1.0, 1.0) * 32767).astype(np.int16)
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(sr)
+            w.writeframes(pcm.tobytes())
+        files.append((path, start, end))
+    return files
+
+
 def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: str, nemo_filename: str,
                      hf_model_id: str, transcribe_kwargs: dict, attention_switching: bool,
-                     chunk_report: dict = None):
+                     chunk_report: dict = None, speech_window_seconds: float = None):
     """
     Shared NeMo pipeline for Parakeet and Canary.
 
@@ -1309,6 +1383,10 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
       5 min and a one-shot local-attention retry on CUDA OOM.
     - Word-level timestamps -> sentence segments, pyannote diarization on the
       original file, smart speaker merging.
+    - speech_window_seconds (Canary): each chunk is cut into speech windows of at
+      most this length (Silero detector) and the windows are decoded in batches
+      of SPEECH_WINDOW_BATCH; word times are offset by chunk + window start.
+      Silence between windows is not sent to the model.
     - chunk_report (optional dict, filled in place): 'total' = number of chunks,
       'failed' = chunks for which the model returned no output at all, in the
       Transcription.failed_chunks shape. A chunk with empty text (silence) is
@@ -1380,17 +1458,30 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
             half_overlap = overlap_seconds / 2.0
             for i, (chunk_path, chunk_start, chunk_end) in enumerate(chunks):
                 logger.info(f"{label}: Transcribing chunk {i + 1}/{len(chunks)} ({chunk_start:.0f}-{chunk_end:.0f}s)...")
-                try:
-                    output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
-                except torch.OutOfMemoryError:
-                    if not attention_switching or local_attention:
-                        raise
-                    # Last resort for a GPU shared with other models (e.g. Ollama)
-                    logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
-                    gc.collect()
-                    torch.cuda.empty_cache()
-                    _use_local_attention("CUDA OOM fallback")
-                    output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                if speech_window_seconds:
+                    windows = _speech_window_files(chunk_path, speech_window_seconds, work_dir, f"win{i:03d}")
+                    output = []
+                    for b in range(0, len(windows), SPEECH_WINDOW_BATCH):
+                        batch = windows[b:b + SPEECH_WINDOW_BATCH]
+                        kwargs = {**transcribe_kwargs, "batch_size": len(batch)}
+                        part = asr_model.transcribe([w[0] for w in batch], **kwargs) or []
+                        # A window the model returned nothing for counts as silence
+                        output.extend(zip(part, (w[1] for w in batch)))
+                    if not windows:
+                        continue
+                else:
+                    try:
+                        output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                    except torch.OutOfMemoryError:
+                        if not attention_switching or local_attention:
+                            raise
+                        # Last resort for a GPU shared with other models (e.g. Ollama)
+                        logger.warning(f"{label}: CUDA out of memory with full attention - retrying chunk with local attention")
+                        gc.collect()
+                        torch.cuda.empty_cache()
+                        _use_local_attention("CUDA OOM fallback")
+                        output = asr_model.transcribe([chunk_path], **transcribe_kwargs)
+                    output = [(output[0], 0.0)] if output else []
                 if not output:
                     logger.warning(f"{label}: no output for chunk {i + 1}/{len(chunks)} "
                                    f"({chunk_start:.0f}-{chunk_end:.0f}s)")
@@ -1402,30 +1493,31 @@ def _transcribe_nemo(audio_path: str, *, label: str, models_dir, model_subdir: s
                         "retryable": False,
                     })
                     continue
-                result = output[0]
-                chunk_text = getattr(result, 'text', '').strip()
-                chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
-                if not chunk_words:
-                    if chunk_text:
-                        text_parts.append(chunk_text)
-                    continue
                 # Overlap de-duplication: consecutive chunks share `overlap_seconds` of
                 # audio; each chunk keeps the words whose midpoint lies on its side of
                 # the middle of that shared region.
                 lower = chunk_start + half_overlap if i > 0 else None
                 upper = chunk_end - half_overlap if i < len(chunks) - 1 else None
-                kept = []
-                for w in chunk_words:
-                    start = w.get('start', 0.0) + chunk_start
-                    end = w.get('end', 0.0) + chunk_start
-                    mid = (start + end) / 2.0
-                    if lower is not None and mid < lower:
+                for result, window_start in output:
+                    offset = chunk_start + window_start
+                    chunk_text = getattr(result, 'text', '').strip()
+                    chunk_words = list(getattr(result, 'timestamp', {}).get('word', []))
+                    if not chunk_words:
+                        if chunk_text:
+                            text_parts.append(chunk_text)
                         continue
-                    if upper is not None and mid >= upper:
-                        continue
-                    kept.append({**w, 'start': start, 'end': end})
-                word_timestamps.extend(kept)
-                text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
+                    kept = []
+                    for w in chunk_words:
+                        start = w.get('start', 0.0) + offset
+                        end = w.get('end', 0.0) + offset
+                        mid = (start + end) / 2.0
+                        if lower is not None and mid < lower:
+                            continue
+                        if upper is not None and mid >= upper:
+                            continue
+                        kept.append({**w, 'start': start, 'end': end})
+                    word_timestamps.extend(kept)
+                    text_parts.append(' '.join(w.get('word', '') for w in kept).strip())
 
         finally:
             # Unload model VRAM, also when a chunk failed. The class-level caches
@@ -1503,8 +1595,9 @@ def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None)
     """
     NVIDIA Canary 1B v2 (NeMo, EncDecMultiTask). Needs an explicit language:
     source_lang == target_lang gives plain transcription (no translation).
-    Canary has its own dynamic long-form chunking and no attention switching;
-    our chunking still applies to bound VRAM. See _transcribe_nemo().
+    No attention switching. Each chunk is decoded as speech windows of at most
+    CANARY_WINDOW_SECONDS: on whole chunks Canary dropped passages of quick
+    turn-taking (issue #67). See _transcribe_nemo().
     """
     return _transcribe_nemo(
         audio_path,
@@ -1516,6 +1609,7 @@ def transcribe_canary(audio_path: str, language: str, chunk_report: dict = None)
         transcribe_kwargs={"source_lang": language, "target_lang": language, "timestamps": True, "batch_size": 1},
         attention_switching=False,
         chunk_report=chunk_report,
+        speech_window_seconds=CANARY_WINDOW_SECONDS,
     )
 
 
@@ -1808,6 +1902,9 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 if segments_list:
                     transcription.update_step("Running speaker diarization...")
                     diarize_df = run_diarization_only(audio_path)
+                    if getattr(diarize_df, 'attrs', {}).get(DIARIZATION_FAILED):
+                        # shown on the detail page (Transcription.get_processing_warnings)
+                        processing_notes = (processing_notes or []) + [{'kind': DIARIZATION_FAILED}]
                     if len(diarize_df) > 0:
                         segments_list = assign_speakers_to_segments(segments_list, diarize_df)
                         unique_speakers = diarize_df['speaker'].nunique()

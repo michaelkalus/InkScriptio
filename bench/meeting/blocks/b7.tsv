@@ -1,0 +1,43 @@
+7-001	S1	Bod šestý, rizika a otevřené body. Mám tady registr rizik, který jsme aktualizovali minule. Projdeme hlavně ta, která se změnila.
+7-002	S1	Riziko číslo jedna, zpoždění go-live. Pravděpodobnost jsme minule hodnotili jako střední. Petře, jak bys ji hodnotil dneska?
+7-003	S2	Upřímně? Spíš vysoká. Ne kvůli vývoji samotnému, ale kvůli testům. Pokud nebudeme mít lidi ze skladu na akceptační testy, tak nemůžeme říct, že je to otestované.
+7-004	S4	A já říkám, že lidi v prosinci nemám. To se nezmění.
+7-005	S2	Já vím, Tomáši, já ti to nevyčítám. Jen říkám, jak to je.
+7-006	S1	Dobře. Navrhuji, že pravděpodobnost zvýšíme na vysokou a dopad zůstává vysoký. Opatření: testy v neděli za příplatek a část testů s administrativou. Souhlasíte?
+7-007	S2	Jo.
+7-008	S4	Souhlasím.	overlap
+7-009	S1	Riziko číslo dvě, výpadky sítě v hale B. To jsme probrali. Pravděpodobnost vysoká, dopad vysoký, opatření rozhodne ředitel. Riziko číslo tři, dodavatel nedodá opravu skenerů.
+7-010	S2	To bych nechal na střední. Mají penále, takže mají motivaci. Ale kdyby to nestihli do osmnáctého, tak máme plán B.
+7-011	S3	Jaký je plán B? To jsem minule nepochopila.
+7-012	S2	Plán B je vrátit se ke starší verzi softwaru ve skenerech, k verzi 2.3. Ta funguje spolehlivě, jen je zhruba o třicet procent pomalejší. To znamená, že naskenování jedné palety trvá místo tří sekund čtyři.
+7-013	S4	Jedna sekunda navíc? Krát tři tisíce palet denně, to je skoro hodina práce navíc. Každý den.
+7-014	S2	Jo, je to tak. Ale aspoň to funguje.
+7-015	S1	Dobře, riziko tři zůstává střední. Riziko čtyři, nedostupnost klíčových lidí. To je nové. Kdo ho tam přidal?
+7-016	S2	To jsem přidal já. Jde o to, že u dodavatele na projektu dělá hlavní architekt sám a nemá zástupce. Pokud onemocní nebo odejde, máme problém.
+7-017	S6	Je to ve smlouvě nějak ošetřené? Obvykle tam bývá povinnost zajistit náhradu.
+7-018	S2	Je tam obecná povinnost zajistit kvalifikované lidi. Ale konkrétní jméno ani lhůta tam není.
+7-019	S6	Tak bych doporučila požádat dodavatele písemně, aby jmenoval zástupce. Ideálně do konce roku.
+7-020	S1	Dobře. Pravděpodobnost nízká, dopad vysoký, opatření: písemná žádost o zástupce. Petře, napíšeš to?
+7-021	S2	Napíšu. Ještě dneska.
+7-022	S1	Riziko pět, kybernetická bezpečnost. Minule jsme řešili, že skenery komunikují přes wi-fi, která není oddělená od kancelářské sítě.
+7-023	S2	To už je vyřešené. Od pondělí jsou skenery v samostatné síti VLAN 40, s vlastním firewallem. Přístup mají jen na server WMS a na tiskárny štítků. Nic jiného.
+7-024	S5	To je velmi dobře. Náš bezpečnostní tým bude chtít report z penetračního testu. Plánujete nějaký?
+7-025	S2	Penetrační test je ve smlouvě, má proběhnout před go-live. Termín je osmého ledna. Report bude asi do týdne.
+7-026	S5	Výborně. Pošlete mi ho, prosím, a já ho předám dál. Bez toho nedostanete certifikát pro tu integraci.
+7-027	S2	Jasně. Takže riziko pět bych snížil na nízké.
+7-028	S1	Souhlasím. Ještě nějaké nové riziko? Marto?
+7-029	S3	Z mé strany jen kurz eura. Část licencí platíme v eurech. Pokud koruna oslabí, například na dvacet pět padesát, tak nás to bude stát zhruba o dvacet tisíc víc. Ale to je spíš malé riziko.
+7-030	S1	Dobře, přidáme ho jako nízké. Tomáši?
+7-031	S4	Já mám jedno, ale nevím, jestli to je riziko. Spíš obava. Lidi jsou unavení. Sezóna, přesčasy, k tomu nový systém. Mám strach, že nám někdo odejde. Dva už se ptali na výpověď.
+7-032	S6	To je vážné. Můžeme se o tom pobavit zvlášť, po poradě? Nechci, aby to bylo v zápisu jmenovitě.
+7-033	S4	Jasně, po poradě.
+7-034	S1	Dobře, zapíšu to obecně jako riziko: fluktuace zaměstnanců skladu v období go-live. Pravděpodobnost střední, dopad vysoký. Opatření: Eva a Tomáš připraví návrh, třeba nějakou motivační odměnu.
+7-035	S3	Motivační odměna, to by se muselo vejít do rozpočtu. Kolik by to mělo být?
+7-036	S4	Já bych řekl tak tři tisíce na člověka, když vydrží do konce února.
+7-037	S3	Tři tisíce krát čtyřicet dva, to je sto dvacet šest tisíc, plus odvody, takže asi sto sedmdesát tisíc. To v rozpočtu projektu nemáme, to by muselo jít z personálního rozpočtu.
+7-038	S6	Personální rozpočet na příští rok ještě není uzavřený. Zkusím to tam navrhnout.
+7-039	S1	Dobře. To je k rizikům všechno. Otevřené body z minula: za prvé zálohování serveru WMS. Petře?
+7-040	S2	Zálohování běží každou noc ve dvě hodiny, záloha se drží třicet dní. A jednou týdně se kopíruje mimo areál, do datového centra v Praze. Test obnovy jsme dělali minulý čtvrtek, trval čtyřicet sedm minut.
+7-041	S1	Výborně. To můžeme uzavřít. Za druhé, tiskárny štítků. Tomáši?
+7-042	S4	Tiskárny máme čtyři nové, dodané minulý týden. Dvě jsou nainstalované, dvě čekají na technika. Ten má přijít v úterý. Nebo ve středu. Spíš ve středu.
+7-043	S1	Dobře, nechávám otevřené do příště.

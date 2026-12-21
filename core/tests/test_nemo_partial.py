@@ -70,7 +70,10 @@ class NemoChunkReportTest(_ChunkedNemoMixin, SimpleTestCase):
     def test_canary_shares_the_reporting(self):
         self.model.transcribe.side_effect = _chunk_transcriber(empty_index=2)
         report = {}
-        full_text, _ = tasks.transcribe_canary("/media/long.m4a", "cs", chunk_report=report)
+        # Canary decodes speech windows; one window per chunk, named like the chunk
+        with mock.patch.object(tasks, "_speech_window_files",
+                               side_effect=lambda wav, *a: [(wav, 0.0, 10.0)]):
+            full_text, _ = tasks.transcribe_canary("/media/long.m4a", "cs", chunk_report=report)
         self.assertEqual(full_text, "part0. part1.")
         self.assertEqual(report["total"], 3)
         self.assertEqual([c["index"] for c in report["failed"]], [2])

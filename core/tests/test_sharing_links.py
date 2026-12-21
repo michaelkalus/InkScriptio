@@ -16,6 +16,7 @@ from core.models import AIToolResult, MediaFile, Share, ShareMember, SummaryTemp
 from core.notifications import send_notification_email
 from core.sharing import ShareError
 from core.tests.sharing_base import SECRET, SUMMARY_SECRET
+from core.tests.ratelimit_clock import frozen_ratelimit_clock
 from core.tests.test_sharing_views import SharingViewsBase
 
 
@@ -540,6 +541,7 @@ class OrgLinkTest(OrgLinkBase):
         self.assertEqual(client.post(reverse('core:share_join'), {'token': token}).status_code, 403)
         self.assertFalse(ShareMember.objects.exists())
 
+    @frozen_ratelimit_clock()
     def test_anonymous_requests_do_not_share_one_rate_limit(self):
         from django.core.cache import cache
         from django.test import Client

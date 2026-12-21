@@ -1,0 +1,38 @@
+4-001	S1	Bod třetí, provoz skladu a inventura. Tomáši, ty se už určitě nemůžeš dočkat.
+4-002	S4	No jasně. Takže jako, abych to vzal od začátku. Inventura proběhla třicátého listopadu, v sobotu. Začali jsme v šest ráno a skončili ve čtyři odpoledne. Bylo nás tam osmnáct lidí.
+4-003	S4	Napočítali jsme dvanáct tisíc čtyři sta palet, to už jsem říkal. Rozdíl proti systému je sto třicet sedm položek. Většinou drobnosti, ale u dvaceti položek je to vážnější.
+4-004	S1	Co znamená vážnější?
+4-005	S4	Že to zboží v systému je, ale ve skladu není. Nebo naopak. Například u šroubů M8 nám chybí skoro čtyřicet krabic. Kde jsou, to nikdo neví.
+4-006	S2	To může být tím, že ve starém systému se nepropisovaly vratky. To jsme zjistili při migraci dat. Vratky od zákazníků se přijaly fyzicky, ale do systému se zadaly až za několik dní. Nebo vůbec.
+4-007	S4	Jo, to je možný. Vratky dělá Jirka a ten je od listopadu na nemocenský. Takže to pak dělal kdokoli.
+4-008	S6	Pardon, prosím, neuvádějme tady zdravotní stav konkrétních zaměstnanců. Je to v zápisu a to jsou citlivé údaje.
+4-009	S4	Aha, jo, sorry. Tak prostě kolega, co dělá vratky, nebyl v práci. Takhle?
+4-010	S6	Takhle je to v pořádku, děkuji.
+4-011	S1	A jaká je celková hodnota rozdílu?
+4-012	S4	Manko je asi osmdesát šest tisíc korun, přebytky asi třicet jedna tisíc. Takže čistě je to minus padesát pět tisíc. Což na sklad naší velikosti není tragédie, ale není to ani dobrý.
+4-013	S3	Padesát pět tisíc musíme vyúčtovat ještě letos. Pošli mi prosím ten inventurní protokol podepsaný, já to zaúčtuju do konce měsíce.
+4-014	S4	Jo, pošlu ti ho. Mám ho na stole, jen ho musí podepsat ještě inventurní komise.
+4-015	S1	Dobře. Jak jsou na tom výpadky? Minule jsme řešili ty výpadky sítě v hale B.
+4-016	S4	No, to je další věc. Wi-fi v hale B padá pořád. Minulý týden třikrát. V pondělí na dvacet minut, ve středu na hodinu a v pátek asi na deset minut. A když padne wi-fi, skenery nefungujou.
+4-017	S2	To řešíme s firmou, co dělala síť. Přidali tam dva přístupové body, ale problém je v tom, že v hale jsou plné regály s plechovkami a ty signál odrážejí.
+4-018	S4	S plechovkama? To jsou barvy, ne plechovky. Ale jo, je to kov.
+4-019	S2	No, to je jedno, prostě kov. Navrhují ještě tři další přístupové body a jiné antény. Cena je kolem šedesáti tisíc.
+4-020	S3	Šedesát tisíc to v rozpočtu nemáme. To by muselo jít z provozního rozpočtu skladu.
+4-021	S4	Z mého rozpočtu? Tak to ne. To je přece součást projektu. Bez sítě ty skenery nebudou fungovat, a skenery jsou projekt.
+4-022	S3	Ale síť byla v provozním rozpočtu vždycky, ne v projektu...
+4-023	S4	No ale...	overlap
+4-024	S1	Počkejte, počkejte. Tohle nevyřešíme teď. Navrhuji, že to rozhodne pan ředitel, až se vrátí. Petře, připrav prosím krátké zdůvodnění na jednu stránku.
+4-025	S2	Jo, připravím.
+4-026	S1	Tomáši, ještě něco k provozu?
+4-027	S4	Jo, ještě jedna věc. Vysokozdvižný vozík číslo sedm je od pondělka v servisu. Má prasklou hydrauliku. Servis říkal, že díl přijde nejdřív za deset dní, takže jsme v sezóně o jeden vozík míň.
+4-028	S4	A to je problém, protože máme teď asi o třicet procent víc expedic než v říjnu. Takže lidi dělaj přesčasy. Minulý týden jsme měli dohromady asi sto čtyřicet hodin přesčasů.
+4-029	S6	Sto čtyřicet hodin za týden za celý sklad, nebo na jednoho člověka? Protože tam je zákonný limit.
+4-030	S4	Za celý sklad, samozřejmě. Je nás tam čtyřicet dva. Nikdo není přes limit, to hlídám.
+4-031	S6	Dobře. Jen připomínám, že limit je osm hodin přesčasu týdně v průměru a maximálně sto padesát hodin ročně, které můžeme nařídit. Nad to jen dobrovolně.
+4-032	S4	Jo, já vím. A většina z nich to bere dobrovolně, protože chtějí peníze na Vánoce.
+4-033	S5	Mohu se zeptat, máte vozík zapůjčený? U nás bychom si vypůjčili náhradní od dodavatele. To je obvykle v servisní smlouvě.
+4-034	S4	To je dobrej nápad, to jsem nezkoušel. Smlouva je s firmou Toyota, teda s jejich dealerem. Zavolám jim.
+4-035	S1	Dobře. Takže shrnutí třetího bodu: inventura, manko čistě padesát pět tisíc, Tomáš pošle protokol. Wi-fi v hale B, Petr připraví zdůvodnění pro ředitele. A Tomáš zkusí náhradní vozík.
+4-036	S4	Přesně. A ještě... ne, to je všechno.
+4-037	S1	Opravdu?
+4-038	S4	Jo, opravdu. Zbytek na příště.

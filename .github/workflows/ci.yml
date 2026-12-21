@@ -47,6 +47,16 @@ jobs:
         run: python manage.py collectstatic --noinput
       - name: Tests
         run: python manage.py test
+      - name: Benchmark normaliser and scorer self-check
+        run: |
+          python -I bench/scripts/normalize_cs.py --test bench/scripts/normalize_cs_tests.tsv
+          pip install -r bench/requirements-score.txt
+          mkdir -p /tmp/oracle/meeting_v2 && cp bench/meeting/reference/meeting_v2.ref.txt /tmp/oracle/meeting_v2/oracle.txt
+          python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json /tmp/oracle \
+            | tee /tmp/oracle.out
+          grep -E '^oracle +0\.0% +0\.0%' /tmp/oracle.out
+          python -I bench/parliament/score_parliament.py bench/parliament/reference/parliament_v1.segments.json \
+            bench/parliament/reference/parliament_v1.ref.txt | grep -c 'WER=  0.0%' | grep -qx 2
       - name: Deployment check with production-like settings
         env:
           DEBUG: "False"
@@ -129,6 +139,55 @@ jobs:
       - name: Server log on failure
         if: failure()
         run: cat /tmp/runserver.log
+
+  mcp-desktop:
+    name: Claude Desktop extension (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: mcp/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Tags let git describe give the bundle a real version.
+          fetch-depth: 0
+      # The tests run the TypeScript sources directly (type stripping, Node >= 22.6).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mcp/desktop/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Tests
+        run: npm test
+      - name: Build and pack the bundle
+        if: runner.os == 'Linux'
+        run: |
+          npm run build
+          npm run pack
+          npm run validate
+      # The bundle declares Node >= 20.3: run it on Node 20 as well.
+      - uses: actions/setup-node@v4
+        if: runner.os == 'Linux'
+        with:
+          node-version: "20"
+      - name: Smoke run of the bundle on Node 20
+        if: runner.os == 'Linux'
+        run: node scripts/smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: inkscriptio-mcpb
+          path: mcp/desktop/inkscriptio.mcpb
+          if-no-files-found: error
+          retention-days: 14
 
   secrets:
     name: Secret scan
