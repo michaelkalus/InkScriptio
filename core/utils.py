@@ -588,6 +588,12 @@ def is_whisper_model_available(model_size: str) -> bool:
     # NeMo placeholders: availability is resolved when the model loads
     if model_size in ['nvidia-parakeet', 'nvidia-canary-1b-v2']:
         return True
+    # Parakeet Ultra has no NeMo checkpoint on the hub: available once built
+    # by scripts/download_parakeet_ultra_models.py
+    if model_size == 'parakeet-ultra':
+        parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', None)
+        return bool(parakeet_dir) and os.path.isfile(
+            os.path.join(parakeet_dir, 'parakeet-ultra', 'parakeet-ultra.nemo'))
 
     config = get_whisper_config()
 

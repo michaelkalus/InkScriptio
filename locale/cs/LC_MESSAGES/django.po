@@ -4335,6 +4335,9 @@ msgstr "zatím žádný přepis"
 msgid "NVIDIA Canary 1B v2 (Local)"
 msgstr "NVIDIA Canary 1B v2 (lokální)"
 
+msgid "Parakeet Ultra 0.6B (Local)"
+msgstr "Parakeet Ultra 0.6B (lokální)"
+
 # Multi-file upload
 msgid "Waiting"
 msgstr "Čeká"
@@ -7917,6 +7920,9 @@ msgstr "Některá z vašich automatizací volá webhook. Abyste si mohli oznáme
 
 msgid "After saving, the key list shows the new key once. Copy it there: it cannot be shown again."
 msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si ho zkopírujte: znovu ho zobrazit nelze."
+
+msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
+msgstr "Živý přepis byl ukončen nastavením vaší organizace. Nahrávání pokračuje a po dokončení se celé přepíše."
 
 msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr "Mluvčí se nepodařilo rozpoznat, přepis proto nemá označení mluvčích."

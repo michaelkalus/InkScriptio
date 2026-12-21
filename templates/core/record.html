@@ -382,6 +382,7 @@
         micDenied: "{% trans "Microphone access denied. Please allow microphone access and try again." %}",
         liveUnavailable: "{% trans "Live transcription unavailable. Recording continues locally." %}",
         connectionLost: "{% trans "Connection lost. Recording continues locally." %}",
+        liveStoppedByPolicy: "{% trans "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish." %}",
         noAudioRecorded: "{% trans "No audio recorded." %}",
         recordingSaved: "{% trans "Recording saved successfully!" %}",
         uploadFailedPrefix: "{% trans "Upload failed:" %}",
@@ -434,6 +435,11 @@ function liveRecorder() {
         reconnectAttempts: 0,
         maxReconnectAttempts: 10,
         reconnectTimeout: null,
+        // Set after a non-recoverable error: the server refused, do not reconnect
+        noReconnect: false,
+        // Strategy selected for live mode when recording started; sent with the
+        // upload so a recording without a live session stays local when chosen so
+        startedStrategy: '',
 
         // Transcript
         segments: [],
@@ -581,8 +587,11 @@ function liveRecorder() {
                 // Recording finished
             }.bind(this);
 
+            this.startedStrategy = this.mode === 'live' ? this.strategy : '';
+
             // Connect WebSocket for live mode
             if (this.mode === 'live') {
+                this.noReconnect = false;
                 await this.connectWebSocket();
             }
 
@@ -703,10 +712,10 @@ function liveRecorder() {
 
                 self.ws.onclose = function(event) {
                     self.wsState = 'disconnected';
-                    // Auto-reconnect if still recording
+                    // Auto-reconnect if still recording, unless the server refused the session
                     if (self.state === 'recording' || self.state === 'paused') {
                         self.liveIncomplete = true;
-                        if (self.mode !== 'live') return;
+                        if (self.noReconnect || self.mode !== 'live') return;
                         self.reconnectWebSocket();
                     }
                 };
@@ -750,11 +759,22 @@ function liveRecorder() {
                     }
                 });
             } else if (data.type === 'error') {
-                window.showToast('error', data.message);
+                if (data.code && this.sessionId) {
+                    // A running session ended by the organization's settings
+                    window.showToast('warning', i18n.liveStoppedByPolicy);
+                } else {
+                    window.showToast('error', data.message);
+                }
                 if (!data.recoverable) {
-                    // Fall back to record-only
+                    // Fall back to record-only; recording continues locally and the
+                    // socket is not reopened (it would only be refused again)
                     this.liveIncomplete = true;
                     this.mode = 'record_only';
+                    this.noReconnect = true;
+                    if (this.reconnectTimeout) {
+                        clearTimeout(this.reconnectTimeout);
+                        this.reconnectTimeout = null;
+                    }
                 }
             } else if (data.type === 'status') {
                 if (data.status === 'connected') {
@@ -775,7 +795,7 @@ function liveRecorder() {
 
             var self = this;
             this.reconnectTimeout = setTimeout(function() {
-                if (self.state === 'recording' || self.state === 'paused') {
+                if (!self.noReconnect && (self.state === 'recording' || self.state === 'paused')) {
                     self.connectWebSocket();
                 }
             }, delay);
@@ -798,6 +818,7 @@ function liveRecorder() {
             formData.append('session_id', this.sessionId || '');
             formData.append('language', this.language);
             formData.append('mode', this.mode);
+            formData.append('strategy', this.startedStrategy || '');
             // The server then transcribes the whole recording
             formData.append('live_incomplete', this.liveIncomplete ? '1' : '');
             formData.append('tags', this.tags);
@@ -915,6 +936,8 @@ function liveRecorder() {
             this.liveIncomplete = false;
             this.wsState = 'disconnected';
             this.reconnectAttempts = 0;
+            this.noReconnect = false;
+            this.startedStrategy = '';
         },
     }
 }

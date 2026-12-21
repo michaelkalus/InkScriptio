@@ -61,6 +61,9 @@ Chcete-li zaznamenat i zvuk schůzky, zaškrtněte před spuštěním přepína�
 - **Pauza**: Nahrávání můžete dočasně přerušit a poté znovu spustit.
 - **Výpadek spojení**: Nahrávání pokračuje v prohlížeči a živý text se po obnovení spojení znovu rozběhne. Text z doby výpadku na obrazovce chybí, konečný přepis proto vznikne z celé nahrávky a je hotový o něco později.
 
+!!! note "Když organizace živý přepis zakáže"
+    Aplikace během nahrávání průběžně ověřuje, zda nastavení organizace zvolenou metodu stále povoluje (například když administrátor zapne zabezpečený režim nebo model vypne). Pokud ne, živý přepis se okamžitě ukončí a nahrávání pokračuje lokálně v prohlížeči. Kontrola probíhá zhruba každých 10 sekund, takže změna nastavení se projeví nejpozději do té doby (při pozastavení, pokračování nebo zastavení hned). Po dokončení se celá nahrávka přepíše metodou, kterou nastavení povoluje; částečný živý text se nepoužije.
+
 ## Dokončení nahrávky
 
 Jakmile skončíte, klikněte na tlačítko **Zastavit**. Aplikace nahrávku uloží a spustí finální zpracování na pozadí:

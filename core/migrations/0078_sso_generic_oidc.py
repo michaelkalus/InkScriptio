@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0076_live_session_last_seen'),
+        ('core', '0077_add_parakeet_ultra_model_choice'),
     ]
 
     operations = [

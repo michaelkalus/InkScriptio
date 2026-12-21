@@ -82,7 +82,7 @@ Podrobný popis včetně licence je v [`bench/meeting/DATASET.md`](https://githu
 | Prostředí | Modely | Skript |
 |---|---|---|
 | MacBook Pro M2 Pro (MLX) | Whisper large-v3-turbo (`mlx-whisper`), Phonon 2.5 (MLX i CPU), Parakeet TDT 0.6B v3 (`parakeet-mlx`, úseky po 120 s) | `bench/meeting/scripts/run_mac.py` |
-| Intel i7-10700 + RTX 3060 12 GB | Produkční funkce InkScriptia v kontejneru `celery-local` (Whisper large-v3-turbo, WhisperX large-v3, Parakeet TDT 0.6B v3, Canary 1B v2, Qwen3-ASR), se stejným dělením na úseky jako při skutečném přepisu; navíc Parakeet Ultra z vývojové větve a BuzzASR přes faster-whisper | `bench/scripts/run_server.py` |
+| Intel i7-10700 + RTX 3060 12 GB | Produkční funkce InkScriptia v kontejneru `celery-local` (Whisper large-v3-turbo, WhisperX large-v3, Parakeet TDT 0.6B v3, Parakeet Ultra, Canary 1B v2, Qwen3-ASR), se stejným dělením na úseky jako při skutečném přepisu; navíc BuzzASR přes faster-whisper | `bench/scripts/run_server.py` |
 | Stejné CPU bez GPU | Phonon 2.5 (`FERMION_DEVICE=cpu`) | `bench/scripts/run_phonon_cpu.sh` |
 
 Whisper na Macu běží stejně jako v InkScriptiu: detektor Silero najde řeč, ta se rozdělí na okna nejvýš 30 s a každé okno se dekóduje samostatně (`mlx_whisper_vad.py`). Dekódování celého souboru jedním průchodem na Krysaři vynechalo 310 slov (WER 15,3 % místo 12,1 %) a s výchozím nastavením se na poradě zacyklilo.
@@ -93,7 +93,6 @@ Všechna čísla jsou WER `norm` a v hranatých závorkách je 95% interval spol
 
 Hvězdička u prostředí znamená, že model InkScriptio zatím nenabízí:
 
-- **Parakeet Ultra** je ve vývojové větvi.
 - **Phonon 2.5** jsme spustili samostatně.
 - **BuzzASR** je dotrénovaný Whisper large-v3 od třetí strany. Změřili jsme ho kvůli srovnání s výsledky, které jeho autoři uvádějí (viz [níže](#srovnani-s-oficialnimi-benchmarky)).
 
@@ -104,7 +103,7 @@ Hvězdička u prostředí znamená, že model InkScriptio zatím nenabízí:
 | Whisper large-v3-turbo (Mac, MLX) | **7,2 %** [6,2–8,3] | 14,7 % | 12,1 % [10,4–13,7] | 9,0 % [8,0–10,0] |
 | BuzzASR Czech (GPU*) | 8,3 % [7,0–9,7] | 14,5 % | 13,6 % [12,2–15,6] | 9,0 % [7,9–10,2] |
 | WhisperX large-v3 (InkScriptio, GPU) | 8,6 % [6,4–11,3] | **13,3 %** | 12,5 % [10,5–15,4] | 9,0 % [7,4–11,2] |
-| Parakeet Ultra (GPU*) | 8,7 % [7,7–9,8] | 14,6 % | 13,1 % [11,8–14,6] | 12,7 % [8,3–18,7] |
+| Parakeet Ultra (InkScriptio, GPU) | 8,7 % [7,7–9,8] | 14,6 % | 13,1 % [11,8–14,6] | 12,7 % [8,3–18,7] |
 | Whisper large-v3-turbo (InkScriptio, GPU) | 8,8 % [7,0–11,2] | 14,3 % | 12,0 % [10,4–13,7] | 8,8 % [7,7–10,0] |
 | BuzzASR Czech, VAD (GPU*) | 8,9 % [7,3–10,3] | 17,1 % | 14,0 % [12,0–16,3] | 8,1 % [6,8–9,6] |
 | Whisper large-v3, VAD (GPU) | 10,2 % [7,8–13,1] | 15,1 % | **11,3 %** [10,0–12,7] | 7,9 % [7,0–8,8] |
@@ -117,9 +116,9 @@ Hvězdička u prostředí znamená, že model InkScriptio zatím nenabízí:
 | Qwen3-ASR 1.7B (InkScriptio, GPU) | 76,1 % [64,6–86,5] | 93,8 % | 60,1 % [58,3–61,8] | 66,5 % [61,1–72,2] |
 
 - **Whisper (turbo i WhisperX)** je nejvyrovnanější volba na všech třech sadách. Rozdíly mezi turbo na GPU, turbo na Macu a WhisperX jsou většinou uvnitř intervalu spolehlivosti. Na čisté poradě vychází prokazatelně lépe turbo na Macu, o 1,6 bodu.
-- **Phonon 2.5** je na Sněmovně nejlepší, o 1,4 bodu lepší než Whisper turbo [−2,2; −0,5]. Na poradě a v Krysaři je ale o 2–4 body horší. Na CPU MacBooku je 3,5× rychlejší než Whisper na jeho grafice, proto je to kandidát na model pro počítače bez grafické karty (issue #62).
+- **Phonon 2.5** je na Sněmovně nejlepší, o 1,4 bodu lepší než Whisper turbo [−2,2; −0,5]. Na poradě a v Krysaři je ale o 2–4 body horší. Na CPU MacBooku je 3,5× rychlejší než Whisper na jeho grafice, proto je to kandidát na model pro počítače bez grafické karty ([issue #7](https://github.com/michaelkalus/InkScriptio/issues/7)).
 - **Parakeet Ultra** se na poradě a v Krysaři vyrovná Whisperu, ale na Sněmovně selhal na dvou projevech ze třiceti. Na jednom z nich uprostřed věty přešel do litevštiny a polštiny („tato uprava satyka vyukteriausia…“), na druhém zkomolil začátek projevu na hranici 10minutového úseku. Na ostatních 28 projevech je srovnatelný s Whisperem. Široký interval [8,3–18,7] je důsledek právě těchto dvou selhání.
-- **Canary 1B v2** dřív vynechávala celé pasáže: na poradě 26 mezer o délce 8–31 s, dohromady 7 minut řeči. Příčinou bylo dekódování 10minutových úseků najednou. Oprava ([PR #69](https://github.com/michaelkalus/InkScriptio/pull/69), [issue #67](https://github.com/michaelkalus/InkScriptio/issues/67)) dělí řeč detektorem Silero na okna nejvýš 20 s. WER na poradě klesla z 29,6 % na 12,5 % a na Sněmovně je Canary teď srovnatelná s Whisperem.
+- **Canary 1B v2** dřív vynechávala celé pasáže: na poradě 26 mezer o délce 8–31 s, dohromady 7 minut řeči. Příčinou bylo dekódování 10minutových úseků najednou. Oprava ([issue #9](https://github.com/michaelkalus/InkScriptio/issues/9)) dělí řeč detektorem Silero na okna nejvýš 20 s. WER na poradě klesla z 29,6 % na 12,5 % a na Sněmovně je Canary teď srovnatelná s Whisperem.
 - **Parakeet TDT 0.6B v3** je o 4–14 bodů horší než Whisper. Na Macu (`parakeet-mlx`, úseky po 120 s) je horší ještě víc.
 - **BuzzASR** (Whisper large-v3 dotrénovaný na FLEURS a Common Voice) se Whisperu turbo vyrovná na poradě a na Sněmovně, v Krysaři je horší. Na FLEURS jsme zopakovali WER, kterou uvádějí autoři, ale proti nedotrénovanému Whisperu zlepšení nevidíme (viz [níže](#srovnani-s-oficialnimi-benchmarky)).
 - **Qwen3-ASR 1.7B** je pro češtinu nepoužitelný. Výstup je foneticky zkomolený („křesář“ místo „krysař“), model vynechává celé pasáže a vymýšlí si úvodní větu.
@@ -133,7 +132,7 @@ Sloupec „repliky“ nezahrnuje krátké reakce: ty žádný model téměř nez
 | Whisper large-v3-turbo (Mac, MLX) | **7,2 %** | 9,6 % | 10,9 % | 14,7 % | 9,3 % | 13,3 % | 5,9 % | 3,6 % |
 | BuzzASR Czech (GPU*) | 8,3 % | 10,1 % | 12,0 % | 14,5 % | 9,6 % | 13,5 % | 7,0 % | 4,9 % |
 | WhisperX large-v3 (InkScriptio, GPU) | 8,6 % | **9,5 %** | **10,3 %** | **13,3 %** | 8,8 % | **11,4 %** | 7,4 % | 5,4 % |
-| Parakeet Ultra (GPU*) | 8,7 % | 10,4 % | 11,6 % | 14,6 % | 9,3 % | 12,9 % | 7,4 % | 4,9 % |
+| Parakeet Ultra (InkScriptio, GPU) | 8,7 % | 10,4 % | 11,6 % | 14,6 % | 9,3 % | 12,9 % | 7,4 % | 4,9 % |
 | Whisper large-v3-turbo (InkScriptio, GPU) | 8,8 % | 10,1 % | 11,3 % | 14,3 % | **8,5 %** | 11,9 % | 7,5 % | 5,4 % |
 | BuzzASR Czech, VAD (GPU*) | 8,9 % | 11,2 % | 12,3 % | 17,1 % | 9,0 % | 13,3 % | 7,6 % | 5,6 % |
 | Whisper large-v3, VAD (GPU) | 10,2 % | 10,3 % | 12,0 % | 15,1 % | 9,0 % | 13,6 % | 9,0 % | 7,0 % |
@@ -155,7 +154,7 @@ Pořadí modelů je napříč variantami stabilní. Ozvěna a šum zhorší vše
 | Whisper large-v3-turbo (InkScriptio, GPU) | 12,0 % [10,4–13,7] | 2,9 % | 76 |
 | Whisper large-v3-turbo (Mac, MLX) | 12,1 % [10,4–13,7] | 2,9 % | 61 |
 | WhisperX large-v3 (InkScriptio, GPU) | 12,5 % [10,5–15,4] | 3,5 % | 120 |
-| Parakeet Ultra (GPU*) | 13,1 % [11,8–14,6] | 3,0 % | 63 |
+| Parakeet Ultra (InkScriptio, GPU) | 13,1 % [11,8–14,6] | 3,0 % | 63 |
 | BuzzASR Czech (GPU*) | 13,6 % [12,2–15,6] | 3,9 % | 103 |
 | BuzzASR Czech, VAD (GPU*) | 14,0 % [12,0–16,3] | 4,4 % | 139 |
 | Phonon 2.5 (CPU*) | 15,8 % [14,1–17,8] | 3,7 % | 86 |
@@ -180,7 +179,7 @@ Pořadí modelů je napříč variantami stabilní. Ozvěna a šum zhorší vše
 | Whisper large-v3-turbo (Mac, MLX) | 9,0 % [8,0–10,0] | 3,3 % | 30 |
 | WhisperX large-v3 (InkScriptio, GPU) | 9,0 % [7,4–11,2] | 4,1 % | 133 |
 | Canary 1B v2 před opravou (InkScriptio, GPU) | 10,1 % [8,3–12,3] | 5,1 % | 187 |
-| Parakeet Ultra (GPU*) | 12,7 % [8,3–18,7] | 5,1 % | 101 |
+| Parakeet Ultra (InkScriptio, GPU) | 12,7 % [8,3–18,7] | 5,1 % | 101 |
 | Parakeet TDT 0.6B v3 (InkScriptio, GPU) | 13,4 % [11,7–15,2] | 5,1 % | 130 |
 | Parakeet TDT 0.6B v3 (Mac, MLX) | 14,1 % [12,3–16,2] | 5,2 % | 159 |
 | Qwen3-ASR 1.7B (InkScriptio, GPU) | 66,5 % [61,1–72,2] | 39,1 % | 1375 |

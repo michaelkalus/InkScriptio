@@ -187,6 +187,7 @@ class Transcription(models.Model):
         QWEN3_ASR = 'qwen3-asr-1.7b', _('Qwen3-ASR 1.7B (Local)')
         PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet TDT 0.6B (Local)')
         CANARY = 'nvidia-canary-1b-v2', _('NVIDIA Canary 1B v2 (Local)')
+        PARAKEET_ULTRA = 'parakeet-ultra', _('Parakeet Ultra 0.6B (Local)')
 
         # Cloud Models
         OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
@@ -503,6 +504,7 @@ class Transcription(models.Model):
             self.WhisperModel.QWEN3_ASR: 0.07,
             self.WhisperModel.PARAKEET: 0.05,
             self.WhisperModel.CANARY: 0.08,
+            self.WhisperModel.PARAKEET_ULTRA: 0.05,
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
             self.WhisperModel.ELEVENLABS: 0.1,
@@ -549,6 +551,7 @@ class Transcription(models.Model):
     # another model (Qwen3) or replace the transcript (Parakeet/Canary).
     CHUNK_RETRY_UNSUPPORTED_MODELS = frozenset({
         WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
+        WhisperModel.PARAKEET_ULTRA,
     })
 
     # A requested single-chunk retry is shown as running for this long; after

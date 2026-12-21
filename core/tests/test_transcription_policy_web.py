@@ -217,25 +217,45 @@ class RecordUploadTest(PolicyWebBase):
         self.assertFalse(LiveSession.objects.exists())
 
     def test_live_session_upload_keeps_its_stored_method(self):
+        # An allowed stored method keeps the live text (diarization only).
+        self.set_profile(model=SMALL, strategy=LOCAL)
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM,
+            language='en', streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.language, t.text),
+                         (DEEPGRAM, CLOUD, 'en', 'Hi.'))
+
+    def test_live_session_upload_with_a_refused_method_drops_the_live_text(self):
+        # A stored method that is no longer allowed: the live text is dropped and the
+        # whole recording goes to an allowed local model (never a 403 that loses it).
         self.set_profile(model=SMALL, strategy=LOCAL)
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=OPENAI,
             language='en', streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
         resp = self.post_recording(session_id=str(session.id))
         self.assertEqual(resp.status_code, 200, resp.content)
+        self.batch_task.assert_called_once()
+        self.live_task.assert_not_called()
         t = Transcription.objects.get(owner=self.user)
-        self.assertEqual((t.whisper_model, t.processing_strategy, t.language),
-                         (OPENAI, CLOUD, 'en'))
+        self.assertEqual((t.whisper_model, t.processing_strategy), (TURBO, LOCAL))
+        self.assertEqual((t.text, t.segments, t.status), ('', [], 'pending'))
 
-    def test_live_session_upload_keeps_secure_mode_check(self):
-        # A session with live text only gets diarization; its stored method stays checked.
+    def test_live_session_upload_in_secure_mode_goes_local(self):
+        # Secure mode refuses the cloud session's method: batch with a local model.
         self.set_profile(secure=True)
         session = LiveSession.objects.create(
             owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs',
             streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
         resp = self.post_recording(session_id=str(session.id))
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json(), {'error': 'Cloud processing is disabled in secure mode'})
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.batch_task.assert_called_once()
+        self.live_task.assert_not_called()
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (PARAKEET, LOCAL))
+        self.assertEqual((t.segments, t.status), ([], 'pending'))
 
     def test_repeated_live_session_upload_returns_the_stored_recording(self):
         # A browser retry after a lost response gets the first answer again.
@@ -396,68 +416,204 @@ class RecordUploadTest(PolicyWebBase):
         self.assertEqual(list(Transcription.objects.values_list('pk', flat=True)), [foreign.pk])
         self.assertEqual(list(MediaFile.objects.values_list('pk', flat=True)), [foreign_media.pk])
 
-    def live_text_gone_at_claim(self, session):
-        """Patch the claim read so the live text vanishes between pre-check and claim."""
+    def change_at_claim(self, change):
+        """Patch the claim read so the state changes between pre-check and claim."""
         original = LiveSession.objects.select_for_update
+        self.claim_reached = False
 
-        def clear_then_lock(*args, **kwargs):
-            LiveSession.objects.filter(pk=session.pk).update(streaming_segments=[])
+        def change_then_lock(*args, **kwargs):
+            self.claim_reached = True
+            change()
             return original(*args, **kwargs)
 
         return mock.patch.object(LiveSession.objects, 'select_for_update',
-                                 side_effect=clear_then_lock)
+                                 side_effect=change_then_lock)
+
+    def live_session(self, model=TURBO):
+        return LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=model, language='cs',
+            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
 
     def test_method_is_decided_from_the_claimed_row(self):
-        # The pre-check saw live text (no method check); the claimed row has none, so
-        # a batch job starts and its stored, now disabled model must be replaced.
-        session = LiveSession.objects.create(
-            owner=self.user, status='stopped', strategy=LOCAL, model_name=SMALL, language='cs',
-            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
-        with self.live_text_gone_at_claim(session):
+        # The pre-check allows the stored model (live path); between pre-check and
+        # claim the administrator disables it, so the decision after the claim takes
+        # the batch path with an allowed local model.
+        session = self.live_session()
+
+        def disable_turbo():
+            site = SiteSettings.get()
+            site.enabled_local_models = [PARAKEET]
+            site.save()
+
+        with self.change_at_claim(disable_turbo):
             resp = self.post_recording(session_id=str(session.id))
+        self.assertTrue(self.claim_reached)
         self.assertEqual(resp.status_code, 200, resp.content)
         self.batch_task.assert_called_once()
         self.live_task.assert_not_called()
         t = Transcription.objects.get(owner=self.user)
-        self.assertEqual((t.whisper_model, t.processing_strategy), (PARAKEET, LOCAL))
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.segments), (PARAKEET, LOCAL, []))
         event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
         self.assertIs(event.details['replaced_default'], True)
 
     def test_refusal_decided_from_the_claimed_row_releases_the_claim(self):
-        self.missing.update({TURBO, PARAKEET})
-        session = LiveSession.objects.create(
-            owner=self.user, status='stopped', strategy=LOCAL, model_name=SMALL, language='cs',
-            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
-        with self.live_text_gone_at_claim(session):
+        session = self.live_session()
+        with self.change_at_claim(lambda: self.missing.update({TURBO, PARAKEET})):
             resp = self.post_recording(session_id=str(session.id))
+        self.assertTrue(self.claim_reached)
         self.assertEqual(resp.status_code, 400)
         self.assertEqual(resp.json(), {'error': NO_LOCAL_MODEL_CS})
         self.assertFalse(MediaFile.objects.exists())
         self.batch_task.assert_not_called()
+        self.live_task.assert_not_called()
         session.refresh_from_db()
         self.assertEqual(session.status, 'stopped')
 
+    def test_error_in_the_decision_after_the_claim_releases_it(self):
+        # C5: an exception in the second decision must not leave the row 'uploading'.
+        from django.db import DatabaseError
+        from core import views
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=LOCAL, model_name=TURBO, language='cs')
+        real = views.check_method
+        calls = []
+
+        def second_call_fails(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise DatabaseError('down')
+            return real(*args, **kwargs)
+
+        with mock.patch('core.views.check_method', side_effect=second_call_fails), \
+                self.assertRaises(DatabaseError):
+            self.post_recording(session_id=str(session.id))
+        self.assertEqual(len(calls), 2)
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
+        self.assertFalse(MediaFile.objects.exists())
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.batch_task.assert_called_once()
+
+    def test_live_text_of_a_local_session_needs_the_loaded_model(self):
+        # C9a: whisperx-large-v3 live text was made by large-v3; with large-v3 not
+        # allowed the live text is dropped and the stored key runs in batch.
+        self.site.enabled_local_models = [TURBO, PARAKEET, 'whisperx-large-v3']
+        self.site.save()
+        session = self.live_session(model='whisperx-large-v3')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.batch_task.assert_called_once()
+        self.live_task.assert_not_called()
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy, t.segments),
+                         ('whisperx-large-v3', LOCAL, []))
+
+    def test_live_text_kept_when_both_models_allowed(self):
+        self.site.enabled_local_models = [TURBO, 'whisperx-large-v3', 'large-v3']
+        self.site.save()
+        session = self.live_session(model='whisperx-large-v3')
+        resp = self.post_recording(session_id=str(session.id))
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.live_task.assert_called_once()
+        self.batch_task.assert_not_called()
+
+    def test_decision_reads_the_profile_fresh(self):
+        # C9b: secure mode switched on while the request runs (after the middleware
+        # loaded the profile) still decides.
+        session = LiveSession.objects.create(
+            owner=self.user, status='stopped', strategy=CLOUD, model_name=DEEPGRAM, language='cs',
+            streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
+        from core.models import UserProfile
+
+        def secure_now(*_args, **_kwargs):
+            UserProfile.objects.filter(user=self.user).update(secure_mode_transcription_user=True)
+            return 'audio/webm'
+
+        data = {'audio': SimpleUploadedFile('r.wav', wav_bytes(), content_type='audio/wav'),
+                'language': 'cs', 'mode': 'live', 'session_id': str(session.id)}
+        with mock.patch('core.views.magic.from_buffer', side_effect=secure_now), \
+                mock.patch('core.tasks.transcribe_audio.delay',
+                           return_value=mock.MagicMock(id='t1')) as batch, \
+                mock.patch('core.tasks.post_process_live_recording.delay',
+                           return_value=mock.MagicMock(id='t2')) as live:
+            resp = self.client.post(reverse('core:record_upload'), data)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        batch.assert_called_once()
+        live.assert_not_called()
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual(t.processing_strategy, LOCAL)
+
+    def test_record_upload_without_session_honours_a_local_selection(self):
+        # C2: the page selected local; the upload has no session id (the socket never
+        # connected). The user's cloud default must not be used.
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD)
+        resp = self.post_recording(strategy='local_secure')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (TURBO, LOCAL))
+
+    def test_record_upload_without_selection_keeps_the_defaults(self):
+        self.set_profile(model=DEEPGRAM, strategy=CLOUD)
+        resp = self.post_recording(strategy='cloud_fast')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        t = Transcription.objects.get(owner=self.user)
+        self.assertEqual((t.whisper_model, t.processing_strategy), (DEEPGRAM, CLOUD))
+
+    def test_record_upload_audit_normalises_mode(self):
+        # C13
+        self.post_recording(mode='<made up>')
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertEqual(event.details['mode'], 'unknown')
+        cache.clear()
+        AuditEvent.objects.all().delete()
+        self.post_recording(mode='record_only')
+        event = AuditEvent.objects.get(event_type=AuditEvent.EventType.UPLOAD_FILE)
+        self.assertEqual(event.details['mode'], 'record_only')
+
     def test_dispatch_rollback_never_restores_an_active_session(self):
-        # The browser uploaded before the consumer stored 'stopped'; the consumer
-        # writes it during the upload. The rollback must not turn it back to 'active'.
+        # The browser uploaded before the consumer stored 'stopped'. The consumer's
+        # conditional write cannot touch the claimed row, so the rollback itself
+        # must end it 'stopped', never back to 'active'.
         session = LiveSession.objects.create(
             owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs',
             streaming_segments=[{'text': 'Hi.', 'start': 0.0, 'end': 1.0}])
 
-        def consumer_stops_then_broker_down(*_args, **_kwargs):
-            LiveSession.objects.filter(pk=session.pk).update(status='stopped')
-            raise OSError('broker down')
-
         with self.assertLogs('core.views', 'ERROR'), \
                 self.assertLogs('django.request', 'ERROR'):
             resp = self.post_recording(session_id=str(session.id),
-                                       dispatch_error=consumer_stops_then_broker_down)
+                                       dispatch_error=OSError('broker down'))
         self.assertEqual(resp.status_code, 503)
         session.refresh_from_db()
         self.assertIsNone(session.transcription_id)
         self.assertEqual(session.status, 'stopped')
         retry = self.post_recording(session_id=str(session.id))
         self.assertEqual(retry.status_code, 200, retry.content)
+
+    def test_released_claim_never_restores_an_active_session(self):
+        # R3-1: an upload claims an 'active' row and fails after the claim. Releasing
+        # it as 'active' would leave a row no consumer stops again (4005, a live slot).
+        session = LiveSession.objects.create(
+            owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs')
+        with mock.patch('core.views.MediaFile.objects.create', side_effect=RuntimeError('disk')), \
+                self.assertRaises(RuntimeError):
+            self.post_recording(session_id=str(session.id))
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
+        self.assertFalse(LiveSession.objects.filter(owner=self.user, status='active').exists())
+        retry = self.post_recording(session_id=str(session.id))
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.batch_task.assert_called_once()
+
+    def test_refusal_after_the_claim_never_restores_an_active_session(self):
+        session = LiveSession.objects.create(
+            owner=self.user, status='active', strategy=LOCAL, model_name=TURBO, language='cs')
+        with self.change_at_claim(lambda: self.missing.update({TURBO, PARAKEET})):
+            resp = self.post_recording(session_id=str(session.id))
+        self.assertTrue(self.claim_reached)
+        self.assertEqual(resp.status_code, 400)
+        session.refresh_from_db()
+        self.assertEqual(session.status, 'stopped')
 
     def test_error_after_the_claim_releases_it(self):
         session = LiveSession.objects.create(

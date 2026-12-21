@@ -17,10 +17,10 @@ Model names:
 | `turbo-gpu` | Whisper large-v3-turbo | InkScriptio production path (faster-whisper, beam 5), RTX 3060 |
 | `whisperx-large-v3-gpu` | WhisperX large-v3 | InkScriptio production path, RTX 3060 |
 | `whisper-turbo-mlx` | Whisper large-v3-turbo | `mlx-whisper` with Silero VAD windows of at most 30 s, MacBook M2 Pro |
-| `parakeet-ultra-gpu` | Parakeet Ultra | InkScriptio development branch, RTX 3060 |
+| `parakeet-ultra-gpu` | Parakeet Ultra | InkScriptio production path (branch `feat/proton-asr` at the time), RTX 3060 |
 | `phonon25-cpu`, `phonon25-mlx` | Phonon 2.5 | Its own runtime, MacBook M2 Pro CPU or MLX |
-| `canary-1b-v2-gpu` | Canary 1B v2 | InkScriptio production path before the fix in PR #69 (10-minute chunks) |
-| `canary-1b-v2-win20-gpu` | Canary 1B v2 | The fix in PR #69: Silero VAD windows of at most 20 s |
+| `canary-1b-v2-gpu` | Canary 1B v2 | InkScriptio production path before the fix for issue #9 (10-minute chunks) |
+| `canary-1b-v2-win20-gpu` | Canary 1B v2 | The fix for issue #9: Silero VAD windows of at most 20 s |
 | `parakeet-v3-gpu` | Parakeet TDT 0.6B v3 | InkScriptio production path, RTX 3060 |
 | `parakeet-v3-mlx` | Parakeet TDT 0.6B v3 | `parakeet-mlx`, 120 s chunks, MacBook M2 Pro |
 | `qwen3-asr-gpu` | Qwen3-ASR 1.7B | InkScriptio production path, RTX 3060 |

@@ -320,6 +320,11 @@ def test_whisper_models():
     if parakeet_nemo_file and os.path.isfile(parakeet_nemo_file):
         extras.append('nvidia-parakeet (TDT 0.6B)')
 
+    # Parakeet Ultra (built locally from the Moondream weights)
+    ultra_nemo_file = os.path.join(parakeet_dir, 'parakeet-ultra', 'parakeet-ultra.nemo') if parakeet_dir else ''
+    if ultra_nemo_file and os.path.isfile(ultra_nemo_file):
+        extras.append('parakeet-ultra')
+
     # Canary
     canary_dir = getattr(settings, 'CANARY_MODELS_DIR', '')
     canary_nemo_file = os.path.join(canary_dir, 'canary-1b-v2', 'canary-1b-v2.nemo') if canary_dir else ''

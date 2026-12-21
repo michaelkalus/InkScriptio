@@ -7230,5 +7230,8 @@ msgstr ""
 msgid "This action is not available: %(reason)s"
 msgstr ""
 
+msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
+msgstr ""
+
 msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr ""

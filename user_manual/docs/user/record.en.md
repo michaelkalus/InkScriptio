@@ -61,6 +61,9 @@ To capture the meeting audio as well, tick the **Capture meeting / system audio*
 - **Pause**: You can pause the recording temporarily and then resume it.
 - **Lost connection**: Recording continues in the browser and the live text starts again once the connection is back. The text from the time of the outage is missing on screen, so the final transcription is made from the complete recording and takes a little longer.
 
+!!! note "When the organization no longer allows live transcription"
+    While you record, the application keeps checking that the organization's settings still allow the chosen method (for example when the administrator turns on secure mode or switches the model off). If not, live transcription ends at once and recording continues locally in the browser. The check runs about every 10 seconds, so a change of the settings takes effect within that time at the latest (at once when you pause, resume or stop). When you finish, the whole recording is transcribed by a method the settings allow; the partial live text is not used.
+
 ## Finishing the recording
 
 When you are done, click the **Stop** button. The application saves the recording and starts the final processing in the background:
