@@ -614,6 +614,9 @@ msgstr "Zdrojový soubor byl smazán, tuto část proto nelze opakovat."
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr "Tuto část nelze opakovat. Spusťte místo toho nový přepis souboru."
 
+msgid "This part cannot be retried because WhisperX is not enabled. Start a new transcription of the file with another model instead."
+msgstr "Tuto část nelze opakovat, protože WhisperX není povolený. Spusťte místo toho nový přepis souboru s jiným modelem."
+
 msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
 msgstr "Opakování jedné části není na macOS workeru k dispozici. Přepište soubor znovu."
 

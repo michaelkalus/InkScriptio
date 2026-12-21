@@ -3010,6 +3010,16 @@ def retry_single_chunk(self, transcription_id: str, chunk_index: int, retry_toke
             give_up()
             return
 
+        # WhisperX may have been disabled since the retry was queued (same
+        # re-check as in transcribe_audio_logic).
+        from core.transcription_policy import is_local_model_enabled
+        if _job_owner(transcription) is not None and not is_local_model_enabled(
+                Transcription.WhisperModel.WHISPERX):
+            logger.warning(f"retry_single_chunk: transcription {transcription_id} denied at execution time: "
+                           "model_not_allowed")
+            give_up()
+            return
+
         chunk_range = _chunk_retry_range(entry)
         if chunk_range is False:
             logger.error(f"retry_single_chunk: chunk {chunk_index} has an unusable range, cannot retry")
