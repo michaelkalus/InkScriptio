@@ -38,7 +38,7 @@ from .settings_nav import settings_context
 from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
 from .streaming.live_models import loaded_model_name
-from .transcription_policy import Method, MethodNotAllowed, check_method, resolve_method
+from .transcription_policy import Method, MethodNotAllowed, check_method, is_local_model_enabled, resolve_method
 from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
 from django.utils.html import escape
@@ -1650,12 +1650,12 @@ def retry_failed_chunk(request, pk, chunk_index):
         return detail
 
     # The retry always runs WhisperX, whatever model the transcription records.
-    # The worker checks the enabled list again right before inference.
-    try:
-        check_method(request.user, Transcription.WhisperModel.WHISPERX, Transcription.Strategy.LOCAL)
-    except MethodNotAllowed as exc:
-        logger.info("retry_failed_chunk: refused for transcription %s: %s", transcription.pk, exc.reason)
-        messages.error(request, _("This part cannot be retried because WhisperX is not available. "
+    # The worker checks the enabled list again before it starts. Not check_method:
+    # its availability check looks for model files under the WhisperX key, while the
+    # retry loads the plain large-v3 files, possibly only visible to the worker.
+    if not is_local_model_enabled(Transcription.WhisperModel.WHISPERX):
+        logger.info("retry_failed_chunk: refused for transcription %s: model_not_allowed", transcription.pk)
+        messages.error(request, _("This part cannot be retried because WhisperX is not enabled. "
                                   "Start a new transcription of the file with another model instead."))
         return detail
 

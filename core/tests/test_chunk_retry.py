@@ -578,7 +578,7 @@ class RetryViewTest(WiringBase):
     def assert_refused(self, delay):
         before = list(self.t.failed_chunks)
         response = self.client.post(self.url, follow=True)
-        self.assertContains(response, 'WhisperX is not available')
+        self.assertContains(response, 'WhisperX is not enabled')
         delay.assert_not_called()
         self.t.refresh_from_db()
         self.assertEqual(self.t.failed_chunks, before)
@@ -589,9 +589,11 @@ class RetryViewTest(WiringBase):
         self.assert_refused(delay)
 
     @patch('core.tasks.retry_single_chunk.delay')
-    def test_missing_whisperx_model_is_refused(self, delay):
+    def test_offline_install_without_files_under_the_whisperx_key_can_retry(self, delay):
+        # Offline installs hold large-v3, and maybe only the worker sees it.
         with patch('core.transcription_policy.is_whisper_model_available', return_value=False):
-            self.assert_refused(delay)
+            self.client.post(self.url)
+        delay.assert_called_once()
 
     @patch('core.tasks.retry_single_chunk.delay')
     def test_enabled_whisperx_is_retried_when_the_list_is_restricted(self, delay):

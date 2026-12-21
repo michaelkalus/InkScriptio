@@ -609,7 +609,7 @@ msgstr ""
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr ""
 
-msgid "This part cannot be retried because WhisperX is not available. Start a new transcription of the file with another model instead."
+msgid "This part cannot be retried because WhisperX is not enabled. Start a new transcription of the file with another model instead."
 msgstr ""
 
 msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
