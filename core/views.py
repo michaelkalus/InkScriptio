@@ -1651,8 +1651,7 @@ def retry_failed_chunk(request, pk, chunk_index):
 
     # The retry always runs WhisperX, whatever model the transcription records.
     # The worker checks the enabled list again before it starts. Not check_method:
-    # its availability check looks for model files under the WhisperX key, while the
-    # retry loads the plain large-v3 files, possibly only visible to the worker.
+    # it also looks for the model files, which only the worker may be able to see.
     if not is_local_model_enabled(Transcription.WhisperModel.WHISPERX):
         logger.info("retry_failed_chunk: refused for transcription %s: model_not_allowed", transcription.pk)
         messages.error(request, _("This part cannot be retried because WhisperX is not enabled. "
