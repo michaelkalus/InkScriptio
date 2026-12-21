@@ -160,8 +160,9 @@ search).
 - **Parakeet TDT 0.6B v3**: recordings longer than 5 minutes are processed with
   local attention to keep memory bounded. With 10-minute chunks the peak is
   about 10 GB; lower the chunk length on smaller GPUs.
-- **Canary 1B v2**: needs the language chosen at upload. Peak about 10.7 GB
-  with 10-minute chunks.
+- **Canary 1B v2**: needs the language chosen at upload. Each chunk is
+  transcribed as speech windows of at most 20 s (Silero detector); on whole
+  chunks the model dropped passages of meetings. Peak about 10 GB.
 - **Qwen3-ASR 1.7B**: about 6 GB for the model itself, more while a long chunk
   is processed (see above). The model returns text without timestamps; segment
   times are estimated from sentence length and are approximate. Slow on long

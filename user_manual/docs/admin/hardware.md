@@ -156,8 +156,9 @@ Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 - **Parakeet TDT 0.6B v3**: nahrávky delší než 5 minut se zpracovávají
   s lokální pozorností (local attention), aby spotřeba paměti zůstala omezená.
   S 10minutovými chunky je špička asi 10 GB; na menších GPU délku chunku snižte.
-- **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Špička asi 10,7 GB
-  s 10minutovými chunky.
+- **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Každý chunk se
+  přepisuje po úsecích řeči dlouhých nejvýš 20 s (detektor Silero); na celých
+  chuncích model vynechával pasáže porad. Špička asi 10 GB.
 - **Qwen3-ASR 1.7B**: asi 6 GB pro samotný model, víc při zpracování dlouhého
   chunku (viz výše). Model vrací text bez časových značek; časy segmentů se
   odhadují z délky vět a jsou přibližné. Na dlouhých nahrávkách je pomalý.
