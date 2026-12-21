@@ -23,7 +23,7 @@
 
 ### Fixed
 
-- **The Canary 1B v2 model dropped passages of meetings.** With quick turn-taking the model sometimes ended its output early and whole passages were missing (about 7 of 58 minutes on the benchmark meeting), although the transcription looked complete. Canary now transcribes short pieces of speech (at most 20 s). The error rate on the benchmark meeting fell from 29.6 % to 12.5 % and transcription is about twice as fast. (issue #67)
+- **The Canary 1B v2 model dropped passages of meetings.** With quick turn-taking the model sometimes ended its output early and whole passages were missing (about 7 of 58 minutes on the benchmark meeting), although the transcription looked complete. Canary now transcribes short pieces of speech (at most 20 s). The error rate on the benchmark meeting fell from 29.6 % to 12.5 % and transcription is about twice as fast. (issue #9)
 - An upload through the API that the server refuses no longer leaves a stored file behind
 
 ## 0.6.0 — December 2026
