@@ -111,7 +111,8 @@ with the well-known community string `public`.
   times, and individual failed chunks can be retried from the transcript page.
   Parakeet and Canary list a chunk without model output as missing; such a
   chunk cannot be retried individually. The same holds for failed Qwen3-ASR
-  chunks (the single-chunk retry re-transcribes with WhisperX).
+  chunks (the single-chunk retry re-transcribes with WhisperX). When WhisperX
+  is not among the enabled models, the retry is refused.
 - There is no global time limit on a job. A stuck job can be cancelled from
   the interface or by restarting the worker
   (`docker compose restart celery-local`).
