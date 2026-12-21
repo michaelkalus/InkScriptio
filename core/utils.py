@@ -576,6 +576,20 @@ WHISPER_CACHE_DIRS = {
 }
 
 
+def _hub_cache_has_model(repo_dir: str) -> bool:
+    """True when the Hugging Face cache folder holds the weights an offline load opens.
+
+    Offline, the loader follows refs/main to one snapshot. An interrupted
+    download leaves the folder without the ref or without model.bin.
+    """
+    try:
+        with open(os.path.join(repo_dir, "refs", "main"), encoding="utf-8") as fh:
+            revision = fh.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(revision) and os.path.isfile(os.path.join(repo_dir, "snapshots", revision, "model.bin"))
+
+
 def is_whisper_model_available(model_size: str) -> bool:
     """
     Check if a Whisper model is available locally.
@@ -642,8 +656,7 @@ def is_whisper_model_available(model_size: str) -> bool:
         if os.path.isdir(model_path):
             # Check if it contains the model files
             model_bin = os.path.join(model_path, "model.bin")
-            snapshots_dir = os.path.join(model_path, "snapshots")
-            if os.path.exists(model_bin) or os.path.isdir(snapshots_dir):
+            if os.path.exists(model_bin) or _hub_cache_has_model(model_path):
                 return True
 
     return False

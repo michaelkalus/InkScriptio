@@ -8,7 +8,7 @@ from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase
 
 from core import transcription_policy as policy
-from core import utils
+from core import tasks, utils
 from core.models import SiteSettings, Transcription
 
 try:
@@ -31,8 +31,18 @@ class OfflineMixin:
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def add(self, folder):
-        os.makedirs(os.path.join(self.models_dir, folder, 'snapshots', 'rev'))
+    def add(self, folder, ref=True, weights=True):
+        """A Hugging Face cache folder; without ref or weights = interrupted download."""
+        repo = os.path.join(self.models_dir, folder)
+        snapshot = os.path.join(repo, 'snapshots', 'rev')
+        os.makedirs(snapshot)
+        os.makedirs(os.path.join(repo, 'refs'))
+        if ref:
+            with open(os.path.join(repo, 'refs', 'main'), 'w') as fh:
+                fh.write('rev')
+        if weights:
+            with open(os.path.join(snapshot, 'model.bin'), 'wb') as fh:
+                fh.write(b'x')
 
 
 class OfflineAvailabilityTest(OfflineMixin, SimpleTestCase):
@@ -50,6 +60,24 @@ class OfflineAvailabilityTest(OfflineMixin, SimpleTestCase):
     def test_turbo_files_serve_only_turbo(self):
         self.add(TURBO)
         self.assertEqual(self.available(), ['turbo'])
+
+    def test_interrupted_downloads_do_not_count(self):
+        self.add(LARGE, weights=False)
+        self.add(TURBO, ref=False)
+        self.assertEqual(self.available(), [])
+        self.assertFalse(utils.check_whisper_configuration()['ok'])
+
+    def test_weights_link_to_a_missing_blob_does_not_count(self):
+        self.add(TURBO, weights=False)
+        os.symlink('../../blobs/gone', os.path.join(self.models_dir, TURBO, 'snapshots', 'rev', 'model.bin'))
+        self.assertEqual(self.available(), [])
+
+    def test_whisperx_loader_stays_offline(self):
+        for offline in (True, False):
+            whisperx = mock.MagicMock()
+            with mock.patch('core.tasks.WHISPER_LOCAL_FILES_ONLY', offline):
+                tasks._load_whisperx_model(whisperx, 'large-v3', 'cpu', 'int8')
+            self.assertIs(whisperx.load_model.call_args.kwargs['local_files_only'], offline)
 
     def test_diagnostics_accept_an_installation_with_turbo_only(self):
         self.add(TURBO)

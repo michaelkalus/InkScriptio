@@ -128,7 +128,8 @@ def _load_whisperx_model(whisperx, model_size: str, device: str, compute_type: s
     through torch.hub, so when it cannot be loaded (offline server without a
     cached copy) the pyannote detector is used instead of failing the job.
     """
-    kwargs = {'compute_type': compute_type, 'download_root': WHISPER_MODELS_DIR}
+    kwargs = {'compute_type': compute_type, 'download_root': WHISPER_MODELS_DIR,
+              'local_files_only': WHISPER_LOCAL_FILES_ONLY}
     if WHISPERX_VAD_METHOD == 'silero':
         try:
             return whisperx.load_model(model_size, device, vad_method='silero', **kwargs)
