@@ -1,0 +1,131 @@
+{% extends 'core/settings/base.html' %}
+{% load i18n static %}
+
+{% block title %}{% trans "Webhook endpoints" %} - InkScriptio{% endblock %}
+
+{% block settings_content %}
+<div class="md:flex md:items-center md:justify-between mb-6">
+    <div class="min-w-0 flex-1">
+        <a href="{% url 'core:automation_list' %}" class="text-sm text-stone-500 hover:text-stone-700">&larr; {% trans "Automations" %}</a>
+        <h2 class="mt-1 text-lg font-display font-semibold text-stone-900">{% trans "Webhook endpoints" %}</h2>
+        <p class="mt-1 text-sm text-stone-500">
+            {% trans "Addresses at Make, Zapier, Power Automate or a similar service that a \"Call webhook\" step can signal. The signal holds only ids and API paths, no text; your scenario then reads the transcription through the API with your API key." %}
+        </p>
+    </div>
+</div>
+
+{% if unavailable_reason %}
+<div class="mb-6 rounded-md bg-amber-50 border border-amber-300 p-4 text-sm text-amber-800">
+    <strong>{% trans "Webhooks are not available:" %}</strong> {{ unavailable_reason }}.
+    {% trans "Endpoints cannot be added or tested until your administrator allows webhooks; you can still delete them." %}
+</div>
+{% endif %}
+
+{% if errors.general %}
+<div class="mb-6 rounded-md bg-red-50 border border-red-200 p-4 text-sm text-red-800">{{ errors.general }}</div>
+{% endif %}
+
+{% if new_secret %}
+{% include 'core/partials/webhook_secret_once.html' %}
+{% endif %}
+
+{% if test_result %}
+<div class="mb-6 rounded-md p-4 text-sm {% if test_result.success %}bg-green-50 border border-green-200 text-green-800{% else %}bg-red-50 border border-red-200 text-red-800{% endif %}">
+    <strong>{{ test_result.endpoint.name }}</strong> ({{ test_result.endpoint.host }}): {{ test_result.message }}
+</div>
+{% endif %}
+
+<div class="rounded-lg border border-stone-200 bg-white">
+    {% if endpoint_rows %}
+    <ul class="divide-y divide-stone-100">
+        {% for row in endpoint_rows %}
+        {% with endpoint=row.endpoint %}
+        <li class="px-4 py-4 sm:px-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-baseline gap-x-2">
+                    <span class="font-display font-semibold text-stone-900">{{ endpoint.name }}</span>
+                    <span class="font-mono text-xs text-stone-500">{{ endpoint.host }}</span>
+                </div>
+                <p class="mt-1 text-xs text-stone-500">
+                    {% trans "Latest signal:" %}
+                    {% if row.latest_at %}
+                    {{ row.latest_at|date:"SHORT_DATETIME_FORMAT" }},
+                    <span class="{% if row.latest_status == 'delivered' %}text-green-700{% elif row.latest_status == 'failed' %}text-red-700{% else %}text-amber-700{% endif %}">{{ row.latest_status_label }}</span>{% if row.latest_code and row.latest_code != 'not_sent' %} ({{ row.latest_code }}){% endif %}
+                    {% else %}
+                    {% trans "No signal sent yet" %}
+                    {% endif %}
+                </p>
+                <p class="mt-0.5 text-xs text-stone-500">
+                    {% blocktrans count count=row.used_by %}Used by {{ count }} automation{% plural %}Used by {{ count }} automations{% endblocktrans %}
+                    &middot; {% trans "Added" %} {{ endpoint.created_at|date:"SHORT_DATE_FORMAT" }}
+                </p>
+            </div>
+            <div class="flex items-center gap-3 flex-shrink-0">
+                {% if not unavailable_reason %}
+                <form method="POST" action="{% url 'core:webhook_endpoint_test' endpoint.pk %}">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="rounded-md bg-white px-3 py-1.5 text-sm font-semibold text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
+                        {% trans "Send test" %}
+                    </button>
+                </form>
+                {% endif %}
+                <form method="POST" action="{% url 'core:webhook_endpoint_delete' endpoint.pk %}"
+                      data-confirm="{% trans 'Delete this webhook endpoint? Automations that use it are disabled.' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="text-sm text-red-600 hover:text-red-800">{% trans "Delete" %}</button>
+                </form>
+            </div>
+        </li>
+        {% endwith %}
+        {% endfor %}
+    </ul>
+    {% else %}
+    <div class="text-center py-10 px-4">
+        <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+        </svg>
+        <h3 class="mt-4 text-sm font-semibold text-stone-900">{% trans "No webhook endpoints yet" %}</h3>
+    </div>
+    {% endif %}
+</div>
+
+{% if can_create %}
+<form method="POST" action="{% url 'core:webhook_endpoints' %}" class="mt-6 rounded-lg border border-stone-200 bg-white px-4 py-5 sm:p-6" autocomplete="off">
+    {% csrf_token %}
+    <h3 class="text-base font-display font-semibold text-stone-900">{% trans "Add endpoint" %}</h3>
+    <div class="mt-4 grid grid-cols-1 gap-4">
+        <div>
+            <label for="id_webhook_name" class="block text-sm font-medium text-stone-700">{% trans "Name" %}</label>
+            <input type="text" name="name" id="id_webhook_name" value="{{ form_name }}" maxlength="100" required
+                   placeholder="{% trans 'e.g. Make scenario' %}"
+                   class="mt-1 block w-full max-w-md h-9 rounded-md border-0 py-1.5 pl-3 text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm">
+            {% if errors.name %}<p class="mt-1 text-xs text-red-600">{{ errors.name }}</p>{% endif %}
+        </div>
+        <div>
+            <label for="id_webhook_url" class="block text-sm font-medium text-stone-700">{% trans "Webhook address (URL)" %}</label>
+            <input type="url" name="url" id="id_webhook_url" maxlength="2000" required spellcheck="false"
+                   placeholder="https://hook.eu2.make.com/..."
+                   class="mt-1 block w-full h-9 rounded-md border-0 py-1.5 pl-3 font-mono text-stone-900 shadow-sm ring-1 ring-inset ring-stone-300 placeholder:text-stone-400 focus:ring-2 focus:ring-inset focus:ring-ink-600 sm:text-sm">
+            {% if errors.url %}<p class="mt-1 text-xs text-red-600">{{ errors.url }}</p>{% endif %}
+            <p class="mt-1 text-xs text-stone-500">
+                {% trans "Allowed hosts:" %} <span class="font-mono">{{ allowed_hosts|join:", " }}</span>
+            </p>
+            <p class="mt-1 text-xs text-stone-500">
+                {% trans "The address is stored encrypted and is never shown again; only its host name is. To change it, delete the endpoint and add it again." %}
+            </p>
+        </div>
+    </div>
+    <div class="mt-5 flex justify-end">
+        <button type="submit"
+                class="rounded-md bg-ink-600 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-ink-500">
+            {% trans "Add endpoint" %}
+        </button>
+    </div>
+</form>
+{% elif not unavailable_reason %}
+<p class="mt-4 text-sm text-stone-500">{% blocktrans with count=max_endpoints %}You have reached the limit of {{ count }} webhook endpoints.{% endblocktrans %}</p>
+{% endif %}
+
+<script src="{% static 'js/confirm_links.js' %}" nonce="{{ request.csp_nonce }}" defer></script>
+{% endblock %}

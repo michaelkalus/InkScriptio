@@ -3,7 +3,8 @@ import re
 
 from django.conf import settings
 
-from accounts.api_auth import read_sign_in_expired
+from accounts.api_auth import sign_in_expired
+from core import languages as transcription_languages
 from core.api_v1 import read
 from core.api_v1.read import ApiError, BadParam, content_data, detail_data, list_data
 from core.api_v1.search import SEARCH_CANDIDATE_CAP, search_data
@@ -12,6 +13,7 @@ from core.mcp.formatting import (
     segment_line, strip_markers, transcript_page,
 )
 from core.mcp.registry import Tool, ToolError, ToolOutput, register
+from core.transcription_policy import CLOUD, MethodNotAllowed, allowed_methods, resolve_method
 
 NOT_AVAILABLE = 'No transcription with this id is available to you.'
 SNIPPET_LIMIT = 250
@@ -52,8 +54,33 @@ def _header(data):
 
 # whoami
 
+def _method_lines(user, site):
+    """Lines and structured values for the transcription methods of the account."""
+    methods = allowed_methods(user, site)
+    # The default is what an API upload without a choice and without meta.language
+    # gets (core/api_v1/jobs.py): the defaults for the site's default language.
+    try:
+        method = resolve_method(user, language=transcription_languages.default_code(site),
+                                site=site)
+    except MethodNotAllowed:  # none_available or language_unsupported
+        default = None
+    else:
+        default = {'model': method.model,
+                   'strategy': 'cloud' if method.strategy == CLOUD else 'local'}
+    # Model keys are server values; nothing user-written goes on these lines.
+    lines = [
+        'Transcription methods you may use: '
+        f'local: {", ".join(methods["local"]) or "none"}; '
+        f'cloud: {", ".join(methods["cloud"]) or "none"}.',
+        f"Default: {default['model']} ({default['strategy']})." if default
+        else 'Default: none available.',
+    ]
+    return lines, methods, default
+
+
 def whoami(request, args):
     from core.models import SiteSettings
+    site = SiteSettings.get()
     user = request.user
     key = request.api_key
     name = user.get_full_name().strip() or user.get_username()
@@ -62,15 +89,17 @@ def whoami(request, args):
         blocked, reading = 'scope', 'Reading: not permitted for this API key.'
     elif user.profile.is_summarization_secure:
         blocked, reading = 'secure_mode', 'Reading: blocked, account is in secure mode.'
-    elif read_sign_in_expired(user, SiteSettings.get()):
+    elif sign_in_expired(user, site):
         blocked, reading = 'sign_in', 'Reading: paused until you sign in to the web application.'
     else:
         blocked, reading = None, 'Reading: available.'
+    method_lines, methods, default = _method_lines(user, site)
     # Server fields first; the name and the key name are user values on their own lines.
     text = '\n'.join([
         f'Permissions of this API key: {", ".join(scopes) or "none"}.',
         reading,
         f'Largest upload: {settings.API_MAX_UPLOAD_MB} MB.',
+        *method_lines,
         f'Signed in as user {one_line(user.get_username())}. Name (user content): {one_line(name)}',
         f'API key name (user content): {one_line(key.name)}',
     ])
@@ -79,6 +108,8 @@ def whoami(request, args):
         'key': {'name': key.name, 'scopes': scopes},
         'read_blocked': blocked,
         'upload_max_mb': settings.API_MAX_UPLOAD_MB,
+        'methods': methods,
+        'default_method': default,
     }
     return ToolOutput(text=text, structured=structured)
 
@@ -178,7 +209,8 @@ def read_transcript(request, args):
 register(Tool(
     name='whoami',
     description=('Show who the API key belongs to, its permissions, whether reading is '
-                 'available, and the largest upload size.'),
+                 'available, the largest upload size, and the transcription methods the '
+                 'account may use with its default.'),
     input_schema=_schema({}),
     handler=whoami, scope=None, rate='30/m', rate_group='mcp_me'))
 

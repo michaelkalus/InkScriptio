@@ -1,3 +1,4 @@
+import copy
 import magic
 import logging
 import uuid
@@ -12,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_variables
 from django.db import transaction
 from django.utils.http import urlencode
 from django.db.models import Count, Q
@@ -27,7 +29,7 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile
+from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile, AutomationStep
 from . import revisions, sharing
 from .summaries import is_usable_summary, _UNFINISHED_SUMMARY_STATUSES  # noqa: F401 (re-exported)
 from .access import get_transcription_or_404, require, still_allowed
@@ -35,7 +37,8 @@ from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, attach_tags_from_string
+from .transcription_policy import Method, MethodNotAllowed, check_method, resolve_method
+from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -395,28 +398,22 @@ def upload(request):
             uploaded_file = form.cleaned_data.get('file')
             url = form.cleaned_data.get('url')
 
-            # Enforce the admin's model allowlist server-side (the UI only hides options)
+            # Enforce the admin's model allowlist server-side (the UI only hides options).
+            # The language was checked by the form.
             strategy = form.cleaned_data['processing_strategy']
-            site_settings_for_models = SiteSettings.get()
-            if strategy == Transcription.Strategy.CLOUD:
-                allowed_models = [k for k, _label in site_settings_for_models.get_cloud_model_choices()]
-            else:
-                allowed_models = [k for k, _label in site_settings_for_models.get_local_model_choices()]
-            if whisper_model not in allowed_models:
-                return render_upload_error(
-                    request,
-                    _('Model %(model)s is not available for the selected processing strategy.') % {'model': whisper_model},
-                    form,
-                    whisper_status,
-                )
-
-            # Check if selected model is available
-            if not is_whisper_model_available(whisper_model):
-                error_msg = (
-                    f'Model "{whisper_model}" is not available. '
-                    f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
-                    f'Run: python scripts/download_models.py {whisper_model}'
-                )
+            try:
+                check_method(request.user, whisper_model, strategy)
+            except MethodNotAllowed as exc:
+                if exc.reason == 'model_missing':
+                    error_msg = (
+                        f'Model "{whisper_model}" is not available. '
+                        f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
+                        f'Run: python scripts/download_models.py {whisper_model}'
+                    )
+                else:
+                    error_msg = _('Model %(model)s is not available for the selected processing strategy.') % {
+                        'model': whisper_model,
+                    }
                 return render_upload_error(request, error_msg, form, whisper_status)
 
             # Handle URL download — async via Celery
@@ -462,15 +459,6 @@ def upload(request):
                     mime_type=mime_type,
                     file_size=uploaded_file.size,
                 )
-
-            # Determine Strategy (prefer form value, fallback to model-based)
-            strategy = form.cleaned_data.get('processing_strategy')
-            logger.info(f"[InkScriptio] VIEW: Form strategy value: {strategy!r}")
-            if not strategy:
-                strategy = Transcription.Strategy.LOCAL
-                if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
-                    strategy = Transcription.Strategy.CLOUD
-                logger.info(f"[InkScriptio] VIEW: Strategy auto-detected: {strategy!r}")
 
             logger.info(f"[InkScriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
@@ -1404,21 +1392,39 @@ def settings_privacy(request):
                                     'core/settings/privacy.html')
 
 
+def _needs_automation_key_from_admin(user, api_keys):
+    """True when the user has a webhook step, no active automation key and may not create one.
+
+    A user in secure mode for summaries gets no hint: such a key would be
+    refused on every read anyway.
+    """
+    if ApiKeyCreateForm.automation_offered(user) or user.profile.is_summarization_secure:
+        return False
+    if any(k.is_active and k.has_scope('automation') for k in api_keys):
+        return False
+    return AutomationStep.objects.filter(
+        automation__owner=user, action_type='send_webhook').exists()
+
+
 @login_required
 def settings_api_keys(request):
     """Settings: API keys; a newly created key is shown once."""
     api_enabled = SiteSettings.get().api_enabled
+    api_keys = list(request.user.api_keys.all())
     context = {
-        'api_keys': request.user.api_keys.all(),
+        'api_keys': api_keys,
         'new_api_key': request.session.pop('new_api_key', None),
         'api_enabled': api_enabled,
         'key_form': ApiKeyCreateForm(user=request.user) if api_enabled else None,
+        'automation_key_hint': api_enabled and _needs_automation_key_from_admin(
+            request.user, api_keys),
     }
     context.update(settings_context(request, 'api_keys'))
     return render(request, 'core/settings/api_keys.html', context)
 
 
 @login_required
+@sensitive_variables('plaintext')
 def api_key_create(request):
     """Create a new API key; plaintext is flashed once via session."""
     if request.method != 'POST':
@@ -1430,6 +1436,9 @@ def api_key_create(request):
     if not form.is_valid():
         if 'name' in form.errors:
             messages.error(request, _('Please provide a name for the API key.'))
+        elif form.errors.get('scopes'):
+            # fixed texts only: required, not available, or a forbidden combination
+            messages.error(request, form.errors['scopes'][0])
         else:
             messages.error(request, _('Select at least one permission.'))
         return redirect('core:settings_api_keys')
@@ -2130,17 +2139,12 @@ def file_create_transcription(request, pk):
     delete_after = request.POST.get('delete_after') == 'on'
     notify = request.POST.get('notify_on_completion') == 'on'
 
-    # Validate secure mode
-    if user_profile.is_transcription_secure and strategy == 'cloud_fast':
-        return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
-
-    # Validate model is enabled
-    if strategy == 'local_secure':
-        valid_models = [m[0] for m in site_settings.get_local_model_choices()]
-    else:
-        valid_models = [m[0] for m in site_settings.get_cloud_model_choices()]
-
-    if model not in valid_models:
+    # Validate secure mode, and that the model is enabled and available for the strategy
+    try:
+        strategy = resolve_method(request.user, model, strategy, site=site_settings).strategy
+    except MethodNotAllowed as exc:
+        if exc.reason == 'secure_mode':
+            return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
         return HttpResponse(_('Model %(model)s is not available') % {'model': model}, status=400)
 
     language_error = _transcription_language_error(model, language, site_settings)
@@ -2539,150 +2543,314 @@ def record_upload(request):
     if detected_mime not in allowed:
         return JsonResponse({'error': _('Invalid file type: %(mime)s') % {'mime': detected_mime}}, status=400)
 
+    def method_error(language):
+        # Only language_unsupported / none_available reach here: no allowed local
+        # model fits. Do not name the user's default, it may be unrelated.
+        error = _('The selected model does not support %(language)s. Choose another model or language.') % {
+            'language': transcription_languages.label(language),
+        }
+        return JsonResponse({'error': error}, status=400)
+
+    def upload_answer(transcription):
+        return JsonResponse({
+            'transcription_id': str(transcription.id),
+            'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
+        })
+
+    def in_progress():
+        return JsonResponse(
+            {'error': _('This file is still being processed. Try again in a moment.')}, status=409)
+
+    def replay_or_busy(session):
+        """Answer for a session another request uploads or uploaded; None when it is free.
+
+        The first answer is repeated only once that upload linked AND queued its
+        job; until then its rollback may still delete the transcription.
+        """
+        if session.transcription_id:
+            first = Transcription.objects.filter(pk=session.transcription_id).first()
+            if first is not None and first.celery_task_id:
+                # A retry after a lost response: store nothing and dispatch nothing.
+                return upload_answer(first)
+            return in_progress()
+        if session.status == LiveSession.Status.UPLOADING:
+            return in_progress()
+        return None
+
+    # The browser reports a live connection that was cut off during the recording:
+    # the live text has gaps, so the complete audio is transcribed instead and the
+    # method is checked like for a session without live text.
+    live_incomplete = request.POST.get('live_incomplete') == '1'
+
+    def session_method(sess):
+        """(method, replaced_default, error response) for an upload to this live session.
+
+        With live text only diarization runs (method None). Without it a full batch
+        job starts, so the stored method must be allowed now; otherwise the
+        record-only fallback applies.
+        """
+        if sess.streaming_segments and not live_incomplete:
+            return None, False, None
+        try:
+            check_method(request.user, sess.model_name, sess.strategy, sess.language)
+            return Method(sess.model_name, sess.strategy), False, None
+        except MethodNotAllowed:
+            pass
+        # A fallback never moves a local session to cloud processing.
+        try:
+            if sess.strategy == Transcription.Strategy.CLOUD:
+                fallback = resolve_method(
+                    request.user, language=sess.language, language_fallback=True)
+            else:
+                fallback = resolve_method(
+                    request.user, strategy='local', language=sess.language)
+        except MethodNotAllowed:
+            return None, False, method_error(sess.language)
+        return fallback, True, None
+
+    def secure_mode_error(strategy):
+        if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
+            if strategy == 'cloud_fast':
+                return JsonResponse(
+                    {'error': _('Cloud processing is disabled in secure mode')}, status=403)
+        return None
+
     # Get or create LiveSession
     from core.models import LiveSession
     session = None
+    method = None
+    replaced_default = False
     if session_id:
         try:
             session = LiveSession.objects.get(id=session_id, owner=request.user)
         except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': _('Session not found')}, status=404)
+        answer = replay_or_busy(session)
+        if answer is not None:
+            return answer
+        # Pre-check, so a refused upload claims nothing; decided again after the claim.
+        method, replaced_default, error = session_method(session)
+        if error is not None:
+            return error
     else:
-        # Record-only mode -- no WebSocket session was created
-        # Determine default model for transcription
-        profile = getattr(request.user, 'profile', None)
-        default_model = profile.effective_default_model if profile else SiteSettings.get().default_model
-        default_strategy = profile.effective_default_strategy if profile else SiteSettings.get().default_strategy
+        # Record-only mode -- no WebSocket session was created.
+        # The user's defaults, or an allowed local model when they cannot be used.
+        try:
+            method = resolve_method(request.user, language=language, language_fallback=True)
+        except MethodNotAllowed:
+            return method_error(language)
+        replaced_default = method.replaced_default
         session = LiveSession.objects.create(
             owner=request.user,
             status='stopped',
-            strategy=default_strategy,
-            model_name=default_model,
+            strategy=method.strategy,
+            model_name=method.model,
             language=language,
         )
 
     # Enforce secure mode
-    if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
-        if session.strategy == 'cloud_fast':
-            return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
+    strategy = method.strategy if method else session.strategy
+    error = secure_mode_error(strategy)
+    if error is not None:
+        return error
 
-    # Detect duration via ffprobe
-    duration = None
-    tmp_path = None
+    # Claim the session before storing anything: one conditional UPDATE, so of two
+    # overlapping requests only one proceeds (also on SQLite, where
+    # select_for_update is a no-op). The claim is the status 'uploading'.
+    with transaction.atomic():
+        locked = LiveSession.objects.select_for_update().get(pk=session.pk)
+        claimed = LiveSession.objects.filter(
+            pk=session.pk, transcription__isnull=True,
+        ).exclude(status=LiveSession.Status.UPLOADING).update(status=LiveSession.Status.UPLOADING)
+    if not claimed:
+        locked.refresh_from_db()
+        return replay_or_busy(locked) or in_progress()
+    previous_status = locked.status
+    previous_duration = locked.audio_duration_seconds
+    session = locked
+    session.status = LiveSession.Status.UPLOADING
+
+    def release_claim():
+        LiveSession.objects.filter(
+            pk=session.pk, transcription__isnull=True, status=LiveSession.Status.UPLOADING,
+        ).update(status=previous_status)
+
+    if session_id:
+        # Decide the method from the claimed row, the same row whose live text picks
+        # the live or batch path below (the live text may have changed since the pre-check).
+        method, replaced_default, error = session_method(session)
+        strategy = method.strategy if method else session.strategy
+        error = error or secure_mode_error(strategy)
+        if error is not None:
+            release_claim()
+            return error
+
     try:
-        with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
-            for chunk in audio_file.chunks():
-                tmp.write(chunk)
-            tmp_path = tmp.name
-        audio_file.seek(0)
-        result = subprocess.run(
-            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
-             '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
-            capture_output=True, text=True, timeout=30
-        )
-        if result.returncode == 0 and result.stdout.strip():
-            duration = int(float(result.stdout.strip()))
-    except Exception:
-        pass
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-
-    # Create MediaFile
-    ext = '.mp4' if 'mp4' in detected_mime else '.webm'
-    filename = f'recording_{str(session.id)[:8]}{ext}'
-    media_file = MediaFile.objects.create(
-        owner=request.user,
-        file=audio_file,
-        original_filename=filename,
-        mime_type=detected_mime,
-        file_size=audio_file.size,
-        duration_seconds=duration,
-        source='recording',
-    )
-
-    # Build transcription fields
-    streaming_segments = session.streaming_segments or []
-
-    # Parse pending flag timestamps from frontend and assign to nearest segments
-    pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
-    try:
-        pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
-        if not isinstance(pending_flag_timestamps, list):
-            pending_flag_timestamps = []
-    except (ValueError, TypeError):
-        pending_flag_timestamps = []
-
-    if pending_flag_timestamps and streaming_segments:
-        for ts in pending_flag_timestamps:
-            try:
-                ts_float = float(ts)
-            except (ValueError, TypeError):
-                continue
-            nearest_idx = min(
-                range(len(streaming_segments)),
-                key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+        # Detect duration via ffprobe
+        duration = None
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
+                for chunk in audio_file.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+            audio_file.seek(0)
+            result = subprocess.run(
+                ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+                 '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
+                capture_output=True, text=True, timeout=30
             )
-            streaming_segments[nearest_idx]['flagged'] = True
+            if result.returncode == 0 and result.stdout.strip():
+                duration = int(float(result.stdout.strip()))
+        except Exception:
+            pass
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
-    initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+        # Create MediaFile
+        ext = '.mp4' if 'mp4' in detected_mime else '.webm'
+        filename = f'recording_{str(session.id)[:8]}{ext}'
+        media_file = MediaFile.objects.create(
+            owner=request.user,
+            file=audio_file,
+            original_filename=filename,
+            mime_type=detected_mime,
+            file_size=audio_file.size,
+            duration_seconds=duration,
+            source='recording',
+        )
 
-    has_live_segments = bool(streaming_segments)
-    transcription = Transcription.objects.create(
-        media_file=media_file,
-        owner=request.user,
-        is_live=True,
-        live_session_id=session.id,
-        language=session.language,
-        whisper_model=session.model_name if session.model_name else '',
-        processing_strategy=session.strategy,
-        text=initial_text,
-        segments=streaming_segments,
-        status='completed' if has_live_segments else 'pending',
-        completed_at=timezone.now() if has_live_segments else None,
-        diarization_pending=has_live_segments,
-    )
+        # Build transcription fields
+        # Flags below change these segments in place; keep the stored ones for a rollback.
+        previous_segments = copy.deepcopy(session.streaming_segments)
+        streaming_segments = [] if live_incomplete else (session.streaming_segments or [])
 
-    # Tags first so automation triggers see them when the task completes
-    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+        # Parse pending flag timestamps from frontend and assign to nearest segments
+        pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
+        try:
+            pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
+            if not isinstance(pending_flag_timestamps, list):
+                pending_flag_timestamps = []
+        except (ValueError, TypeError):
+            pending_flag_timestamps = []
 
-    # Update session
+        if pending_flag_timestamps and streaming_segments:
+            for ts in pending_flag_timestamps:
+                try:
+                    ts_float = float(ts)
+                except (ValueError, TypeError):
+                    continue
+                nearest_idx = min(
+                    range(len(streaming_segments)),
+                    key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+                )
+                streaming_segments[nearest_idx]['flagged'] = True
+
+        initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+
+        has_live_segments = bool(streaming_segments)
+        transcription = Transcription.objects.create(
+            media_file=media_file,
+            owner=request.user,
+            is_live=True,
+            live_session_id=session.id,
+            language=session.language,
+            whisper_model=method.model if method else (session.model_name or ''),
+            processing_strategy=strategy,
+            text=initial_text,
+            segments=streaming_segments,
+            status='completed' if has_live_segments else 'pending',
+            completed_at=timezone.now() if has_live_segments else None,
+            diarization_pending=has_live_segments,
+        )
+
+        # Tags first so automation triggers see them when the task completes
+        created_tags = attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+
+        # Link the session (before dispatch: the live task finds the session by its
+        # transcription). Conditional, so a session linked meanwhile is never taken over.
+        linked = LiveSession.objects.filter(pk=session.pk, transcription__isnull=True).update(
+            transcription=transcription,
+            status=LiveSession.Status.UPLOADING,
+            audio_duration_seconds=duration,
+            streaming_segments=session.streaming_segments,
+        )
+    except Exception:
+        release_claim()
+        raise
+
+    def discard_own():
+        # Drop what this request stored: transcription, media (with its file), new tags.
+        transcription.delete()
+        if media_file.file:
+            media_file.file.delete(save=False)
+        media_file.delete()
+        for tag in created_tags:
+            if tag.is_orphan():
+                tag.delete()
+
+    if not linked:
+        discard_own()
+        return in_progress()
     session.transcription = transcription
-    session.status = 'uploading'
     session.audio_duration_seconds = duration
-    session.save()
 
     # Trigger appropriate Celery task
-    if streaming_segments:
-        # Live mode: segments already exist, only need diarization
-        from core.tasks import post_process_live_recording
-        task = post_process_live_recording.delay(str(transcription.id))
-    else:
-        # Record-only mode: need full transcription
-        from core.tasks import transcribe_audio
-        task = transcribe_audio.delay(str(transcription.id))
+    try:
+        if streaming_segments:
+            # Live mode: segments already exist, only need diarization
+            from core.tasks import post_process_live_recording
+            task = post_process_live_recording.delay(str(transcription.id))
+        else:
+            # Record-only mode: need full transcription
+            from core.tasks import transcribe_audio
+            task = transcribe_audio.delay(str(transcription.id))
+    except Exception as exc:
+        # The job never reached the queue (broker down...). Unlink the session first
+        # (deleting the transcription would cascade to it and its live text) - only
+        # while it is still linked to this request's transcription - which also
+        # releases the claim; drop what this request stored; let the browser retry.
+        # The log names ids and the exception class only (the message may carry
+        # connection details).
+        logger.error("Could not queue recording %s of session %s: %s",
+                     transcription.id, session.id, type(exc).__name__)
+        # Never back to 'active': the recording has ended, and a 'stopped' the consumer
+        # wrote after the claim must not be undone (an active session blocks a new one).
+        # No status condition here: a session still linked to this transcription must
+        # be unlinked, or deleting the transcription below would cascade to it.
+        restore_status = (LiveSession.Status.STOPPED if previous_status == LiveSession.Status.ACTIVE
+                          else previous_status)
+        LiveSession.objects.filter(pk=session.pk, transcription=transcription).update(
+            transcription=None,
+            status=restore_status,
+            audio_duration_seconds=previous_duration,
+            streaming_segments=previous_segments,
+        )
+        discard_own()
+        if not session_id:
+            session.delete()  # created by this request for a record-only upload
+        return JsonResponse(
+            {'error': _('The transcription could not be queued. Try again in a moment.')},
+            status=503)
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 
     # Audit log
-    AuditEvent.log(
-        AuditEvent.EventType.UPLOAD_FILE,
-        request=request,
-        details={
-            'filename': filename,
-            'file_size': audio_file.size,
-            'mime_type': detected_mime,
-            'source': 'recording',
-            'mode': mode,
-            'session_id': str(session.id),
-            'transcription_id': str(transcription.id),
-        }
-    )
-
-    return JsonResponse({
+    details = {
+        'filename': filename,
+        'file_size': audio_file.size,
+        'mime_type': detected_mime,
+        'source': 'recording',
+        'mode': mode,
+        'session_id': str(session.id),
         'transcription_id': str(transcription.id),
-        'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
-    })
+    }
+    if replaced_default:
+        details['replaced_default'] = True
+    AuditEvent.log(AuditEvent.EventType.UPLOAD_FILE, request=request, details=details)
+
+    return upload_answer(transcription)
 
 
 # ---------------------------------------------------------------------------

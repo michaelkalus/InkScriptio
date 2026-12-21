@@ -172,17 +172,62 @@ is on the [Automations](../user/automations.md) page.
 | Field | Default | Meaning |
 |---|---|---|
 | `automations_enabled` | off | Main switch. Off means automations do not run and users cannot create, edit or enable them; they can still delete them. |
-| `automation_external_channels` | empty | Channels through which automations may send content out. `email` is available. An empty list means automations cannot send anything; they can still create summaries. |
+| `automation_external_channels` | empty | Channels through which automations may send content out. `email` (**Email with summary**) and `email_notification` (**Email notification (no content)**: a short message with links, no text, file name, automation name or template name) are available. The existing `email` channel keeps working. An empty list means automations cannot send any content out; they can still create summaries. Exception: the notice about skipped steps (see below) is a service message to the owner's own address and is not governed by this list. |
 | `automation_summaries_per_hour` | 20 | How many summaries the automations of one user may create per hour. Emails are not counted. |
+| `automation_webhook_allowed_hosts` | empty | Hosts a **Call webhook** step may send to, one per line: an exact host (`hook.eu2.make.com`) or a leading wildcard (`*.logic.azure.com`: any sub-domain, never the bare domain). ASCII only (enter an IDN as punycode); no scheme, path, port, IP address or trailing dot. Webhooks work only when the `webhook` channel (**Webhook (signal only)**) is ticked **and** this list is not empty. |
+| `automation_webhook_allow_private` | off | Off: a webhook goes only to public addresses; a listed host that resolves to an internal address is refused. On: listed hosts may be internal (for example a self-hosted n8n on the LAN). |
 
 Sending by email also needs `email_notifications_enabled` and working SMTP (see
 [Email Notifications](#email-notifications)). The email always goes only to the
 address in the profile of the automation's owner.
 
+Outgoing steps (the email with the summary, the webhook signal) and cloud summaries started by an
+automation also depend on `api_read_sign_in_max_age_days` (API section): when
+the owner has not signed in to the web application within that limit, the email
+with the summary is not sent (and never sent later), a summary in Cloud mode
+fails (and is not made later) and a summary in Automatic mode is made by the
+local model, nothing is skipped and no notice is sent; the check is repeated
+right before the text is sent. For the email and a refused cloud summary together
+the owner gets one notice without content for each period without a sign-in (audit event `AUTOMATION_SKIP_NOTICE`) when
+`email_notifications_enabled` is on and mail works. The notice is sent at most once per period without a sign-in; if that one email cannot be delivered it is not repeated. In Automatic mode the local model is chosen when the step starts; a cloud summary that was already queued when the limit passed fails at send time and counts toward the notice. The email notification
+(`email_notification`) is not blocked by this.
+
+**Webhooks.** A webhook step sends a content-free signal (identifiers, relative
+API paths, times) to an endpoint the user added under **Settings → Webhook
+endpoints**; the user's scenario then reads the data through the API with the
+user's own key (the API must be on, see [API](#api)). Before every single try the
+application checks again the channel, the allowed host list, the owner's sign-in
+age, the endpoint and the address rules; it resolves the host once, refuses
+internal addresses unless `automation_webhook_allow_private` is on, follows no
+redirects and reads no response body. At most 3 tries, 10 seconds each.
+Unticking the channel or removing a host stops the next try at once and deletes
+nothing; the users' steps fail with a fixed reason until it is allowed again.
+Unticking the channel, emptying the host list or switching `automations_enabled`
+off also stops every `automation` API key at once: reading a transcription
+(detail and content) answers `403 automation disabled`, while `/api/v1/me` and
+`/api/v1/openapi.json` keep answering so the scenario can still tell which key
+it holds. Removing one host while others stay listed does not stop the keys.
+The endpoint URL (its path and query are a credential of the outside service)
+and the signing secret are stored encrypted with a key derived from
+`SECRET_KEY`; the URL is never shown again after it was entered, only the host
+name. **After `SECRET_KEY` is rotated the endpoints cannot be decrypted:**
+their steps and tests fail with *The endpoint must be created again.* and users
+have to delete and add them again (their scenarios need the new signing
+secret). Users can have 10 endpoints each and send 5 test signals per minute.
+Delivery rows (status only, no content) are deleted 30 days after their pick-up
+window ends. Audit events: `AUTOMATION_EXTERNAL_SEND` with `channel: webhook`
+and the host as `destination`, `WEBHOOK_ENDPOINT_CREATED`, `_DELETED`,
+`_TESTED` (ids, host, status; never the path, query or secret).
+
 Summaries from automations follow the same rules as manual ones: secure mode and
 disabled cloud summarization apply here too. Every run and every send outside
 the system is written to the audit log (`AUTOMATION_*` events); the record of a
-send is written before the send itself. The audit log holds identifiers and
+send is written before the send itself. The one exception is the notice about
+skipped steps: it is a service message to the owner's own address, the channel
+list does not apply to it and it is audited (`AUTOMATION_SKIP_NOTICE`) after it
+is sent. A webhook test signal (**Send test** on the endpoints page) is the other
+exception: it is audited (`WEBHOOK_ENDPOINT_TESTED`) after it was sent, and it
+creates no delivery row and no pick-up window. The audit log holds identifiers and
 names only, never transcript or summary text.
 
 ## Sharing { #sharing }
@@ -310,12 +355,23 @@ described in the [user guide](../user/sharing.md).
 | Field | Default | Meaning |
 |---|---|---|
 | `api_enabled` | off | Master switch of the API (`/api/v1/`). While off, every call returns `403 api disabled`, even with a valid key, and users see in Settings that the API is off. The migration turns it on when an active key with an active owner exists at upgrade time, so devices do not stop working. |
-| `api_read_sign_in_max_age_days` | 30 | A key with the `read` scope works only while its owner has signed in to the web within this period; otherwise reads answer `403 sign in again`. A person removed from the SSO group can no longer sign in, so after this period they also stop reading through the API, even if their account is still active. Empty = no limit. Uploads (`upload`) are not affected. |
+| `api_read_sign_in_max_age_days` | 30 | A key with the `read` or `automation` scope works only while its owner has signed in to the web within this period; otherwise reads answer `403 sign in again`. A person removed from the SSO group can no longer sign in, so after this period they also stop reading through the API, even if their account is still active. Empty = no limit. Uploads (`upload`) are not affected. |
 | `mcp_enabled` | off | Turns on the MCP endpoint (`/mcp`) through which AI assistants with personal API keys list, search and read transcriptions (read-only). Needs the API switched on; otherwise the server answers `403 mcp disabled`. An installation can be checked with `scripts/mcp_conformance.py` (the official MCP Python client; the key is passed in the environment variable `INK_API_KEY`). Plain `http://` on a LAN sends the key unencrypted, prefer HTTPS; a private certificate authority must be trusted on the client side. Behind your own reverse proxy, limit the request body for `/mcp` to 64 kB (nginx: `client_max_body_size 64k;`, the bundled `docker/nginx.conf` does this) and make the proxy overwrite the `X-Forwarded-Host` header instead of passing on the client's value (the application trusts it in production). See [AI assistants (MCP)](../user/mcp.md). |
+| `automation_keys_self_service` | off | **Users may create automation keys.** Off: only an administrator creates keys with the `automation` scope (read only the transcriptions a webhook announced) in the admin interface and hands them over (see [Users → API keys](users.md#api-keys)). On: users create them in **Settings → API Keys**, except users in secure mode for summaries. The server checks this when the form is submitted, not only when it is shown. Switching it off later leaves existing keys working; deactivate them in the admin interface if wanted. |
 
 The read API (scope `read`) sends the content of transcriptions and summaries to
 whatever application holds the key, for example an AI assistant. Secure mode for
 summaries therefore blocks it. See [Privacy and data flow](privacy-and-data-flow.md#api).
+
+An `automation` key reads only the detail and the content of its owner's own
+transcriptions that a webhook signal announced, for 7 days after the signal; it
+cannot list or search. It works only while `automations_enabled` is on, the
+`webhook` channel is ticked and the list of allowed hosts is not empty;
+otherwise reading a transcription (detail and content) with such a key answers
+`403 automation disabled`. `/api/v1/me` and `/api/v1/openapi.json` keep
+answering; they return no transcription content.
+Secure mode for summaries and `api_read_sign_in_max_age_days` apply to it as to
+a `read` key.
 
 ## SSO (OpenID Connect) { #sso }
 

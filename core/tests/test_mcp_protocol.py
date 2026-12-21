@@ -19,6 +19,7 @@ from accounts.oidc import ConditionalSessionRefresh
 from core.api_v1.read import ApiError, BadParam
 from core.mcp import protocol, registry
 from core.mcp.registry import Tool, ToolError, ToolOutput, validate_args
+from core.tests.ratelimit_clock import frozen_ratelimit_clock
 from core.tests.test_api_v1_read import ApiV1ReadTestCase
 
 MODERN = '2026-07-28'
@@ -53,6 +54,8 @@ def _boom(request, args):
 class McpProtocolTest(ApiV1ReadTestCase):
     def setUp(self):
         super().setUp()
+        # rate limits are counted in this class; keep every call in one window
+        self.enterContext(frozen_ratelimit_clock())
         self.site.mcp_enabled = True
         self.site.save()
         _key, plain = ApiKey.create_key(self.owner, 'up', scopes=['upload'])

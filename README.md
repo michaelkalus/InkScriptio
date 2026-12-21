@@ -102,7 +102,7 @@ InkScriptio does and does not do.
 | Export | TXT, PDF and DOCX from the interface; SRT and VTT through the device API |
 | Users and access | Local accounts, [single sign-on](user_manual/docs/admin/sso.en.md) through any OpenID Connect provider (Microsoft Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta...) with group and email domain restriction, per-user API keys, per-user data isolation |
 | Administration | Enabled-model management, secure mode (cloud processing disabled), retention policies, audit log, usage report, system diagnostics, queue monitoring |
-| Deployment | Docker Compose with PostgreSQL, Redis, Celery workers and an ASGI server; optional Nginx and Ollama profiles |
+| Deployment | Docker Compose with PostgreSQL, Redis, Celery workers and an ASGI server; optional Nginx, Ollama and [Tailscale](user_manual/docs/admin/tailscale.en.md) (private remote access) profiles |
 
 Optional cloud speech-to-text providers: OpenAI Whisper API, Google Cloud
 Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 and Deepgram Nova-3.
@@ -200,8 +200,22 @@ Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:
 Parakeet TDT 0.6B transcribed it in about 12 s (about 95 s including
 diarization of 4 speakers); Canary 1B v2 in about 60 s (about 160 s including
 diarization, peak 10.7 GB VRAM). These are single runs on one machine, not a
-benchmark suite. Accuracy (WER) has not been measured yet. Details and VRAM
-guidance are in [Hardware and platforms](user_manual/docs/admin/hardware.en.md).
+benchmark suite. Details and VRAM guidance are in
+[Hardware and platforms](user_manual/docs/admin/hardware.en.md).
+
+## Accuracy benchmark
+
+We measure Czech accuracy on three one-hour test sets:
+
+- the *Krysar* audiobook,
+- a synthetic six-speaker meeting with five degraded variants (room, noise, phone, video call),
+- 30 real speeches from the Czech Chamber of Deputies (ParCzech4Speech).
+
+In the December 2026 measurement, Whisper large-v3-turbo and WhisperX were the most even models across all three sets (WER about 9 % on the meeting and the parliament speeches, 12 % on Krysar). Phonon 2.5 was the best on the parliament speeches. Qwen3-ASR is not usable for Czech.
+
+Every result comes with a 95 % confidence interval. The scripts, references and transcripts live in [`bench/`](bench/), and this repository is their only source. Hugging Face stores only the meeting audio, which is too large for git: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
+
+Any model can be scored, because the scripts need only a plain-text transcript. Method, results and step-by-step instructions: [Measuring accuracy](user_manual/docs/admin/benchmark.en.md).
 
 ## Architecture
 
@@ -236,6 +250,7 @@ More detail: [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flo
 | [Installation](user_manual/docs/admin/installation.en.md) | Step-by-step setup, required settings, first login, model downloads |
 | [Configuration](user_manual/docs/admin/configuration.en.md) | Diarization, Ollama, SSO, reverse proxy and HTTPS, cloud providers, data directories |
 | [Single sign-on](user_manual/docs/admin/sso.en.md) | OpenID Connect setup for Entra ID, Google Workspace, Keycloak and AD FS, session checks, audit, troubleshooting |
+| [Remote access via Tailscale](user_manual/docs/admin/tailscale.en.md) | Optional private HTTPS access from your own devices without a public IP address |
 | [Transcription languages](user_manual/docs/admin/languages.en.md) | Which model supports which language, how to enable languages |
 | [Hardware and platforms](user_manual/docs/admin/hardware.en.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
 | [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md) | What leaves the server and when, secure mode, retention, network requirements |

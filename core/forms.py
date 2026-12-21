@@ -254,12 +254,29 @@ class ApiKeyCreateForm(forms.Form):
     scopes = forms.MultipleChoiceField(
         choices=ApiKey.SCOPE_CHOICES,
         widget=forms.CheckboxSelectMultiple,
-        error_messages={'required': _('Select at least one permission.')},
+        error_messages={'required': _('Select at least one permission.'),
+                        'invalid_choice': _('This permission is not available to you.')},
     )
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        hidden = set()
         if user is not None and user.profile.is_summarization_secure:
             # reading through the API sends text to a cloud LLM
-            self.fields['scopes'].choices = [
-                c for c in ApiKey.SCOPE_CHOICES if c[0] != 'read']
+            hidden.add('read')
+        if not self.automation_offered(user):
+            hidden.add('automation')
+        # the choices are also what validation accepts, so a hand-posted
+        # hidden scope is refused here, not only left out of the page
+        self.fields['scopes'].choices = [
+            c for c in ApiKey.SCOPE_CHOICES if c[0] not in hidden]
+
+    @staticmethod
+    def automation_offered(user):
+        """Users create automation keys only while the site allows it, never in secure mode."""
+        if user is None or not SiteSettings.get().automation_keys_self_service:
+            return False
+        return not user.profile.is_summarization_secure
+
+    def clean_scopes(self):
+        return ApiKey.validate_scopes(self.cleaned_data['scopes'])

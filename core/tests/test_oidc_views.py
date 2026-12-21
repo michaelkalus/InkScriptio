@@ -38,7 +38,7 @@ META = {
     'end_session_endpoint': ISS + '/logout',
 }
 OIDC = 'accounts.oidc.InkscriptioOIDCBackend'
-MODEL = 'django.contrib.auth.backends.ModelBackend'
+MODEL = 'accounts.backends.PasswordBackend'
 FAILED = AuditEvent.EventType.SSO_LOGIN_FAILED
 
 

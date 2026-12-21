@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.utils.translation import gettext as _
 
 from core.automations.actions import REGISTRY
-from core.models import Automation, MediaFile, SummaryTemplate
+from core.models import Automation, MediaFile, SiteSettings, SummaryTemplate, WebhookEndpoint
 from core.utils import normalize_tag_name
 
 MAX_CONDITION_TAGS = 20
@@ -73,6 +73,22 @@ def has_reachable_summary(steps, trigger_automation):
         if node.steps.filter(action_type='create_summary').exists():
             return True
     return False
+
+
+def _unavailable_new_step_error(action, owner, site_settings, posted_count, existing_count):
+    """Translated error for a NEW step whose action is not available, else ''.
+
+    The editor locks such an action (it cannot be picked) but keeps a step the
+    automation already has, so saving an unchanged automation stays possible.
+    This is the same rule for the server: more steps of the action than the
+    stored automation holds means a new one.
+    """
+    if action.key == 'create_summary':
+        return ''  # no channel lock; the cloud mode lock is separate
+    reason = action.availability(owner, site_settings)
+    if reason and posted_count > existing_count:
+        return _('This action is not available: %(reason)s') % {'reason': reason}
+    return ''
 
 
 def validate_automation(owner, data, instance=None):
@@ -145,12 +161,25 @@ def validate_automation(owner, data, instance=None):
         errors['steps'] = _('An automation can have at most %(count)d actions.') % {
             'count': Automation.MAX_STEPS}
     else:
+        site_settings = SiteSettings.get()
+        existing_counts = {}
+        if instance is not None and instance.pk is not None:
+            for existing_type in instance.steps.values_list('action_type', flat=True):
+                existing_counts[existing_type] = existing_counts.get(existing_type, 0) + 1
+        posted_counts = {}
         allowed_templates = SummaryTemplate.objects.filter(Q(is_global=True) | Q(owner=owner))
         for index, step in enumerate(steps_in):
             key = f'steps-{index}'
             action = REGISTRY.get(step.get('action_type'))
             if action is None:
                 errors[key] = _('Choose a valid action.')
+                continue
+            posted_counts[action.key] = posted_counts.get(action.key, 0) + 1
+            unavailable = _unavailable_new_step_error(
+                action, owner, site_settings, posted_counts[action.key],
+                existing_counts.get(action.key, 0))
+            if unavailable:
+                errors[key] = unavailable
                 continue
             template = None
             if action.key == 'create_summary':
@@ -163,6 +192,18 @@ def validate_automation(owner, data, instance=None):
                 if template is None:
                     errors[key] = _('Choose a summary template.')
                     continue
+            endpoint = None
+            if action.key == 'send_webhook':
+                endpoint_id = step.get('webhook_endpoint_id')
+                if endpoint_id:
+                    try:
+                        endpoint = WebhookEndpoint.objects.filter(
+                            owner=owner, pk=endpoint_id).first()
+                    except ValidationError:  # malformed UUID
+                        endpoint = None
+                if endpoint is None:
+                    errors[key] = _('Choose a webhook endpoint.')
+                    continue
             try:
                 config = action.validate_config(step)
             except ValidationError as exc:
@@ -173,7 +214,7 @@ def validate_automation(owner, data, instance=None):
                     'Sending by email needs a summary: add a "Create summary" action before it.')
                 continue
             steps.append({'action_type': action.key, 'summary_template': template,
-                          'config': config})
+                          'webhook_endpoint': endpoint, 'config': config})
     cleaned['steps'] = steps
 
     if errors:

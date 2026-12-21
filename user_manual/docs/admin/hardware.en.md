@@ -15,8 +15,8 @@ it was not part of release testing. Reports are welcome.
 
 ## Recommended hardware
 
-There is no formal benchmark suite yet, so this is guidance from operating the
-application, not a guarantee.
+This is guidance from operating the application and from the single runs under
+[Measurements](#measurements), not a guarantee.
 
 | Component | Minimum | Recommended |
 |---|---|---|
@@ -29,13 +29,16 @@ Local transcription runs **one job at a time** (the `celery-local` worker has a
 concurrency of 1), so several users share the GPU through a queue instead of
 competing for memory. The dashboard shows the queue length. How many users one
 server can serve depends on recording length, the chosen model and how many
-jobs arrive at once; this has not been load-tested.
+jobs arrive at once. No load results are published yet; you can
+[measure your own server](#load-benchmark).
 
 If Ollama runs on the same GPU, the speech model and the LLM compete for VRAM.
 On a 12 GB card, use a model variant with a small context window for Ollama
 and set `OLLAMA_NUM_PARALLEL=1`, or run Ollama on a second GPU or host.
 
 ## Measurements
+
+How we measure accuracy, and how to repeat the measurement with any model, is described on [Measuring accuracy](benchmark.md).
 
 Single runs on one machine: **NVIDIA RTX 3060 12 GB**, chunk length 10 minutes,
 models loaded from disk for each job (as in normal operation). Times are wall
@@ -151,6 +154,49 @@ pyannote in unified memory), so do not run a large Ollama model at the same
 time on a 16 GB Mac. Single runs. MLX Whisper decodes greedily (no beam
 search).
 
+<a id="load-benchmark"></a>
+## Measuring load on your server
+
+`scripts/benchmark_load.py` measures how an installation behaves when several
+people use it at once. It runs from any computer that reaches the server and
+prints tables; `--json FILE` also saves the raw numbers, without the server
+address and secrets.
+
+| Scenario | What it does | What it measures |
+|---|---|---|
+| `queue` | Uploads N recordings at once through the API | Wait in the queue, processing time, hours of audio per hour, failed jobs |
+| `live` | Runs N live transcriptions at the same time, in real time | How far the text lags behind the speech |
+| `web` | Simulates N people opening the dashboard, the list and transcripts | Response times (median, p95, p99) and errors |
+
+```bash
+export INK_API_KEYS=...        # key with the upload scope; several separated by commas
+python3 scripts/benchmark_load.py queue --url http://localhost:8000 \
+    --audio meeting.m4a --jobs 5 --gpu local
+
+# accounts.txt: one username:password per line, local accounts
+pip install websockets         # needed by the live scenario only, together with ffmpeg
+python3 scripts/benchmark_load.py live --url http://localhost:8000 \
+    --accounts accounts.txt --audio meeting.m4a --sessions 1 2 3 --model large-v3 --gpu local
+python3 scripts/benchmark_load.py web --url http://localhost:8000 \
+    --accounts accounts.txt --users 10 50 100
+```
+
+- **Use test accounts and a quiet time.** The runs create real transcripts and
+  audit events, and everybody else's jobs wait in the same queue. A server other
+  than localhost has to be confirmed with `--allow-remote`. Delete the test
+  transcripts afterwards; the script asks the server to delete the recordings
+  after transcription.
+- The `queue` scenario uses the default model of the account that owns the key.
+  To include AI summaries in the load, give that account an
+  [automation](../user/automations.md) that summarizes every transcript.
+- The application's limits stay in force: 20 API uploads per hour and user,
+  5 sign-ins per minute from one address, one live session per account and
+  `max_concurrent_live_sessions` in total.
+- `--gpu` samples the memory of the first GPU with `nvidia-smi`, on this
+  computer (`local`) or over SSH (`--gpu my-server`).
+- To see whether live transcription and the queue fit on one GPU together, run
+  `queue` and `live` at the same time in two terminals.
+
 ## Model notes
 
 - **faster-whisper / WhisperX**: the `large-v3` weights need roughly 5 GB of
@@ -160,8 +206,9 @@ search).
 - **Parakeet TDT 0.6B v3**: recordings longer than 5 minutes are processed with
   local attention to keep memory bounded. With 10-minute chunks the peak is
   about 10 GB; lower the chunk length on smaller GPUs.
-- **Canary 1B v2**: needs the language chosen at upload. Peak about 10.7 GB
-  with 10-minute chunks.
+- **Canary 1B v2**: needs the language chosen at upload. Each chunk is
+  transcribed as speech windows of at most 20 s (Silero detector); on whole
+  chunks the model dropped passages of meetings. Peak about 10 GB.
 - **Qwen3-ASR 1.7B**: about 6 GB for the model itself, more while a long chunk
   is processed (see above). The model returns text without timestamps; segment
   times are estimated from sentence length and are approximate. Slow on long

@@ -121,18 +121,96 @@ content goes to wherever that application runs, for example to an AI assistant
 the user connected through MCP. Therefore:
 
 - the API is **off by default** (Site Settings → API) and every key has
-  explicit scopes (`read`, `upload`);
+  explicit scopes (`read`, `upload`, `automation`, see
+  [below](#automation-key));
 - **secure mode for summaries blocks reading**: such an account cannot create a
-  `read` key, and existing `read` keys get `403 secure mode`;
+  `read` or `automation` key, and existing `read` and `automation` keys get
+  `403 secure mode`;
 - reading needs a **recent web sign-in** (30 days by default,
   `api_read_sign_in_max_age_days`), so a key does not outlive a person's
   removal from SSO by more than that period;
+- for the same reason, after that period the outgoing steps of automations
+  are refused for an owner who has not signed in: the email with the summary is
+  not sent and a Cloud-mode summary fails, neither is delivered later; a
+  summary in Automatic mode is made by the local model without a notice. Both
+  refusals (and a refused webhook signal) count toward one notice without content for each period without a
+  sign-in; if that one email cannot be delivered it is not repeated. The
+  notification email (`email_notification`) carries links only;
 - every read and every search is audited (`API Read`, `API Search`) with
   identifiers, the key prefix and, for shared transcriptions, the share ids.
   Text, summaries and the search query are never written to the audit log; for
   a search only the length of the query is kept;
 - the administrator decides which export formats exist, and the AI notice
   (`ai_disclosure`) travels with the content.
+
+## Webhooks { #webhooks }
+
+A **Call webhook** automation step (off until the administrator ticks the
+`webhook` channel and lists allowed hosts) sends a signal to a host on that list,
+typically Make, Zapier or Power Automate. What leaves:
+
+- **that a transcription of the user exists and when it finished**: the signal
+  carries identifiers (transcription, summary, automation, run, delivery), the
+  relative API paths, times and whether the transcript is incomplete. No text,
+  no summary, no file name, no automation or template name, not the server's
+  address;
+- nothing else leaves by itself: the content stays on the server until the
+  user's scenario reads it through the API with the user's own key, and then the
+  rules of [the API](#api) apply (secure mode, sign-in age, audit);
+- the signal goes only to a listed host, over HTTPS with certificate checks,
+  only to public addresses unless `automation_webhook_allow_private` is on; the
+  outgoing step stops for an owner who has not signed in within
+  `api_read_sign_in_max_age_days`, like the email with the summary.
+
+The endpoint URL often holds a credential of the outside service (path and
+query) and the signing secret proves the signal's origin, so both are stored
+encrypted with a key derived from `SECRET_KEY` and are never written to the
+audit log, `steps_snapshot` or logs; the user sees the URL only when typing it
+and the secret once. Rotating `SECRET_KEY` makes all endpoints unusable (they
+must be created again). Delivery rows hold status only and are deleted 30 days
+after their 7-day pick-up window.
+
+### What a leaked `automation` key reaches { #automation-key }
+
+The scenario that receives the signal reads the data with an `automation` key
+(scope **Read transcriptions announced by a webhook**). By default only an
+administrator creates such keys and hands them over; users create them
+themselves only when `automation_keys_self_service` is on, and never in secure
+mode for summaries ([Users → API keys](users.md#api-keys)). The key lives in an
+outside service, so assume it can leak. Whoever holds it reaches:
+
+- for **at most 7 days after each signal**, the detail and the content of the
+  owner's own transcriptions that a signal announced, whichever endpoint they
+  were announced to;
+- **only with the transcription id**: the key cannot list or search, upload, or
+  read jobs; shared transcriptions, ephemeral notes and other users'
+  transcriptions answer `404`, the same as an id that does not exist. Through
+  MCP it reads nothing;
+- the **current** record, not a frozen copy: the detail shows the title, tags,
+  speakers and the latest summary as they are at the time of the request, the
+  content the current revision.
+
+Secure mode for summaries and `api_read_sign_in_max_age_days` stop the key as
+they stop a `read` key; so does deactivating the owner's account. Deleting the
+endpoint or the automation does not end windows that are already open.
+
+- **One key:** the user revokes it in **Settings → API keys**, or you untick
+  **Is active** in the admin interface (API Keys).
+- **All `automation` keys at once:** untick the `webhook` channel in
+  [Site Settings → Automations](site-settings.md#automations) (emptying the
+  allowed host list or switching `automations_enabled` off works too). From the
+  next request every such key gets `403 automation disabled` on the detail and
+  the content of a transcription, and webhook steps stop as well. `/api/v1/me`
+  and `/api/v1/openapi.json` keep answering; they carry no transcription
+  content. Removing one host while others stay listed does not stop
+  the keys. Switching the API off stops every key.
+
+**The remaining exception (device jobs).** An `upload` key reads at
+`/api/v1/jobs/<id>` the result (transcript and, when there is one, summary) of
+the recordings uploaded with that same key. Secure mode for summaries, the
+sign-in age and the switch above do not apply to it; it reaches nothing the key
+did not upload itself. It stops when the key is revoked, the account is
+deactivated or the API is switched off.
 
 ## Retention and deletion
 

@@ -202,6 +202,9 @@ do 500 MB a počítá s tím, že před ním stojí prvek ukončující TLS. Nah
 média nginx nikdy neservíruje; veškeré přehrávání a stahování jde přes
 aplikaci, která ověřuje, že soubor patří přihlášenému uživateli.
 
+Soukromý přístup z vlastních zařízení bez veřejné adresy a reverzní proxy
+popisuje stránka [Vzdálený přístup přes Tailscale](tailscale.md).
+
 ### nginx s vlastním certifikátem
 
 Nemáte-li jiný prvek, který ukončuje TLS, zvládne to přibalený nginx. Vyjděte
@@ -343,8 +346,9 @@ Všechna trvalá data jsou pod `DATA_DIR` (výchozí `./data` vedle
 | `logs/` | Logy aplikace |
 | `redis/` | Stav front |
 | `static/` | Shromážděné statické soubory |
-| `torch_cache/` | Model pro detekci hlasové aktivity, který používá lokální živý přepis |
+| `torch_cache/` | Model pro detekci hlasové aktivity, který používá lokální živý přepis, a modely diarizace mluvčích pyannote (`torch_cache/pyannote/`) |
 | `ollama/` | Modely Ollamy (jen s profilem `ollama`) |
+| `tailscale/` | Identita zařízení pro sidecar Tailscale (jen s profilem `tailscale`) |
 
 ```ini
 DATA_DIR=/srv/inkscriptio

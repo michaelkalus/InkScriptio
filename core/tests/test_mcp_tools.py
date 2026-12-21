@@ -26,7 +26,15 @@ class McpToolsTest(ApiV1ReadTestCase):
     def setUp(self):
         super().setUp()
         self.site.mcp_enabled = True
+        self.site.enabled_local_models = ['turbo', 'nvidia-parakeet']
+        self.site.enabled_cloud_models = ['deepgram-nova3']
+        self.site.default_model = 'turbo'
+        self.site.default_strategy = Transcription.Strategy.LOCAL
         self.site.save()
+        patcher = mock.patch('core.transcription_policy.is_whisper_model_available',
+                             return_value=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def rpc_call(self, user, name, args, headers=None):
         message = {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call',
@@ -72,6 +80,9 @@ class McpToolsTest(ApiV1ReadTestCase):
             'Permissions of this API key: read, upload.',
             'Reading: available.',
             f'Largest upload: {settings.API_MAX_UPLOAD_MB} MB.',
+            'Transcription methods you may use: local: turbo, nvidia-parakeet; '
+            'cloud: deepgram-nova3.',
+            'Default: turbo (local).',
             'Signed in as user owner. Name (user content): Olga Owner',
             'API key name (user content): Laptop',
         ])
@@ -99,6 +110,37 @@ class McpToolsTest(ApiV1ReadTestCase):
         self.assertIn('\nReading: not permitted for this API key.\n', text)
         self.assertEqual(result['structuredContent']['read_blocked'], 'scope')
 
+    def test_automation_key_reads_nothing_through_mcp(self):
+        from core.models import WebhookDelivery
+        self.site.automations_enabled = True
+        self.site.automation_external_channels = ['webhook']
+        self.site.automation_webhook_allowed_hosts = ['hooks.example.com']
+        self.site.save()
+        # Even an announced transcription stays out of reach of /mcp.
+        WebhookDelivery.objects.create(owner=self.owner, transcription=self.t,
+                                       readable_until=timezone.now() + timedelta(days=7))
+        _key, plain = ApiKey.create_key(self.owner, 'Scenario', scopes=['automation'])
+        auth = {'HTTP_AUTHORIZATION': f'Bearer {plain}'}
+        result = self.rpc_call(self.owner, 'whoami', {}, headers=auth)
+        self.assertFalse(result['isError'])
+        text = result['content'][0]['text']
+        self.assertTrue(text.startswith('Permissions of this API key: automation.\n'))
+        self.assertIn('\nReading: not permitted for this API key.\n', text)
+        self.assertEqual(result['structuredContent']['read_blocked'], 'scope')
+        for name, args in (('get_transcription', {'id': str(self.t.pk)}),
+                           ('read_transcript', {'id': str(self.t.pk)}),
+                           ('list_transcriptions', {}),
+                           ('search_transcriptions', {'q': 'confidential'})):
+            result = self.rpc_call(self.owner, name, args, headers=auth)
+            self.assertTrue(result['isError'], name)
+            self.assertEqual(
+                result['content'][0]['text'],
+                'This API key lacks the "read" permission. Create a key with it in Settings, API keys.',
+                name)
+            self.assertNotIn(SECRET, str(result))
+        self.assertFalse(AuditEvent.objects.filter(
+            event_type=AuditEvent.EventType.API_READ).exists())
+
     def test_whoami_structured_content(self):
         result = self.rpc_call(self.owner, 'whoami', {})
         self.assertEqual(result['structuredContent'], {
@@ -106,7 +148,94 @@ class McpToolsTest(ApiV1ReadTestCase):
             'key': {'name': 'k', 'scopes': ['read']},
             'read_blocked': None,
             'upload_max_mb': settings.API_MAX_UPLOAD_MB,
+            'methods': {'local': ['turbo', 'nvidia-parakeet'], 'cloud': ['deepgram-nova3']},
+            'default_method': {'model': 'turbo', 'strategy': 'local'},
         })
+
+    def set_profile(self, **fields):
+        profile = self.owner.profile
+        for name, value in fields.items():
+            setattr(profile, name, value)
+        profile.save()
+
+    def test_whoami_lists_allowed_methods_and_default(self):
+        self.set_profile(default_model='deepgram-nova3',
+                         default_strategy=Transcription.Strategy.CLOUD)
+        result = self.rpc_call(self.owner, 'whoami', {})
+        lines = result['content'][0]['text'].splitlines()
+        self.assertIn('Transcription methods you may use: local: turbo, nvidia-parakeet; '
+                      'cloud: deepgram-nova3.', lines)
+        self.assertIn('Default: deepgram-nova3 (cloud).', lines)
+        self.assertEqual(result['structuredContent']['default_method'],
+                         {'model': 'deepgram-nova3', 'strategy': 'cloud'})
+
+        # A default the organization no longer allows is shown as its replacement.
+        self.site.enabled_cloud_models = ['google-stt']
+        self.site.save()
+        result = self.rpc_call(self.owner, 'whoami', {})
+        lines = result['content'][0]['text'].splitlines()
+        self.assertIn('Transcription methods you may use: local: turbo, nvidia-parakeet; '
+                      'cloud: google-stt.', lines)
+        self.assertIn('Default: turbo (local).', lines)
+
+        # Nothing usable: both lists say none and there is no default.
+        self.set_profile(secure_mode_transcription_user=True)
+        with mock.patch('core.transcription_policy.is_whisper_model_available',
+                        return_value=False):
+            result = self.rpc_call(self.owner, 'whoami', {})
+        lines = result['content'][0]['text'].splitlines()
+        self.assertIn('Transcription methods you may use: local: none; cloud: none.', lines)
+        self.assertIn('Default: none available.', lines)
+        self.assertEqual(result['structuredContent']['methods'], {'local': [], 'cloud': []})
+        self.assertIsNone(result['structuredContent']['default_method'])
+
+    def test_whoami_default_follows_the_site_default_language_like_an_api_upload(self):
+        from core.api_v1.jobs import _resolve_upload_method
+        from core import languages as transcription_languages
+        # Japanese is the only language, so it is the default; Parakeet lacks it.
+        self.site.enabled_transcription_languages = ['ja']
+        self.site.save()
+        self.set_profile(default_model='nvidia-parakeet',
+                         default_strategy=Transcription.Strategy.LOCAL)
+        result = self.rpc_call(self.owner, 'whoami', {})
+        self.assertIn('Default: none available.', result['content'][0]['text'].splitlines())
+        self.assertIsNone(result['structuredContent']['default_method'])
+        # The API upload without meta.language refuses the same account.
+        language = transcription_languages.default_code()
+        self.assertEqual(language, 'ja')
+        refused = _resolve_upload_method(self.owner, {}, language)
+        self.assertEqual(refused.status_code, 400)
+
+    def test_whoami_default_replaces_a_local_model_missing_on_disk(self):
+        self.set_profile(default_model='nvidia-parakeet',
+                         default_strategy=Transcription.Strategy.LOCAL)
+        with mock.patch('core.transcription_policy.is_whisper_model_available',
+                        side_effect=lambda model: model != 'nvidia-parakeet'):
+            result = self.rpc_call(self.owner, 'whoami', {})
+        lines = result['content'][0]['text'].splitlines()
+        self.assertIn('Transcription methods you may use: local: turbo; '
+                      'cloud: deepgram-nova3.', lines)
+        self.assertIn('Default: turbo (local).', lines)
+        self.assertEqual(result['structuredContent']['default_method'],
+                         {'model': 'turbo', 'strategy': 'local'})
+
+    def test_whoami_hides_cloud_in_secure_mode(self):
+        self.set_profile(default_model='deepgram-nova3',
+                         default_strategy=Transcription.Strategy.CLOUD,
+                         secure_mode_transcription_user=True)
+        # An upload-only key sees the same lines: they describe the account.
+        _key, plain = ApiKey.create_key(self.owner, 'Recorder', scopes=['upload'])
+        for headers in (None, {'HTTP_AUTHORIZATION': f'Bearer {plain}'}):
+            result = self.rpc_call(self.owner, 'whoami', {}, headers=headers)
+            text = result['content'][0]['text']
+            self.assertIn('\nTranscription methods you may use: local: turbo, nvidia-parakeet; '
+                          'cloud: none.\n', text)
+            self.assertIn('\nDefault: turbo (local).\n', text)
+            self.assertNotIn('deepgram', text)
+            self.assertEqual(result['structuredContent']['methods'],
+                             {'local': ['turbo', 'nvidia-parakeet'], 'cloud': []})
+            self.assertEqual(result['structuredContent']['default_method'],
+                             {'model': 'turbo', 'strategy': 'local'})
 
     # list
 

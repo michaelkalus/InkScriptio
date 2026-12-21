@@ -17,9 +17,10 @@ import time
 from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 import requests
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib import auth, messages
-from django.contrib.auth import BACKEND_SESSION_KEY
+from django.contrib.auth import BACKEND_SESSION_KEY, update_session_auth_hash
 from django.core.exceptions import SuspiciousOperation
 from django.db import transaction
 from django.http import HttpResponse, HttpResponseRedirect
@@ -228,6 +229,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
                 self._refuse('link_not_allowed', claims, user)
                 return None
             profile.sso_link_allowed = False
+            profile.is_sso_user = True
+            profile.save(update_fields=['sso_link_allowed', 'is_sso_user'])
+            # A linked account signs in through SSO only: drop the local password.
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
             AuditEvent.log(
                 AuditEvent.EventType.SSO_IDENTITY_LINKED, request=getattr(self, 'request', None), user=user,
                 details={'user_id': user.pk, 'issuer': claims['iss']},
@@ -245,6 +251,16 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
         identity.groups = list(claims.get('groups') or [])
         identity.last_login_at = timezone.now()
         identity.save(update_fields=['tenant_id', 'groups', 'last_login_at'])
+
+        # Accounts linked before passwords were removed still carry a usable hash.
+        if identity.user.has_usable_password():
+            identity.user.set_unusable_password()
+            identity.user.save(update_fields=['password'])
+            # A session of this user would see a stale auth hash and end on the
+            # next request; keep it (the library skips auth.login() for a refresh).
+            request = getattr(self, 'request', None)
+            if request is not None and hasattr(request, 'session'):
+                update_session_auth_hash(request, identity.user)
 
         profile = getattr(identity.user, 'profile', None)
         organization = Organization.get_default()
@@ -421,6 +437,11 @@ class InkscriptioOIDCBackend(OIDCAuthenticationBackend):
             else:
                 messages.error(request, MESSAGE_NO_ACCESS)
         return None
+
+    async def aauthenticate(self, request, **kwargs):
+        """Django 5.2 calls this for async sign-in. ModelBackend would check a
+        password here; run the sync OIDC path instead, which never does."""
+        return await sync_to_async(self.authenticate)(request, **kwargs)
 
     def authenticate(self, request, **kwargs):
         """Library code flow with fixed failure reasons and audit logging."""

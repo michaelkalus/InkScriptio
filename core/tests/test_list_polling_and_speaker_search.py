@@ -14,6 +14,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from core.models import MediaFile, Transcription
+from core.tests.ratelimit_clock import frozen_ratelimit_clock
 
 
 class _Base(TestCase):
@@ -77,6 +78,7 @@ class TranscriptionListPollingTest(_Base):
 
 
 class StatusPollRateLimitTest(_Base):
+    @frozen_ratelimit_clock()
     def test_rate_limit_is_per_transcription(self):
         """Exhausting one transcription's poll budget must not block another."""
         a = self._make('processing')

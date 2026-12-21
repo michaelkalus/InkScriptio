@@ -79,6 +79,8 @@ nav:
       - Uživatelé: admin/users.md
       - Jednotné přihlášení (SSO): admin/sso.md
       - Hardware a platformy: admin/hardware.md
+      - Vzdálený přístup (Tailscale): admin/tailscale.md
+      - Měření přesnosti: admin/benchmark.md
       - Provoz: admin/operations.md
       - Soukromí a tok dat: admin/privacy-and-data-flow.md
 
@@ -140,6 +142,8 @@ plugins:
             Uživatelé: Users
             Jednotné přihlášení (SSO): Single sign-on (SSO)
             Hardware a platformy: Hardware and platforms
+            Vzdálený přístup (Tailscale): Remote access (Tailscale)
+            Měření přesnosti: Measuring accuracy
             Provoz: Operations
             Soukromí a tok dat: Privacy and data flow
             Začínáme: Getting started

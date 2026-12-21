@@ -1,0 +1,37 @@
+2-001	S1	Bod první, stav projektu a termíny. Petře, prosím.
+2-002	S2	Díky. Takže začnu tím hlavním. Go-live máme pořád naplánovaný na patnáctého ledna 2027, tedy za necelých pět týdnů. Zatím to vypadá, že ho stihneme, ale je tam pár ale.
+2-003	S2	Vývoj je hotový zhruba z osmdesáti pěti procent. Minule jsem říkal osmdesát, takže se to posunulo, ale pomaleji, než jsme chtěli. Integrační testy s ERP běží od druhého prosince.
+2-004	S1	A kolik z těch testů prochází?
+2-005	S2	Z dvou set čtyřiceti testovacích scénářů nám prochází sto devadesát osm. To je zhruba osmdesát dva procent. Zbytek padá hlavně na dvou věcech.
+2-006	S2	První je komunikace se skenery, to je to API, o kterém jsme mluvili minule. Verze 2.4 pořád občas vrací chybu, když skener načte EAN kód s nulou na začátku. Ta nula se prostě ztratí.
+2-007	S4	To je přesně to, co jsem říkal. Kluci na skladu to hlásí každý den. Naskenují zboží a systém řekne, že takový kód neexistuje.
+2-008	S2	Jo, já vím. Dodavatel, tedy firma LogiSoft, slíbil opravu do pátku dvanáctého.
+2-009	S4	Do pátku... No, to slibovali už minule. A předminule taky, jestli si dobře pamatuju.
+2-010	S2	To je pravda, ale tentokrát to máme písemně, s penalizací. Za každý den zpoždění je to nula celá pět procenta z ceny dodávky.
+2-011	S3	Nula celá pět procenta z jaké částky? Z celé smlouvy, nebo jen z té části za skenery?
+2-012	S2	Z celé smlouvy, takže z šesti milionů dvě stě tisíc. To je třicet jedna tisíc korun za den.
+2-013	S3	Dobře, to je důležité. To si zapíšu.
+2-014	S2	A ta druhá věc, kvůli které padají testy, je přenos objednávek z e-shopu. Tam se nám občas stane, že objednávka přijde dvakrát. Takový duplicitní záznam. Zatím nevíme proč.
+2-015	S1	Jak často se to stává?
+2-016	S2	Asi tak jednou za tři sta objednávek. Což vypadá málo, ale v sezóně máme i dva tisíce objednávek denně, takže by to bylo zhruba sedm duplicit za den.
+2-017	S4	Sedm za den? To bysme posílali zboží dvakrát. To nejde, to by byl průšvih.
+2-018	S2	Přesně tak. Proto na tom teď dělají dva vývojáři naplno. Mám od nich termín do osmnáctého prosince.
+2-019	S1	Dobře. Jaké jsou další milníky do go-live?
+2-020	S2	Takže, šestnáctého prosince uzavíráme vývoj, žádné nové funkce už potom. Od sedmnáctého do dvacátého třetího běží uživatelské akceptační testy, takzvané UAT, s lidmi ze skladu.
+2-021	S2	Mezi svátky je pauza, pak od čtvrtého do osmého ledna generálka, tedy zkušební provoz v sobotu a v neděli na reálných datech. A patnáctého ostrý start.
+2-022	S4	Počkej, ty testy se skladem od sedmnáctého? To je ale nejhorší týden v roce, to máme vánoční špičku. Nikoho vám tam nedám.
+2-023	S2	Hm, to je problém. Potřebujeme aspoň čtyři lidi na dva dny.
+2-024	S4	Čtyři lidi na dva dny v předvánočním týdnu? To fakt nejde. Můžu vám dát dva lidi, jeden den, a to ještě jen odpoledne.
+2-025	S1	Tohle si poznamenám jako otevřený bod. Petře, dokážete testy posunout, nebo rozdělit?
+2-026	S2	Teoreticky můžeme část testů udělat s lidmi z kanceláře a se skladem jen ty kritické scénáře. Ale není to ideální.
+2-027	S5	Mohu něco říct? U nás v Mnichově jsme měli přesně tu stejnou situaci. My jsme ty testy dělali v neděli, za příplatek. Lidé byli spokojení, protože to bylo dobře zaplaceno.
+2-028	S6	To by šlo, ale práce v neděli musí být dobrovolná a musí se zaplatit příplatek nejméně deset procent průměrného výdělku. A musíme to oznámit předem.
+2-029	S4	No, za peníze by se možná někdo našel. Já se jich zeptám.
+2-030	S1	Dobře. Takže Tomáš zjistí do pátku, kolik lidí by šlo v neděli dvacátého prvního prosince, a Eva připraví podmínky. Petře, ještě něco k termínům?
+2-031	S2	Jen jedna věc. Potřebujeme od IT mateřské firmy přístup do testovacího prostředí SAP. Žádost jsme poslali už před třemi týdny, číslo tiketu je INC 4471852, a zatím nic.
+2-032	S5	To je moje oddělení, omlouvám se. Podívám se na to dnes odpoledne. Můžete mi to číslo poslat e-mailem?
+2-033	S2	Jasně, pošlu hned po poradě.
+2-034	S1	Díky. Takže shrnutí prvního bodu: go-live zatím drží na patnáctého ledna, ale rizika jsou skenery, duplicitní objednávky, testy se skladem a přístup do SAP. Je to tak?
+2-035	S2	Přesně tak.
+2-036	S4	A já bych řekl, že to riziko je spíš velké než malé.
+2-037	S1	To si zapíšu taky. Jdeme dál.

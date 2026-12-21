@@ -200,6 +200,9 @@ port 80 without TLS. It is pre-configured for static files, WebSockets and
 never served by nginx; all playback and downloads go through the application,
 which checks that the file belongs to the signed-in user.
 
+For private access from your own devices without a public address or a
+reverse proxy, see [Remote access via Tailscale](tailscale.md).
+
 ### nginx with its own certificate
 
 If you have no other TLS terminator, the bundled nginx can do it. Start from
@@ -378,8 +381,9 @@ All persistent data is under `DATA_DIR` (default `./data` next to
 | `logs/` | Application logs |
 | `redis/` | Queue state |
 | `static/` | Collected static files |
-| `torch_cache/` | Voice-activity-detection model used by local live transcription |
+| `torch_cache/` | Voice-activity-detection model used by local live transcription, and the pyannote speaker diarization models (`torch_cache/pyannote/`) |
 | `ollama/` | Ollama models (only with the `ollama` profile) |
+| `tailscale/` | Device identity of the Tailscale sidecar (only with the `tailscale` profile) |
 
 ```ini
 DATA_DIR=/srv/inkscriptio

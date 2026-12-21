@@ -5840,6 +5840,9 @@ msgstr ""
 msgid "steps snapshot"
 msgstr ""
 
+msgid "last seen at"
+msgstr ""
+
 msgid "stopped at"
 msgstr ""
 
@@ -7201,4 +7204,31 @@ msgid "MCP enabled"
 msgstr ""
 
 msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
+msgstr ""
+
+msgid "Automation Skip Notice"
+msgstr ""
+
+msgid "When the account was last told that outgoing automation steps are skipped"
+msgstr ""
+
+msgid "Automation steps are being skipped"
+msgstr ""
+
+msgid "Your automations skipped a step that sends results out of the application, because you have not signed in to the web application for too long. Skipped steps are not delivered later."
+msgstr ""
+
+msgid "Sign in to the web application to allow outgoing steps again:"
+msgstr ""
+
+msgid "You get this notice once for each period without a sign-in."
+msgstr ""
+
+msgid "automation skip notified at"
+msgstr ""
+
+msgid "This action is not available: %(reason)s"
+msgstr ""
+
+msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr ""

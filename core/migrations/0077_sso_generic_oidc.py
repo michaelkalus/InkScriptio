@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0069_mcp_enabled'),
+        ('core', '0076_live_session_last_seen'),
     ]
 
     operations = [

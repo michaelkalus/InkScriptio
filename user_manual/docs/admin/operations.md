@@ -50,7 +50,9 @@ změn po tomto vydání. Image neobsahuje historii gitu, takže bez `APP_VERSION
 zná aplikace jen poslední vydání uvedené v `CHANGELOG.md` a u novějšího kódu
 ukáže například `v0.6.0+dev`.
 
-Migrace databáze proběhnou automaticky při startu kontejneru `web`. Nová
+Migrace databáze proběhnou automaticky při startu kontejneru `web`; kontejnery
+Celery i nativní macOS worker počkají, až budou hotové (nejvýš 15 minut,
+`MIGRATION_WAIT_SECONDS`), a teprve pak se spustí. Nová
 nastavení se objevují v `.env.example`; po každé aktualizaci ho porovnejte se
 svým `.env`. Návrat ke starší verzi přes migrace není podporován: obnovte
 místo toho zálohu pořízenou před aktualizací.

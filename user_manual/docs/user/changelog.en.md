@@ -4,13 +4,27 @@
 
 ### Added
 
+- **API: choose the transcription method on upload** — `POST /api/v1/recordings` accepts the optional `meta` fields `model` and `strategy` (only `local` or `cloud`); the organization's settings always win and a choice that is not allowed returns `400 transcription method not allowed`. The `201` response now reports the `model` and `strategy` used. See [Transcription method](api.md#transcription-method)
 - **API version 1 (`/api/v1/`)** — besides uploading, the API can list your transcriptions, search them on the server and read their content page by page, for example for an AI assistant (such as Claude through MCP). Keys have the permissions `read` and `upload`, the administrator turns the API on with a master switch, and secure mode for summaries blocks reading. Reading works only while you have signed in to the web within the last 30 days. The API is also described in machine-readable form (`/api/v1/openapi.json`). See [API access](api.md)
+
+- **Claude Desktop extension** — the file `inkscriptio.mcpb` (you get it from your administrator) connects Claude Desktop to InkScriptio with a double-click. The assistant lists, searches and reads transcriptions and can also upload an audio or video file from folders you allow (Downloads and Desktop by default), wait for the transcription and work with it in the same conversation. It uploads only to your own account and keeps to the allowed transcription methods. See [Claude Desktop](mcp.md#claude-desktop)
 
 - **AI assistants through MCP** — InkScriptio has an `/mcp` endpoint through which an AI assistant (for example Claude Code or a local model in opencode) lists your transcriptions, searches them and reads them page by page. Read-only, same visibility as the read API, switch `mcp_enabled` in the site settings. See [AI assistants (MCP)](mcp.md)
 
 ### Changed
 
+- **Uploads through the API keep to the allowed transcription methods.** A default method that cannot be used (the organization does not allow it, it is cloud while secure mode is on, or the model is not installed) is replaced by an allowed local model that can transcribe the language. A disallowed default used to be used as stored; only a local model that is not installed ended in a job that failed. When no allowed local model can transcribe the language, the upload ends with `400 no transcription method available`. A request without `model` and `strategy` whose default method cannot be used and whose default model lacks the language now succeeds with another allowed local model that supports it (before: `400`); when there is none, the error is now `no transcription method available` instead of the language message. The `model` and `strategy` fields in `meta` used to be ignored and are now read. Device firmware needs no change unless the account's default method can no longer be used
+- **A queued cloud transcription is checked again before it starts.** When the administrator turned on secure mode or switched the cloud model off in the meantime, the transcription fails and no audio goes to the provider
+- **A recording from a live session without live text** is transcribed only with an allowed method. Otherwise the recording of a session started as local is always transcribed by an allowed local model; the recording of a session started in the cloud by your default method when it is allowed and supports the language, else by an allowed local model. When the browser sends the recording again after a lost response, it gets the same answer as the first time and nothing is stored twice; when the job cannot be queued, the upload fails, nothing is kept and it can be repeated
+- **The check before start also covers a transcription without a recorded owner:** the owner of the uploaded file decides; a transcription without any owner or profile does not go to the cloud
+- **A queued local transcription is checked again before it starts too:** when the administrator switched the model off in the meantime, the transcription fails with *This model is no longer enabled.* and the model is not run
+- **Two overlapping uploads of the recording of one live session** no longer start two transcriptions: the second is told the recording is still being processed until the first has queued its job; a failed upload undoes only its own changes (including tags it created) and releases the session for a retry
 - **Breaking:** the old `/api/device/*` routes were removed. `ping` is replaced by `GET /api/v1/me`, the job status by `GET /api/v1/jobs/<id>` (only jobs of the same key are visible), ephemeral notes are uploaded with `POST /api/v1/recordings` and `meta.ephemeral: true`. Existing keys keep working with the `upload` permission. See [Migrating from the Device API](api.md#migrating-from-the-device-api)
+
+### Fixed
+
+- **The Canary 1B v2 model dropped passages of meetings.** With quick turn-taking the model sometimes ended its output early and whole passages were missing (about 7 of 58 minutes on the benchmark meeting), although the transcription looked complete. Canary now transcribes short pieces of speech (at most 20 s). The error rate on the benchmark meeting fell from 29.6 % to 12.5 % and transcription is about twice as fast. (issue #67)
+- An upload through the API that the server refuses no longer leaves a stored file behind
 
 ## 0.6.0 — December 2026
 

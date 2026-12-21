@@ -127,6 +127,57 @@ def send_automation_summary_email(user, transcription, ai_result, automation_nam
         raise RuntimeError('Email backend reported no message sent')
 
 
+def send_automation_notification_email(user, transcription, transcript_incomplete=False):
+    """Email a content-free notice that an automation finished (synchronous).
+
+    The mail carries no file name, automation name, template name or text:
+    only a link to the transcription, a link to the automations and an
+    optional incomplete-transcript warning. Raises on SMTP failure and when
+    the backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+
+    ctx = {
+        'username': user.username,
+        'transcript_incomplete': bool(transcript_incomplete),
+        'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
+    }
+    with translation.override(get_user_language(user)):
+        ctx['automations_url'] = _build_absolute_url(reverse('core:automation_list'))
+        sent = _send_email_counted(
+            subject=_('Automation finished'),
+            template_name='automation_notification',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
+
+
+def send_automation_skip_notice_email(user):
+    """Email a content-free notice that outgoing automation steps are skipped.
+
+    Synchronous. Carries no file, automation or template name and no text,
+    only a link to the login page. Raises on SMTP failure and when the
+    backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+
+    with translation.override(get_user_language(user)):
+        ctx = {
+            'username': user.username,
+            'login_url': _build_absolute_url(reverse('accounts:login')),
+        }
+        sent = _send_email_counted(
+            subject=_('Automation steps are being skipped'),
+            template_name='automation_skip_notice',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
+
+
 @shared_task(
     bind=True,
     autoretry_for=(smtplib.SMTPException, ConnectionError, OSError),
@@ -180,6 +231,13 @@ def send_notification_email(self, notification_type, user_id, context=None):
     if not user.email:
         _log_skipped('user has no email address', user)
         return
+
+    # An account linked to SSO gets no password reset link (it cannot use a password)
+    if notification_type == 'password_reset':
+        from accounts.backends import has_sso_identity
+        if has_sso_identity(user):
+            _log_skipped('account signs in through SSO', user)
+            return
 
     # Note: user.profile.email_notifications is ONLY used as default checkbox value on upload form
     # The actual decision to send email is controlled by transcription.notify_on_completion
@@ -240,7 +298,8 @@ def send_notification_email(self, notification_type, user_id, context=None):
 
 def _send_welcome_email(user, ctx):
     """Send welcome email with password-reset link or SSO login link."""
-    if not user.has_usable_password():
+    from accounts.backends import has_sso_identity
+    if not user.has_usable_password() or has_sso_identity(user):
         ctx['login_url'] = _build_absolute_url('/accounts/login/')
         ctx['is_sso'] = True
     else:

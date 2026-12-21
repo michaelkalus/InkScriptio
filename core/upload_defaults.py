@@ -12,7 +12,7 @@ from django.utils.translation import get_language
 
 from . import languages as transcription_languages
 from .models import SiteSettings, Transcription
-from .utils import is_whisper_model_available
+from .transcription_policy import MethodNotAllowed, check_method
 
 
 def resolve_quick_upload_defaults(user, site_settings=None):
@@ -47,12 +47,10 @@ def resolve_quick_upload_defaults(user, site_settings=None):
     if result['is_cloud']:
         result['reason'] = 'cloud'
         return result
-    allowed = [key for key, _label in site.get_local_model_choices()]
-    if model not in allowed:
-        result['reason'] = 'model_not_allowed'
-        return result
-    if not is_whisper_model_available(model):
-        result['reason'] = 'model_missing'
+    try:
+        check_method(user, model, strategy, site=site)
+    except MethodNotAllowed as exc:
+        result['reason'] = 'model_missing' if exc.reason == 'model_missing' else 'model_not_allowed'
         return result
     if not language or not transcription_languages.is_enabled(language, site):
         result['reason'] = 'language_disabled'

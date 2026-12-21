@@ -22,6 +22,7 @@ from accounts.models import AuditEvent
 from core import languages as transcription_languages
 from core.models import AIToolResult, MediaFile, SiteSettings, Transcription
 from core.tasks import transcribe_audio
+from core.transcription_policy import CLOUD, STRATEGY_ALIASES, MethodNotAllowed, resolve_method
 from core.utils import validate_content_is_media
 
 logger = logging.getLogger(__name__)
@@ -290,6 +291,36 @@ def _existing_job_response(transcription, request) -> JsonResponse:
     return JsonResponse(payload, status=200)
 
 
+def _resolve_upload_method(user, meta: dict, language: str):
+    """Method for an upload, or the 400 response that refuses it.
+
+    meta.model / meta.strategy count only when they are strings. With either
+    given, the caller's choice is checked against the organization's limits;
+    without both, the stored defaults are used (or replaced by an allowed
+    local model).
+    """
+    model = meta.get('model')
+    strategy = meta.get('strategy')
+    model = model if isinstance(model, str) else None
+    strategy = strategy if isinstance(strategy, str) else None
+    # The API speaks 'local' / 'cloud' only; the stored spellings are web form values.
+    if strategy is not None and strategy not in STRATEGY_ALIASES:
+        return JsonResponse(
+            {'error': 'transcription method not allowed', 'detail': 'unknown_strategy'},
+            status=400)
+    try:
+        return resolve_method(user, model=model, strategy=strategy, language=language)
+    except MethodNotAllowed as exc:
+        if model is not None or strategy is not None:
+            return JsonResponse(
+                {'error': 'transcription method not allowed', 'detail': exc.reason}, status=400)
+        if exc.reason == 'language_unsupported':
+            return JsonResponse({
+                'error': f'The default model does not support the language "{language}"',
+            }, status=400)
+        return JsonResponse({'error': 'no transcription method available'}, status=400)
+
+
 @api_v1_endpoint(scope='upload', methods=('POST',))
 @ratelimit(key='user', rate='20/h', method='POST', block=True)
 def upload_recording(request):
@@ -339,6 +370,11 @@ def upload_recording(request):
         if existing is not None:
             return _existing_job_response(existing, request)
 
+    method_or_error = _resolve_upload_method(request.user, meta, language)
+    if isinstance(method_or_error, JsonResponse):
+        return method_or_error
+    method = method_or_error
+
     # Ephemeral notes ignore title (no user content in short-lived metadata).
     if is_ephemeral:
         filename = '{}_{}.wav'.format(
@@ -369,18 +405,14 @@ def upload_recording(request):
         delete_after = _parse_meta_bool(
             meta.get('delete_after_transcription'),
             profile.delete_file_after_transcription)
-    if not transcription_languages.model_supports(profile.effective_default_model, language):
-        return JsonResponse({
-            'error': f'The default model does not support the language "{language}"',
-        }, status=400)
     try:
         with transaction.atomic():
             transcription = Transcription.objects.create(
                 media_file=media_file,
                 owner=request.user,
                 language=language,
-                whisper_model=profile.effective_default_model,
-                processing_strategy=profile.effective_default_strategy,
+                whisper_model=method.model,
+                processing_strategy=method.strategy,
                 status=Transcription.Status.PENDING,
                 notify_on_completion=notify_on_completion,
                 delete_file_after_transcription=delete_after,
@@ -416,6 +448,7 @@ def upload_recording(request):
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 
+    api_strategy = 'cloud' if method.strategy == CLOUD else 'local'
     AuditEvent.log(
         AuditEvent.EventType.API_UPLOAD,
         request=request,
@@ -426,6 +459,9 @@ def upload_recording(request):
             'file_size': audio.size,
             'api_key_prefix': request.api_key.key_prefix,
             'kind': endpoint_kind,
+            'model': method.model,
+            'strategy': api_strategy,
+            'replaced_default': method.replaced_default,
         },
     )
     logger.info(
@@ -433,5 +469,9 @@ def upload_recording(request):
         transcription.id, endpoint_kind, request.user.username,
         device_id or '-', audio.size)
 
-    return JsonResponse(
-        {'job_id': str(transcription.id), 'status': 'queued'}, status=201)
+    return JsonResponse({
+        'job_id': str(transcription.id),
+        'status': 'queued',
+        'model': method.model,
+        'strategy': api_strategy,
+    }, status=201)

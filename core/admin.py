@@ -2,8 +2,12 @@ import logging
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
 from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -11,15 +15,14 @@ from django.urls import path, reverse
 from django.utils.translation import gettext, gettext_lazy as _
 
 logger = logging.getLogger('inkscriptio')
+from accounts.backends import has_sso_identity  # noqa: E402
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
 from .models import MediaFile, Share, ShareGroup, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
 from .admin_widgets import DomainListField, ModelListField
 from . import languages as transcription_languages
-
-# Cloud model keys (everything else in WhisperModel is a local model).
-_CLOUD_MODEL_KEYS = ('openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3')
+from .transcription_policy import CLOUD_MODELS as _CLOUD_MODEL_KEYS
 
 
 def _local_model_choices():
@@ -276,7 +279,7 @@ class SummaryLogAdmin(UnfoldModelAdmin):
 class LiveSessionAdmin(UnfoldModelAdmin):
     list_display = ('id', 'owner', 'status', 'model_name', 'language', 'started_at', 'audio_duration_seconds')
     list_filter = ('status', 'strategy', 'model_name')
-    readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
+    readonly_fields = ('id', 'started_at', 'last_seen_at', 'stopped_at', 'completed_at', 'streaming_segments')
     search_fields = ('owner__username',)
 
 
@@ -382,6 +385,14 @@ class SiteSettingsAdminForm(forms.ModelForm):
         label=_('Automation external channels'),
         help_text=_('Nothing checked = automations cannot send content anywhere'),
     )
+    automation_webhook_allowed_hosts = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 5}),
+        required=False,
+        label=_('Allowed webhook hosts'),
+        help_text=_('One host per line: an exact host (hook.eu2.make.com) or a leading wildcard '
+                    '(*.logic.azure.com, any sub-domain but not the bare domain). ASCII only, '
+                    'no scheme, path or port. Empty = webhooks are off.'),
+    )
     # Closed list: only formats the export views can produce.
     enabled_export_formats = forms.MultipleChoiceField(
         choices=SiteSettings.EXPORT_FORMATS,
@@ -418,6 +429,27 @@ class SiteSettingsAdminForm(forms.ModelForm):
             self.fields['secure_mode_both'].initial = (
                 instance.secure_mode_transcription and instance.secure_mode_summarization
             )
+            self.initial['automation_webhook_allowed_hosts'] = '\n'.join(
+                instance.automation_webhook_allowed_hosts or [])
+
+    def clean_automation_webhook_allowed_hosts(self):
+        from core.automations.hosts import normalize_pattern
+        patterns, errors = [], []
+        for number, line in enumerate((self.cleaned_data.get('automation_webhook_allowed_hosts') or '').splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                pattern = normalize_pattern(line)
+            except forms.ValidationError as exc:
+                errors.append(forms.ValidationError(
+                    _('Line %(number)s: %(reason)s'),
+                    params={'number': number, 'reason': ' '.join(exc.messages)}))
+                continue
+            if pattern not in patterns:
+                patterns.append(pattern)
+        if errors:
+            raise forms.ValidationError(errors)
+        return patterns
 
 
 @admin.register(SiteSettings)
@@ -516,6 +548,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         }),
         (_('Automations'), {
             'fields': ['automations_enabled', 'automation_external_channels',
+                       'automation_webhook_allowed_hosts', 'automation_webhook_allow_private',
                        'automation_summaries_per_hour'],
         }),
         (_('AI Disclosure (AI Act art. 50)'), {
@@ -543,7 +576,8 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'in .env (or the AZURE_SSO_* variables for Entra ID).')
         }),
         (_('API'), {
-            'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled'),
+            'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled',
+                       'automation_keys_self_service'),
         }),
         (_('Sharing'), {
             'fields': (
@@ -925,6 +959,9 @@ class UserProfileInline(UnfoldStackedInline):
     readonly_fields = ('is_sso_user',)
 
 
+sensitive_post_parameters_m = method_decorator(sensitive_post_parameters())
+
+
 class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     """Extended User admin with UserProfile inline."""
     form = UserChangeForm
@@ -976,9 +1013,29 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
         ]
         return custom_urls + super().get_urls()
 
+    @sensitive_post_parameters_m
+    def user_change_password(self, request, id, form_url=''):
+        """Django's password page, except for accounts linked to SSO.
+
+        The permission check comes first (same 403 as Django's own view), then the
+        identity check; every other guard stays in super().
+        """
+        user = self.get_object(request, unquote(id))
+        if user is not None:
+            if not self.has_change_permission(request, user):
+                raise PermissionDenied
+            if has_sso_identity(user):
+                messages.error(request, gettext('This account signs in through SSO; a password cannot be set.'))
+                return redirect(reverse('admin:auth_user_change', args=[user.pk]))
+        return super().user_change_password(request, id, form_url)
+
     def send_password_reset(self, request, id):
         """Send password reset email to a user."""
         user = User.objects.get(pk=id)
+
+        if has_sso_identity(user):
+            messages.error(request, gettext('User "%(username)s" signs in through SSO; a password reset is not possible.') % {'username': user.username})
+            return redirect(reverse('admin:auth_user_change', args=[id]))
 
         if not user.email:
             messages.error(request, gettext('User "%(username)s" has no email address.') % {'username': user.username})
@@ -1005,7 +1062,7 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     def change_view(self, request, object_id, form_url='', extra_context=None):
         extra_context = extra_context or {}
         user = User.objects.get(pk=object_id)
-        extra_context['show_password_reset_button'] = bool(user.email and user.has_usable_password())
+        extra_context['show_password_reset_button'] = bool(user.email and user.has_usable_password() and not has_sso_identity(user))
         extra_context['password_reset_url'] = reverse('admin:auth_user_send_password_reset', args=[object_id])
         return super().change_view(request, object_id, form_url, extra_context)
 
@@ -1058,6 +1115,28 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
 # Re-register User with new admin
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
+
+
+def _guard_own_password_change(site):
+    """The admin's own password page refuses an account linked to SSO.
+
+    Same message as UserAdmin.user_change_password; the stored hash stays as it is.
+    The wrapper replaces the site's bound method, which get_urls() reads, so
+    password_change_done and the URL names stay as they are.
+    """
+    original = site.password_change
+
+    def password_change(request, extra_context=None):
+        user = request.user
+        if user.is_authenticated and has_sso_identity(user):
+            messages.error(request, gettext('This account signs in through SSO; a password cannot be set.'))
+            return redirect(reverse('admin:index'))
+        return original(request, extra_context)
+
+    site.password_change = password_change
+
+
+_guard_own_password_change(admin.site)
 
 
 class AutomationStepInline(UnfoldStackedInline):

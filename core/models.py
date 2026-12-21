@@ -1,8 +1,10 @@
 import os
 import re
 import uuid
+from datetime import timedelta
 from django.conf import settings as django_settings
 from django.db import models
+from django.views.decorators.debug import sensitive_variables
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.text import get_valid_filename
@@ -614,6 +616,12 @@ class Transcription(models.Model):
                 _("Google Cloud failed to transcribe segments: %(ranges)s. "
                   "These parts were transcribed locally using Whisper.") % {'ranges': ranges_str}
             )
+
+        # stale once someone assigned speakers by hand after the failure
+        if any(isinstance(note, dict) and note.get('kind') == 'diarization_failed'
+               for note in self.processing_notes) \
+                and not any(isinstance(seg, dict) and seg.get('speaker') for seg in (self.segments or [])):
+            warnings.append(_("Speakers could not be identified, so the transcript has no speaker labels."))
 
         return warnings if warnings else None
 
@@ -1286,17 +1294,28 @@ class SiteSettings(models.Model):
         help_text=_('Allow devices and applications (e.g. Claude) to use the API with personal API keys.')
     )
     api_read_sign_in_max_age_days = models.PositiveIntegerField(
-        _('API read: sign-in max age (days)'),
+        _('Sign-in max age for API reads and outgoing automation steps (days)'),
         default=30, null=True, blank=True,
-        help_text=_('A key with the read scope works only while its owner has signed in to the web '
-                    'application within this many days, so a person removed from SSO also loses '
-                    'API read access. Empty = no limit.')
+        help_text=_('A key with the read scope works only while its owner has signed in to '
+                    'the web application within this many days, and so do outgoing automation '
+                    'steps (e-mail with a summary, webhook steps, cloud summaries started by '
+                    'automations), so '
+                    'a person removed from SSO also loses API read access and these automation '
+                    'steps. Empty = no limit.')
     )
     mcp_enabled = models.BooleanField(
         _('MCP enabled'),
         default=False,
         help_text=_('Allow AI assistants to list, search and read transcriptions through the MCP '
                     'endpoint (/mcp) with personal API keys. Needs the API switched on.')
+    )
+    automation_keys_self_service = models.BooleanField(
+        _('Users may create automation keys'),
+        default=False,
+        help_text=_('Off = only an administrator creates keys with the automation permission '
+                    '(read only the transcriptions a webhook announced) and hands them over. '
+                    'On = users create them on their API keys page, except users in secure mode '
+                    'for summaries. Switching it off later leaves existing keys working.')
     )
 
     # SSO (OpenID Connect)
@@ -1368,10 +1387,29 @@ class SiteSettings(models.Model):
         default=20,
         help_text=_('Maximum number of summaries automations may generate per user per hour')
     )
-    AUTOMATION_CHANNEL_CHOICES = [('email', _('Email'))]
+    automation_webhook_allowed_hosts = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_('Host names automation webhooks may be sent to, one per line. '
+                    'Empty = webhooks are off.')
+    )
+    automation_webhook_allow_private = models.BooleanField(
+        default=False,
+        help_text=_('Allow webhooks to listed hosts that resolve to internal addresses '
+                    '(for example a self-hosted n8n on the LAN). Off = public addresses only.')
+    )
+    AUTOMATION_CHANNEL_CHOICES = [
+        ('email', _('Email with summary')),
+        ('email_notification', _('Email notification (no content)')),
+        ('webhook', _('Webhook (signal only)')),
+    ]
 
     def is_automation_channel_enabled(self, channel):
         return channel in (self.automation_external_channels or [])
+
+    def webhooks_enabled(self):
+        return bool(self.is_automation_channel_enabled('webhook')
+                    and self.automation_webhook_allowed_hosts)
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(
@@ -1461,11 +1499,12 @@ class SiteSettings(models.Model):
         With a macOS worker (LOCAL_WORKER_PLATFORM=macos) only models that run on
         Apple Silicon are offered (core/apple_silicon.py: MACOS_LOCAL_MODELS).
         """
+        from core.transcription_policy import CLOUD_MODELS
         if not self.enabled_local_models:
             # Return all local models if none configured
             choices = [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
+                if k not in CLOUD_MODELS
             ]
         else:
             all_choices = dict(Transcription.WhisperModel.choices)
@@ -1477,11 +1516,12 @@ class SiteSettings(models.Model):
 
     def get_cloud_model_choices(self):
         """Return enabled cloud models as form choices."""
+        from core.transcription_policy import CLOUD_MODELS
         if not self.enabled_cloud_models:
             # Return all cloud models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
+                if k in CLOUD_MODELS
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
@@ -1638,6 +1678,14 @@ class UserProfile(models.Model):
         default=False,
         help_text=_('Let the next SSO sign-in with the email address of this account '
                     'bind to it. Switched off again once used')
+    )
+
+    # Skip notice: when the owner was last told that outgoing automation steps
+    # are skipped (claimed by a conditional UPDATE, see notify_outward_skipped)
+    automation_skip_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=_('When the account was last told that outgoing automation steps are skipped')
     )
 
     # Language preference
@@ -1853,6 +1901,8 @@ class LiveSession(models.Model):
     )  # CASCADE: streaming_segments hold transcript text, must not outlive retention
     streaming_segments = models.JSONField(default=list, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
+    # Written by the WebSocket consumer while the connection is open
+    last_seen_at = models.DateTimeField(null=True, blank=True)
     stopped_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     audio_duration_seconds = models.FloatField(null=True, blank=True)
@@ -1865,6 +1915,15 @@ class LiveSession(models.Model):
 
     def __str__(self):
         return f"LiveSession {self.id} ({self.status})"
+
+    # A session not seen for this long belongs to a server process that died
+    STALE_AFTER = timedelta(minutes=2)
+
+    @classmethod
+    def running(cls):
+        """Sessions that occupy a live slot: active and with a living connection."""
+        return cls.objects.filter(status=cls.Status.ACTIVE,
+                                  last_seen_at__gte=timezone.now() - cls.STALE_AFTER)
 
 
 class Automation(models.Model):
@@ -1934,6 +1993,9 @@ class Automation(models.Model):
             return _('The triggering automation no longer exists.')
         from core.automations.actions import REGISTRY
         for position, step in enumerate(steps, start=1):
+            if step.action_type == 'send_webhook' and step.webhook_endpoint_id is None:
+                return _('Step %(position)d: the webhook endpoint was deleted.') % {
+                    'position': position}
             if step.action_type not in REGISTRY:
                 return _('Step %(position)d: unknown step type.') % {'position': position}
             if step.action_type == 'create_summary' and step.summary_template_id is None:
@@ -1949,6 +2011,10 @@ class AutomationStep(models.Model):
     config = models.JSONField(default=dict, blank=True)
     summary_template = models.ForeignKey(
         'SummaryTemplate', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    webhook_endpoint = models.ForeignKey(
+        'WebhookEndpoint', null=True, blank=True, on_delete=models.SET_NULL,
         related_name='+',
     )
 
@@ -2000,6 +2066,88 @@ class AutomationRun(models.Model):
 
     def __str__(self):
         return f'{self.automation_id} / {self.transcription_id} ({self.status})'
+
+
+class WebhookEndpoint(models.Model):
+    """A user's webhook target. URL (path and query are secret) and signing secret
+    are encrypted at rest; only the host is stored in clear."""
+
+    MAX_PER_USER = 10
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='webhook_endpoints')
+    name = models.CharField(max_length=100)
+    url_encrypted = models.TextField()
+    secret_encrypted = models.TextField()
+    host = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Webhook Endpoint')
+        verbose_name_plural = _('Webhook Endpoints')
+
+    def __str__(self):
+        return f'{self.name} ({self.host})'
+
+    @classmethod
+    @sensitive_variables('url', 'secret', 'target')
+    def create_for(cls, owner, name, url):
+        """Store an endpoint; returns (endpoint, plain_secret). The URL is not checked
+        against the allowed hosts here (the caller does that); the host column comes
+        from the one URL parser in core.automations.hosts."""
+        import secrets
+        from core.automations import hosts, secretbox
+        target = hosts.parse_webhook_url(url)
+        secret = secrets.token_urlsafe(32)
+        endpoint = cls.objects.create(
+            owner=owner, name=name, host=target.host,
+            url_encrypted=secretbox.encrypt(url),
+            secret_encrypted=secretbox.encrypt(secret),
+        )
+        return endpoint, secret
+
+    def get_url(self):
+        from core.automations import secretbox
+        return secretbox.decrypt(self.url_encrypted)
+
+    def get_secret(self):
+        from core.automations import secretbox
+        return secretbox.decrypt(self.secret_encrypted)
+
+
+class WebhookDelivery(models.Model):
+    """One webhook delivery attempt chain for a transcription (status log, no content)."""
+
+    READ_WINDOW = timedelta(days=7)
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', _('Pending')
+        DELIVERED = 'delivered', _('Delivered')
+        FAILED = 'failed', _('Failed')
+        UNKNOWN = 'unknown', _('Unknown')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='webhook_deliveries')
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='webhook_deliveries')
+    endpoint = models.ForeignKey(
+        WebhookEndpoint, null=True, on_delete=models.SET_NULL, related_name='deliveries')
+    run = models.ForeignKey(
+        AutomationRun, null=True, on_delete=models.SET_NULL, related_name='webhook_deliveries')
+    created_at = models.DateTimeField(auto_now_add=True)
+    readable_until = models.DateTimeField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    tries = models.PositiveSmallIntegerField(default=0)
+    last_status = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('Webhook Delivery')
+        verbose_name_plural = _('Webhook Deliveries')
+
+    def __str__(self):
+        return f'{self.id} ({self.status})'
 
 
 # =============================================================================
@@ -2073,3 +2221,7 @@ auditlog.register(Tag)
 # AUTOMATION_RUN audit events are the trail for runs.
 auditlog.register(Automation)
 auditlog.register(AutomationStep)
+
+# Webhook endpoints: the encrypted URL and secret must never reach the audit log.
+# WebhookDelivery is deliberately not registered.
+auditlog.register(WebhookEndpoint, exclude_fields=['url_encrypted', 'secret_encrypted'])

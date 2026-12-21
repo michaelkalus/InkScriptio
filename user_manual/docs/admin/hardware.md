@@ -15,8 +15,8 @@ fungovat, ale nebyla součástí testování vydání. Zprávy o zkušenostech u
 
 ## Doporučený hardware
 
-Formální sada benchmarků zatím neexistuje, takže jde o doporučení z provozu
-aplikace, nikoli o záruku.
+Jde o doporučení z provozu aplikace a z jednotlivých běhů v části
+[Měření](#mereni), nikoli o záruku.
 
 | Komponenta | Minimum | Doporučeno |
 |---|---|---|
@@ -29,7 +29,8 @@ Lokální přepis zpracovává **jednu úlohu najednou** (worker `celery-local` 
 souběžnost 1), takže uživatelé sdílejí GPU přes frontu a nesoupeří o paměť.
 Délku fronty ukazuje nástěnka. Kolik uživatelů jeden server obslouží, závisí
 na délce nahrávek, zvoleném modelu a na tom, kolik úloh přijde současně;
-zátěžové testy zatím neproběhly.
+výsledky zátěžových testů zatím zveřejněné nejsou, ale
+[vlastní server si můžete změřit](#load-benchmark).
 
 Pokud Ollama běží na stejné GPU, soupeří model pro přepis a LLM o VRAM. Na
 kartě s 12 GB použijte pro Ollamu variantu modelu s malým kontextovým oknem
@@ -37,6 +38,8 @@ a nastavte `OLLAMA_NUM_PARALLEL=1`, nebo Ollamu provozujte na druhé GPU či na
 jiném stroji.
 
 ## Měření
+
+Jak měříme přesnost a jak měření zopakovat s libovolným modelem popisuje stránka [Měření přesnosti](benchmark.md).
 
 Jednotlivé běhy na jednom stroji: **NVIDIA RTX 3060 12 GB**, délka chunku
 10 minut, modely se pro každou úlohu načítají z disku (jako v běžném provozu).
@@ -147,6 +150,48 @@ v jednom procesu běžel Parakeet a po něm WhisperX (MLX a pyannote ve sdílen�
 paměti), takže na Macu s 16 GB nespouštějte současně velký model v Ollamě.
 Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 
+<a id="load-benchmark"></a>
+## Měření zátěže na vlastním serveru
+
+`scripts/benchmark_load.py` měří, jak se instalace chová, když ji používá víc
+lidí najednou. Spustíte ho z libovolného počítače, který se k serveru dostane.
+Výsledkem jsou tabulky; `--json SOUBOR` uloží i surová čísla, bez adresy
+serveru a přihlašovacích údajů.
+
+| Scénář | Co dělá | Co měří |
+|---|---|---|
+| `queue` | Nahraje přes API N nahrávek najednou | Čekání ve frontě, dobu zpracování, hodiny zvuku za hodinu, neúspěšné úlohy |
+| `live` | Spustí N živých přepisů současně, v reálném čase | O kolik je text pozadu za řečí |
+| `web` | Simuluje N lidí, kteří otevírají nástěnku, seznam a přepisy | Dobu odezvy (medián, p95, p99) a chyby |
+
+```bash
+export INK_API_KEYS=...        # klic s opravnenim upload; vice klicu oddelte carkou
+python3 scripts/benchmark_load.py queue --url http://localhost:8000 \
+    --audio meeting.m4a --jobs 5 --gpu local
+
+# accounts.txt: na kazdem radku uzivatel:heslo, lokalni ucty
+pip install websockets         # jen pro scenar live, ktery potrebuje i ffmpeg
+python3 scripts/benchmark_load.py live --url http://localhost:8000 \
+    --accounts accounts.txt --audio meeting.m4a --sessions 1 2 3 --model large-v3 --gpu local
+python3 scripts/benchmark_load.py web --url http://localhost:8000 \
+    --accounts accounts.txt --users 10 50 100
+```
+
+- **Použijte testovací účty a klidnou dobu.** Běhy vytvářejí skutečné přepisy
+  a auditní záznamy a úlohy ostatních čekají ve stejné frontě. Jiný server než
+  localhost je nutné potvrdit volbou `--allow-remote`. Testovací přepisy potom
+  smažte; o smazání nahrávek po přepisu skript server požádá sám.
+- Scénář `queue` používá výchozí model účtu, kterému klíč patří. Chcete-li do
+  zátěže zahrnout i AI shrnutí, nastavte tomuto účtu
+  [automatizaci](../user/automations.md), která shrne každý přepis.
+- Limity aplikace platí i tady: 20 nahrání přes API za hodinu na uživatele,
+  5 přihlášení za minutu z jedné adresy, jedna živá relace na účet a celkem
+  `max_concurrent_live_sessions`.
+- `--gpu` sleduje paměť první GPU přes `nvidia-smi`, na tomto počítači
+  (`local`) nebo přes SSH (`--gpu muj-server`).
+- Jestli se živý přepis a fronta vejdou na jednu GPU zároveň, zjistíte
+  současným spuštěním `queue` a `live` ve dvou terminálech.
+
 ## Poznámky k modelům
 
 - **faster-whisper / WhisperX**: váhy `large-v3` potřebují zhruba 5 GB VRAM ve
@@ -156,8 +201,9 @@ Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 - **Parakeet TDT 0.6B v3**: nahrávky delší než 5 minut se zpracovávají
   s lokální pozorností (local attention), aby spotřeba paměti zůstala omezená.
   S 10minutovými chunky je špička asi 10 GB; na menších GPU délku chunku snižte.
-- **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Špička asi 10,7 GB
-  s 10minutovými chunky.
+- **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Každý chunk se
+  přepisuje po úsecích řeči dlouhých nejvýš 20 s (detektor Silero); na celých
+  chuncích model vynechával pasáže porad. Špička asi 10 GB.
 - **Qwen3-ASR 1.7B**: asi 6 GB pro samotný model, víc při zpracování dlouhého
   chunku (viz výše). Model vrací text bez časových značek; časy segmentů se
   odhadují z délky vět a jsou přibližné. Na dlouhých nahrávkách je pomalý.
