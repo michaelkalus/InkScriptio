@@ -205,7 +205,9 @@ Přesnost přepisu češtiny měříme na třech hodinových sadách:
 - syntetické poradě šesti mluvčích s pěti zhoršenými variantami (místnost, šum, telefon, videohovor),
 - 30 skutečných projevech z Poslanecké sněmovny (ParCzech4Speech).
 
-Každý výsledek má 95% interval spolehlivosti. Skripty, reference a výsledky jsou ve složce [`bench/`](bench/) a jejich jediným zdrojem je tento repozitář. Hugging Face uchovává jen zvuk porady, který je pro git příliš velký: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
+Při měření v prosinci 2026 vyšly nejvyrovnaněji Whisper large-v3-turbo a WhisperX (WER kolem 9 % na poradě i ve Sněmovně, 12 % v Krysaři). Na projevech ze Sněmovny byl nejlepší Phonon 2.5. Qwen3-ASR je pro češtinu nepoužitelný.
+
+Každý výsledek má 95% interval spolehlivosti. Skripty, reference a přepisy jsou ve složce [`bench/`](bench/) a jejich jediným zdrojem je tento repozitář. Hugging Face uchovává jen zvuk porady, který je pro git příliš velký: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
 
 Změřit se dá libovolný model, protože skriptům stačí přepis v podobě prostého textu. Postup, výsledky a návod najdete na stránce [Měření přesnosti](user_manual/docs/admin/benchmark.md).
 

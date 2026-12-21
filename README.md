@@ -210,7 +210,9 @@ We measure Czech accuracy on three one-hour test sets:
 - a synthetic six-speaker meeting with five degraded variants (room, noise, phone, video call),
 - 30 real speeches from the Czech Chamber of Deputies (ParCzech4Speech).
 
-Every result comes with a 95 % confidence interval. The scripts, references and results live in [`bench/`](bench/), and this repository is their only source. Hugging Face stores only the meeting audio, which is too large for git: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
+In the December 2026 measurement, Whisper large-v3-turbo and WhisperX were the most even models across all three sets (WER about 9 % on the meeting and the parliament speeches, 12 % on Krysar). Phonon 2.5 was the best on the parliament speeches. Qwen3-ASR is not usable for Czech.
+
+Every result comes with a 95 % confidence interval. The scripts, references and transcripts live in [`bench/`](bench/), and this repository is their only source. Hugging Face stores only the meeting audio, which is too large for git: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
 
 Any model can be scored, because the scripts need only a plain-text transcript. Method, results and step-by-step instructions: [Measuring accuracy](user_manual/docs/admin/benchmark.en.md).
 
