@@ -204,5 +204,5 @@ nevypisuje.
 
 ## Co bylo ověřeno
 
-Ověřeno v Dockeru na macOS (arm64) a na Linuxu s NVIDIA GPU. Docker Desktop
-na Windows, mobilní klienti a jednotné přihlášení ověřeny nebyly.
+Kompletně ověřeno v Dockeru na macOS (arm64). Linux, Docker Desktop na
+Windows, mobilní klienti a jednotné přihlášení kompletně ověřeny nebyly.

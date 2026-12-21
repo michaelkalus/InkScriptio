@@ -202,5 +202,5 @@ auth key.
 
 ## What was tested
 
-Tested on Docker under macOS (arm64) and on Linux with an NVIDIA GPU. Docker
-Desktop on Windows, mobile clients and single sign-on were not tested.
+Tested end to end with Docker on macOS (arm64). Linux hosts, Docker Desktop
+on Windows, mobile clients and single sign-on were not tested end to end.
