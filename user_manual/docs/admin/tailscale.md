@@ -206,5 +206,6 @@ nevypisuje.
 
 ## Co bylo ověřeno
 
-Kompletně ověřeno v Dockeru na macOS (arm64). Linux, Docker Desktop na
-Windows, mobilní klienti a jednotné přihlášení kompletně ověřeny nebyly.
+Kompletně ověřeno na Linuxu (amd64) s NVIDIA GPU a v Dockeru na macOS
+(arm64). Docker Desktop na Windows, mobilní klienti, živé nahrávání
+v prohlížeči a jednotné přihlášení ověřeny nebyly.
