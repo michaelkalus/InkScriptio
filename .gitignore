@@ -68,3 +68,9 @@ user_manual/docs/assets/screenshots/walkthrough-*.json
 
 # Native macOS worker venv (scripts/macos-worker.sh)
 .venv-macos/
+
+# Claude Desktop extension build (mcp/desktop)
+mcp/desktop/node_modules/
+mcp/desktop/dist/
+mcp/desktop/build/
+mcp/desktop/*.mcpb

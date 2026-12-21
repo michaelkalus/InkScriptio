@@ -181,6 +181,8 @@ Scope `read`, **POST with a JSON body**: `q` (2 to 200 characters, required), `l
 
 ## Uploading a recording
 
+From Claude Desktop you can upload a file without programming through the [Claude Desktop extension](mcp.md#claude-desktop), which uses this endpoint.
+
 ```bash
 curl -X POST -H "Authorization: Bearer $KEY" \
   -F 'meta={"device_id":"noter-01","recording_id":"rec_0042","language":"cs","tags":["meeting"]};type=application/json' \
