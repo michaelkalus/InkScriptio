@@ -240,6 +240,17 @@ class TailscaleStatusScriptTests(SimpleTestCase):
         self.assertNotIn('Add to', out)
         self.assertIn('http://localhost:8888\n', out)
 
+    def test_local_address_follows_web_bind_ip(self):
+        cases = (
+            ('WEB_BIND_IP=192.168.1.10\n', 'http://192.168.1.10:8888\n'),
+            ('WEB_BIND_IP=0.0.0.0\n', 'http://localhost:8888\n'),
+            ('WEB_BIND_IP=\n', 'http://localhost:8888\n'),
+        )
+        for line, expected in cases:
+            self.env_file.write_text('WEB_PORT=8888\n' + line)
+            _, out = self.run_script(ps='')
+            self.assertIn('Local access:     ' + expected, out)
+
     def test_never_prints_the_auth_key(self):
         for state, certs in (('NeedsLogin', False), ('Running', True)):
             _, out = self.run_script(

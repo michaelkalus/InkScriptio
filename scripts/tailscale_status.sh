@@ -36,8 +36,13 @@ env_value() {
 }
 
 WEB_PORT=$(env_value WEB_PORT)
+WEB_BIND_IP=$(env_value WEB_BIND_IP)
+case "$WEB_BIND_IP" in
+  ""|0.0.0.0) LOCAL_HOST=localhost ;;
+  *) LOCAL_HOST=$WEB_BIND_IP ;;
+esac
 echo_local() {
-  echo "Local access:     http://localhost:${WEB_PORT:-8000}"
+  echo "Local access:     http://${LOCAL_HOST}:${WEB_PORT:-8000}"
 }
 
 if ! command -v docker >/dev/null 2>&1; then
