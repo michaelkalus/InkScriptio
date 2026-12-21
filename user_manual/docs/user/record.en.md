@@ -73,3 +73,6 @@ When you are done, click the **Stop** button. The application saves the recordin
 
 !!! tip "Backing up the recording"
     While recording, you can download the audio file to your computer as a local backup.
+
+!!! warning "Longest recording when signed in through SSO: 8 hours"
+    If you sign in through single sign-on (SSO), a recording must be saved within about 8 hours of opening the recording page (your administrator can change this time); time the page is open without recording counts too. The recording page does not renew your sign-in, and after that time the application ends it. A longer recording is not saved when you stop; the page offers it for download, so you can upload it as a file after signing in again. Split longer meetings into several recordings.

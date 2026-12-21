@@ -39,10 +39,13 @@ accounts, and the action is refused for them.
 
 ## Accounts created through single sign-on
 
-With SSO turned on and **`sso_auto_create_users`** enabled, an account is
-created the first time a person signs in through SSO:
+With SSO turned on (setup in [Single sign-on (SSO)](sso.md)) and
+**`sso_auto_create_users`** enabled, an account is created the first time a
+person signs in through SSO, provided they meet the allowed groups and
+domains:
 
-- the username and email address are the address from the identity provider;
+- the username and email address are the address from the identity provider
+  (claim `OIDC_EMAIL_CLAIM`, default `email`);
 - the account has no local password and is marked `is_sso_user`;
 - the name is updated from the identity provider on every sign-in;
 - the user gets a welcome message without a password link, and every
@@ -146,6 +149,9 @@ log records the deletion with the number of files removed.
 
 Removing a person from the directory does not deactivate their InkScriptio
 account or their API keys. Deactivate the account here as part of offboarding.
+With SSO, a session that is already open can also keep running for up to
+8 hours after the account is blocked at the provider (see
+[Offboarding a user](sso.md#offboarding-a-user)); deactivation ends it at once.
 Read keys also stop reading on their own once the owner has not signed in to
 the web for longer than `api_read_sign_in_max_age_days` (30 days by default);
 upload keys (`upload`) keep working until the account is deactivated.

@@ -499,8 +499,11 @@ test('a client that goes away stops the wait', async () => {
   const result = await call({ job_id: id, wait_seconds: 50 }, { intervalMs: 20, secondMs: 1000, signal: abort.signal });
   assert.equal(text(result), `Job ${id}: queued.`);
   assert.ok(Date.now() - started < 1000);
+  // A request that was on its way when the client went away is cancelled, but it
+  // may still reach the fake server a moment later. Let it land before counting.
+  await new Promise((resolve) => setTimeout(resolve, 150));
   const count = fake.jobRequests.length;
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(fake.jobRequests.length, count);
 });
 

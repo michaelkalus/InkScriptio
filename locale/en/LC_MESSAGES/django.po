@@ -7131,6 +7131,78 @@ msgctxt "share state"
 msgid "Running"
 msgstr ""
 
+msgid "Show the single sign-on button on the login page"
+msgstr ""
+
+msgid "Allowed groups"
+msgstr ""
+
+msgid "Groups or roles allowed to sign in, exactly as the identity provider sends them in the groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = everybody who can authenticate at the provider."
+msgstr ""
+
+msgid "Allowed email domains"
+msgstr ""
+
+msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
+msgstr ""
+
+msgid "SSO (OpenID Connect)"
+msgstr ""
+
+msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
+msgstr ""
+
+msgid "Enter a JSON list of non-empty strings without leading or trailing spaces, for example [\"group-a\", \"group-b\"]."
+msgstr ""
+
+msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
+msgstr ""
+
+msgid "SSO is enabled but the following environment variables are not set: %(variables)s (Entra ID may use the AZURE_SSO_* variables instead). The SSO button will NOT appear on the login page until these are configured in .env and the app is restarted."
+msgstr ""
+
+msgid "The configured provider serves accounts of every organisation. Nobody can sign in until at least one allowed email domain is set."
+msgstr ""
+
+msgid "OpenID Connect discovery for %(host)s failed: %(code)s"
+msgstr ""
+
+msgid "JWKS endpoint of %(host)s answered with status %(status)s"
+msgstr ""
+
+msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
+msgstr ""
+
+msgid "JWKS document of %(host)s has no keys"
+msgstr ""
+
+msgid "yes"
+msgstr ""
+
+msgid "no"
+msgstr ""
+
+msgid "Issuer: %(host)s. JWKS: %(keys)s keys. Userinfo: %(userinfo)s. Logout: %(logout)s. Allowed groups: %(groups)s. Allowed domains: %(domains)s"
+msgstr ""
+
+msgid "SSO configured but disabled in SiteSettings. %(details)s"
+msgstr ""
+
+msgid "SSO enabled. %(details)s"
+msgstr ""
+
+msgid "Verify the OpenID Connect provider configuration"
+msgstr ""
+
+msgid "The stored allowed groups value is malformed."
+msgstr ""
+
+msgid "The stored allowed email domains value is malformed."
+msgstr ""
+
+msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
+msgstr ""
+
 msgid "MCP enabled"
 msgstr ""
 

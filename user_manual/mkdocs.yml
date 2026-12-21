@@ -77,6 +77,7 @@ nav:
       - Jazyky přepisu: admin/languages.md
       - Site Settings: admin/site-settings.md
       - Uživatelé: admin/users.md
+      - Jednotné přihlášení (SSO): admin/sso.md
       - Hardware a platformy: admin/hardware.md
       - Vzdálený přístup (Tailscale): admin/tailscale.md
       - Měření přesnosti: admin/benchmark.md
@@ -139,6 +140,7 @@ plugins:
             Konfigurace: Configuration
             Jazyky přepisu: Transcription languages
             Uživatelé: Users
+            Jednotné přihlášení (SSO): Single sign-on (SSO)
             Hardware a platformy: Hardware and platforms
             Vzdálený přístup (Tailscale): Remote access (Tailscale)
             Měření přesnosti: Measuring accuracy

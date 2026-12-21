@@ -1,5 +1,4 @@
 import logging
-import os
 
 from django import forms
 from django.contrib import admin, messages
@@ -21,7 +20,7 @@ from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
 from .models import MediaFile, Share, ShareGroup, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
-from .admin_widgets import ModelListField
+from .admin_widgets import DomainListField, ModelListField
 from . import languages as transcription_languages
 from .transcription_policy import CLOUD_MODELS as _CLOUD_MODEL_KEYS
 
@@ -403,9 +402,25 @@ class SiteSettingsAdminForm(forms.ModelForm):
         help_text=SiteSettings._meta.get_field('enabled_export_formats').help_text,
     )
 
+    sso_allowed_email_domains = DomainListField(
+        required=False,
+        label=_('Allowed email domains'),
+        help_text=SiteSettings._meta.get_field('sso_allowed_email_domains').help_text,
+    )
+
     class Meta:
         model = SiteSettings
         fields = '__all__'
+
+    def clean_sso_allowed_group_ids(self):
+        value = self.cleaned_data.get('sso_allowed_group_ids')
+        if value is None:
+            return []
+        if (not isinstance(value, list)
+                or not all(isinstance(item, str) and item.strip() and item == item.strip() for item in value)):
+            raise forms.ValidationError(
+                _('Enter a JSON list of non-empty strings without leading or trailing spaces, for example ["group-a", "group-b"].'))
+        return value
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -548,16 +563,17 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'TXT/PDF/DOCX exports and clipboard copies, and written to file metadata '
                            '(PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).')
         }),
-        (_('SSO / Azure AD'), {
+        (_('SSO (OpenID Connect)'), {
             'fields': (
                 'sso_enabled',
                 'sso_provider_name',
                 'sso_auto_create_users',
                 'sso_allowed_group_ids',
+                'sso_allowed_email_domains',
             ),
-            'description': _('Single Sign-On via Azure AD (OpenID Connect). '
-                           'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
-                           'and AZURE_SSO_TENANT_ID to be set in .env')
+            'description': _('Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, '
+                           'AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET '
+                           'in .env (or the AZURE_SSO_* variables for Entra ID).')
         }),
         (_('API'), {
             'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled',
@@ -597,23 +613,33 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         if obj.sso_enabled:
             from django.conf import settings as django_settings
+
+            from accounts.oidc_claims import is_shared_issuer
             missing = []
+            if not getattr(django_settings, 'OIDC_ISSUER', ''):
+                missing.append('OIDC_ISSUER')
             if not getattr(django_settings, 'OIDC_RP_CLIENT_ID', ''):
-                missing.append('AZURE_SSO_CLIENT_ID')
+                missing.append('OIDC_CLIENT_ID')
             if not getattr(django_settings, 'OIDC_RP_CLIENT_SECRET', ''):
-                missing.append('AZURE_SSO_CLIENT_SECRET')
-            if not os.getenv('AZURE_SSO_TENANT_ID', ''):
-                missing.append('AZURE_SSO_TENANT_ID')
+                missing.append('OIDC_CLIENT_SECRET')
 
             if missing:
                 messages.warning(
                     request,
                     gettext(
                         'SSO is enabled but the following environment variables are not set: '
-                        '%(variables)s. The SSO button will NOT appear on the login page '
+                        '%(variables)s (Entra ID may use the AZURE_SSO_* variables instead). '
+                        'The SSO button will NOT appear on the login page '
                         'until these are configured in .env and the app is restarted.'
                     ) % {'variables': ', '.join(missing)}
                 )
+
+            if (is_shared_issuer(getattr(django_settings, 'OIDC_ISSUER', ''))
+                    and not obj.sso_allowed_email_domains):
+                messages.warning(
+                    request,
+                    gettext('The configured provider serves accounts of every organisation. '
+                            'Nobody can sign in until at least one allowed email domain is set.'))
 
     def has_add_permission(self, request):
         """Only allow one instance."""

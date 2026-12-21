@@ -23,7 +23,7 @@ from core.models import SiteSettings
 OUR_APPS = ('core', 'accounts')
 
 # Identical in both languages (brand names, technical terms)
-SAME_IN_CZECH = {'Metadata', 'SSO / Azure AD', 'prompt', 'text', 'user agent'}
+SAME_IN_CZECH = {'Metadata', 'SSO (OpenID Connect)', 'prompt', 'text', 'user agent'}
 
 
 def _czech_catalog():

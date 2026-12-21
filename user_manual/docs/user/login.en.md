@@ -18,17 +18,28 @@ When the administrator creates your account, you receive a welcome email with a 
 
 The sign-in page has no forgotten-password link — you cannot reset the password yourself. Contact the administrator, who will have an email with a **Reset Password** link sent to you.
 
-## Sign-in with Microsoft (SSO)
+## Single sign-on (SSO)
 
-If your organisation uses Microsoft 365, you can sign in with a single click, without a separate password for InkScriptio.
+If your organisation uses an identity provider (for example Microsoft 365,
+Google Workspace or Keycloak), you can sign in with a single click, without a
+separate password for InkScriptio.
 
-1. On the sign-in page, click the **Sign in with Microsoft** button.
-2. If you are not signed in to your Microsoft account in the browser, you will be asked to do so.
-3. After successful verification by Microsoft, the system automatically redirects you to InkScriptio.
+1. On the sign-in page, click the **Sign in with …** button (for example
+   **Sign in with Microsoft**; the administrator sets the name).
+2. If you are not signed in to your provider in the browser, you will be asked
+   to do so.
+3. After successful verification, the system automatically redirects you to
+   InkScriptio.
 
 !!! tip "First sign-in"
-    If you are signing in with Microsoft for the first time and the administrator has allowed your group, the system creates an account for you automatically. The welcome email then contains a sign-in link instead of a password link.
+    If you are signing in for the first time and the administrator has allowed your access (for example your group or domain), the system creates an account for you automatically. The welcome email then contains a sign-in link instead of a password link. If you already have an account with the same email address, the administrator has to allow linking it to SSO first.
+
+While you work, the application quietly re-checks your sign-in with the
+provider about every 15 minutes. If the provider has withdrawn your access in
+the meantime, you are signed out.
 
 ## Signing out
 
 To sign out of the application, click your name in the top right corner (navigation bar) and choose **Logout**.
+
+With SSO this signs you out of the application only; you stay signed in at the identity provider, so the next click on the SSO button signs you in without a password. On a shared computer, sign out at the provider as well.
