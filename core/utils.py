@@ -1008,8 +1008,8 @@ def parakeet_ultra_path():
 def parakeet_ultra_ready() -> bool:
     """True when the Parakeet Ultra checkpoint exists and is a whole .nemo archive.
 
-    The archive check reads only tar headers and is cached per file size and
-    modification time, so model lists can call this on every request.
+    The archive check reads only tar headers and is cached per file identity,
+    size and change times, so model lists can call this on every request.
     """
     path = parakeet_ultra_path()
     if not path:
@@ -1018,9 +1018,11 @@ def parakeet_ultra_ready() -> bool:
         st = os.stat(path)
     except OSError:
         return False
-    key = (path, st.st_size, st.st_mtime_ns)
-    if key not in _ULTRA_CHECK_CACHE:
+    global _ULTRA_CHECK_CACHE
+    key = (path, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    verdict = _ULTRA_CHECK_CACHE.get(key)
+    if verdict is None:
         from core.parakeet_convert import is_complete_nemo
-        _ULTRA_CHECK_CACHE.clear()
-        _ULTRA_CHECK_CACHE[key] = is_complete_nemo(path)
-    return _ULTRA_CHECK_CACHE[key]
+        verdict = is_complete_nemo(path)
+        _ULTRA_CHECK_CACHE = {key: verdict}  # replaced, never mutated: safe for concurrent readers
+    return verdict

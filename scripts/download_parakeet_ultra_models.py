@@ -57,6 +57,10 @@ def build_model():
     # One build at a time: a second run waits, then finds the finished file
     with open(os.path.join(out_dir, ".build.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        # Work dirs of an earlier build that was killed; no other build runs now
+        for name in os.listdir(out_dir):
+            if name == ".download" or name.startswith(".download-"):
+                shutil.rmtree(os.path.join(out_dir, name), ignore_errors=True)
 
         if os.path.isfile(out_path):
             if is_complete_nemo(out_path):

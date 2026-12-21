@@ -102,18 +102,29 @@ NEMO_REQUIRED_MEMBERS = ("model_config.yaml", "model_weights.ckpt")
 def is_complete_nemo(path: str) -> bool:
     """True when path is a whole .nemo archive (tar) holding config and weights.
 
-    Reads only the tar headers. A copy cut short (interrupted download, full disk)
-    either fails to parse or has a member that ends past the end of the file.
+    The config and weights must be non-empty regular files. For a plain tar (what
+    NeMo writes) only the headers are read: a copy cut short either fails to parse,
+    has a member that ends past the end of the file, or lacks the end-of-archive
+    blocks. A gzip-compressed archive (NeMo can read those too) has to be read
+    through, and sizes are checked against the decompressed stream.
     """
     import tarfile
     try:
         size = os.path.getsize(path)
-        with tarfile.open(path, "r:*") as tar:
-            names = set()
+        with open(path, "rb") as fh:
+            gzipped = fh.read(2) == b"\x1f\x8b"
+        found = {}
+        end = 0
+        with tarfile.open(path, "r:gz" if gzipped else "r:") as tar:
             for member in tar:
-                if member.isfile() and member.offset_data + member.size > size:
+                end = max(end, member.offset_data + -(-member.size // 512) * 512)
+                if not gzipped and end > size:
                     return False
-                names.add(os.path.basename(member.name))
-    except (OSError, tarfile.TarError, EOFError):
+                name = os.path.basename(member.name)
+                if name in NEMO_REQUIRED_MEMBERS and member.isfile() and member.size > 0:
+                    found[name] = True
+    except (OSError, tarfile.TarError, EOFError, ValueError):
         return False
-    return all(name in names for name in NEMO_REQUIRED_MEMBERS)
+    if not gzipped and size < end + 2 * 512:
+        return False  # end-of-archive blocks missing
+    return all(found.get(name) for name in NEMO_REQUIRED_MEMBERS)
