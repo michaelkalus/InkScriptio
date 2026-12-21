@@ -41,6 +41,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- Dependency updates for published advisories: nltk 3.10.4 (was 3.9.2; used by WhisperX for sentence splitting) together with its new dependency defusedxml 0.7.1, brotli 1.2.1 (was 1.2.0), and `requirements-macos.txt` brought back in line with `requirements.txt` (Django 5.2.20, Daphne 4.2.3, requests 2.33.1, python-dotenv 1.2.4; the macOS file had stayed on Django 5.2.10)
 - **A refused silent SSO session check now signs the user out** (it used to leave the session running). A provider outage is bridged for at most 60 minutes since the last successful check; a check that comes back as a different user ends the session
 - **SSO sessions without a successful provider check end after `OIDC_MAX_UNCHECKED_SECONDS`** (default 8 hours, minimum 4500 s): past that point a plain page load goes through the silent check first, any other request ends the session and a new live-transcription connection is refused. Keep the value above the longest expected recording, or its upload is refused
 - A failed SSO attempt returns to the sign-in page and leaves an existing session alone
