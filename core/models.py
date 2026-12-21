@@ -1323,10 +1323,10 @@ class SiteSettings(models.Model):
                     'for summaries. Switching it off later leaves existing keys working.')
     )
 
-    # SSO / Azure AD
+    # SSO (OpenID Connect)
     sso_enabled = models.BooleanField(
         default=False,
-        help_text=_('Show "Sign in with Microsoft" button on the login page')
+        help_text=_('Show the single sign-on button on the login page')
     )
     sso_provider_name = models.CharField(
         max_length=50,
@@ -1334,10 +1334,19 @@ class SiteSettings(models.Model):
         help_text=_('Label on the SSO button: "Sign in with {name}"')
     )
     sso_allowed_group_ids = models.JSONField(
+        _('Allowed groups'),
         default=list,
         blank=True,
-        help_text=_('Azure AD group Object IDs allowed to log in. Empty list = allow all users from the tenant (dev/testing mode). '
-                  'Example: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]')
+        help_text=_('Groups or roles allowed to sign in, exactly as the identity provider sends them in the '
+                    'groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = '
+                    'everybody who can authenticate at the provider.')
+    )
+    sso_allowed_email_domains = models.JSONField(
+        _('Allowed email domains'),
+        default=list,
+        blank=True,
+        help_text=_('Email domains allowed to sign in, for example ["example.com"]. Empty list = no '
+                    'restriction. Required for Google.')
     )
     sso_auto_create_users = models.BooleanField(
         default=True,

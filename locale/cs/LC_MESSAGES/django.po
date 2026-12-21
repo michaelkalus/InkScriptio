@@ -7417,6 +7417,78 @@ msgstr "Čtení přes API: max. stáří přihlášení (dny)"
 msgid "A key with the read scope works only while its owner has signed in to the web application within this many days, so a person removed from SSO also loses API read access. Empty = no limit."
 msgstr "Klíč s oprávněním ke čtení funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace. Kdo byl odebrán ze SSO, tak ztratí i čtení přes API. Prázdné = bez omezení."
 
+msgid "Show the single sign-on button on the login page"
+msgstr "Zobrazit na přihlašovací stránce tlačítko jednotného přihlášení (SSO)"
+
+msgid "Allowed groups"
+msgstr "Povolené skupiny"
+
+msgid "Groups or roles allowed to sign in, exactly as the identity provider sends them in the groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = everybody who can authenticate at the provider."
+msgstr "Skupiny nebo role, které se smějí přihlásit, přesně tak, jak je poskytovatel identity posílá v claimu se skupinami (ID objektů v Entra ID, názvy skupin v Keycloaku, názvy rolí). Prázdný seznam = každý, kdo se u poskytovatele přihlásí."
+
+msgid "Allowed email domains"
+msgstr "Povolené e-mailové domény"
+
+msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
+msgstr "E-mailové domény, ze kterých se lze přihlásit, například [\"example.com\"]. Prázdný seznam = bez omezení. Pro Google povinné."
+
+msgid "SSO (OpenID Connect)"
+msgstr "SSO (OpenID Connect)"
+
+msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
+msgstr "Jednotné přihlášení přes poskytovatele OpenID Connect (Entra ID, Google, Keycloak, AD FS a další). Vyžaduje nastavené OIDC_ISSUER, OIDC_CLIENT_ID a OIDC_CLIENT_SECRET v .env (pro Entra ID lze použít i proměnné AZURE_SSO_*)."
+
+msgid "Enter a JSON list of non-empty strings without leading or trailing spaces, for example [\"group-a\", \"group-b\"]."
+msgstr "Zadejte JSON seznam neprázdných textů bez mezer na začátku a na konci, například [\"skupina-a\", \"skupina-b\"]."
+
+msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
+msgstr "„%(domain)s“ není platná e-mailová doména (příklad: example.com)."
+
+msgid "SSO is enabled but the following environment variables are not set: %(variables)s (Entra ID may use the AZURE_SSO_* variables instead). The SSO button will NOT appear on the login page until these are configured in .env and the app is restarted."
+msgstr "SSO je zapnuté, ale nejsou nastavené tyto proměnné prostředí: %(variables)s (pro Entra ID lze místo nich použít proměnné AZURE_SSO_*). Tlačítko SSO se na přihlašovací stránce NEZOBRAZÍ, dokud je nenastavíte v .env a nerestartujete aplikaci."
+
+msgid "The configured provider serves accounts of every organisation. Nobody can sign in until at least one allowed email domain is set."
+msgstr "Nastavený poskytovatel obsluhuje účty všech organizací. Nikdo se nepřihlásí, dokud nezadáte alespoň jednu povolenou e-mailovou doménu."
+
+msgid "OpenID Connect discovery for %(host)s failed: %(code)s"
+msgstr "Zjištění konfigurace OpenID Connect pro %(host)s selhalo: %(code)s"
+
+msgid "JWKS endpoint of %(host)s answered with status %(status)s"
+msgstr "Endpoint JWKS poskytovatele %(host)s odpověděl stavem %(status)s"
+
+msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
+msgstr "Endpoint JWKS poskytovatele %(host)s není dostupný (%(error)s)"
+
+msgid "JWKS document of %(host)s has no keys"
+msgstr "Dokument JWKS poskytovatele %(host)s neobsahuje žádné klíče"
+
+msgid "yes"
+msgstr "ano"
+
+msgid "no"
+msgstr "ne"
+
+msgid "Issuer: %(host)s. JWKS: %(keys)s keys. Userinfo: %(userinfo)s. Logout: %(logout)s. Allowed groups: %(groups)s. Allowed domains: %(domains)s"
+msgstr "Poskytovatel: %(host)s. JWKS: klíčů: %(keys)s. Userinfo: %(userinfo)s. Odhlášení: %(logout)s. Povolené skupiny: %(groups)s. Povolené domény: %(domains)s"
+
+msgid "SSO configured but disabled in SiteSettings. %(details)s"
+msgstr "SSO je nastavené, ale v Nastavení webu vypnuté. %(details)s"
+
+msgid "SSO enabled. %(details)s"
+msgstr "SSO je zapnuté. %(details)s"
+
+msgid "Verify the OpenID Connect provider configuration"
+msgstr "Ověří nastavení poskytovatele OpenID Connect"
+
+msgid "The stored allowed groups value is malformed."
+msgstr "Uložená hodnota povolených skupin je poškozená."
+
+msgid "The stored allowed email domains value is malformed."
+msgstr "Uložená hodnota povolených e-mailových domén je poškozená."
+
+msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
+msgstr "Byli jste odhlášeni, proto se nahrávka NENAHRÁLA. Stáhněte si ji teď a po opětovném přihlášení ji nahrajte."
+
 msgid "MCP enabled"
 msgstr "MCP zapnuto"
 
@@ -7851,6 +7923,9 @@ msgstr "Některá z vašich automatizací volá webhook. Abyste si mohli oznáme
 
 msgid "After saving, the key list shows the new key once. Copy it there: it cannot be shown again."
 msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si ho zkopírujte: znovu ho zobrazit nelze."
+
+msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
+msgstr "Živý přepis byl ukončen nastavením vaší organizace. Nahrávání pokračuje a po dokončení se celé přepíše."
 
 msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr "Mluvčí se nepodařilo rozpoznat, přepis proto nemá označení mluvčích."

@@ -235,7 +235,8 @@ Odchozí spojení, která navazuje **server**:
 | GitHub (`github.com`) | První použití lokálního živého přepisu stáhne přes `torch.hub` kód modelu Silero VAD | Stažený kód se uloží do `DATA_DIR/torch_cache`; potom už spojení není potřeba |
 | Váš server Ollama | Shrnutí | Pro shrnutí nezbytné |
 | Váš SMTP server | E-maily | Nenastavujte SMTP |
-| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | Přihlášení přes SSO, odkazy SharePointu omezené na organizaci | Nenastavujte SSO / SharePoint |
+| Poskytovatel identity (`OIDC_ISSUER`, u Entra ID `login.microsoftonline.com`) | Přihlášení přes SSO: konfigurační dokument, podpisové klíče, výměna kódu za token | Nenastavujte SSO |
+| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | Odkazy SharePointu omezené na organizaci | Nenastavujte SharePoint |
 | URL zadané uživateli | „Nahrávání z URL“ | Soukromé a interní adresy se ve výchozím nastavení odmítají |
 | Cloudoví poskytovatelé | Pouze na cloudové cestě popsané výše | Nenastavujte klíče poskytovatelů |
 
