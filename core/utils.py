@@ -566,6 +566,16 @@ def get_whisper_config():
     }
 
 
+# Sizes listed by the diagnostics.
+KNOWN_WHISPER_SIZES = ('tiny', 'base', 'small', 'medium', 'large-v3', 'turbo')
+
+# faster-whisper downloads most sizes from Systran/faster-whisper-<size>;
+# these come from another repository (faster_whisper.utils._MODELS).
+WHISPER_CACHE_DIRS = {
+    'turbo': 'models--mobiuslabsgmbh--faster-whisper-large-v3-turbo',
+}
+
+
 def is_whisper_model_available(model_size: str) -> bool:
     """
     Check if a Whisper model is available locally.
@@ -615,10 +625,14 @@ def is_whisper_model_available(model_size: str) -> bool:
     if not models_dir:
         return False
 
+    # WhisperX loads the plain faster-whisper files (whisperx-large-v3 -> large-v3)
+    from core.streaming.live_models import loaded_model_name
+    model_size = loaded_model_name(model_size)
+
     # Check if model directory exists
     # faster-whisper stores models in subdirectories named like "models--Systran--faster-whisper-base"
     model_patterns = [
-        f"models--Systran--faster-whisper-{model_size}",
+        WHISPER_CACHE_DIRS.get(model_size, f"models--Systran--faster-whisper-{model_size}"),
         f"faster-whisper-{model_size}",
         model_size,
     ]
@@ -641,16 +655,15 @@ def get_available_models() -> list:
 
     if not config['local_files_only']:
         # All models available via download
-        return ['tiny', 'base', 'small', 'medium', 'large-v3']
+        return list(KNOWN_WHISPER_SIZES)
 
     models_dir = config['models_dir']
     if not models_dir or not os.path.isdir(models_dir):
         return []
 
     available = []
-    all_models = ['tiny', 'base', 'small', 'medium', 'large-v3']
 
-    for model in all_models:
+    for model in KNOWN_WHISPER_SIZES:
         if is_whisper_model_available(model):
             available.append(model)
 
@@ -675,7 +688,7 @@ def check_whisper_configuration() -> dict:
         return {
             'ok': True,
             'message': gettext('Online mode - models will be downloaded as needed'),
-            'available_models': ['tiny', 'base', 'small', 'medium', 'large-v3'],
+            'available_models': list(KNOWN_WHISPER_SIZES),
             'offline_mode': False,
         }
 
