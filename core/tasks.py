@@ -1226,6 +1226,8 @@ def _load_nemo_model(label: str, models_dir: str, model_subdir: str, nemo_filena
     if local_nemo_file:
         logger.info(f"{label}: Loading model from {local_nemo_file}...")
         return nemo_asr.models.ASRModel.restore_from(local_nemo_file)
+    if not hf_model_id:
+        raise Exception(f"{label}: model file {model_subdir}/{nemo_filename} not found in the models directory")
     logger.info(f"{label}: Loading model from HF hub ({hf_model_id})...")
     return nemo_asr.models.ASRModel.from_pretrained(hf_model_id)
 
@@ -1585,6 +1587,26 @@ def transcribe_parakeet(audio_path: str, language: str, chunk_report: dict = Non
         model_subdir="parakeet-tdt-0.6b-v3",
         nemo_filename="parakeet-tdt-0.6b-v3.nemo",
         hf_model_id="nvidia/parakeet-tdt-0.6b-v3",
+        transcribe_kwargs={"timestamps": True},
+        attention_switching=True,
+        chunk_report=chunk_report,
+    )
+
+
+def transcribe_parakeet_ultra(audio_path: str, language: str, chunk_report: dict = None):
+    """
+    Moondream Parakeet Ultra: a post-trained Parakeet TDT 0.6B v3 (same architecture,
+    CC-BY-4.0), run through the same NeMo pipeline. Its weights are published only in
+    the transformers layout, so there is no hub fallback: the .nemo file is built by
+    scripts/download_parakeet_ultra_models.py (core/parakeet_convert.py).
+    """
+    return _transcribe_nemo(
+        audio_path,
+        label="Parakeet Ultra",
+        models_dir=PARAKEET_MODELS_DIR,
+        model_subdir="parakeet-ultra",
+        nemo_filename="parakeet-ultra.nemo",
+        hf_model_id=None,
         transcribe_kwargs={"timestamps": True},
         attention_switching=True,
         chunk_report=chunk_report,
@@ -1951,6 +1973,12 @@ def transcribe_audio_logic(self, transcription_id: str, force_local=False, force
                 transcription.update_step("Processing with Parakeet...")
                 chunk_report = {}
                 full_text, segments_list = transcribe_parakeet(
+                    audio_path, transcription.language, chunk_report=chunk_report)
+                _record_nemo_chunk_report(transcription, chunk_report)
+            elif model_choice == Transcription.WhisperModel.PARAKEET_ULTRA:
+                transcription.update_step("Processing with Parakeet Ultra...")
+                chunk_report = {}
+                full_text, segments_list = transcribe_parakeet_ultra(
                     audio_path, transcription.language, chunk_report=chunk_report)
                 _record_nemo_chunk_report(transcription, chunk_report)
             elif model_choice == Transcription.WhisperModel.CANARY or model_choice == 'nvidia-canary-1b-v2':

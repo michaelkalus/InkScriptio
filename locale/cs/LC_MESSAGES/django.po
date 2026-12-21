@@ -4335,6 +4335,9 @@ msgstr "zatím žádný přepis"
 msgid "NVIDIA Canary 1B v2 (Local)"
 msgstr "NVIDIA Canary 1B v2 (lokální)"
 
+msgid "Parakeet Ultra 0.6B (Local)"
+msgstr "Parakeet Ultra 0.6B (lokální)"
+
 # Multi-file upload
 msgid "Waiting"
 msgstr "Čeká"

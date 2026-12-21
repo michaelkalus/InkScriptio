@@ -25,7 +25,7 @@
 
 ### Opraveno
 
-- **Model Canary 1B v2 vynechával části porad.** Při rychlém střídání mluvčích model občas předčasně ukončil výstup a celé pasáže chyběly (na testovací poradě asi 7 z 58 minut), i když se přepis tvářil jako dokončený. Canary teď přepisuje krátké úseky řeči (nejvýš 20 s). Chybovost na testovací poradě klesla z 29,6 % na 12,5 % a přepis je asi dvakrát rychlejší. (issue #67)
+- **Model Canary 1B v2 vynechával části porad.** Při rychlém střídání mluvčích model občas předčasně ukončil výstup a celé pasáže chyběly (na testovací poradě asi 7 z 58 minut), i když se přepis tvářil jako dokončený. Canary teď přepisuje krátké úseky řeči (nejvýš 20 s). Chybovost na testovací poradě klesla z 29,6 % na 12,5 % a přepis je asi dvakrát rychlejší. (issue #9)
 - Nahrání přes API, které server odmítne, už po sobě nenechá uložený soubor
 
 ## 0.6.0 — prosinec 2026
