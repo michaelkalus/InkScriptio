@@ -49,19 +49,12 @@ def turbo(path):
     return " ".join(s["text"] for s in segs), segs
 
 
-def ultra(path):
-    return tasks._transcribe_nemo(path, label="ParakeetUltra", models_dir=tasks.PARAKEET_MODELS_DIR,
-                                  model_subdir="parakeet-ultra", nemo_filename="parakeet-ultra.nemo",
-                                  hf_model_id="nvidia/parakeet-tdt-0.6b-v3", transcribe_kwargs={"timestamps": True},
-                                  attention_switching=True)
-
-
 RUN = {
     "turbo": (turbo, "faster-whisper large-v3-turbo, beam 5, language cs (production 'turbo' path)"),
     "whisperx-large-v3": (lambda p: tasks.transcribe_whisperx_chunked(FakeTranscription(), p),
                           "transcribe_whisperx_chunked, production chunk settings, diarization"),
     "parakeet-v3": (lambda p: tasks.transcribe_parakeet(p, "cs"), "transcribe_parakeet (NeMo), diarization"),
-    "parakeet-ultra": (ultra, "_transcribe_nemo with parakeet-ultra.nemo, same settings as v3"),
+    "parakeet-ultra": (lambda p: tasks.transcribe_parakeet_ultra(p, "cs"), "transcribe_parakeet_ultra (NeMo, built checkpoint only), diarization"),
     "canary-1b-v2": (lambda p: tasks.transcribe_canary(p, "cs"), "transcribe_canary (NeMo), cs->cs, diarization"),
     "qwen3-asr": (lambda p: tasks.transcribe_qwen3_chunked(FakeTranscription(), p), "transcribe_qwen3_chunked"),
 }

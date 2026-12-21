@@ -405,10 +405,12 @@ def upload(request):
                 check_method(request.user, whisper_model, strategy)
             except MethodNotAllowed as exc:
                 if exc.reason == 'model_missing':
+                    script = ('download_parakeet_ultra_models.py' if whisper_model == 'parakeet-ultra'
+                              else f'download_models.py {whisper_model}')
                     error_msg = (
                         f'Model "{whisper_model}" is not available. '
                         f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
-                        f'Run: python scripts/download_models.py {whisper_model}'
+                        f'Run: python scripts/{script}'
                     )
                 else:
                     error_msg = _('Model %(model)s is not available for the selected processing strategy.') % {

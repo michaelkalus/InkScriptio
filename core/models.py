@@ -1506,6 +1506,12 @@ class SiteSettings(models.Model):
         from core import apple_silicon
         if apple_silicon.is_macos_platform():
             choices = [(k, v) for k, v in choices if apple_silicon.is_supported(k)]
+        # Parakeet Ultra has no hub fallback: offer it only once its checkpoint
+        # has been built (scripts/download_parakeet_ultra_models.py)
+        if any(k == Transcription.WhisperModel.PARAKEET_ULTRA for k, _ in choices):
+            from core.utils import parakeet_ultra_ready
+            if not parakeet_ultra_ready():
+                choices = [(k, v) for k, v in choices if k != Transcription.WhisperModel.PARAKEET_ULTRA]
         return choices
 
     def get_cloud_model_choices(self):

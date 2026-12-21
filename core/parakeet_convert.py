@@ -14,6 +14,7 @@ The name mapping is exact: converting NVIDIA's own transformers export of
 parakeet-tdt-0.6b-v3 reproduces the weights of its .nemo checkpoint bit for bit
 (checked when the mapping was written).
 """
+import os
 import re
 
 # Moondream's voice-activity head, used only by its own runtime to cut audio
@@ -93,3 +94,26 @@ def convert_state_dict(hf_state: dict, nemo_state: dict) -> dict:
         if key.startswith(NEMO_ONLY_PREFIXES):
             converted[key] = tensor
     return converted
+
+
+NEMO_REQUIRED_MEMBERS = ("model_config.yaml", "model_weights.ckpt")
+
+
+def is_complete_nemo(path: str) -> bool:
+    """True when path is a whole .nemo archive (tar) holding config and weights.
+
+    Reads only the tar headers. A copy cut short (interrupted download, full disk)
+    either fails to parse or has a member that ends past the end of the file.
+    """
+    import tarfile
+    try:
+        size = os.path.getsize(path)
+        with tarfile.open(path, "r:*") as tar:
+            names = set()
+            for member in tar:
+                if member.isfile() and member.offset_data + member.size > size:
+                    return False
+                names.add(os.path.basename(member.name))
+    except (OSError, tarfile.TarError, EOFError):
+        return False
+    return all(name in names for name in NEMO_REQUIRED_MEMBERS)
