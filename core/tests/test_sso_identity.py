@@ -180,10 +180,17 @@ class SsoIdentityTest(TestCase):
     def test_identity_claims_come_from_the_id_token(self):
         """The userinfo endpoint must not override iss / sub / tid of the verified ID token."""
         backend = InkscriptioOIDCBackend()
-        userinfo = {'sub': 'from-userinfo', 'email': 'anna@example.com'}
+        # Userinfo of another subject is refused outright (test_oidc_backend);
+        # here the same subject tries to override issuer and tenant.
+        userinfo = {'sub': 'from-id-token', 'iss': 'https://evil.example/', 'tid': 'tenant-evil',
+                    'email': 'anna@example.com'}
         payload = {'iss': ISSUER, 'sub': 'from-id-token', 'tid': 'tenant-1', 'groups': ['g1']}
         parent = 'mozilla_django_oidc.auth.OIDCAuthenticationBackend.get_userinfo'
-        with mock.patch(parent, return_value=userinfo):
+        metadata = {'issuer': ISSUER, 'token_endpoint': ISSUER + '/token',
+                    'jwks_uri': ISSUER + '/keys', 'userinfo_endpoint': ISSUER + '/userinfo'}
+        with override_settings(OIDC_ISSUER=ISSUER), \
+                mock.patch('accounts.oidc.get_provider_metadata', return_value=metadata), \
+                mock.patch(parent, return_value=userinfo):
             merged = backend.get_userinfo('access', 'id', payload)
         self.assertEqual(merged['sub'], 'from-id-token')
         self.assertEqual(merged['iss'], ISSUER)

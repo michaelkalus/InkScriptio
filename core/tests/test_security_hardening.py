@@ -185,3 +185,62 @@ class LiveSocketPolicyTest(TransactionTestCase):
             {'type': 'start', 'mode': 'record', 'strategy': 'local_secure', 'model': 'turbo', 'language': 'cs'})
         self.assertEqual(reply['type'], 'session_started')
         self.assertTrue(LiveSession.objects.filter(owner=self.user, strategy='local_secure').exists())
+
+
+@override_settings(
+    CHANNEL_LAYERS={'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'}},
+    OIDC_ISSUER='https://idp.example.com', OIDC_RP_CLIENT_ID='client', OIDC_RP_CLIENT_SECRET='secret',
+    OIDC_MAX_UNCHECKED_SECONDS=4500,
+)
+class LiveSocketSsoDeadlineTest(TransactionTestCase):
+    """An SSO session past the hard deadline cannot open the live socket."""
+
+    def setUp(self):
+        import logging
+        log = logging.getLogger('core.consumers')
+        self.enterContext(patch.object(log, 'handlers', [logging.NullHandler()]))
+        self.enterContext(patch.object(log, 'propagate', False))
+        self.user = User.objects.create_user('dave', 'dave@example.com', 'pw-dave-1')
+        site = SiteSettings.get()
+        site.live_streaming_enabled = True
+        site.save()
+
+    def _session(self, backend, validated_at):
+        from django.contrib.sessions.backends.db import SessionStore
+        session = SessionStore()
+        session['_auth_user_id'] = str(self.user.pk)
+        session['_auth_user_backend'] = backend
+        session['oidc_validated_at'] = validated_at
+        session.save()
+        return session
+
+    async def _connect(self, session):
+        communicator = WebsocketCommunicator(LiveTranscriptionConsumer.as_asgi(), '/ws/live-transcription/')
+        communicator.scope['user'] = self.user
+        communicator.scope['session'] = session
+        connected, code = await communicator.connect()
+        if connected:
+            await communicator.disconnect()
+        return connected, code
+
+    def test_past_deadline_is_closed_like_anonymous(self):
+        import time
+        session = self._session('accounts.oidc.InkscriptioOIDCBackend', time.time() - 4600)
+        connected, code = async_to_sync(self._connect)(session)
+        self.assertFalse(connected)
+        self.assertEqual(code, 4001)
+        self.assertFalse(LiveSession.objects.exists())
+        # The consumer does not log the user out.
+        self.assertIn('_auth_user_id', session.__class__(session.session_key).load())
+
+    def test_inside_deadline_connects(self):
+        import time
+        session = self._session('accounts.oidc.InkscriptioOIDCBackend', time.time() - 1200)
+        connected, _ = async_to_sync(self._connect)(session)
+        self.assertTrue(connected)
+
+    def test_password_session_connects(self):
+        import time
+        session = self._session('django.contrib.auth.backends.ModelBackend', time.time() - 9000)
+        connected, _ = async_to_sync(self._connect)(session)
+        self.assertTrue(connected)

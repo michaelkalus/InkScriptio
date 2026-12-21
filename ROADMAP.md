@@ -8,7 +8,8 @@ Feedback on priorities is welcome in the issue tracker.
 
 Often-requested features that exist today:
 
-- Per-user data isolation, local accounts and Microsoft Entra ID SSO
+- Per-user data isolation, local accounts and single sign-on through any
+  OpenID Connect provider (Entra ID, Google Workspace, Keycloak, AD FS...)
 - Secure mode: server-enforced blocking of cloud transcription and cloud
   summarization, site-wide or per user
 - Shared processing queues with one GPU job at a time, queue position and
@@ -43,7 +44,8 @@ Often-requested features that exist today:
 - Models other than Whisper cover only part of the 100 transcription
   languages (see [Transcription languages](user_manual/docs/admin/languages.en.md)); the
   form reports an unsupported combination only after it is submitted.
-- SSO supports Microsoft Entra ID only.
+- SSO supports one OpenID Connect provider per installation; plain LDAP is
+  not spoken directly (put Keycloak or AD FS in front).
 - Sharing works inside one organization per installation; there are no
   sub-organizations, and group membership is read at SSO sign-in only.
 - The API covers uploading recordings and listing, searching and reading
@@ -70,9 +72,6 @@ Near term:
   Security Policy)
 - Filter the language list by the selected model in the upload form
 - Markdown export
-- Generic OpenID Connect SSO (Keycloak, Authentik and others). Accounts are
-  already bound to the provider's subject identifier instead of the email
-  address
 - An explicit "cloud transcription enabled" switch that is off by default
 - Health-check endpoint and time limits for background jobs
 - Published container images

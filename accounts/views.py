@@ -17,6 +17,7 @@ from core.sharepoint import (
 from django.utils.translation import gettext as _
 from core.utils import log_security_event, get_client_ip
 from accounts.models import AuditEvent
+from accounts.oidc_discovery import sso_configured
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ def login(request):
     from core.models import SiteSettings
     site_settings = SiteSettings.get()
     context = {
-        'sso_enabled': site_settings.sso_enabled and bool(getattr(settings, 'OIDC_RP_CLIENT_ID', '')),
+        'sso_enabled': site_settings.sso_enabled and sso_configured(),
         'sso_provider_name': site_settings.sso_provider_name,
     }
     return render(request, 'accounts/login.html', context)

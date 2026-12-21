@@ -1,10 +1,12 @@
 """Fixes from the API v1 review: SSO refresh and the read gate, the OIDC
 refresh middleware, broker failure on upload, summary search, date bounds."""
 import json
+import time
 from datetime import timedelta
 from unittest import mock
 
-from django.contrib.auth import get_user_model
+from django.contrib.auth import BACKEND_SESSION_KEY, get_user_model
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, TestCase, override_settings
@@ -30,15 +32,30 @@ class SsoRefreshTest(TestCase):
         user.refresh_from_db()
         self.assertGreater(user.last_login, timezone.now() - timedelta(minutes=1))
 
-    @override_settings(OIDC_RP_CLIENT_ID='client')
+    @override_settings(OIDC_ISSUER='https://idp.example.com', OIDC_RP_CLIENT_ID='client',
+                       OIDC_RP_CLIENT_SECRET='secret')
     def test_session_refresh_never_touches_api_v1(self):
+        user = User.objects.create_user('sso-api', password=None)
         middleware = ConditionalSessionRefresh(lambda r: None)
         factory = RequestFactory()
+
+        def oidc_request(path):
+            # A signed-in OIDC session whose refresh is overdue.
+            request = factory.get(path)
+            SessionMiddleware(lambda r: None).process_request(request)
+            request.session[BACKEND_SESSION_KEY] = 'accounts.oidc.InkscriptioOIDCBackend'
+            request.session['oidc_validated_at'] = time.time() - 1200
+            request.session['oidc_id_token_expiration'] = time.time() - 10
+            request.user = user
+            return request
+
         parent = 'mozilla_django_oidc.middleware.SessionRefresh.process_request'
-        with mock.patch(parent, return_value='redirect') as refresh:
-            self.assertIsNone(middleware.process_request(factory.get('/api/v1/transcriptions')))
+        metadata = {'authorization_endpoint': 'https://idp.example.com/auth'}
+        with mock.patch(parent, return_value='redirect') as refresh, \
+                mock.patch('accounts.oidc.get_provider_metadata', return_value=metadata):
+            self.assertIsNone(middleware.process_request(oidc_request('/api/v1/transcriptions')))
             refresh.assert_not_called()
-            self.assertEqual(middleware.process_request(factory.get('/en/')), 'redirect')
+            self.assertEqual(middleware.process_request(oidc_request('/en/')), 'redirect')
 
 
 class UploadQueueFailureTest(TestCase):
