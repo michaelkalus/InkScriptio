@@ -69,8 +69,10 @@ Add to CSRF_TRUSTED_ORIGINS: https://inkscriptio.your-tailnet.ts.net
 Use the address the script prints, not the one you expect: when the name is
 already taken in your tailnet, Tailscale adds a suffix (`inkscriptio-1`).
 
-It also works without a key: in the `Authentication required` state the
-script prints a login link. Open it in a browser and approve the device.
+Without a key the script prints a login link in the `Authentication required`
+state. The sidecar renews it every minute, so the link only works when you
+open it and approve the device within that minute; the auth key is the
+reliable way.
 
 ## 3. Allow the address in the application
 
@@ -165,7 +167,7 @@ auth key.
 |---|---|
 | `Disabled` | The profile is not enabled. Local access is unaffected |
 | `Starting` | Wait a few seconds and run the script again |
-| `Authentication required` | No valid identity: set `TAILSCALE_AUTHKEY` (a new key if the old one was used or expired) and run `docker compose --profile tailscale up -d --force-recreate tailscale`, or open the login link the script prints |
+| `Authentication required` | No valid identity: set `TAILSCALE_AUTHKEY` (a new key if the old one was used or expired) and run `docker compose --profile tailscale up -d --force-recreate tailscale` |
 | `Connected` | In the tailnet, but HTTPS is not available: enable MagicDNS and HTTPS Certificates on the DNS page, then `docker compose restart tailscale` |
 | `Connected (HTTPS available)` | Everything works; the script prints the address |
 | `Disconnected` | The sidecar container is stopped: `docker compose --profile tailscale up -d` |

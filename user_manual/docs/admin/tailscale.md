@@ -70,8 +70,10 @@ Add to CSRF_TRUSTED_ORIGINS: https://inkscriptio.vas-tailnet.ts.net
 Použijte adresu, kterou skript vypíše, ne tu, kterou čekáte: je-li jméno ve
 vašem tailnetu už obsazené, Tailscale k němu přidá příponu (`inkscriptio-1`).
 
-Bez klíče to jde také: skript ve stavu `Authentication required` vypíše
-přihlašovací odkaz. Otevřete jej v prohlížeči a zařízení schvalte.
+Bez klíče skript ve stavu `Authentication required` vypíše přihlašovací
+odkaz. Sidecar jej každou minutu obnovuje, takže odkaz funguje jen tehdy,
+když jej otevřete a zařízení schválíte během té minuty; spolehlivou cestou
+je klíč.
 
 ## 3. Povolte adresu v aplikaci
 
@@ -165,7 +167,7 @@ nevypisuje.
 |---|---|
 | `Disabled` | Profil není zapnutý. Lokální přístup není dotčen |
 | `Starting` | Počkejte několik sekund a spusťte skript znovu |
-| `Authentication required` | Chybí platná identita: nastavte `TAILSCALE_AUTHKEY` (nový klíč, pokud byl starý už použit nebo vypršel) a spusťte `docker compose --profile tailscale up -d --force-recreate tailscale`, nebo otevřete vypsaný přihlašovací odkaz |
+| `Authentication required` | Chybí platná identita: nastavte `TAILSCALE_AUTHKEY` (nový klíč, pokud byl starý už použit nebo vypršel) a spusťte `docker compose --profile tailscale up -d --force-recreate tailscale` |
 | `Connected` | Zařízení je v tailnetu, ale HTTPS není dostupné: na stránce DNS zapněte MagicDNS a HTTPS Certificates, pak `docker compose restart tailscale` |
 | `Connected (HTTPS available)` | Vše funguje; skript vypíše adresu |
 | `Disconnected` | Kontejner sidecaru je zastavený: `docker compose --profile tailscale up -d` |

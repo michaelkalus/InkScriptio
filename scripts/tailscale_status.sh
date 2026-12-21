@@ -111,7 +111,7 @@ case "$STATE" in
     else
       echo "Set TAILSCALE_AUTHKEY in .env (admin console -> Settings -> Keys) and run:"
       echo "  docker compose --profile tailscale up -d --force-recreate tailscale"
-      [ -n "$AUTH_URL" ] && echo "Or log in interactively: $AUTH_URL"
+      [ -n "$AUTH_URL" ] && echo "Or log in interactively within a minute (the link is renewed every minute): $AUTH_URL"
     fi
     exit 1
     ;;
