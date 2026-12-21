@@ -280,7 +280,7 @@ class SummaryLogAdmin(UnfoldModelAdmin):
 class LiveSessionAdmin(UnfoldModelAdmin):
     list_display = ('id', 'owner', 'status', 'model_name', 'language', 'started_at', 'audio_duration_seconds')
     list_filter = ('status', 'strategy', 'model_name')
-    readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
+    readonly_fields = ('id', 'started_at', 'last_seen_at', 'stopped_at', 'completed_at', 'streaming_segments')
     search_fields = ('owner__username',)
 
 

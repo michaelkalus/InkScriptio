@@ -6063,6 +6063,9 @@ msgstr "výsledky kroků"
 msgid "steps snapshot"
 msgstr "kopie kroků"
 
+msgid "last seen at"
+msgstr "naposledy aktivní"
+
 msgid "stopped at"
 msgstr "zastaveno"
 

@@ -59,6 +59,7 @@ To capture the meeting audio as well, tick the **Capture meeting / system audio*
 - **Following the text**: As you speak, the text gradually appears on screen.
 - **Flags**: When you hear something important, click the flag icon. This marks the spot so you can find it quickly later.
 - **Pause**: You can pause the recording temporarily and then resume it.
+- **Lost connection**: Recording continues in the browser and the live text starts again once the connection is back. The text from the time of the outage is missing on screen, so the final transcription is made from the complete recording and takes a little longer.
 
 ## Finishing the recording
 

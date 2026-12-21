@@ -59,6 +59,7 @@ Chcete-li zaznamenat i zvuk schůzky, zaškrtněte před spuštěním přepína�
 - **Sledování textu**: Jak mluvíte, text se postupně objevuje na obrazovce.
 - **Označování (Flags)**: Pokud slyšíte něco důležitého, klikněte na ikonu praporku. Tím místo označíte pro pozdější rychlé vyhledání.
 - **Pauza**: Nahrávání můžete dočasně přerušit a poté znovu spustit.
+- **Výpadek spojení**: Nahrávání pokračuje v prohlížeči a živý text se po obnovení spojení znovu rozběhne. Text z doby výpadku na obrazovce chybí, konečný přepis proto vznikne z celé nahrávky a je hotový o něco později.
 
 ## Dokončení nahrávky
 
