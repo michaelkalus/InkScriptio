@@ -21,6 +21,7 @@ application refuses it with a message instead of producing a bad transcript.
 | WhisperX (`whisperx-large-v3`) | 100; word-level timestamps for 40 | Uses the selected language. Languages without an alignment model get segment-level timestamps | [WhisperX](https://github.com/m-bain/whisperX) |
 | NVIDIA Parakeet TDT 0.6B v3 | 25 European | Detects the language itself; the selection is only checked against the supported list | [model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
 | Parakeet Ultra 0.6B (Moondream) | 25 European | Same as Parakeet TDT 0.6B v3 | [model card](https://huggingface.co/moondream/parakeet-ultra) |
+| Phonon 2.5 (Fermion Research), macOS only | 25 European | Same as Parakeet TDT 0.6B v3 | [model card](https://huggingface.co/FermionResearch/Phonon-2.5) |
 | NVIDIA Canary 1B v2 | 25 European | Uses the selected language | [model card](https://huggingface.co/nvidia/canary-1b-v2) |
 | Qwen3-ASR 1.7B | 30 (plus Chinese dialects) | Uses the selected language | [model card](https://huggingface.co/Qwen/Qwen3-ASR-1.7B), [repository](https://github.com/QwenLM/Qwen3-ASR) |
 | Google Cloud STT (Chirp 3) | 76 mapped to a locale | The language is sent as the locale in the table below | [supported languages](https://docs.cloud.google.com/speech-to-text/v2/docs/speech-to-text-supported-languages) |

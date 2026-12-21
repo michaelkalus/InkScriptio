@@ -188,6 +188,7 @@ class Transcription(models.Model):
         PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet TDT 0.6B (Local)')
         CANARY = 'nvidia-canary-1b-v2', _('NVIDIA Canary 1B v2 (Local)')
         PARAKEET_ULTRA = 'parakeet-ultra', _('Parakeet Ultra 0.6B (Local)')
+        PHONON = 'phonon-2.5', _('Phonon 2.5 (Local)')
 
         # Cloud Models
         OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
@@ -505,6 +506,7 @@ class Transcription(models.Model):
             self.WhisperModel.PARAKEET: 0.05,
             self.WhisperModel.CANARY: 0.08,
             self.WhisperModel.PARAKEET_ULTRA: 0.05,
+            self.WhisperModel.PHONON: 0.07,  # M2 Pro, transcription on CPU + diarization on MPS
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
             self.WhisperModel.ELEVENLABS: 0.1,
@@ -551,7 +553,7 @@ class Transcription(models.Model):
     # another model (Qwen3) or replace the transcript (Parakeet/Canary).
     CHUNK_RETRY_UNSUPPORTED_MODELS = frozenset({
         WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
-        WhisperModel.PARAKEET_ULTRA,
+        WhisperModel.PARAKEET_ULTRA, WhisperModel.PHONON,
     })
 
     # A requested single-chunk retry is shown as running for this long; after
@@ -1506,6 +1508,9 @@ class SiteSettings(models.Model):
         from core import apple_silicon
         if apple_silicon.is_macos_platform():
             choices = [(k, v) for k, v in choices if apple_silicon.is_supported(k)]
+        # Phonon runs only on a macOS worker, once scripts/setup_phonon.sh installed it
+        if not apple_silicon.is_model_available(Transcription.WhisperModel.PHONON):
+            choices = [(k, v) for k, v in choices if k != Transcription.WhisperModel.PHONON]
         return choices
 
     def get_cloud_model_choices(self):

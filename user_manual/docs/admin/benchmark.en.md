@@ -98,10 +98,7 @@ Whisper on the Mac runs the way InkScriptio runs it: the Silero detector finds s
 
 All numbers are WER `norm`, with the 95 % confidence interval in square brackets. Bold marks the best model in a column. Measured in December 2026.
 
-An asterisk after the machine means InkScriptio does not offer the model yet:
-
-- **Phonon 2.5** was run on its own.
-- **BuzzASR** is a third-party fine-tune of Whisper large-v3. We measured it to compare with the numbers its authors publish (see [below](#comparison-with-official-benchmarks)).
+An asterisk after the machine means InkScriptio does not offer the model. That is **BuzzASR**, a third-party fine-tune of Whisper large-v3. We measured it to compare with the numbers its authors publish (see [below](#comparison-with-official-benchmarks)).
 
 ### Summary
 
@@ -114,8 +111,8 @@ An asterisk after the machine means InkScriptio does not offer the model yet:
 | Whisper large-v3-turbo (InkScriptio, GPU) | 8.8 % [7.0-11.2] | 14.3 % | 12.0 % [10.4-13.7] | 8.8 % [7.7-10.0] |
 | BuzzASR Czech, VAD (GPU*) | 8.9 % [7.3-10.3] | 17.1 % | 14.0 % [12.0-16.3] | 8.1 % [6.8-9.6] |
 | Whisper large-v3, VAD (GPU) | 10.2 % [7.8-13.1] | 15.1 % | **11.3 %** [10.0-12.7] | 7.9 % [7.0-8.8] |
-| Phonon 2.5 (CPU*) | 11.1 % [9.7-12.5] | 17.6 % | 15.8 % [14.1-17.8] | 7.5 % [6.7-8.3] |
-| Phonon 2.5 (Mac, MLX*) | 11.4 % [9.9-13.0] | 17.2 % | 15.9 % [14.3-17.9] | **7.4 %** [6.7-8.1] |
+| Phonon 2.5 (CPU) | 11.1 % [9.7-12.5] | 17.6 % | 15.8 % [14.1-17.8] | 7.5 % [6.7-8.3] |
+| Phonon 2.5 (Mac, MLX) | 11.4 % [9.9-13.0] | 17.2 % | 15.9 % [14.3-17.9] | **7.4 %** [6.7-8.1] |
 | Canary 1B v2, fixed (InkScriptio, GPU) | 12.5 % [10.7-14.2] | 18.2 % | 16.8 % [14.9-18.5] | 8.5 % [7.5-9.6] |
 | Parakeet TDT 0.6B v3 (InkScriptio, GPU) | 14.8 % [13.0-16.7] | 28.4 % | 19.0 % [17.7-20.8] | 13.4 % [11.7-15.2] |
 | Parakeet TDT 0.6B v3 (Mac, MLX) | 23.0 % [21.5-24.6] | 36.9 % | 21.3 % [19.5-23.8] | 14.1 % [12.3-16.2] |
@@ -123,7 +120,7 @@ An asterisk after the machine means InkScriptio does not offer the model yet:
 | Qwen3-ASR 1.7B (InkScriptio, GPU) | 76.1 % [64.6-86.5] | 93.8 % | 60.1 % [58.3-61.8] | 66.5 % [61.1-72.2] |
 
 - **Whisper (turbo and WhisperX)** is the most even choice across all three sets. The differences between turbo on the GPU, turbo on the Mac and WhisperX mostly lie within the confidence interval. On the clean meeting, turbo on the Mac is better by a shown 1.6 points.
-- **Phonon 2.5** is the best model on Parliament, 1.4 points better than Whisper turbo [-2.2, -0.5]. On the meeting and Krysar, however, it is 2 to 4 points worse. On the MacBook's CPU it is 3.5 times faster than Whisper on the Mac's GPU, which makes it a candidate model for machines without a graphics card ([issue #7](https://github.com/michaelkalus/InkScriptio/issues/7)).
+- **Phonon 2.5** is the best model on Parliament, 1.4 points better than Whisper turbo [-2.2, -0.5]. On the meeting and Krysar, however, it is 2 to 4 points worse. On the MacBook's CPU it is 3.5 times faster than Whisper on the Mac's GPU, so InkScriptio offers it [on Macs](hardware.md#phonon-macos), where it runs on the CPU. It is also a candidate for other machines without a graphics card ([issue #7](https://github.com/michaelkalus/InkScriptio/issues/7)).
 - **Parakeet Ultra** matches Whisper on the meeting and Krysar, but on Parliament it failed on two of the thirty speeches. In one it switched to Lithuanian and Polish in the middle of a sentence ("tato uprava satyka vyukteriausia..."). In the other it garbled the start of the speech at the border of a 10-minute chunk. On the other 28 speeches it is on a par with Whisper. Those two failures are why its interval [8.3-18.7] is so wide.
 - **Canary 1B v2** used to drop whole passages: 26 gaps of 8 to 31 s on the meeting, 7 minutes of speech in total. The cause was decoding 10-minute chunks in one go. The fix ([issue #9](https://github.com/michaelkalus/InkScriptio/issues/9)) splits the speech with the Silero detector into windows of at most 20 s. The meeting WER fell from 29.6 % to 12.5 %, and on Parliament Canary is now on a par with Whisper.
 - **Parakeet TDT 0.6B v3** is 4 to 14 points worse than Whisper. On the Mac (`parakeet-mlx`, 120 s chunks) it is worse still.
@@ -143,8 +140,8 @@ The "lines" column leaves out the short reactions: almost no model transcribes t
 | Whisper large-v3-turbo (InkScriptio, GPU) | 8.8 % | 10.1 % | 11.3 % | 14.3 % | **8.5 %** | 11.9 % | 7.5 % | 5.4 % |
 | BuzzASR Czech, VAD (GPU*) | 8.9 % | 11.2 % | 12.3 % | 17.1 % | 9.0 % | 13.3 % | 7.6 % | 5.6 % |
 | Whisper large-v3, VAD (GPU) | 10.2 % | 10.3 % | 12.0 % | 15.1 % | 9.0 % | 13.6 % | 9.0 % | 7.0 % |
-| Phonon 2.5 (CPU*) | 11.1 % | 12.6 % | 14.0 % | 17.6 % | 12.8 % | 15.5 % | 9.8 % | 6.9 % |
-| Phonon 2.5 (Mac, MLX*) | 11.4 % | 12.7 % | 13.9 % | 17.2 % | 12.6 % | 15.3 % | 10.1 % | 7.1 % |
+| Phonon 2.5 (CPU) | 11.1 % | 12.6 % | 14.0 % | 17.6 % | 12.8 % | 15.5 % | 9.8 % | 6.9 % |
+| Phonon 2.5 (Mac, MLX) | 11.4 % | 12.7 % | 13.9 % | 17.2 % | 12.6 % | 15.3 % | 10.1 % | 7.1 % |
 | Canary 1B v2, fixed (InkScriptio, GPU) | 12.5 % | 13.0 % | 14.0 % | 18.2 % | 13.5 % | 14.9 % | 11.2 % | 9.0 % |
 | Parakeet TDT 0.6B v3 (InkScriptio, GPU) | 14.8 % | 18.4 % | 21.2 % | 28.4 % | 16.3 % | 23.6 % | 13.6 % | 9.5 % |
 | Parakeet TDT 0.6B v3 (Mac, MLX) | 23.0 % | 23.2 % | 28.3 % | 36.9 % | 22.7 % | 31.2 % | 21.8 % | 15.8 % |
@@ -164,8 +161,8 @@ The ranking of the models is stable across the variants. Echo and noise make all
 | Parakeet Ultra (InkScriptio, GPU) | 13.1 % [11.8-14.6] | 3.0 % | 63 |
 | BuzzASR Czech (GPU*) | 13.6 % [12.2-15.6] | 3.9 % | 103 |
 | BuzzASR Czech, VAD (GPU*) | 14.0 % [12.0-16.3] | 4.4 % | 139 |
-| Phonon 2.5 (CPU*) | 15.8 % [14.1-17.8] | 3.7 % | 86 |
-| Phonon 2.5 (Mac, MLX*) | 15.9 % [14.3-17.9] | 3.7 % | 87 |
+| Phonon 2.5 (CPU) | 15.8 % [14.1-17.8] | 3.7 % | 86 |
+| Phonon 2.5 (Mac, MLX) | 15.9 % [14.3-17.9] | 3.7 % | 87 |
 | Canary 1B v2, fixed (InkScriptio, GPU) | 16.8 % [14.9-18.5] | 4.4 % | 120 |
 | Parakeet TDT 0.6B v3 (InkScriptio, GPU) | 19.0 % [17.7-20.8] | 5.0 % | 153 |
 | Canary 1B v2, before the fix (InkScriptio, GPU) | 19.2 % [17.1-21.8] | 6.9 % | 271 |
@@ -176,8 +173,8 @@ The ranking of the models is stable across the variants. Echo and noise make all
 
 | Model | WER | CER | Missing words |
 |---|---|---|---|
-| Phonon 2.5 (Mac, MLX*) | **7.4 %** [6.7-8.1] | 2.4 % | 50 |
-| Phonon 2.5 (CPU*) | 7.5 % [6.7-8.3] | 2.5 % | 54 |
+| Phonon 2.5 (Mac, MLX) | **7.4 %** [6.7-8.1] | 2.4 % | 50 |
+| Phonon 2.5 (CPU) | 7.5 % [6.7-8.3] | 2.5 % | 54 |
 | Whisper large-v3, VAD (GPU) | 7.9 % [7.0-8.8] | 2.7 % | 50 |
 | BuzzASR Czech, VAD (GPU*) | 8.1 % [6.8-9.6] | 3.0 % | 72 |
 | Canary 1B v2, fixed (InkScriptio, GPU) | 8.5 % [7.5-9.6] | 3.6 % | 117 |

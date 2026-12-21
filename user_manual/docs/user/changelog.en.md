@@ -9,6 +9,8 @@
 
 - **Claude Desktop extension** — the file `inkscriptio.mcpb` (you get it from your administrator) connects Claude Desktop to InkScriptio with a double-click. The assistant lists, searches and reads transcriptions and can also upload an audio or video file from folders you allow (Downloads and Desktop by default), wait for the transcription and work with it in the same conversation. It uploads only to your own account and keeps to the allowed transcription methods. See [Claude Desktop](mcp.md#claude-desktop)
 
+- **Phonon 2.5 on a Mac** — a new local model for servers running on an Apple Silicon Mac, once the administrator installs it. The fastest model there and the most accurate one on formal speech; for meetings Whisper is still better. See [Models](models.md#phonon-25)
+
 - **AI assistants through MCP** — InkScriptio has an `/mcp` endpoint through which an AI assistant (for example Claude Code or a local model in opencode) lists your transcriptions, searches them and reads them page by page. Read-only, same visibility as the read API, switch `mcp_enabled` in the site settings. See [AI assistants (MCP)](mcp.md)
 
 ### Changed

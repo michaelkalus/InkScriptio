@@ -281,6 +281,7 @@ Bez nativního workeru by přepis běžel na CPU zhruba 3x až 13x pomaleji
 | Whisper `tiny` až `large-v3`, `turbo` | Ano | mlx-whisper (GPU) |
 | WhisperX `large-v3` | Ano | mlx-whisper `large-v3` + diarizace pyannote (GPU); bez zarovnání slov |
 | NVIDIA Parakeet TDT 0.6B v3 | Ano | parakeet-mlx (GPU) |
+| Phonon 2.5 | Ano, [volitelně](#phonon-macos) | fermion-research (CPU) |
 | NVIDIA Canary 1B v2, Qwen3-ASR 1.7B | Ne | Nenabízí se, nemají port pro MLX |
 | Diarizace (pyannote) | Ano | PyTorch MPS (GPU) |
 | Živý přepis | Ano, pomalejší | faster-whisper na CPU v kontejneru `web` |
@@ -316,8 +317,36 @@ platí jen pro kontejnery, stahování modelů MLX zakáže `MLX_LOCAL_FILES_ONL
 
 Worker zpracovává jednu úlohu najednou v jednom vlákně (`--pool=threads`),
 protože Metal nepřežije `fork()`. Vlákno nejde násilně ukončit: zrušený přepis
-se zastaví až na konci rozpoznávání řeči, před diarizací. Opakování jedné
+se zastaví až na konci rozpoznávání řeči, před diarizací (Phonon hned). Opakování jedné
 neúspěšné části (chunku) není na Macu dostupné, přepište soubor znovu.
+
+<a id="phonon-macos"></a>
+**3. Phonon 2.5 (volitelně).** Rychlý model, silný na formální řeč a slabší na
+poradách (viz [Modely](../user/models.md)). Nainstalujete ho takto:
+
+```bash
+scripts/setup_phonon.sh
+```
+
+Skript založí druhé virtuální prostředí `.venv-phonon` (1 GB) a stáhne model do
+`DATA_DIR/models/phonon` (0,3 GB). Potom restartujte worker; máte-li v Enabled
+Models nastavený seznam, zaškrtněte v něm `phonon-2.5`. Dokud model není
+nainstalovaný, aplikace ho nenabízí a přepis ho nikdy sám nestahuje.
+
+- **Proč druhé prostředí:** Phonon potřebuje `transformers` 5, a tím
+  `huggingface-hub` 1.3 nebo novější, kdežto pyannote.audio 3.4 ve workeru
+  potřebuje `huggingface-hub` 0.x. Worker proto spouští Phonon jako samostatný
+  proces. Ten po skončení vrátí všechnu paměť a při zrušení přepisu se do
+  několika sekund zastaví.
+- **`FERMION_DEVICE`** v `.env` vybírá výpočet: `cpu` (výchozí) nebo `mlx`
+  (pak spusťte instalační skript znovu). Nechte `cpu`: na M2 Pro s 16 GB trvalo
+  deset minut zvuku na CPU 9 s a zabralo 1,3 GB paměti, na MLX 15 s a 10,6 GB.
+  Paměť MLX roste s délkou nahrávky a hodinová nahrávka zaplnila paměť a potom
+  swapem i disk. Na CPU stačilo na dvouhodinovou nahrávku 1,6 GB.
+- **`PHONON_VENV`** umístí prostředí jinam. Nastavte ho v `.env`, aby ho viděl
+  skript i worker.
+- **Licence:** Phonon 2.5, Fermion Research, CC-BY-4.0, vychází z NVIDIA
+  Parakeet TDT 0.6B v3. Knihovna `fermion-research` má licenci Apache-2.0.
 
 Ollamu nainstalujte jako nativní aplikaci pro macOS, která GPU Applu využívá,
 a `OLLAMA_BASE_URL` nasměrujte na `http://host.docker.internal:11434/v1`. Na

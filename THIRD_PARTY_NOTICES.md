@@ -17,6 +17,7 @@ from it. Models are downloaded by the operator at installation time.
 | pyannote/segmentation-3.0, pyannote/speaker-diarization-3.1 | pyannote on Hugging Face | MIT; gated, each operator must accept the conditions on Hugging Face with their own account |
 | NVIDIA Parakeet TDT 0.6B v3 | NVIDIA on Hugging Face | CC-BY-4.0 |
 | NVIDIA Canary 1B v2 | NVIDIA on Hugging Face | CC-BY-4.0 |
+| Phonon 2.5 (optional, macOS) | Fermion Research on Hugging Face, based on NVIDIA Parakeet TDT 0.6B v3 (retrained and compressed) | CC-BY-4.0; its NOTICE lists CHiME-6 (CC-BY-SA) among the training audio |
 | Qwen3-ASR 1.7B | Alibaba Cloud (Qwen) on Hugging Face | Apache-2.0 |
 | Silero VAD | snakers4/silero-vad | MIT |
 | LLMs used through Ollama | Chosen by the operator | Per model |
@@ -27,6 +28,7 @@ from it. Models are downloaded by the operator at installation time.
 |---|---|
 | Django | BSD-3-Clause |
 | Celery | BSD-3-Clause |
+| fermion-research (optional, runs Phonon 2.5 on macOS) | Apache-2.0; its Phonon Nano model has a different licence and is not used |
 | Django Channels, Daphne | BSD-3-Clause |
 | django-unfold | MIT |
 | django-auditlog | MIT |
