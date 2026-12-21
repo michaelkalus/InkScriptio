@@ -145,6 +145,10 @@ docker compose --profile tailscale rm -sf tailscale
 sudo rm -rf data/tailscale   # nebo $DATA_DIR/tailscale
 ```
 
+K odebrání zařízení nepoužívejte `tailscale logout` uvnitř sidecaru:
+kontejner se ukončí, jakmile opustí připojený stav, příkaz skončí chybou a
+zařízení v seznamu zůstane. Odstraňte je v administraci.
+
 Chcete-li aktualizovat samotný Tailscale, změňte značku image služby
 `tailscale` v `docker-compose.yml`; verze je připnutá záměrně.
 

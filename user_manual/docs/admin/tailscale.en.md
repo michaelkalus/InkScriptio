@@ -146,6 +146,10 @@ docker compose --profile tailscale rm -sf tailscale
 sudo rm -rf data/tailscale   # or $DATA_DIR/tailscale
 ```
 
+Do not use `tailscale logout` inside the sidecar to remove the device: the
+container stops as soon as it leaves the connected state, the command ends
+with an error and the device stays listed. Remove it in the admin console.
+
 To update Tailscale itself, change the image tag of the `tailscale` service in
 `docker-compose.yml`; the version is pinned on purpose.
 
