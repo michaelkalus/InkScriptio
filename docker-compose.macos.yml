@@ -28,6 +28,7 @@ services:
       # Live transcription runs inside this Linux container on CPU (faster-whisper)
       WHISPER_DEVICE: cpu
       WHISPER_COMPUTE: int8
+      PHONON_MODELS_DIR: /app/models/phonon
     volumes:
       # Tells web whether Phonon 2.5 is installed (scripts/setup_phonon.sh); the worker runs it
       - ${DATA_DIR:-./data}/models/phonon:/app/models/phonon:ro

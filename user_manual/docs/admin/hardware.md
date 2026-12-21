@@ -173,6 +173,11 @@ v jednom procesu běžel Parakeet a po něm WhisperX (MLX a pyannote ve sdílen�
 paměti), takže na Macu s 16 GB nespouštějte současně velký model v Ollamě.
 Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 
+Phonon 2.5 (CPU) zpracoval 58minutovou syntetickou poradu z
+[Měření přesnosti](benchmark.md) za 4 min 4 s, tedy 14x rychleji než reálný
+čas: 46 s trvalo rozpoznání řeči, zbytek diarizace. Proces Phononu potřeboval
+1,4 GB paměti. WER přepisu byla 11,4 % ze souboru AAC (m4a) a 11,1 % z WAV.
+
 <a id="load-benchmark"></a>
 ## Měření zátěže na vlastním serveru
 
@@ -317,7 +322,7 @@ platí jen pro kontejnery, stahování modelů MLX zakáže `MLX_LOCAL_FILES_ONL
 
 Worker zpracovává jednu úlohu najednou v jednom vlákně (`--pool=threads`),
 protože Metal nepřežije `fork()`. Vlákno nejde násilně ukončit: zrušený přepis
-se zastaví až na konci rozpoznávání řeči, před diarizací (Phonon hned). Opakování jedné
+se zastaví až na konci rozpoznávání řeči, před diarizací (Phonon i během rozpoznávání). Opakování jedné
 neúspěšné části (chunku) není na Macu dostupné, přepište soubor znovu.
 
 <a id="phonon-macos"></a>
@@ -336,15 +341,15 @@ nainstalovaný, aplikace ho nenabízí a přepis ho nikdy sám nestahuje.
 - **Proč druhé prostředí:** Phonon potřebuje `transformers` 5, a tím
   `huggingface-hub` 1.3 nebo novější, kdežto pyannote.audio 3.4 ve workeru
   potřebuje `huggingface-hub` 0.x. Worker proto spouští Phonon jako samostatný
-  proces. Ten po skončení vrátí všechnu paměť a při zrušení přepisu se do
-  několika sekund zastaví.
+  proces. Ten po skončení vrátí všechnu paměť a při zrušení přepisu během
+  rozpoznávání řeči se do několika sekund zastaví.
 - **`FERMION_DEVICE`** v `.env` vybírá výpočet: `cpu` (výchozí) nebo `mlx`
   (pak spusťte instalační skript znovu). Nechte `cpu`: na M2 Pro s 16 GB trvalo
   deset minut zvuku na CPU 9 s a zabralo 1,3 GB paměti, na MLX 15 s a 10,6 GB.
   Paměť MLX roste s délkou nahrávky a hodinová nahrávka zaplnila paměť a potom
   swapem i disk. Na CPU stačilo na dvouhodinovou nahrávku 1,6 GB.
 - **`PHONON_VENV`** umístí prostředí jinam. Nastavte ho v `.env`, aby ho viděl
-  skript i worker.
+  skript i worker, a zvolte místo mimo repozitář, jinak skončí v Docker image.
 - **Licence:** Phonon 2.5, Fermion Research, CC-BY-4.0, vychází z NVIDIA
   Parakeet TDT 0.6B v3. Knihovna `fermion-research` má licenci Apache-2.0.
 

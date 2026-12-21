@@ -22,6 +22,7 @@ import logging
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from django.conf import settings
@@ -29,13 +30,18 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 MODEL_KEY = 'phonon-2.5'
-# Model name for the fermion command line, and where it unpacks the model
-FERMION_MODEL = 'phonon-2.5'
+# Where the pinned runtime (requirements-phonon.txt) unpacks the model, and its files
 MODEL_SUBDIR = os.path.join('speech', 'FermionResearch__Phonon-2.5')
+MODEL_NAME = 'model_phonon25_f25x1_48k_int6'
+MODEL_FILES = ('config.json', 'packed_manifest.json', 'model.fermion')
 
 DEVICES = ('cpu', 'mlx')
 # How often a running job looks whether it was cancelled
 POLL_SECONDS = 2.0
+# A stalled process must not block the only local worker: it is killed after twice
+# the length of the recording (it normally needs a tenth of it), at least this long
+MIN_TIMEOUT_SECONDS = 1800
+WAV_BYTES_PER_SECOND = 32000  # 16 kHz, mono, 16 bit
 
 # The runtime is third-party code: it gets these variables only, not the
 # passwords and API keys of the worker.
@@ -50,19 +56,12 @@ def executable() -> Path:
     return Path(settings.PHONON_VENV) / 'bin' / 'fermion'
 
 
+def model_dir() -> Path:
+    return Path(settings.PHONON_MODELS_DIR).absolute() / MODEL_SUBDIR / MODEL_NAME
+
+
 def is_model_installed() -> bool:
-    """
-    True when the unpacked model is in PHONON_MODELS_DIR. The runtime unpacks into
-    a temporary sibling (*.partial) and renames it, so a finished directory is complete.
-    """
-    root = Path(settings.PHONON_MODELS_DIR) / MODEL_SUBDIR
-    try:
-        return any(
-            path.parent.suffix != '.partial' and (path.parent / 'config.json').is_file()
-            for path in root.glob('*/packed_manifest.json')
-        )
-    except OSError:
-        return False
+    return all((model_dir() / name).is_file() for name in MODEL_FILES)
 
 
 def is_runtime_installed() -> bool:
@@ -88,12 +87,15 @@ def _environment(device: str) -> dict:
     return env
 
 
-def _run(command, env, workdir, check_cancel) -> str:
+def _run(command, env, workdir, check_cancel, timeout) -> str:
     """
     Run the command and return its standard output. Output goes to files, a pipe
     could fill up while we wait. check_cancel raises to stop the job; the process
     is killed on any exception.
     """
+    if check_cancel:
+        check_cancel()
+    deadline = time.monotonic() + timeout
     out_path, err_path = Path(workdir) / 'out.json', Path(workdir) / 'err.txt'
     with open(out_path, 'wb') as out, open(err_path, 'wb') as err:
         process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
@@ -105,6 +107,8 @@ def _run(command, env, workdir, check_cancel) -> str:
                 except subprocess.TimeoutExpired:
                     if check_cancel:
                         check_cancel()
+                    if time.monotonic() > deadline:
+                        raise PhononError("Phonon did not finish in time and was stopped.")
         finally:
             if process.poll() is None:
                 process.kill()
@@ -141,10 +145,12 @@ def transcribe(audio_path: str, check_cancel=None) -> list:
         wav_path = os.path.join(workdir, 'audio.wav')
         if not extract_audio_from_video(audio_path, wav_path):
             raise PhononError("The recording could not be converted for Phonon.")
+        size = os.path.getsize(wav_path) if os.path.exists(wav_path) else 0
+        timeout = max(MIN_TIMEOUT_SECONDS, 2 * size / WAV_BYTES_PER_SECOND)
         logger.info("Phonon: transcribing on %s", device)
         output = _run(
-            [str(executable()), 'transcribe', '--json', FERMION_MODEL, wav_path],
-            _environment(device), workdir, check_cancel)
+            [str(executable()), 'transcribe', '--json', str(model_dir()), wav_path],
+            _environment(device), workdir, check_cancel, timeout)
 
     try:
         result = json.loads(output)

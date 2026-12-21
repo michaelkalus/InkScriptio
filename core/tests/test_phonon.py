@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.test import SimpleTestCase, TestCase, override_settings
 
@@ -46,11 +47,13 @@ class PhononInstallation:
         paths.enable()
         self.addCleanup(paths.disable)
 
-    def install_model(self, name='model_x'):
+    def install_model(self, name='model_phonon25_f25x1_48k_int6'):
         path = self.root / 'models' / phonon.MODEL_SUBDIR / name
         path.mkdir(parents=True)
         (path / 'config.json').write_text('{}')
         (path / 'packed_manifest.json').write_text('{}')
+        (path / 'model.fermion').write_bytes(b'x')
+        return path
 
     def install_runtime(self, body=''):
         """The body runs with sys, json, os and time imported."""
@@ -78,9 +81,24 @@ class PhononAvailabilityTests(PhononInstallation, SimpleTestCase):
         self.install_runtime()
         self.assertFalse(self.available(LINUX))
 
-    def test_unfinished_unpacking_is_not_a_model(self):
-        self.install_model('model_x.partial')
+    def test_only_the_complete_model_of_the_pinned_runtime_counts(self):
+        self.install_model('model_phonon25_f25x1_48k_int6.partial')
+        self.install_model('model_of_another_version')
         self.assertFalse(phonon.is_model_installed())
+        path = self.install_model()
+        self.assertTrue(phonon.is_model_installed())
+        (path / 'model.fermion').unlink()
+        self.assertFalse(phonon.is_model_installed())
+
+    def test_web_container_looks_where_the_model_is_mounted(self):
+        compose = (Path(settings.BASE_DIR) / 'docker-compose.macos.yml').read_text(encoding='utf-8')
+        self.assertIn('/models/phonon:/app/models/phonon:ro', compose)
+        self.assertIn('PHONON_MODELS_DIR: /app/models/phonon', compose)
+
+    def test_native_environments_stay_out_of_the_image(self):
+        ignored = (Path(settings.BASE_DIR) / '.dockerignore').read_text(encoding='utf-8').splitlines()
+        self.assertIn('.venv-macos/', ignored)
+        self.assertIn('.venv-phonon/', ignored)
 
     def test_diagnostics_list_it_only_when_available(self):
         status = {'ok': True, 'message': 'ok'}
@@ -124,7 +142,7 @@ class PhononTranscribeTests(PhononInstallation, SimpleTestCase):
         with mock.patch.dict(os.environ, {'SECRET_KEY': 'x', 'DB_PASSWORD': 'x'}):
             phonon.transcribe('/a.wav')
         args, env = json.loads((self.root / 'seen').read_text())
-        self.assertEqual(args[:3], ['transcribe', '--json', 'phonon-2.5'])
+        self.assertEqual(args[:3], ['transcribe', '--json', str(phonon.model_dir())])
         self.assertTrue(args[3].endswith('.wav'))
         self.assertEqual(env['FERMION_DEVICE'], 'cpu')
         self.assertEqual(env['FERMION_CACHE_DIR'], str(self.root / 'models'))
@@ -166,6 +184,19 @@ class PhononTranscribeTests(PhononInstallation, SimpleTestCase):
     def test_unknown_device(self):
         with self.assertRaisesRegex(phonon.PhononError, 'FERMION_DEVICE'):
             phonon.transcribe('/a.wav')
+
+    def test_cancelled_before_start_is_not_launched(self):
+        self.install_runtime(f'open({str(self.root / "ran")!r}, "w")')
+        with self.assertRaisesRegex(RuntimeError, 'cancelled by user'):
+            phonon.transcribe('/a.wav', check_cancel=mock.Mock(
+                side_effect=RuntimeError('Transcription cancelled by user')))
+        self.assertFalse((self.root / 'ran').exists())
+
+    def test_stalled_process_is_killed(self):
+        self.install_runtime('time.sleep(60)')
+        with mock.patch.object(phonon, 'MIN_TIMEOUT_SECONDS', 0.2):
+            with self.assertRaisesRegex(phonon.PhononError, 'did not finish'):
+                phonon.transcribe('/a.wav')
 
     def test_cancel_kills_the_process(self):
         pid_file = self.root / 'pid'
