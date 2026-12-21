@@ -556,17 +556,28 @@ class McpProtocolTest(ApiV1ReadTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json()['error']['code'], -32602)
 
-    @override_settings(OIDC_RP_CLIENT_ID='client')
     def test_session_refresh_skips_exactly_mcp(self):
         """A stale OIDC session must not turn a GET /mcp into a redirect instead of 405."""
         middleware = ConditionalSessionRefresh(lambda r: None)
         factory = RequestFactory()
+
+        def request_for(path):
+            request = factory.get(path)
+            request.session = {}
+            return request
+
         parent = 'mozilla_django_oidc.middleware.SessionRefresh.process_request'
-        with mock.patch(parent, return_value='redirect') as refresh:
-            self.assertIsNone(middleware.process_request(factory.get('/mcp')))
+        metadata = {'authorization_endpoint': 'https://idp.example/authorize'}
+        with mock.patch('accounts.oidc.sso_configured', return_value=True), \
+                mock.patch('accounts.oidc.is_oidc_session', return_value=True), \
+                mock.patch('accounts.oidc.past_hard_deadline', return_value=False), \
+                mock.patch('accounts.oidc.get_provider_metadata', return_value=metadata), \
+                mock.patch.object(ConditionalSessionRefresh, 'is_refreshable_url', return_value=True), \
+                mock.patch(parent, return_value='redirect') as refresh:
+            self.assertIsNone(middleware.process_request(request_for('/mcp')))
             refresh.assert_not_called()
             for path in ('/mcpx', '/mcp/other', '/en/'):
-                self.assertEqual(middleware.process_request(factory.get(path)), 'redirect', path)
+                self.assertEqual(middleware.process_request(request_for(path)), 'redirect', path)
 
     def test_header_mismatch_does_not_echo_boolean_id(self):
         response = self.post({'jsonrpc': '2.0', 'id': True, 'method': 'tools/list'},
