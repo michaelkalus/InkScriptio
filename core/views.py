@@ -1649,6 +1649,16 @@ def retry_failed_chunk(request, pk, chunk_index):
         messages.error(request, _("Retrying a single part is not available on the macOS worker. Transcribe the file again instead."))
         return detail
 
+    # The retry always runs WhisperX, whatever model the transcription records.
+    # The worker checks the enabled list again right before inference.
+    try:
+        check_method(request.user, Transcription.WhisperModel.WHISPERX, Transcription.Strategy.LOCAL)
+    except MethodNotAllowed as exc:
+        logger.info("retry_failed_chunk: refused for transcription %s: %s", transcription.pk, exc.reason)
+        messages.error(request, _("This part cannot be retried because WhisperX is not available. "
+                                  "Start a new transcription of the file with another model instead."))
+        return detail
+
     # The failed entry stays until the worker has published the recovered text
     # (retry_single_chunk removes it), so a lost task never hides the gap. It
     # is only marked as being retried; check and mark happen under one row
