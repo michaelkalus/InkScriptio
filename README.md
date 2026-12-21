@@ -101,7 +101,7 @@ InkScriptio does and does not do.
 | Export | TXT, PDF and DOCX from the interface; SRT and VTT through the device API |
 | Users and access | Local accounts, Microsoft Entra ID (Azure AD) SSO with group restriction, per-user API keys, per-user data isolation |
 | Administration | Enabled-model management, secure mode (cloud processing disabled), retention policies, audit log, usage report, system diagnostics, queue monitoring |
-| Deployment | Docker Compose with PostgreSQL, Redis, Celery workers and an ASGI server; optional Nginx and Ollama profiles |
+| Deployment | Docker Compose with PostgreSQL, Redis, Celery workers and an ASGI server; optional Nginx, Ollama and [Tailscale](user_manual/docs/admin/tailscale.en.md) (private remote access) profiles |
 
 Optional cloud speech-to-text providers: OpenAI Whisper API, Google Cloud
 Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 and Deepgram Nova-3.
@@ -234,6 +234,7 @@ More detail: [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flo
 |---|---|
 | [Installation](user_manual/docs/admin/installation.en.md) | Step-by-step setup, required settings, first login, model downloads |
 | [Configuration](user_manual/docs/admin/configuration.en.md) | Diarization, Ollama, SSO, reverse proxy and HTTPS, cloud providers, data directories |
+| [Remote access via Tailscale](user_manual/docs/admin/tailscale.en.md) | Optional private HTTPS access from your own devices without a public IP address |
 | [Transcription languages](user_manual/docs/admin/languages.en.md) | Which model supports which language, how to enable languages |
 | [Hardware and platforms](user_manual/docs/admin/hardware.en.md) | GPU and VRAM guidance, CPU-only and macOS, measurements |
 | [Privacy and data flow](user_manual/docs/admin/privacy-and-data-flow.en.md) | What leaves the server and when, secure mode, retention, network requirements |

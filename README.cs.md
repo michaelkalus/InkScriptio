@@ -96,7 +96,7 @@ a co ne, popisuje stránka
 | Export | TXT, PDF a DOCX z rozhraní; SRT a VTT přes API pro zařízení |
 | Uživatelé a přístup | Lokální účty, SSO přes Microsoft Entra ID (Azure AD) s omezením na skupiny, uživatelské API klíče, oddělení dat jednotlivých uživatelů |
 | Administrace | Správa povolených modelů, zabezpečený režim (cloudové zpracování vypnuto), pravidla uchovávání dat, auditní log, přehled využití, diagnostika systému, sledování front |
-| Nasazení | Docker Compose s PostgreSQL, Redisem, Celery workery a ASGI serverem; volitelné profily Nginx a Ollama |
+| Nasazení | Docker Compose s PostgreSQL, Redisem, Celery workery a ASGI serverem; volitelné profily Nginx, Ollama a [Tailscale](user_manual/docs/admin/tailscale.md) (soukromý vzdálený přístup) |
 
 Volitelní cloudoví poskytovatelé převodu řeči na text: OpenAI Whisper API,
 Google Cloud Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 a Deepgram Nova-3.
@@ -230,6 +230,7 @@ Více informací: [Soukromí a tok dat](user_manual/docs/admin/privacy-and-data-
 |---|---|
 | [Instalace](user_manual/docs/admin/installation.md) | Postup krok za krokem, povinná nastavení, první přihlášení, stažení modelů |
 | [Konfigurace](user_manual/docs/admin/configuration.md) | Rozlišení mluvčích, Ollama, SSO, reverzní proxy a HTTPS, cloudoví poskytovatelé, datové adresáře |
+| [Vzdálený přístup přes Tailscale](user_manual/docs/admin/tailscale.md) | Volitelný soukromý přístup přes HTTPS z vlastních zařízení bez veřejné IP adresy |
 | [Jazyky přepisu](user_manual/docs/admin/languages.md) | Který model podporuje který jazyk, jak jazyky povolit |
 | [Hardware a platformy](user_manual/docs/admin/hardware.md) | Doporučení ke GPU a VRAM, provoz jen na CPU a na macOS, měření |
 | [Soukromí a tok dat](user_manual/docs/admin/privacy-and-data-flow.md) | Co a kdy opouští server, zabezpečený režim, uchovávání dat, síťové požadavky |

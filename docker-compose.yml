@@ -212,3 +212,37 @@ services:
       - ${DATA_DIR:-./data}/static:/app/staticfiles:ro
     depends_on:
       - web
+
+  # Private remote access over the user's own tailnet (no host install, no
+  # public IP). Tailscale Serve terminates HTTPS and proxies to http://web:8000
+  # over the compose network; nothing else is published to the tailnet.
+  # Userspace networking: no NET_ADMIN, no /dev/net/tun, no privileged mode.
+  # Keep the sidecar in its OWN network namespace: userspace tailscaled forwards
+  # inbound tailnet ports to its loopback, so "network_mode: service:web" would
+  # expose daphne directly, bypassing Serve. For the same reason nothing may
+  # listen inside this container (no health or metrics endpoint).
+  tailscale:
+    image: tailscale/tailscale:v1.106.4
+    restart: unless-stopped
+    profiles:
+      - tailscale
+    environment:
+      # Needed for the first login only; the identity then lives in the state dir
+      TS_AUTHKEY: "${TAILSCALE_AUTHKEY:-}"
+      TS_HOSTNAME: "${TAILSCALE_HOSTNAME:-inkscriptio}"
+      TS_AUTH_ONCE: "true"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - ${DATA_DIR:-./data}/tailscale:/var/lib/tailscale
+      - ./docker/tailscale:/config:ro
+    depends_on:
+      - web
+    healthcheck:
+      # Exits non-zero while logged out, stopped or still starting
+      test: ["CMD-SHELL", "tailscale status --peers=false >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s

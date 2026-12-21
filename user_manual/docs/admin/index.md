@@ -14,6 +14,7 @@ InkScriptio běží jako sada kontejnerů (webová aplikace, PostgreSQL, Redis a
 | Měnit nastavení za běhu: modely, retenci, secure mode, živý přepis, demo odkaz | [Site Settings](site-settings.md) |
 | Zakládat účty, posílat odkazy na heslo, omezit nebo deaktivovat uživatele | [Uživatelé](users.md) |
 | Vybrat hardware nebo zjistit, co poběží bez GPU | [Hardware a platformy](hardware.md) |
+| Zpřístupnit aplikaci na dálku bez veřejné IP adresy a reverzní proxy | [Vzdálený přístup přes Tailscale](tailscale.md) |
 | Zálohovat, aktualizovat, sledovat provoz a řešit potíže | [Provoz](operations.md) |
 | Vědět, co se ukládá, co opouští server a jak funguje mazání | [Soukromí a tok dat](privacy-and-data-flow.md) |
 
