@@ -242,7 +242,8 @@ Outbound connections the **server** makes:
 | GitHub (`github.com`) | First use of local live transcription downloads the Silero VAD model code through `torch.hub` | The download is cached in `DATA_DIR/torch_cache`; afterwards no connection is needed |
 | Your Ollama server | Summaries | Required for summaries |
 | Your SMTP server | Emails | Leave SMTP unconfigured |
-| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | SSO sign-in, organization SharePoint links | Do not configure SSO / SharePoint |
+| Identity provider (`OIDC_ISSUER`, for Entra ID `login.microsoftonline.com`) | SSO sign-in: configuration document, signing keys, code-for-token exchange | Do not configure SSO |
+| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | Organization SharePoint links | Do not configure SharePoint |
 | URLs entered by users | "Upload by URL" | Private and internal addresses are refused by default |
 | Cloud providers | Only on the cloud path described above | Do not configure provider keys |
 

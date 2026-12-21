@@ -82,7 +82,7 @@ Otevřete `http://<host>:8000` (port lze změnit proměnnou `WEB_PORT`).
    Redis/Celery, Ollamu a e-mail.
 5. Vytvořte uživatelům účty v sekci **Users** (viz [Uživatelé](users.md)),
    nebo nastavte
-   [jednotné přihlášení](configuration.md#jednotne-prihlaseni-microsoft-entra-id).
+   [jednotné přihlášení](sso.md).
 
 Každé pole na stránce popisuje [Site Settings](site-settings.md).
 

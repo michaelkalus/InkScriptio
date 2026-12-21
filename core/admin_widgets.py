@@ -14,11 +14,15 @@ Admin-facing strings are translatable (the admin follows the active language).
 No inline scripts are emitted (CSP-friendly).
 """
 
+import re
+
 from django import forms
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 from unfold.widgets import UnfoldAdminTextInputWidget
+
+from accounts.oidc_claims import normalize_domains
 
 
 class ModelChoiceCheckboxWidget(forms.Widget):
@@ -144,3 +148,38 @@ class ModelListField(forms.Field):
         if self.required and not cleaned:
             raise forms.ValidationError(self.error_messages['required'], code='required')
         return cleaned
+
+
+_DOMAIN_RE = re.compile(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$')
+
+
+class DomainListField(forms.Field):
+    """Form field storing a JSON list of email domains, edited as plain text.
+
+    Shown as "example.com, acme.cz"; split on commas and whitespace, lower-cased
+    and de-duplicated. An entry without a dot or with characters outside
+    [a-z0-9.-] is rejected.
+    """
+
+    widget = UnfoldAdminTextInputWidget
+
+    def prepare_value(self, value):
+        if isinstance(value, (list, tuple)):
+            return ', '.join(str(item) for item in value)
+        return value or ''
+
+    def to_python(self, value):
+        if not value:
+            return []
+        return normalize_domains(re.split(r'[,\s]+', str(value)))
+
+    def clean(self, value):
+        domains = self.to_python(value)
+        for domain in domains:
+            if not _DOMAIN_RE.match(domain):
+                raise forms.ValidationError(
+                    gettext('"%(domain)s" is not a valid email domain (example: example.com).'),
+                    code='invalid', params={'domain': domain})
+        if self.required and not domains:
+            raise forms.ValidationError(self.error_messages['required'], code='required')
+        return domains

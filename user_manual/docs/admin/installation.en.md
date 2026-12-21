@@ -82,7 +82,7 @@ Open `http://<host>:8000` (the port is configurable with `WEB_PORT`).
    files, Redis/Celery, Ollama and email.
 5. Create accounts for your users under **Users** (see [Users](users.md)), or
    configure
-   [single sign-on](configuration.md#single-sign-on-microsoft-entra-id).
+   [single sign-on](sso.md).
 
 Every field on the page is described in [Site Settings](site-settings.md).
 

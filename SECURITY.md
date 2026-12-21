@@ -56,9 +56,18 @@ Operators should know the following before exposing an instance:
   integrity hashes; Tailwind's CDN build and wavesurfer.js are not, and the
   Content Security Policy therefore allows `unsafe-eval`. Bundling the assets
   is planned.
-- **SSO accounts are linked by email address** on first sign-in, and an empty
-  allowed-group list admits the whole tenant. See the SSO notes in
-  [Configuration](user_manual/docs/admin/configuration.en.md#single-sign-on-microsoft-entra-id).
+- **SSO trusts the provider's email address.** Accounts are bound to the
+  identity at the provider (issuer + subject), and an existing account with
+  the same email is bound only once an administrator allows it. Allowed email
+  domains rely on the email claim: Google's is used only when
+  `email_verified` is true, while Entra ID and AD FS send no such flag and
+  their address is trusted because the tenant controls it, so use a
+  tenant-specific issuer. Empty allowed groups and domains admit everybody who
+  can sign in at the provider (Google requires a domain). Removing a user at the provider takes effect
+  within 15 minutes for a browsing user, but only after
+  `OIDC_MAX_UNCHECKED_SECONDS` (default 8 hours) for a tab that never loads a
+  page; deactivate the account for immediate effect. See
+  [Single sign-on](user_manual/docs/admin/sso.en.md).
 - **Model files are trusted code.** Speech and diarization models are
   downloaded from Hugging Face (and the Silero VAD model from GitHub) and
   loaded with PyTorch, which can execute code contained in a checkpoint. Only

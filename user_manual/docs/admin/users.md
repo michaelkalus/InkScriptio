@@ -39,10 +39,13 @@ je u nich odmítnuta.
 
 ## Účty vytvořené přes jednotné přihlášení
 
-Je-li zapnuté SSO a povoleno **`sso_auto_create_users`**, účet vznikne při
-prvním přihlášení přes SSO:
+Je-li zapnuté SSO (nastavení popisuje kapitola
+[Jednotné přihlášení (SSO)](sso.md)) a povoleno **`sso_auto_create_users`**,
+účet vznikne při prvním přihlášení přes SSO, pokud uživatel splní povolené
+skupiny a domény:
 
-- uživatelské jméno i e-mail jsou adresa od poskytovatele identity;
+- uživatelské jméno i e-mail jsou adresa od poskytovatele identity (claim
+  `OIDC_EMAIL_CLAIM`, výchozí `email`);
 - účet nemá lokální heslo a je označen `is_sso_user`;
 - jméno a příjmení se při každém přihlášení aktualizují podle poskytovatele
   identity;
@@ -146,7 +149,10 @@ shrnutí, štítky, vlastní šablony a API klíče. Nelze to vrátit. Audit zaz
 smazání s počtem odstraněných souborů.
 
 Odebrání osoby z adresáře nedeaktivuje její účet v InkScriptiu ani její API
-klíče. Deaktivujte účet zde jako součást odchodu uživatele. Klíče pro čtení
+klíče. Deaktivujte účet zde jako součást odchodu uživatele. U přihlášení přes
+SSO navíc může už otevřená relace po zablokování u poskytovatele běžet ještě
+až 8 hodin (viz [Odchod uživatele](sso.md#odchod-uzivatele)); deaktivace ji
+ukončí hned. Klíče pro čtení
 navíc přestanou číst samy, jakmile se vlastník déle než
 `api_read_sign_in_max_age_days` (výchozí 30 dní) nepřihlásí do webu; nahrávací
 klíče (`upload`) dál fungují až do deaktivace.
