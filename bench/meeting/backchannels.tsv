@@ -1,0 +1,90 @@
+bc-001	S2	Přesně.	anchor=1-009;pos=0.5
+bc-002	S3	Hm, ano.	anchor=1-015;pos=0.61
+bc-003	S5	Ano.	anchor=1-018;pos=0.73
+bc-004	S4	Přesně tak.	anchor=2-002;pos=0.66
+bc-005	S1	Ano.	anchor=2-005;pos=0.68
+bc-006	S4	Přesně tak.	anchor=2-006;pos=0.48
+bc-007	S5	Ja.	anchor=2-007;pos=0.36
+bc-008	S5	Ja.	anchor=2-010;pos=0.43
+bc-009	S1	Rozumím.	anchor=2-014;pos=0.38
+bc-010	S4	Jo, jo.	anchor=2-016;pos=0.68
+bc-011	S5	Ano.	anchor=2-020;pos=0.76
+bc-012	S5	Ano.	anchor=2-021;pos=0.42
+bc-013	S5	Ja.	anchor=2-022;pos=0.75
+bc-014	S5	Ja.	anchor=2-024;pos=0.67
+bc-015	S4	Přesně tak.	anchor=2-026;pos=0.78
+bc-016	S2	Jasně.	anchor=2-028;pos=0.43
+bc-017	S2	Jo.	anchor=3-002;pos=0.36
+bc-018	S6	Dobře.	anchor=3-003;pos=0.47
+bc-019	S1	Dobře.	anchor=3-008;pos=0.54
+bc-020	S4	No jo.	anchor=3-011;pos=0.78
+bc-021	S5	Ano.	anchor=3-013;pos=0.56
+bc-022	S6	Ano.	anchor=3-022;pos=0.53
+bc-023	S5	Ano.	anchor=3-025;pos=0.57
+bc-024	S5	Ano.	anchor=3-030;pos=0.44
+bc-025	S2	Jo, jo.	anchor=4-005;pos=0.42
+bc-026	S4	Jo.	anchor=4-006;pos=0.4
+bc-027	S5	Dobře.	anchor=4-008;pos=0.59
+bc-028	S4	Jo.	anchor=4-013;pos=0.38
+bc-029	S2	Jo, jo.	anchor=4-016;pos=0.42
+bc-030	S4	No jo.	anchor=4-024;pos=0.62
+bc-031	S5	Ano.	anchor=4-027;pos=0.4
+bc-032	S5	Ano.	anchor=4-028;pos=0.57
+bc-033	S3	Ano.	anchor=4-033;pos=0.41
+bc-034	S4	No jo.	anchor=4b-001;pos=0.57
+bc-035	S2	Jasně.	anchor=4b-011;pos=0.44
+bc-036	S6	Jasně.	anchor=4b-013;pos=0.42
+bc-037	S6	Ano.	anchor=4b-017;pos=0.69
+bc-038	S4	Jo.	anchor=4b-018;pos=0.66
+bc-039	S4	No jo.	anchor=4b-020;pos=0.76
+bc-040	S3	Aha.	anchor=4b-025;pos=0.59
+bc-041	S6	Jasně.	anchor=5-002;pos=0.64
+bc-042	S6	Dobře.	anchor=5-008;pos=0.71
+bc-043	S4	Jo, jo.	anchor=5-023;pos=0.44
+bc-044	S5	Ja.	anchor=5-024;pos=0.68
+bc-045	S1	Jasně.	anchor=5-028;pos=0.56
+bc-046	S3	Jasně.	anchor=5-031;pos=0.55
+bc-047	S3	Jasně.	anchor=5b-004;pos=0.39
+bc-048	S1	Dobře.	anchor=5b-015;pos=0.56
+bc-049	S3	Aha.	anchor=5b-019;pos=0.57
+bc-050	S6	Ano.	anchor=5b-021;pos=0.57
+bc-051	S4	Jo.	anchor=5b-023;pos=0.73
+bc-052	S1	Rozumím.	anchor=5b-028;pos=0.7
+bc-053	S3	Hm, ano.	anchor=5b-030;pos=0.75
+bc-054	S5	Ja.	anchor=5b-038;pos=0.39
+bc-055	S4	Přesně tak.	anchor=6-005;pos=0.53
+bc-056	S1	Dobře.	anchor=6-011;pos=0.43
+bc-057	S3	Ano.	anchor=6-023;pos=0.42
+bc-058	S5	Dobře.	anchor=6-025;pos=0.63
+bc-059	S6	Ano.	anchor=6-027;pos=0.65
+bc-060	S4	Jo, jo.	anchor=6-029;pos=0.6
+bc-061	S3	Ano.	anchor=6b-001;pos=0.36
+bc-062	S1	Dobře.	anchor=6b-002;pos=0.55
+bc-063	S2	Jo.	anchor=6b-005;pos=0.36
+bc-064	S2	Přesně.	anchor=6b-011;pos=0.58
+bc-065	S6	Jasně.	anchor=6b-013;pos=0.47
+bc-066	S5	Dobře.	anchor=6b-014;pos=0.38
+bc-067	S3	Hm, ano.	anchor=6b-018;pos=0.65
+bc-068	S5	Ano.	anchor=6b-023;pos=0.72
+bc-069	S6	Dobře.	anchor=6b-031;pos=0.59
+bc-070	S6	Ano.	anchor=6b-035;pos=0.74
+bc-071	S2	Jasně.	anchor=6b-037;pos=0.7
+bc-072	S3	Aha.	anchor=7-001;pos=0.41
+bc-073	S6	Ano.	anchor=7-003;pos=0.6
+bc-074	S4	Přesně tak.	anchor=7-010;pos=0.7
+bc-075	S1	Ano.	anchor=7-023;pos=0.46
+bc-076	S3	Ano.	anchor=7-031;pos=0.7
+bc-077	S6	Ano.	anchor=7-034;pos=0.6
+bc-078	S2	Jo, jo.	anchor=7b-001;pos=0.5
+bc-079	S6	Dobře.	anchor=7b-002;pos=0.66
+bc-080	S4	Přesně tak.	anchor=7b-006;pos=0.58
+bc-081	S3	Jasně.	anchor=7b-011;pos=0.77
+bc-082	S2	Jo, jo.	anchor=7b-022;pos=0.41
+bc-083	S2	Jo, jo.	anchor=7b-029;pos=0.55
+bc-084	S2	Jo.	anchor=8-009;pos=0.54
+bc-085	S3	Jasně.	anchor=8-011;pos=0.7
+bc-086	S2	Přesně.	anchor=8-012;pos=0.41
+bc-087	S2	Jo, jo.	anchor=8-016;pos=0.45
+bc-088	S2	Jo, jo.	anchor=8-019;pos=0.75
+bc-089	S2	Jo.	anchor=8-020;pos=0.42
+bc-090	S5	Ano.	anchor=8-036;pos=0.5

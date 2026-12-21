@@ -38,6 +38,8 @@ and set `OLLAMA_NUM_PARALLEL=1`, or run Ollama on a second GPU or host.
 
 ## Measurements
 
+How we measure accuracy, and how to repeat the measurement with any model, is described on [Measuring accuracy](benchmark.md).
+
 Single runs on one machine: **NVIDIA RTX 3060 12 GB**, chunk length 10 minutes,
 models loaded from disk for each job (as in normal operation). Times are wall
 clock from upload to finished transcript.

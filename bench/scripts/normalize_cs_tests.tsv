@@ -1,0 +1,82 @@
+# input	expected (normalize(input, "norm") joined by spaces)
+# dates and ordinals
+patnáctého ledna 2027	15 ledna 2027
+15. ledna 2027	15 ledna 2027
+Go-live máme na patnáctého ledna dva tisíce dvacet sedm.	go live máme na 15 ledna 2027
+dvaadvacátého	22
+22.	22
+do dvacátého	do 20
+dvacátého druhého prosince	22 prosince
+sedmnáctého začínají testy	17 začínají testy
+šestého až devátého ledna	6 až 9 ledna
+první bod, druhá věc, třetí riziko	1 bod 2 věc 3 riziko
+# amounts
+dvanáct tisíc čtyři sta palet	12400 palet
+12 400 palet	12400 palet
+12400 palet	12400 palet
+osm milionů čtyři sta tisíc	8400000
+8 milionů 400 000	8400000
+8 400 000 Kč	8400000 korun
+6 milionů 200 tisíc	6200000
+z šesti milionů dvě stě tisíc	z 6200000
+dva miliony sto tisíc	2100000
+2 100 000	2100000
+jedenáct milionů pět set dvacet tisíc ročně	11520000 ročně
+osmdesát šest tisíc korun	86000 korun
+86 000 Kč	86000 korun
+sedmdesát osm tisíc čtyři sta korun	78400 korun
+tisíc dvě stě položek	1200 položek
+přes 1200 položek	přes 1200 položek
+čtyři sta padesát tisíc	450000
+450 tisíc	450000
+# grouped digits read aloud (ICO, phone, codes) become one token
+dvacet sedm, osmdesát čtyři, devadesát jedna, nula pět dva	278491052
+278491052	278491052
+27 84 91 052	278491052
+P 26 015	p 26015
+P26015	p 26015
+nula čtyři pět dva	0452
+0452	0452
+# percent, times, decimals
+patnáct procent	15 procent
+15%	15 procent
+15 %	15 procent
+osmdesát dva procent	82 procent
+82%	82 procent
+o třicet procent víc	o 30 procent víc
+dvě stě čtyřicet pět krát čtyři lidi krát osm hodin	245 krát 4 lidi krát 8 hodin
+245 x 4 lidi x 8 hodin	245 krát 4 lidi krát 8 hodin
+245 × 4	245 krát 4
+nula celá pět procenta	0 celá 5 procent
+0,5 %	0 celá 5 procent
+15ti minut	15 minut
+# small numbers and times of day
+v devět je u nás nejhorší	v 9 je u nás nejhorší
+V 9 je u nás nejhorší	v 9 je u nás nejhorší
+čtvrtek v deset jo	čtvrtek v 10 jo
+tři nové vysokozdvižné vozíky	3 nové vysokozdvižné vozíky
+# words that must NOT change
+v pátek	v pátek
+čtvrt roku	čtvrt roku
+jednou týdně	jednou týdně
+bysme to zvládli	bysme to zvládli
+novej sklad	novej sklad
+lidi dělaj přesčasy	lidi dělaj přesčasy
+# fillers
+Jo, já mám. Ehm, tam je v bodě tři špatně to číslo.	jo já mám tam je v bodě 3 špatně to číslo
+# units
+s osmi tisíci metry čtverečními	s 8000 m²
+s 8000 m2	s 8000 m²
+s 8 000 m²	s 8000 m²
+pět tisíc pět set metrů čtverečních	5500 m²
+# spelled letters
+číslo zakázky je pé dvacet šest tisíc patnáct	číslo zakázky je p 26015
+číslo zakázky je P26015	číslo zakázky je p 26015
+číslo zakázky je P26 015	číslo zakázky je p 26015
+verze dva tečka čtyři	verze 2 celá 4
+Verze 2.4 pořád	verze 2 celá 4 pořád
+do třicátého prvního března 2027	do 31 března 2027
+# sentence ends stop numbers
+Cena je kolem šedesáti tisíc. Šedesát tisíc to v rozpočtu	cena je kolem 60000 60000 to v rozpočtu
+místo tří sekund čtyři. Jedna sekunda navíc	místo 3 sekund 4 1 sekunda navíc
+v jedenáct? Jedenáct je pro mě	v 11 11 je pro mě

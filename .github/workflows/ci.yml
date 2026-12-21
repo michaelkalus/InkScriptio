@@ -47,6 +47,16 @@ jobs:
         run: python manage.py collectstatic --noinput
       - name: Tests
         run: python manage.py test
+      - name: Benchmark normaliser and scorer self-check
+        run: |
+          python -I bench/scripts/normalize_cs.py --test bench/scripts/normalize_cs_tests.tsv
+          pip install -r bench/requirements-score.txt
+          mkdir -p /tmp/oracle/meeting_v2 && cp bench/meeting/reference/meeting_v2.ref.txt /tmp/oracle/meeting_v2/oracle.txt
+          python -I bench/meeting/scripts/score_meeting.py bench/meeting/reference/meeting_v2.segments.json /tmp/oracle \
+            | tee /tmp/oracle.out
+          grep -E '^oracle +0\.0% +0\.0%' /tmp/oracle.out
+          python -I bench/parliament/score_parliament.py bench/parliament/reference/parliament_v1.segments.json \
+            bench/parliament/reference/parliament_v1.ref.txt | grep -c 'WER=  0.0%' | grep -qx 2
       - name: Deployment check with production-like settings
         env:
           DEBUG: "False"
