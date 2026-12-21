@@ -114,7 +114,8 @@ kdo se na port dostane, na všeobecně známý community string `public`.
   třikrát a jednotlivé neúspěšné chunky lze zopakovat ze stránky přepisu.
   Parakeet a Canary uvedou chunk bez výstupu modelu jako chybějící; takový
   chunk nelze zopakovat samostatně. Totéž platí pro neúspěšné chunky
-  Qwen3-ASR (opakování jednoho chunku přepisuje přes WhisperX).
+  Qwen3-ASR (opakování jednoho chunku přepisuje přes WhisperX). Když WhisperX
+  není mezi povolenými modely, opakování se odmítne.
 - Úlohy nemají žádný globální časový limit. Zaseknutou úlohu lze zrušit
   z rozhraní nebo restartem workeru (`docker compose restart celery-local`).
 

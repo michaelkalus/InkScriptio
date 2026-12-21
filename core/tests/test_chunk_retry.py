@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core import tasks
-from core.models import MediaFile, Transcription, TranscriptionLog
+from core.models import MediaFile, SiteSettings, Transcription, TranscriptionLog
 from core.tests.test_automation_wiring import WiringBase
 from core.utils import chunk_result_entry, merge_chunk_results
 
@@ -234,6 +234,19 @@ class RetryTaskTest(WiringBase):
         self.assertEqual(t.failed_chunks, [])
         self.assertEqual(t.status, Transcription.Status.COMPLETED)
         evaluate.assert_called_once()
+
+    def test_whisperx_disabled_after_queueing_is_refused_before_any_work(self):
+        t = self.make([self.marked()])
+        SiteSettings.objects.update_or_create(pk=1, defaults={'enabled_local_models': ['turbo']})
+        evaluate = self.run_retry(t, 1, [seg(10, 590, 'b')])
+        self.cut.assert_not_called()
+        self.split.assert_not_called()
+        self.model.assert_not_called()
+        evaluate.assert_not_called()
+        self.assertEqual(t.text, 'a c')
+        self.assertEqual(len(t.failed_chunks), 1)
+        self.assertNotIn('retry_requested_at', t.failed_chunks[0])
+        self.assertNotIn('retry_token', t.failed_chunks[0])
 
     def test_audio_is_cut_by_the_stored_range_not_by_current_settings(self):
         t = self.make([self.marked(start=600, end=1205)])
@@ -561,6 +574,33 @@ class RetryViewTest(WiringBase):
         response = self.client.get(self.detail)
         self.assertContains(response, 'Retrying this part')
         self.assertNotContains(response, self.url)
+
+    def assert_refused(self, delay):
+        before = list(self.t.failed_chunks)
+        response = self.client.post(self.url, follow=True)
+        self.assertContains(response, 'WhisperX is not enabled')
+        delay.assert_not_called()
+        self.t.refresh_from_db()
+        self.assertEqual(self.t.failed_chunks, before)
+
+    @patch('core.tasks.retry_single_chunk.delay')
+    def test_disabled_whisperx_is_refused_and_the_entry_is_not_marked(self, delay):
+        SiteSettings.objects.update_or_create(pk=1, defaults={'enabled_local_models': ['turbo']})
+        self.assert_refused(delay)
+
+    @patch('core.tasks.retry_single_chunk.delay')
+    def test_offline_install_without_files_under_the_whisperx_key_can_retry(self, delay):
+        # Offline installs hold large-v3, and maybe only the worker sees it.
+        with patch('core.transcription_policy.is_whisper_model_available', return_value=False):
+            self.client.post(self.url)
+        delay.assert_called_once()
+
+    @patch('core.tasks.retry_single_chunk.delay')
+    def test_enabled_whisperx_is_retried_when_the_list_is_restricted(self, delay):
+        SiteSettings.objects.update_or_create(
+            pk=1, defaults={'enabled_local_models': ['turbo', 'whisperx-large-v3']})
+        self.client.post(self.url)
+        delay.assert_called_once()
 
     @patch('core.tasks.retry_single_chunk.delay')
     def test_second_request_does_not_queue_again_and_keeps_the_first_mark(self, delay):
