@@ -43,7 +43,7 @@ class BatchUploadBase(TestCase):
             'whisper_model': defaults['model'],
         }
         self.validate = self._patch('core.utils.validate_content_is_media', return_value=VALID)
-        self._patch('core.views.is_whisper_model_available', return_value=True)
+        self._patch('core.transcription_policy.is_whisper_model_available', return_value=True)
         self.delay = self._patch('core.tasks.transcribe_audio.delay', return_value=mock.Mock(id='task-1'))
         self._patch('core.views.subprocess.run', return_value=mock.Mock(returncode=0, stdout='12.0\n'))
 

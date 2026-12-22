@@ -59,6 +59,10 @@ To capture the meeting audio as well, tick the **Capture meeting / system audio*
 - **Following the text**: As you speak, the text gradually appears on screen.
 - **Flags**: When you hear something important, click the flag icon. This marks the spot so you can find it quickly later.
 - **Pause**: You can pause the recording temporarily and then resume it.
+- **Lost connection**: Recording continues in the browser and the live text starts again once the connection is back. The text from the time of the outage is missing on screen, so the final transcription is made from the complete recording and takes a little longer.
+
+!!! note "When the organization no longer allows live transcription"
+    While you record, the application keeps checking that the organization's settings still allow the chosen method (for example when the administrator turns on secure mode or switches the model off). If not, live transcription ends at once and recording continues locally in the browser. The check runs about every 10 seconds, so a change of the settings takes effect within that time at the latest (at once when you pause, resume or stop). When you finish, the whole recording is transcribed by a method the settings allow; the partial live text is not used.
 
 ## Finishing the recording
 
@@ -69,3 +73,6 @@ When you are done, click the **Stop** button. The application saves the recordin
 
 !!! tip "Backing up the recording"
     While recording, you can download the audio file to your computer as a local backup.
+
+!!! warning "Longest recording when signed in through SSO: 8 hours"
+    If you sign in through single sign-on (SSO), a recording must be saved within about 8 hours of opening the recording page (your administrator can change this time); time the page is open without recording counts too. The recording page does not renew your sign-in, and after that time the application ends it. A longer recording is not saved when you stop; the page offers it for download, so you can upload it as a file after signing in again. Split longer meetings into several recordings.

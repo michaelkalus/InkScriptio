@@ -55,6 +55,7 @@ nav:
           - Správa souborů: user/files.md
           - Živé nahrávání: user/record.md
           - Správa přepisů: user/transcriptions.md
+          - Sdílení: user/sharing.md
           - Štítky: user/tags.md
           - AI Shrnutí: user/summaries.md
           - Automatizace: user/automations.md
@@ -64,6 +65,7 @@ nav:
           - Fronty zpracování: user/queues.md
           - Bezpečnost a soukromí: user/privacy.md
           - API přístup: user/api.md
+          - AI asistenti (MCP): user/mcp.md
       - Nastavení:
           - Uživatelský profil: user/settings.md
       - FAQ: user/faq.md
@@ -75,7 +77,10 @@ nav:
       - Jazyky přepisu: admin/languages.md
       - Site Settings: admin/site-settings.md
       - Uživatelé: admin/users.md
+      - Jednotné přihlášení (SSO): admin/sso.md
       - Hardware a platformy: admin/hardware.md
+      - Vzdálený přístup (Tailscale): admin/tailscale.md
+      - Měření přesnosti: admin/benchmark.md
       - Provoz: admin/operations.md
       - Soukromí a tok dat: admin/privacy-and-data-flow.md
 
@@ -135,7 +140,10 @@ plugins:
             Konfigurace: Configuration
             Jazyky přepisu: Transcription languages
             Uživatelé: Users
+            Jednotné přihlášení (SSO): Single sign-on (SSO)
             Hardware a platformy: Hardware and platforms
+            Vzdálený přístup (Tailscale): Remote access (Tailscale)
+            Měření přesnosti: Measuring accuracy
             Provoz: Operations
             Soukromí a tok dat: Privacy and data flow
             Začínáme: Getting started
@@ -146,6 +154,7 @@ plugins:
             Správa souborů: Managing files
             Živé nahrávání: Live recording
             Správa přepisů: Managing transcriptions
+            Sdílení: Sharing
             Štítky: Tags
             AI Shrnutí: AI summaries
             Automatizace: Automations
@@ -155,6 +164,7 @@ plugins:
             Fronty zpracování: Processing queues
             Bezpečnost a soukromí: Security and privacy
             API přístup: API access
+            AI asistenti (MCP): AI assistants (MCP)
             Nastavení: Settings
             Uživatelský profil: User profile
             FAQ: FAQ

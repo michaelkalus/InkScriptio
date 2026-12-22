@@ -199,6 +199,22 @@ UNFOLD = {
                         "title": _("Groups"),
                         "link": reverse_lazy("admin:auth_group_changelist"),
                     },
+                    {
+                        "title": _("Organizations"),
+                        "link": reverse_lazy("admin:accounts_organization_changelist"),
+                    },
+                    {
+                        "title": _("SSO Identities"),
+                        "link": reverse_lazy("admin:accounts_useridentity_changelist"),
+                    },
+                    {
+                        "title": _("Shares"),
+                        "link": reverse_lazy("admin:core_share_changelist"),
+                    },
+                    {
+                        "title": _("Sharing groups"),
+                        "link": reverse_lazy("admin:core_sharegroup_changelist"),
+                    },
                 ],
             },
             {
@@ -275,7 +291,7 @@ LOGOUT_REDIRECT_URL = 'accounts:login'
 # Authentication backends — OIDC first, then standard Django
 AUTHENTICATION_BACKENDS = [
     'accounts.oidc.InkscriptioOIDCBackend',
-    'django.contrib.auth.backends.ModelBackend',
+    'accounts.backends.PasswordBackend',
 ]
 
 # Whisper configuration
@@ -297,6 +313,11 @@ CANARY_MODELS_DIR = os.getenv('CANARY_MODELS_DIR', str(BASE_DIR / 'models' / 'ca
 # offered local models to those the macOS worker supports.
 LOCAL_WORKER_PLATFORM = os.getenv('LOCAL_WORKER_PLATFORM', '').strip().lower()
 MLX_MODELS_DIR = os.getenv('MLX_MODELS_DIR', str(BASE_DIR / 'models' / 'mlx'))
+# Phonon 2.5 on the macOS worker (core/phonon.py): own virtual environment and model
+# directory, both prepared by scripts/setup_phonon.sh. FERMION_DEVICE: cpu or mlx.
+PHONON_VENV = os.getenv('PHONON_VENV', '').strip() or str(BASE_DIR / '.venv-phonon')
+PHONON_MODELS_DIR = os.getenv('PHONON_MODELS_DIR', str(BASE_DIR / 'models' / 'phonon'))
+PHONON_DEVICE = os.getenv('FERMION_DEVICE', '').strip().lower() or 'cpu'
 
 # Optional shared GPU lock (hosts where other projects use the same GPU; see README)
 GPU_LOCK_DIR = os.getenv('GPU_LOCK_DIR', '')
@@ -382,45 +403,46 @@ AZURE_AD_TENANT_ID = os.getenv('AZURE_AD_TENANT_ID', 'common')  # 'common' for m
 AZURE_AD_REDIRECT_URI = os.getenv('AZURE_AD_REDIRECT_URI', 'http://127.0.0.1:8000/accounts/microsoft/callback/')
 
 # =============================================================================
-# Azure AD SSO (OpenID Connect) — separate from SharePoint integration
+# SSO (OpenID Connect)
 # =============================================================================
-# Register a NEW app at: https://portal.azure.com -> App registrations
-# Required: Redirect URI = https://<domain>/oidc/callback/
-# Token configuration: Add "groups" claim (Security groups)
-# API permissions (Delegated): openid, email, profile
+# Any OpenID Connect provider: set OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET.
+# Entra ID shortcut: AZURE_SSO_CLIENT_ID / AZURE_SSO_CLIENT_SECRET / AZURE_SSO_TENANT_ID.
+# Redirect URI at the provider: https://<domain>/oidc/callback/
 
-OIDC_RP_CLIENT_ID = os.getenv('AZURE_SSO_CLIENT_ID', '')
-OIDC_RP_CLIENT_SECRET = os.getenv('AZURE_SSO_CLIENT_SECRET', '')
+from inkscriptio.oidc_env import resolve_oidc_env
 
-_sso_tenant = os.getenv('AZURE_SSO_TENANT_ID', '')
-if _sso_tenant:
-    OIDC_OP_AUTHORIZATION_ENDPOINT = f'https://login.microsoftonline.com/{_sso_tenant}/oauth2/v2.0/authorize'
-    OIDC_OP_TOKEN_ENDPOINT = f'https://login.microsoftonline.com/{_sso_tenant}/oauth2/v2.0/token'
-    OIDC_OP_JWKS_ENDPOINT = f'https://login.microsoftonline.com/{_sso_tenant}/discovery/v2.0/keys'
-    OIDC_OP_USER_ENDPOINT = 'https://graph.microsoft.com/oidc/userinfo'
-else:
-    # Placeholders — SSO won't work without tenant ID, but app starts without errors
-    OIDC_OP_AUTHORIZATION_ENDPOINT = ''
-    OIDC_OP_TOKEN_ENDPOINT = ''
-    OIDC_OP_JWKS_ENDPOINT = ''
-    OIDC_OP_USER_ENDPOINT = ''
+globals().update(resolve_oidc_env(os.environ))
 
-OIDC_RP_SIGN_ALGO = 'RS256'
-OIDC_RP_SCOPES = 'openid email profile'
+# Inert placeholders read by the library constructors; the real endpoints are
+# resolved from the provider discovery document.
+OIDC_OP_AUTHORIZATION_ENDPOINT = ''
+OIDC_OP_TOKEN_ENDPOINT = ''
+OIDC_OP_JWKS_ENDPOINT = ''
+OIDC_OP_USER_ENDPOINT = ''
 
 # Where to redirect after successful OIDC login
 OIDC_LOGIN_REDIRECT_URL = 'core:dashboard'
 OIDC_LOGIN_REDIRECT_URL_FAILURE = 'accounts:login'
 
-# Session renewal — re-validate OIDC token periodically
+# Session renewal - re-validate OIDC token periodically
 OIDC_RENEW_ID_TOKEN_EXPIRY_SECONDS = 15 * 60  # 15 minutes
 
 # Use Authorization Code Flow with PKCE
 OIDC_USE_PKCE = True
 
-# Logout — redirect to Azure AD logout
-if _sso_tenant:
-    OIDC_OP_LOGOUT_URL_METHOD = 'accounts.oidc.provider_logout_url'
+# Network timeout for calls to the provider (seconds) and how long a provider
+# outage is tolerated since the last successful validation
+OIDC_TIMEOUT = 10
+OIDC_OUTAGE_GRACE_SECONDS = 3600
+
+# Views resolve the provider endpoints by discovery and end the session when a
+# silent refresh is refused
+OIDC_AUTHENTICATE_CLASS = 'accounts.oidc_views.InkscriptioAuthenticationRequestView'
+OIDC_CALLBACK_CLASS = 'accounts.oidc_views.InkscriptioCallbackView'
+
+# /oidc/logout/ - RP-initiated logout at the provider when it publishes
+# end_session_endpoint, otherwise the local login page
+OIDC_OP_LOGOUT_URL_METHOD = 'accounts.oidc.provider_logout_url'
 
 # =============================================================================
 # SECURITY SETTINGS (Production)

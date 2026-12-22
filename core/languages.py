@@ -132,6 +132,8 @@ WHISPERX_ALIGNMENT_LANGUAGES = frozenset({
 MODEL_LANGUAGES = {
     'nvidia-parakeet': NEMO_LANGUAGES,
     'nvidia-canary-1b-v2': NEMO_LANGUAGES,
+    'parakeet-ultra': NEMO_LANGUAGES,
+    'phonon-2.5': NEMO_LANGUAGES,
     'qwen3-asr-1.7b': frozenset(QWEN_LANGUAGE_NAMES),
     'google-stt': frozenset(GOOGLE_LOCALES),
 }

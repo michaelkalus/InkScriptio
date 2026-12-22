@@ -68,3 +68,11 @@ user_manual/docs/assets/screenshots/walkthrough-*.json
 
 # Native macOS worker venv (scripts/macos-worker.sh)
 .venv-macos/
+# Phonon 2.5 runtime (scripts/setup_phonon.sh)
+.venv-phonon/
+
+# Claude Desktop extension build (mcp/desktop)
+mcp/desktop/node_modules/
+mcp/desktop/dist/
+mcp/desktop/build/
+mcp/desktop/*.mcpb

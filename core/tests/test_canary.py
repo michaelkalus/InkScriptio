@@ -2,14 +2,17 @@
 Tests for transcribe_canary() without NeMo installed.
 
 Reuses the fake-NeMo fixture from the Parakeet tests. Canary differs from
-Parakeet in three ways covered here: it needs an explicit source/target
-language, it never switches attention mode, and CUDA OOM is not retried.
+Parakeet in four ways covered here: it needs an explicit source/target
+language, it never switches attention mode, CUDA OOM is not retried, and each
+chunk is decoded as short speech windows (issue #9).
 """
 import os
 import shutil
 import sys
 import tempfile
 from unittest import mock
+
+from django.test import SimpleTestCase
 
 from core import tasks
 from core.tests.test_parakeet import ParakeetTestBase, _FakeHypothesis
@@ -21,6 +24,19 @@ class CanaryTestBase(ParakeetTestBase):
         p = mock.patch.object(tasks, "CANARY_MODELS_DIR", "")
         p.start()
         self.addCleanup(p.stop)
+        # One speech window per chunk unless a test says otherwise
+        self.window_calls = []
+
+        def fake_windows(wav_path, max_seconds, out_dir, prefix):
+            self.window_calls.append((wav_path, max_seconds))
+            return self.windows_for(wav_path, out_dir, prefix)
+
+        p = mock.patch.object(tasks, "_speech_window_files", side_effect=fake_windows)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def windows_for(self, wav_path, out_dir, prefix):
+        return [(os.path.join(out_dir, f"{prefix}_00000.wav"), 0.0, 2.0)]
 
 
 class TranscribeCanaryTests(CanaryTestBase):
@@ -28,8 +44,10 @@ class TranscribeCanaryTests(CanaryTestBase):
         tasks.transcribe_canary("/media/input.m4a", "en")
 
         self.assertEqual(len(self.converted_paths), 1)
+        self.assertEqual(self.window_calls, [(self.converted_paths[0], tasks.CANARY_WINDOW_SECONDS)])
+        window = os.path.join(os.path.dirname(self.converted_paths[0]), "win000_00000.wav")
         self.model.transcribe.assert_called_once_with(
-            [self.converted_paths[0]], source_lang="en", target_lang="en", timestamps=True, batch_size=1
+            [window], source_lang="en", target_lang="en", timestamps=True, batch_size=1
         )
 
     def test_local_model_loaded_with_restore_from(self):
@@ -99,9 +117,92 @@ class TranscribeCanaryChunkedTests(CanaryTestBase):
         full_text, segments = tasks.transcribe_canary("/media/long.m4a", "cs")
 
         self.assertEqual(self.model.transcribe.call_count, 3)
-        for call, (path, _, _) in zip(self.model.transcribe.call_args_list, self.chunks):
-            self.assertEqual(call.args[0], [path])
+        self.assertEqual([c[0] for c in self.window_calls], [c[0] for c in self.chunks])
+        for call in self.model.transcribe.call_args_list:
             self.assertEqual(call.kwargs["source_lang"], "cs")
             self.assertEqual(call.kwargs["target_lang"], "cs")
         self.assertEqual([s["start"] for s in segments], [8.0, 608.0, 1208.0])
         self.assertEqual(full_text, "slovo slovo slovo")
+
+
+class CanarySpeechWindowTests(CanaryTestBase):
+    def test_word_times_offset_by_window_start(self):
+        self.windows_for = lambda wav, out, prefix: [
+            (os.path.join(out, "a.wav"), 0.0, 2.0),
+            (os.path.join(out, "b.wav"), 30.0, 32.0),
+        ]
+        self.model.transcribe.return_value = [
+            _FakeHypothesis("Ano.", [{"word": "Ano.", "start": 0.1, "end": 0.4}]),
+            _FakeHypothesis("Dobre.", [{"word": "Dobre.", "start": 0.2, "end": 0.6}]),
+        ]
+
+        full_text, segments = tasks.transcribe_canary("/media/input.m4a", "cs")
+
+        self.assertEqual([(s["text"], s["start"]) for s in segments], [("Ano.", 0.1), ("Dobre.", 30.2)])
+        self.assertEqual(full_text, "Ano. Dobre.")
+
+    def test_windows_decoded_in_batches(self):
+        n = tasks.SPEECH_WINDOW_BATCH + 2
+        self.windows_for = lambda wav, out, prefix: [
+            (os.path.join(out, f"w{k}.wav"), 10.0 * k, 10.0 * k + 5) for k in range(n)
+        ]
+        self.model.transcribe.side_effect = lambda paths, **kw: [
+            _FakeHypothesis("x", [{"word": "x", "start": 1.0, "end": 1.2}]) for _ in paths
+        ]
+
+        full_text, _ = tasks.transcribe_canary("/media/input.m4a", "cs")
+
+        sizes = [(len(c.args[0]), c.kwargs["batch_size"]) for c in self.model.transcribe.call_args_list]
+        self.assertEqual(sizes, [(tasks.SPEECH_WINDOW_BATCH, tasks.SPEECH_WINDOW_BATCH), (2, 2)])
+        self.assertEqual(full_text.split(), ["x"] * n)
+
+    def test_no_speech_is_not_a_failure(self):
+        self.windows_for = lambda wav, out, prefix: []
+        report = {}
+
+        full_text, segments = tasks.transcribe_canary("/media/input.m4a", "cs", chunk_report=report)
+
+        self.model.transcribe.assert_not_called()
+        self.assertEqual(report["failed"], [])
+        self.assertEqual((full_text, segments), ("", []))
+
+    def test_parakeet_does_not_use_windows(self):
+        tasks.transcribe_parakeet("/media/input.m4a", "cs")
+
+        self.assertEqual(self.window_calls, [])
+
+
+class SpeechWindowFilesTests(SimpleTestCase):
+    """_speech_window_files with faster-whisper faked (no ML libs in the light test env)."""
+
+    def test_windows_cut_merged_and_written(self):
+        import numpy as np
+        import types
+        import wave
+
+        sr = 16000
+        audio = np.zeros(60 * sr, dtype=np.float32)
+        fw = types.ModuleType("faster_whisper")
+        fw_audio = types.ModuleType("faster_whisper.audio")
+        fw_vad = types.ModuleType("faster_whisper.vad")
+        fw_audio.decode_audio = lambda path, sampling_rate: audio
+        fw_vad.VadOptions = lambda **kw: kw
+        seen = {}
+
+        def stamps(a, opts, sampling_rate):
+            seen["opts"] = opts
+            # 1-4 s and 6-9 s merge into one window; 40-45 s is a window of its own
+            return [{"start": 1 * sr, "end": 4 * sr}, {"start": 6 * sr, "end": 9 * sr},
+                    {"start": 40 * sr, "end": 45 * sr}]
+
+        fw_vad.get_speech_timestamps = stamps
+        out = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, out, ignore_errors=True)
+        with mock.patch.dict(sys.modules, {"faster_whisper": fw, "faster_whisper.audio": fw_audio,
+                                           "faster_whisper.vad": fw_vad}):
+            files = tasks._speech_window_files("/x.wav", 20.0, out, "win000")
+
+        self.assertEqual(seen["opts"], {"max_speech_duration_s": 20.0})
+        self.assertEqual([(round(s, 1), round(e, 1)) for _, s, e in files], [(1.0, 9.0), (40.0, 45.0)])
+        with wave.open(files[0][0]) as w:
+            self.assertEqual((w.getframerate(), w.getnchannels(), w.getnframes()), (sr, 1, 8 * sr))

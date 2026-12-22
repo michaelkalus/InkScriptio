@@ -145,87 +145,29 @@ server and has no dependencies:
 python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-24k
 ```
 
-Summary templates are managed by users under **Templates**; global templates
+Summary templates are managed by users under **Settings → Summary templates**; global templates
 are managed in the admin interface. LLM output can be wrong or incomplete:
 treat summaries as drafts and check them against the transcript.
 
-## Single sign-on (Microsoft Entra ID)
+## Single sign-on (SSO)
 
-InkScriptio supports sign-in with Microsoft Entra ID (Azure AD) through OpenID
-Connect, alongside local accounts. Other identity providers are not supported
-yet (see the [roadmap](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
-
-1. In the Azure portal create an **App registration** (single tenant).
-2. Add the redirect URI `https://<your-domain>/oidc/callback/` (type Web).
-3. Create a client secret.
-4. Optional, to restrict access by group: **Token configuration → Add groups
-   claim → Groups assigned to the application**, and assign the group to the
-   application. See [Restricting access by group](#restricting-access-by-group);
-   do not choose "Security groups".
-5. Add to `.env` and restart:
+InkScriptio can sign users in through any OpenID Connect provider (Microsoft
+Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta…), alongside
+local accounts. Three variables in `.env` are enough:
 
 ```ini
-AZURE_SSO_CLIENT_ID=...
-AZURE_SSO_CLIENT_SECRET=...
-AZURE_SSO_TENANT_ID=<your tenant id, not "common">
+OIDC_ISSUER=https://keycloak.example.com/realms/acme
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
 ```
 
-6. In **Site Settings** turn on **SSO enabled**, and optionally list the
-   allowed group object IDs. Sign-in through SSO is rejected by the server
-   while this switch is off.
+For Entra ID the `AZURE_SSO_CLIENT_ID`, `AZURE_SSO_CLIENT_SECRET` and
+`AZURE_SSO_TENANT_ID` variables keep working. The redirect URI at the provider
+is `https://<your-domain>/oidc/callback/`. Restart the application after a
+change and turn on `sso_enabled` in Site Settings.
 
-Things to know:
-
-- An **empty group list allows every account in your tenant**, including guest
-  accounts. Set at least one group for production use.
-- On first sign-in a user is matched to an existing local account **by email
-  address**. Make sure local accounts, especially administrators, do not use
-  an email address that another person in your tenant could be assigned.
-- Users created through SSO have no local password.
-- Removing a user from the tenant does not revoke API keys they created.
-  Deactivate the account in the admin interface as part of offboarding.
-
-### Restricting access by group
-
-The application compares the `groups` claim in the sign-in token with the list
-in **Site Settings → `sso_allowed_group_ids`** on every SSO sign-in. If none of
-the user's groups is on the list, the sign-in is refused. For the claim to be
-there, three things have to be set in Entra ID. The menu names below are
-Microsoft's and may change.
-
-1. **App registration → Token configuration → Add groups claim** and choose
-   **Groups assigned to the application**.
-2. **Enterprise applications → your application → Users and groups → Add
-   user/group**, select the group and **Assign**. Without this assignment the
-   claim is not sent, even if step 1 is done.
-3. **Groups → your group** and copy its **Object ID**. Enter it in Site
-   Settings as a JSON list, for example
-   `["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]`. Several groups go in the same
-   list.
-
-Why not "Security groups": that option puts all of a user's group memberships
-in the token, and Entra ID leaves the claim out altogether when a user is in
-more than about 200 groups. The application then sees no groups and refuses
-the user, even though they are in the right one. "Groups assigned to the
-application" sends only the groups assigned in step 2, whatever the total.
-
-You can check the setting in the application's **Manifest**:
-`"groupMembershipClaims": "ApplicationGroup"`.
-
-### SSO troubleshooting
-
-A refused user always sees the same general message, so look for the reason in
-the audit log (**Audit Events**, type `SSO Login Failed`) and in
-`inkscriptio.log`.
-
-| Symptom | Cause and fix |
-|---|---|
-| Microsoft shows `AADSTS50011` or a redirect URI mismatch | The redirect URI in the App registration must be exactly `https://<your-domain>/oidc/callback/`, with the trailing slash |
-| The SSO button is not on the sign-in page | An `AZURE_SSO_*` variable is missing, the application was not restarted after adding them, or **SSO enabled** is off. Saving Site Settings warns about missing variables |
-| "SSO sign-in failed due to a configuration error" | The request to Microsoft failed: wrong or expired client secret, wrong tenant ID |
-| A user in an allowed group is refused; the log says `not in allowed groups` | The group is not assigned to the application, or the claim is configured as "Security groups" and the user is in too many groups. See above |
-| A new user is refused although the groups are right | `sso_auto_create_users` is off and the person has no account with that email address |
-| **SSO / Azure AD** in System Diagnostics reports the JWKS endpoint as unreachable | The server needs outbound HTTPS to `login.microsoftonline.com` |
+All variables, provider recipes, session behaviour, audit records and
+troubleshooting are in [Single sign-on (SSO)](sso.md).
 
 ## Reverse proxy and HTTPS
 
@@ -257,6 +199,9 @@ port 80 without TLS. It is pre-configured for static files, WebSockets and
 500 MB uploads, and is meant to sit behind a TLS terminator. Uploaded media is
 never served by nginx; all playback and downloads go through the application,
 which checks that the file belongs to the signed-in user.
+
+For private access from your own devices without a public address or a
+reverse proxy, see [Remote access via Tailscale](tailscale.md).
 
 ### nginx with its own certificate
 
@@ -395,15 +340,33 @@ vytvořila AI"); an empty text also turns the notice off.
 |---|---|---|
 | PDF | line under the title | Info `Subject` and `Keywords`; XMP packet with `dc:description` and `Iptc4xmpExt:DigitalSourceType` = `http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia` |
 | DOCX | line under the title | core properties Subject, Keywords, Comments; custom properties `AIGenerated` and `DigitalSourceType` |
-| TXT (web and device API `format=txt`) | line under the header | none (plain text has no metadata) |
-| WebVTT (device API) | none | `NOTE` block after the header |
-| SRT | none | none (the format has no comments) |
+| TXT (web and API `format=txt`) | line under the header | none (plain text has no metadata) |
+| WebVTT (web and API) | none | `NOTE` block after the header |
+| SRT (web and API) | none | none (the format has no comments) |
+| API JSON (any `format`, job, detail, search) | none | `ai_disclosure` object next to `transcript` / `summary` |
 | Copy to clipboard | first line of the copied text | none |
 
 The notice is added at export time, so it also applies to existing summaries
 and transcriptions; the stored text is not changed. Whether a verbatim
 transcript needs the marking at all is a legal question for the deployer —
 that is why it is off by default.
+
+**Metadata formats only** (same section) narrows the export formats to those
+that carry the notice as metadata: PDF, DOCX and VTT. TXT and SRT disappear
+from the Export menus, their export URLs return 404 and the API answers
+`format=txt` / `format=srt` with `400 {"error": "format disabled"}`.
+
+## Export formats
+
+Admin → Site Settings → **Export Formats** lists TXT, PDF, DOCX, SRT and VTT as
+checkboxes. Nothing checked means all formats. The Export menu of a
+transcription shows the checked formats; summaries use only TXT, PDF and DOCX.
+A switched-off format is also refused by its export URL (404). The job
+endpoint of the API (`/api/v1/jobs/<id>?format=`) is governed only by the AI
+Disclosure switch above; the content endpoint
+(`/api/v1/transcriptions/<id>/content`) also follows these checkboxes (for a
+shared transcription additionally the share's export permission, and never SRT
+while the AI notice is on).
 
 ## Data directories
 
@@ -418,8 +381,9 @@ All persistent data is under `DATA_DIR` (default `./data` next to
 | `logs/` | Application logs |
 | `redis/` | Queue state |
 | `static/` | Collected static files |
-| `torch_cache/` | Voice-activity-detection model used by local live transcription |
+| `torch_cache/` | Voice-activity-detection model used by local live transcription, and the pyannote speaker diarization models (`torch_cache/pyannote/`) |
 | `ollama/` | Ollama models (only with the `ollama` profile) |
+| `tailscale/` | Device identity of the Tailscale sidecar (only with the `tailscale` profile) |
 
 ```ini
 DATA_DIR=/srv/inkscriptio
@@ -450,5 +414,5 @@ GPU_LOCK_UNLOAD_TIMEOUT=60
 | `ADMIN_URL` | Path of the admin interface (default `admin/`) |
 | `SECURITY_CONTACT` | Contact published at `/.well-known/security.txt`, for example `mailto:security@example.com`. Empty: the file is not published |
 | `CACHE_URL` | Store for the rate-limit counters (login, upload). `redis://redis:6379/1` keeps them in Redis, where they survive a restart and are shared by all processes; database 0 belongs to Celery. Empty: a small cache in the memory of the web process (300 entries, empty after a restart). While Redis is unreachable, login and other rate-limited actions end in a server error |
-| `API_MAX_UPLOAD_MB` | Upload limit for the device API (default 200) |
+| `API_MAX_UPLOAD_MB` | Upload limit for `POST /api/v1/recordings` (default 200) |
 | `WEB_PORT`, `WEB_BIND_IP` | Published port and bind address of the web container |

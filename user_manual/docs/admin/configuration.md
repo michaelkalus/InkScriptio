@@ -145,87 +145,30 @@ serveru Ollama a nemá žádné závislosti:
 python3 scripts/benchmark_ollama.py http://localhost:11434 qwen3-8b-24k
 ```
 
-Šablony shrnutí si uživatelé spravují v sekci **Šablony**; globální šablony se
+Šablony shrnutí si uživatelé spravují v **Nastavení → Šablony shrnutí**; globální šablony se
 spravují v administračním rozhraní. Výstup LLM může být chybný nebo neúplný:
 berte shrnutí jako koncept a ověřujte ho proti přepisu.
 
-## Jednotné přihlášení (Microsoft Entra ID)
+## Jednotné přihlášení (SSO)
 
-InkScriptio podporuje přihlášení přes Microsoft Entra ID (Azure AD) pomocí
-OpenID Connect, souběžně s lokálními účty. Jiní poskytovatelé identity zatím
-podporováni nejsou (viz [roadmapa](https://github.com/michaelkalus/InkScriptio/blob/main/ROADMAP.md)).
-
-1. V portálu Azure vytvořte **App registration** (single tenant).
-2. Přidejte redirect URI `https://<vase-domena>/oidc/callback/` (typ Web).
-3. Vytvořte client secret.
-4. Volitelně, chcete-li omezit přístup podle skupin: **Token configuration →
-   Add groups claim → Groups assigned to the application** a skupinu aplikaci
-   přiřaďte. Viz [Omezení přístupu podle skupin](#omezeni-pristupu-podle-skupin);
-   nevolte „Security groups“.
-5. Přidejte do `.env` a restartujte:
+InkScriptio umí přihlašovat přes libovolného poskytovatele OpenID Connect
+(Microsoft Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta…),
+souběžně s lokálními účty. V `.env` stačí tři proměnné:
 
 ```ini
-AZURE_SSO_CLIENT_ID=...
-AZURE_SSO_CLIENT_SECRET=...
-AZURE_SSO_TENANT_ID=<ID vaseho tenantu, ne "common">
+OIDC_ISSUER=https://keycloak.example.com/realms/acme
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
 ```
 
-6. V **Site Settings** zapněte **SSO enabled** a případně vyplňte Object ID
-   povolených skupin. Dokud je tento přepínač vypnutý, server přihlášení přes
-   SSO odmítá.
+Pro Entra ID dál fungují proměnné `AZURE_SSO_CLIENT_ID`,
+`AZURE_SSO_CLIENT_SECRET` a `AZURE_SSO_TENANT_ID`. Redirect URI
+u poskytovatele je `https://<vase-domena>/oidc/callback/`. Po změně aplikaci
+restartujte a v Site Settings zapněte `sso_enabled`.
 
-Na co pamatovat:
-
-- **Prázdný seznam skupin povolí každý účet ve vašem tenantu**, včetně
-  hostovských účtů. Pro produkční provoz nastavte aspoň jednu skupinu.
-- Při prvním přihlášení se uživatel spáruje s existujícím lokálním účtem
-  **podle e-mailové adresy**. Dbejte na to, aby lokální účty, zejména
-  administrátorské, nepoužívaly e-mailovou adresu, která by mohla být ve vašem
-  tenantu přidělena někomu jinému.
-- Uživatelé vytvoření přes SSO nemají lokální heslo.
-- Odebrání uživatele z tenantu nezruší API klíče, které si vytvořil. Při
-  odchodu uživatele deaktivujte jeho účet v administračním rozhraní.
-
-### Omezení přístupu podle skupin
-
-Aplikace při každém přihlášení přes SSO porovná claim `groups` v přihlašovacím
-tokenu se seznamem v **Site Settings → `sso_allowed_group_ids`**. Když žádná ze
-skupin uživatele na seznamu není, přihlášení se odmítne. Aby claim v tokenu
-byl, je v Entra ID potřeba nastavit tři věci. Názvy nabídek níže jsou od
-Microsoftu a mohou se změnit.
-
-1. **App registration → Token configuration → Add groups claim** a zvolte
-   **Groups assigned to the application**.
-2. **Enterprise applications → vaše aplikace → Users and groups → Add
-   user/group**, vyberte skupinu a zvolte **Assign**. Bez tohoto přiřazení se
-   claim neposílá, ani když je krok 1 hotový.
-3. **Groups → vaše skupina** a zkopírujte její **Object ID**. Zadejte ho do
-   Site Settings jako seznam JSON, například
-   `["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]`. Více skupin patří do téhož
-   seznamu.
-
-Proč ne „Security groups“: tato volba vkládá do tokenu všechna členství
-uživatele ve skupinách a Entra ID claim úplně vynechá, když je uživatel ve více
-než zhruba 200 skupinách. Aplikace pak nevidí žádné skupiny a uživatele
-odmítne, přestože je ve správné skupině. „Groups assigned to the application“
-posílá jen skupiny přiřazené v kroku 2, bez ohledu na jejich celkový počet.
-
-Nastavení si můžete ověřit v **Manifestu** aplikace:
-`"groupMembershipClaims": "ApplicationGroup"`.
-
-### Řešení potíží s SSO
-
-Odmítnutý uživatel vidí vždy stejnou obecnou hlášku, důvod proto hledejte
-v auditu (**Audit Events**, typ `SSO Login Failed`) a v `inkscriptio.log`.
-
-| Projev | Příčina a řešení |
-|---|---|
-| Microsoft zobrazí `AADSTS50011` nebo nesoulad redirect URI | Redirect URI v App registration musí být přesně `https://<vase-domena>/oidc/callback/`, včetně lomítka na konci |
-| Na přihlašovací stránce chybí tlačítko SSO | Chybí některá proměnná `AZURE_SSO_*`, aplikace nebyla po jejich doplnění restartována, nebo je vypnuté **SSO enabled**. Při uložení Site Settings se zobrazí upozornění na chybějící proměnné |
-| „SSO sign-in failed due to a configuration error“ | Požadavek na Microsoft selhal: chybný nebo prošlý client secret, chybné ID tenantu |
-| Uživatel z povolené skupiny je odmítnut; v logu je `not in allowed groups` | Skupina není aplikaci přiřazená, nebo je claim nastavený jako „Security groups“ a uživatel je v příliš mnoha skupinách. Viz výše |
-| Nový uživatel je odmítnut, přestože skupiny sedí | `sso_auto_create_users` je vypnuté a daná osoba nemá účet s touto e-mailovou adresou |
-| **SSO / Azure AD** v System Diagnostics hlásí nedostupný endpoint JWKS | Server potřebuje odchozí HTTPS na `login.microsoftonline.com` |
+Všechny proměnné, postupy pro jednotlivé poskytovatele, chování relací,
+audit a řešení potíží popisuje kapitola
+[Jednotné přihlášení (SSO)](sso.md).
 
 ## Reverzní proxy a HTTPS
 
@@ -258,6 +201,9 @@ portu 80 bez TLS. Je přednastaven pro statické soubory, WebSockety a nahrává
 do 500 MB a počítá s tím, že před ním stojí prvek ukončující TLS. Nahraná
 média nginx nikdy neservíruje; veškeré přehrávání a stahování jde přes
 aplikaci, která ověřuje, že soubor patří přihlášenému uživateli.
+
+Soukromý přístup z vlastních zařízení bez veřejné adresy a reverzní proxy
+popisuje stránka [Vzdálený přístup přes Tailscale](tailscale.md).
 
 ### nginx s vlastním certifikátem
 
@@ -400,8 +346,9 @@ Všechna trvalá data jsou pod `DATA_DIR` (výchozí `./data` vedle
 | `logs/` | Logy aplikace |
 | `redis/` | Stav front |
 | `static/` | Shromážděné statické soubory |
-| `torch_cache/` | Model pro detekci hlasové aktivity, který používá lokální živý přepis |
+| `torch_cache/` | Model pro detekci hlasové aktivity, který používá lokální živý přepis, a modely diarizace mluvčích pyannote (`torch_cache/pyannote/`) |
 | `ollama/` | Modely Ollamy (jen s profilem `ollama`) |
+| `tailscale/` | Identita zařízení pro sidecar Tailscale (jen s profilem `tailscale`) |
 
 ```ini
 DATA_DIR=/srv/inkscriptio
@@ -432,5 +379,5 @@ GPU_LOCK_UNLOAD_TIMEOUT=60
 | `ADMIN_URL` | Cesta k administračnímu rozhraní (výchozí `admin/`) |
 | `SECURITY_CONTACT` | Kontakt zveřejněný na `/.well-known/security.txt`, například `mailto:security@example.com`. Prázdné: soubor se nezveřejní |
 | `CACHE_URL` | Úložiště počítadel limitů (přihlášení, nahrávání). `redis://redis:6379/1` je uloží do Redisu, kde přežijí restart a sdílejí je všechny procesy; databáze 0 patří Celery. Prázdné: malá cache v paměti webového procesu (300 položek, po restartu prázdná). Při nedostupném Redisu skončí přihlášení a další omezované akce chybou serveru |
-| `API_MAX_UPLOAD_MB` | Limit velikosti nahrávaného souboru pro Device API (výchozí 200) |
+| `API_MAX_UPLOAD_MB` | Limit velikosti souboru nahrávaného přes `POST /api/v1/recordings` (výchozí 200) |
 | `WEB_PORT`, `WEB_BIND_IP` | Zveřejněný port a adresa, na které webový kontejner naslouchá |

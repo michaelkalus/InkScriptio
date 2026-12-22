@@ -17,11 +17,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO_DIR="$(pwd)"
 VENV="${VENV:-$REPO_DIR/.venv-macos}"
+# shellcheck source=scripts/lib/macos_env.sh
+. "$REPO_DIR/scripts/lib/macos_env.sh"
 
-if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
-    echo "This worker is for macOS on Apple Silicon (arm64) only." >&2
-    exit 1
-fi
+require_apple_silicon
 if [ ! -x "$VENV/bin/celery" ]; then
     echo "Virtualenv not found: $VENV" >&2
     echo "Create it: python3.11 -m venv \"$VENV\" && \"$VENV/bin/pip\" install -r requirements-macos.txt" >&2
@@ -31,22 +30,6 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
     echo "ffmpeg not found - install it: brew install ffmpeg" >&2
     exit 1
 fi
-
-# Read a single KEY from .env without sourcing it (values may contain spaces or <>).
-# Follows the Compose .env rules that matter here: optional quotes, and an inline
-# " #" comment after an unquoted value.
-env_value() {
-    [ -f .env ] || return 0
-    local line val
-    line="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1=" .env | tail -n 1)" || return 0
-    val="${line#*=}"
-    case "$val" in
-        \"*) val="${val#\"}"; val="${val%%\"*}" ;;
-        \'*) val="${val#\'}"; val="${val%%\'*}" ;;
-        *) val="${val%%[[:space:]]#*}"; val="${val%"${val##*[![:space:]]}"}" ;;
-    esac
-    printf '%s' "$val"
-}
 
 # Point a redis:// URL from .env at the published host port; keep db and options
 host_redis_url() {
@@ -64,12 +47,7 @@ host_redis_url() {
     printf 'redis://%s127.0.0.1:%s%s' "$auth" "$REDIS_PORT" "$rest"
 }
 
-DATA_DIR="${DATA_DIR:-$(env_value DATA_DIR)}"
-DATA_DIR="${DATA_DIR:-./data}"
-case "$DATA_DIR" in
-    /*) ;;
-    *) DATA_DIR="$REPO_DIR/${DATA_DIR#./}" ;;
-esac
+load_data_dir
 
 # Containers reach postgres/redis by service name, the host via published ports
 export DB_HOST=127.0.0.1
@@ -100,9 +78,18 @@ export CELERY_RESULT_BACKEND="$(host_redis_url "$(env_value CELERY_RESULT_BACKEN
 # Same files as the containers (bind mounts under DATA_DIR)
 export MEDIA_ROOT="$DATA_DIR/media"
 export PYANNOTE_MODELS_DIR="$DATA_DIR/models/pyannote"
-# pyannote reads its own cache location at import time
-export PYANNOTE_CACHE="$PYANNOTE_MODELS_DIR"
+# pyannote reads its own cache location at import time. The web container fills
+# torch_cache/pyannote (its /root/.cache/torch/pyannote); installations that ran
+# this worker before keep using the copy under models/pyannote.
+if [ -d "$DATA_DIR/torch_cache/pyannote/models--pyannote--speaker-diarization-3.1" ] \
+    || [ ! -d "$PYANNOTE_MODELS_DIR/models--pyannote--speaker-diarization-3.1" ]; then
+    export PYANNOTE_CACHE="$DATA_DIR/torch_cache/pyannote"
+else
+    export PYANNOTE_CACHE="$PYANNOTE_MODELS_DIR"
+fi
 export MLX_MODELS_DIR="$DATA_DIR/models/mlx"
+# Optional Phonon 2.5, installed by scripts/setup_phonon.sh
+load_phonon_env
 
 # Apple Silicon backends (core/apple_silicon.py)
 export WHISPER_DEVICE=mps
@@ -114,9 +101,12 @@ export WHISPER_LOCAL_FILES_ONLY="${WHISPER_LOCAL_FILES_ONLY:-False}"
 # Ops missing on MPS fall back to CPU instead of failing
 export PYTORCH_ENABLE_MPS_FALLBACK=1
 
-mkdir -p "$MEDIA_ROOT" "$MLX_MODELS_DIR" "$PYANNOTE_MODELS_DIR" "$REPO_DIR/logs"
+mkdir -p "$MEDIA_ROOT" "$MLX_MODELS_DIR" "$PYANNOTE_MODELS_DIR" "$PYANNOTE_CACHE" "$REPO_DIR/logs"
 
 echo "InkScriptio macOS worker: media=$MEDIA_ROOT models=$MLX_MODELS_DIR db=127.0.0.1:$DB_PORT broker=${CELERY_BROKER_URL#*@}"
+
+# Migrations are applied by the web container; do not take jobs against an old schema
+"$VENV/bin/python" "$REPO_DIR/scripts/wait_for_migrations.py" "$REPO_DIR/manage.py"
 
 # --pool=threads with one thread: Metal does not survive fork() (no prefork), and
 # unlike --pool=solo the main thread keeps answering inspect/ping while a job runs,

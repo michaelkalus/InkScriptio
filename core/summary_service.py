@@ -8,6 +8,7 @@ any text is sent to a provider.
 from django.db import transaction
 from django.utils.translation import gettext as _
 
+from .access import get_access
 from .models import AIToolResult, SiteSettings, Transcription
 from .ollama_utils import check_ollama_available
 from .tasks import generate_summary_task
@@ -34,7 +35,7 @@ def check_summary_policy(user, transcription, template, provider, site_settings=
     if user is None or not user.is_active:
         raise SummaryNotAllowed(_("User account is not active"), 'user_inactive', 403)
 
-    if transcription.owner_id != user.id or transcription.is_ephemeral:
+    if not get_access(user, transcription).allows('generate_summary'):
         raise SummaryNotAllowed(
             _("You don't have access to this transcription"), 'no_transcription_access', 403)
 

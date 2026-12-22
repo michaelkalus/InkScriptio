@@ -4,7 +4,7 @@ from django.db.models.signals import post_save, post_delete, pre_delete
 from django.dispatch import receiver
 from django.contrib.auth.models import User
 
-from .models import MediaFile, SummaryTemplate, Automation, Tag
+from .models import MediaFile, SummaryTemplate, Automation, Tag, WebhookEndpoint
 
 logger = logging.getLogger('inkscriptio')
 
@@ -61,6 +61,7 @@ def _disable_broken_automations():
     from django.db.models import Q
     Automation.objects.filter(enabled=True).filter(
         Q(steps__action_type='create_summary', steps__summary_template__isnull=True)
+        | Q(steps__action_type='send_webhook', steps__webhook_endpoint__isnull=True)
         | Q(trigger_type=Automation.Trigger.AUTOMATION_COMPLETED,
             trigger_automation__isnull=True)
     ).update(enabled=False)
@@ -68,6 +69,11 @@ def _disable_broken_automations():
 
 @receiver(post_delete, sender=SummaryTemplate)
 def disable_automations_on_template_delete(sender, instance, **kwargs):
+    _disable_broken_automations()
+
+
+@receiver(post_delete, sender=WebhookEndpoint)
+def disable_automations_on_webhook_endpoint_delete(sender, instance, **kwargs):
     _disable_broken_automations()
 
 
@@ -81,3 +87,12 @@ def disable_automations_on_tag_delete(sender, instance, **kwargs):
     """A tag condition must never shrink silently: disable automations that use the tag."""
     Automation.objects.filter(enabled=True, condition_tags=instance).update(enabled=False)
 
+
+
+@receiver(post_save, sender=User)
+def revoke_shares_of_deactivated_user(sender, instance, created, **kwargs):
+    """What was shared with an account ends for good when the account is deactivated."""
+    if created or instance.is_active:
+        return
+    from .sharing import revoke_received_shares
+    revoke_received_shares(instance)

@@ -1,8 +1,10 @@
 import os
 import re
 import uuid
+from datetime import timedelta
 from django.conf import settings as django_settings
 from django.db import models
+from django.views.decorators.debug import sensitive_variables
 from django.contrib.auth.models import User
 from django.utils import timezone
 from django.utils.text import get_valid_filename
@@ -148,6 +150,19 @@ class TranscriptionQuerySet(models.QuerySet):
         """Web-UI-visible transcriptions (excludes ephemeral device notes)."""
         return self.filter(is_ephemeral=False)
 
+    def owned_by(self, user):
+        """Transcriptions the user owns."""
+        return self.filter(owner=user)
+
+    def shared_with(self, user):
+        """Transcriptions other people share with the user (see Share.objects.usable_by)."""
+        return self.filter(shares__in=Share.objects.usable_by(user)).distinct()
+
+    def accessible_to(self, user):
+        """Transcriptions the user may open: their own and the ones shared with them."""
+        shared = Share.objects.usable_by(user).values('transcription_id')
+        return self.filter(models.Q(owner=user) | models.Q(pk__in=shared))
+
 
 class Transcription(models.Model):
     """Transcription of a media file."""
@@ -172,6 +187,8 @@ class Transcription(models.Model):
         QWEN3_ASR = 'qwen3-asr-1.7b', _('Qwen3-ASR 1.7B (Local)')
         PARAKEET = 'nvidia-parakeet', _('NVIDIA Parakeet TDT 0.6B (Local)')
         CANARY = 'nvidia-canary-1b-v2', _('NVIDIA Canary 1B v2 (Local)')
+        PARAKEET_ULTRA = 'parakeet-ultra', _('Parakeet Ultra 0.6B (Local)')
+        PHONON = 'phonon-2.5', _('Phonon 2.5 (Local)')
 
         # Cloud Models
         OPENAI = 'openai-whisper', _('OpenAI Whisper v3 (Cloud)')
@@ -373,6 +390,14 @@ class Transcription(models.Model):
     )
     tags = models.ManyToManyField('Tag', blank=True, related_name='transcriptions')
 
+    # Edit history (see core/revisions.py): counter of recorded edits and the last editor
+    revision = models.PositiveIntegerField(default=0, db_default=0)
+    last_edited_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    last_edited_at = models.DateTimeField(null=True, blank=True)
+    created_by_api_key = models.ForeignKey(
+        'accounts.ApiKey', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
     created_at = models.DateTimeField(auto_now_add=True)
     processing_started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -480,6 +505,8 @@ class Transcription(models.Model):
             self.WhisperModel.QWEN3_ASR: 0.07,
             self.WhisperModel.PARAKEET: 0.05,
             self.WhisperModel.CANARY: 0.08,
+            self.WhisperModel.PARAKEET_ULTRA: 0.05,
+            self.WhisperModel.PHONON: 0.07,  # M2 Pro, transcription on CPU + diarization on MPS
             self.WhisperModel.OPENAI: 0.1,
             self.WhisperModel.GOOGLE: 0.1,
             self.WhisperModel.ELEVENLABS: 0.1,
@@ -526,6 +553,7 @@ class Transcription(models.Model):
     # another model (Qwen3) or replace the transcript (Parakeet/Canary).
     CHUNK_RETRY_UNSUPPORTED_MODELS = frozenset({
         WhisperModel.QWEN3_ASR, WhisperModel.PARAKEET, WhisperModel.CANARY,
+        WhisperModel.PARAKEET_ULTRA, WhisperModel.PHONON,
     })
 
     # A requested single-chunk retry is shown as running for this long; after
@@ -593,6 +621,12 @@ class Transcription(models.Model):
                 _("Google Cloud failed to transcribe segments: %(ranges)s. "
                   "These parts were transcribed locally using Whisper.") % {'ranges': ranges_str}
             )
+
+        # stale once someone assigned speakers by hand after the failure
+        if any(isinstance(note, dict) and note.get('kind') == 'diarization_failed'
+               for note in self.processing_notes) \
+                and not any(isinstance(seg, dict) and seg.get('speaker') for seg in (self.segments or [])):
+            warnings.append(_("Speakers could not be identified, so the transcript has no speaker labels."))
 
         return warnings if warnings else None
 
@@ -690,6 +724,241 @@ class Transcription(models.Model):
         if self.media_file:
             return self.media_file.mime_type
         return self.original_mime_type_snapshot
+
+
+class TranscriptionRevision(models.Model):
+    """One recorded edit of a transcription: who, when, old and new values.
+
+    Holds transcript text in `changes`. Deleted with the transcription, never
+    registered with auditlog.
+    """
+
+    class Kind(models.TextChoices):
+        SEGMENT = 'segment', _('Sentence edited')
+        RENAME_SPEAKER = 'rename_speaker', _('Speaker renamed')
+        TITLE = 'title', _('Title changed')
+        FULL_TEXT = 'full_text', _('Whole text replaced')
+        RESTORE = 'restore', _('Earlier version restored')
+        SYSTEM = 'system', _('Rebuilt by processing')
+
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='revisions')
+    number = models.PositiveIntegerField()
+    author = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    author_name = models.CharField(max_length=255, blank=True)
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    changes = models.JSONField(default=dict)
+    restored_from = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-number']
+        verbose_name = _('Transcription Revision')
+        verbose_name_plural = _('Transcription Revisions')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transcription', 'number'], name='unique_transcription_revision'),
+        ]
+
+    def __str__(self):
+        return f'{self.transcription_id} #{self.number}'
+
+
+def directory_group_ids(user):
+    """Identifiers of the identity provider's groups the user was in at the last sign-in.
+
+    Only the identity the account signed in with last counts: what an older
+    linked identity once listed must not keep giving access.
+    """
+    from accounts.models import UserIdentity
+    groups = (UserIdentity.objects.filter(user=user, last_login_at__isnull=False)
+              .order_by('-last_login_at', '-pk').values_list('groups', flat=True).first())
+    if not isinstance(groups, list):
+        return set()
+    return {str(group) for group in groups if group}
+
+
+class ShareGroup(models.Model):
+    """A group of the identity provider that transcriptions can be shared with.
+
+    Listed by the administrator; membership comes from the provider (the
+    groups claim of the last sign-in), never from this application.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        'accounts.Organization', on_delete=models.CASCADE, related_name='share_groups')
+    external_id = models.CharField(
+        max_length=100,
+        help_text=_('Identifier of the group at the identity provider (Entra ID: Object ID of the group)'))
+    name = models.CharField(max_length=100, help_text=_('Name shown to users'))
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Sharing group')
+        verbose_name_plural = _('Sharing groups')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organization', 'external_id'], name='unique_share_group_per_organization'),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.external_id = (self.external_id or '').strip()
+        super().save(*args, **kwargs)
+
+
+class ShareQuerySet(models.QuerySet):
+    def active(self):
+        """Not revoked (may have expired; the owner can still extend it)."""
+        return self.filter(revoked_at__isnull=True)
+
+    def current(self):
+        """Not revoked and not expired."""
+        return self.active().filter(
+            models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now()))
+
+    def usable_by(self, user):
+        """Shares that give the user access right now. The one rule for it:
+
+        sharing is switched on, the share is neither revoked nor expired, the
+        user is an active account inside an organization, the owner is active
+        and in the same organization, and neither of them is the demo account.
+        A share for one person names the user as its recipient; a link for the
+        organization counts once the user opened it (ShareMember) and only
+        while such links are switched on; a share for a group counts while
+        the user's last sign-in listed that group.
+        """
+        if user is None or not getattr(user, 'is_authenticated', False) or not user.is_active:
+            return self.none()
+        site = SiteSettings.get()
+        if not site.sharing_enabled or site.demo_user_id == user.pk:
+            return self.none()
+        # Read from the database, not from the user object: a request that waited
+        # for a lock must see a deactivation that was committed meanwhile.
+        organization_id = UserProfile.objects.filter(user=user, user__is_active=True).values_list(
+            'organization_id', flat=True).first()
+        if organization_id is None:
+            return self.none()
+        reach = models.Q(scope=Share.Scope.USER, recipient=user)
+        if site.sharing_org_links_enabled:
+            reach |= models.Q(
+                scope=Share.Scope.ORG, organization_id=organization_id,
+                pk__in=ShareMember.objects.filter(user=user).values('share_id'))
+        if site.sharing_groups_enabled:
+            group_ids = directory_group_ids(user)
+            if group_ids:
+                reach |= models.Q(
+                    scope=Share.Scope.GROUP, group__organization_id=organization_id,
+                    group__external_id__in=group_ids)
+        usable = self.current().filter(
+            reach,
+            transcription__is_ephemeral=False,
+            transcription__owner__is_active=True,
+            transcription__owner__profile__organization_id=organization_id,
+        )
+        if site.demo_user_id:
+            usable = usable.exclude(transcription__owner_id=site.demo_user_id)
+        # The owner needs no share (and must not appear as a recipient of the own link)
+        return usable.exclude(transcription__owner=user)
+
+
+class Share(models.Model):
+    """A transcription shared with another user of the same organization.
+
+    scope 'user': with one person (recipient). scope 'org': a link that any
+    signed-in user of the organization can open; who opened it is in ShareMember.
+    scope 'group': with the members of a group of the identity provider.
+    Holds no transcript content. Revoking keeps the row (for the audit trail);
+    deleting the transcription deletes its shares.
+    """
+
+    class Scope(models.TextChoices):
+        USER = 'user', _('User')
+        ORG = 'org', _('Link for the organization')
+        GROUP = 'group', _('Group')
+
+    class ShareRole(models.TextChoices):
+        VIEWER = 'viewer', _('Viewer')
+        EDITOR = 'editor', _('Editor')
+        MANAGER = 'manager', _('Manager')
+
+    objects = ShareQuerySet.as_manager()
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    transcription = models.ForeignKey(Transcription, on_delete=models.CASCADE, related_name='shares')
+    scope = models.CharField(max_length=10, choices=Scope.choices, default=Scope.USER)
+    recipient = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, blank=True, related_name='received_shares')
+    role = models.CharField(max_length=10, choices=ShareRole.choices, default=ShareRole.VIEWER)
+    include_summary = models.BooleanField(default=True)
+    include_audio = models.BooleanField(default=True)
+    allow_export = models.BooleanField(default=False)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    # Link for the organization only
+    organization = models.ForeignKey(
+        'accounts.Organization', on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    # Share for a group only
+    group = models.ForeignKey(
+        ShareGroup, on_delete=models.CASCADE, null=True, blank=True, related_name='shares')
+    # SHA-256 of the link token; the token itself is shown once and never stored
+    token_hash = models.CharField(max_length=64, null=True, blank=True, unique=True, editable=False)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    revoked_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['created_at']
+        verbose_name = _('Share')
+        verbose_name_plural = _('Shares')
+        constraints = [
+            models.UniqueConstraint(
+                fields=['transcription', 'recipient'], condition=models.Q(revoked_at__isnull=True),
+                name='unique_active_share_per_recipient'),
+            models.UniqueConstraint(
+                fields=['transcription'],
+                condition=models.Q(revoked_at__isnull=True, scope='org'),
+                name='unique_active_org_link'),
+            models.UniqueConstraint(
+                fields=['transcription', 'group'],
+                condition=models.Q(revoked_at__isnull=True, scope='group'),
+                name='unique_active_share_per_group'),
+        ]
+
+    def __str__(self):
+        target = {self.Scope.ORG: 'org', self.Scope.GROUP: f'group {self.group_id}'}.get(
+            self.scope, self.recipient_id)
+        return f'{self.transcription_id} -> {target} ({self.role})'
+
+    @property
+    def is_expired(self):
+        return self.expires_at is not None and self.expires_at <= timezone.now()
+
+
+class ShareMember(models.Model):
+    """A user who opened a link for the organization (Share with scope 'org')."""
+
+    share = models.ForeignKey(Share, on_delete=models.CASCADE, related_name='members')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='share_memberships')
+    joined_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['joined_at']
+        verbose_name = _('Share link user')
+        verbose_name_plural = _('Share link users')
+        constraints = [
+            models.UniqueConstraint(fields=['share', 'user'], name='unique_share_member'),
+        ]
+
+    def __str__(self):
+        return f'{self.share_id} / {self.user_id}'
 
 
 class AIToolResult(models.Model):
@@ -867,6 +1136,30 @@ class SiteSettings(models.Model):
         help_text=_('Cloud models available to users, e.g. ["google-stt", "elevenlabs-stt"]')
     )
 
+    # Export formats offered in the transcription detail and accepted by the
+    # export views. Empty = all formats.
+    EXPORT_FORMATS = (
+        ('txt', 'TXT'),
+        ('pdf', 'PDF'),
+        ('docx', 'DOCX'),
+        ('srt', 'SRT'),
+        ('vtt', 'VTT'),
+    )
+    # Summaries are plain documents, subtitles make no sense for them.
+    SUMMARY_EXPORT_FORMATS = ('txt', 'pdf', 'docx')
+    # Formats that carry the AI disclosure as machine-readable metadata
+    # (PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).
+    AI_METADATA_EXPORT_FORMATS = ('pdf', 'docx', 'vtt')
+    # Device API ?format= values whose output has no place for metadata.
+    # JSON responses (text, segments) carry it in the 'ai_disclosure' key.
+    API_FORMATS_WITHOUT_METADATA = ('txt', 'srt')
+    enabled_export_formats = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_('Export formats offered to users. Nothing checked = all formats. '
+                    'SRT and VTT apply to transcriptions only.')
+    )
+
     # Ollama configuration
     ollama_base_url = models.URLField(
         default='http://localhost:11434',
@@ -937,11 +1230,103 @@ class SiteSettings(models.Model):
         max_length=200, blank=True, default='P\u0159epis vytvo\u0159ila AI',
         help_text=_('Notice shown in transcription exports. Empty = no notice.')
     )
+    ai_disclosure_metadata_formats_only = models.BooleanField(
+        default=False,
+        help_text=_('Allow only export formats that carry the AI notice as file metadata '
+                    '(PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and '
+                    'in the device API.')
+    )
 
-    # SSO / Azure AD
+    # Sharing transcriptions inside the organization
+    sharing_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Let users share their transcriptions with other users of the same organization')
+    )
+    sharing_max_role = models.CharField(
+        max_length=10, default='editor',
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)')),
+                 ('manager', _('Manager (may also share it further)'))],
+        help_text=_('Highest role a transcription can be shared with')
+    )
+    sharing_recipient_lookup = models.CharField(
+        max_length=10, default='exact',
+        choices=[('exact', _('Exact email address only')),
+                 ('directory', _('Suggest users of the organization while typing'))],
+        help_text=_('How a user finds the person to share with')
+    )
+    sharing_org_links_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Let an owner create a link that any signed-in user of the organization can open')
+    )
+    sharing_org_link_max_role = models.CharField(
+        max_length=10, default='viewer',
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
+        help_text=_('Highest role a link for the organization can give')
+    )
+    sharing_groups_enabled = models.BooleanField(
+        default=False,
+        help_text=_('Let an owner share a transcription with a group of the identity provider '
+                    '(the groups are listed under Sharing groups)')
+    )
+    sharing_group_max_role = models.CharField(
+        max_length=10, default='viewer',
+        choices=[('viewer', _('Viewer (read only)')), ('editor', _('Editor (may correct the text)'))],
+        help_text=_('Highest role a share for a group can give')
+    )
+    sharing_default_expiry_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text=_('End date offered for a new share, in days from today (empty = no end date offered)')
+    )
+    sharing_max_expiry_days = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text=_('Longest time a share may last, in days (empty = no limit). '
+                    'Applies when a share is created or changed')
+    )
+    sharing_default_allow_export = models.BooleanField(
+        default=False,
+        help_text=_('Offer "may export" checked for a new share. Exports of a recipient carry the same AI notice')
+    )
+    sharing_email_notifications = models.BooleanField(
+        default=False,
+        help_text=_('Email a user when a transcription is shared with them. The message names the person '
+                    'sharing and links to the application; it holds no title and no text')
+    )
+
+    # API v1
+    api_enabled = models.BooleanField(
+        _('API enabled'),
+        default=False,
+        help_text=_('Allow devices and applications (e.g. Claude) to use the API with personal API keys.')
+    )
+    api_read_sign_in_max_age_days = models.PositiveIntegerField(
+        _('Sign-in max age for API reads and outgoing automation steps (days)'),
+        default=30, null=True, blank=True,
+        help_text=_('A key with the read scope works only while its owner has signed in to '
+                    'the web application within this many days, and so do outgoing automation '
+                    'steps (e-mail with a summary, webhook steps, cloud summaries started by '
+                    'automations), so '
+                    'a person removed from SSO also loses API read access and these automation '
+                    'steps. Empty = no limit.')
+    )
+    mcp_enabled = models.BooleanField(
+        _('MCP enabled'),
+        default=False,
+        help_text=_('Allow AI assistants to list, search and read transcriptions through the MCP '
+                    'endpoint (/mcp) with personal API keys. Needs the API switched on.')
+    )
+    automation_keys_self_service = models.BooleanField(
+        _('Users may create automation keys'),
+        default=False,
+        help_text=_('Off = only an administrator creates keys with the automation permission '
+                    '(read only the transcriptions a webhook announced) and hands them over. '
+                    'On = users create them on their API keys page, except users in secure mode '
+                    'for summaries. Switching it off later leaves existing keys working.')
+    )
+
+    # SSO (OpenID Connect)
     sso_enabled = models.BooleanField(
         default=False,
-        help_text=_('Show "Sign in with Microsoft" button on the login page')
+        help_text=_('Show the single sign-on button on the login page')
     )
     sso_provider_name = models.CharField(
         max_length=50,
@@ -949,10 +1334,19 @@ class SiteSettings(models.Model):
         help_text=_('Label on the SSO button: "Sign in with {name}"')
     )
     sso_allowed_group_ids = models.JSONField(
+        _('Allowed groups'),
         default=list,
         blank=True,
-        help_text=_('Azure AD group Object IDs allowed to log in. Empty list = allow all users from the tenant (dev/testing mode). '
-                  'Example: ["a1b2c3d4-e5f6-7890-abcd-ef1234567890"]')
+        help_text=_('Groups or roles allowed to sign in, exactly as the identity provider sends them in the '
+                    'groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = '
+                    'everybody who can authenticate at the provider.')
+    )
+    sso_allowed_email_domains = models.JSONField(
+        _('Allowed email domains'),
+        default=list,
+        blank=True,
+        help_text=_('Email domains allowed to sign in, for example ["example.com"]. Empty list = no '
+                    'restriction. Required for Google.')
     )
     sso_auto_create_users = models.BooleanField(
         default=True,
@@ -998,10 +1392,29 @@ class SiteSettings(models.Model):
         default=20,
         help_text=_('Maximum number of summaries automations may generate per user per hour')
     )
-    AUTOMATION_CHANNEL_CHOICES = [('email', _('Email'))]
+    automation_webhook_allowed_hosts = models.JSONField(
+        default=list,
+        blank=True,
+        help_text=_('Host names automation webhooks may be sent to, one per line. '
+                    'Empty = webhooks are off.')
+    )
+    automation_webhook_allow_private = models.BooleanField(
+        default=False,
+        help_text=_('Allow webhooks to listed hosts that resolve to internal addresses '
+                    '(for example a self-hosted n8n on the LAN). Off = public addresses only.')
+    )
+    AUTOMATION_CHANNEL_CHOICES = [
+        ('email', _('Email with summary')),
+        ('email_notification', _('Email notification (no content)')),
+        ('webhook', _('Webhook (signal only)')),
+    ]
 
     def is_automation_channel_enabled(self, channel):
         return channel in (self.automation_external_channels or [])
+
+    def webhooks_enabled(self):
+        return bool(self.is_automation_channel_enabled('webhook')
+                    and self.automation_webhook_allowed_hosts)
 
     # Live transcription
     live_streaming_enabled = models.BooleanField(
@@ -1085,17 +1498,22 @@ class SiteSettings(models.Model):
         obj, _ = cls.objects.get_or_create(pk=1, defaults=defaults)
         return obj
 
-    def get_local_model_choices(self):
+    def get_local_model_choices(self, include_unbuilt=False):
         """Return enabled local models as form choices.
+
+        include_unbuilt=True keeps models whose locally prepared files are missing
+        (Parakeet Ultra, Phonon on macOS); the policy uses it so that a missing file is reported as
+        model_missing, not model_not_allowed.
 
         With a macOS worker (LOCAL_WORKER_PLATFORM=macos) only models that run on
         Apple Silicon are offered (core/apple_silicon.py: MACOS_LOCAL_MODELS).
         """
+        from core.transcription_policy import CLOUD_MODELS
         if not self.enabled_local_models:
             # Return all local models if none configured
             choices = [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k not in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
+                if k not in CLOUD_MODELS
             ]
         else:
             all_choices = dict(Transcription.WhisperModel.choices)
@@ -1103,15 +1521,26 @@ class SiteSettings(models.Model):
         from core import apple_silicon
         if apple_silicon.is_macos_platform():
             choices = [(k, v) for k, v in choices if apple_silicon.is_supported(k)]
+        # Phonon runs only on a macOS worker, once scripts/setup_phonon.sh installed it
+        if not (apple_silicon.is_model_available(Transcription.WhisperModel.PHONON)
+                or (include_unbuilt and apple_silicon.is_macos_platform())):
+            choices = [(k, v) for k, v in choices if k != Transcription.WhisperModel.PHONON]
+        # Parakeet Ultra has no hub fallback: offer it only once its checkpoint
+        # has been built (scripts/download_parakeet_ultra_models.py)
+        if not include_unbuilt and any(k == Transcription.WhisperModel.PARAKEET_ULTRA for k, _ in choices):
+            from core.utils import parakeet_ultra_ready
+            if not parakeet_ultra_ready():
+                choices = [(k, v) for k, v in choices if k != Transcription.WhisperModel.PARAKEET_ULTRA]
         return choices
 
     def get_cloud_model_choices(self):
         """Return enabled cloud models as form choices."""
+        from core.transcription_policy import CLOUD_MODELS
         if not self.enabled_cloud_models:
             # Return all cloud models if none configured
             return [
                 (k, v) for k, v in Transcription.WhisperModel.choices
-                if k in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']
+                if k in CLOUD_MODELS
             ]
         all_choices = dict(Transcription.WhisperModel.choices)
         return [(k, all_choices[k]) for k in self.enabled_cloud_models if k in all_choices]
@@ -1158,6 +1587,25 @@ class SiteSettings(models.Model):
     def get_transcription_language_choices(self):
         """Return (code, name) pairs of the languages offered to users."""
         return transcription_languages.enabled_choices(self)
+
+    def get_export_formats(self):
+        """Export format keys allowed for transcriptions, in canonical order."""
+        keys = [key for key, _label in self.EXPORT_FORMATS]
+        if self.enabled_export_formats:
+            enabled = set(self.enabled_export_formats)
+            keys = [key for key in keys if key in enabled]
+        if self.ai_disclosure_metadata_formats_only:
+            keys = [key for key in keys if key in self.AI_METADATA_EXPORT_FORMATS]
+        return keys
+
+    def get_summary_export_formats(self):
+        """Export format keys allowed for summaries (no subtitle formats)."""
+        return [key for key in self.get_export_formats() if key in self.SUMMARY_EXPORT_FORMATS]
+
+    def is_api_format_allowed(self, fmt):
+        """Device API ?format=: refuse metadata-less formats when the AI Act switch is on."""
+        return not (self.ai_disclosure_metadata_formats_only
+                    and fmt in self.API_FORMATS_WITHOUT_METADATA)
 
     def get_enabled_summary_providers(self):
         """Vrátí povolené providery nebo výchozí."""
@@ -1233,6 +1681,30 @@ class UserProfile(models.Model):
     is_sso_user = models.BooleanField(
         default=False,
         help_text=_('SSO user (Azure AD, Google) — welcome email without password-reset link')
+    )
+
+    # Organization and SSO binding
+    organization = models.ForeignKey(
+        'accounts.Organization',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='profiles',
+        help_text=_('Organization of the account. SSO accounts get it at sign-in; '
+                    'empty = the account stays outside the organization')
+    )
+    sso_link_allowed = models.BooleanField(
+        default=False,
+        help_text=_('Let the next SSO sign-in with the email address of this account '
+                    'bind to it. Switched off again once used')
+    )
+
+    # Skip notice: when the owner was last told that outgoing automation steps
+    # are skipped (claimed by a conditional UPDATE, see notify_outward_skipped)
+    automation_skip_notified_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text=_('When the account was last told that outgoing automation steps are skipped')
     )
 
     # Language preference
@@ -1448,6 +1920,8 @@ class LiveSession(models.Model):
     )  # CASCADE: streaming_segments hold transcript text, must not outlive retention
     streaming_segments = models.JSONField(default=list, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
+    # Written by the WebSocket consumer while the connection is open
+    last_seen_at = models.DateTimeField(null=True, blank=True)
     stopped_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     audio_duration_seconds = models.FloatField(null=True, blank=True)
@@ -1460,6 +1934,15 @@ class LiveSession(models.Model):
 
     def __str__(self):
         return f"LiveSession {self.id} ({self.status})"
+
+    # A session not seen for this long belongs to a server process that died
+    STALE_AFTER = timedelta(minutes=2)
+
+    @classmethod
+    def running(cls):
+        """Sessions that occupy a live slot: active and with a living connection."""
+        return cls.objects.filter(status=cls.Status.ACTIVE,
+                                  last_seen_at__gte=timezone.now() - cls.STALE_AFTER)
 
 
 class Automation(models.Model):
@@ -1529,6 +2012,9 @@ class Automation(models.Model):
             return _('The triggering automation no longer exists.')
         from core.automations.actions import REGISTRY
         for position, step in enumerate(steps, start=1):
+            if step.action_type == 'send_webhook' and step.webhook_endpoint_id is None:
+                return _('Step %(position)d: the webhook endpoint was deleted.') % {
+                    'position': position}
             if step.action_type not in REGISTRY:
                 return _('Step %(position)d: unknown step type.') % {'position': position}
             if step.action_type == 'create_summary' and step.summary_template_id is None:
@@ -1544,6 +2030,10 @@ class AutomationStep(models.Model):
     config = models.JSONField(default=dict, blank=True)
     summary_template = models.ForeignKey(
         'SummaryTemplate', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='+',
+    )
+    webhook_endpoint = models.ForeignKey(
+        'WebhookEndpoint', null=True, blank=True, on_delete=models.SET_NULL,
         related_name='+',
     )
 
@@ -1597,6 +2087,88 @@ class AutomationRun(models.Model):
         return f'{self.automation_id} / {self.transcription_id} ({self.status})'
 
 
+class WebhookEndpoint(models.Model):
+    """A user's webhook target. URL (path and query are secret) and signing secret
+    are encrypted at rest; only the host is stored in clear."""
+
+    MAX_PER_USER = 10
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='webhook_endpoints')
+    name = models.CharField(max_length=100)
+    url_encrypted = models.TextField()
+    secret_encrypted = models.TextField()
+    host = models.CharField(max_length=255)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name = _('Webhook Endpoint')
+        verbose_name_plural = _('Webhook Endpoints')
+
+    def __str__(self):
+        return f'{self.name} ({self.host})'
+
+    @classmethod
+    @sensitive_variables('url', 'secret', 'target')
+    def create_for(cls, owner, name, url):
+        """Store an endpoint; returns (endpoint, plain_secret). The URL is not checked
+        against the allowed hosts here (the caller does that); the host column comes
+        from the one URL parser in core.automations.hosts."""
+        import secrets
+        from core.automations import hosts, secretbox
+        target = hosts.parse_webhook_url(url)
+        secret = secrets.token_urlsafe(32)
+        endpoint = cls.objects.create(
+            owner=owner, name=name, host=target.host,
+            url_encrypted=secretbox.encrypt(url),
+            secret_encrypted=secretbox.encrypt(secret),
+        )
+        return endpoint, secret
+
+    def get_url(self):
+        from core.automations import secretbox
+        return secretbox.decrypt(self.url_encrypted)
+
+    def get_secret(self):
+        from core.automations import secretbox
+        return secretbox.decrypt(self.secret_encrypted)
+
+
+class WebhookDelivery(models.Model):
+    """One webhook delivery attempt chain for a transcription (status log, no content)."""
+
+    READ_WINDOW = timedelta(days=7)
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', _('Pending')
+        DELIVERED = 'delivered', _('Delivered')
+        FAILED = 'failed', _('Failed')
+        UNKNOWN = 'unknown', _('Unknown')
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='webhook_deliveries')
+    transcription = models.ForeignKey(
+        Transcription, on_delete=models.CASCADE, related_name='webhook_deliveries')
+    endpoint = models.ForeignKey(
+        WebhookEndpoint, null=True, on_delete=models.SET_NULL, related_name='deliveries')
+    run = models.ForeignKey(
+        AutomationRun, null=True, on_delete=models.SET_NULL, related_name='webhook_deliveries')
+    created_at = models.DateTimeField(auto_now_add=True)
+    readable_until = models.DateTimeField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    tries = models.PositiveSmallIntegerField(default=0)
+    last_status = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = _('Webhook Delivery')
+        verbose_name_plural = _('Webhook Deliveries')
+
+    def __str__(self):
+        return f'{self.id} ({self.status})'
+
+
 # =============================================================================
 # AUDIT LOG REGISTRATION
 # =============================================================================
@@ -1624,8 +2196,15 @@ auditlog.register(
         'text',            # Transcript content - not audited (privacy + noise)
         'segments',        # Large transcript JSON - not audited
         'live_segments',   # Large live transcript JSON - not audited
+        'revision',        # Counter of edits, the edits are in TranscriptionRevision
+        'last_edited_at',  # Changes with every edit
     ]
 )
+
+# Share: who shares what with whom (no content in it)
+auditlog.register(Share, exclude_fields=['token_hash'])
+auditlog.register(ShareMember)
+auditlog.register(ShareGroup)
 
 # AIToolResult: track metadata changes, not the summary content
 auditlog.register(
@@ -1661,3 +2240,7 @@ auditlog.register(Tag)
 # AUTOMATION_RUN audit events are the trail for runs.
 auditlog.register(Automation)
 auditlog.register(AutomationStep)
+
+# Webhook endpoints: the encrypted URL and secret must never reach the audit log.
+# WebhookDelivery is deliberately not registered.
+auditlog.register(WebhookEndpoint, exclude_fields=['url_encrypted', 'secret_encrypted'])

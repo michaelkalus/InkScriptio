@@ -11,6 +11,8 @@
     </h1>
 </div>
 
+{% if show_scope_tabs %}{% include 'core/partials/transcription_scope_tabs.html' with scope='mine' %}{% endif %}
+
 <!-- Filters -->
 {% include 'core/partials/transcription_filters.html' %}
 
@@ -18,7 +20,7 @@
 <!-- Results count -->
 <p class="text-sm text-stone-500 mb-4">
     {% blocktrans count counter=total_count %}{{ counter }} transcription{% plural %}{{ counter }} transcriptions{% endblocktrans %}
-    {% if request.GET.search or request.GET.status or request.GET.tag %}
+    {% if is_filtered %}
         ({% trans "filtered" %})
     {% endif %}
 </p>
@@ -35,7 +37,7 @@
     </div>
     <div class="flex flex-1 justify-between sm:justify-end gap-2">
         {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}{% if request.GET.tag %}&tag={{ request.GET.tag }}{% endif %}"
+        <a href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}"
            class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
             {% trans "Previous" %}
         </a>
@@ -49,7 +51,7 @@
                     {{ num }}
                 </span>
                 {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
-                <a href="?page={{ num }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}{% if request.GET.tag %}&tag={{ request.GET.tag }}{% endif %}"
+                <a href="?page={{ num }}{% if filter_query %}&{{ filter_query }}{% endif %}"
                    class="relative inline-flex items-center px-4 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50 rounded-md">
                     {{ num }}
                 </a>
@@ -60,7 +62,7 @@
         </div>
 
         {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}{% if request.GET.sort %}&sort={{ request.GET.sort }}{% endif %}{% if request.GET.tag %}&tag={{ request.GET.tag }}{% endif %}"
+        <a href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}"
            class="relative inline-flex items-center rounded-md bg-white px-3 py-2 text-sm font-semibold text-stone-900 ring-1 ring-inset ring-stone-300 hover:bg-stone-50">
             {% trans "Next" %}
         </a>
@@ -74,7 +76,7 @@
     <svg class="mx-auto h-12 w-12 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
     </svg>
-    {% if request.GET.search or request.GET.status or request.GET.tag %}
+    {% if is_filtered %}
     <h3 class="mt-2 text-sm font-semibold text-stone-900">{% trans "No matching transcriptions" %}</h3>
     <p class="mt-1 text-sm text-stone-500">{% trans "Try adjusting your filters or search term." %}</p>
     <div class="mt-6">

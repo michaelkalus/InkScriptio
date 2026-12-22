@@ -11,6 +11,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.utils import timezone, translation
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -40,6 +41,18 @@ def _build_absolute_url(path):
     return f"{site_url}{path}"
 
 
+EMAIL_LOGO = 'inkscriptio_logo_navbar.png'
+
+
+def _logo_url():
+    """Absolute URL of the logo shown above the email card, or '' (wordmark fallback)."""
+    try:
+        return _build_absolute_url(static(EMAIL_LOGO))
+    except ValueError:
+        # Manifest storage without collectstatic: the template falls back to the wordmark.
+        return ''
+
+
 def get_user_language(user):
     """Get user's preferred language, falling back to default."""
     try:
@@ -64,6 +77,7 @@ def _send_email_counted(subject, template_name, context, recipient_email):
     """Same as _send_email but returns the number of messages the backend sent."""
     context['site_url'] = _build_absolute_url('')
     context['settings_url'] = _build_absolute_url('/settings/')
+    context.setdefault('logo_url', _logo_url())
 
     text_content = render_to_string(f'emails/{template_name}.txt', context)
     html_content = render_to_string(f'emails/{template_name}.html', context)
@@ -106,6 +120,57 @@ def send_automation_summary_email(user, transcription, ai_result, automation_nam
         sent = _send_email_counted(
             subject=_('Summary ready: %(filename)s') % {'filename': filename},
             template_name='automation_summary',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
+
+
+def send_automation_notification_email(user, transcription, transcript_incomplete=False):
+    """Email a content-free notice that an automation finished (synchronous).
+
+    The mail carries no file name, automation name, template name or text:
+    only a link to the transcription, a link to the automations and an
+    optional incomplete-transcript warning. Raises on SMTP failure and when
+    the backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+
+    ctx = {
+        'username': user.username,
+        'transcript_incomplete': bool(transcript_incomplete),
+        'detail_url': _build_absolute_url(f'/transcriptions/{transcription.id}/'),
+    }
+    with translation.override(get_user_language(user)):
+        ctx['automations_url'] = _build_absolute_url(reverse('core:automation_list'))
+        sent = _send_email_counted(
+            subject=_('Automation finished'),
+            template_name='automation_notification',
+            context=ctx,
+            recipient_email=user.email,
+        )
+    if not sent:
+        raise RuntimeError('Email backend reported no message sent')
+
+
+def send_automation_skip_notice_email(user):
+    """Email a content-free notice that outgoing automation steps are skipped.
+
+    Synchronous. Carries no file, automation or template name and no text,
+    only a link to the login page. Raises on SMTP failure and when the
+    backend reports 0 sent messages.
+    """
+    from django.urls import reverse
+
+    with translation.override(get_user_language(user)):
+        ctx = {
+            'username': user.username,
+            'login_url': _build_absolute_url(reverse('accounts:login')),
+        }
+        sent = _send_email_counted(
+            subject=_('Automation steps are being skipped'),
+            template_name='automation_skip_notice',
             context=ctx,
             recipient_email=user.email,
         )
@@ -167,6 +232,13 @@ def send_notification_email(self, notification_type, user_id, context=None):
         _log_skipped('user has no email address', user)
         return
 
+    # An account linked to SSO gets no password reset link (it cannot use a password)
+    if notification_type == 'password_reset':
+        from accounts.backends import has_sso_identity
+        if has_sso_identity(user):
+            _log_skipped('account signs in through SSO', user)
+            return
+
     # Note: user.profile.email_notifications is ONLY used as default checkbox value on upload form
     # The actual decision to send email is controlled by transcription.notify_on_completion
     # (i.e., what the user explicitly checked when uploading)
@@ -187,6 +259,13 @@ def send_notification_email(self, notification_type, user_id, context=None):
                 _send_transcription_completed_email(user, ctx)
             elif notification_type == 'transcription_failed':
                 _send_transcription_failed_email(user, ctx)
+            elif notification_type == 'transcription_shared':
+                # The share may have ended, or the recipient opted out, since it was queued
+                from core.sharing import should_notify
+                if not should_notify(ctx.get('share_id')):
+                    logger.info('Email skipped: share notification no longer wanted')
+                    return
+                _send_transcription_shared_email(user, ctx)
             else:
                 logger.warning(f"Email skipped: unknown notification type '{notification_type}'")
                 return
@@ -219,7 +298,8 @@ def send_notification_email(self, notification_type, user_id, context=None):
 
 def _send_welcome_email(user, ctx):
     """Send welcome email with password-reset link or SSO login link."""
-    if not user.has_usable_password():
+    from accounts.backends import has_sso_identity
+    if not user.has_usable_password() or has_sso_identity(user):
         ctx['login_url'] = _build_absolute_url('/accounts/login/')
         ctx['is_sso'] = True
     else:
@@ -282,6 +362,7 @@ def _send_transcription_completed_email(user, ctx):
     transcription_id = ctx.get('transcription_id')
     if transcription_id:
         ctx['detail_url'] = _build_absolute_url(f'/transcriptions/{transcription_id}/')
+    ctx['transcriptions_url'] = _build_absolute_url('/transcriptions/')
 
     for key in ('media_expires', 'transcription_expires'):
         ctx[key] = _expiry_from_iso(ctx.get(key))
@@ -290,6 +371,20 @@ def _send_transcription_completed_email(user, ctx):
     _send_email(
         subject=_('Transcription Complete: %(filename)s') % {'filename': filename},
         template_name='transcription_completed',
+        context=ctx,
+        recipient_email=user.email,
+    )
+
+
+def _send_transcription_shared_email(user, ctx):
+    """Tell a user that a colleague shares a transcription with them.
+
+    Only the name of the person sharing and a link: no title, no text.
+    """
+    ctx['detail_url'] = _build_absolute_url(f"/transcriptions/{ctx.get('transcription_id')}/")
+    _send_email(
+        subject=_('%(name)s shares a transcription with you') % {'name': ctx.get('sharer_name', '')},
+        template_name='transcription_shared',
         context=ctx,
         recipient_email=user.email,
     )

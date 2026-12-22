@@ -609,6 +609,9 @@ msgstr ""
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr ""
 
+msgid "This part cannot be retried because WhisperX is not enabled. Start a new transcription of the file with another model instead."
+msgstr ""
+
 msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
 msgstr ""
 
@@ -5840,6 +5843,9 @@ msgstr ""
 msgid "steps snapshot"
 msgstr ""
 
+msgid "last seen at"
+msgstr ""
+
 msgid "stopped at"
 msgstr ""
 
@@ -6245,4 +6251,990 @@ msgstr ""
 
 #: templates/core/transcription_edit.html
 msgid "Audio and video."
+msgstr ""
+
+msgid "Export formats offered to users. Nothing checked = all formats. SRT and VTT apply to transcriptions only."
+msgstr ""
+
+msgid "Allow only export formats that carry the AI notice as file metadata (PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and in the device API."
+msgstr ""
+
+msgid "Enabled export formats"
+msgstr ""
+
+msgid "enabled export formats"
+msgstr ""
+
+msgid "ai disclosure metadata formats only"
+msgstr ""
+
+msgid "Export Formats"
+msgstr ""
+
+msgid "Formats offered in the Export menu of a transcription and its summaries. Disabled formats are also refused by the export URLs. The switch \"metadata formats only\" in the AI Disclosure section narrows this list further."
+msgstr ""
+
+msgid "SRT (Subtitles)"
+msgstr ""
+
+msgid "VTT (Web subtitles)"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Personal"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Tools"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Developers"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Privacy & data"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "Summary templates"
+msgstr ""
+
+#: core/settings_nav.py
+msgid "API keys"
+msgstr ""
+
+#: templates/core/settings/base.html
+msgid "Section:"
+msgstr ""
+
+#: templates/core/settings/base.html
+msgid "Settings sections"
+msgstr ""
+
+#: templates/core/settings/transcription.html
+#, python-format
+msgid "In use: %(value)s"
+msgstr ""
+
+#: templates/core/template_list.html
+#, python-format
+msgid "Delete template '%(name)s'?"
+msgstr ""
+
+msgid "Organization"
+msgstr ""
+
+msgid "Organizations"
+msgstr ""
+
+msgid "SSO Identity"
+msgstr ""
+
+msgid "SSO Identities"
+msgstr ""
+
+msgid "SSO Identity Linked"
+msgstr ""
+
+msgid "SSO Link Refused"
+msgstr ""
+
+msgid "Members"
+msgstr ""
+
+msgid "Group identifiers from the last sign-in"
+msgstr ""
+
+msgid "Email address the provider sent when the identity was bound"
+msgstr ""
+
+msgid "Organization of the account. SSO accounts get it at sign-in; empty = the account stays outside the organization"
+msgstr ""
+
+msgid "Let the next SSO sign-in with the email address of this account bind to it. Switched off again once used"
+msgstr ""
+
+msgid "organization"
+msgstr ""
+
+msgid "sso link allowed"
+msgstr ""
+
+msgid "name"
+msgstr ""
+
+msgid "provider"
+msgstr ""
+
+msgid "issuer"
+msgstr ""
+
+msgid "subject"
+msgstr ""
+
+msgid "tenant id"
+msgstr ""
+
+msgid "groups"
+msgstr ""
+
+msgid "email at link"
+msgstr ""
+
+msgid "last login at"
+msgstr ""
+
+msgid "user"
+msgstr ""
+
+msgid "Transcription Revision"
+msgstr ""
+
+msgid "Transcription Revisions"
+msgstr ""
+
+msgid "Sentence edited"
+msgstr ""
+
+msgid "Speaker renamed"
+msgstr ""
+
+msgid "Title changed"
+msgstr ""
+
+msgid "Whole text replaced"
+msgstr ""
+
+msgid "Earlier version restored"
+msgstr ""
+
+msgid "revision"
+msgstr ""
+
+msgid "last edited by"
+msgstr ""
+
+msgid "last edited at"
+msgstr ""
+
+msgid "number"
+msgstr ""
+
+msgid "author"
+msgstr ""
+
+msgid "author name"
+msgstr ""
+
+msgid "kind"
+msgstr ""
+
+msgid "changes"
+msgstr ""
+
+msgid "restored from"
+msgstr ""
+
+msgid "%s changed this sentence in the meantime. It now reads:"
+msgstr ""
+
+msgid "Keep the current text"
+msgstr ""
+
+msgid "Save my version"
+msgstr ""
+
+msgid "Somebody else changed this transcription in the meantime. Reload the page."
+msgstr ""
+
+msgid "Somebody else"
+msgstr ""
+
+#, python-format
+msgid "%(name)s changed this transcription in the meantime. Reload the page to see the current version."
+msgstr ""
+
+msgid "a deleted account"
+msgstr ""
+
+msgid "The earlier version was restored."
+msgstr ""
+
+msgid "This change cannot be undone: the whole text was replaced later."
+msgstr ""
+
+msgid "Edit history"
+msgstr ""
+
+#, python-format
+msgid "Last edited by %(name)s, %(day)s"
+msgstr ""
+
+#, python-format
+msgid "Edit history: %(name)s"
+msgstr ""
+
+msgid "Every saved change of the text, the speakers and the title, newest first. Restoring a change writes the earlier wording back as a new entry, so nothing is lost."
+msgstr ""
+
+#, python-format
+msgid "and %(n)s more"
+msgstr ""
+
+msgid "Speaker"
+msgstr ""
+
+msgid "Write the earlier wording of this change back?"
+msgstr ""
+
+msgid "Restore the earlier wording"
+msgstr ""
+
+msgid "Nothing has been edited yet."
+msgstr ""
+
+#, python-format
+msgid "The text before this change had %(n)s sentence."
+msgid_plural "The text before this change had %(n)s sentences."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Rebuilt by processing"
+msgstr ""
+
+msgid "Invalid revision."
+msgstr ""
+
+msgid "Automatic processing"
+msgstr ""
+
+msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
+msgstr ""
+
+msgid "Share"
+msgstr ""
+
+msgid "Shares"
+msgstr ""
+
+msgid "Viewer"
+msgstr ""
+
+msgid "Editor"
+msgstr ""
+
+msgid "scope"
+msgstr ""
+
+msgid "recipient"
+msgstr ""
+
+msgid "role"
+msgstr ""
+
+msgid "include summary"
+msgstr ""
+
+msgid "include audio"
+msgstr ""
+
+msgid "created by"
+msgstr ""
+
+msgid "revoked at"
+msgstr ""
+
+msgid "revoked by"
+msgstr ""
+
+msgid "sharing enabled"
+msgstr ""
+
+msgid "sharing max role"
+msgstr ""
+
+msgid "sharing recipient lookup"
+msgstr ""
+
+msgid "Let users share their transcriptions with other users of the same organization"
+msgstr ""
+
+msgid "Viewer (read only)"
+msgstr ""
+
+msgid "Editor (may correct the text)"
+msgstr ""
+
+msgid "Highest role a transcription can be shared with"
+msgstr ""
+
+msgid "Exact email address only"
+msgstr ""
+
+msgid "Suggest users of the organization while typing"
+msgstr ""
+
+msgid "How a user finds the person to share with"
+msgstr ""
+
+msgid "Sharing"
+msgstr ""
+
+msgid "Sharing of transcriptions between users of the same organization. An account takes part only when it has an organization in its profile (SSO accounts get it at sign-in); the demo account never does."
+msgstr ""
+
+msgid "Owner"
+msgstr ""
+
+msgid "End the selected shares"
+msgstr ""
+
+#, python-format
+msgid "%(count)d shares ended."
+msgstr ""
+
+msgid "Share Created"
+msgstr ""
+
+msgid "Share Updated"
+msgstr ""
+
+msgid "Share Revoked"
+msgstr ""
+
+msgid "Share Removed by Recipient"
+msgstr ""
+
+msgid "Shared Transcription Opened"
+msgstr ""
+
+msgid "Shared Recording Played"
+msgstr ""
+
+msgid "Shared Transcription Edited"
+msgstr ""
+
+msgid "Unknown role."
+msgstr ""
+
+msgid "Sharing for editing is switched off by the administrator."
+msgstr ""
+
+msgid "Only the owner can share a transcription."
+msgstr ""
+
+msgid "Sharing is not available for your account."
+msgstr ""
+
+msgid "Only a completed transcription can be shared."
+msgstr ""
+
+msgid "This person cannot be found in your organization."
+msgstr ""
+
+#, python-format
+msgid "Shared with %(name)s."
+msgstr ""
+
+msgid "Sharing was changed."
+msgstr ""
+
+msgid "Sharing was ended."
+msgstr ""
+
+msgid "The transcription was removed from your list."
+msgstr ""
+
+#, python-format
+msgid "Sharing: %(name)s"
+msgstr ""
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, export, tag and summarize it."
+msgstr ""
+
+msgid "Share with a colleague"
+msgstr ""
+
+msgid "Email address"
+msgstr ""
+
+msgid "Start typing a name or an address."
+msgstr ""
+
+msgid "The whole address of the colleague's account."
+msgstr ""
+
+msgid "Role"
+msgstr ""
+
+msgid "Including summaries"
+msgstr ""
+
+msgid "Including the recording (playback only)"
+msgstr ""
+
+msgid "Shared with"
+msgstr ""
+
+msgid "This account cannot open the transcription right now (deactivated or outside your organization)."
+msgstr ""
+
+msgid "End the sharing with this person?"
+msgstr ""
+
+msgid "Stop sharing"
+msgstr ""
+
+msgid "Nobody yet. Only you can open this transcription."
+msgstr ""
+
+msgid "Transcription lists"
+msgstr ""
+
+msgid "My transcriptions"
+msgstr ""
+
+msgid "Shared with me"
+msgstr ""
+
+msgid "Transcriptions colleagues share with you. They belong to their owners, who decide how long they are kept."
+msgstr ""
+
+#, python-format
+msgid "from %(name)s"
+msgstr ""
+
+msgid "Pagination"
+msgstr ""
+
+msgid "Nothing is shared with you yet."
+msgstr ""
+
+#, python-format
+msgid "Shared with you by %(name)s"
+msgstr ""
+
+msgid "Remove from my list"
+msgstr ""
+
+msgid "Ends the sharing for you. The owner keeps the transcription."
+msgstr ""
+
+msgid "The recording is not part of this share."
+msgstr ""
+
+msgctxt "verb"
+msgid "Share"
+msgstr ""
+
+msgid "Shared Transcription Exported"
+msgstr ""
+
+msgid "Share Link Opened"
+msgstr ""
+
+msgid "Opened by"
+msgstr ""
+
+msgid "Link for the organization"
+msgstr ""
+
+msgid "Manager"
+msgstr ""
+
+msgid "Share link user"
+msgstr ""
+
+msgid "Share link users"
+msgstr ""
+
+msgid "Manager (may also share it further)"
+msgstr ""
+
+msgid "Let an owner create a link that any signed-in user of the organization can open"
+msgstr ""
+
+msgid "Highest role a link for the organization can give"
+msgstr ""
+
+msgid "End date offered for a new share, in days from today (empty = no end date offered)"
+msgstr ""
+
+msgid "Longest time a share may last, in days (empty = no limit). Applies when a share is created or changed"
+msgstr ""
+
+msgid "Offer \"may export\" checked for a new share. Exports of a recipient carry the same AI notice"
+msgstr ""
+
+msgid "Email a user when a transcription is shared with them. The message names the person sharing and links to the application; it holds no title and no text"
+msgstr ""
+
+#, python-format
+msgid "%(name)s shares a transcription with you"
+msgstr ""
+
+msgid "The link was created. Copy it now, it will not be shown again."
+msgstr ""
+
+msgid "The link was changed."
+msgstr ""
+
+msgid "The link was switched off."
+msgstr ""
+
+msgid "This role is switched off by the administrator."
+msgstr ""
+
+msgid "The end date is not a valid date."
+msgstr ""
+
+msgid "The end date is in the past."
+msgstr ""
+
+#, python-format
+msgid "A share may last at most %(days)d days."
+msgstr ""
+
+msgid "You cannot manage the sharing of this transcription."
+msgstr ""
+
+msgid "Links for the organization are switched off by the administrator."
+msgstr ""
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, tag and summarize it."
+msgstr ""
+
+msgid "You manage the sharing of this transcription for its owner. You can share it with people from the organization, change their shares and end them."
+msgstr ""
+
+msgid "May export"
+msgstr ""
+
+msgid "Share until"
+msgstr ""
+
+msgid "Empty = until you end the sharing."
+msgstr ""
+
+msgid "This share has expired. Set a new end date to renew it, or end it."
+msgstr ""
+
+msgid "Until"
+msgstr ""
+
+msgid "Nobody else yet."
+msgstr ""
+
+msgid "Anyone from your organization who has the link and signs in with their own account can open the transcription. It does not work without signing in or for people outside the organization."
+msgstr ""
+
+msgid "Copy the link now. It is not stored and cannot be shown again."
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "The link has expired."
+msgstr ""
+
+msgid "Links are switched off by the administrator; this one does not work now."
+msgstr ""
+
+msgid "The link is active."
+msgstr ""
+
+msgid "Switch the link off? Everyone who opened it loses access."
+msgstr ""
+
+msgid "Switch the link off"
+msgstr ""
+
+msgid "Create a new link? The current one stops working and everyone who opened it loses access."
+msgstr ""
+
+msgid "Replace with a new link"
+msgstr ""
+
+msgid "Create a link"
+msgstr ""
+
+msgid "Create a new link"
+msgstr ""
+
+msgid "A transcription was shared with you"
+msgstr ""
+
+msgid "Open the transcription"
+msgstr ""
+
+msgid "You sign in with your own account."
+msgstr ""
+
+msgid "Open it (you sign in with your own account):"
+msgstr ""
+
+#, python-format
+msgid "At most %(days)s days. Empty = the longest time allowed."
+msgstr ""
+
+#, python-format
+msgid "<strong>%(sharer_name)s</strong> shares a transcription with you in InkScriptio."
+msgstr ""
+
+#, python-format
+msgid "%(sharer_name)s shares a transcription with you in InkScriptio."
+msgstr ""
+
+msgid "allow export"
+msgstr ""
+
+msgid "expires at"
+msgstr ""
+
+msgid "token hash"
+msgstr ""
+
+msgid "joined at"
+msgstr ""
+
+msgid "share"
+msgstr ""
+
+msgid "sharing org links enabled"
+msgstr ""
+
+msgid "sharing org link max role"
+msgstr ""
+
+msgid "sharing default expiry days"
+msgstr ""
+
+msgid "sharing max expiry days"
+msgstr ""
+
+msgid "sharing default allow export"
+msgstr ""
+
+msgid "sharing email notifications"
+msgstr ""
+
+#, python-format
+msgid "Opened by %(counter)s person."
+msgid_plural "Opened by %(counter)s people."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "You cannot give more than your own share has."
+msgstr ""
+
+msgid "The share cannot last longer than your own."
+msgstr ""
+
+msgid "Shared transcription"
+msgstr ""
+
+msgid "This address holds no link. Open the whole link you were given."
+msgstr ""
+
+msgid "A colleague gave you a link to a transcription. Opening it adds the transcription to Shared with me; its owner sees that you opened it."
+msgstr ""
+
+msgid "Sign in with your own account to open the link."
+msgstr ""
+
+msgid "external id"
+msgstr ""
+
+msgid "Sharing group"
+msgstr ""
+
+msgid "Sharing groups"
+msgstr ""
+
+msgid "Group"
+msgstr ""
+
+msgid "group"
+msgstr ""
+
+msgid "Identifier of the group at the identity provider (Entra ID: Object ID of the group)"
+msgstr ""
+
+msgid "Name shown to users"
+msgstr ""
+
+msgid "Let an owner share a transcription with a group of the identity provider (the groups are listed under Sharing groups)"
+msgstr ""
+
+msgid "Highest role a share for a group can give"
+msgstr ""
+
+msgid "sharing groups enabled"
+msgstr ""
+
+msgid "sharing group max role"
+msgstr ""
+
+msgid "Sharing with groups is switched off by the administrator."
+msgstr ""
+
+msgid "This group cannot be shared with."
+msgstr ""
+
+#, python-format
+msgid "Shared with the group %(name)s."
+msgstr ""
+
+msgid "The transcription is shared with a group you belong to, so it stays in your list."
+msgstr ""
+
+msgid "Sharing with groups is switched off by the administrator; this share does not work now."
+msgstr ""
+
+msgid "Share with a group"
+msgstr ""
+
+msgid "Everyone who is in the group when they sign in can open the transcription. Membership comes from your organization's directory; a change there shows after the person signs in again."
+msgstr ""
+
+msgid "Choose a group"
+msgstr ""
+
+msgid "Share with the group"
+msgstr ""
+
+msgid "End the sharing with this group?"
+msgstr ""
+
+msgid "Transcription Ownership Transferred"
+msgstr ""
+
+msgid "The new owner must be an active account."
+msgstr ""
+
+msgid "The demo account cannot own transcriptions."
+msgstr ""
+
+msgid "Choose a different account as the new owner."
+msgstr ""
+
+#, python-format
+msgid "%(moved)d transcriptions and %(files)d recordings moved to %(owner)s; %(shares)d shares ended."
+msgstr ""
+
+#, python-format
+msgid "%(count)d transcriptions stayed with their owner (still being processed, run by an automation, sharing a recording with such a transcription, or device notes)."
+msgstr ""
+
+msgid "Transfer ownership"
+msgstr ""
+
+msgid "Transfer the selected transcriptions to another owner"
+msgstr ""
+
+msgid "Transfer all transcriptions of the selected user to another owner"
+msgstr ""
+
+msgid "Select exactly one user."
+msgstr ""
+
+msgid "A transcription moves together with its recording and with the other transcriptions of that recording."
+msgstr ""
+
+msgid "Summaries, the edit history and tags (by name) move with it. The retention settings of the new owner apply from now on, so old transcriptions may be deleted at the next cleanup."
+msgstr ""
+
+msgid "Shares stay when both owners are in the same organization; otherwise they end. A share for the new owner ends."
+msgstr ""
+
+msgid "Transcriptions that are being processed, device notes and files without a transcription stay where they are."
+msgstr ""
+
+msgid "New owner"
+msgstr ""
+
+msgid "Transfer"
+msgstr ""
+
+#, python-format
+msgid "%(counter)s transcription of %(name)s will get a new owner."
+msgid_plural "%(counter)s transcriptions of %(name)s will get a new owner."
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(counter)s selected transcription will get a new owner."
+msgid_plural "%(counter)s selected transcriptions will get a new owner."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Only a superuser can transfer ownership."
+msgstr ""
+
+msgctxt "share extent"
+msgid "Summaries"
+msgstr ""
+
+msgctxt "share extent"
+msgid "Recording"
+msgstr ""
+
+msgctxt "share extent"
+msgid "Export"
+msgstr ""
+
+msgid "link for the organization"
+msgstr ""
+
+msgid "shared"
+msgstr ""
+
+msgid "Shared with somebody"
+msgstr ""
+
+msgid "With a colleague"
+msgstr ""
+
+msgid "With a group"
+msgstr ""
+
+msgid "By a link"
+msgstr ""
+
+msgctxt "sharing filter"
+msgid "All"
+msgstr ""
+
+#, python-format
+msgid "%(count)d person"
+msgid_plural "%(count)d people"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-format
+msgid "%(count)d group"
+msgid_plural "%(count)d groups"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "State"
+msgstr ""
+
+msgid "Expired"
+msgstr ""
+
+msgid "Ended"
+msgstr ""
+
+msgctxt "share state"
+msgid "Running"
+msgstr ""
+
+msgid "Show the single sign-on button on the login page"
+msgstr ""
+
+msgid "Allowed groups"
+msgstr ""
+
+msgid "Groups or roles allowed to sign in, exactly as the identity provider sends them in the groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = everybody who can authenticate at the provider."
+msgstr ""
+
+msgid "Allowed email domains"
+msgstr ""
+
+msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
+msgstr ""
+
+msgid "SSO (OpenID Connect)"
+msgstr ""
+
+msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
+msgstr ""
+
+msgid "Enter a JSON list of non-empty strings without leading or trailing spaces, for example [\"group-a\", \"group-b\"]."
+msgstr ""
+
+msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
+msgstr ""
+
+msgid "SSO is enabled but the following environment variables are not set: %(variables)s (Entra ID may use the AZURE_SSO_* variables instead). The SSO button will NOT appear on the login page until these are configured in .env and the app is restarted."
+msgstr ""
+
+msgid "The configured provider serves accounts of every organisation. Nobody can sign in until at least one allowed email domain is set."
+msgstr ""
+
+msgid "OpenID Connect discovery for %(host)s failed: %(code)s"
+msgstr ""
+
+msgid "JWKS endpoint of %(host)s answered with status %(status)s"
+msgstr ""
+
+msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
+msgstr ""
+
+msgid "JWKS document of %(host)s has no keys"
+msgstr ""
+
+msgid "yes"
+msgstr ""
+
+msgid "no"
+msgstr ""
+
+msgid "Issuer: %(host)s. JWKS: %(keys)s keys. Userinfo: %(userinfo)s. Logout: %(logout)s. Allowed groups: %(groups)s. Allowed domains: %(domains)s"
+msgstr ""
+
+msgid "SSO configured but disabled in SiteSettings. %(details)s"
+msgstr ""
+
+msgid "SSO enabled. %(details)s"
+msgstr ""
+
+msgid "Verify the OpenID Connect provider configuration"
+msgstr ""
+
+msgid "The stored allowed groups value is malformed."
+msgstr ""
+
+msgid "The stored allowed email domains value is malformed."
+msgstr ""
+
+msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
+msgstr ""
+
+msgid "MCP enabled"
+msgstr ""
+
+msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
+msgstr ""
+
+msgid "Automation Skip Notice"
+msgstr ""
+
+msgid "When the account was last told that outgoing automation steps are skipped"
+msgstr ""
+
+msgid "Automation steps are being skipped"
+msgstr ""
+
+msgid "Your automations skipped a step that sends results out of the application, because you have not signed in to the web application for too long. Skipped steps are not delivered later."
+msgstr ""
+
+msgid "Sign in to the web application to allow outgoing steps again:"
+msgstr ""
+
+msgid "You get this notice once for each period without a sign-in."
+msgstr ""
+
+msgid "automation skip notified at"
+msgstr ""
+
+msgid "This action is not available: %(reason)s"
+msgstr ""
+
+msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
+msgstr ""
+
+msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr ""

@@ -15,8 +15,8 @@ it was not part of release testing. Reports are welcome.
 
 ## Recommended hardware
 
-There is no formal benchmark suite yet, so this is guidance from operating the
-application, not a guarantee.
+This is guidance from operating the application and from the single runs under
+[Measurements](#measurements), not a guarantee.
 
 | Component | Minimum | Recommended |
 |---|---|---|
@@ -29,13 +29,16 @@ Local transcription runs **one job at a time** (the `celery-local` worker has a
 concurrency of 1), so several users share the GPU through a queue instead of
 competing for memory. The dashboard shows the queue length. How many users one
 server can serve depends on recording length, the chosen model and how many
-jobs arrive at once; this has not been load-tested.
+jobs arrive at once. No load results are published yet; you can
+[measure your own server](#load-benchmark).
 
 If Ollama runs on the same GPU, the speech model and the LLM compete for VRAM.
 On a 12 GB card, use a model variant with a small context window for Ollama
 and set `OLLAMA_NUM_PARALLEL=1`, or run Ollama on a second GPU or host.
 
 ## Measurements
+
+How we measure accuracy, and how to repeat the measurement with any model, is described on [Measuring accuracy](benchmark.md).
 
 Single runs on one machine: **NVIDIA RTX 3060 12 GB**, chunk length 10 minutes,
 models loaded from disk for each job (as in normal operation). Times are wall
@@ -70,6 +73,16 @@ recording, 3,600 s):
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x real time | 44,657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x real time | 44,520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4.5x real time | 42,894 |
+| Parakeet Ultra 0.6B (Moondream) | 2 min 44 s | 22x real time | 45,260 |
+| Whisper `turbo` (faster-whisper, no diarization) | 2 min 9 s | 28x real time | 45,387 |
+
+Parakeet Ultra and Whisper `turbo` were measured later (December 2026) with
+the same pipeline the worker uses; Parakeet v3 rerun in the same session took
+2 min 47 s, so the rows compare. Speech recognition alone took 36 s with
+Parakeet Ultra, 42 s with Parakeet v3 and 2 min 9 s with `turbo`; the rest of
+the Parakeet jobs is diarization. Plain Whisper models do not diarize. Peak GPU
+memory was about 10.7 GB for both Parakeet models (10-minute chunks) and
+3.1 GB for `turbo`.
 
 Qwen3-ASR generates its text token by token, which makes it several times
 slower than the other models on long recordings; about 10.7 GB of GPU memory
@@ -80,14 +93,21 @@ twice the expected text; this did not happen on real speech.
 
 ### Accuracy on the audiobook
 
-The same 60-minute audiobook, compared with the original text of the book
-(6,974 words). Word error rate (WER) and character error rate (CER) after
+!!! note "Czech only"
+    All accuracy figures on this page (WER, CER) were measured on **Czech**
+    speech: the Czech audiobook described above. They say nothing about
+    English or other languages, where the ranking of the models can differ.
+
+The same 60-minute Czech audiobook, compared with the original Czech text of
+the book (6,974 words). Word error rate (WER) and character error rate (CER) after
 lowercasing and removing punctuation; the reader's announcements that are not
 in the book were left out. Lower is better.
 
 | Model | WER | CER | Words missing from the transcript |
 |---|---|---|---|
 | WhisperX `large-v3`, Silero voice detection (default) | 13.6 % | 3.6 % | 108 |
+| Whisper `turbo` (faster-whisper, beam 5) | 13.0 % | 3.1 % | 68 |
+| Parakeet Ultra 0.6B (Moondream) | 13.6 % | 3.2 % | 64 |
 | NVIDIA Parakeet TDT 0.6B v3 | 17.4 % | 4.2 % | 97 |
 | NVIDIA Canary 1B v2 | 18.7 % | 5.9 % | 129 |
 | WhisperX `large-v3`, pyannote voice detection | 19.3 % | 10.1 % | 523 |
@@ -105,6 +125,13 @@ Read these numbers as a ranking on one recording, not as the accuracy to
 expect in a meeting: it is one reader, read speech, older Czech and German
 proper names, which every model spells phonetically and which raise all the
 word error rates. Qwen3-ASR was much weaker on Czech than the other models.
+Parakeet Ultra cut the errors of Parakeet v3 by about a fifth (17.2 % to
+13.6 % WER in the same session) and comes close to Whisper `turbo`, at a
+quarter of `turbo`'s recognition time. The chunk length made no difference:
+with 5-minute chunks and full attention Ultra also scored 13.6 %. On real
+speech from the Czech parliament, however, Ultra switched into another
+language (Lithuanian, Polish) or garbled the start of a chunk in 2 of 30
+speeches, see [Measuring accuracy](benchmark.md).
 
 The timings above are not accuracy results: the first 60-minute recording is
 synthesized speech, which is easier than a real meeting. Not measured yet:
@@ -126,7 +153,7 @@ loading and diarization included:
 | WhisperX `large-v3` (MLX `large-v3` + diarization) | 12 min 13 s | 11 min 31 s | 5x faster than real time | 1.3x to 2.1x slower |
 | NVIDIA Canary 1B v2 | not offered | not offered | | |
 
-Accuracy on the same audiobook, scored the same way as above:
+Accuracy on the same Czech audiobook, scored the same way as above:
 
 | Model | WER | CER | Words missing from the transcript | Characters transcribed |
 |---|---|---|---|---|
@@ -151,6 +178,54 @@ pyannote in unified memory), so do not run a large Ollama model at the same
 time on a 16 GB Mac. Single runs. MLX Whisper decodes greedily (no beam
 search).
 
+Phonon 2.5 (CPU) took 4 min 4 s for the 58-minute synthetic meeting from
+[Measuring accuracy](benchmark.md), 14x faster than real time: 46 s of speech
+recognition, the rest diarization. The Phonon process needed 1.4 GB of memory.
+WER of the transcript was 11.4% from an AAC (m4a) file and 11.1% from WAV.
+
+<a id="load-benchmark"></a>
+## Measuring load on your server
+
+`scripts/benchmark_load.py` measures how an installation behaves when several
+people use it at once. It runs from any computer that reaches the server and
+prints tables; `--json FILE` also saves the raw numbers, without the server
+address and secrets.
+
+| Scenario | What it does | What it measures |
+|---|---|---|
+| `queue` | Uploads N recordings at once through the API | Wait in the queue, processing time, hours of audio per hour, failed jobs |
+| `live` | Runs N live transcriptions at the same time, in real time | How far the text lags behind the speech |
+| `web` | Simulates N people opening the dashboard, the list and transcripts | Response times (median, p95, p99) and errors |
+
+```bash
+export INK_API_KEYS=...        # key with the upload scope; several separated by commas
+python3 scripts/benchmark_load.py queue --url http://localhost:8000 \
+    --audio meeting.m4a --jobs 5 --gpu local
+
+# accounts.txt: one username:password per line, local accounts
+pip install websockets         # needed by the live scenario only, together with ffmpeg
+python3 scripts/benchmark_load.py live --url http://localhost:8000 \
+    --accounts accounts.txt --audio meeting.m4a --sessions 1 2 3 --model large-v3 --gpu local
+python3 scripts/benchmark_load.py web --url http://localhost:8000 \
+    --accounts accounts.txt --users 10 50 100
+```
+
+- **Use test accounts and a quiet time.** The runs create real transcripts and
+  audit events, and everybody else's jobs wait in the same queue. A server other
+  than localhost has to be confirmed with `--allow-remote`. Delete the test
+  transcripts afterwards; the script asks the server to delete the recordings
+  after transcription.
+- The `queue` scenario uses the default model of the account that owns the key.
+  To include AI summaries in the load, give that account an
+  [automation](../user/automations.md) that summarizes every transcript.
+- The application's limits stay in force: 20 API uploads per hour and user,
+  5 sign-ins per minute from one address, one live session per account and
+  `max_concurrent_live_sessions` in total.
+- `--gpu` samples the memory of the first GPU with `nvidia-smi`, on this
+  computer (`local`) or over SSH (`--gpu my-server`).
+- To see whether live transcription and the queue fit on one GPU together, run
+  `queue` and `live` at the same time in two terminals.
+
 ## Model notes
 
 - **faster-whisper / WhisperX**: the `large-v3` weights need roughly 5 GB of
@@ -160,8 +235,21 @@ search).
 - **Parakeet TDT 0.6B v3**: recordings longer than 5 minutes are processed with
   local attention to keep memory bounded. With 10-minute chunks the peak is
   about 10 GB; lower the chunk length on smaller GPUs.
-- **Canary 1B v2**: needs the language chosen at upload. Peak about 10.7 GB
-  with 10-minute chunks.
+- **Parakeet Ultra 0.6B**: Moondream's post-trained Parakeet TDT 0.6B v3
+  (CC-BY-4.0), same size and memory as Parakeet v3, run through the same
+  NeMo pipeline. Moondream publishes it only in the Hugging Face
+  transformers layout, so `scripts/download_parakeet_ultra_models.py` builds
+  the NeMo checkpoint (`PARAKEET_MODELS_DIR/parakeet-ultra/parakeet-ultra.nemo`,
+  2.5 GB) from it and the Parakeet v3 checkpoint; then enable
+  `parakeet-ultra` under Enabled Models. Not offered on the macOS worker.
+  Moondream's own runtime (Photon), which makes the smaller Parakeet Redux
+  fast on CPUs, is proprietary and is not used. The language cannot be set,
+  and on Czech the model sometimes switches into another language (see
+  [Measuring accuracy](benchmark.md)); it is up to users whether they use it
+  for important recordings.
+- **Canary 1B v2**: needs the language chosen at upload. Each chunk is
+  transcribed as speech windows of at most 20 s (Silero detector); on whole
+  chunks the model dropped passages of meetings. Peak about 10 GB.
 - **Qwen3-ASR 1.7B**: about 6 GB for the model itself, more while a long chunk
   is processed (see above). The model returns text without timestamps; segment
   times are estimated from sentence length and are approximate. Slow on long
@@ -206,6 +294,7 @@ the CPU, roughly 3x to 13x slower (see [measurements](#mac-m2-pro)).
 | Whisper `tiny` to `large-v3`, `turbo` | Yes | mlx-whisper (GPU) |
 | WhisperX `large-v3` | Yes | mlx-whisper `large-v3` + pyannote diarization (GPU); no word alignment |
 | NVIDIA Parakeet TDT 0.6B v3 | Yes | parakeet-mlx (GPU) |
+| Phonon 2.5 | Yes, [optional](#phonon-macos) | fermion-research (CPU) |
 | NVIDIA Canary 1B v2, Qwen3-ASR 1.7B | No | Not offered, no MLX port |
 | Diarization (pyannote) | Yes | PyTorch MPS (GPU) |
 | Live transcription | Yes, slower | faster-whisper on the CPU in the `web` container |
@@ -243,8 +332,39 @@ Redis via `127.0.0.1`, `MEDIA_ROOT` and the model directories under
 The worker processes one job at a time in a single thread (`--pool=threads`)
 because Metal does not survive `fork()`. A thread cannot be killed: a
 cancelled transcription stops only when speech recognition ends, before
-diarization. Retrying a single failed part (chunk) is not available on a Mac;
+diarization (Phonon also stops during speech recognition). Retrying a single failed part (chunk) is not available on a Mac;
 transcribe the file again.
+
+<a id="phonon-macos"></a>
+**3. Phonon 2.5 (optional).** A fast model that is strong on formal speech and
+weaker on meetings (see [Models](../user/models.md)). Install it with:
+
+```bash
+scripts/setup_phonon.sh
+```
+
+The script creates a second virtual environment, `.venv-phonon` (1 GB), and
+downloads the model to `DATA_DIR/models/phonon` (0.3 GB). Then restart the
+worker; if a list is set under Enabled Models, tick `phonon-2.5` there. Until
+the model is installed it is not offered, and a transcription never downloads
+it.
+
+- **Why a second environment:** the Phonon runtime needs `transformers` 5 and
+  with it `huggingface-hub` 1.3 or newer, while pyannote.audio 3.4 in the
+  worker needs `huggingface-hub` 0.x. The worker starts Phonon as a separate
+  process, which returns all its memory when it ends and stops within seconds
+  when the transcription is cancelled during speech recognition.
+- **`FERMION_DEVICE`** in `.env` picks the engine: `cpu` (default) or `mlx`
+  (then run the setup script again). Keep `cpu`: on an M2 Pro with 16 GB, ten
+  minutes of audio took 9 s and 1.3 GB of memory on the CPU, but 15 s and
+  10.6 GB on MLX. MLX memory grows with the length of the recording, and an
+  hour-long recording filled the memory and then the disk with swap. On the CPU
+  a 2-hour recording needed 1.6 GB.
+- **`PHONON_VENV`** moves the environment elsewhere. Set it in `.env` so that
+  the script and the worker both see it, and keep it outside the repository,
+  otherwise it ends up in the Docker image.
+- **Licence:** Phonon 2.5, Fermion Research, CC-BY-4.0, based on NVIDIA
+  Parakeet TDT 0.6B v3. The runtime `fermion-research` is Apache-2.0.
 
 For Ollama, install the native macOS application, which does use the Apple
 GPU, and point `OLLAMA_BASE_URL` to `http://host.docker.internal:11434/v1`.

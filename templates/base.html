@@ -115,8 +115,8 @@
                                class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'dashboard' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Dashboard" %}
                             </a>
-                            <a href="{% url 'core:transcription_list' %}" {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}aria-current="page"{% endif %}
-                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'transcription_list' or url_name == 'transcription_detail' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
+                            <a href="{% url 'core:transcription_list' %}" {% if url_name == 'transcription_list' or url_name == 'transcription_detail' or url_name == 'shared_with_me' %}aria-current="page"{% endif %}
+                               class="inline-flex items-center border-b-2 font-medium transition-colors {% if url_name == 'transcription_list' or url_name == 'transcription_detail' or url_name == 'shared_with_me' %}border-ink-600 text-ink-600{% else %}border-transparent text-stone-600 hover:text-ink-600 hover:border-stone-300{% endif %}">
                                 {% trans "Transcriptions" %}
                             </a>
                             <a href="{% url 'core:files_list' %}" {% if url_name == 'files_list' %}aria-current="page"{% endif %}
@@ -165,12 +165,8 @@
                                     <p class="text-xs text-stone-500 truncate">{{ user.username }}</p>
                                 </div>
                                 <div class="py-1">
-                                    <a href="{% url 'core:template_list' %}" {% if url_name == 'template_list' %}aria-current="page"{% endif %}
-                                       class="block px-4 py-2 text-sm {% if url_name == 'template_list' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">
-                                        {% trans "Templates" %}
-                                    </a>
                                     <a href="{% url 'core:user_settings' %}" {% if url_name == 'user_settings' %}aria-current="page"{% endif %}
-                                       class="block px-4 py-2 text-sm {% if url_name == 'user_settings' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">
+                                       class="block px-4 py-2 text-sm {% if settings_section %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">
                                         {% trans "Settings" %}
                                     </a>
                                     {% if user.is_staff %}
@@ -245,8 +241,7 @@
                 </div>
                 <div class="border-t border-stone-200 px-2 py-2">
                     <p class="px-3 pt-1 pb-2 text-sm text-stone-500">{{ user.get_full_name|default:user.username }}</p>
-                    <a href="{% url 'core:template_list' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'template_list' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Templates" %}</a>
-                    <a href="{% url 'core:user_settings' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if url_name == 'user_settings' %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Settings" %}</a>
+                    <a href="{% url 'core:user_settings' %}" class="block rounded-md px-3 py-2.5 text-base font-medium {% if settings_section %}bg-ink-50 text-ink-700{% else %}text-stone-700 hover:bg-stone-50{% endif %}">{% trans "Settings" %}</a>
                     {% if user.is_staff %}
                     <a href="{% url 'admin:index' %}" class="block rounded-md px-3 py-2.5 text-base font-medium text-stone-700 hover:bg-stone-50">{% trans "Administration" %}</a>
                     {% endif %}

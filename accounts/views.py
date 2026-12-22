@@ -17,6 +17,7 @@ from core.sharepoint import (
 from django.utils.translation import gettext as _
 from core.utils import log_security_event, get_client_ip
 from accounts.models import AuditEvent
+from accounts.oidc_discovery import sso_configured
 
 logger = logging.getLogger(__name__)
 
@@ -68,19 +69,21 @@ def login(request):
                 request,
                 level='WARNING'
             )
-            # Audit log (no user, just username)
-            AuditEvent.log(
-                AuditEvent.EventType.LOGIN_FAILED,
-                request=request,
-                username=username,
-            )
+            # Audit log (no user, just username); the backend already wrote
+            # its own row when it refused an SSO-linked account
+            if not getattr(request, 'sso_password_refused', False):
+                AuditEvent.log(
+                    AuditEvent.EventType.LOGIN_FAILED,
+                    request=request,
+                    username=username,
+                )
             messages.error(request, _('Invalid username or password.'))
 
     # SSO context
     from core.models import SiteSettings
     site_settings = SiteSettings.get()
     context = {
-        'sso_enabled': site_settings.sso_enabled and bool(getattr(settings, 'OIDC_RP_CLIENT_ID', '')),
+        'sso_enabled': site_settings.sso_enabled and sso_configured(),
         'sso_provider_name': site_settings.sso_provider_name,
     }
     return render(request, 'accounts/login.html', context)
@@ -237,8 +240,16 @@ def demo_login(request, token):
         })
         return render(request, 'core/demo_link_invalid.html', status=403)
 
+    # An account linked to SSO signs in through SSO only
+    from accounts.backends import has_sso_identity
+    if has_sso_identity(user):
+        AuditEvent.log(AuditEvent.EventType.DEMO_LOGIN_FAILED, request=request, details={
+            'reason': 'sso_account', 'token_prefix': token[:8],
+        })
+        return render(request, 'core/demo_link_invalid.html', status=403)
+
     # Login and audit
-    auth_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    auth_login(request, user, backend='accounts.backends.PasswordBackend')
     log_security_event('DEMO_LOGIN_SUCCESS', f'Demo login as "{user.username}"', request, level='INFO')
     AuditEvent.log(AuditEvent.EventType.DEMO_LOGIN, request=request, user=user, details={
         'token_prefix': token[:8], 'demo_username': user.username,

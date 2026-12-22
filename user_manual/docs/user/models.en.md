@@ -62,6 +62,27 @@ A specialised model for **25 European languages** including Czech, with precise 
 - It detects the recording's language itself; the language chosen at upload is not used
 - Supports live transcription: **No**
 
+### Parakeet Ultra 0.6B
+
+Parakeet TDT 0.6B post-trained by Moondream: the same size and speed, more accurate on Czech.
+
+- On a Czech audiobook it made a fifth fewer errors than Parakeet (13.6 % instead of 17.2 % word error rate) and came close to Whisper Turbo (13.0 %); see [Hardware](../admin/hardware.md). These figures are for Czech only
+- It detects the recording's language itself and processes long recordings in chunks, like Parakeet
+- **Watch the language:** the recording's language cannot be set, the model decides it itself. In our measurement on real speech from the Czech parliament it switched into Lithuanian and Polish mid-sentence, or garbled the start of a chunk, in 2 of 30 speeches; on the other recordings it was on a par with Whisper. Check the transcript of important Czech recordings or use Whisper, see [Measuring accuracy](../admin/benchmark.md)
+- The administrator has to prepare it first (`python scripts/download_parakeet_ultra_models.py`)
+- Supports live transcription: **No**
+
+### Phonon 2.5
+
+Parakeet TDT 0.6B v3 retrained and compressed by Fermion Research. **Offered only on a Mac** (Apple Silicon) where the administrator has installed it.
+
+- Strong on **formal speech**: on speeches from the Czech parliament it was the most accurate model we measured (7.5 % word error rate, Whisper Turbo 8.8 %)
+- Weaker on **meetings** (11.1 % against 7.2 % for Whisper Turbo on a Mac) and on the Czech audiobook (15.8 % against 12.1 %); for those, choose Whisper. See [Measuring accuracy](../admin/benchmark.md)
+- The fastest model on a Mac: a one-hour meeting in under a minute, plus the time for speaker identification
+- It detects the recording's language itself (25 European languages); the language chosen at upload is not used
+- Long recordings are processed whole, without splitting into chunks
+- Supports live transcription: **No**
+
 ### NVIDIA Canary 1B v2
 
 A larger model of the same family for **25 European languages** including Czech, with word-level timestamps.
@@ -101,7 +122,7 @@ For files longer than **15 minutes** the application automatically splits the re
 
 ## Live transcription
 
-Only models marked as **Live capable** are available for live recording. These are the faster-whisper based models (Tiny to Large-v3, Turbo, WhisperX) and Deepgram Nova-3. The Qwen3-ASR, Parakeet and Canary models do not support live transcription.
+Only models marked as **Live capable** are available for live recording. These are the faster-whisper based models (Tiny to Large-v3, Turbo, WhisperX) and Deepgram Nova-3. The Qwen3-ASR, Parakeet, Phonon and Canary models do not support live transcription.
 
 ## For administrators: enabling models
 

@@ -50,7 +50,9 @@ the number of changes after that release. The image contains no git history,
 so without `APP_VERSION` the application only knows the latest release listed
 in `CHANGELOG.md` and shows for example `v0.6.0+dev` when the code is newer.
 
-Database migrations run automatically when the `web` container starts. New
+Database migrations run automatically when the `web` container starts; the
+Celery containers and the native macOS worker wait until they are applied
+(at most 15 minutes, `MIGRATION_WAIT_SECONDS`) and only then start. New
 settings appear in `.env.example`; compare it with your `.env` after each
 upgrade. Downgrading across migrations is not supported: restore the backup
 taken before the upgrade instead.
@@ -109,7 +111,8 @@ with the well-known community string `public`.
   times, and individual failed chunks can be retried from the transcript page.
   Parakeet and Canary list a chunk without model output as missing; such a
   chunk cannot be retried individually. The same holds for failed Qwen3-ASR
-  chunks (the single-chunk retry re-transcribes with WhisperX).
+  chunks (the single-chunk retry re-transcribes with WhisperX). When WhisperX
+  is not among the enabled models, the retry is refused.
 - There is no global time limit on a job. A stuck job can be cancelled from
   the interface or by restarting the worker
   (`docker compose restart celery-local`).
@@ -140,7 +143,7 @@ deleted automatically.
 |---|---|---|
 | Daily 03:00 | `cleanup_expired_files` | Deletes files, transcripts and summaries past their retention, and live sessions left without a transcript. Writes one `Retention Cleanup` audit event per affected user |
 | Daily 03:30 | `cleanup_audit_logs` | Deletes audit entries older than `audit_retention_days` and blanks file names in usage statistics of the same age |
-| Every hour | `cleanup_expired_notes` | Purges device-API notes older than `note_retention_hours` |
+| Every hour | `cleanup_expired_notes` | Purges ephemeral API notes (`meta.ephemeral`) older than `note_retention_hours` |
 | Every 10 minutes and on worker start | `cleanup_orphaned_transcriptions` | Marks a transcription as failed when it is "processing" but no worker is working on it. On worker start it also re-queues jobs that were waiting and lost |
 
 Times follow the application's time zone (`TIME_ZONE`).
@@ -152,7 +155,7 @@ Two logs in the admin interface answer "who did what":
 - **Audit Events** (`/admin/accounts/auditevent/`): actions of users and of the
   system, with user, time and IP address. Types include sign-ins and failed
   sign-ins (password, SSO, demo link, API key), uploads, exports, deletions,
-  summaries, API key creation and revocation, sent email, `Retention Cleanup`
+  summaries, API key creation and revocation, reads and searches over the API, sent email, `Retention Cleanup`
   and `Audit Log Cleanup`. Entries are read-only; only a superuser can delete
   them.
 - **Log entries** (`/admin/auditlog/logentry/`): every change to a record,

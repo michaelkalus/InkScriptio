@@ -8,23 +8,23 @@
 # Versions match requirements.txt where the package exists there.
 
 # --- Django app (imported by the worker) ---
-Django==5.2.10
+Django==5.2.20
 celery==5.6.2
 kombu==5.6.2
 redis==7.1.0
 channels==4.3.2
 channels-redis==4.3.0
-daphne==4.2.1
+daphne==4.2.3
 django-auditlog==3.4.1
 django-csp==4.0
 django-ratelimit==4.1.0
 django-unfold==0.78.1
 mozilla-django-oidc==4.0.1
 psycopg[binary]==3.3.2
-python-dotenv==1.2.1
+python-dotenv==1.2.4
 python-magic==0.4.27
 whitenoise==6.11.0
-requests==2.32.5
+requests==2.33.1
 
 # --- Apple Silicon ASR (MLX on the Metal GPU) ---
 mlx==0.32.5

@@ -1,0 +1,442 @@
+1-001	S1	Dobré ráno. Tak, myslím, že jsme tu všichni, kdo měli přijít, takže můžeme začít. Je devět hodin a dvě minuty.
+1-002	S1	Vítám vás na pravidelné poradě řídicího výboru projektu nového skladového systému. Dnes je středa desátého prosince a máme na to hodinu, takže prosím stručně.
+1-003	S4	Hodinu? To nestihneme, to vám říkám rovnou.	overlap
+1-004	S1	Uvidíme, Tomáši. Pan Weber je s námi online z Mnichova, slyšíte nás dobře?
+1-005	S5	Ano, slyším vás dobře. Dobrý den všem. Jen... obraz trochu zamrzá, ale zvuk je v pořádku.
+1-006	S1	Výborně. Omlouvá se pan ředitel Krejčí, ten je dnes na jednání v Brně, a za finance je tu místo pana Kopeckého paní Dvořáková.
+1-007	S3	Dobrý den. Pan Kopecký je nemocný, tak to beru za něj. Kdyby bylo potřeba něco schválit nad sto tisíc, tak to musím ještě s ním konzultovat.
+1-008	S1	Rozumím, děkuji. Program jste dostali v pozvánce, ale pro jistotu ho zopakuju. Za prvé stav projektu a termíny, za druhé rozpočet a faktury, za třetí provoz skladu a inventura.
+1-009	S1	Za čtvrté integrace s mateřskou firmou, za páté školení a personální věci, potom rizika a nakonec úkoly do příští porady. Chce někdo něco přidat?
+1-010	S6	Já bych prosila do personálních věcí krátce zařadit tu směrnici o používání mobilních terminálů. Stačí mi pět minut.
+1-011	S1	Dobře, zařadím to. Ještě něco? Ne? Tak zápis z minulé porady, tedy z dvacátého šestého listopadu, jste dostali e-mailem ve čtvrtek. Má k němu někdo připomínky?
+1-012	S4	Jo, já mám. Ehm, tam je v bodě tři špatně to číslo. Tam stojí, že máme čtrnáct tisíc palet, ale je to dvanáct tisíc čtyři sta. To je docela rozdíl.
+1-013	S1	To je pravda, opravíme to. Kdo zápis psal? Petře, to jsi byl ty, ne?
+1-014	S2	No jo, to jsem byl já. Sorry, to je překlep, opravím to a pošlu novou verzi ještě dneska.
+1-015	S6	A ještě v bodě pět chybí, že jsme se dohodli na konzultaci s pověřencem pro ochranu osobních údajů. To tam prosím doplňte.
+1-016	S2	Jasně, doplním.
+1-017	S1	Dobře. S těmito dvěma opravami považuji zápis za schválený. Kdo je proti? Nikdo. Kdo se zdržel? Nikdo. Výborně.
+1-018	S1	A ještě organizační věc: porada se nahrává kvůli zápisu, nahrávka se po schválení zápisu smaže. Souhlasíte s tím všichni?
+1-019	S4	Jo.
+1-020	S3	Ano.	overlap
+1-021	S5	Ja, souhlasím.	overlap
+1-022	S6	Ano, souhlasím. Jen připomínám, že lhůta pro smazání je třicet dní.
+1-023	S1	Díky, Evo. Tak pojďme na první bod.
+2-001	S1	Bod první, stav projektu a termíny. Petře, prosím.
+2-002	S2	Díky. Takže začnu tím hlavním. Go-live máme pořád naplánovaný na patnáctého ledna 2027, tedy za necelých pět týdnů. Zatím to vypadá, že ho stihneme, ale je tam pár ale.
+2-003	S2	Vývoj je hotový zhruba z osmdesáti pěti procent. Minule jsem říkal osmdesát, takže se to posunulo, ale pomaleji, než jsme chtěli. Integrační testy s ERP běží od druhého prosince.
+2-004	S1	A kolik z těch testů prochází?
+2-005	S2	Z dvou set čtyřiceti testovacích scénářů nám prochází sto devadesát osm. To je zhruba osmdesát dva procent. Zbytek padá hlavně na dvou věcech.
+2-006	S2	První je komunikace se skenery, to je to API, o kterém jsme mluvili minule. Verze 2.4 pořád občas vrací chybu, když skener načte EAN kód s nulou na začátku. Ta nula se prostě ztratí.
+2-007	S4	To je přesně to, co jsem říkal. Kluci na skladu to hlásí každý den. Naskenují zboží a systém řekne, že takový kód neexistuje.
+2-008	S2	Jo, já vím. Dodavatel, tedy firma LogiSoft, slíbil opravu do pátku dvanáctého.
+2-009	S4	Do pátku... No, to slibovali už minule. A předminule taky, jestli si dobře pamatuju.
+2-010	S2	To je pravda, ale tentokrát to máme písemně, s penalizací. Za každý den zpoždění je to nula celá pět procenta z ceny dodávky.
+2-011	S3	Nula celá pět procenta z jaké částky? Z celé smlouvy, nebo jen z té části za skenery?
+2-012	S2	Z celé smlouvy, takže z šesti milionů dvě stě tisíc. To je třicet jedna tisíc korun za den.
+2-013	S3	Dobře, to je důležité. To si zapíšu.
+2-014	S2	A ta druhá věc, kvůli které padají testy, je přenos objednávek z e-shopu. Tam se nám občas stane, že objednávka přijde dvakrát. Takový duplicitní záznam. Zatím nevíme proč.
+2-015	S1	Jak často se to stává?
+2-016	S2	Asi tak jednou za tři sta objednávek. Což vypadá málo, ale v sezóně máme i dva tisíce objednávek denně, takže by to bylo zhruba sedm duplicit za den.
+2-017	S4	Sedm za den? To bysme posílali zboží dvakrát. To nejde, to by byl průšvih.
+2-018	S2	Přesně tak. Proto na tom teď dělají dva vývojáři naplno. Mám od nich termín do osmnáctého prosince.
+2-019	S1	Dobře. Jaké jsou další milníky do go-live?
+2-020	S2	Takže, šestnáctého prosince uzavíráme vývoj, žádné nové funkce už potom. Od sedmnáctého do dvacátého třetího běží uživatelské akceptační testy, takzvané UAT, s lidmi ze skladu.
+2-021	S2	Mezi svátky je pauza, pak od čtvrtého do osmého ledna generálka, tedy zkušební provoz v sobotu a v neděli na reálných datech. A patnáctého ostrý start.
+2-022	S4	Počkej, ty testy se skladem od sedmnáctého? To je ale nejhorší týden v roce, to máme vánoční špičku. Nikoho vám tam nedám.
+2-023	S2	Hm, to je problém. Potřebujeme aspoň čtyři lidi na dva dny.
+2-024	S4	Čtyři lidi na dva dny v předvánočním týdnu? To fakt nejde. Můžu vám dát dva lidi, jeden den, a to ještě jen odpoledne.
+2-025	S1	Tohle si poznamenám jako otevřený bod. Petře, dokážete testy posunout, nebo rozdělit?
+2-026	S2	Teoreticky můžeme část testů udělat s lidmi z kanceláře a se skladem jen ty kritické scénáře. Ale není to ideální.
+2-027	S5	Mohu něco říct? U nás v Mnichově jsme měli přesně tu stejnou situaci. My jsme ty testy dělali v neděli, za příplatek. Lidé byli spokojení, protože to bylo dobře zaplaceno.
+2-028	S6	To by šlo, ale práce v neděli musí být dobrovolná a musí se zaplatit příplatek nejméně deset procent průměrného výdělku. A musíme to oznámit předem.
+2-029	S4	No, za peníze by se možná někdo našel. Já se jich zeptám.
+2-030	S1	Dobře. Takže Tomáš zjistí do pátku, kolik lidí by šlo v neděli dvacátého prvního prosince, a Eva připraví podmínky. Petře, ještě něco k termínům?
+2-031	S2	Jen jedna věc. Potřebujeme od IT mateřské firmy přístup do testovacího prostředí SAP. Žádost jsme poslali už před třemi týdny, číslo tiketu je INC 4471852, a zatím nic.
+2-032	S5	To je moje oddělení, omlouvám se. Podívám se na to dnes odpoledne. Můžete mi to číslo poslat e-mailem?
+2-033	S2	Jasně, pošlu hned po poradě.
+2-034	S1	Díky. Takže shrnutí prvního bodu: go-live zatím drží na patnáctého ledna, ale rizika jsou skenery, duplicitní objednávky, testy se skladem a přístup do SAP. Je to tak?
+2-035	S2	Přesně tak.
+2-036	S4	A já bych řekl, že to riziko je spíš velké než malé.
+2-037	S1	To si zapíšu taky. Jdeme dál.
+3-001	S1	Bod druhý, rozpočet a faktury. Marto, prosím.
+3-002	S3	Děkuji. Takže celkový schválený rozpočet projektu je osm milionů čtyři sta tisíc korun bez DPH. K dnešnímu dni máme vyčerpáno pět milionů devět set dvacet tisíc, to je zhruba sedmdesát procent.
+3-003	S3	Na zbytek roku, tedy na čtvrté čtvrtletí, nám zbývá jeden milion dvě stě sedmdesát pět tisíc korun. Zbytek, asi jeden milion dvě stě tisíc, je vyhrazený na příští rok na podporu a licence.
+3-004	S1	A jak jsme na tom proti plánu?
+3-005	S3	Proti plánu jsme zhruba o čtyři procenta výš. Hlavně kvůli těm skenerům. Původně jsme počítali s třiceti kusy po osmnácti tisících, nakonec jich je třicet šest, protože se přidala ta druhá hala.
+3-006	S4	Ta druhá hala nebyla v plánu, to je pravda. Ale bez ní bysme to v sezóně nezvládli.
+3-007	S3	To nikdo nezpochybňuje, jen to vysvětluju. Šest skenerů navíc je sto osm tisíc korun bez DPH, s DPH sto třicet tisíc šest set osmdesát.
+3-008	S3	Teď k fakturám. Máme tři otevřené faktury od LogiSoftu. První je faktura číslo 2026 0417 na šest set dvacet tisíc, splatná byla dvacátého listopadu. Ta je po splatnosti.
+3-009	S1	Proč není zaplacená?
+3-010	S3	Protože k ní chybí předávací protokol. Bez podepsaného protokolu ji podle smlouvy nesmíme proplatit. A ten protokol má podepsat Petr.
+3-011	S2	No, já ho nepodepsal, protože ta dodávka nebyla kompletní. Byly tam ty chyby se skenery. Takže to bylo schválně.
+3-012	S3	Rozumím, ale pak to musíme dodavateli oficiálně napsat, že protokol nepodepíšeme a proč. Jinak nám budou počítat úrok z prodlení.
+3-013	S6	Ano, to je důležité. Potřebujeme písemnou výhradu s odkazem na konkrétní článek smlouvy. Myslím, že je to článek osm, odstavec tři. Můžu to připravit.
+3-014	S2	To by bylo super, díky. Já ti pošlu seznam těch chyb.
+3-015	S3	Druhá faktura je číslo 2026 0452 na dvě stě čtyřicet tisíc za školení. Ta je v pořádku, zaplatíme ji v pátek. A třetí je zálohová, na licence na příští rok.
+3-016	S3	Ta je v eurech, na osmnáct tisíc pět set eur. Při dnešním kurzu dvacet čtyři korun třicet haléřů za euro je to zhruba čtyři sta čtyřicet devět tisíc korun.
+3-017	S5	Pardon, ty licence... to nejsou ty licence, které platí mateřská firma? My máme rámcovou smlouvu pro celý koncern.
+3-018	S3	Hm. To nevím. Na faktuře je naše IČO, tedy dvacet sedm, osmdesát čtyři, devadesát jedna, nula pět dva.
+3-019	S5	Já si myslím, že to je chyba. Podle rámcové smlouvy z roku 2024 by tyto licence měly jít přes Mnichov. Pošlu vám tu smlouvu.
+3-020	S3	To by bylo skvělé. Pokud je to tak, ušetříme skoro čtyři sta padesát tisíc. Tu fakturu zatím pozastavím.
+3-021	S4	Čtyři sta padesát tisíc? Za to bysme měli tři nové vysokozdvižné vozíky.
+3-022	S1	Tomáši, prosím, nejdřív to ověřme. Marto, a jak to vypadá s cash flow na leden? Protože go-live bude stát nějaké peníze navíc, přesčasy a podobně.
+3-023	S3	Na leden mám v plánu sto padesát tisíc na přesčasy a sto tisíc na rezervu. Pokud by se go-live posunul o měsíc, tak to bude stát dalších zhruba tři sta tisíc. To jsou hlavně platby dodavateli a podpora starého systému.
+3-024	S2	Starý systém nás stojí měsíčně čtyřicet dva tisíce za licenci a ještě asi dvacet tisíc za podporu. Takže každý měsíc zpoždění je minimálně šedesát dva tisíc jenom na starém systému.
+3-025	S3	Ano, a k tomu ještě externí konzultanti. Ti jsou po devíti stech korunách na hodinu, a máme tam dva lidi na plný úvazek.
+3-026	S4	Devět stovek na hodinu? To je víc, než vydělá můj skladník za den.
+3-027	S1	Tomáši...
+3-028	S4	Já jen říkám. No dobře, pokračujte.
+3-029	S3	Takže shrnu: pokud nedojde k žádnému zpoždění, vejdeme se do rozpočtu s rezervou asi sto osmdesát tisíc. Pokud se go-live posune o měsíc, jsme zhruba sto dvacet tisíc přes. A to už musí schválit pan ředitel.
+3-030	S1	Rozumím. Dobře. Takže úkoly: Eva připraví výhradu k faktuře 0417, pan Weber pošle rámcovou smlouvu k licencím, Marta pozastaví fakturu za licence. Je to tak?
+3-031	S3	Ano, přesně tak.
+3-032	S5	Ano. Pošlu to do zítřka, do čtvrtka.
+3-033	S6	Výhradu pošlu nejpozději v pondělí patnáctého.
+3-034	S1	Výborně. Ještě dotaz k rozpočtu?
+3-035	S2	Ještě jedna drobnost. Potřebujeme koupit dva náhradní akumulátory do skenerů, každý stojí tisíc osm set devadesát korun. To je pod limitem, takže to můžu objednat, ne?
+3-036	S3	Ano, do deseti tisíc to můžete objednat sám, jen to prosím zařaďte pod projekt, číslo zakázky je P 26 015.
+3-037	S2	Jasně, P 26 015. Díky.
+4-001	S1	Bod třetí, provoz skladu a inventura. Tomáši, ty se už určitě nemůžeš dočkat.
+4-002	S4	No jasně. Takže jako, abych to vzal od začátku. Inventura proběhla třicátého listopadu, v sobotu. Začali jsme v šest ráno a skončili ve čtyři odpoledne. Bylo nás tam osmnáct lidí.
+4-003	S4	Napočítali jsme dvanáct tisíc čtyři sta palet, to už jsem říkal. Rozdíl proti systému je sto třicet sedm položek. Většinou drobnosti, ale u dvaceti položek je to vážnější.
+4-004	S1	Co znamená vážnější?
+4-005	S4	Že to zboží v systému je, ale ve skladu není. Nebo naopak. Například u šroubů M8 nám chybí skoro čtyřicet krabic. Kde jsou, to nikdo neví.
+4-006	S2	To může být tím, že ve starém systému se nepropisovaly vratky. To jsme zjistili při migraci dat. Vratky od zákazníků se přijaly fyzicky, ale do systému se zadaly až za několik dní. Nebo vůbec.
+4-007	S4	Jo, to je možný. Vratky dělá Jirka a ten je od listopadu na nemocenský. Takže to pak dělal kdokoli.
+4-008	S6	Pardon, prosím, neuvádějme tady zdravotní stav konkrétních zaměstnanců. Je to v zápisu a to jsou citlivé údaje.
+4-009	S4	Aha, jo, sorry. Tak prostě kolega, co dělá vratky, nebyl v práci. Takhle?
+4-010	S6	Takhle je to v pořádku, děkuji.
+4-011	S1	A jaká je celková hodnota rozdílu?
+4-012	S4	Manko je asi osmdesát šest tisíc korun, přebytky asi třicet jedna tisíc. Takže čistě je to minus padesát pět tisíc. Což na sklad naší velikosti není tragédie, ale není to ani dobrý.
+4-013	S3	Padesát pět tisíc musíme vyúčtovat ještě letos. Pošli mi prosím ten inventurní protokol podepsaný, já to zaúčtuju do konce měsíce.
+4-014	S4	Jo, pošlu ti ho. Mám ho na stole, jen ho musí podepsat ještě inventurní komise.
+4-015	S1	Dobře. Jak jsou na tom výpadky? Minule jsme řešili ty výpadky sítě v hale B.
+4-016	S4	No, to je další věc. Wi-fi v hale B padá pořád. Minulý týden třikrát. V pondělí na dvacet minut, ve středu na hodinu a v pátek asi na deset minut. A když padne wi-fi, skenery nefungujou.
+4-017	S2	To řešíme s firmou, co dělala síť. Přidali tam dva přístupové body, ale problém je v tom, že v hale jsou plné regály s plechovkami a ty signál odrážejí.
+4-018	S4	S plechovkama? To jsou barvy, ne plechovky. Ale jo, je to kov.
+4-019	S2	No, to je jedno, prostě kov. Navrhují ještě tři další přístupové body a jiné antény. Cena je kolem šedesáti tisíc.
+4-020	S3	Šedesát tisíc to v rozpočtu nemáme. To by muselo jít z provozního rozpočtu skladu.
+4-021	S4	Z mého rozpočtu? Tak to ne. To je přece součást projektu. Bez sítě ty skenery nebudou fungovat, a skenery jsou projekt.
+4-022	S3	Ale síť byla v provozním rozpočtu vždycky, ne v projektu...
+4-023	S4	No ale...	overlap
+4-024	S1	Počkejte, počkejte. Tohle nevyřešíme teď. Navrhuji, že to rozhodne pan ředitel, až se vrátí. Petře, připrav prosím krátké zdůvodnění na jednu stránku.
+4-025	S2	Jo, připravím.
+4-026	S1	Tomáši, ještě něco k provozu?
+4-027	S4	Jo, ještě jedna věc. Vysokozdvižný vozík číslo sedm je od pondělka v servisu. Má prasklou hydrauliku. Servis říkal, že díl přijde nejdřív za deset dní, takže jsme v sezóně o jeden vozík míň.
+4-028	S4	A to je problém, protože máme teď asi o třicet procent víc expedic než v říjnu. Takže lidi dělaj přesčasy. Minulý týden jsme měli dohromady asi sto čtyřicet hodin přesčasů.
+4-029	S6	Sto čtyřicet hodin za týden za celý sklad, nebo na jednoho člověka? Protože tam je zákonný limit.
+4-030	S4	Za celý sklad, samozřejmě. Je nás tam čtyřicet dva. Nikdo není přes limit, to hlídám.
+4-031	S6	Dobře. Jen připomínám, že limit je osm hodin přesčasu týdně v průměru a maximálně sto padesát hodin ročně, které můžeme nařídit. Nad to jen dobrovolně.
+4-032	S4	Jo, já vím. A většina z nich to bere dobrovolně, protože chtějí peníze na Vánoce.
+4-033	S5	Mohu se zeptat, máte vozík zapůjčený? U nás bychom si vypůjčili náhradní od dodavatele. To je obvykle v servisní smlouvě.
+4-034	S4	To je dobrej nápad, to jsem nezkoušel. Smlouva je s firmou Toyota, teda s jejich dealerem. Zavolám jim.
+4-035	S1	Dobře. Takže shrnutí třetího bodu: inventura, manko čistě padesát pět tisíc, Tomáš pošle protokol. Wi-fi v hale B, Petr připraví zdůvodnění pro ředitele. A Tomáš zkusí náhradní vozík.
+4-036	S4	Přesně. A ještě... ne, to je všechno.
+4-037	S1	Opravdu?
+4-038	S4	Jo, opravdu. Zbytek na příště.
+4b-001	S1	Než půjdeme dál, ještě jsem slíbila krátce reklamace a dopravu, protože to s novým systémem souvisí. Tomáši, Marto, kdo začne?
+4b-002	S3	Já začnu čísly. Za listopad jsme měli šedesát tři reklamací. To je proti říjnu skoro dvojnásobek, tehdy jich bylo třicet čtyři. Náklady na reklamace za listopad jsou čtyřicet osm tisíc sedm set korun.
+4b-003	S4	Šedesát tři, jo. Ale musíte se podívat, co to je. Většina, tak čtyřicet, je špatně vychystaná objednávka. Někdo vezme ze špatné pozice. Ve starém systému nemáme kontrolu skenerem při vychystání.
+4b-004	S2	To je přesně to, co nový systém vyřeší. Při vychystání se musí naskenovat pozice i zboží. Když to nesedí, skener pípne a nepustí vás dál.
+4b-005	S4	No, jestli to bude fungovat s tou nulou na začátku EAN kódu.
+4b-006	S2	Bude. Do pátku.
+4b-007	S4	Do pátku, jasně.
+4b-008	S3	Druhá největší skupina jsou poškozené zásilky při přepravě, asi patnáct případů. A zbytek jsou různé věci, zákazník si to rozmyslel, špatná adresa a tak dále.
+4b-009	S1	Jak je to s přepravci? Minule jsme řešili, že jeden přepravce má výrazně víc poškozených zásilek.
+4b-010	S4	Jo. Máme tři přepravce. PPL, DPD a jednoho menšího, regionálního, ten jezdí hlavně po Moravě. A právě ten regionální má nejvíc poškození. Z patnácti případů je jich devět od něj.
+4b-011	S3	A přitom je nejlevnější. Jedna paleta po Moravě stojí u něj osm set padesát korun, u PPL je to tisíc sto dvacet.
+4b-012	S4	No jo, ale když potom polovinu zboží vracíme, tak to levný není.
+4b-013	S3	To je pravda. Spočítala jsem to: když připočtu náklady na reklamace, vychází regionální přepravce na tisíc sto osmdesát korun za paletu. Takže je ve skutečnosti dražší než PPL.
+4b-014	S1	To je zajímavé číslo. Navrhuješ ho vyměnit?
+4b-015	S3	Navrhuju s ním jednat. Smlouva má výpovědní lhůtu tři měsíce. Můžeme mu dát šanci, aby to zlepšil, a když ne, tak od dubna přejdeme k PPL.
+4b-016	S4	S tím souhlasím. Řidiči jsou jinak fajn, jen ty palety neumí pořádně zajistit. Možná by stačilo školení.
+4b-017	S5	Pardon, mohu se zeptat? Nový systém bude umět tisknout přepravní štítky přímo pro všechny tři přepravce? U nás to byl velký problém.
+4b-018	S2	Pro PPL a DPD ano, mají standardní rozhraní. Pro toho regionálního zatím ne. Ten posílá data přes Excel e-mailem. Ano, opravdu, v roce 2026.
+4b-019	S4	Excel e-mailem, to je jejich standard. Každý večer v osm.
+4b-020	S2	Takže pokud bychom ho nechali, musíme udělat speciální export do Excelu. To je dalších asi dvacet hodin vývoje.
+4b-021	S3	Dvacet hodin krát tisíc dvě stě korun, to je dvacet čtyři tisíc. Další argument pro výměnu.
+4b-022	S1	Dobře. Navrhuji tohle: Marta připraví pro ředitele srovnání přepravců i s náklady na reklamace a Tomáš domluví schůzku s regionálním přepravcem. Rozhodne se v lednu.
+4b-023	S4	Jo, to zvládnu. Jejich dispečer je pan Dostál, ten je rozumný.
+4b-024	S1	A ještě vrácené zboží. Kolik máme teď na skladě nevyřízených vratek?
+4b-025	S4	Asi sto dvacet. Jsou na paletách u rampy číslo čtyři. To je ten problém, co jsem říkal, kolega, který to dělá, teď není v práci.
+4b-026	S6	Mohl by to dočasně převzít někdo jiný? Nebo mu někdo pomoct, až se vrátí?
+4b-027	S4	Můžu tam dát Martina z příjmu, ten to zná. Ale pak mi chybí na příjmu. To je pořád dokola.
+4b-028	S2	A co kdybychom vratky naskladnili rovnou v novém systému, ještě před go-live? Máme tam testovací provoz. Ne, vlastně ne, to by nesedělo s inventurou. Zapomeňte to.
+4b-029	S1	Dobře. Tomáši, dej tam Martina na dva dny a pak uvidíme. Je to tak v pořádku?
+4b-030	S4	Jo. Dva dny to vydržíme.
+4b-031	S1	Fajn. Tak teď opravdu dál.
+5-001	S1	Bod čtvrtý, integrace s mateřskou firmou. Pane Webere, předávám vám slovo.
+5-002	S5	Děkuji. Takže, já bych začal obecně. Koncern chce, aby od příštího roku všechny sklady v Evropě posílaly data do jednoho centrálního systému. To je projekt, který u nás jmenuje Single Source.
+5-003	S5	Pro vás to znamená, že nový skladový systém musí každou noc posílat stav zásob do centrálního datového skladu v Mnichově. A ideálně taky pohyby, tedy příjem, výdej a přesuny, a to každou hodinu.
+5-004	S2	Každou hodinu? To jsme se bavili o jednou denně. Každou hodinu je úplně jiná architektura.
+5-005	S5	Já vím, já vím. To je nové rozhodnutí z minulého měsíce. Promiňte, je to tak, já to také nemám rád.
+5-006	S2	A jakým způsobem? Přes REST API, nebo budete chtít zase ty soubory přes SFTP jako minule?
+5-007	S5	Preferujeme REST API, formát JSON. Máme dokumentaci, je to verze tři celá jedna. Soubory přes SFTP budou podporované jen do konce roku 2027, potom už ne.
+5-008	S2	Dobře, tak to je aspoň dobrá zpráva. REST nám vyhovuje víc. Ale nemůžeme to udělat do go-live, to je jasné. To musí být až druhá fáze.
+5-009	S5	To je v pořádku. Koncern chce, aby to bylo hotové do konce prvního čtvrtletí, tedy do třicátého prvního března 2027.
+5-010	S2	Konec března... To je dost natěsno. Ale asi by to šlo, kdybychom měli k dispozici testovací prostředí včas. Což je zase ten tiket do SAP.
+5-011	S5	Ano, rozumím. Ten tiket je pro mě priorita číslo jedna.
+5-012	S1	A kdo to zaplatí? Protože tohle v našem rozpočtu není.
+5-013	S5	Integraci platí koncern. Je na to centrální rozpočet. Pro každý sklad je tam vyhrazeno až čtyřicet tisíc eur.
+5-014	S3	Čtyřicet tisíc eur? To je skoro milion korun. To by bylo výborné. Jak to bude fakturované? Přes nás, nebo přímo dodavateli?
+5-015	S5	Přímo. Dodavatel vystaví fakturu na mateřskou firmu, s odkazem na číslo projektu. Číslo je S S dash C Z dash nula nula tři. Pošlu to e-mailem, je to jednodušší.
+5-016	S3	Ano, prosím, pošlete to e-mailem, ať v tom nemám chybu.
+5-017	S2	Ještě technická otázka: jaká je autentizace? OAuth dva, nebo certifikáty?
+5-018	S5	OAuth 2 s klientskými certifikáty, takzvané mTLS. Certifikáty vydává naše interní certifikační autorita. Platnost je jeden rok.
+5-019	S2	Jo, to známe. A je tam nějaké omezení počtu volání? Rate limit?
+5-020	S5	Ano, tisíc volání za minutu na jeden sklad. To by mělo stačit. Pokud ne, můžeme navýšit.
+5-021	S2	Tisíc za minutu stačí v pohodě. My budeme posílat dávky, takže to bude spíš desítky volání za hodinu.
+5-022	S4	Můžu se na něco zeptat? Co z toho bude mít sklad? Protože to vypadá, že to je jen další práce pro IT a pro nás nic.
+5-023	S5	To je dobrá otázka. Pro sklad to znamená, že uvidíte zásoby ostatních skladů v koncernu. Když vám něco chybí, uvidíte, jestli to má například sklad v Linci nebo v Drážďanech, a můžete si to objednat přesunem.
+5-024	S4	Aha. No, to by vlastně bylo docela užitečný. Teď když nám něco chybí, tak volám do Lince a oni mi řeknou, že se podívaj, a za dva dny mi zavolaj zpátky.
+5-025	S5	Přesně. Tohle by mělo být online. Hledáte kód, vidíte množství, kliknete a vytvoří se přesunová objednávka.
+5-026	S6	A jak je to s daty o zaměstnancích? Budou se do Mnichova posílat i údaje o tom, kdo co naskladnil nebo vyskladnil? Protože to by byly osobní údaje.
+5-027	S5	Ne, ne. Jen agregovaná data. Žádná jména, žádná osobní čísla. Jen číslo skladu, kód zboží, množství a čas.
+5-028	S6	Dobře. Přesto bych prosila tu specifikaci, abych to mohla posoudit. Předávání dat v rámci koncernu do Německa je v rámci EU v pořádku, ale musí to být zdokumentované.
+5-029	S5	Samozřejmě. Specifikace je v angličtině, doufám, že to nevadí. Má asi čtyřicet stran.
+5-030	S6	Nevadí. Čtyřicet stran zvládnu.
+5-031	S2	Ještě jedna věc. Kódy zboží. My používáme naše interní kódy, osm číslic, a k tomu EAN. Jaké kódy používá centrální systém?
+5-032	S5	Centrální systém používá materiálová čísla ze SAP. Ta mají deset znaků. Ale máme převodní tabulku. Tu musíte udržovat vy, to je trochu problém.
+5-033	S2	Hm. Kolik položek je v té převodní tabulce?
+5-034	S5	Pro váš sklad asi osm tisíc tři sta položek. Ale asi patnáct procent z nich nemá přiřazení. To se musí dodělat ručně.
+5-035	S4	Patnáct procent z osmi tisíc? To je přes tisíc dvě stě položek. Kdo to bude dělat?
+5-036	S5	To je otázka. Možná můžeme poslat studenta z Mnichova, na dva týdny. Mluví trochu česky.
+5-037	S4	Trochu česky... no, uvidíme. Ale jestli to udělá on, tak klidně.
+5-038	S1	Dobře. Takže shrnu: integrace do centrálního systému bude druhá fáze, termín konec března 2027, platí koncern do čtyřiceti tisíc eur. Pan Weber pošle specifikaci a číslo projektu. Petr připraví odhad pracnosti. Eva posoudí ochranu dat.
+5-039	S2	Odhad pracnosti můžu mít do konce příštího týdne. Tedy do devatenáctého.
+5-040	S5	Výborně. Děkuji. A ještě jednou se omlouvám za ten tiket.
+5-041	S1	To nic. Hlavně ať to klapne.
+5b-001	S1	Ještě než opustíme integraci s koncernem. Evo, ty jsi mi včera psala, že tam vidíš problém s osobními údaji.
+5b-002	S6	Ano. Když budeme posílat data do koncernového systému, půjdou tam i jména řidičů, čísla jejich řidičských průkazů a registrační značky vozidel. To jsou osobní údaje a předáváme je jinému správci, i když je to mateřská firma.
+5b-003	S5	Ale to je stejná skupina. V Německu to posíláme mezi firmami běžně.
+5b-004	S6	Skupina ano, ale právně jsou to dvě samostatné společnosti. Potřebujeme mít uzavřenou smlouvu o předávání údajů a v záznamech o činnostech zpracování to musí být uvedené. Jinak porušujeme GDPR, konkrétně článek dvacet šest nebo dvacet osm, podle toho, jak to nastavíme.
+5b-005	S5	Rozumím. Máme na to v koncernu vzorovou smlouvu. Intra-group data transfer agreement. Mohu ji poslat.
+5b-006	S6	To by bylo skvělé. Pošlete mi ji prosím ve wordu, ne v pdf, ať do ní můžu psát připomínky.
+5b-007	S5	Ano, ve wordu. Dnes odpoledne.
+5b-008	S2	A můžu se zeptat, potřebuje koncern opravdu čísla řidičáků? Technicky je můžeme z exportu úplně vynechat. Je to jedno pole v mapování.
+5b-009	S5	Hm. Myslím, že ne. Pro reporting potřebujeme jen počet přeprav, dopravce a čas nakládky. Jméno řidiče asi také ne.
+5b-010	S6	Tak to je nejlepší řešení. Co nepošleme, to nemusíme chránit. Minimalizace údajů. Petře, můžeš ta pole vyřadit?
+5b-011	S2	Jo, jasně. Vyřadím jméno řidiče, číslo průkazu a telefon. Registrační značku bych nechal, tu potřebuje dispečink v Lipsku.
+5b-012	S6	Značka vozidla firmy dopravce je v pořádku, pokud to není soukromé auto. U živnostníků je to ale taky osobní údaj.
+5b-013	S4	Takových máme asi tak pět, šest. Ty malý dopravce z okolí. Většina jezdí pro velký spedice.	overlap
+5b-014	S6	Tak u nich bych značku anonymizovala. Stačí třeba poslední tři znaky.
+5b-015	S2	To jde udělat. Přidám transformaci do exportu. Bude to ale chtít seznam těch dopravců, kteří jsou fyzické osoby.
+5b-016	S3	Ten seznam mám já, z účetnictví. Podle IČ poznám, kdo je fyzická osoba. Pošlu ti ho, Petře.
+5b-017	S2	Díky, Marto.
+5b-018	S1	Dobře. A druhá věc, kterou jsi zmiňovala, Evo, byla přístupová práva do nového systému.
+5b-019	S6	Ano. Zatím má ve WMS administrátorská práva jedenáct lidí. To je zbytečně moc. Doporučuju, aby admina měli jen dva lidi u nás a jeden u dodavatele. Ostatní by měli role podle toho, co skutečně dělají.
+5b-020	S4	Jedenáct? Kdo to všechno je?
+5b-021	S2	To je z testování. Na začátku jsme dali všem klíčovým uživatelům plná práva, aby mohli zkoušet všechno. Před go-live to stejně musíme přenastavit.
+5b-022	S6	Já bych to chtěla mít písemně. Tabulka rolí, kdo má jakou roli a kdo ji schválil. Při auditu se na to ptají jako na první věc.
+5b-023	S2	Můžu připravit matici rolí. Navrhuju pět rolí: administrátor, vedoucí skladu, skladník, fakturace a jen pro čtení.
+5b-024	S3	Pro fakturaci potřebujeme vidět i ceny. Skladníci ceny vidět nemají, to je obchodní tajemství.
+5b-025	S2	Přesně tak. Ceny uvidí jen role fakturace, vedoucí skladu a administrátor.
+5b-026	S4	Já jako vedoucí skladu ceny ani nepotřebuju. Ale budiž.
+5b-027	S1	A kdo bude ty role schvalovat, když přijde nový zaměstnanec?
+5b-028	S6	Navrhuju, aby žádost podával vedoucí daného oddělení a schvaloval ji Petr jako správce systému. Já si jednou za čtvrt roku vyžádám přehled a zkontroluju ho.
+5b-029	S5	U nás v Lipsku máme recertifikaci každých šest měsíců. Čtvrtletně je přísnější, ale to je v pořádku.
+5b-030	S2	A ještě jedna věc k tomu. Hesla. Systém umí přihlášení přes firemní účty Microsoft, takže by nikdo neměl zvláštní heslo do WMS. Doporučuju to zapnout od prvního dne.
+5b-031	S4	A na terminálech na rampě? Tam se lidi přihlašujou rukavicema, to fakt nejde psát dlouhý heslo.
+5b-032	S2	Na terminálech bude přihlášení čipovou kartou, tou stejnou, kterou máte na docházku. Přiložíš kartu a jsi přihlášený.
+5b-033	S4	No to je dobrý. To beru.	overlap
+5b-034	S6	Jen prosím ať se po deseti minutách nečinnosti terminál odhlásí. Jinak pod jedním přihlášením budou dělat tři lidi a pak nevíme, kdo co udělal.
+5b-035	S4	Deset minut je málo, Evo. Když jdeš pro paletu do zadní uličky, je to pět minut tam a pět zpátky.
+5b-036	S6	Tak patnáct minut. Ale ne víc.
+5b-037	S4	Patnáct jo.
+5b-038	S1	Dobře, shrnu to. Pan Weber pošle vzorovou smlouvu dnes odpoledne. Petr vyřadí osobní údaje z exportu a připraví matici rolí do dvaadvacátého. Marta pošle seznam dopravců. A odhlášení po patnácti minutách.
+5b-039	S2	Do dvaadvacátého to stihnu.
+5b-040	S6	Děkuji. Pak to ještě projdu s naším pověřencem pro ochranu osobních údajů.
+6-001	S1	Bod pátý, školení a personální věci. Evo, začneš tou směrnicí?
+6-002	S6	Ano, děkuji. Připravila jsem novou směrnici o používání mobilních terminálů a skenerů. Ve zkratce: zařízení jsou majetek firmy, slouží jen k pracovním účelům a nesmí se na ně instalovat žádné jiné aplikace.
+6-003	S6	Druhá věc je, že skenery zaznamenávají, kdo je přihlášený a kdy co naskenoval. To jsou osobní údaje a zaměstnanci o tom musí být informováni předem. Písemně.
+6-004	S4	Počkej, takže to znamená, že budu vidět, kolik kdo naskenoval za hodinu?
+6-005	S6	Technicky ano. Ale můžete to používat jen pro řízení provozu, ne pro hodnocení jednotlivců. Tedy aspoň ne bez dalších pravidel a bez projednání s odborovou organizací.
+6-006	S4	Hm. To je škoda. To by se mi hodilo. Já vím, kdo se fláká, ale nemám to černý na bílým.
+6-007	S6	Tomáši, prosím. Tohle do zápisu dávat nebudeme.
+6-008	S4	Jo, jo, já jen tak. Beru zpátky.
+6-009	S1	Kdy má směrnice platit?
+6-010	S6	Od prvního ledna, tedy ještě před go-live. Potřebuji, aby ji všichni zaměstnanci skladu podepsali do dvacátého prosince. Formuláře připravím do pátku.
+6-011	S4	Do dvacátého? To je v tom předvánočním šílenství... No dobře, já to zařídím na ranní směně. Ale noční směna, to bude horší.
+6-012	S6	Pro noční směnu to můžu nechat u vedoucího směny. Kdo je teď vedoucí noční směny?
+6-013	S4	Pan Procházka. Ten je spolehlivý.
+6-014	S6	Výborně, tak to předám jemu.
+6-015	S1	Dobře. A teď školení. Petře, jak jsme na tom?
+6-016	S2	Školení na nový systém máme rozdělené do tří vln. První vlna proběhla minulý týden, byli to klíčoví uživatelé, takzvaní key useři. Celkem osm lidí, dva dny.
+6-017	S2	Druhá vlna je pro vedoucí směn a administrativu, tu máme sedmnáctého a osmnáctého prosince. A třetí vlna, pro všechny skladníky, je naplánovaná na šestého až devátého ledna.
+6-018	S4	Šestého až devátého ledna... to je těsně po svátcích. To bude ještě inventurní doběh. Kolik hodin to je na jednoho člověka?
+6-019	S2	Na jednoho skladníka dvě hodiny. Teorie zhruba půl hodiny, zbytek je praxe přímo ve skladu se skenerem.
+6-020	S4	Dvě hodiny se dají zvládnout. Čtyřicet dva lidí krát dvě hodiny, to je osmdesát čtyři hodin. Rozdělíme to na skupiny po šesti lidech, to je sedm skupin.
+6-021	S2	Přesně tak jsme to plánovali. Sedm skupin, čtyři dny, dvě skupiny denně, poslední den jen jedna.
+6-022	S6	A bude ze školení nějaký záznam? Prezenční listina? Protože u bezpečnosti práce potřebujeme mít doložené, že byli proškolení.
+6-023	S2	Ano, prezenční listina bude. A na konci bude krátký test v systému, deset otázek. Kdo nesplní aspoň sedm, musí školení zopakovat.
+6-024	S4	Test? No, to bude pro některý kluky stres. Někteří nemají rádi testy, zvlášť na počítači.
+6-025	S2	Bude to na skeneru, ne na počítači. A bude to jednoduché, třeba: ukaž, jak naskladníš paletu na pozici A 12 03.
+6-026	S4	Aha, tak to jo. To zvládnou.
+6-027	S5	Mohu přidat jednu věc? V Mnichově jsme natočili krátká videa, každé dvě nebo tři minuty. Jak naskladnit, jak vyskladnit, jak udělat inventuru. Lidé si to mohou pustit znovu, kdykoli potřebují.
+6-028	S5	Videa jsou v němčině, ale můžeme udělat české titulky. Nebo je můžete namluvit sami.
+6-029	S2	To je dobrý nápad. Kdybyste nám je poslal, podíváme se, jestli to sedí na náš proces. Ale náš proces je trochu jiný, máme víc ručních kroků.
+6-030	S1	Pošlete je prosím, pane Webere. A ještě poslední personální věc: posílení týmu na go-live. Tomáši, kolik lidí navíc budeš potřebovat?
+6-031	S4	Na první dva týdny po go-live bych chtěl aspoň čtyři brigádníky. Ideálně přes agenturu, co jsme měli loni. A nikoho nového do směnové funkce.
+6-032	S6	Agenturní zaměstnanci, to musí jít přes rámcovou smlouvu s agenturou. Ta platí do konce března, takže to je v pořádku. Cena je tuším dvě stě čtyřicet pět korun na hodinu.
+6-033	S3	Dvě stě čtyřicet pět krát čtyři lidi krát osm hodin krát deset dní... to je sedmdesát osm tisíc čtyři sta korun. To mám v té lednové rezervě, takže to projde.
+6-034	S1	Výborně, to je jednoduché. Takže úkoly: Eva rozešle směrnici a formuláře do pátku, Tomáš zajistí podpisy do dvacátého. Petr potvrdí termíny školení, pan Weber pošle videa.
+6-035	S4	A já objednám ty brigádníky.
+6-036	S1	Ano, a ty objednáš brigádníky. Díky.
+6b-001	S1	Ještě jedna personální věc, než půjdeme na rizika. Tomáši, minulý týden byl ten úraz na rampě. Můžeš to krátce shrnout?
+6b-002	S4	Jo. Ve středu jedenáctého kolem půl třetí odpoledne. Kolega Dušek couval s paletovým vozíkem a přimáčkl si nohu mezi vozík a regál. Má zlomený malíček na levé noze. Je na neschopence, asi tak tři týdny.
+6b-003	S6	Je to zapsané v knize úrazů?
+6b-004	S4	Zapsané je. Hned ten den. A záznam o úrazu jsem vyplnil v pátek.
+6b-005	S6	Dobře. Protože pracovní neschopnost trvá déle než tři kalendářní dny, musíme záznam o úrazu poslat do pátého dne následujícího měsíce. Inspektorátu práce, zdravotní pojišťovně a naší pojišťovně, u které máme zákonné pojištění odpovědnosti.
+6b-006	S4	Tohle já neposílám. To jsem dal na personální.
+6b-007	S6	Já vím, mám to na stole. Jen to říkám, aby bylo jasné, že termín je pátého ledna. Pošlu to ještě před Vánoci.
+6b-008	S3	A bude to mít nějaký finanční dopad na nás? Myslím na firmu.
+6b-009	S6	Náhradu mzdy za prvních čtrnáct dní platí zaměstnavatel, to je běžné. Pak přebírá nemocenskou správa sociálního zabezpečení. A zaměstnanec má nárok na náhradu za bolest, tu by měla zaplatit pojišťovna.
+6b-010	S3	Takže řádově kolik?
+6b-011	S6	Náhrada mzdy za ty dva týdny bude asi devět tisíc korun. Bolestné vyplácí pojišťovna, to nás nestojí nic, jen se nám může zvednout pojistné.
+6b-012	S3	Dobře, devět tisíc si dám do rezervy na prosinec.
+6b-013	S5	Smím se zeptat, proč se to stalo? U nás v koncernu musíme každý úraz hlásit do čtyřiadvaceti hodin na centrálu. A dělá se analýza příčiny.
+6b-014	S4	No, příčina je jasná. Ta ulička u rampy dvě je úzká, je tam metr osmdesát. A když tam stojí paleta, která tam stát nemá, tak se tam s vozíkem blbě couvá. Ta paleta tam stála od rána.
+6b-015	S6	A proč tam stála?
+6b-016	S4	Protože nebylo kam ji dát. Máme teď plno. Jak jsem říkal, o třicet procent víc expedic.
+6b-017	S1	Takže je to vlastně spojené s tím přetížením, o kterém jsme mluvili.
+6b-018	S4	Přesně. Já bych tam chtěl udělat žlutý vodorovný značení, aby tam nikdo nic neodkládal. A dát tam zrcadlo na roh.
+6b-019	S3	Kolik to bude stát?
+6b-020	S4	Barva a práce asi čtyři tisíce. Zrcadlo s montáží asi dva a půl.
+6b-021	S3	To je v pohodě, to schválím z provozního rozpočtu.	overlap
+6b-022	S5	A centrála? Mám to nahlásit já, nebo vy?
+6b-023	S6	Bylo by dobré, kdybyste to nahlásil vy, máte přístup do toho koncernového systému. Já vám pošlu podklady v angličtině. Jen prosím bez jména zaměstnance, stačí pozice a druh úrazu.
+6b-024	S5	Ano, rozumím. Anonymně. Ale už je to po termínu. Čtyřiadvacet hodin uplynulo.
+6b-025	S1	Tak to napište, že je to pozdě, a že jsme o té povinnosti nevěděli. Lepší pozdě než nikdy.
+6b-026	S5	Dobře. Napíšu to tak.
+6b-027	S1	A ten audit od zákazníka, Evo? To spolu souvisí, ne?
+6b-028	S6	Částečně. Náš největší zákazník, ten řetězec drogerií, k nám chce na konci ledna poslat auditora. Kontroluje bezpečnost práce, hygienu skladu a sledovatelnost šarží. Termín navrhli na dvacátého osmého ledna.
+6b-029	S2	Dvacátého osmého? To jsme dva týdny po go-live. To je dost blízko.
+6b-030	S6	Proto o tom mluvím. Sledovatelnost šarží budeme ukazovat už v novém systému. Funguje to tam?
+6b-031	S2	Funguje. Každá paleta má šarži a datum spotřeby a umíme dohledat, ke kterému zákazníkovi šla. Jen bych auditorovi neukazoval nic, co jsme ještě netestovali na ostrých datech.
+6b-032	S4	Já bych radši ten audit posunul. Na únor. V lednu budeme mít práce nad hlavu.
+6b-033	S3	Pozor, ten zákazník dělá skoro dvaadvacet procent našich tržeb. Nechtěla bych ho dráždit.
+6b-034	S6	Můžu se zeptat, jestli by šlo jedenáctého února. Ale slibovat nic nemůžu.
+6b-035	S1	Zkus to, Evo. A když to nepůjde, uděláme to dvacátého osmého ledna a připravíme se. Tomáši, do té doby musí být ta ulička u rampy dvě v pořádku.
+6b-036	S4	Bude. Značení udělám ještě tento týden, když nebude mrznout. Barva potřebuje aspoň pět stupňů.
+6b-037	S6	A já do patnáctého ledna připravím pro auditora složku. Školení bezpečnosti, revize vozíků, kniha úrazů a hodnocení rizik.
+6b-038	S4	Revize vozíků máme platný do března. To je v pohodě.
+6b-039	S1	Dobře. Děkuju, to je k personálním věcem všechno.
+7-001	S1	Bod šestý, rizika a otevřené body. Mám tady registr rizik, který jsme aktualizovali minule. Projdeme hlavně ta, která se změnila.
+7-002	S1	Riziko číslo jedna, zpoždění go-live. Pravděpodobnost jsme minule hodnotili jako střední. Petře, jak bys ji hodnotil dneska?
+7-003	S2	Upřímně? Spíš vysoká. Ne kvůli vývoji samotnému, ale kvůli testům. Pokud nebudeme mít lidi ze skladu na akceptační testy, tak nemůžeme říct, že je to otestované.
+7-004	S4	A já říkám, že lidi v prosinci nemám. To se nezmění.
+7-005	S2	Já vím, Tomáši, já ti to nevyčítám. Jen říkám, jak to je.
+7-006	S1	Dobře. Navrhuji, že pravděpodobnost zvýšíme na vysokou a dopad zůstává vysoký. Opatření: testy v neděli za příplatek a část testů s administrativou. Souhlasíte?
+7-007	S2	Jo.
+7-008	S4	Souhlasím.	overlap
+7-009	S1	Riziko číslo dvě, výpadky sítě v hale B. To jsme probrali. Pravděpodobnost vysoká, dopad vysoký, opatření rozhodne ředitel. Riziko číslo tři, dodavatel nedodá opravu skenerů.
+7-010	S2	To bych nechal na střední. Mají penále, takže mají motivaci. Ale kdyby to nestihli do osmnáctého, tak máme plán B.
+7-011	S3	Jaký je plán B? To jsem minule nepochopila.
+7-012	S2	Plán B je vrátit se ke starší verzi softwaru ve skenerech, k verzi 2.3. Ta funguje spolehlivě, jen je zhruba o třicet procent pomalejší. To znamená, že naskenování jedné palety trvá místo tří sekund čtyři.
+7-013	S4	Jedna sekunda navíc? Krát tři tisíce palet denně, to je skoro hodina práce navíc. Každý den.
+7-014	S2	Jo, je to tak. Ale aspoň to funguje.
+7-015	S1	Dobře, riziko tři zůstává střední. Riziko čtyři, nedostupnost klíčových lidí. To je nové. Kdo ho tam přidal?
+7-016	S2	To jsem přidal já. Jde o to, že u dodavatele na projektu dělá hlavní architekt sám a nemá zástupce. Pokud onemocní nebo odejde, máme problém.
+7-017	S6	Je to ve smlouvě nějak ošetřené? Obvykle tam bývá povinnost zajistit náhradu.
+7-018	S2	Je tam obecná povinnost zajistit kvalifikované lidi. Ale konkrétní jméno ani lhůta tam není.
+7-019	S6	Tak bych doporučila požádat dodavatele písemně, aby jmenoval zástupce. Ideálně do konce roku.
+7-020	S1	Dobře. Pravděpodobnost nízká, dopad vysoký, opatření: písemná žádost o zástupce. Petře, napíšeš to?
+7-021	S2	Napíšu. Ještě dneska.
+7-022	S1	Riziko pět, kybernetická bezpečnost. Minule jsme řešili, že skenery komunikují přes wi-fi, která není oddělená od kancelářské sítě.
+7-023	S2	To už je vyřešené. Od pondělí jsou skenery v samostatné síti VLAN 40, s vlastním firewallem. Přístup mají jen na server WMS a na tiskárny štítků. Nic jiného.
+7-024	S5	To je velmi dobře. Náš bezpečnostní tým bude chtít report z penetračního testu. Plánujete nějaký?
+7-025	S2	Penetrační test je ve smlouvě, má proběhnout před go-live. Termín je osmého ledna. Report bude asi do týdne.
+7-026	S5	Výborně. Pošlete mi ho, prosím, a já ho předám dál. Bez toho nedostanete certifikát pro tu integraci.
+7-027	S2	Jasně. Takže riziko pět bych snížil na nízké.
+7-028	S1	Souhlasím. Ještě nějaké nové riziko? Marto?
+7-029	S3	Z mé strany jen kurz eura. Část licencí platíme v eurech. Pokud koruna oslabí, například na dvacet pět padesát, tak nás to bude stát zhruba o dvacet tisíc víc. Ale to je spíš malé riziko.
+7-030	S1	Dobře, přidáme ho jako nízké. Tomáši?
+7-031	S4	Já mám jedno, ale nevím, jestli to je riziko. Spíš obava. Lidi jsou unavení. Sezóna, přesčasy, k tomu nový systém. Mám strach, že nám někdo odejde. Dva už se ptali na výpověď.
+7-032	S6	To je vážné. Můžeme se o tom pobavit zvlášť, po poradě? Nechci, aby to bylo v zápisu jmenovitě.
+7-033	S4	Jasně, po poradě.
+7-034	S1	Dobře, zapíšu to obecně jako riziko: fluktuace zaměstnanců skladu v období go-live. Pravděpodobnost střední, dopad vysoký. Opatření: Eva a Tomáš připraví návrh, třeba nějakou motivační odměnu.
+7-035	S3	Motivační odměna, to by se muselo vejít do rozpočtu. Kolik by to mělo být?
+7-036	S4	Já bych řekl tak tři tisíce na člověka, když vydrží do konce února.
+7-037	S3	Tři tisíce krát čtyřicet dva, to je sto dvacet šest tisíc, plus odvody, takže asi sto sedmdesát tisíc. To v rozpočtu projektu nemáme, to by muselo jít z personálního rozpočtu.
+7-038	S6	Personální rozpočet na příští rok ještě není uzavřený. Zkusím to tam navrhnout.
+7-039	S1	Dobře. To je k rizikům všechno. Otevřené body z minula: za prvé zálohování serveru WMS. Petře?
+7-040	S2	Zálohování běží každou noc ve dvě hodiny, záloha se drží třicet dní. A jednou týdně se kopíruje mimo areál, do datového centra v Praze. Test obnovy jsme dělali minulý čtvrtek, trval čtyřicet sedm minut.
+7-041	S1	Výborně. To můžeme uzavřít. Za druhé, tiskárny štítků. Tomáši?
+7-042	S4	Tiskárny máme čtyři nové, dodané minulý týden. Dvě jsou nainstalované, dvě čekají na technika. Ten má přijít v úterý. Nebo ve středu. Spíš ve středu.
+7-043	S1	Dobře, nechávám otevřené do příště.
+7b-001	S1	Ještě než přejdeme k úkolům, slíbila jsem panu řediteli, že probereme krátce výhled na rok 2027. On to pak představí na lednové poradě vedení. Pane Webere, vy jste měl nějaké informace z koncernu.
+7b-002	S5	Ano. Koncern plánuje v roce 2027 investovat do logistiky v České republice. Mluví se o novém skladu, nebo o rozšíření stávajícího. Rozhodnutí bude v březnu, na zasedání představenstva.
+7b-003	S4	Novej sklad? Kde?
+7b-004	S5	To ještě není jisté. Jsou dvě varianty. Buď u Kladna, tam je logistický park u dálnice D7, nebo rozšíření tady u vás, o třetí halu.
+7b-005	S4	Třetí hala tady? To by bylo lepší. Lidi tady máme, zaučený. Do Kladna by nikdo nejezdil, to je odsud přes hodinu.
+7b-006	S5	Ano, to je argument. Ale v Kladně by to bylo levnější. Nájem je tam asi sto dvacet korun za metr čtvereční měsíčně, tady by stavba stála víc.
+7b-007	S3	Kolik metrů by ta nová hala měla mít?
+7b-008	S5	Pro variantu Kladno se počítá s osmi tisíci metry čtverečními. Pro třetí halu tady by to bylo asi pět tisíc pět set.
+7b-009	S3	Osm tisíc krát sto dvacet krát dvanáct měsíců... to je jedenáct milionů pět set dvacet tisíc ročně jen za nájem. To není málo.
+7b-010	S5	Ano. Ale koncern počítá s tím, že by tam byly i sklady jiných dceřiných firem. Takže by se náklady rozdělily.
+7b-011	S2	Pro nás je důležité, že ať to bude kdekoli, nový skladový systém musí podporovat víc skladů. Licence, kterou máme, je jen na jeden sklad. Rozšíření licence stojí asi dvacet procent ceny.
+7b-012	S3	Dvacet procent z ceny licence, to je kolik?
+7b-013	S2	Licence stála dva miliony sto tisíc, takže zhruba čtyři sta dvacet tisíc navíc. Ale to by byla investice na rok 2027 nebo 2028, ne teď.
+7b-014	S1	Dobře. Takže pro výhled zapíšu: možnost nového skladu, rozhodnutí koncernu v březnu, dopad na licence asi čtyři sta dvacet tisíc. Ještě něco pro rok 2027?
+7b-015	S6	Z personální oblasti: od července 2027 se mění pravidla pro práci z domova a pro evidenci pracovní doby. Nový systém by měl umět exportovat odpracované hodiny, nebo aspoň přihlášení na skenerech.
+7b-016	S2	Exportovat to umí, to není problém. Ale zase, osobní údaje. To musíme mít ošetřené ve směrnici, kterou jsi připravila, ne?
+7b-017	S6	Ano. Proto jsem tam dala odstavec o tom, že údaje z terminálů se mohou použít i pro evidenci pracovní doby. Ale je potřeba to projednat s odbory. To bude v lednu.
+7b-018	S4	S odborama? To bude zas na dlouho. Pan Svoboda, ten jejich předseda, ten má rád dlouhý porady.
+7b-019	S6	Tomáši...
+7b-020	S4	Jo, jo. Promiň. Vypusťte to.
+7b-021	S1	Vypustíme. Další věc pro rok 2027: robotizace. Pane Webere, v Mnichově už máte ty autonomní vozíky, že?
+7b-022	S5	Ano, máme šest autonomních mobilních robotů, takzvaných AMR. Vozí palety z příjmu do regálů. Funguje to velmi dobře, ale trvalo asi půl roku, než to fungovalo stabilně.
+7b-023	S4	Šest robotů? A kolik lidí kvůli tomu propustili?
+7b-024	S5	Nikoho. Ti lidé teď dělají jinou práci, hlavně kontrolu kvality a vychystávání. Bylo to důležité pro odbory.
+7b-025	S4	Aha. No, to je dobře. Kolik takový robot stojí?
+7b-026	S5	Jeden robot asi šedesát pět tisíc eur. Plus software, plus úpravy podlahy. Celý projekt u nás stál asi šest set tisíc eur.
+7b-027	S3	Šest set tisíc eur, to je skoro patnáct milionů korun. To určitě není na rok 2027, maximálně studie.
+7b-028	S2	Studie by dávala smysl. A nový skladový systém má rozhraní pro roboty, to jsme si nechali ve smlouvě jako opci. Takže technicky bychom byli připravení.
+7b-029	S1	Dobře. Zapíšu: robotizace, studie proveditelnosti v roce 2027, inspirace z Mnichova. Pane Webere, mohl byste nám zprostředkovat návštěvu ve vašem skladu?
+7b-030	S5	Samozřejmě. Nejlépe na jaře, v dubnu nebo v květnu. Pak není tolik práce. Pošlu vám termíny.
+7b-031	S4	Výlet do Mnichova? Tak to beru. Kolik lidí můžu vzít?
+7b-032	S5	Dva, tři lidé. Ne celý sklad, prosím.
+7b-033	S4	Škoda.
+7b-034	S1	Dobře, to bylo k výhledu všechno. Teď opravdu úkoly.
+8-001	S1	Tak, a jsme u posledního bodu, úkoly do příští porady. Je deset hodin a dvě minuty, takže jsme to skoro stihli. Tomáši, vidíš.
+8-002	S4	No jo. Skoro.
+8-003	S1	Projdu úkoly a prosím každého, aby potvrdil termín. Petr: opravit zápis z minulé porady a rozeslat do dneška.
+8-004	S2	Potvrzuji. Dneska do pěti.
+8-005	S1	Petr: poslat panu Weberovi číslo tiketu do SAP, hned po poradě. Petr: seznam chyb dodávky pro Evu, kvůli výhradě k faktuře. Do kdy?
+8-006	S2	Seznam chyb do zítřka do poledne.
+8-007	S1	Petr: zdůvodnění na posílení wi-fi v hale B, jedna stránka, pro pana ředitele. Do pátku dvanáctého. Petr: odhad pracnosti integrace do centrálního systému, do devatenáctého. A Petr: písemná žádost dodavateli o zástupce hlavního architekta, dnes.
+8-008	S2	To je nějak hodně Petrů. Ale jo, potvrzuji všechno.
+8-009	S1	Marta: pozastavit fakturu za licence, zaplatit fakturu 0452 v pátek, zaúčtovat inventurní rozdíl do konce měsíce.
+8-010	S3	Potvrzuji. Inventurní rozdíl zaúčtuji, jakmile dostanu podepsaný protokol.
+8-011	S1	Tomáš: inventurní protokol pro Martu, zjistit dobrovolníky na nedělní testy dvacátého prvního, zavolat dealerovi kvůli náhradnímu vozíku, zajistit podpisy směrnice a objednat brigádníky.
+8-012	S4	Jo. Protokol tento týden, dobrovolníky do pátku, dealerovi zavolám dneska. Podpisy do dvacátého, brigádníky objednám do konce příštího týdne.
+8-013	S1	Eva: výhrada k faktuře 0417 do pondělí patnáctého, podmínky nedělní práce do pátku, směrnice a formuláře do pátku, posouzení specifikace od pana Webera a návrh motivační odměny.
+8-014	S6	Potvrzuji. Jen to posouzení specifikace záleží na tom, kdy ji dostanu. Počítám tak týden od doručení.
+8-015	S1	Rozumím. Pane Webere: tiket do SAP, rámcová smlouva k licencím do čtvrtka, specifikace integrace, číslo projektu pro fakturaci a videa ze školení.
+8-016	S5	Ano, potvrzuji. Tiket dnes, smlouvu do čtvrtka, ostatní do konce týdne. Videa možná trochu později, musím zjistit, jestli je můžeme sdílet mimo koncern. Je tam nějaká licence na hudbu.
+8-017	S4	Hudba ve školicím videu? To je jak z reklamy.
+8-018	S5	Ano, já vím. Marketing to dělal. Ne my.
+8-019	S1	A já svolám mimořádnou schůzku s panem ředitelem kvůli síti a kvůli rozpočtu, ideálně ještě tento týden. A dám vědět výsledek e-mailem.
+8-020	S3	Prosím ještě o jednu věc: pokud ředitel schválí ty peníze na wi-fi, potřebuju to mít písemně, e-mailem stačí. Kvůli auditu.
+8-021	S1	Samozřejmě. Tak, a termín příští porady. Navrhuji středu sedmnáctého prosince, zase v devět. Jde to všem?
+8-022	S2	Sedmnáctého začínají akceptační testy, ale v devět můžu.
+8-023	S4	V devět je u nás nejhorší. Nešlo by to v jedenáct?
+8-024	S5	Jedenáct je pro mě dobře.
+8-025	S6	V jedenáct mám jednání do půl dvanácté. Mohli bychom ve dvanáct?
+8-026	S3	Ve dvanáct mám oběd s auditorem. To nepřesunu.
+8-027	S1	Hm, tak to je složité. Co čtvrtek osmnáctého v deset?
+8-028	S4	Čtvrtek v deset jo.
+8-029	S2	Jo, to jde.	overlap
+8-030	S3	Ano.	overlap
+8-031	S6	Čtvrtek v deset je v pořádku.
+8-032	S5	Ja, čtvrtek deset hodin. Ale pozor, to je deset hodin českého času, ne?
+8-033	S1	Ano, českého času. Ale my máme stejný čas jako Mnichov, pane Webere.
+8-034	S5	Ach ano, samozřejmě. Promiňte, já jsem minulý týden byl v Londýně, tak jsem trochu zmatený.
+8-035	S1	To nic. Tak, čtvrtek osmnáctého prosince v deset. Pošlu pozvánku. Ještě někdo něco na závěr?
+8-036	S4	Jo, já bych jen chtěl poděkovat klukům ze skladu, ta inventura byla fakt náročná a zvládli to. Kdyby to šlo dát do zápisu.
+8-037	S1	Dáme to do zápisu, Tomáši. A děkuji i vám všem. Dneska to bylo hodně věcí, ale myslím, že jsme posunuli dobře.
+8-038	S6	Děkuji, na shledanou.
+8-039	S3	Na shledanou.	overlap
+8-040	S5	Danke schön, tedy děkuji, na shledanou.
+8-041	S2	Díky, čau.
+8-042	S4	Tak čau.	overlap
+8-043	S1	Na shledanou. Ukončuji nahrávání.

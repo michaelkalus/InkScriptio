@@ -6,8 +6,8 @@
             <ul class="mt-2 space-y-0.5">
                 {% for speaker in speakers %}
                 <li>
-                    <button type="button" class="speaker-badge flex w-full items-center gap-2 rounded px-1.5 py-1 -mx-1.5 text-left text-stone-800 hover:bg-stone-100"
-                            data-speaker="{{ speaker.name }}" title="{% trans 'Rename speaker in all segments' %}">
+                    <button type="button"{% if read_only %} disabled{% endif %} class="speaker-badge flex w-full items-center gap-2 rounded px-1.5 py-1 -mx-1.5 text-left text-stone-800 hover:bg-stone-100"
+                            data-speaker="{{ speaker.name }}"{% if not read_only %} title="{% trans 'Rename speaker in all segments' %}"{% endif %}>
                         <span class="h-2.5 w-2.5 shrink-0 rounded-sm {{ speaker.dot_class }}" aria-hidden="true"></span>
                         <span class="min-w-0 truncate">{{ speaker.name }}</span>
                         <span class="ml-auto font-mono text-xs text-stone-600">{{ speaker.count }}</span>
@@ -15,7 +15,7 @@
                 </li>
                 {% endfor %}
             </ul>
-            <p class="mt-1 text-xs text-stone-600">{% trans "Click a name to rename it everywhere." %}</p>
+            {% if not read_only %}<p class="mt-1 text-xs text-stone-600">{% trans "Click a name to rename it everywhere." %}</p>{% endif %}
             {% else %}
             <p class="mt-2 text-stone-600">{% trans "No speakers detected" %}</p>
             {% endif %}

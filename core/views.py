@@ -1,3 +1,4 @@
+import copy
 import magic
 import logging
 import uuid
@@ -12,7 +13,9 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, JsonResponse, FileResponse, StreamingHttpResponse, Http404, HttpResponseForbidden
 from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_variables
 from django.db import transaction
+from django.utils.http import urlencode
 from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
@@ -26,11 +29,17 @@ from django_ratelimit.exceptions import Ratelimited
 
 from django.core.files.base import ContentFile
 
-from .models import MediaFile, Transcription, SiteSettings, SummaryTemplate, AIToolResult, Tag
+from .models import MediaFile, Transcription, TranscriptionRevision, SiteSettings, SummaryTemplate, AIToolResult, Tag, UserProfile, AutomationStep
+from . import revisions, sharing
+from .summaries import is_usable_summary, _UNFINISHED_SUMMARY_STATUSES  # noqa: F401 (re-exported)
+from .access import get_transcription_or_404, require, still_allowed
 from .summary_service import SummaryNotAllowed, start_summary
-from .forms import UploadForm, UserSettingsForm
+from .settings_nav import settings_context
+from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
-from .utils import check_whisper_configuration, is_whisper_model_available, download_file_from_url, log_security_event, attach_tags_from_string
+from .streaming.live_models import loaded_model_name
+from .transcription_policy import Method, MethodNotAllowed, check_method, is_local_model_enabled, resolve_method
+from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -126,18 +135,13 @@ def ratelimit_error_view(request, exception):
     return redirect('core:dashboard')
 
 
-# Summary result statuses that mean "not a usable summary yet".
-_UNFINISHED_SUMMARY_STATUSES = ('queued', 'processing', 'failed', 'error')
-
-
 def _dashboard_processing_context(user):
     """Active transcriptions and summaries for the dashboard 'In progress' section."""
     from core.models import AIToolResult
     from django.utils import timezone
     from datetime import timedelta
 
-    processing = list(Transcription.objects.visible().filter(
-        owner=user,
+    processing = list(Transcription.objects.visible().owned_by(user).filter(
         status__in=['pending', 'processing', 'downloading']
     ).select_related('media_file').order_by('created_at'))
 
@@ -175,11 +179,45 @@ def _summary_prefetch():
                     to_attr='summary_results')
 
 
-def _prepare_rows(transcriptions):
-    """Set speaker_count and has_summary on rows of partials/transcription_table.html."""
+# ?shared= on the list of own transcriptions: which kind of share to look for
+SHARED_FILTERS = {'any': None, 'person': 'user', 'group': 'group', 'link': 'org'}
+
+
+def _share_notes(transcriptions, user):
+    """{transcription id: "2 people, 1 group, link for the organization"} for the
+    owner's rows that are shared right now (empty where sharing is not available)."""
+    from django.utils.translation import ngettext
+    from .models import Share
+    if not sharing.can_share(user):
+        return {}
+    counts = {}
+    for transcription_id, scope in Share.objects.current().filter(
+            transcription__in=[t.pk for t in transcriptions],
+            transcription__owner=user).values_list('transcription_id', 'scope'):
+        per_scope = counts.setdefault(transcription_id, {})
+        per_scope[scope] = per_scope.get(scope, 0) + 1
+    notes = {}
+    for transcription_id, per_scope in counts.items():
+        parts = []
+        people, groups = per_scope.get('user', 0), per_scope.get('group', 0)
+        if people:
+            parts.append(ngettext('%(count)d person', '%(count)d people', people) % {'count': people})
+        if groups:
+            parts.append(ngettext('%(count)d group', '%(count)d groups', groups) % {'count': groups})
+        if per_scope.get('org'):
+            parts.append(_('link for the organization'))
+        notes[transcription_id] = ', '.join(parts)
+    return notes
+
+
+def _prepare_rows(transcriptions, user=None):
+    """Set speaker_count, has_summary and shared_with on rows of
+    partials/transcription_table.html (shared_with only for the owner `user`)."""
+    notes = _share_notes(transcriptions, user) if user is not None else {}
     for t in transcriptions:
         t.speaker_count = _speaker_count(t.segments)
         t.has_summary = any(is_usable_summary(r) for r in t.summary_results)
+        t.shared_with = notes.get(t.pk, '')
 
 
 @login_required
@@ -189,13 +227,12 @@ def dashboard(request):
     from core.models import AIToolResult, TranscriptionLog
     from .upload_defaults import resolve_quick_upload_defaults
 
-    recent = list(Transcription.objects.visible().filter(
-        owner=request.user,
+    recent = list(Transcription.objects.visible().owned_by(request.user).filter(
         status__in=['completed', 'failed', 'cancelled']
     ).select_related('media_file').prefetch_related(
         'tags', _summary_prefetch(),
     ).order_by('-completed_at')[:8])
-    _prepare_rows(recent)
+    _prepare_rows(recent, request.user)
 
     # This month's usage (from TranscriptionLog - survives transcription deletion)
     month_start = timezone.localtime().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -362,28 +399,24 @@ def upload(request):
             uploaded_file = form.cleaned_data.get('file')
             url = form.cleaned_data.get('url')
 
-            # Enforce the admin's model allowlist server-side (the UI only hides options)
+            # Enforce the admin's model allowlist server-side (the UI only hides options).
+            # The language was checked by the form.
             strategy = form.cleaned_data['processing_strategy']
-            site_settings_for_models = SiteSettings.get()
-            if strategy == Transcription.Strategy.CLOUD:
-                allowed_models = [k for k, _label in site_settings_for_models.get_cloud_model_choices()]
-            else:
-                allowed_models = [k for k, _label in site_settings_for_models.get_local_model_choices()]
-            if whisper_model not in allowed_models:
-                return render_upload_error(
-                    request,
-                    _('Model %(model)s is not available for the selected processing strategy.') % {'model': whisper_model},
-                    form,
-                    whisper_status,
-                )
-
-            # Check if selected model is available
-            if not is_whisper_model_available(whisper_model):
-                error_msg = (
-                    f'Model "{whisper_model}" is not available. '
-                    f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
-                    f'Run: python scripts/download_models.py {whisper_model}'
-                )
+            try:
+                check_method(request.user, whisper_model, strategy)
+            except MethodNotAllowed as exc:
+                if exc.reason == 'model_missing':
+                    script = ('download_parakeet_ultra_models.py' if whisper_model == 'parakeet-ultra'
+                              else f'download_models.py {whisper_model}')
+                    error_msg = (
+                        f'Model "{whisper_model}" is not available. '
+                        f'Available models: {", ".join(whisper_status["available_models"]) or "none"}. '
+                        f'Run: python scripts/{script}'
+                    )
+                else:
+                    error_msg = _('Model %(model)s is not available for the selected processing strategy.') % {
+                        'model': whisper_model,
+                    }
                 return render_upload_error(request, error_msg, form, whisper_status)
 
             # Handle URL download — async via Celery
@@ -429,15 +462,6 @@ def upload(request):
                     mime_type=mime_type,
                     file_size=uploaded_file.size,
                 )
-
-            # Determine Strategy (prefer form value, fallback to model-based)
-            strategy = form.cleaned_data.get('processing_strategy')
-            logger.info(f"[InkScriptio] VIEW: Form strategy value: {strategy!r}")
-            if not strategy:
-                strategy = Transcription.Strategy.LOCAL
-                if whisper_model in ['openai-whisper', 'google-stt', Transcription.WhisperModel.OPENAI, Transcription.WhisperModel.GOOGLE]:
-                    strategy = Transcription.Strategy.CLOUD
-                logger.info(f"[InkScriptio] VIEW: Strategy auto-detected: {strategy!r}")
 
             logger.info(f"[InkScriptio] VIEW: Final strategy={strategy!r}, model={whisper_model!r}")
 
@@ -555,19 +579,32 @@ def upload(request):
 @login_required
 def transcription_list(request):
     """List all transcriptions for the current user with pagination."""
-    transcriptions = Transcription.objects.visible().filter(
-        owner=request.user
+    transcriptions = Transcription.objects.visible().owned_by(
+        request.user
     ).select_related('media_file').prefetch_related('tags', _summary_prefetch())
 
     # Filter by status
     status = request.GET.get('status')
-    if status in ['pending', 'processing', 'completed', 'failed', 'cancelled']:
-        transcriptions = transcriptions.filter(status=status)
+    status_filter = status if status in ['pending', 'processing', 'completed', 'failed', 'cancelled'] else ''
+    if status_filter:
+        transcriptions = transcriptions.filter(status=status_filter)
 
     # Filter by tag
     tag_filter = request.GET.get('tag')
     if tag_filter:
         transcriptions = transcriptions.filter(tags__name=tag_filter).distinct()
+
+    # Filter by sharing: what the user shares with somebody right now
+    can_share = sharing.can_share(request.user)
+    shared = request.GET.get('shared')
+    if not can_share or shared not in SHARED_FILTERS:
+        shared = ''  # an unknown value, or sharing is off: not a filter at all
+    if shared:
+        from .models import Share
+        current = Share.objects.current()
+        if SHARED_FILTERS[shared]:
+            current = current.filter(scope=SHARED_FILTERS[shared])
+        transcriptions = transcriptions.filter(pk__in=current.values('transcription_id'))
 
     # Search by filename or transcription text
     search = request.GET.get('search')
@@ -589,7 +626,7 @@ def transcription_list(request):
 
     # Rows still working keep the list polling (see transcription_list_items.html)
     has_active = any(t.status in ACTIVE_TRANSCRIPTION_STATUSES for t in page_obj)
-    _prepare_rows(page_obj)
+    _prepare_rows(page_obj, request.user)
 
     # HTMX poll from the list itself: re-render only the rows
     if (request.headers.get('HX-Request') == 'true'
@@ -608,6 +645,14 @@ def transcription_list(request):
         'total_count': paginator.count,
         'user_tags': user_tags,
         'has_active': has_active,
+        'show_scope_tabs': can_share,
+        'shared_filter': shared,
+        'is_filtered': bool(search or status_filter or tag_filter or shared),
+        # For the page links: every value encoded, so a "#" or "&" in a search
+        # cannot cut the rest of the address off
+        'filter_query': urlencode({key: value for key, value in (
+            ('search', search), ('status', status_filter), ('sort', request.GET.get('sort')),
+            ('tag', tag_filter), ('shared', shared)) if value}),
     })
 
 
@@ -621,11 +666,6 @@ SPEAKER_PALETTE = (
     ('text-violet-800', 'bg-violet-500'),
     ('text-lime-800', 'bg-lime-600'),
 )
-
-
-def is_usable_summary(summary):
-    """A summary that finished and has something to show (badge, excerpt and tab)."""
-    return summary.result.get('status') not in _UNFINISHED_SUMMARY_STATUSES
 
 
 def _speaker_styles(segments):
@@ -668,6 +708,10 @@ def _detail_i18n():
     """Translated strings for static/js/transcription_detail.js (detail and edit page)."""
     return {
         'titleUpdated': _('Title updated'),
+        'conflictChanged': _('%s changed this sentence in the meantime. It now reads:'),
+        'conflictUseCurrent': _('Keep the current text'),
+        'conflictKeepMine': _('Save my version'),
+        'conflictReload': _('Somebody else changed this transcription in the meantime. Reload the page.'),
         'confirmCancel': _('Are you sure you want to cancel this transcription?'),
         'confirmDeleteMediaSiblings': _('Warning: There are other transcriptions from this file. Deleting the media file will affect playback for all of them.'),
         'confirmDeleteMediaContinue': _('Continue?'),
@@ -708,18 +752,20 @@ def _detail_i18n():
 @login_required
 def transcription_detail(request, pk):
     """Show transcription detail."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible().select_related('media_file'),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'view', queryset=Transcription.objects.select_related('media_file'))
 
     # Summary-related context
     global_templates = SummaryTemplate.objects.filter(is_global=True)
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
-    summaries = list(transcription.ai_results.filter(
-        tool_type=AIToolResult.ToolType.SUMMARY
-    ).select_related('template', 'automation_run__automation').order_by('-created_at'))
+    summaries = []
+    if transcription.access.allows('view_summary'):
+        summaries = list(transcription.ai_results.filter(
+            tool_type=AIToolResult.ToolType.SUMMARY
+        ).select_related('template', 'automation_run__automation').order_by('-created_at'))
+
+    if not transcription.access.is_owner:
+        # A recipient gets finished summaries only: no queue, no failures
+        summaries = [s for s in summaries if is_usable_summary(s)]
 
     # Detect if any summary is currently being generated
     processing_summary = next(
@@ -780,11 +826,15 @@ def transcription_detail(request, pk):
         'transcription': site_settings.get_ai_disclosure('transcription'),
         'summary': site_settings.get_ai_disclosure('summary'),
     }
-    has_siblings = bool(transcription.media_file) and transcription.get_sibling_transcriptions().exists()
-    media_url = (
-        reverse('core:file_stream', args=[transcription.media_file.pk])
-        if transcription.media_file else ''
-    )
+    access = transcription.access
+    sharing.log_access(AuditEvent.EventType.SHARED_OPEN, request, transcription)
+    # A recipient gets the recording only when the share includes it, and other
+    # transcriptions of the same file are the owner's business.
+    media = transcription.media_file if access.is_owner else (
+        _own_media(transcription) if access.allows('play_audio') else None)
+    has_siblings = (access.is_owner and bool(transcription.media_file)
+                    and transcription.get_sibling_transcriptions().exists())
+    media_url = _media_url(transcription)
     # Everything static/js/transcription_detail.js needs, as one JSON blob.
     detail_config = {
         'urls': {
@@ -796,6 +846,7 @@ def transcription_detail(request, pk):
             'addTag': reverse('core:transcription_add_tag', args=[transcription.pk]),
             'media': media_url,
         },
+        'revision': transcription.revision,
         'fallbackTitle': transcription.display_filename,
         'hasSiblings': has_siblings,
         'processingSummaryId': str(processing_summary.id) if processing_summary else None,
@@ -805,12 +856,30 @@ def transcription_detail(request, pk):
         'i18n': _detail_i18n(),
     }
 
+    # The last change made by a person (rebuilds by background jobs do not count)
+    last_revision = (transcription.revisions.exclude(kind=TranscriptionRevision.Kind.SYSTEM).first()
+                     if transcription.revision else None)
+
+    can_share = access.allows('share') and sharing.can_share(request.user, site_settings)
     return render(request, 'core/transcription_detail.html', {
+        'access': access,
+        'is_owner': access.is_owner,
+        'read_only': not access.allows('edit'),
+        'media': media,
+        'media_url': media_url,
+        'audio_withheld': media is None and bool(transcription.media_file),
+        'shared_by': '' if access.is_owner else sharing.display_name(transcription.owner),
+        'share_role': sharing.role_name(access),
+        'can_share': can_share,
+        'share_count': transcription.shares.current().count() if can_share and access.is_owner else 0,
+        'retention_owner': transcription.owner,
+        'last_editor': (last_revision.author_name or _('a deleted account')) if last_revision else '',
+        'can_view_history': transcription.access.allows('view_history'),
         'detail_config': detail_config,
         'has_siblings': has_siblings,
         'transcription': transcription,
         'ai_disclosure': ai_disclosure,
-        'tags': transcription.tags.all(),
+        'tags': transcription.tags.all() if access.is_owner else [],
         'global_templates': global_templates,
         'user_templates': user_templates,
         'summaries': usable_summaries,
@@ -825,65 +894,98 @@ def transcription_detail(request, pk):
         'anthropic_model_name': site_settings.anthropic_model,
         'summary_queue_processing': summary_queue_processing,
         'summary_queue_waiting': summary_queue_waiting,
+        'export_formats': sharing.export_formats(access, site_settings),
+        'summary_export_formats': sharing.export_formats(access, site_settings, 'summary'),
     })
+
+
+def _own_media(transcription):
+    """The media file of the transcription, if it belongs to the same owner.
+
+    A file linked from somebody else's transcription (possible only through the
+    administration or an import) is never played through the transcription.
+    """
+    media = transcription.media_file
+    return media if media is not None and media.owner_id == transcription.owner_id else None
+
+
+def _media_url(transcription):
+    """Where the page plays the recording from ('' when there is none for this user).
+
+    The owner keeps the file URL; anybody else gets the URL bound to this
+    transcription, so a share never opens the file for other uses.
+    """
+    if not _own_media(transcription) or not transcription.access.allows('play_audio'):
+        return ''
+    if transcription.access.is_owner:
+        return reverse('core:file_stream', args=[transcription.media_file.pk])
+    return reverse('core:transcription_audio', args=[transcription.pk])
 
 
 @login_required
 def transcription_delete(request, pk):
     """Delete a transcription."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'delete')
 
     if request.method == 'POST':
-        filename = transcription.display_filename
-        transcription_id = str(transcription.id)
-
-        # Audit log (before deletion)
-        AuditEvent.log(
-            AuditEvent.EventType.TRANSCRIPTION_DELETE,
-            request=request,
-            details={
-                'filename': filename,
-                'transcription_id': transcription_id,
-                'status': transcription.status,
-            }
-        )
-
-        # Delete media file if it exists
-        if transcription.media_file:
-            # Snapshot metadata for sibling transcriptions before deleting the file
-            for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
-                t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
-            if transcription.media_file.file:
-                transcription.media_file.file.delete(save=False)
-            transcription.media_file.delete()
-        
-        # Explicitly delete the transcription record
-        transcription.delete()
-
-        logger.info(
-            f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
-        )
-        messages.success(request, _('Deleted: %(filename)s') % {'filename': filename})
-        return redirect('core:transcription_list')
+        with transaction.atomic():
+            return _delete_transcription(request, _locked_for(request.user, pk, 'delete'))
 
     return render(request, 'core/transcription_confirm_delete.html', {
         'transcription': transcription,
     })
 
 
+def _locked_for(user, pk, action):
+    """The transcription row, locked (call inside a transaction), with the right
+    to `action` decided again on it: the owner may have changed since the
+    request was let in (a transfer of ownership)."""
+    transcription = Transcription.objects.select_for_update(of=('self',)).filter(pk=pk).first()
+    if transcription is None:
+        raise Http404
+    still_allowed(user, action)(transcription)
+    return transcription
+
+
+def _delete_transcription(request, transcription):
+    filename = transcription.display_filename
+    transcription_id = str(transcription.id)
+
+    # Audit log (before deletion)
+    AuditEvent.log(
+        AuditEvent.EventType.TRANSCRIPTION_DELETE,
+        request=request,
+        details={
+            'filename': filename,
+            'transcription_id': transcription_id,
+            'status': transcription.status,
+        }
+    )
+
+    # Delete media file if it exists
+    if transcription.media_file:
+        # Snapshot metadata for sibling transcriptions before deleting the file
+        for t in transcription.media_file.transcriptions.exclude(pk=transcription.pk):
+            t.snapshot_media_metadata(Transcription.MediaDeletedReason.MANUAL)
+        if transcription.media_file.file:
+            transcription.media_file.file.delete(save=False)
+        transcription.media_file.delete()
+    
+    # Explicitly delete the transcription record
+    transcription.delete()
+
+    logger.info(
+        f"Transcription deleted: {filename} (id={transcription_id}, user={request.user})"
+    )
+    messages.success(request, _('Deleted: %(filename)s') % {'filename': filename})
+    return redirect('core:transcription_list')
+
+
 @login_required
 @require_POST
 def delete_media_file(request, pk):
     """Delete only the media file, keep the transcription."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user,
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'delete_media')
 
     # Check ownership via media_file
     if not transcription.media_file or transcription.media_file.owner != request.user:
@@ -924,11 +1026,7 @@ def delete_media_file(request, pk):
 @login_required
 def transcription_status(request, pk):
     """Return transcription status (for HTMX polling)."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'view')
 
     context = {'transcription': transcription}
 
@@ -960,11 +1058,7 @@ def transcription_status(request, pk):
 @login_required
 def transcription_edit(request, pk):
     """Edit transcription page."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible().select_related('media_file'),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'edit', queryset=Transcription.objects.select_related('media_file'))
 
     if transcription.status != 'completed':
         messages.error(request, _('Only completed transcriptions can be edited.'))
@@ -977,14 +1071,16 @@ def transcription_edit(request, pk):
          'dot_class': speaker_styles.get(sp['name'], ('', 'bg-stone-400'))[1]}
         for sp in transcription.get_unique_speakers()
     ]
-    media = transcription.media_file
+    media = transcription.media_file if transcription.access.is_owner else (
+        _own_media(transcription) if transcription.access.allows('play_audio') else None)
     # Same script as the detail page, switched to editing (see editMode in the script).
     detail_config = {
         'editMode': True,
+        'revision': transcription.revision,
         'urls': {
             'save': reverse('core:transcription_save', args=[transcription.pk]),
             'renameSpeaker': reverse('core:transcription_rename_speaker', args=[transcription.pk]),
-            'media': reverse('core:file_stream', args=[media.pk]) if media else '',
+            'media': _media_url(transcription),
         },
         'flagged': [
             {'start': s.get('start', 0.0), 'text': s.get('text', '')[:60]}
@@ -995,6 +1091,8 @@ def transcription_edit(request, pk):
     }
 
     return render(request, 'core/transcription_edit.html', {
+        'media': media,
+        'media_url': _media_url(transcription),
         'transcription': transcription,
         'segment_groups': segment_groups,
         'speakers': speakers,
@@ -1007,75 +1105,111 @@ def transcription_edit(request, pk):
 @require_POST
 def transcription_save(request, pk):
     """Save transcription changes (HTMX endpoint)."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'edit')
+    response = _save_transcription(request, pk, transcription)
+    if response.status_code == 200:
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
+    return response
 
+
+def _save_transcription(request, pk, transcription):
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
     # Check if it's a title update, segment update or full text update
     title = request.POST.get('title')
     segment_index = request.POST.get('segment_index')
+    try:
+        expected = _expected_revision(request)
+    except ValueError:
+        return HttpResponse(_('Invalid revision.'), status=400)
+    authorize = still_allowed(request.user, 'edit')
 
-    if title is not None:
-        transcription.title = title.strip()
-        transcription.save(update_fields=['title'])
-        return HttpResponse(_('Title updated successfully.'), status=200)
+    try:
+        if title is not None:
+            transcription = revisions.set_title(
+                pk, request.user, title, expected_revision=expected, authorize=authorize)
+            return _with_revision(HttpResponse(_('Title updated successfully.'), status=200), transcription)
 
-    if segment_index is not None:
-        # Update single segment
-        try:
-            idx = int(segment_index)
-            new_text = request.POST.get('text')
-            new_speaker = request.POST.get('speaker')
+        if segment_index is not None:
+            try:
+                idx = int(segment_index)
+                transcription = revisions.edit_segment(
+                    pk, request.user, idx,
+                    text=request.POST.get('text'), speaker=request.POST.get('speaker'),
+                    expected_revision=expected, authorize=authorize)
+            except (ValueError, IndexError):
+                return HttpResponse(_('Invalid segment index.'), status=400)
+            return _with_revision(render(request, 'core/partials/segment_item.html', {
+                'segment': transcription.segments[idx],
+                'index': idx,
+                'transcription': transcription,
+            }), transcription)
 
-            if 0 <= idx < len(transcription.segments):
-                # Update text if provided
-                if new_text is not None:
-                    transcription.segments[idx]['text'] = new_text.strip()
-                    # Update full text from all segments
-                    transcription.text = ' '.join(s['text'] for s in transcription.segments)
-
-                # Update speaker if provided
-                if new_speaker is not None:
-                    # Empty string means remove speaker, otherwise set it
-                    transcription.segments[idx]['speaker'] = new_speaker.strip() if new_speaker.strip() else None
-
-                transcription.save(update_fields=['segments', 'text'])
-
-                return render(request, 'core/partials/segment_item.html', {
-                    'segment': transcription.segments[idx],
-                    'index': idx,
-                    'transcription': transcription,
-                })
-        except (ValueError, IndexError):
-            return HttpResponse(_('Invalid segment index.'), status=400)
-    else:
-        # Update full text
         new_text = request.POST.get('text', '').strip()
         if new_text:
-            transcription.text = new_text
-            
-            # Reset segments to a single segment covering the whole duration 
-            # to avoid desynchronization between full text and segments.
-            duration = transcription.display_duration or 0
-            transcription.segments = [{
-                "start": 0.0,
-                "end": float(duration),
-                "text": new_text
-            }]
-            
-            transcription.save(update_fields=['text', 'segments'])
+            # Segments collapse into one to avoid desynchronization between full text and segments.
+            revisions.replace_text(
+                pk, request.user, new_text, expected_revision=expected, authorize=authorize)
             messages.success(request, _('Transcription saved. Segments were updated to match the full text.'))
-            
             # Redirect back to the edit page, not the save endpoint
             edit_url = reverse('core:transcription_edit', kwargs={'pk': transcription.id})
             return HttpResponse(status=200, headers={'HX-Location': edit_url})
+    except revisions.EditConflict as conflict:
+        if segment_index is not None:
+            return _segment_conflict_response(conflict, int(segment_index))
+        return _conflict_response(conflict)
 
     return HttpResponse(_('No changes made.'), status=400)
+
+
+def _expected_revision(request):
+    """Revision the client loaded. None when it did not say (an old page: no conflict
+    check then). ValueError for anything that is not a revision number."""
+    raw = request.POST.get('revision')
+    if raw is None:
+        return None
+    value = int(raw)
+    if value < 0:
+        raise ValueError(raw)
+    return value
+
+
+def _with_revision(response, transcription):
+    """Tell the client the number of the revision this request wrote (nothing for a no-op)."""
+    if getattr(transcription, 'recorded', False):
+        response['X-Transcription-Revision'] = str(transcription.revision)
+    return response
+
+
+def _conflict_author(conflict):
+    revision = conflict.revision
+    if revision is None:
+        return _('Somebody else')
+    if revision.kind == revision.Kind.SYSTEM:
+        return _('Automatic processing')
+    return revision.author_name or _('Somebody else')
+
+
+def _conflict_response(conflict):
+    return HttpResponse(
+        _('%(name)s changed this transcription in the meantime. Reload the page to see the current version.')
+        % {'name': _conflict_author(conflict)}, status=409)
+
+
+def _segment_conflict_response(conflict, index):
+    """What the segment looks like now, so the editor can offer both versions."""
+    segments = conflict.transcription.segments or []
+    current = segments[index] if 0 <= index < len(segments) else {}
+    return JsonResponse({
+        'conflict': True,
+        'text': current.get('text', ''),
+        'speaker': current.get('speaker') or '',
+        'author': str(_conflict_author(conflict)),
+        'revision': conflict.transcription.revision,
+        # The sentences were replaced as a whole: the client's sentence is gone.
+        'reload': conflict.needs_reload,
+    }, status=409)
 
 
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
@@ -1083,25 +1217,20 @@ def transcription_save(request, pk):
 @require_POST
 def transcription_toggle_flag(request, pk):
     """Toggle flagged state on a single segment (HTMX endpoint)."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    shared = get_transcription_or_404(request.user, pk, 'flag')
 
-    if transcription.status != 'completed':
+    if shared.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
     try:
         idx = int(request.POST.get('segment_index', ''))
-    except (ValueError, TypeError):
+        transcription = revisions.toggle_flag(pk, idx, authorize=still_allowed(request.user, 'flag'))
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, shared)
+    except (ValueError, TypeError, IndexError):
         return HttpResponse(_('Invalid segment index.'), status=400)
-
-    if not (0 <= idx < len(transcription.segments or [])):
-        return HttpResponse(_('Invalid segment index.'), status=400)
-
-    segment = transcription.segments[idx]
-    segment['flagged'] = not segment.get('flagged', False)
-    transcription.save(update_fields=['segments'])
 
     return render(request, 'core/partials/segment_row.html', {
-        'segment': segment,
+        'segment': transcription.segments[idx],
         'index': idx,
         'transcription': transcription,
         'editable': request.POST.get('editable') == '1',
@@ -1113,12 +1242,14 @@ def transcription_toggle_flag(request, pk):
 @require_POST
 def transcription_rename_speaker(request, pk):
     """Rename a speaker across all segments (HTMX endpoint)."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'edit')
+    response = _rename_speaker(request, pk, transcription)
+    if response.status_code == 200:
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
+    return response
 
+
+def _rename_speaker(request, pk, transcription):
     if transcription.status != 'completed':
         return HttpResponse(_('Only completed transcriptions can be edited.'), status=400)
 
@@ -1131,7 +1262,14 @@ def transcription_rename_speaker(request, pk):
     if old_name == new_name:
         return HttpResponse(_('Names are the same, no changes made.'), status=200)
 
-    updated_count = transcription.rename_speaker(old_name, new_name)
+    try:
+        transcription, updated_count = revisions.rename_speaker(
+            pk, request.user, old_name, new_name, expected_revision=_expected_revision(request),
+            authorize=still_allowed(request.user, 'edit'))
+    except ValueError:
+        return HttpResponse(_('Invalid revision.'), status=400)
+    except revisions.EditConflict as conflict:
+        return _conflict_response(conflict)
 
     if updated_count > 0:
         # Return updated speakers list partial
@@ -1144,16 +1282,45 @@ def transcription_rename_speaker(request, pk):
         return HttpResponse(_('Speaker "%(name)s" not found.') % {'name': old_name}, status=404)
 
 
+@login_required
+def transcription_history(request, pk):
+    """Edit history: who changed what, newest first."""
+    transcription = get_transcription_or_404(request.user, pk, 'view_history')
+    entries = list(transcription.revisions.select_related('author')[:revisions.MAX_REVISIONS])
+    # A sentence edit cannot be undone once a later edit replaced all sentences.
+    replaced_after = max((r.number for r in entries if 'before' in r.changes), default=0)
+    for entry in entries:
+        entry.restorable = (
+            transcription.access.allows('restore')
+            and ('before' in entry.changes or 'title' in entry.changes or entry.number > replaced_after))
+    return render(request, 'core/transcription_history.html', {
+        'transcription': transcription,
+        'entries': entries,
+    })
+
+
+@login_required
+@require_POST
+def transcription_restore(request, pk, number):
+    """Undo one recorded edit (written as a new revision)."""
+    transcription = get_transcription_or_404(request.user, pk, 'restore')
+    try:
+        revisions.restore(pk, request.user, number, authorize=still_allowed(request.user, 'restore'))
+        sharing.log_access(AuditEvent.EventType.SHARED_EDIT, request, transcription)
+        messages.success(request, _('The earlier version was restored.'))
+    except (TranscriptionRevision.DoesNotExist, Transcription.DoesNotExist):
+        raise Http404
+    except revisions.RestoreNotPossible:
+        messages.error(request, _('This change cannot be undone: the whole text was replaced later.'))
+    return redirect('core:transcription_history', pk=pk)
+
+
 @ratelimit(key='user', rate='10/m', method='POST', block=True)
 @login_required
 @require_POST
 def transcription_cancel(request, pk):
     """Cancel a pending or processing transcription."""
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'cancel')
 
     if transcription.status not in ['pending', 'processing', 'downloading']:
         messages.error(request, _('Only pending or processing transcriptions can be cancelled.'))
@@ -1181,60 +1348,123 @@ def about(request):
     return render(request, 'core/about.html')
 
 
-@login_required
-def user_settings(request):
-    """User settings page."""
+def _render_settings_section(request, section, form_class, template_name):
+    """GET shows a settings section form, POST saves only that section."""
     profile = request.user.profile
     site = SiteSettings.get()
 
     if request.method == 'POST':
-        form = UserSettingsForm(request.POST, instance=profile, site_settings=site)
+        form = form_class(request.POST, instance=profile, site_settings=site)
         if form.is_valid():
             form.save()
             messages.success(request, _('Settings saved successfully.'))
-            return redirect('core:user_settings')
+            url_name = 'core:' + request.resolver_match.url_name
+            if section == 'general' and profile.language:
+                # The URL prefix beats the saved preference, so redirect under the new language
+                with translation.override(profile.language):
+                    return redirect(url_name)
+            return redirect(url_name)
+        # A failed save copied the posted values onto profile; hints must show what is stored
+        profile = UserProfile.objects.get(pk=profile.pk)
     else:
-        form = UserSettingsForm(instance=profile, site_settings=site)
+        form = form_class(instance=profile, site_settings=site)
 
-    api_keys = request.user.api_keys.all()
-    new_api_key = request.session.pop('new_api_key', None)
-
-    return render(request, 'core/user_settings.html', {
-        'form': form,
-        'profile': profile,
-        'site': site,
-        'api_keys': api_keys,
-        'new_api_key': new_api_key,
-    })
+    context = {'form': form, 'profile': profile, 'site': site}
+    context.update(settings_context(request, section))
+    return render(request, template_name, context)
 
 
 @login_required
+def user_settings(request):
+    """Settings: general section (account, language, notifications)."""
+    return _render_settings_section(request, 'general', GeneralSettingsForm,
+                                    'core/settings/general.html')
+
+
+@login_required
+def settings_transcription(request):
+    """Settings: transcription defaults."""
+    return _render_settings_section(request, 'transcription', TranscriptionSettingsForm,
+                                    'core/settings/transcription.html')
+
+
+@login_required
+def settings_privacy(request):
+    """Settings: data retention and secure mode."""
+    return _render_settings_section(request, 'privacy', PrivacySettingsForm,
+                                    'core/settings/privacy.html')
+
+
+def _needs_automation_key_from_admin(user, api_keys):
+    """True when the user has a webhook step, no active automation key and may not create one.
+
+    A user in secure mode for summaries gets no hint: such a key would be
+    refused on every read anyway.
+    """
+    if ApiKeyCreateForm.automation_offered(user) or user.profile.is_summarization_secure:
+        return False
+    if any(k.is_active and k.has_scope('automation') for k in api_keys):
+        return False
+    return AutomationStep.objects.filter(
+        automation__owner=user, action_type='send_webhook').exists()
+
+
+@login_required
+def settings_api_keys(request):
+    """Settings: API keys; a newly created key is shown once."""
+    api_enabled = SiteSettings.get().api_enabled
+    api_keys = list(request.user.api_keys.all())
+    context = {
+        'api_keys': api_keys,
+        'new_api_key': request.session.pop('new_api_key', None),
+        'api_enabled': api_enabled,
+        'key_form': ApiKeyCreateForm(user=request.user) if api_enabled else None,
+        'automation_key_hint': api_enabled and _needs_automation_key_from_admin(
+            request.user, api_keys),
+    }
+    context.update(settings_context(request, 'api_keys'))
+    return render(request, 'core/settings/api_keys.html', context)
+
+
+@login_required
+@sensitive_variables('plaintext')
 def api_key_create(request):
     """Create a new API key; plaintext is flashed once via session."""
     if request.method != 'POST':
-        return redirect('core:user_settings')
-    name = request.POST.get('name', '').strip()[:100]
-    if not name:
-        messages.error(request, _('Please provide a name for the API key.'))
-        return redirect('core:user_settings')
+        return redirect('core:settings_api_keys')
+    if not SiteSettings.get().api_enabled:
+        messages.error(request, _('The API is switched off by the administrator.'))
+        return redirect('core:settings_api_keys')
+    form = ApiKeyCreateForm(request.POST, user=request.user)
+    if not form.is_valid():
+        if 'name' in form.errors:
+            messages.error(request, _('Please provide a name for the API key.'))
+        elif form.errors.get('scopes'):
+            # fixed texts only: required, not available, or a forbidden combination
+            messages.error(request, form.errors['scopes'][0])
+        else:
+            messages.error(request, _('Select at least one permission.'))
+        return redirect('core:settings_api_keys')
+    name = form.cleaned_data['name']
+    scopes = [s for s in ApiKey.SCOPES if s in form.cleaned_data['scopes']]
 
-    api_key, plaintext = ApiKey.create_key(request.user, name)
-    request.session['new_api_key'] = plaintext  # single-use, popped by user_settings
+    api_key, plaintext = ApiKey.create_key(request.user, name, scopes=scopes)
+    request.session['new_api_key'] = plaintext  # single-use, popped by settings_api_keys
 
     AuditEvent.log(
         AuditEvent.EventType.API_KEY_CREATED,
         request=request,
         details={'key_id': str(api_key.id), 'name': name,
-                 'key_prefix': api_key.key_prefix},
+                 'key_prefix': api_key.key_prefix, 'scopes': scopes},
     )
-    return redirect('core:user_settings')
+    return redirect('core:settings_api_keys')
 
 
 @login_required
 def api_key_revoke(request, pk):
     """Revoke (deactivate) an API key. No hard delete — audit trail preserved."""
     if request.method != 'POST':
-        return redirect('core:user_settings')
+        return redirect('core:settings_api_keys')
     api_key = get_object_or_404(ApiKey, pk=pk, owner=request.user)
     api_key.is_active = False
     api_key.save(update_fields=['is_active'])
@@ -1246,7 +1476,7 @@ def api_key_revoke(request, pk):
                  'key_prefix': api_key.key_prefix},
     )
     messages.success(request, _('API key revoked.'))
-    return redirect('core:user_settings')
+    return redirect('core:settings_api_keys')
 
 
 @login_required
@@ -1255,10 +1485,12 @@ def template_list(request):
     global_templates = SummaryTemplate.objects.filter(is_global=True)
     user_templates = SummaryTemplate.objects.filter(owner=request.user)
 
-    return render(request, 'core/template_list.html', {
+    context = {
         'global_templates': global_templates,
         'user_templates': user_templates,
-    })
+    }
+    context.update(settings_context(request, 'templates'))
+    return render(request, 'core/template_list.html', context)
 
 
 @login_required
@@ -1367,11 +1599,7 @@ def retry_failed_chunk(request, pk, chunk_index):
     """Retry a specific failed chunk."""
     from core.tasks import retry_single_chunk
 
-    transcription = get_object_or_404(
-        Transcription.objects.visible(),
-        pk=pk,
-        owner=request.user
-    )
+    transcription = get_transcription_or_404(request.user, pk, 'retry')
 
     detail = redirect('core:transcription_detail', pk=pk)
     token = uuid.uuid4().hex
@@ -1379,8 +1607,8 @@ def retry_failed_chunk(request, pk, chunk_index):
     def set_mark(requested_at):
         """Check the entry and set (or clear) this request's mark on the locked row."""
         with transaction.atomic():
-            row = Transcription.objects.select_for_update().filter(
-                pk=transcription.pk, owner=request.user).first()
+            row = Transcription.objects.select_for_update().owned_by(
+                request.user).filter(pk=transcription.pk).first()
             if row is None:
                 raise Http404
             entries = list(row.failed_chunks or [])
@@ -1421,6 +1649,15 @@ def retry_failed_chunk(request, pk, chunk_index):
     from core import apple_silicon
     if apple_silicon.is_macos_platform():
         messages.error(request, _("Retrying a single part is not available on the macOS worker. Transcribe the file again instead."))
+        return detail
+
+    # The retry always runs WhisperX, whatever model the transcription records.
+    # The worker checks the enabled list again before it starts. Not check_method:
+    # it also looks for the model files, which only the worker may be able to see.
+    if not is_local_model_enabled(Transcription.WhisperModel.WHISPERX):
+        logger.info("retry_failed_chunk: refused for transcription %s: model_not_allowed", transcription.pk)
+        messages.error(request, _("This part cannot be retried because WhisperX is not enabled. "
+                                  "Start a new transcription of the file with another model instead."))
         return detail
 
     # The failed entry stays until the worker has published the recovered text
@@ -1711,7 +1948,29 @@ def file_stream(request, pk):
         pk=pk,
         owner=request.user
     )
+    return _stream_media(request, media_file)
 
+
+@login_required
+def transcription_audio(request, pk):
+    """Play the recording of a transcription (for people it is shared with).
+
+    Bound to the transcription, not to the file: the share decides. Inline
+    playback only, there is no download of the original for a recipient.
+    """
+    transcription = get_transcription_or_404(
+        request.user, pk, 'play_audio', queryset=Transcription.objects.select_related('media_file'))
+    if not _own_media(transcription):
+        raise Http404
+    sharing.log_access(AuditEvent.EventType.SHARED_PLAY, request, transcription)
+    response = _stream_media(request, transcription.media_file)
+    response['Content-Disposition'] = 'inline'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def _stream_media(request, media_file):
+    """Serve a media file with HTTP Range support."""
     if not media_file.file:
         raise Http404("File not found")
 
@@ -1892,17 +2151,12 @@ def file_create_transcription(request, pk):
     delete_after = request.POST.get('delete_after') == 'on'
     notify = request.POST.get('notify_on_completion') == 'on'
 
-    # Validate secure mode
-    if user_profile.is_transcription_secure and strategy == 'cloud_fast':
-        return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
-
-    # Validate model is enabled
-    if strategy == 'local_secure':
-        valid_models = [m[0] for m in site_settings.get_local_model_choices()]
-    else:
-        valid_models = [m[0] for m in site_settings.get_cloud_model_choices()]
-
-    if model not in valid_models:
+    # Validate secure mode, and that the model is enabled and available for the strategy
+    try:
+        strategy = resolve_method(request.user, model, strategy, site=site_settings).strategy
+    except MethodNotAllowed as exc:
+        if exc.reason == 'secure_mode':
+            return HttpResponse(_('Cloud processing is disabled in secure mode'), status=403)
         return HttpResponse(_('Model %(model)s is not available') % {'model': model}, status=400)
 
     language_error = _transcription_language_error(model, language, site_settings)
@@ -1983,7 +2237,7 @@ def generate_summary(request, pk):
             status=429
         )
 
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'generate_summary')
 
     template_id = request.POST.get('template_id')
     provider = request.POST.get('provider', 'ollama')
@@ -2048,18 +2302,22 @@ def get_summaries(request, pk):
 
     GET /transcriptions/<pk>/summaries/
     """
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'view_summary')
+    is_owner = transcription.access.is_owner
 
     summaries = transcription.ai_results.filter(
         tool_type=AIToolResult.ToolType.SUMMARY
     ).select_related('template').order_by('-created_at')
+    if not is_owner:
+        # A recipient gets finished summaries only, without the owner's template names
+        summaries = [s for s in summaries if is_usable_summary(s)]
 
     data = []
     progress = None
     for summary in summaries:
         summary_data = {
             'id': str(summary.id),
-            'template_name': summary.template.name if summary.template else 'Unknown',
+            'template_name': summary.template.name if summary.template and is_owner else 'Unknown',
             'provider': summary.llm_provider,
             'model': summary.model_name,
             'tokens': summary.tokens_used,
@@ -2103,11 +2361,12 @@ def delete_summary(request, pk, summary_id):
     if request.method != 'DELETE':
         return JsonResponse({"error": _("Method not allowed")}, status=405)
 
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'delete_summary')
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
-        transcription=transcription
+        transcription=transcription,
+        tool_type=AIToolResult.ToolType.SUMMARY,
     )
 
     summary.delete()
@@ -2121,17 +2380,18 @@ def delete_summary(request, pk, summary_id):
 
 @login_required
 def export_transcription(request, pk, format):
-    """Export transcription in TXT, PDF, or DOCX format."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    """Export transcription in one of the formats allowed by SiteSettings."""
+    transcription = get_transcription_or_404(request.user, pk, 'export')
 
-    # Validate format
-    if format not in ('txt', 'pdf', 'docx'):
+    # Validate format (only formats the admin allows)
+    if format not in sharing.export_formats(transcription.access, SiteSettings.get()):
         raise Http404("Invalid format")
 
     # Import export utils
     from .export_utils import (
         generate_transcription_txt, generate_transcription_pdf,
-        generate_transcription_docx, sanitize_filename
+        generate_transcription_docx, generate_transcription_srt,
+        generate_transcription_vtt, sanitize_filename
     )
 
     # Generate filename
@@ -2142,25 +2402,31 @@ def export_transcription(request, pk, format):
     if format == 'txt':
         content = generate_transcription_txt(transcription, request=request)
         response = HttpResponse(content, content_type='text/plain; charset=utf-8')
-        response['Content-Disposition'] = f'attachment; filename="{base_name}.txt"'
+    elif format == 'srt':
+        content = generate_transcription_srt(transcription)
+        response = HttpResponse(content, content_type='application/x-subrip; charset=utf-8')
+    elif format == 'vtt':
+        content = generate_transcription_vtt(transcription)
+        response = HttpResponse(content, content_type='text/vtt; charset=utf-8')
     elif format == 'pdf':
         content = generate_transcription_pdf(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(content.getvalue(), content_type='application/pdf')
-        response['Content-Disposition'] = f'attachment; filename="{base_name}.pdf"'
     else:  # docx
         content = generate_transcription_docx(transcription, highlight_flags=highlight_flags, request=request)
         response = HttpResponse(
             content.getvalue(),
             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         )
-        response['Content-Disposition'] = f'attachment; filename="{base_name}.docx"'
+    response['Content-Disposition'] = f'attachment; filename="{base_name}.{format}"'
 
     # Audit log
     AuditEvent.log(
         AuditEvent.EventType.EXPORT_TRANSCRIPTION,
         request=request,
-        details={'transcription_id': str(pk), 'format': format}
+        details={'transcription_id': str(pk), 'format': format,
+                 **sharing.shared_details(transcription)}
     )
+    sharing.log_export(request, transcription, format=format)
 
     return response
 
@@ -2168,16 +2434,22 @@ def export_transcription(request, pk, format):
 @login_required
 def export_summary(request, pk, summary_id, format):
     """Export summary in TXT, PDF, or DOCX format."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'export')
+    require(transcription.access, 'view_summary')
     summary = get_object_or_404(
         AIToolResult,
         pk=summary_id,
         transcription=transcription,
         tool_type=AIToolResult.ToolType.SUMMARY
     )
+    if not transcription.access.is_owner and not is_usable_summary(summary):
+        raise Http404  # a recipient gets finished summaries only
+    if not transcription.access.is_owner:
+        # The name of the owner's template stays with the owner (not saved)
+        summary.template = None
 
     # Validate format
-    if format not in ('txt', 'pdf', 'docx'):
+    if format not in sharing.export_formats(transcription.access, SiteSettings.get(), 'summary'):
         raise Http404("Invalid format")
 
     # Import export utils
@@ -2213,9 +2485,11 @@ def export_summary(request, pk, summary_id, format):
         details={
             'transcription_id': str(pk),
             'summary_id': str(summary_id),
-            'format': format
+            'format': format,
+            **sharing.shared_details(transcription),
         }
     )
+    sharing.log_export(request, transcription, format=format, summary_id=str(summary_id))
 
     return response
 
@@ -2261,6 +2535,13 @@ def record_upload(request):
     audio_file = request.FILES.get('audio')
     language = request.POST.get('language', 'cs')
     mode = request.POST.get('mode', 'live')
+    # Only a fixed set reaches the audit log.
+    if mode not in ('live', 'record', 'record_only'):
+        mode = 'unknown'
+    # The strategy the page had selected when there is no live session (the socket
+    # never connected or the start was refused). Only a local choice is honoured:
+    # a recording the user started as local never goes to cloud.
+    selected_local = request.POST.get('strategy') == Transcription.Strategy.LOCAL
 
     if not audio_file:
         return JsonResponse({'error': _('No audio file provided')}, status=400)
@@ -2281,150 +2562,360 @@ def record_upload(request):
     if detected_mime not in allowed:
         return JsonResponse({'error': _('Invalid file type: %(mime)s') % {'mime': detected_mime}}, status=400)
 
+    def method_error(language):
+        # Only language_unsupported / none_available reach here: no allowed local
+        # model fits. Do not name the user's default, it may be unrelated.
+        error = _('The selected model does not support %(language)s. Choose another model or language.') % {
+            'language': transcription_languages.label(language),
+        }
+        return JsonResponse({'error': error}, status=400)
+
+    def upload_answer(transcription):
+        return JsonResponse({
+            'transcription_id': str(transcription.id),
+            'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
+        })
+
+    def in_progress():
+        return JsonResponse(
+            {'error': _('This file is still being processed. Try again in a moment.')}, status=409)
+
+    def replay_or_busy(session):
+        """Answer for a session another request uploads or uploaded; None when it is free.
+
+        The first answer is repeated only once that upload linked AND queued its
+        job; until then its rollback may still delete the transcription.
+        """
+        if session.transcription_id:
+            first = Transcription.objects.filter(pk=session.transcription_id).first()
+            if first is not None and first.celery_task_id:
+                # A retry after a lost response: store nothing and dispatch nothing.
+                return upload_answer(first)
+            return in_progress()
+        if session.status == LiveSession.Status.UPLOADING:
+            return in_progress()
+        return None
+
+    def fresh_owner():
+        """The owner with the profile read from the database now.
+
+        request.user.profile may have been loaded by middleware before the upload
+        body arrived; the decisions must see the current secure mode.
+        """
+        from django.contrib.auth import get_user_model
+        return get_user_model().objects.select_related('profile').get(pk=request.user.pk)
+
+    def live_text_allowed(user, sess):
+        """True when live text made by this session may be kept.
+
+        A local session's text was made by the model the live engine loaded, which
+        may differ from the stored key (whisperx-large-v3 loads large-v3).
+        """
+        if sess.strategy != Transcription.Strategy.LOCAL:
+            return True
+        loaded = loaded_model_name(sess.model_name)
+        if loaded == sess.model_name:
+            return True
+        try:
+            check_method(user, loaded, sess.strategy, sess.language)
+        except MethodNotAllowed:
+            return False
+        return True
+
+    # The browser reports a live connection that was cut off during the recording:
+    # the live text has gaps, so the complete audio is transcribed instead and the
+    # method is checked like for a session without live text.
+    live_incomplete = request.POST.get('live_incomplete') == '1'
+
+    def session_method(user, sess):
+        """(method, replaced_default, error response) for an upload to this live session.
+
+        With live text whose method is still allowed only diarization runs (method
+        None). Otherwise a full batch job starts, so the stored method must be
+        allowed now, else the record-only fallback applies. Live text made by a
+        method that is no longer allowed is dropped: the whole recording is
+        transcribed again instead of answering 403 (that would lose the recording).
+        """
+        try:
+            check_method(user, sess.model_name, sess.strategy, sess.language)
+            if sess.streaming_segments and not live_incomplete and live_text_allowed(user, sess):
+                return None, False, None
+            return Method(sess.model_name, sess.strategy), False, None
+        except MethodNotAllowed:
+            pass
+        # A fallback never moves a local session to cloud processing.
+        try:
+            if sess.strategy == Transcription.Strategy.CLOUD:
+                fallback = resolve_method(
+                    user, language=sess.language, language_fallback=True)
+            else:
+                fallback = resolve_method(
+                    user, strategy='local', language=sess.language)
+        except MethodNotAllowed:
+            return None, False, method_error(sess.language)
+        return fallback, True, None
+
+    def secure_mode_error(user, strategy):
+        if hasattr(user, 'profile') and user.profile.is_transcription_secure:
+            if strategy == 'cloud_fast':
+                return JsonResponse(
+                    {'error': _('Cloud processing is disabled in secure mode')}, status=403)
+        return None
+
     # Get or create LiveSession
     from core.models import LiveSession
     session = None
+    method = None
+    replaced_default = False
     if session_id:
         try:
             session = LiveSession.objects.get(id=session_id, owner=request.user)
         except (LiveSession.DoesNotExist, ValidationError):
             return JsonResponse({'error': _('Session not found')}, status=404)
+        answer = replay_or_busy(session)
+        if answer is not None:
+            return answer
+        # Pre-check, so a refused upload claims nothing; decided again after the
+        # claim from the claimed row and a freshly read profile (that one decides).
+        method, replaced_default, error = session_method(request.user, session)
+        if error is not None:
+            return error
     else:
-        # Record-only mode -- no WebSocket session was created
-        # Determine default model for transcription
-        profile = getattr(request.user, 'profile', None)
-        default_model = profile.effective_default_model if profile else SiteSettings.get().default_model
-        default_strategy = profile.effective_default_strategy if profile else SiteSettings.get().default_strategy
+        # Record-only mode -- no WebSocket session was created.
+        # The user's defaults, or an allowed local model when they cannot be used;
+        # a local selection on the page stays local.
+        owner = fresh_owner()
+        try:
+            if selected_local:
+                method = resolve_method(owner, strategy='local', language=language)
+            else:
+                method = resolve_method(owner, language=language, language_fallback=True)
+        except MethodNotAllowed:
+            return method_error(language)
+        replaced_default = method.replaced_default
         session = LiveSession.objects.create(
             owner=request.user,
             status='stopped',
-            strategy=default_strategy,
-            model_name=default_model,
+            strategy=method.strategy,
+            model_name=method.model,
             language=language,
         )
 
     # Enforce secure mode
-    if hasattr(request.user, 'profile') and request.user.profile.is_transcription_secure:
-        if session.strategy == 'cloud_fast':
-            return JsonResponse({'error': _('Cloud processing is disabled in secure mode')}, status=403)
+    strategy = method.strategy if method else session.strategy
+    error = secure_mode_error(request.user, strategy)
+    if error is not None:
+        return error
 
-    # Detect duration via ffprobe
-    duration = None
-    tmp_path = None
+    # Claim the session before storing anything: one conditional UPDATE, so of two
+    # overlapping requests only one proceeds (also on SQLite, where
+    # select_for_update is a no-op). The claim is the status 'uploading'.
+    with transaction.atomic():
+        locked = LiveSession.objects.select_for_update().get(pk=session.pk)
+        claimed = LiveSession.objects.filter(
+            pk=session.pk, transcription__isnull=True,
+        ).exclude(status=LiveSession.Status.UPLOADING).update(status=LiveSession.Status.UPLOADING)
+    if not claimed:
+        locked.refresh_from_db()
+        return replay_or_busy(locked) or in_progress()
+    previous_status = locked.status
+    previous_duration = locked.audio_duration_seconds
+    session = locked
+    session.status = LiveSession.Status.UPLOADING
+
+    def release_claim():
+        # Never back to 'active': the consumer's writes are conditional on 'active'
+        # and the claim made them no-ops, so nothing would ever stop that row again.
+        restore = (LiveSession.Status.STOPPED if previous_status == LiveSession.Status.ACTIVE
+                   else previous_status)
+        LiveSession.objects.filter(
+            pk=session.pk, transcription__isnull=True, status=LiveSession.Status.UPLOADING,
+        ).update(status=restore)
+
+    if session_id:
+        # Decide the method from the claimed row, the same row whose live text picks
+        # the live or batch path below (the live text may have changed since the
+        # pre-check), with the owner's profile read now. Any failure releases the claim.
+        try:
+            owner = fresh_owner()
+            method, replaced_default, error = session_method(owner, session)
+            strategy = method.strategy if method else session.strategy
+            error = error or secure_mode_error(owner, strategy)
+        except Exception:
+            release_claim()
+            raise
+        if error is not None:
+            release_claim()
+            return error
+
     try:
-        with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
-            for chunk in audio_file.chunks():
-                tmp.write(chunk)
-            tmp_path = tmp.name
-        audio_file.seek(0)
-        result = subprocess.run(
-            ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
-             '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
-            capture_output=True, text=True, timeout=30
-        )
-        if result.returncode == 0 and result.stdout.strip():
-            duration = int(float(result.stdout.strip()))
-    except Exception:
-        pass
-    finally:
-        if tmp_path and os.path.exists(tmp_path):
-            os.unlink(tmp_path)
-
-    # Create MediaFile
-    ext = '.mp4' if 'mp4' in detected_mime else '.webm'
-    filename = f'recording_{str(session.id)[:8]}{ext}'
-    media_file = MediaFile.objects.create(
-        owner=request.user,
-        file=audio_file,
-        original_filename=filename,
-        mime_type=detected_mime,
-        file_size=audio_file.size,
-        duration_seconds=duration,
-        source='recording',
-    )
-
-    # Build transcription fields
-    streaming_segments = session.streaming_segments or []
-
-    # Parse pending flag timestamps from frontend and assign to nearest segments
-    pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
-    try:
-        pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
-        if not isinstance(pending_flag_timestamps, list):
-            pending_flag_timestamps = []
-    except (ValueError, TypeError):
-        pending_flag_timestamps = []
-
-    if pending_flag_timestamps and streaming_segments:
-        for ts in pending_flag_timestamps:
-            try:
-                ts_float = float(ts)
-            except (ValueError, TypeError):
-                continue
-            nearest_idx = min(
-                range(len(streaming_segments)),
-                key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+        # Detect duration via ffprobe
+        duration = None
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(suffix='.webm', delete=False) as tmp:
+                for chunk in audio_file.chunks():
+                    tmp.write(chunk)
+                tmp_path = tmp.name
+            audio_file.seek(0)
+            result = subprocess.run(
+                ['ffprobe', '-v', 'quiet', '-show_entries', 'format=duration',
+                 '-of', 'default=noprint_wrappers=1:nokey=1', tmp_path],
+                capture_output=True, text=True, timeout=30
             )
-            streaming_segments[nearest_idx]['flagged'] = True
+            if result.returncode == 0 and result.stdout.strip():
+                duration = int(float(result.stdout.strip()))
+        except Exception:
+            pass
+        finally:
+            if tmp_path and os.path.exists(tmp_path):
+                os.unlink(tmp_path)
 
-    initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+        # Create MediaFile
+        ext = '.mp4' if 'mp4' in detected_mime else '.webm'
+        filename = f'recording_{str(session.id)[:8]}{ext}'
+        media_file = MediaFile.objects.create(
+            owner=request.user,
+            file=audio_file,
+            original_filename=filename,
+            mime_type=detected_mime,
+            file_size=audio_file.size,
+            duration_seconds=duration,
+            source='recording',
+        )
 
-    has_live_segments = bool(streaming_segments)
-    transcription = Transcription.objects.create(
-        media_file=media_file,
-        owner=request.user,
-        is_live=True,
-        live_session_id=session.id,
-        language=session.language,
-        whisper_model=session.model_name if session.model_name else '',
-        processing_strategy=session.strategy,
-        text=initial_text,
-        segments=streaming_segments,
-        status='completed' if has_live_segments else 'pending',
-        completed_at=timezone.now() if has_live_segments else None,
-        diarization_pending=has_live_segments,
-    )
+        # Build transcription fields
+        # Flags below change these segments in place; keep the stored ones for a rollback.
+        previous_segments = copy.deepcopy(session.streaming_segments)
+        # A batch method (method set) never keeps live text, see session_method
+        # (also the case for live text the browser reported as incomplete).
+        streaming_segments = (session.streaming_segments or []) if method is None else []
 
-    # Tags first so automation triggers see them when the task completes
-    attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+        # Parse pending flag timestamps from frontend and assign to nearest segments
+        pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
+        try:
+            pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
+            if not isinstance(pending_flag_timestamps, list):
+                pending_flag_timestamps = []
+        except (ValueError, TypeError):
+            pending_flag_timestamps = []
 
-    # Update session
+        if pending_flag_timestamps and streaming_segments:
+            for ts in pending_flag_timestamps:
+                try:
+                    ts_float = float(ts)
+                except (ValueError, TypeError):
+                    continue
+                nearest_idx = min(
+                    range(len(streaming_segments)),
+                    key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
+                )
+                streaming_segments[nearest_idx]['flagged'] = True
+
+        initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
+
+        has_live_segments = bool(streaming_segments)
+        transcription = Transcription.objects.create(
+            media_file=media_file,
+            owner=request.user,
+            is_live=True,
+            live_session_id=session.id,
+            language=session.language,
+            whisper_model=method.model if method else (session.model_name or ''),
+            processing_strategy=strategy,
+            text=initial_text,
+            segments=streaming_segments,
+            status='completed' if has_live_segments else 'pending',
+            completed_at=timezone.now() if has_live_segments else None,
+            diarization_pending=has_live_segments,
+        )
+
+        # Tags first so automation triggers see them when the task completes
+        created_tags = attach_tags_from_string(transcription, request.user, request.POST.get('tags', ''))
+
+        # Link the session (before dispatch: the live task finds the session by its
+        # transcription). Conditional, so a session linked meanwhile is never taken over.
+        linked = LiveSession.objects.filter(pk=session.pk, transcription__isnull=True).update(
+            transcription=transcription,
+            status=LiveSession.Status.UPLOADING,
+            audio_duration_seconds=duration,
+            streaming_segments=streaming_segments,
+        )
+    except Exception:
+        release_claim()
+        raise
+
+    def discard_own():
+        # Drop what this request stored: transcription, media (with its file), new tags.
+        transcription.delete()
+        if media_file.file:
+            media_file.file.delete(save=False)
+        media_file.delete()
+        for tag in created_tags:
+            if tag.is_orphan():
+                tag.delete()
+
+    if not linked:
+        discard_own()
+        return in_progress()
     session.transcription = transcription
-    session.status = 'uploading'
     session.audio_duration_seconds = duration
-    session.save()
 
     # Trigger appropriate Celery task
-    if streaming_segments:
-        # Live mode: segments already exist, only need diarization
-        from core.tasks import post_process_live_recording
-        task = post_process_live_recording.delay(str(transcription.id))
-    else:
-        # Record-only mode: need full transcription
-        from core.tasks import transcribe_audio
-        task = transcribe_audio.delay(str(transcription.id))
+    try:
+        if streaming_segments:
+            # Live mode: segments already exist, only need diarization
+            from core.tasks import post_process_live_recording
+            task = post_process_live_recording.delay(str(transcription.id))
+        else:
+            # Record-only mode: need full transcription
+            from core.tasks import transcribe_audio
+            task = transcribe_audio.delay(str(transcription.id))
+    except Exception as exc:
+        # The job never reached the queue (broker down...). Unlink the session first
+        # (deleting the transcription would cascade to it and its live text) - only
+        # while it is still linked to this request's transcription - which also
+        # releases the claim; drop what this request stored; let the browser retry.
+        # The log names ids and the exception class only (the message may carry
+        # connection details).
+        logger.error("Could not queue recording %s of session %s: %s",
+                     transcription.id, session.id, type(exc).__name__)
+        # Never back to 'active': the recording has ended, and a 'stopped' the consumer
+        # wrote after the claim must not be undone (an active session blocks a new one).
+        # No status condition here: a session still linked to this transcription must
+        # be unlinked, or deleting the transcription below would cascade to it.
+        restore_status = (LiveSession.Status.STOPPED if previous_status == LiveSession.Status.ACTIVE
+                          else previous_status)
+        LiveSession.objects.filter(pk=session.pk, transcription=transcription).update(
+            transcription=None,
+            status=restore_status,
+            audio_duration_seconds=previous_duration,
+            streaming_segments=previous_segments,
+        )
+        discard_own()
+        if not session_id:
+            session.delete()  # created by this request for a record-only upload
+        return JsonResponse(
+            {'error': _('The transcription could not be queued. Try again in a moment.')},
+            status=503)
     transcription.celery_task_id = task.id
     transcription.save(update_fields=['celery_task_id'])
 
     # Audit log
-    AuditEvent.log(
-        AuditEvent.EventType.UPLOAD_FILE,
-        request=request,
-        details={
-            'filename': filename,
-            'file_size': audio_file.size,
-            'mime_type': detected_mime,
-            'source': 'recording',
-            'mode': mode,
-            'session_id': str(session.id),
-            'transcription_id': str(transcription.id),
-        }
-    )
-
-    return JsonResponse({
+    details = {
+        'filename': filename,
+        'file_size': audio_file.size,
+        'mime_type': detected_mime,
+        'source': 'recording',
+        'mode': mode,
+        'session_id': str(session.id),
         'transcription_id': str(transcription.id),
-        'redirect_url': reverse('core:transcription_detail', kwargs={'pk': transcription.id}),
-    })
+    }
+    if replaced_default:
+        details['replaced_default'] = True
+    AuditEvent.log(AuditEvent.EventType.UPLOAD_FILE, request=request, details=details)
+
+    return upload_answer(transcription)
 
 
 # ---------------------------------------------------------------------------
@@ -2437,13 +2928,15 @@ def record_upload(request):
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def transcription_add_tag(request, pk):
     """Add a tag to a transcription. Creates the tag if it doesn't exist."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'manage_tags')
     name = request.POST.get('name', '').strip().lower()[:50]
     if not name:
         return HttpResponse(status=400)
 
-    tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
-    transcription.tags.add(tag)
+    with transaction.atomic():
+        _locked_for(request.user, pk, 'manage_tags')
+        tag, _ = Tag.objects.get_or_create(name=name, owner=request.user)
+        transcription.tags.add(tag)
 
     AuditEvent.log(AuditEvent.EventType.TAG_ADD, request=request,
                    details={'tag': name, 'transcription_id': str(pk)})
@@ -2459,13 +2952,15 @@ def transcription_add_tag(request, pk):
 @ratelimit(key='user', rate='30/m', method='POST', block=True)
 def transcription_remove_tag(request, pk):
     """Remove a tag from a transcription."""
-    transcription = get_object_or_404(Transcription.objects.visible(), pk=pk, owner=request.user)
+    transcription = get_transcription_or_404(request.user, pk, 'manage_tags')
     tag_id = request.POST.get('tag_id')
     if not tag_id:
         return HttpResponse(status=400)
 
     tag = get_object_or_404(Tag, pk=tag_id, owner=request.user)
-    transcription.tags.remove(tag)
+    with transaction.atomic():
+        _locked_for(request.user, pk, 'manage_tags')
+        transcription.tags.remove(tag)
 
     AuditEvent.log(AuditEvent.EventType.TAG_REMOVE, request=request,
                    details={'tag': tag.name, 'transcription_id': str(pk)})

@@ -72,7 +72,8 @@ Snímky ukazují české rozhraní; k dispozici je i anglické.
   rozpoznávání řeči (rodina Whisper, NVIDIA Parakeet a Canary, Qwen3-ASR) podle
   jazyka, přesnosti a hardwaru.
 - **Stavěné pro týmy.** Od začátku víceuživatelské: soubory a přepisy patří
-  konkrétnímu uživateli, jednotné přihlášení přes Microsoft Entra ID, sdílené
+  konkrétnímu uživateli, jednotné přihlášení přes libovolného poskytovatele
+  OpenID Connect (Entra ID, Google Workspace, Keycloak, AD FS…), sdílené
   fronty zpracování, pravidla uchovávání dat, auditní log a administrace.
 - **Česky a anglicky.** Rozhraní i celý postup přepisu podporují češtinu
   a angličtinu.
@@ -94,9 +95,9 @@ a co ne, popisuje stránka
 | AI shrnutí | Lokální jazykový model přes Ollamu, nebo Anthropic Claude, pokud ho administrátor povolí; opakovaně použitelné šablony shrnutí |
 | Automatizace | [Vlastní pravidla každého uživatele](user_manual/docs/user/automations.md): po dokončení přepisu (volitelně jen s danými štítky nebo z daného zdroje) vytvořit shrnutí podle zvolené šablony a případně ho poslat e-mailem vlastníkovi; vypnuto, dokud je nepovolí administrátor |
 | Export | TXT, PDF a DOCX z rozhraní; SRT a VTT přes API pro zařízení |
-| Uživatelé a přístup | Lokální účty, SSO přes Microsoft Entra ID (Azure AD) s omezením na skupiny, uživatelské API klíče, oddělení dat jednotlivých uživatelů |
+| Uživatelé a přístup | Lokální účty, [jednotné přihlášení](user_manual/docs/admin/sso.md) přes libovolného poskytovatele OpenID Connect (Microsoft Entra ID, Google Workspace, Keycloak, AD FS, Authentik, Okta…) s omezením na skupiny a e-mailové domény, uživatelské API klíče, oddělení dat jednotlivých uživatelů |
 | Administrace | Správa povolených modelů, zabezpečený režim (cloudové zpracování vypnuto), pravidla uchovávání dat, auditní log, přehled využití, diagnostika systému, sledování front |
-| Nasazení | Docker Compose s PostgreSQL, Redisem, Celery workery a ASGI serverem; volitelné profily Nginx a Ollama |
+| Nasazení | Docker Compose s PostgreSQL, Redisem, Celery workery a ASGI serverem; volitelné profily Nginx, Ollama a [Tailscale](user_manual/docs/admin/tailscale.md) (soukromý vzdálený přístup) |
 
 Volitelní cloudoví poskytovatelé převodu řeči na text: OpenAI Whisper API,
 Google Cloud Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 a Deepgram Nova-3.
@@ -109,6 +110,7 @@ Google Cloud Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 a Deepgram Nova-3.
 | WhisperX (`whisperx-large-v3`) | Lokální | 100 (časové značky slov pro 40) | Po slovech (zarovnané) | Ano | Doporučená výchozí volba s rozlišením mluvčích |
 | NVIDIA Parakeet TDT 0.6B v3 | Lokální | 25 evropských jazyků | Po slovech | Ne | Nejrychlejší změřený model; automatická detekce jazyka |
 | NVIDIA Canary 1B v2 | Lokální | 25 evropských jazyků | Po slovech | Ne | Používá jazyk zvolený při nahrání |
+| Phonon 2.5 | Lokální, jen macOS | 25 evropských jazyků | Po slovech | Ne | Volitelný; na Macu nejrychlejší, silný na formální řeč; automatická detekce jazyka |
 | Qwen3-ASR 1.7B | Lokální | 30 jazyků a čínské dialekty | Odhad podle délky vět | Ne | Model vrací jen text |
 | OpenAI Whisper API | Cloud | Vícejazyčný | Po segmentech | Ne | Volitelné |
 | Google Cloud STT (Chirp 3) | Cloud | Vícejazyčný | Po slovech | Ne | Volitelné; vyžaduje GCS bucket |
@@ -187,16 +189,29 @@ a další modely.
 |---|---|
 | Linux + GPU NVIDIA (Docker) | Podporováno. Vyvíjeno a provozováno na RTX 3060 12 GB |
 | Linux, pouze CPU (Docker) | Funguje s modely Whisper a s override souborem pro CPU; pomalé, pro toto vydání neověřeno testem |
-| macOS / Apple Silicon | Experimentální. Webová aplikace v Dockeru a nativní worker, který spouští Whisper a Parakeet na GPU Applu (MLX) a rozlišení mluvčích na MPS; Canary a Qwen3-ASR nejsou k dispozici. Změřeno na M2 Pro 16 GB, viz [macOS](user_manual/docs/admin/hardware.md#macos) |
+| macOS / Apple Silicon | Experimentální. Webová aplikace v Dockeru a nativní worker, který spouští Whisper a Parakeet na GPU Applu (MLX), Phonon 2.5 na CPU a rozlišení mluvčích na MPS; Canary a Qwen3-ASR nejsou k dispozici. Změřeno na M2 Pro 16 GB, viz [macOS](user_manual/docs/admin/hardware.md#macos) |
 | Windows | Netestováno |
 
 Orientační měření na RTX 3060 12 GB s 32minutovou českou nahrávkou:
 Parakeet TDT 0.6B ji přepsal přibližně za 12 s (asi 95 s včetně rozlišení
 4 mluvčích); Canary 1B v2 přibližně za 60 s (asi 160 s včetně rozlišení
 mluvčích, špička 10,7 GB VRAM). Jde o jednotlivé běhy na jednom stroji, ne
-o sadu benchmarků. Přesnost (WER) zatím změřena nebyla. Podrobnosti
-a doporučení k VRAM najdete na stránce
+o sadu benchmarků. Podrobnosti a doporučení k VRAM najdete na stránce
 [Hardware a platformy](user_manual/docs/admin/hardware.md).
+
+## Měření přesnosti
+
+Přesnost přepisu češtiny měříme na třech hodinových sadách:
+
+- audioknize *Krysař*,
+- syntetické poradě šesti mluvčích s pěti zhoršenými variantami (místnost, šum, telefon, videohovor),
+- 30 skutečných projevech z Poslanecké sněmovny (ParCzech4Speech).
+
+Při měření v prosinci 2026 vyšly nejvyrovnaněji Whisper large-v3-turbo a WhisperX (WER kolem 9 % na poradě i ve Sněmovně, 12 % v Krysaři). Na projevech ze Sněmovny byl nejlepší Phonon 2.5. Qwen3-ASR je pro češtinu nepoužitelný.
+
+Každý výsledek má 95% interval spolehlivosti. Skripty, reference a přepisy jsou ve složce [`bench/`](bench/) a jejich jediným zdrojem je tento repozitář. Hugging Face uchovává jen zvuk porady, který je pro git příliš velký: [huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench](https://huggingface.co/datasets/InkScriptio/czech-meeting-asr-bench).
+
+Změřit se dá libovolný model, protože skriptům stačí přepis v podobě prostého textu. Postup, výsledky a návod najdete na stránce [Měření přesnosti](user_manual/docs/admin/benchmark.md).
 
 ## Architektura
 
@@ -230,6 +245,8 @@ Více informací: [Soukromí a tok dat](user_manual/docs/admin/privacy-and-data-
 |---|---|
 | [Instalace](user_manual/docs/admin/installation.md) | Postup krok za krokem, povinná nastavení, první přihlášení, stažení modelů |
 | [Konfigurace](user_manual/docs/admin/configuration.md) | Rozlišení mluvčích, Ollama, SSO, reverzní proxy a HTTPS, cloudoví poskytovatelé, datové adresáře |
+| [Jednotné přihlášení](user_manual/docs/admin/sso.md) | Nastavení OpenID Connect pro Entra ID, Google Workspace, Keycloak a AD FS, kontroly relací, audit, řešení potíží |
+| [Vzdálený přístup přes Tailscale](user_manual/docs/admin/tailscale.md) | Volitelný soukromý přístup přes HTTPS z vlastních zařízení bez veřejné IP adresy |
 | [Jazyky přepisu](user_manual/docs/admin/languages.md) | Který model podporuje který jazyk, jak jazyky povolit |
 | [Hardware a platformy](user_manual/docs/admin/hardware.md) | Doporučení ke GPU a VRAM, provoz jen na CPU a na macOS, měření |
 | [Soukromí a tok dat](user_manual/docs/admin/privacy-and-data-flow.md) | Co a kdy opouští server, zabezpečený režim, uchovávání dat, síťové požadavky |

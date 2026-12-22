@@ -19,6 +19,8 @@ zprávou, místo aby vytvořila špatný přepis.
 | faster-whisper (`tiny` … `large-v3`, `turbo`) | 100 | Použije zvolený jazyk | [seznam jazyků Whisper](https://github.com/openai/whisper/blob/main/whisper/tokenizer.py), [karta modelu](https://huggingface.co/Systran/faster-whisper-large-v3) |
 | WhisperX (`whisperx-large-v3`) | 100; časové značky po slovech pro 40 | Použije zvolený jazyk. Jazyky bez zarovnávacího modelu dostanou časové značky po segmentech | [WhisperX](https://github.com/m-bain/whisperX) |
 | NVIDIA Parakeet TDT 0.6B v3 | 25 evropských | Jazyk rozpozná sám; volba se jen ověří proti seznamu podporovaných | [karta modelu](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) |
+| Parakeet Ultra 0.6B (Moondream) | 25 evropských | Jako Parakeet TDT 0.6B v3 | [karta modelu](https://huggingface.co/moondream/parakeet-ultra) |
+| Phonon 2.5 (Fermion Research), jen macOS | 25 evropských | Jako Parakeet TDT 0.6B v3 | [karta modelu](https://huggingface.co/FermionResearch/Phonon-2.5) |
 | NVIDIA Canary 1B v2 | 25 evropských | Použije zvolený jazyk | [karta modelu](https://huggingface.co/nvidia/canary-1b-v2) |
 | Qwen3-ASR 1.7B | 30 (a čínské dialekty) | Použije zvolený jazyk | [karta modelu](https://huggingface.co/Qwen/Qwen3-ASR-1.7B), [repozitář](https://github.com/QwenLM/Qwen3-ASR) |
 | Google Cloud STT (Chirp 3) | 76 s přiřazeným locale | Jazyk se odešle jako locale z tabulky níže | [podporované jazyky](https://docs.cloud.google.com/speech-to-text/v2/docs/speech-to-text-supported-languages) |

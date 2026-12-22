@@ -19,6 +19,8 @@ from core.models import (
 class ActionBase(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('act', 'act@example.com', 'pw')
+        self.user.last_login = timezone.now()
+        self.user.save(update_fields=['last_login'])
         self.site = SiteSettings.get()
         self.t = Transcription.objects.create(
             owner=self.user, status=Transcription.Status.COMPLETED, text='Secret transcript text.')

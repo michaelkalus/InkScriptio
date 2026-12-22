@@ -1,0 +1,12 @@
+{% load i18n %}{% trans "A transcription was shared with you" %}
+====================
+
+{% blocktrans %}Hello {{ username }},{% endblocktrans %}
+
+{% blocktrans %}{{ sharer_name }} shares a transcription with you in InkScriptio.{% endblocktrans %}
+
+{% trans "Open it (you sign in with your own account):" %} {{ detail_url }}
+
+---
+{% blocktrans %}You received this email because you have an account on{% endblocktrans %} InkScriptio.
+{% trans "Manage notification settings" %}: {{ settings_url }}

@@ -4,6 +4,8 @@ __pycache__
 *.pyo
 venv/
 .venv/
+.venv-macos/
+.venv-phonon/
 
 # IDE
 .vscode/
@@ -26,6 +28,8 @@ debug_*
 .worktrees/
 .codegraph/
 .superpowers/
+# Claude Desktop extension (built and shipped separately)
+mcp/
 
 # Environment and secrets (never bake them into the image)
 .env*

@@ -2,11 +2,22 @@
 
 In the **Settings** section (the circle with your initials on the right of the top bar → **Settings**) you can adapt the application's behaviour to your needs.
 
+Settings are split into sections that you switch between in the side menu (on a phone in the **Section** picker above the content). Each section has its own **Save** button and saves only its own values:
+
+| Group | Section | What it holds |
+|---|---|---|
+| Personal | **General** | account details, interface language, email notifications |
+| Personal | **Transcription** | default strategy and model, delete the file after transcription |
+| Personal | **Privacy & data** | automatic deletion (retention), Secure mode |
+| Tools | **Automations** | see [Automations](automations.md) |
+| Tools | **Summary templates** | see [AI summaries](summaries.md#summary-templates) |
+| Developers | **API keys** | keys for devices and applications |
+
 ![Profile settings](../assets/screenshots/settings.png)
 
 ## Personal preferences
 
-Here you can set the default values that are pre-filled automatically when you upload new files:
+In the **General** and **Transcription** sections you can set the default values that are pre-filled automatically when you upload new files:
 
 - **Default language**: Set Czech or English as the preferred language of your recordings.
 - **Default Model**: If you mostly use the **WhisperX** model, for example, save it here as your default.
@@ -32,17 +43,19 @@ Secure mode prevents data from being sent to cloud providers. It can be set **in
 
 ## API Keys
 
-The **API Keys** section is for connecting external devices and applications (e.g. a hardware voice recorder) to your account through the API.
+The **API keys** section (*Developers* group) is for connecting external devices and applications (e.g. a hardware voice recorder) to your account through the API.
 
-- **Create key**: enter a name and click the button — the key is shown **only once**, so copy it straight away.
-- **Key table**: for each key you can see its name, prefix, creation date and when it was last used.
+- **Create key**: enter a name, tick the permissions (**Read transcriptions** and/or **Upload recordings**) and click the button — the key is shown **only once**, so copy it straight away. A key that should read transcriptions (for example for an AI assistant) needs `read`; a voice recorder needs only `upload`.
+- **Secure mode**: if you have secure mode for summaries, the read permission is not offered (the text could reach an AI assistant).
+- **Key table**: for each key you can see its name, prefix, permissions, creation date and when it was last used.
+- If the administrator has switched the API off, the page says so and keys do not work.
 - **Revoke**: invalidates the key immediately and irreversibly; a device using that key loses access.
 
 Details of the API itself (endpoints, limits, security) are on the [API access](api.md) page.
 
 ## Automatic deletion (retention)
 
-To protect privacy and save space on the server, data is deleted automatically after a certain time. In the **Data Retention** section you set the number of days after which:
+To protect privacy and save space on the server, data is deleted automatically after a certain time. In the **Privacy & data** section you set the number of days after which:
 
 - **Keep files for (days)** — the original recording (audio/video) is deleted. The transcript is kept.
 - **Keep transcriptions for (days)** — the transcript itself is deleted.

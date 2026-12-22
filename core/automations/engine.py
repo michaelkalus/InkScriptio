@@ -9,6 +9,13 @@ State of a step result entry (``AutomationRun.step_results[i]['status']``):
 A step left in 'started' is never executed again (side effects stay at most
 once); reconcile_runs fails it with a fixed reason after STARTED_STEP_TIMEOUT.
 
+Webhook delivery rows (WebhookDelivery.status), see actions.SendWebhookAction:
+    pending   begin_delivery, in the same transaction as attempt_id and the
+              'attempt' audit row (the row is the read grant from here on)
+    pending -> delivered | failed   the action, after its last try
+    pending -> unknown   expire_pending_deliveries (reconcile), when the
+              worker died mid-series; nothing is sent again
+
 Run status: running -> completed | failed, only through finish_run, which is
 guarded so the terminal transition happens exactly once.
 """
@@ -63,6 +70,7 @@ def _snapshot(automation):
             'action_type': step.action_type,
             'config': step.config or {},
             'summary_template_id': str(step.summary_template_id) if step.summary_template_id else None,
+            'webhook_endpoint_id': str(step.webhook_endpoint_id) if step.webhook_endpoint_id else None,
         }
         for step in automation.steps.order_by('order')
     ]
@@ -446,16 +454,20 @@ def record_step_data(run_id, order, **data):
     """Merge data into the step result entry for order (created when missing).
 
     The step status is owned by the engine and cannot be set through here.
-    Returns True when the data was stored, False when the run no longer exists.
+    Returns True when the data was stored; False when the run no longer exists
+    or is no longer running, and when an attempt_id is already stored for the
+    step (an attempt id is written once and never replaced).
     """
     if 'status' in data:
         raise ValueError('record_step_data cannot set the step status')
     with transaction.atomic():
         run = _lock(run_id)
-        if run is None:
+        if run is None or run.status != AutomationRun.Status.RUNNING:
             return False
         results = list(run.step_results or [])
         entry = _find_entry(results, order)
+        if entry is not None and 'attempt_id' in data and entry.get('attempt_id'):
+            return False
         if entry is None:
             entry = _new_entry(_step_by_order(run, order) or {'order': order})
             results.append(entry)
@@ -465,8 +477,82 @@ def record_step_data(run_id, order, **data):
     return True
 
 
+def begin_delivery(run_id, order, delivery_kwargs, audit_details):
+    """Create the webhook delivery row, store its id as attempt_id, audit 'attempt'.
+
+    One transaction under the run lock. Returns the WebhookDelivery, or None
+    (nothing written) unless the run is running and its current step is
+    ``order`` in state 'started' without an attempt_id. Any exception rolls
+    everything back: no row, no grant, no attempt_id, no audit row.
+    """
+    from core.models import WebhookDelivery
+    with transaction.atomic():
+        run = _lock(run_id)
+        if run is None or run.status != AutomationRun.Status.RUNNING:
+            return None
+        step, entry = _current(run)
+        if (step is None or step.get('order') != order or entry is None
+                or entry.get('status') != STARTED or entry.get('attempt_id')):
+            return None
+        delivery = WebhookDelivery.objects.create(run=run, **delivery_kwargs)
+        results = list(run.step_results or [])
+        entry = _find_entry(results, order)
+        entry['attempt_id'] = str(delivery.id)
+        run.step_results = results
+        if not _save_if_unchanged(run, run.current_step):
+            transaction.set_rollback(True)
+            return None
+        AuditEvent.log(
+            AuditEvent.EventType.AUTOMATION_EXTERNAL_SEND, user=delivery_kwargs.get('owner'),
+            details={'phase': 'attempt', 'attempt_id': str(delivery.id),
+                     'delivery_id': str(delivery.id), **audit_details})
+        return delivery
+
+
+def continue_reason(run_id, order):
+    """'' when a step in flight may go on (e.g. retry a POST), else a fixed reason.
+
+    Re-reads the run: it must still be running, on ``order``, in state
+    'started', and pass _precheck_reason (switch, automation, owner,
+    transcription).
+    """
+    run = (AutomationRun.objects
+           .select_related('automation', 'automation__owner', 'transcription')
+           .filter(pk=run_id).first())
+    if run is None or run.status != AutomationRun.Status.RUNNING:
+        return _('The automation run is no longer running.')
+    step, entry = _current(run)
+    if (step is None or step.get('order') != order or entry is None
+            or entry.get('status') != STARTED):
+        return _('The automation run is no longer running.')
+    return _precheck_reason(run)
+
+
+def may_continue(run_id, order):
+    return not continue_reason(run_id, order)
+
+
+def expire_pending_deliveries():
+    """Mark pending webhook deliveries older than the step timeout 'unknown'.
+
+    Their worker died mid-series; nothing is sent again. The read grant
+    (readable_until) stays: the receiver may have got the request.
+    """
+    from core.models import WebhookDelivery
+    cutoff = timezone.now() - STARTED_STEP_TIMEOUT
+    return WebhookDelivery.objects.filter(
+        status=WebhookDelivery.Status.PENDING, created_at__lt=cutoff,
+    ).update(status=WebhookDelivery.Status.UNKNOWN)
+
+
 def reconcile_runs():
     """Repair running runs whose callback or task was lost. Returns runs touched."""
+    try:
+        expired = expire_pending_deliveries()
+        if expired:
+            logger.info('Marked %s interrupted webhook deliveries unknown', expired)
+    except Exception as exc:
+        logger.error('Expiring pending webhook deliveries failed (%s)', type(exc).__name__)
     touched = 0
     run_ids = list(AutomationRun.objects.filter(
         status=AutomationRun.Status.RUNNING).values_list('pk', flat=True))

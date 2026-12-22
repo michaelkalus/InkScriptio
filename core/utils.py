@@ -566,6 +566,30 @@ def get_whisper_config():
     }
 
 
+# Sizes listed by the diagnostics.
+KNOWN_WHISPER_SIZES = ('tiny', 'base', 'small', 'medium', 'large-v3', 'turbo')
+
+# faster-whisper downloads most sizes from Systran/faster-whisper-<size>;
+# these come from another repository (faster_whisper.utils._MODELS).
+WHISPER_CACHE_DIRS = {
+    'turbo': 'models--mobiuslabsgmbh--faster-whisper-large-v3-turbo',
+}
+
+
+def _hub_cache_has_model(repo_dir: str) -> bool:
+    """True when the Hugging Face cache folder holds the weights an offline load opens.
+
+    Offline, the loader follows refs/main to one snapshot. An interrupted
+    download leaves the folder without the ref or without model.bin.
+    """
+    try:
+        with open(os.path.join(repo_dir, "refs", "main"), encoding="utf-8") as fh:
+            revision = fh.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(revision) and os.path.isfile(os.path.join(repo_dir, "snapshots", revision, "model.bin"))
+
+
 def is_whisper_model_available(model_size: str) -> bool:
     """
     Check if a Whisper model is available locally.
@@ -576,17 +600,25 @@ def is_whisper_model_available(model_size: str) -> bool:
     - it is a cloud-based model or placeholder
     """
     # Cloud models are always "available" for the dispatcher
-    if model_size in ['openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3']:
+    from core.transcription_policy import CLOUD_MODELS
+    if model_size in CLOUD_MODELS:
         return True
 
     # macOS worker: only Apple Silicon (MLX) models, from the MLX model cache
     from core import apple_silicon
     if apple_silicon.is_macos_platform():
         return apple_silicon.is_model_available(model_size)
+    # Phonon runs only on a macOS worker
+    if model_size == 'phonon-2.5':
+        return False
 
     # NeMo placeholders: availability is resolved when the model loads
     if model_size in ['nvidia-parakeet', 'nvidia-canary-1b-v2']:
         return True
+    # Parakeet Ultra has no NeMo checkpoint on the hub: available once built
+    # by scripts/download_parakeet_ultra_models.py
+    if model_size == 'parakeet-ultra':
+        return parakeet_ultra_ready()
 
     config = get_whisper_config()
 
@@ -608,10 +640,14 @@ def is_whisper_model_available(model_size: str) -> bool:
     if not models_dir:
         return False
 
+    # WhisperX loads the plain faster-whisper files (whisperx-large-v3 -> large-v3)
+    from core.streaming.live_models import loaded_model_name
+    model_size = loaded_model_name(model_size)
+
     # Check if model directory exists
     # faster-whisper stores models in subdirectories named like "models--Systran--faster-whisper-base"
     model_patterns = [
-        f"models--Systran--faster-whisper-{model_size}",
+        WHISPER_CACHE_DIRS.get(model_size, f"models--Systran--faster-whisper-{model_size}"),
         f"faster-whisper-{model_size}",
         model_size,
     ]
@@ -621,8 +657,7 @@ def is_whisper_model_available(model_size: str) -> bool:
         if os.path.isdir(model_path):
             # Check if it contains the model files
             model_bin = os.path.join(model_path, "model.bin")
-            snapshots_dir = os.path.join(model_path, "snapshots")
-            if os.path.exists(model_bin) or os.path.isdir(snapshots_dir):
+            if os.path.exists(model_bin) or _hub_cache_has_model(model_path):
                 return True
 
     return False
@@ -634,16 +669,15 @@ def get_available_models() -> list:
 
     if not config['local_files_only']:
         # All models available via download
-        return ['tiny', 'base', 'small', 'medium', 'large-v3']
+        return list(KNOWN_WHISPER_SIZES)
 
     models_dir = config['models_dir']
     if not models_dir or not os.path.isdir(models_dir):
         return []
 
     available = []
-    all_models = ['tiny', 'base', 'small', 'medium', 'large-v3']
 
-    for model in all_models:
+    for model in KNOWN_WHISPER_SIZES:
         if is_whisper_model_available(model):
             available.append(model)
 
@@ -668,7 +702,7 @@ def check_whisper_configuration() -> dict:
         return {
             'ok': True,
             'message': gettext('Online mode - models will be downloaded as needed'),
-            'available_models': ['tiny', 'base', 'small', 'medium', 'large-v3'],
+            'available_models': list(KNOWN_WHISPER_SIZES),
             'offline_mode': False,
         }
 
@@ -970,13 +1004,54 @@ def normalize_tag_name(name):
 
 
 def attach_tags_from_string(transcription, owner, raw):
-    """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner."""
+    """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner.
+
+    Returns the tags this call created (a caller that rolls back can remove them).
+    """
     from .models import Tag
     names = []
     for name in (raw or '')[:500].split(','):
         name = normalize_tag_name(name)
         if name and name not in names:
             names.append(name)
+    created_tags = []
     for name in names[:20]:
-        tag, _created = Tag.objects.get_or_create(name=name, owner=owner)
+        tag, created = Tag.objects.get_or_create(name=name, owner=owner)
         transcription.tags.add(tag)
+        if created:
+            created_tags.append(tag)
+    return created_tags
+
+
+_ULTRA_CHECK_CACHE = {}
+
+
+def parakeet_ultra_path():
+    """Where scripts/download_parakeet_ultra_models.py puts the built checkpoint."""
+    parakeet_dir = getattr(settings, 'PARAKEET_MODELS_DIR', None)
+    if not parakeet_dir:
+        return None
+    return os.path.join(parakeet_dir, 'parakeet-ultra', 'parakeet-ultra.nemo')
+
+
+def parakeet_ultra_ready() -> bool:
+    """True when the Parakeet Ultra checkpoint exists and is a whole .nemo archive.
+
+    The archive check reads only tar headers and is cached per file identity,
+    size and change times, so model lists can call this on every request.
+    """
+    path = parakeet_ultra_path()
+    if not path:
+        return False
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    global _ULTRA_CHECK_CACHE
+    key = (path, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+    verdict = _ULTRA_CHECK_CACHE.get(key)
+    if verdict is None:
+        from core.parakeet_convert import is_complete_nemo
+        verdict = is_complete_nemo(path)
+        _ULTRA_CHECK_CACHE = {key: verdict}  # replaced, never mutated: safe for concurrent readers
+    return verdict

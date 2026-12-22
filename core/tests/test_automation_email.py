@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from accounts.models import AuditEvent
 from core.automations.actions import REGISTRY, SendEmailAction
@@ -22,6 +23,8 @@ MAIL = dict(EMAIL_HOST='smtp.test',
 class EmailBase(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('mailer', 'mailer@example.com', 'pw')
+        self.user.last_login = timezone.now()
+        self.user.save(update_fields=['last_login'])
         self.site = SiteSettings.get()
         self.site.automation_external_channels = ['email']
         self.site.email_notifications_enabled = True
@@ -209,6 +212,43 @@ class SendEmailTest(EmailBase):
         self.assertEqual(len(outcome), 1)
         self.assertFalse(outcome[0].details['success'])
         self.assertNotIn('secret detail', json.dumps(outcome[0].details))
+
+    def assert_clean_error_log(self, logs, marker):
+        self.assertTrue(logs.records)
+        for record in logs.records:
+            self.assertIsNone(record.exc_info)
+            self.assertNotIn(marker, record.getMessage())
+            self.assertNotIn(marker, str(record.args))
+
+    def test_send_failure_log_has_no_exception_text(self):
+        marker = 'MARKER-SUBJECT-LEAK'
+        with patch('django.core.mail.backends.locmem.EmailBackend.send_messages',
+                   side_effect=smtplib.SMTPException(marker)):
+            with self.assertLogs('core.automations.actions', level='ERROR') as logs:
+                self.run_step()
+        self.assert_clean_error_log(logs, marker)
+        self.assertIn('SMTPException', logs.records[0].getMessage())
+
+    def test_attempt_failure_and_outcome_audit_logs_have_no_exception_text(self):
+        marker = 'MARKER-DB-LEAK'
+        with patch('core.automations.actions.AuditEvent.log', side_effect=RuntimeError(marker)):
+            with self.assertLogs('core.automations.actions', level='ERROR') as logs:
+                self.run_step()
+        self.assert_clean_error_log(logs, marker)
+
+    def test_outcome_audit_failure_log_has_no_exception_text(self):
+        marker = 'MARKER-OUTCOME-LEAK'
+        real = AuditEvent.log
+
+        def flaky(*args, **kwargs):
+            if (kwargs.get('details') or {}).get('phase') == 'outcome':
+                raise RuntimeError(marker)
+            return real(*args, **kwargs)
+
+        with patch('core.automations.actions.AuditEvent.log', side_effect=flaky):
+            with self.assertLogs('core.automations.actions', level='ERROR') as logs:
+                self.run_step()
+        self.assert_clean_error_log(logs, marker)
 
     def test_zero_sent_counts_as_failure(self):
         with patch('django.core.mail.backends.locmem.EmailBackend.send_messages',

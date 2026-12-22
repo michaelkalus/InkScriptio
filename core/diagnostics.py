@@ -6,8 +6,11 @@ import json
 import logging
 import os
 
+import requests
 from django.conf import settings
 from django.utils.translation import gettext
+
+from accounts.oidc_discovery import DiscoveryError, get_provider_metadata, issuer_host
 
 logger = logging.getLogger('inkscriptio')
 
@@ -317,11 +320,21 @@ def test_whisper_models():
     if parakeet_nemo_file and os.path.isfile(parakeet_nemo_file):
         extras.append('nvidia-parakeet (TDT 0.6B)')
 
+    # Parakeet Ultra (built locally from the Moondream weights)
+    from core.utils import parakeet_ultra_ready
+    if parakeet_ultra_ready():
+        extras.append('parakeet-ultra')
+
     # Canary
     canary_dir = getattr(settings, 'CANARY_MODELS_DIR', '')
     canary_nemo_file = os.path.join(canary_dir, 'canary-1b-v2', 'canary-1b-v2.nemo') if canary_dir else ''
     if canary_nemo_file and os.path.isfile(canary_nemo_file):
         extras.append('nvidia-canary-1b-v2')
+
+    # Phonon 2.5 (macOS worker only)
+    from core import apple_silicon
+    if apple_silicon.is_model_available('phonon-2.5'):
+        extras.append('phonon-2.5')
 
     # Pyannote (diarization)
     pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')
@@ -337,39 +350,68 @@ def test_whisper_models():
 
 
 def test_sso():
-    """Test Azure AD SSO configuration."""
-    from django.conf import settings as django_settings
-
-    client_id = getattr(django_settings, 'OIDC_RP_CLIENT_ID', '')
-    tenant_id = os.getenv('AZURE_SSO_TENANT_ID', '')
-
-    if not client_id:
-        return {'ok': False, 'message': gettext('%(name)s not configured') % {'name': 'AZURE_SSO_CLIENT_ID'}}
-
-    if not tenant_id:
-        return {'ok': False, 'message': gettext('%(name)s not configured') % {'name': 'AZURE_SSO_TENANT_ID'}}
-
-    # Check if SiteSettings has SSO enabled
+    """Test the OpenID Connect configuration: discovery, JWKS and access policy."""
+    from accounts.oidc_claims import is_shared_issuer, normalize_domains, policy_list
     from core.models import SiteSettings
-    site_settings = SiteSettings.get()
-    if not site_settings.sso_enabled:
-        return {'ok': True, 'message': gettext('SSO configured (tenant: %(tenant)s...) but disabled in SiteSettings') % {'tenant': tenant_id[:8]}}
 
-    # Try to fetch JWKS endpoint to verify connectivity
-    import requests
-    jwks_url = getattr(django_settings, 'OIDC_OP_JWKS_ENDPOINT', '')
+    missing = []
+    if not getattr(settings, 'OIDC_ISSUER', ''):
+        missing.append('OIDC_ISSUER')
+    if not getattr(settings, 'OIDC_RP_CLIENT_ID', ''):
+        missing.append('OIDC_CLIENT_ID')
+    if not getattr(settings, 'OIDC_RP_CLIENT_SECRET', ''):
+        missing.append('OIDC_CLIENT_SECRET')
+    if missing:
+        return {'ok': False, 'message': gettext('%(name)s not configured') % {'name': ', '.join(missing)}}
+
+    host = issuer_host()
     try:
-        resp = requests.get(jwks_url, timeout=5)
-        resp.raise_for_status()
-        keys = resp.json().get('keys', [])
-        group_count = len(site_settings.sso_allowed_group_ids)
-        return {
-            'ok': True,
-            'message': gettext('SSO enabled. Tenant: %(tenant)s... JWKS: %(keys)s keys. Allowed groups: %(groups)s') % {
-                'tenant': tenant_id[:8], 'keys': len(keys), 'groups': group_count or gettext('all')}
-        }
-    except Exception as e:
-        return {'ok': False, 'message': gettext('SSO configured but JWKS endpoint unreachable: %(error)s') % {'error': e}}
+        metadata = get_provider_metadata(force=True)
+    except DiscoveryError as exc:
+        return {'ok': False, 'message': gettext('OpenID Connect discovery for %(host)s failed: %(code)s') % {
+            'host': host, 'code': str(exc)}}
+
+    try:
+        resp = requests.get(metadata['jwks_uri'], timeout=5, allow_redirects=False)
+        if resp.status_code != 200:
+            return {'ok': False, 'message': gettext('JWKS endpoint of %(host)s answered with status %(status)s') % {
+                'host': host, 'status': resp.status_code}}
+        body = resp.json()
+    except Exception as exc:
+        return {'ok': False, 'message': gettext('JWKS endpoint of %(host)s is unreachable (%(error)s)') % {
+            'host': host, 'error': type(exc).__name__}}
+    keys = body.get('keys') if isinstance(body, dict) else None
+    if not isinstance(keys, list) or not keys:
+        return {'ok': False, 'message': gettext('JWKS document of %(host)s has no keys') % {'host': host}}
+
+    site_settings = SiteSettings.get()
+    groups = policy_list(site_settings.sso_allowed_group_ids)
+    domains = policy_list(site_settings.sso_allowed_email_domains)
+    if groups is None:
+        return {'ok': False, 'message': gettext('The stored allowed groups value is malformed.')}
+    if domains is None:
+        return {'ok': False, 'message': gettext('The stored allowed email domains value is malformed.')}
+    domains = normalize_domains(domains)
+    if is_shared_issuer(settings.OIDC_ISSUER) and not domains:
+        return {'ok': False, 'message': gettext(
+            'The configured provider serves accounts of every organisation. '
+            'Nobody can sign in until at least one allowed email domain is set.')}
+
+    yes, no = gettext('yes'), gettext('no')
+    details = gettext(
+        'Issuer: %(host)s. JWKS: %(keys)s keys. Userinfo: %(userinfo)s. Logout: %(logout)s. '
+        'Allowed groups: %(groups)s. Allowed domains: %(domains)s') % {
+        'host': host,
+        'keys': len(keys),
+        'userinfo': yes if metadata.get('userinfo_endpoint') else no,
+        'logout': yes if metadata.get('end_session_endpoint') else no,
+        'groups': len(groups) or gettext('all'),
+        'domains': len(domains) or gettext('all'),
+    }
+    if not site_settings.sso_enabled:
+        return {'ok': True, 'message': gettext('SSO configured but disabled in SiteSettings. %(details)s') % {
+            'details': details}}
+    return {'ok': True, 'message': gettext('SSO enabled. %(details)s') % {'details': details}}
 
 
 def test_celery_monitor():

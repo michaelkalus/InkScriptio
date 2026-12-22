@@ -614,6 +614,9 @@ msgstr "Zdrojový soubor byl smazán, tuto část proto nelze opakovat."
 msgid "This part cannot be retried. Start a new transcription of the file instead."
 msgstr "Tuto část nelze opakovat. Spusťte místo toho nový přepis souboru."
 
+msgid "This part cannot be retried because WhisperX is not enabled. Start a new transcription of the file with another model instead."
+msgstr "Tuto část nelze opakovat, protože WhisperX není povolený. Spusťte místo toho nový přepis souboru s jiným modelem."
+
 msgid "Retrying a single part is not available on the macOS worker. Transcribe the file again instead."
 msgstr "Opakování jedné části není na macOS workeru k dispozici. Přepište soubor znovu."
 
@@ -4335,6 +4338,12 @@ msgstr "zatím žádný přepis"
 msgid "NVIDIA Canary 1B v2 (Local)"
 msgstr "NVIDIA Canary 1B v2 (lokální)"
 
+msgid "Parakeet Ultra 0.6B (Local)"
+msgstr "Parakeet Ultra 0.6B (lokální)"
+
+msgid "Phonon 2.5 (Local)"
+msgstr "Phonon 2.5 (lokální)"
+
 # Multi-file upload
 msgid "Waiting"
 msgstr "Čeká"
@@ -6063,6 +6072,9 @@ msgstr "výsledky kroků"
 msgid "steps snapshot"
 msgstr "kopie kroků"
 
+msgid "last seen at"
+msgstr "naposledy aktivní"
+
 msgid "stopped at"
 msgstr "zastaveno"
 
@@ -6476,3 +6488,1447 @@ msgstr "Upravit větu"
 #: templates/core/transcription_edit.html
 msgid "Audio and video."
 msgstr "Audio i video."
+
+msgid "Export formats offered to users. Nothing checked = all formats. SRT and VTT apply to transcriptions only."
+msgstr "Formáty exportu nabízené uživatelům. Nic nezaškrtnuto = všechny formáty. SRT a VTT platí jen pro přepisy."
+
+msgid "Allow only export formats that carry the AI notice as file metadata (PDF, DOCX, VTT). TXT and SRT are then unavailable in the web UI and in the device API."
+msgstr "Povolit jen formáty exportu, které nesou upozornění na AI v metadatech souboru (PDF, DOCX, VTT). TXT a SRT pak nejsou dostupné ve webovém rozhraní ani v API pro zařízení."
+
+msgid "Enabled export formats"
+msgstr "Povolené formáty exportu"
+
+msgid "enabled export formats"
+msgstr "povolené formáty exportu"
+
+msgid "ai disclosure metadata formats only"
+msgstr "jen formáty s AI metadaty"
+
+msgid "Export Formats"
+msgstr "Formáty exportu"
+
+msgid "Formats offered in the Export menu of a transcription and its summaries. Disabled formats are also refused by the export URLs. The switch \"metadata formats only\" in the AI Disclosure section narrows this list further."
+msgstr "Formáty nabízené v nabídce Export u přepisu a jeho shrnutí. Vypnuté formáty odmítnou i exportní odkazy. Přepínač „jen formáty s AI metadaty“ v sekci Označení obsahu AI tento seznam dál zužuje."
+
+msgid "SRT (Subtitles)"
+msgstr "SRT (titulky)"
+
+msgid "VTT (Web subtitles)"
+msgstr "VTT (webové titulky)"
+
+#: core/settings_nav.py
+msgid "Personal"
+msgstr "Osobní"
+
+#: core/settings_nav.py
+msgid "Tools"
+msgstr "Nástroje"
+
+#: core/settings_nav.py
+msgid "Developers"
+msgstr "Pro vývojáře"
+
+#: core/settings_nav.py
+msgid "Privacy & data"
+msgstr "Soukromí a data"
+
+#: core/settings_nav.py
+msgid "Summary templates"
+msgstr "Šablony shrnutí"
+
+#: core/settings_nav.py
+msgid "API keys"
+msgstr "API klíče"
+
+#: templates/core/settings/base.html
+msgid "Section:"
+msgstr "Sekce:"
+
+#: templates/core/settings/base.html
+msgid "Settings sections"
+msgstr "Sekce nastavení"
+
+#: templates/core/settings/transcription.html
+#, python-format
+msgid "In use: %(value)s"
+msgstr "Používá se: %(value)s"
+
+#: templates/core/template_list.html
+#, python-format
+msgid "Delete template '%(name)s'?"
+msgstr "Smazat šablonu „%(name)s“?"
+
+msgid "Organization"
+msgstr "Organizace"
+
+msgid "Organizations"
+msgstr "Organizace"
+
+msgid "SSO Identity"
+msgstr "Identita SSO"
+
+msgid "SSO Identities"
+msgstr "Identity SSO"
+
+msgid "SSO Identity Linked"
+msgstr "Identita SSO navázána"
+
+msgid "SSO Link Refused"
+msgstr "Navázání SSO odmítnuto"
+
+msgid "Members"
+msgstr "Členové"
+
+msgid "Group identifiers from the last sign-in"
+msgstr "Identifikátory skupin z posledního přihlášení"
+
+msgid "Email address the provider sent when the identity was bound"
+msgstr "E-mailová adresa, kterou poskytovatel poslal při navázání identity"
+
+msgid "Organization of the account. SSO accounts get it at sign-in; empty = the account stays outside the organization"
+msgstr "Organizace účtu. Účty SSO ji dostanou při přihlášení; prázdné = účet zůstává mimo organizaci"
+
+msgid "Let the next SSO sign-in with the email address of this account bind to it. Switched off again once used"
+msgstr "Povolit, aby se příští přihlášení přes SSO s e-mailovou adresou tohoto účtu k němu navázalo. Po použití se samo vypne"
+
+msgid "organization"
+msgstr "organizace"
+
+msgid "sso link allowed"
+msgstr "navázání SSO povoleno"
+
+msgid "name"
+msgstr "název"
+
+msgid "provider"
+msgstr "poskytovatel"
+
+msgid "issuer"
+msgstr "vydavatel"
+
+msgid "subject"
+msgstr "subjekt"
+
+msgid "tenant id"
+msgstr "ID tenantu"
+
+msgid "groups"
+msgstr "skupiny"
+
+msgid "email at link"
+msgstr "e-mail při navázání"
+
+msgid "last login at"
+msgstr "poslední přihlášení"
+
+msgid "user"
+msgstr "uživatel"
+
+msgid "Transcription Revision"
+msgstr "Úprava přepisu"
+
+msgid "Transcription Revisions"
+msgstr "Úpravy přepisů"
+
+msgid "Sentence edited"
+msgstr "Upravená věta"
+
+msgid "Speaker renamed"
+msgstr "Přejmenovaný mluvčí"
+
+msgid "Title changed"
+msgstr "Změněný název"
+
+msgid "Whole text replaced"
+msgstr "Nahrazený celý text"
+
+msgid "Earlier version restored"
+msgstr "Obnovené dřívější znění"
+
+msgid "revision"
+msgstr "revize"
+
+msgid "last edited by"
+msgstr "naposledy upravil"
+
+msgid "last edited at"
+msgstr "naposledy upraveno"
+
+msgid "number"
+msgstr "číslo"
+
+msgid "author"
+msgstr "autor"
+
+msgid "author name"
+msgstr "jméno autora"
+
+msgid "kind"
+msgstr "druh"
+
+msgid "changes"
+msgstr "změny"
+
+msgid "restored from"
+msgstr "obnoveno z"
+
+msgid "%s changed this sentence in the meantime. It now reads:"
+msgstr "%s mezitím tuto větu změnil(a). Teď zní:"
+
+msgid "Keep the current text"
+msgstr "Ponechat aktuální text"
+
+msgid "Save my version"
+msgstr "Uložit moji verzi"
+
+msgid "Somebody else changed this transcription in the meantime. Reload the page."
+msgstr "Někdo jiný mezitím tento přepis změnil. Načtěte stránku znovu."
+
+msgid "Somebody else"
+msgstr "Někdo jiný"
+
+#, python-format
+msgid "%(name)s changed this transcription in the meantime. Reload the page to see the current version."
+msgstr "%(name)s mezitím tento přepis změnil(a). Načtěte stránku znovu, uvidíte aktuální verzi."
+
+msgid "a deleted account"
+msgstr "smazaný účet"
+
+msgid "The earlier version was restored."
+msgstr "Dřívější znění bylo obnoveno."
+
+msgid "This change cannot be undone: the whole text was replaced later."
+msgstr "Tuto změnu už nelze vrátit: celý text byl později nahrazen."
+
+msgid "Edit history"
+msgstr "Historie úprav"
+
+#, python-format
+msgid "Last edited by %(name)s, %(day)s"
+msgstr "Naposledy upravil(a) %(name)s, %(day)s"
+
+#, python-format
+msgid "Edit history: %(name)s"
+msgstr "Historie úprav: %(name)s"
+
+msgid "Every saved change of the text, the speakers and the title, newest first. Restoring a change writes the earlier wording back as a new entry, so nothing is lost."
+msgstr "Každá uložená změna textu, mluvčích a názvu, od nejnovější. Obnovení změny zapíše dřívější znění zpět jako nový záznam, takže se nic neztratí."
+
+#, python-format
+msgid "and %(n)s more"
+msgstr "a dalších %(n)s"
+
+msgid "Speaker"
+msgstr "Mluvčí"
+
+msgid "Write the earlier wording of this change back?"
+msgstr "Zapsat zpět dřívější znění této změny?"
+
+msgid "Restore the earlier wording"
+msgstr "Obnovit dřívější znění"
+
+msgid "Nothing has been edited yet."
+msgstr "Zatím nebylo nic upraveno."
+
+#, python-format
+msgid "The text before this change had %(n)s sentence."
+msgid_plural "The text before this change had %(n)s sentences."
+msgstr[0] "Text před touto změnou měl %(n)s větu."
+msgstr[1] "Text před touto změnou měl %(n)s věty."
+msgstr[2] "Text před touto změnou měl %(n)s věty."
+msgstr[3] "Text před touto změnou měl %(n)s vět."
+
+msgid "Rebuilt by processing"
+msgstr "Přestavěno zpracováním"
+
+msgid "Invalid revision."
+msgstr "Neplatné číslo revize."
+
+msgid "Automatic processing"
+msgstr "Automatické zpracování"
+
+msgid "Sentences and speakers were rebuilt by processing (speaker detection or a repeated part)."
+msgstr "Věty a mluvčí byly přestavěny zpracováním (rozpoznání mluvčích nebo opakovaná část)."
+
+msgid "Share"
+msgstr "Sdílení"
+
+msgid "Shares"
+msgstr "Sdílení"
+
+msgid "Viewer"
+msgstr "Čtenář"
+
+msgid "Editor"
+msgstr "Editor"
+
+msgid "scope"
+msgstr "rozsah"
+
+msgid "recipient"
+msgstr "příjemce"
+
+msgid "role"
+msgstr "role"
+
+msgid "include summary"
+msgstr "včetně shrnutí"
+
+msgid "include audio"
+msgstr "včetně nahrávky"
+
+msgid "created by"
+msgstr "vytvořil"
+
+msgid "revoked at"
+msgstr "ukončeno"
+
+msgid "revoked by"
+msgstr "ukončil"
+
+msgid "sharing enabled"
+msgstr "sdílení povoleno"
+
+msgid "sharing max role"
+msgstr "nejvyšší role při sdílení"
+
+msgid "sharing recipient lookup"
+msgstr "hledání příjemce sdílení"
+
+msgid "Let users share their transcriptions with other users of the same organization"
+msgstr "Umožní uživatelům sdílet přepisy s dalšími uživateli stejné organizace"
+
+msgid "Viewer (read only)"
+msgstr "Čtenář (jen čtení)"
+
+msgid "Editor (may correct the text)"
+msgstr "Editor (může opravovat text)"
+
+msgid "Highest role a transcription can be shared with"
+msgstr "Nejvyšší role, se kterou lze přepis sdílet"
+
+msgid "Exact email address only"
+msgstr "Jen přesná e-mailová adresa"
+
+msgid "Suggest users of the organization while typing"
+msgstr "Při psaní napovídat uživatele organizace"
+
+msgid "How a user finds the person to share with"
+msgstr "Jak uživatel najde osobu, se kterou chce sdílet"
+
+msgid "Sharing"
+msgstr "Sdílení"
+
+msgid "Sharing of transcriptions between users of the same organization. An account takes part only when it has an organization in its profile (SSO accounts get it at sign-in); the demo account never does."
+msgstr "Sdílení přepisů mezi uživateli stejné organizace. Účet se ho účastní jen tehdy, má-li v profilu organizaci (účty SSO ji dostanou při přihlášení); demo účet nikdy."
+
+msgid "Owner"
+msgstr "Vlastník"
+
+msgid "End the selected shares"
+msgstr "Ukončit vybraná sdílení"
+
+#, python-format
+msgid "%(count)d shares ended."
+msgstr "Ukončeno sdílení: %(count)d."
+
+msgid "Share Created"
+msgstr "Sdílení vytvořeno"
+
+msgid "Share Updated"
+msgstr "Sdílení změněno"
+
+msgid "Share Revoked"
+msgstr "Sdílení ukončeno"
+
+msgid "Share Removed by Recipient"
+msgstr "Sdílení odebráno příjemcem"
+
+msgid "Shared Transcription Opened"
+msgstr "Sdílený přepis otevřen"
+
+msgid "Shared Recording Played"
+msgstr "Sdílená nahrávka přehrána"
+
+msgid "Shared Transcription Edited"
+msgstr "Sdílený přepis upraven"
+
+msgid "Unknown role."
+msgstr "Neznámá role."
+
+msgid "Sharing for editing is switched off by the administrator."
+msgstr "Sdílení pro úpravy vypnul správce."
+
+msgid "Only the owner can share a transcription."
+msgstr "Přepis může sdílet jen jeho vlastník."
+
+msgid "Sharing is not available for your account."
+msgstr "Sdílení není pro váš účet dostupné."
+
+msgid "Only a completed transcription can be shared."
+msgstr "Sdílet lze jen dokončený přepis."
+
+msgid "This person cannot be found in your organization."
+msgstr "Tuto osobu se ve vaší organizaci nepodařilo najít."
+
+#, python-format
+msgid "Shared with %(name)s."
+msgstr "Sdíleno s uživatelem %(name)s."
+
+msgid "Sharing was changed."
+msgstr "Sdílení bylo změněno."
+
+msgid "Sharing was ended."
+msgstr "Sdílení bylo ukončeno."
+
+msgid "The transcription was removed from your list."
+msgstr "Přepis byl odebrán z vašeho seznamu."
+
+#, python-format
+msgid "Sharing: %(name)s"
+msgstr "Sdílení: %(name)s"
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, export, tag and summarize it."
+msgstr "Lidé z vaší organizace, se kterými tento přepis sdílíte. Přihlašují se vlastním účtem; nic neopouští tento server. Vlastníkem zůstáváte vy: jen vy můžete přepis smazat, exportovat, štítkovat a nechat shrnout."
+
+msgid "Share with a colleague"
+msgstr "Sdílet s kolegou"
+
+msgid "Email address"
+msgstr "E-mailová adresa"
+
+msgid "Start typing a name or an address."
+msgstr "Začněte psát jméno nebo adresu."
+
+msgid "The whole address of the colleague's account."
+msgstr "Celá adresa účtu kolegy."
+
+msgid "Role"
+msgstr "Role"
+
+msgid "Including summaries"
+msgstr "Včetně shrnutí"
+
+msgid "Including the recording (playback only)"
+msgstr "Včetně nahrávky (jen přehrání)"
+
+msgid "Shared with"
+msgstr "Sdíleno s"
+
+msgid "This account cannot open the transcription right now (deactivated or outside your organization)."
+msgstr "Tento účet teď přepis otevřít nemůže (je deaktivovaný nebo mimo vaši organizaci)."
+
+msgid "End the sharing with this person?"
+msgstr "Ukončit sdílení s touto osobou?"
+
+msgid "Stop sharing"
+msgstr "Ukončit sdílení"
+
+msgid "Nobody yet. Only you can open this transcription."
+msgstr "Zatím s nikým. Přepis můžete otevřít jen vy."
+
+msgid "Transcription lists"
+msgstr "Seznamy přepisů"
+
+msgid "My transcriptions"
+msgstr "Moje přepisy"
+
+msgid "Shared with me"
+msgstr "Sdíleno se mnou"
+
+msgid "Transcriptions colleagues share with you. They belong to their owners, who decide how long they are kept."
+msgstr "Přepisy, které s vámi sdílejí kolegové. Patří svým vlastníkům, kteří rozhodují o tom, jak dlouho se uchovávají."
+
+#, python-format
+msgid "from %(name)s"
+msgstr "od: %(name)s"
+
+msgid "Pagination"
+msgstr "Stránkování"
+
+msgid "Nothing is shared with you yet."
+msgstr "Zatím s vámi nikdo nic nesdílí."
+
+#, python-format
+msgid "Shared with you by %(name)s"
+msgstr "Sdílí s vámi %(name)s"
+
+msgid "Remove from my list"
+msgstr "Odebrat z mého seznamu"
+
+msgid "Ends the sharing for you. The owner keeps the transcription."
+msgstr "Ukončí sdílení pro vás. Přepis zůstane vlastníkovi."
+
+msgid "The recording is not part of this share."
+msgstr "Nahrávka není součástí tohoto sdílení."
+
+msgctxt "verb"
+msgid "Share"
+msgstr "Sdílet"
+
+msgid "Shared Transcription Exported"
+msgstr "Export sdíleného přepisu"
+
+msgid "Share Link Opened"
+msgstr "Otevření odkazu pro organizaci"
+
+msgid "Opened by"
+msgstr "Otevřeli"
+
+msgid "Link for the organization"
+msgstr "Odkaz pro organizaci"
+
+msgid "Manager"
+msgstr "Správce"
+
+msgid "Share link user"
+msgstr "Uživatel odkazu"
+
+msgid "Share link users"
+msgstr "Uživatelé odkazů"
+
+msgid "Manager (may also share it further)"
+msgstr "Správce (smí přepis i dál sdílet)"
+
+msgid "Let an owner create a link that any signed-in user of the organization can open"
+msgstr "Povolit vlastníkovi vytvořit odkaz, který otevře každý přihlášený uživatel organizace"
+
+msgid "Highest role a link for the organization can give"
+msgstr "Nejvyšší role, kterou může dát odkaz pro organizaci"
+
+msgid "End date offered for a new share, in days from today (empty = no end date offered)"
+msgstr "Datum konce nabízené u nového sdílení, ve dnech ode dneška (prázdné = žádné datum se nenabízí)"
+
+msgid "Longest time a share may last, in days (empty = no limit). Applies when a share is created or changed"
+msgstr "Nejdelší doba, po kterou smí sdílení trvat, ve dnech (prázdné = bez omezení). Uplatní se při vytvoření nebo změně sdílení"
+
+msgid "Offer \"may export\" checked for a new share. Exports of a recipient carry the same AI notice"
+msgstr "U nového sdílení nabízet zaškrtnuté „smí exportovat“. Exporty příjemce nesou stejné označení AI"
+
+msgid "Email a user when a transcription is shared with them. The message names the person sharing and links to the application; it holds no title and no text"
+msgstr "Poslat uživateli e-mail, když s ním někdo sdílí přepis. Zpráva uvádí jméno sdílejícího a odkaz do aplikace; neobsahuje název ani text"
+
+#, python-format
+msgid "%(name)s shares a transcription with you"
+msgstr "%(name)s s vámi sdílí přepis"
+
+msgid "The link was created. Copy it now, it will not be shown again."
+msgstr "Odkaz byl vytvořen. Zkopírujte si ho hned, znovu se nezobrazí."
+
+msgid "The link was changed."
+msgstr "Odkaz byl změněn."
+
+msgid "The link was switched off."
+msgstr "Odkaz byl vypnut."
+
+msgid "This role is switched off by the administrator."
+msgstr "Tuto roli správce systému vypnul."
+
+msgid "The end date is not a valid date."
+msgstr "Datum konce není platné datum."
+
+msgid "The end date is in the past."
+msgstr "Datum konce je v minulosti."
+
+#, python-format
+msgid "A share may last at most %(days)d days."
+msgstr "Sdílení smí trvat nejvýše %(days)d dní."
+
+msgid "You cannot manage the sharing of this transcription."
+msgstr "Sdílení tohoto přepisu nemůžete spravovat."
+
+msgid "Links for the organization are switched off by the administrator."
+msgstr "Odkazy pro organizaci správce systému vypnul."
+
+msgid "People from your organization you share this transcription with. They sign in with their own account; nothing leaves this server. You stay the owner: only you can delete, tag and summarize it."
+msgstr "Lidé z vaší organizace, se kterými tento přepis sdílíte. Přihlašují se vlastním účtem; nic neopouští tento server. Vlastníkem zůstáváte vy: jen vy ho můžete smazat, štítkovat a vytvářet z něj shrnutí."
+
+msgid "You manage the sharing of this transcription for its owner. You can share it with people from the organization, change their shares and end them."
+msgstr "Spravujete sdílení tohoto přepisu za jeho vlastníka. Můžete ho sdílet s lidmi z organizace, jejich sdílení měnit a ukončovat."
+
+msgid "May export"
+msgstr "Smí exportovat"
+
+msgid "Share until"
+msgstr "Sdílet do"
+
+msgid "Empty = until you end the sharing."
+msgstr "Prázdné = dokud sdílení neukončíte."
+
+msgid "This share has expired. Set a new end date to renew it, or end it."
+msgstr "Toto sdílení vypršelo. Nastavte nové datum konce, nebo ho ukončete."
+
+msgid "Until"
+msgstr "Do"
+
+msgid "Nobody else yet."
+msgstr "Zatím nikdo další."
+
+msgid "Anyone from your organization who has the link and signs in with their own account can open the transcription. It does not work without signing in or for people outside the organization."
+msgstr "Přepis otevře každý z vaší organizace, kdo má odkaz a přihlásí se vlastním účtem. Bez přihlášení ani pro lidi mimo organizaci odkaz nefunguje."
+
+msgid "Copy the link now. It is not stored and cannot be shown again."
+msgstr "Zkopírujte si odkaz hned. Neukládá se a znovu ho zobrazit nelze."
+
+msgid "Copied"
+msgstr "Zkopírováno"
+
+msgid "The link has expired."
+msgstr "Odkaz vypršel."
+
+msgid "Links are switched off by the administrator; this one does not work now."
+msgstr "Odkazy správce systému vypnul; tento teď nefunguje."
+
+msgid "The link is active."
+msgstr "Odkaz je aktivní."
+
+msgid "Switch the link off? Everyone who opened it loses access."
+msgstr "Vypnout odkaz? Každý, kdo ho otevřel, ztratí přístup."
+
+msgid "Switch the link off"
+msgstr "Vypnout odkaz"
+
+msgid "Create a new link? The current one stops working and everyone who opened it loses access."
+msgstr "Vytvořit nový odkaz? Ten současný přestane fungovat a každý, kdo ho otevřel, ztratí přístup."
+
+msgid "Replace with a new link"
+msgstr "Nahradit novým odkazem"
+
+msgid "Create a link"
+msgstr "Vytvořit odkaz"
+
+msgid "Create a new link"
+msgstr "Vytvořit nový odkaz"
+
+msgid "A transcription was shared with you"
+msgstr "Někdo s vámi sdílí přepis"
+
+msgid "Open the transcription"
+msgstr "Otevřít přepis"
+
+msgid "You sign in with your own account."
+msgstr "Přihlásíte se vlastním účtem."
+
+msgid "Open it (you sign in with your own account):"
+msgstr "Otevřete ho (přihlásíte se vlastním účtem):"
+
+#, python-format
+msgid "At most %(days)s days. Empty = the longest time allowed."
+msgstr "Nejvýše %(days)s dní. Prázdné = nejdelší povolená doba."
+
+#, python-format
+msgid "<strong>%(sharer_name)s</strong> shares a transcription with you in InkScriptio."
+msgstr "<strong>%(sharer_name)s</strong> s vámi sdílí přepis v InkScriptio."
+
+#, python-format
+msgid "%(sharer_name)s shares a transcription with you in InkScriptio."
+msgstr "%(sharer_name)s s vámi sdílí přepis v InkScriptio."
+
+msgid "allow export"
+msgstr "povolit export"
+
+msgid "expires at"
+msgstr "platí do"
+
+msgid "token hash"
+msgstr "otisk tokenu"
+
+msgid "joined at"
+msgstr "otevřeno"
+
+msgid "share"
+msgstr "sdílení"
+
+msgid "sharing org links enabled"
+msgstr "odkazy pro organizaci povoleny"
+
+msgid "sharing org link max role"
+msgstr "nejvyšší role odkazu pro organizaci"
+
+msgid "sharing default expiry days"
+msgstr "výchozí doba sdílení (dny)"
+
+msgid "sharing max expiry days"
+msgstr "nejdelší doba sdílení (dny)"
+
+msgid "sharing default allow export"
+msgstr "export ve výchozím stavu povolen"
+
+msgid "sharing email notifications"
+msgstr "e-mail o novém sdílení"
+
+#, python-format
+msgid "Opened by %(counter)s person."
+msgid_plural "Opened by %(counter)s people."
+msgstr[0] "Otevřel ho %(counter)s člověk."
+msgstr[1] "Otevřeli ho %(counter)s lidé."
+msgstr[2] "Otevřelo ho %(counter)s člověka."
+msgstr[3] "Otevřelo ho %(counter)s lidí."
+
+msgid "You cannot give more than your own share has."
+msgstr "Nemůžete udělit víc, než má vaše vlastní sdílení."
+
+msgid "The share cannot last longer than your own."
+msgstr "Sdílení nemůže trvat déle než vaše vlastní."
+
+msgid "Shared transcription"
+msgstr "Sdílený přepis"
+
+msgid "This address holds no link. Open the whole link you were given."
+msgstr "Tato adresa neobsahuje odkaz. Otevřete celý odkaz, který jste dostali."
+
+msgid "A colleague gave you a link to a transcription. Opening it adds the transcription to Shared with me; its owner sees that you opened it."
+msgstr "Kolega vám poslal odkaz na přepis. Otevřením se přepis přidá do Sdíleno se mnou; jeho vlastník uvidí, že jste ho otevřeli."
+
+msgid "Sign in with your own account to open the link."
+msgstr "Pro otevření odkazu se přihlaste vlastním účtem."
+
+msgid "external id"
+msgstr "identifikátor skupiny"
+
+msgid "Sharing group"
+msgstr "Skupina pro sdílení"
+
+msgid "Sharing groups"
+msgstr "Skupiny pro sdílení"
+
+msgid "Group"
+msgstr "Skupina"
+
+msgid "group"
+msgstr "skupina"
+
+msgid "Identifier of the group at the identity provider (Entra ID: Object ID of the group)"
+msgstr "Identifikátor skupiny u poskytovatele identity (Entra ID: Object ID skupiny)"
+
+msgid "Name shown to users"
+msgstr "Název zobrazený uživatelům"
+
+msgid "Let an owner share a transcription with a group of the identity provider (the groups are listed under Sharing groups)"
+msgstr "Povolit vlastníkovi sdílet přepis se skupinou poskytovatele identity (skupiny se zapisují do Skupin pro sdílení)"
+
+msgid "Highest role a share for a group can give"
+msgstr "Nejvyšší role, kterou může dát sdílení se skupinou"
+
+msgid "sharing groups enabled"
+msgstr "sdílení se skupinami povoleno"
+
+msgid "sharing group max role"
+msgstr "nejvyšší role sdílení se skupinou"
+
+msgid "Sharing with groups is switched off by the administrator."
+msgstr "Sdílení se skupinami správce systému vypnul."
+
+msgid "This group cannot be shared with."
+msgstr "S touto skupinou sdílet nelze."
+
+#, python-format
+msgid "Shared with the group %(name)s."
+msgstr "Sdíleno se skupinou %(name)s."
+
+msgid "The transcription is shared with a group you belong to, so it stays in your list."
+msgstr "Přepis je sdílen se skupinou, do které patříte, takže ve vašem seznamu zůstává."
+
+msgid "Sharing with groups is switched off by the administrator; this share does not work now."
+msgstr "Sdílení se skupinami správce systému vypnul; toto sdílení teď nefunguje."
+
+msgid "Share with a group"
+msgstr "Sdílet se skupinou"
+
+msgid "Everyone who is in the group when they sign in can open the transcription. Membership comes from your organization's directory; a change there shows after the person signs in again."
+msgstr "Přepis otevře každý, kdo je při přihlášení členem skupiny. Členství se bere z adresáře vaší organizace; změna se projeví po dalším přihlášení dotyčného."
+
+msgid "Choose a group"
+msgstr "Vyberte skupinu"
+
+msgid "Share with the group"
+msgstr "Sdílet se skupinou"
+
+msgid "End the sharing with this group?"
+msgstr "Ukončit sdílení s touto skupinou?"
+
+msgid "Transcription Ownership Transferred"
+msgstr "Převod vlastnictví přepisu"
+
+msgid "The new owner must be an active account."
+msgstr "Nový vlastník musí být aktivní účet."
+
+msgid "The demo account cannot own transcriptions."
+msgstr "Demo účet nemůže vlastnit přepisy."
+
+msgid "Choose a different account as the new owner."
+msgstr "Jako nového vlastníka zvolte jiný účet."
+
+#, python-format
+msgid "%(moved)d transcriptions and %(files)d recordings moved to %(owner)s; %(shares)d shares ended."
+msgstr "Převedeno přepisů: %(moved)d, nahrávek: %(files)d, nový vlastník: %(owner)s; ukončeno sdílení: %(shares)d."
+
+#, python-format
+msgid "%(count)d transcriptions stayed with their owner (still being processed, run by an automation, sharing a recording with such a transcription, or device notes)."
+msgstr "Přepisů ponechaných původnímu vlastníkovi: %(count)d (právě se zpracovávají, běží nad nimi automatizace, sdílejí nahrávku s takovým přepisem, nebo jde o poznámky ze zařízení)."
+
+msgid "Transfer ownership"
+msgstr "Převod vlastnictví"
+
+msgid "Transfer the selected transcriptions to another owner"
+msgstr "Převést vybrané přepisy na jiného vlastníka"
+
+msgid "Transfer all transcriptions of the selected user to another owner"
+msgstr "Převést všechny přepisy vybraného uživatele na jiného vlastníka"
+
+msgid "Select exactly one user."
+msgstr "Vyberte právě jednoho uživatele."
+
+msgid "A transcription moves together with its recording and with the other transcriptions of that recording."
+msgstr "Přepis se převádí spolu se svou nahrávkou a s ostatními přepisy téže nahrávky."
+
+msgid "Summaries, the edit history and tags (by name) move with it. The retention settings of the new owner apply from now on, so old transcriptions may be deleted at the next cleanup."
+msgstr "Shrnutí, historie úprav a štítky (podle názvu) se převádějí s ním. Od této chvíle platí nastavení uchování dat nového vlastníka, takže staré přepisy mohou být při příštím úklidu smazány."
+
+msgid "Shares stay when both owners are in the same organization; otherwise they end. A share for the new owner ends."
+msgstr "Sdílení zůstávají, pokud jsou oba vlastníci ve stejné organizaci; jinak končí. Sdílení pro nového vlastníka končí."
+
+msgid "Transcriptions that are being processed, device notes and files without a transcription stay where they are."
+msgstr "Přepisy, které se právě zpracovávají, poznámky ze zařízení a soubory bez přepisu zůstávají na místě."
+
+msgid "New owner"
+msgstr "Nový vlastník"
+
+msgid "Transfer"
+msgstr "Převést"
+
+#, python-format
+msgid "%(counter)s transcription of %(name)s will get a new owner."
+msgid_plural "%(counter)s transcriptions of %(name)s will get a new owner."
+msgstr[0] "%(counter)s přepis uživatele %(name)s dostane nového vlastníka."
+msgstr[1] "%(counter)s přepisy uživatele %(name)s dostanou nového vlastníka."
+msgstr[2] "%(counter)s přepisu uživatele %(name)s dostane nového vlastníka."
+msgstr[3] "%(counter)s přepisů uživatele %(name)s dostane nového vlastníka."
+
+#, python-format
+msgid "%(counter)s selected transcription will get a new owner."
+msgid_plural "%(counter)s selected transcriptions will get a new owner."
+msgstr[0] "%(counter)s vybraný přepis dostane nového vlastníka."
+msgstr[1] "%(counter)s vybrané přepisy dostanou nového vlastníka."
+msgstr[2] "%(counter)s vybraného přepisu dostane nového vlastníka."
+msgstr[3] "%(counter)s vybraných přepisů dostane nového vlastníka."
+
+msgid "Only a superuser can transfer ownership."
+msgstr "Vlastnictví může převést jen superuživatel."
+
+msgctxt "share extent"
+msgid "Summaries"
+msgstr "Shrnutí"
+
+msgctxt "share extent"
+msgid "Recording"
+msgstr "Nahrávka"
+
+msgctxt "share extent"
+msgid "Export"
+msgstr "Export"
+
+msgid "API enabled"
+msgstr "API povoleno"
+
+msgid "Allow devices and applications (e.g. Claude) to use the API with personal API keys."
+msgstr "Povolí zařízením a aplikacím (např. Claude) používat API s osobními API klíči."
+
+msgid "API"
+msgstr "API"
+
+msgid "What the key may do: \"read\" (list, search and read transcriptions) and/or \"upload\" (upload recordings and poll their jobs)"
+msgstr "Co klíč smí: \"read\" (výpis, hledání a čtení přepisů) a/nebo \"upload\" (nahrávání záznamů a dotazování na jejich úlohy)"
+
+msgid "API Read"
+msgstr "Čtení přes API"
+
+msgid "API Search"
+msgstr "Hledání přes API"
+
+msgid "created by api key"
+msgstr "vytvořeno API klíčem"
+
+msgid "scopes"
+msgstr "oprávnění"
+
+msgid "Read transcriptions"
+msgstr "Číst přepisy"
+
+msgid "Upload recordings"
+msgstr "Nahrávat nahrávky"
+
+msgid "Select at least one permission."
+msgstr "Vyberte aspoň jedno oprávnění."
+
+msgid "The API is switched off by the administrator."
+msgstr "API je vypnuté administrátorem."
+msgid "link for the organization"
+msgstr "odkaz pro organizaci"
+
+msgid "shared"
+msgstr "sdíleno"
+
+msgid "Shared with somebody"
+msgstr "Sdílené s někým"
+
+msgid "With a colleague"
+msgstr "S kolegou"
+
+msgid "With a group"
+msgstr "Se skupinou"
+
+msgid "By a link"
+msgstr "Odkazem"
+
+msgctxt "sharing filter"
+msgid "All"
+msgstr "Vše"
+
+#, python-format
+msgid "%(count)d person"
+msgid_plural "%(count)d people"
+msgstr[0] "%(count)d člověk"
+msgstr[1] "%(count)d lidé"
+msgstr[2] "%(count)d člověka"
+msgstr[3] "%(count)d lidí"
+
+#, python-format
+msgid "%(count)d group"
+msgid_plural "%(count)d groups"
+msgstr[0] "%(count)d skupina"
+msgstr[1] "%(count)d skupiny"
+msgstr[2] "%(count)d skupiny"
+msgstr[3] "%(count)d skupin"
+
+msgid "State"
+msgstr "Stav"
+
+msgid "Expired"
+msgstr "Vypršelé"
+
+msgid "Ended"
+msgstr "Ukončené"
+
+msgctxt "share state"
+msgid "Running"
+msgstr "Trvající"
+
+msgid "API read: sign-in max age (days)"
+msgstr "Čtení přes API: max. stáří přihlášení (dny)"
+
+msgid "A key with the read scope works only while its owner has signed in to the web application within this many days, so a person removed from SSO also loses API read access. Empty = no limit."
+msgstr "Klíč s oprávněním ke čtení funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace. Kdo byl odebrán ze SSO, tak ztratí i čtení přes API. Prázdné = bez omezení."
+
+msgid "Show the single sign-on button on the login page"
+msgstr "Zobrazit na přihlašovací stránce tlačítko jednotného přihlášení (SSO)"
+
+msgid "Allowed groups"
+msgstr "Povolené skupiny"
+
+msgid "Groups or roles allowed to sign in, exactly as the identity provider sends them in the groups claim (Entra ID object IDs, Keycloak group names, role names). Empty list = everybody who can authenticate at the provider."
+msgstr "Skupiny nebo role, které se smějí přihlásit, přesně tak, jak je poskytovatel identity posílá v claimu se skupinami (ID objektů v Entra ID, názvy skupin v Keycloaku, názvy rolí). Prázdný seznam = každý, kdo se u poskytovatele přihlásí."
+
+msgid "Allowed email domains"
+msgstr "Povolené e-mailové domény"
+
+msgid "Email domains allowed to sign in, for example [\"example.com\"]. Empty list = no restriction. Required for Google."
+msgstr "E-mailové domény, ze kterých se lze přihlásit, například [\"example.com\"]. Prázdný seznam = bez omezení. Pro Google povinné."
+
+msgid "SSO (OpenID Connect)"
+msgstr "SSO (OpenID Connect)"
+
+msgid "Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET in .env (or the AZURE_SSO_* variables for Entra ID)."
+msgstr "Jednotné přihlášení přes poskytovatele OpenID Connect (Entra ID, Google, Keycloak, AD FS a další). Vyžaduje nastavené OIDC_ISSUER, OIDC_CLIENT_ID a OIDC_CLIENT_SECRET v .env (pro Entra ID lze použít i proměnné AZURE_SSO_*)."
+
+msgid "Enter a JSON list of non-empty strings without leading or trailing spaces, for example [\"group-a\", \"group-b\"]."
+msgstr "Zadejte JSON seznam neprázdných textů bez mezer na začátku a na konci, například [\"skupina-a\", \"skupina-b\"]."
+
+msgid "\"%(domain)s\" is not a valid email domain (example: example.com)."
+msgstr "„%(domain)s“ není platná e-mailová doména (příklad: example.com)."
+
+msgid "SSO is enabled but the following environment variables are not set: %(variables)s (Entra ID may use the AZURE_SSO_* variables instead). The SSO button will NOT appear on the login page until these are configured in .env and the app is restarted."
+msgstr "SSO je zapnuté, ale nejsou nastavené tyto proměnné prostředí: %(variables)s (pro Entra ID lze místo nich použít proměnné AZURE_SSO_*). Tlačítko SSO se na přihlašovací stránce NEZOBRAZÍ, dokud je nenastavíte v .env a nerestartujete aplikaci."
+
+msgid "The configured provider serves accounts of every organisation. Nobody can sign in until at least one allowed email domain is set."
+msgstr "Nastavený poskytovatel obsluhuje účty všech organizací. Nikdo se nepřihlásí, dokud nezadáte alespoň jednu povolenou e-mailovou doménu."
+
+msgid "OpenID Connect discovery for %(host)s failed: %(code)s"
+msgstr "Zjištění konfigurace OpenID Connect pro %(host)s selhalo: %(code)s"
+
+msgid "JWKS endpoint of %(host)s answered with status %(status)s"
+msgstr "Endpoint JWKS poskytovatele %(host)s odpověděl stavem %(status)s"
+
+msgid "JWKS endpoint of %(host)s is unreachable (%(error)s)"
+msgstr "Endpoint JWKS poskytovatele %(host)s není dostupný (%(error)s)"
+
+msgid "JWKS document of %(host)s has no keys"
+msgstr "Dokument JWKS poskytovatele %(host)s neobsahuje žádné klíče"
+
+msgid "yes"
+msgstr "ano"
+
+msgid "no"
+msgstr "ne"
+
+msgid "Issuer: %(host)s. JWKS: %(keys)s keys. Userinfo: %(userinfo)s. Logout: %(logout)s. Allowed groups: %(groups)s. Allowed domains: %(domains)s"
+msgstr "Poskytovatel: %(host)s. JWKS: klíčů: %(keys)s. Userinfo: %(userinfo)s. Odhlášení: %(logout)s. Povolené skupiny: %(groups)s. Povolené domény: %(domains)s"
+
+msgid "SSO configured but disabled in SiteSettings. %(details)s"
+msgstr "SSO je nastavené, ale v Nastavení webu vypnuté. %(details)s"
+
+msgid "SSO enabled. %(details)s"
+msgstr "SSO je zapnuté. %(details)s"
+
+msgid "Verify the OpenID Connect provider configuration"
+msgstr "Ověří nastavení poskytovatele OpenID Connect"
+
+msgid "The stored allowed groups value is malformed."
+msgstr "Uložená hodnota povolených skupin je poškozená."
+
+msgid "The stored allowed email domains value is malformed."
+msgstr "Uložená hodnota povolených e-mailových domén je poškozená."
+
+msgid "You were signed out, so the recording was NOT uploaded. Download it now and upload it after signing in again."
+msgstr "Byli jste odhlášeni, proto se nahrávka NENAHRÁLA. Stáhněte si ji teď a po opětovném přihlášení ji nahrajte."
+
+msgid "MCP enabled"
+msgstr "MCP zapnuto"
+
+msgid "Allow AI assistants to list, search and read transcriptions through the MCP endpoint (/mcp) with personal API keys. Needs the API switched on."
+msgstr "Povolit AI asistentům vypisovat, hledat a číst přepisy přes MCP endpoint (/mcp) s osobními API klíči. Vyžaduje zapnuté API."
+
+msgid "This account signs in through SSO; a password cannot be set."
+msgstr "Tento účet se přihlašuje přes SSO, heslo nelze nastavit."
+
+msgid "User \"%(username)s\" signs in through SSO; a password reset is not possible."
+msgstr "Uživatel „%(username)s“ se přihlašuje přes SSO, obnovení hesla není možné."
+
+msgid "Email with summary"
+msgstr "E-mail se sumarizací"
+
+msgid "Email notification (no content)"
+msgstr "E-mailové upozornění (bez obsahu)"
+
+msgid "Sign-in max age for API reads and outgoing automation steps (days)"
+msgstr "Max. stáří přihlášení pro čtení přes API a odchozí kroky automatizací (dny)"
+
+msgid "A key with the read scope works only while its owner has signed in to the web application within this many days, and so do outgoing automation steps (e-mail with a summary, webhook steps, cloud summaries started by automations), so a person removed from SSO also loses API read access and these automation steps. Empty = no limit."
+msgstr "Klíč s oprávněním ke čtení funguje, jen pokud se jeho vlastník během tohoto počtu dní přihlásil do webové aplikace; totéž platí pro odchozí kroky automatizací (e-mail se souhrnem, kroky webhooku, cloudové souhrny spuštěné automatizací). Kdo byl odebrán ze SSO, ztratí čtení přes API i tyto kroky automatizací. Prázdné = bez omezení."
+
+msgid "Send notification by email"
+msgstr "Poslat upozornění e-mailem"
+
+msgid "Email notifications of automation results are not enabled"
+msgstr "E-mailová upozornění na výsledky automatizací nejsou povolena"
+
+msgid "Notification"
+msgstr "Upozornění"
+
+msgid "Automation finished"
+msgstr "Automatizace dokončena"
+
+msgid "One of your automations has finished. Open the transcription to see the result."
+msgstr "Jedna z vašich automatizací skončila. Výsledek uvidíte v přepisu."
+
+msgid "Note: the automation ran on an incomplete transcript - some parts of the recording could not be transcribed."
+msgstr "Poznámka: automatizace proběhla nad neúplným přepisem - některé části nahrávky se nepodařilo přepsat."
+
+msgid "This email was sent by one of your automations."
+msgstr "Tento e-mail odeslala jedna z vašich automatizací."
+
+msgid "Sends a short notice with a link to the transcription. It contains no file name and no text."
+msgstr "Odešle krátké upozornění s odkazem na přepis. Neobsahuje název souboru ani žádný text."
+
+msgid "Not delivered: sign in to the web application to allow outgoing steps again."
+msgstr "Nedoručeno: přihlaste se do webové aplikace, aby odchozí kroky znovu fungovaly."
+
+msgid "Automation Skip Notice"
+msgstr "Upozornění na přeskočené kroky automatizace"
+
+msgid "When the account was last told that outgoing automation steps are skipped"
+msgstr "Kdy byl účet naposledy upozorněn, že odchozí kroky automatizací se přeskakují"
+
+msgid "Automation steps are being skipped"
+msgstr "Kroky automatizací se přeskakují"
+
+msgid "Your automations skipped a step that sends results out of the application, because you have not signed in to the web application for too long. Skipped steps are not delivered later."
+msgstr "Vaše automatizace přeskočila krok, který posílá výsledky mimo aplikaci, protože jste se příliš dlouho nepřihlásili do webové aplikace. Přeskočené kroky se později nedoručují."
+
+msgid "Sign in to the web application to allow outgoing steps again:"
+msgstr "Přihlaste se do webové aplikace, aby odchozí kroky znovu fungovaly:"
+
+msgid "You get this notice once for each period without a sign-in."
+msgstr "Toto upozornění dostanete jednou za každé období bez přihlášení."
+
+msgid "automation skip notified at"
+msgstr "upozornění na přeskočené kroky odesláno"
+
+#: core/automations/validation.py
+msgid "This action is not available: %(reason)s"
+msgstr "Tato akce není dostupná: %(reason)s"
+
+msgid "Webhook (signal only)"
+msgstr "Webhook (jen signál)"
+
+msgid "automation webhook allowed hosts"
+msgstr "povolené hostitele webhooků automatizací"
+
+msgid "automation webhook allow private"
+msgstr "povolit webhooky automatizací na interní adresy"
+
+msgid "Host names automation webhooks may be sent to, one per line. Empty = webhooks are off."
+msgstr "Názvy hostitelů, na které smí automatizace posílat webhooky, jeden na řádek. Prázdné = webhooky jsou vypnuté."
+
+msgid "Allow webhooks to listed hosts that resolve to internal addresses (for example a self-hosted n8n on the LAN). Off = public addresses only."
+msgstr "Povolit webhooky na uvedené hostitele, které se překládají na interní adresy (například vlastní n8n v LAN). Vypnuto = jen veřejné adresy."
+
+msgid "Allowed webhook hosts"
+msgstr "Povolení hostitelé webhooků"
+
+msgid "One host per line: an exact host (hook.eu2.make.com) or a leading wildcard (*.logic.azure.com, any sub-domain but not the bare domain). ASCII only, no scheme, path or port. Empty = webhooks are off."
+msgstr "Jeden hostitel na řádek: přesný hostitel (hook.eu2.make.com) nebo úvodní zástupný znak (*.logic.azure.com, libovolná subdoména, ale ne samotná doména). Jen ASCII, bez schématu, cesty a portu. Prázdné = webhooky jsou vypnuté."
+
+msgid "Line %(number)s: %(reason)s"
+msgstr "Řádek %(number)s: %(reason)s"
+
+msgid "Enter a host name."
+msgstr "Zadejte název hostitele."
+
+msgid "Only ASCII host names are allowed (enter an IDN as punycode)."
+msgstr "Jsou povoleny jen ASCII názvy hostitelů (IDN zadejte jako punycode)."
+
+msgid "Enter only a host name, without scheme, path, port or user info."
+msgstr "Zadejte jen název hostitele, bez schématu, cesty, portu a uživatelských údajů."
+
+msgid "A trailing dot is not allowed."
+msgstr "Tečka na konci není povolena."
+
+msgid "A wildcard must be a leading \"*.\" followed by a domain."
+msgstr "Zástupný znak musí být úvodní \"*.\" následované doménou."
+
+msgid "A wildcard needs at least two labels after it."
+msgstr "Za zástupným znakem musí následovat alespoň dvě části názvu."
+
+msgid "A wildcard is allowed only at the start."
+msgstr "Zástupný znak je povolen jen na začátku."
+
+msgid "Not a valid host name (IP addresses are not allowed)."
+msgstr "Neplatný název hostitele (IP adresy nejsou povoleny)."
+
+msgid "Step %(position)d: the webhook endpoint was deleted."
+msgstr "Krok %(position)d: webhookový cíl byl smazán."
+
+msgid "webhook endpoint"
+msgstr "webhookový cíl"
+
+msgid "Webhook Endpoint"
+msgstr "Webhookový cíl"
+
+msgid "Webhook Endpoints"
+msgstr "Webhookové cíle"
+
+msgid "Webhook Delivery"
+msgstr "Doručení webhooku"
+
+msgid "Webhook Deliveries"
+msgstr "Doručení webhooků"
+
+msgid "Delivered"
+msgstr "Doručeno"
+
+msgid "Call webhook"
+msgstr "Zavolat webhook"
+
+msgid "Webhooks of automation results are not enabled"
+msgstr "Webhooky s výsledky automatizací nejsou povoleny"
+
+msgid "No webhook hosts are allowed"
+msgstr "Nejsou povoleni žádní hostitelé webhooků"
+
+msgid "You have no webhook endpoint"
+msgstr "Nemáte žádný webhookový cíl"
+
+msgid "The webhook endpoint no longer exists."
+msgstr "Webhookový cíl už neexistuje."
+
+msgid "The endpoint must be created again."
+msgstr "Cíl je potřeba vytvořit znovu."
+
+msgid "The webhook address is not allowed."
+msgstr "Adresa webhooku není povolena."
+
+msgid "Delivery state unknown, the webhook was not sent again."
+msgstr "Stav doručení není znám, webhook nebyl odeslán znovu."
+
+msgid "The delivery could not be recorded, the webhook was not sent."
+msgstr "Doručení se nepodařilo zaznamenat, webhook nebyl odeslán."
+
+msgid "The automation run is no longer on this step, the webhook was not sent."
+msgstr "Běh automatizace už není u tohoto kroku, webhook nebyl odeslán."
+
+msgid "The webhook could not be delivered."
+msgstr "Webhook se nepodařilo doručit."
+
+msgid "The automation run is no longer running."
+msgstr "Běh automatizace už neprobíhá."
+
+msgid "Choose a webhook endpoint."
+msgstr "Vyberte webhookový cíl."
+
+msgid "The address must start with https://."
+msgstr "Adresa musí začínat https://."
+
+msgid "The address has no valid host name."
+msgstr "Adresa nemá platný název hostitele."
+
+msgid "The address must not contain a user name or password."
+msgstr "Adresa nesmí obsahovat uživatelské jméno ani heslo."
+
+msgid "The address must not name a port other than 443."
+msgstr "Adresa nesmí uvádět jiný port než 443."
+
+msgid "The address must not contain a fragment (a part after #)."
+msgstr "Adresa nesmí obsahovat fragment (část za #)."
+
+msgid "This host is not on the list your administrator allows."
+msgstr "Tento hostitel není na seznamu povoleném správcem."
+
+#, python-format
+msgid "The address is too long (at most %(count)d characters)."
+msgstr "Adresa je příliš dlouhá (nejvýše %(count)d znaků)."
+
+msgid "The address is not valid."
+msgstr "Adresa není platná."
+
+#, python-format
+msgid "Test signal delivered (HTTP %(status)d)."
+msgstr "Testovací signál byl doručen (HTTP %(status)d)."
+
+#, python-format
+msgid "Test signal not delivered: the receiver answered HTTP %(status)d."
+msgstr "Testovací signál nebyl doručen: příjemce odpověděl HTTP %(status)d."
+
+msgid "Test signal not delivered: the receiver did not answer in time."
+msgstr "Testovací signál nebyl doručen: příjemce neodpověděl včas."
+
+msgid "Test signal not delivered: the host name could not be resolved."
+msgstr "Testovací signál nebyl doručen: název hostitele se nepodařilo přeložit."
+
+msgid "Test signal not delivered: the connection was refused."
+msgstr "Testovací signál nebyl doručen: spojení bylo odmítnuto."
+
+msgid "Test signal not delivered: the secure connection failed."
+msgstr "Testovací signál nebyl doručen: zabezpečené spojení selhalo."
+
+msgid "Test signal not delivered: the host resolves to an internal address."
+msgstr "Testovací signál nebyl doručen: hostitel vede na interní adresu."
+
+msgid "Test signal not delivered: the request failed."
+msgstr "Testovací signál nebyl doručen: požadavek selhal."
+
+msgid "Automations are disabled by your administrator"
+msgstr "Automatizace jsou vypnuté správcem"
+
+msgid "Enter the webhook address."
+msgstr "Zadejte adresu webhooku."
+
+#, python-format
+msgid "You can have at most %(count)d webhook endpoints."
+msgstr "Můžete mít nejvýše %(count)d webhookových cílů."
+
+msgid ""
+"The server cannot store webhook endpoints: its secret key is not set up. "
+"Ask your administrator."
+msgstr ""
+"Server nemůže ukládat webhookové cíle: nemá nastavený tajný klíč. Obraťte "
+"se na správce."
+
+#, python-format
+msgid "Webhook endpoint \"%(name)s\" deleted."
+msgstr "Webhookový cíl „%(name)s“ byl smazán."
+
+#, python-format
+msgid "%(count)d automation using it was disabled."
+msgid_plural "%(count)d automations using it were disabled."
+msgstr[0] "%(count)d automatizace, která ho používala, byla vypnuta."
+msgstr[1] "%(count)d automatizace, které ho používaly, byly vypnuty."
+msgstr[2] "%(count)d automatizace, které ho používaly, bylo vypnuto."
+msgstr[3] "%(count)d automatizací, které ho používaly, bylo vypnuto."
+
+msgid "Webhook endpoints"
+msgstr "Webhookové cíle"
+
+msgid ""
+"Addresses at Make, Zapier, Power Automate or a similar service that a \"Call "
+"webhook\" step can signal. The signal holds only ids and API paths, no text; "
+"your scenario then reads the transcription through the API with your API "
+"key."
+msgstr ""
+"Adresy v Make, Zapier, Power Automate nebo podobné službě, kterým může krok "
+"„Zavolat webhook“ poslat signál. Signál obsahuje jen identifikátory a cesty "
+"API, žádný text; váš scénář si pak přepis přečte přes API se svým API "
+"klíčem."
+
+msgid "Webhooks are not available:"
+msgstr "Webhooky nejsou k dispozici:"
+
+msgid ""
+"Endpoints cannot be added or tested until your administrator allows "
+"webhooks; you can still delete them."
+msgstr ""
+"Cíle nelze přidávat ani testovat, dokud správce webhooky nepovolí; smazat je "
+"můžete i tak."
+
+msgid "Latest signal:"
+msgstr "Poslední signál:"
+
+msgid "No signal sent yet"
+msgstr "Zatím nebyl odeslán žádný signál"
+
+msgid "Added"
+msgstr "Přidáno"
+
+msgid "Send test"
+msgstr "Poslat test"
+
+msgid "Delete this webhook endpoint? Automations that use it are disabled."
+msgstr "Smazat tento webhookový cíl? Automatizace, které ho používají, se vypnou."
+
+msgid "No webhook endpoints yet"
+msgstr "Zatím žádné webhookové cíle"
+
+msgid "Add endpoint"
+msgstr "Přidat cíl"
+
+msgid "e.g. Make scenario"
+msgstr "např. Scénář v Make"
+
+msgid "Webhook address (URL)"
+msgstr "Adresa webhooku (URL)"
+
+msgid "Allowed hosts:"
+msgstr "Povolení hostitelé:"
+
+msgid ""
+"The address is stored encrypted and is never shown again; only its host name "
+"is. To change it, delete the endpoint and add it again."
+msgstr ""
+"Adresa se ukládá zašifrovaně a už se nikdy nezobrazí; zobrazuje se jen název "
+"hostitele. Chcete-li ji změnit, cíl smažte a přidejte znovu."
+
+#, python-format
+msgid "Used by %(count)s automation"
+msgid_plural "Used by %(count)s automations"
+msgstr[0] "Používá ho %(count)s automatizace"
+msgstr[1] "Používají ho %(count)s automatizace"
+msgstr[2] "Používá ho %(count)s automatizace"
+msgstr[3] "Používá ho %(count)s automatizací"
+
+#, python-format
+msgid "You have reached the limit of %(count)s webhook endpoints."
+msgstr "Dosáhli jste limitu %(count)s webhookových cílů."
+
+msgid ""
+"Copy the signing secret now: it is shown only once and cannot be displayed "
+"again. Your scenario uses it to verify the X-Inkscriptio-Signature header; "
+"verification is optional."
+msgstr ""
+"Zkopírujte si podpisový klíč hned: zobrazí se jen jednou a znovu ho zobrazit "
+"nelze. Scénář jím ověřuje hlavičku X-Inkscriptio-Signature; ověření je "
+"volitelné."
+
+msgid ""
+"Lost it? Delete the endpoint and add it again; the scenario then needs the "
+"new secret."
+msgstr ""
+"Ztratili jste ho? Cíl smažte a přidejte znovu; scénář pak potřebuje nový "
+"klíč."
+
+msgid "I have saved it"
+msgstr "Mám ho uložený"
+
+#, python-format
+msgid "Endpoint \"%(name)s\" (%(host)s) added."
+msgstr "Cíl „%(name)s“ (%(host)s) byl přidán."
+
+msgid "Endpoint"
+msgstr "Cíl"
+
+msgid "Choose an endpoint"
+msgstr "Vyberte cíl"
+
+msgid "Manage webhook endpoints"
+msgstr "Spravovat webhookové cíle"
+
+msgid ""
+"Sends a signal with ids and API paths only, no text and no file name. Your "
+"scenario then reads the transcription through the API with your API key."
+msgstr ""
+"Pošle signál jen s identifikátory a cestami API, bez textu a bez názvu "
+"souboru. Váš scénář si pak přepis přečte přes API se svým API klíčem."
+
+msgid ""
+"In secure mode the content cannot be fetched through the API: the signal "
+"still goes out, but reading the transcription with an API key is refused."
+msgstr ""
+"V zabezpečeném režimu nelze obsah získat přes API: signál se odešle, ale "
+"čtení přepisu API klíčem bude odmítnuto."
+
+#, python-format
+msgid "Webhook (%(host)s)"
+msgstr "Webhook (%(host)s)"
+
+msgid "Webhook (endpoint deleted)"
+msgstr "Webhook (cíl smazán)"
+
+msgid "Webhook signal delivered"
+msgstr "Signál webhooku byl doručen"
+
+msgid "Webhook Endpoint Created"
+msgstr "Webhookový cíl vytvořen"
+
+msgid "Webhook Endpoint Deleted"
+msgstr "Webhookový cíl smazán"
+
+msgid "Webhook Endpoint Tested"
+msgstr "Webhookový cíl otestován"
+
+msgid "The name must not be a web address or contain one."
+msgstr "Název nesmí být webovou adresou ani ji obsahovat."
+
+msgid "Read transcriptions announced by a webhook"
+msgstr "Číst přepisy oznámené webhookem"
+
+msgid "What the key may do: \"read\" (list, search and read transcriptions) and/or \"upload\" (upload recordings and poll their jobs), or alone \"automation\" (read only the transcriptions a webhook announced)"
+msgstr "Co klíč smí: \"read\" (výpis, hledání a čtení přepisů) a/nebo \"upload\" (nahrávání záznamů a dotazování na jejich úlohy), nebo samostatně \"automation\" (čtení jen těch přepisů, které oznámil webhook)"
+
+msgid "Unknown API key permission."
+msgstr "Neznámé oprávnění API klíče."
+
+msgid "The automation permission cannot be combined with another one."
+msgstr "Oprávnění automation nelze kombinovat s jiným oprávněním."
+
+msgid "Users may create automation keys"
+msgstr "Uživatelé smějí vytvářet klíče pro automatizace"
+
+msgid "Off = only an administrator creates keys with the automation permission (read only the transcriptions a webhook announced) and hands them over. On = users create them on their API keys page, except users in secure mode for summaries. Switching it off later leaves existing keys working."
+msgstr "Vypnuto = klíče s oprávněním automation (čtení jen těch přepisů, které oznámil webhook) vytváří jen administrátor a předá je. Zapnuto = uživatelé si je vytvoří sami na stránce API klíčů, kromě uživatelů v bezpečném režimu sumarizace. Pozdější vypnutí ponechá existující klíče funkční."
+
+msgid "This permission is not available to you."
+msgstr "Toto oprávnění pro vás není k dispozici."
+
+msgid "A key that reads transcriptions announced by a webhook holds no other permission. Put it into the scenario that receives your webhook (for example Make or Power Automate)."
+msgstr "Klíč, který čte přepisy oznámené webhookem, nemá žádné další oprávnění. Vložte ho do scénáře, který váš webhook přijímá (například Make nebo Power Automate)."
+
+msgid "One of your automations calls a webhook. To pick up the announced transcription, ask your administrator for a key with the permission to read transcriptions announced by a webhook."
+msgstr "Některá z vašich automatizací volá webhook. Abyste si mohli oznámený přepis vyzvednout, požádejte administrátora o klíč s oprávněním číst přepisy oznámené webhookem."
+
+msgid "After saving, the key list shows the new key once. Copy it there: it cannot be shown again."
+msgstr "Po uložení se nový klíč jednou zobrazí v seznamu klíčů. Tam si ho zkopírujte: znovu ho zobrazit nelze."
+
+msgid "Live transcription was stopped by your organization's settings. Recording continues and will be transcribed after you finish."
+msgstr "Živý přepis byl ukončen nastavením vaší organizace. Nahrávání pokračuje a po dokončení se celé přepíše."
+
+msgid "Speakers could not be identified, so the transcript has no speaker labels."
+msgstr "Mluvčí se nepodařilo rozpoznat, přepis proto nemá označení mluvčích."

@@ -1,5 +1,82 @@
 # Version history
 
+## 0.8.0 — December 2026
+
+### Added
+
+- **Sharing transcriptions inside the organization** — share a completed transcription with a colleague as a **Viewer** (read and play) or an **Editor** (also correct the text), with or without summaries and the recording. A share can have an end date and allow export, the **Manager** role may share further, and a transcription can also be shared with a directory group or through a link for the whole organization. The list of transcriptions shows what you share right now and with whom. Sharing and each of its parts are turned on by the administrator. See [Sharing transcriptions](sharing.md)
+- **Edit history** — every saved change of a sentence, a speaker or the title is recorded with its author, time and the wording before and after. A change is undone with **Restore the earlier wording**. See [Transcriptions](transcriptions.md)
+- **SRT and VTT subtitle export** in the web interface. The administrator decides which formats are offered. See [Export](export.md)
+- **Webhooks in automations** — the **Call webhook** step sends a signed, content-free signal after a transcription completes, for example to Make, Zapier or Power Automate. The scenario then picks the transcription up through the API with a key of the `automation` permission, which reads only what a webhook announced. See [Automations](automations.md#webhook-endpoints)
+- **Email notification without content** — the automation step **Send notification by email** sends only a link to the transcription, not the summary text
+- **Parakeet Ultra 0.6B** — a new local model, a post-trained variant of Parakeet with the same speed and, in our Czech measurements, higher accuracy. See [Models](models.md)
+- **Single sign-on with any OpenID Connect provider** (Entra ID, Google Workspace, Keycloak, AD FS and others). Set up by the administrator, see [Single sign-on (SSO)](../admin/sso.md)
+- **Measuring model accuracy** — the manual contains a repeatable measurement of Czech transcription on an audiobook, a meeting and speeches from the Chamber of Deputies, with the steps to measure your own model. See [Measuring model accuracy](../admin/benchmark.md)
+- **Private remote access over Tailscale** — an optional part of the installation for administrators. See [Tailscale](../admin/tailscale.md)
+- **API: choose the transcription method on upload** — `POST /api/v1/recordings` accepts the optional `meta` fields `model` and `strategy` (only `local` or `cloud`); the organization's settings always win and a choice that is not allowed returns `400 transcription method not allowed`. The `201` response now reports the `model` and `strategy` used. See [Transcription method](api.md#transcription-method)
+- **API version 1 (`/api/v1/`)** — besides uploading, the API can list your transcriptions, search them on the server and read their content page by page, for example for an AI assistant (such as Claude through MCP). Keys have the permissions `read` and `upload`, the administrator turns the API on with a master switch, and secure mode for summaries blocks reading. Reading works only while you have signed in to the web within the last 30 days. The API is also described in machine-readable form (`/api/v1/openapi.json`). See [API access](api.md)
+
+- **Claude Desktop extension** — the file `inkscriptio.mcpb` (you get it from your administrator) connects Claude Desktop to InkScriptio with a double-click. The assistant lists, searches and reads transcriptions and can also upload an audio or video file from folders you allow (Downloads and Desktop by default), wait for the transcription and work with it in the same conversation. It uploads only to your own account and keeps to the allowed transcription methods. See [Claude Desktop](mcp.md#claude-desktop)
+
+- **Phonon 2.5 on a Mac** — a new local model for servers running on an Apple Silicon Mac, once the administrator installs it. The fastest model there and the most accurate one on formal speech; for meetings Whisper is still better. See [Models](models.md#phonon-25)
+
+- **AI assistants through MCP** — InkScriptio has an `/mcp` endpoint through which an AI assistant (for example Claude Code or a local model in opencode) lists your transcriptions, searches them and reads them page by page. Read-only, same visibility as the read API, switch `mcp_enabled` in the site settings. See [AI assistants (MCP)](mcp.md)
+
+### Changed
+
+- **Settings are split into sections** with a side menu: General, Transcription, Privacy & data, Automations, Summary templates and API keys. Each section has its own Save button. Summary templates moved under Settings
+- **An account linked to SSO can no longer sign in with a password**, administrators included. An organization therefore keeps one local administrator without SSO
+- **SSO accounts are bound to the identity at the provider, not to the email address.** A sign-in through SSO with the address of an existing account that is not linked to that identity is refused; the administrator allows the link
+- **SSO sessions without a successful check at the provider end** after a time set by the administrator (8 hours by default), and when the provider refuses the silent check you are signed out
+- **Saving an edit no longer overwrites a change somebody else saved in the meantime** (or you in another window). The editor shows the current wording of the sentence and asks which one to keep
+- **The email with the summary and cloud summaries started by automations** need you to have signed in to the web within the last 30 days (the administrator sets the time). Otherwise the step is skipped and you get one content-free notice
+- **Emails from the application have a new look** that matches the application
+- **Uploads through the API keep to the allowed transcription methods.** A default method that cannot be used (the organization does not allow it, it is cloud while secure mode is on, or the model is not installed) is replaced by an allowed local model that can transcribe the language. A disallowed default used to be used as stored; only a local model that is not installed ended in a job that failed. When no allowed local model can transcribe the language, the upload ends with `400 no transcription method available`. A request without `model` and `strategy` whose default method cannot be used and whose default model lacks the language now succeeds with another allowed local model that supports it (before: `400`); when there is none, the error is now `no transcription method available` instead of the language message. The `model` and `strategy` fields in `meta` used to be ignored and are now read. Device firmware needs no change unless the account's default method can no longer be used
+- **A queued cloud transcription is checked again before it starts.** When the administrator turned on secure mode or switched the cloud model off in the meantime, the transcription fails and no audio goes to the provider
+- **A recording from a live session without live text** is transcribed only with an allowed method. Otherwise the recording of a session started as local is always transcribed by an allowed local model; the recording of a session started in the cloud by your default method when it is allowed and supports the language, else by an allowed local model. When the browser sends the recording again after a lost response, it gets the same answer as the first time and nothing is stored twice; when the job cannot be queued, the upload fails, nothing is kept and it can be repeated
+- **The check before start also covers a transcription without a recorded owner:** the owner of the uploaded file decides; a transcription without any owner or profile does not go to the cloud
+- **A queued local transcription is checked again before it starts too:** when the administrator switched the model off in the meantime, the transcription fails with *This model is no longer enabled.* and the model is not run
+- **Live transcription keeps to the allowed transcription methods while it runs.** Start checks the chosen model (and for WhisperX also the model live transcription really loads). When the organization's settings stop allowing the method during the recording (secure mode for cloud, a model switched off, live transcription switched off), live transcription ends at once, recording continues and the whole recording is transcribed by an allowed method when you finish. See [Live recording](record.md)
+- **The recording of a live session can be uploaded even when the organization disallowed its method in the meantime.** The upload used to fail (for example after secure mode was turned on during a cloud live session) and the recording could not be stored. Now the live text is dropped and the whole recording is transcribed by an allowed method. For a cloud session whose model the administrator switched off (without secure mode) that may be your cloud default. When you chose local transcription on the recording page and live transcription did not start, the recording is transcribed locally
+- **Two overlapping uploads of the recording of one live session** no longer start two transcriptions: the second is told the recording is still being processed until the first has queued its job; a failed upload undoes only its own changes (including tags it created) and releases the session for a retry
+- **Breaking:** the old `/api/device/*` routes were removed. `ping` is replaced by `GET /api/v1/me`, the job status by `GET /api/v1/jobs/<id>` (only jobs of the same key are visible), ephemeral notes are uploaded with `POST /api/v1/recordings` and `meta.ephemeral: true`. Existing keys keep working with the `upload` permission. See [Migrating from the Device API](api.md#migrating-from-the-device-api)
+
+### Fixed
+
+- **Live transcription after a lost connection.** A session whose connection dropped stayed "active" for up to two days; you could neither reconnect nor start a new live transcription. The slot is now freed right away, the live text continues after the reconnect and the final transcript is made from the complete recording
+- The recording page no longer hangs on "Uploading" when you were signed out before the upload: it says that the recording was not uploaded and offers it for download
+- The **New Template** button on the summary templates page did nothing and the confirmation for deleting a template never appeared
+- Saving Settings no longer switches off your email notification preference when notifications are disabled for the whole site; changing the interface language reloads the page in the new language
+- Retrying a failed part of a WhisperX transcription follows the allowed transcription methods
+- The deletion date shown with a transcription follows the retention of its owner
+- **The Canary 1B v2 model dropped passages of meetings.** With quick turn-taking the model sometimes ended its output early and whole passages were missing (about 7 of 58 minutes on the benchmark meeting), although the transcription looked complete. Canary now transcribes short pieces of speech (at most 20 s). The error rate on the benchmark meeting fell from 29.6 % to 12.5 % and transcription is about twice as fast. (issue #9)
+- An upload through the API that the server refuses no longer leaves a stored file behind
+
+## 0.7.0 — December 2026
+
+### Added
+
+- **Automations** (**Settings → Automations**) — after a transcription completes, the application creates a summary with a chosen template and can email it to you. A run can be limited by tags and by the source of the recording, automations can be chained and each keeps a run history. See [Automations](automations.md)
+- **Several files at once** — the dashboard, the upload form and the Files page accept up to 10 files in one go; each has its own progress and a **Try again** button
+- **The administration in Czech** with a language switch
+- **Application version** in the footer and on the **About** page
+- Tags can be entered on the recording page and when creating a transcription from a file
+- Search in a transcription also finds speaker names
+
+### Changed
+
+- **A new look for the whole application**: a top bar with the dashboard, transcriptions and files, a dashboard with a panel for a new transcription and the processing queue, a transcription detail grouped by speaker with a pinned player and a side panel
+- **Editing a transcript** keeps the layout of the detail; a sentence is edited in place with a click
+- **macOS on Apple Silicon** (experimental) — local transcription on the Mac's graphics chip
+- Upload limit raised from 10 to 30 files per hour
+
+### Fixed
+
+- The list of transcriptions did not refresh the processing status
+- Processing step messages were shown in English to Czech users
+- A part of a long recording for which the model returned no text was silently left out of the transcript; it is now listed as a missing range
+- A part recovered by a retry could be dropped from the final transcript
+
 ## 0.6.0 — December 2026
 
 ### Added
@@ -30,7 +107,7 @@ The first version prepared for release as open source (MIT licence).
 ### Added
 
 - **New local model NVIDIA Canary 1B v2** — 25 European languages including Czech, accurate word-level timestamps. Unlike Parakeet, it follows the language chosen at upload (it does not detect it itself). The administrator makes it available once the model has been downloaded, see [Models](models.md#nvidia-canary-1b-v2)
-- **Transcripts with timestamps and speakers through the API** — the status endpoints `GET /api/device/recordings/{job_id}` and `/api/device/notes/{job_id}` accept an optional `format` parameter: `segments` (an array of segments with timestamps and speakers), `txt` (identical to the TXT export from the web interface), `srt` and `vtt` (subtitles). Without the parameter the response is unchanged. Details are on the [API access](api.md#output-format-format) page
+- **Transcripts with timestamps and speakers through the API** — the status endpoints `GET /api/device/recordings/{job_id}` and `/api/device/notes/{job_id}` accept an optional `format` parameter: `segments` (an array of segments with timestamps and speakers), `txt` (identical to the TXT export from the web interface), `srt` and `vtt` (subtitles). Without the parameter the response is unchanged. Details are on the [API access](api.md#transcription-content) page
 - **Clearer automatic deletion (retention)** — Settings show the retention period that currently applies and the maximum; the transcription detail and the Files page show the planned deletion date (in yellow when fewer than 7 days remain); a deleted recording says whether it was deleted by retention, by the user, or by the "delete after transcription" option. Details in [Settings](settings.md#automatic-deletion-retention)
 - **Data protection in the audit log** — AI summaries show their deletion date; the content of summaries and live transcripts is no longer stored in the audit log (and has been removed from it); audit log entries are deleted after the period set by the administrator, and file names are removed from the statistics. See the overview on the [Data security and privacy](privacy.md#how-long-inkscriptio-keeps-data) page
 - **Capturing meeting audio during live recording** — a new "Capture meeting / system audio" switch on the [Live recording](record.md) page. As well as the microphone, you can now record the voices of the other participants in an online meeting or the sound of a video being played; the audio of the shared screen/tab is mixed with the microphone automatically (in both the recording and the live transcript). Availability and the steps differ by operating system and browser — see [Capturing meeting audio](record.md#capturing-meeting-audio)

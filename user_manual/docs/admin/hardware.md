@@ -15,8 +15,8 @@ fungovat, ale nebyla součástí testování vydání. Zprávy o zkušenostech u
 
 ## Doporučený hardware
 
-Formální sada benchmarků zatím neexistuje, takže jde o doporučení z provozu
-aplikace, nikoli o záruku.
+Jde o doporučení z provozu aplikace a z jednotlivých běhů v části
+[Měření](#mereni), nikoli o záruku.
 
 | Komponenta | Minimum | Doporučeno |
 |---|---|---|
@@ -29,7 +29,8 @@ Lokální přepis zpracovává **jednu úlohu najednou** (worker `celery-local` 
 souběžnost 1), takže uživatelé sdílejí GPU přes frontu a nesoupeří o paměť.
 Délku fronty ukazuje nástěnka. Kolik uživatelů jeden server obslouží, závisí
 na délce nahrávek, zvoleném modelu a na tom, kolik úloh přijde současně;
-zátěžové testy zatím neproběhly.
+výsledky zátěžových testů zatím zveřejněné nejsou, ale
+[vlastní server si můžete změřit](#load-benchmark).
 
 Pokud Ollama běží na stejné GPU, soupeří model pro přepis a LLM o VRAM. Na
 kartě s 12 GB použijte pro Ollamu variantu modelu s malým kontextovým oknem
@@ -37,6 +38,8 @@ a nastavte `OLLAMA_NUM_PARALLEL=1`, nebo Ollamu provozujte na druhé GPU či na
 jiném stroji.
 
 ## Měření
+
+Jak měříme přesnost a jak měření zopakovat s libovolným modelem popisuje stránka [Měření přesnosti](benchmark.md).
 
 Jednotlivé běhy na jednom stroji: **NVIDIA RTX 3060 12 GB**, délka chunku
 10 minut, modely se pro každou úlohu načítají z disku (jako v běžném provozu).
@@ -71,6 +74,16 @@ nahrávka z LibriVox, 3 600 s):
 | NVIDIA Parakeet TDT 0.6B v3 | 2 min 40 s | 22x rychleji než reálný čas | 44 657 |
 | NVIDIA Canary 1B v2 | 4 min 42 s | 13x rychleji než reálný čas | 44 520 |
 | Qwen3-ASR 1.7B | 13 min 12 s | 4,5x rychleji než reálný čas | 42 894 |
+| Parakeet Ultra 0.6B (Moondream) | 2 min 44 s | 22x rychleji než reálný čas | 45 260 |
+| Whisper `turbo` (faster-whisper, bez diarizace) | 2 min 9 s | 28x rychleji než reálný čas | 45 387 |
+
+Parakeet Ultra a Whisper `turbo` byly změřeny později (prosinec 2026) stejnými
+funkcemi, jaké používá worker; Parakeet v3 změřený znovu ve stejné relaci
+trval 2 min 47 s, řádky jsou tedy srovnatelné. Samotné rozpoznání řeči trvalo
+36 s s Parakeet Ultra, 42 s s Parakeet v3 a 2 min 9 s s `turbo`; zbytek úlohy
+u modelů Parakeet je diarizace. Čisté modely Whisper diarizaci nedělají.
+Špička paměti GPU byla asi 10,7 GB u obou modelů Parakeet (10minutové chunky)
+a 3,1 GB u `turbo`.
 
 Qwen3-ASR generuje text token po tokenu, takže je na dlouhých nahrávkách
 několikrát pomalejší než ostatní modely; při zpracování 10minutových chunků
@@ -80,7 +93,13 @@ očekávaného textu; na skutečné řeči se to nestalo.
 
 ### Přesnost na audioknize
 
-Stejná 60minutová audiokniha porovnaná s původním textem knihy (6 974 slov).
+!!! note "Jen čeština"
+    Všechny údaje o přesnosti na této stránce (WER, CER) jsou změřené na
+    **české** řeči, na české audioknize popsané výše. O angličtině ani jiných
+    jazycích nic neříkají, pořadí modelů tam může být jiné.
+
+Stejná 60minutová česká audiokniha porovnaná s původním českým textem knihy
+(6 974 slov).
 Chybovost slov (WER) a chybovost znaků (CER) po převodu na malá písmena
 a odstranění interpunkce; hlášení čtenářky, která v knize nejsou, se
 nezapočítávají. Nižší hodnota je lepší.
@@ -88,6 +107,8 @@ nezapočítávají. Nižší hodnota je lepší.
 | Model | WER | CER | Slova chybějící v přepisu |
 |---|---|---|---|
 | WhisperX `large-v3`, detekce řeči Silero (výchozí) | 13,6 % | 3,6 % | 108 |
+| Whisper `turbo` (faster-whisper, beam 5) | 13,0 % | 3,1 % | 68 |
+| Parakeet Ultra 0.6B (Moondream) | 13,6 % | 3,2 % | 64 |
 | NVIDIA Parakeet TDT 0.6B v3 | 17,4 % | 4,2 % | 97 |
 | NVIDIA Canary 1B v2 | 18,7 % | 5,9 % | 129 |
 | WhisperX `large-v3`, detekce řeči pyannote | 19,3 % | 10,1 % | 523 |
@@ -104,7 +125,12 @@ přepnutím, kdy stejná úloha trvala 7 min 3 s a vrátila 42 259 znaků.
 lze čekat na schůzce: jde o jednu čtenářku, čtenou řeč, starší češtinu
 a německá vlastní jména, která každý model zapisuje foneticky a která zvyšují
 chybovost slov všem modelům. Qwen3-ASR byl na češtině výrazně slabší než
-ostatní modely.
+ostatní modely. Parakeet Ultra snížil chyby proti Parakeet v3 asi o pětinu
+(17,2 % na 13,6 % WER ve stejné relaci) a blíží se Whisper `turbo` za čtvrtinu
+jeho času rozpoznání. Délka chunku nehrála roli: s 5minutovými chunky a plnou
+pozorností měl Ultra také 13,6 %. Na skutečné řeči ze Sněmovny ale Ultra ve 2
+projevech ze 30 přešel do jiného jazyka (litevština, polština) nebo zkomolil
+začátek úseku, viz [Měření přesnosti](benchmark.md).
 
 Časy výše nejsou výsledky přesnosti: první 60minutová nahrávka je syntetická
 řeč, která je snazší než skutečná schůzka. Zatím neměřeno: menší modely
@@ -124,7 +150,7 @@ výše. Časy celé úlohy v aplikaci včetně načtení modelu a diarizace:
 | WhisperX `large-v3` (MLX `large-v3` + diarizace) | 12 min 13 s | 11 min 31 s | 5x rychleji než reálný čas | 1,3x až 2,1x pomaleji |
 | NVIDIA Canary 1B v2 | nenabízí se | nenabízí se | | |
 
-Přesnost na stejné audioknize a stejným postupem jako výše:
+Přesnost na stejné české audioknize a stejným postupem jako výše:
 
 | Model | WER | CER | Slova chybějící v přepisu | Přepsaných znaků |
 |---|---|---|---|---|
@@ -147,6 +173,53 @@ v jednom procesu běžel Parakeet a po něm WhisperX (MLX a pyannote ve sdílen�
 paměti), takže na Macu s 16 GB nespouštějte současně velký model v Ollamě.
 Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 
+Phonon 2.5 (CPU) zpracoval 58minutovou syntetickou poradu z
+[Měření přesnosti](benchmark.md) za 4 min 4 s, tedy 14x rychleji než reálný
+čas: 46 s trvalo rozpoznání řeči, zbytek diarizace. Proces Phononu potřeboval
+1,4 GB paměti. WER přepisu byla 11,4 % ze souboru AAC (m4a) a 11,1 % z WAV.
+
+<a id="load-benchmark"></a>
+## Měření zátěže na vlastním serveru
+
+`scripts/benchmark_load.py` měří, jak se instalace chová, když ji používá víc
+lidí najednou. Spustíte ho z libovolného počítače, který se k serveru dostane.
+Výsledkem jsou tabulky; `--json SOUBOR` uloží i surová čísla, bez adresy
+serveru a přihlašovacích údajů.
+
+| Scénář | Co dělá | Co měří |
+|---|---|---|
+| `queue` | Nahraje přes API N nahrávek najednou | Čekání ve frontě, dobu zpracování, hodiny zvuku za hodinu, neúspěšné úlohy |
+| `live` | Spustí N živých přepisů současně, v reálném čase | O kolik je text pozadu za řečí |
+| `web` | Simuluje N lidí, kteří otevírají nástěnku, seznam a přepisy | Dobu odezvy (medián, p95, p99) a chyby |
+
+```bash
+export INK_API_KEYS=...        # klic s opravnenim upload; vice klicu oddelte carkou
+python3 scripts/benchmark_load.py queue --url http://localhost:8000 \
+    --audio meeting.m4a --jobs 5 --gpu local
+
+# accounts.txt: na kazdem radku uzivatel:heslo, lokalni ucty
+pip install websockets         # jen pro scenar live, ktery potrebuje i ffmpeg
+python3 scripts/benchmark_load.py live --url http://localhost:8000 \
+    --accounts accounts.txt --audio meeting.m4a --sessions 1 2 3 --model large-v3 --gpu local
+python3 scripts/benchmark_load.py web --url http://localhost:8000 \
+    --accounts accounts.txt --users 10 50 100
+```
+
+- **Použijte testovací účty a klidnou dobu.** Běhy vytvářejí skutečné přepisy
+  a auditní záznamy a úlohy ostatních čekají ve stejné frontě. Jiný server než
+  localhost je nutné potvrdit volbou `--allow-remote`. Testovací přepisy potom
+  smažte; o smazání nahrávek po přepisu skript server požádá sám.
+- Scénář `queue` používá výchozí model účtu, kterému klíč patří. Chcete-li do
+  zátěže zahrnout i AI shrnutí, nastavte tomuto účtu
+  [automatizaci](../user/automations.md), která shrne každý přepis.
+- Limity aplikace platí i tady: 20 nahrání přes API za hodinu na uživatele,
+  5 přihlášení za minutu z jedné adresy, jedna živá relace na účet a celkem
+  `max_concurrent_live_sessions`.
+- `--gpu` sleduje paměť první GPU přes `nvidia-smi`, na tomto počítači
+  (`local`) nebo přes SSH (`--gpu muj-server`).
+- Jestli se živý přepis a fronta vejdou na jednu GPU zároveň, zjistíte
+  současným spuštěním `queue` a `live` ve dvou terminálech.
+
 ## Poznámky k modelům
 
 - **faster-whisper / WhisperX**: váhy `large-v3` potřebují zhruba 5 GB VRAM ve
@@ -156,8 +229,20 @@ Jednotlivé běhy. MLX Whisper dekóduje bez beam search.
 - **Parakeet TDT 0.6B v3**: nahrávky delší než 5 minut se zpracovávají
   s lokální pozorností (local attention), aby spotřeba paměti zůstala omezená.
   S 10minutovými chunky je špička asi 10 GB; na menších GPU délku chunku snižte.
-- **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Špička asi 10,7 GB
-  s 10minutovými chunky.
+- **Parakeet Ultra 0.6B**: dotrénovaný Parakeet TDT 0.6B v3 od Moondream
+  (CC-BY-4.0), stejná velikost i paměť jako Parakeet v3, běží stejnou cestou
+  přes NeMo. Moondream ho vydává jen ve formátu Hugging Face transformers,
+  proto `scripts/download_parakeet_ultra_models.py` z něj a z checkpointu
+  Parakeet v3 sestaví checkpoint NeMo
+  (`PARAKEET_MODELS_DIR/parakeet-ultra/parakeet-ultra.nemo`, 2,5 GB); pak
+  povolte `parakeet-ultra` v Enabled Models. Na workeru pro macOS se nenabízí.
+  Vlastní runtime Moondream (Photon), díky kterému je menší Parakeet Redux
+  rychlý na CPU, je proprietární a nepoužívá se. Jazyk nejde nastavit a na
+  češtině model občas přejde do jiného jazyka (viz [Měření přesnosti](benchmark.md));
+  je na uživatelích, zda ho pro důležité nahrávky použijí.
+- **Canary 1B v2**: potřebuje jazyk zvolený při nahrání. Každý chunk se
+  přepisuje po úsecích řeči dlouhých nejvýš 20 s (detektor Silero); na celých
+  chuncích model vynechával pasáže porad. Špička asi 10 GB.
 - **Qwen3-ASR 1.7B**: asi 6 GB pro samotný model, víc při zpracování dlouhého
   chunku (viz výše). Model vrací text bez časových značek; časy segmentů se
   odhadují z délky vět a jsou přibližné. Na dlouhých nahrávkách je pomalý.
@@ -201,6 +286,7 @@ Bez nativního workeru by přepis běžel na CPU zhruba 3x až 13x pomaleji
 | Whisper `tiny` až `large-v3`, `turbo` | Ano | mlx-whisper (GPU) |
 | WhisperX `large-v3` | Ano | mlx-whisper `large-v3` + diarizace pyannote (GPU); bez zarovnání slov |
 | NVIDIA Parakeet TDT 0.6B v3 | Ano | parakeet-mlx (GPU) |
+| Phonon 2.5 | Ano, [volitelně](#phonon-macos) | fermion-research (CPU) |
 | NVIDIA Canary 1B v2, Qwen3-ASR 1.7B | Ne | Nenabízí se, nemají port pro MLX |
 | Diarizace (pyannote) | Ano | PyTorch MPS (GPU) |
 | Živý přepis | Ano, pomalejší | faster-whisper na CPU v kontejneru `web` |
@@ -236,8 +322,36 @@ platí jen pro kontejnery, stahování modelů MLX zakáže `MLX_LOCAL_FILES_ONL
 
 Worker zpracovává jednu úlohu najednou v jednom vlákně (`--pool=threads`),
 protože Metal nepřežije `fork()`. Vlákno nejde násilně ukončit: zrušený přepis
-se zastaví až na konci rozpoznávání řeči, před diarizací. Opakování jedné
+se zastaví až na konci rozpoznávání řeči, před diarizací (Phonon i během rozpoznávání). Opakování jedné
 neúspěšné části (chunku) není na Macu dostupné, přepište soubor znovu.
+
+<a id="phonon-macos"></a>
+**3. Phonon 2.5 (volitelně).** Rychlý model, silný na formální řeč a slabší na
+poradách (viz [Modely](../user/models.md)). Nainstalujete ho takto:
+
+```bash
+scripts/setup_phonon.sh
+```
+
+Skript založí druhé virtuální prostředí `.venv-phonon` (1 GB) a stáhne model do
+`DATA_DIR/models/phonon` (0,3 GB). Potom restartujte worker; máte-li v Enabled
+Models nastavený seznam, zaškrtněte v něm `phonon-2.5`. Dokud model není
+nainstalovaný, aplikace ho nenabízí a přepis ho nikdy sám nestahuje.
+
+- **Proč druhé prostředí:** Phonon potřebuje `transformers` 5, a tím
+  `huggingface-hub` 1.3 nebo novější, kdežto pyannote.audio 3.4 ve workeru
+  potřebuje `huggingface-hub` 0.x. Worker proto spouští Phonon jako samostatný
+  proces. Ten po skončení vrátí všechnu paměť a při zrušení přepisu během
+  rozpoznávání řeči se do několika sekund zastaví.
+- **`FERMION_DEVICE`** v `.env` vybírá výpočet: `cpu` (výchozí) nebo `mlx`
+  (pak spusťte instalační skript znovu). Nechte `cpu`: na M2 Pro s 16 GB trvalo
+  deset minut zvuku na CPU 9 s a zabralo 1,3 GB paměti, na MLX 15 s a 10,6 GB.
+  Paměť MLX roste s délkou nahrávky a hodinová nahrávka zaplnila paměť a potom
+  swapem i disk. Na CPU stačilo na dvouhodinovou nahrávku 1,6 GB.
+- **`PHONON_VENV`** umístí prostředí jinam. Nastavte ho v `.env`, aby ho viděl
+  skript i worker, a zvolte místo mimo repozitář, jinak skončí v Docker image.
+- **Licence:** Phonon 2.5, Fermion Research, CC-BY-4.0, vychází z NVIDIA
+  Parakeet TDT 0.6B v3. Knihovna `fermion-research` má licenci Apache-2.0.
 
 Ollamu nainstalujte jako nativní aplikaci pro macOS, která GPU Applu využívá,
 a `OLLAMA_BASE_URL` nasměrujte na `http://host.docker.internal:11434/v1`. Na

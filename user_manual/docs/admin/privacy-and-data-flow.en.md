@@ -70,6 +70,148 @@ The end-user manual has a per-provider summary of data handling
 ([Security and privacy](../user/privacy.md)). Provider terms change; check them
 before sending sensitive recordings.
 
+## Sharing between users
+
+An optional feature, off by default ([Site Settings → Sharing](site-settings.md#sharing)).
+
+- A transcription can only be shared with a signed-in, active account of the
+  same organization. There are no links without sign-in and sharing makes
+  nothing leave the server: no external service, no copy of the data. The
+  recipient reads the same record.
+- A link for the organization (optional, off by default) is not a public
+  link: only a signed-in account of the same organization can open it. The
+  token from the address is not stored, the database holds only its hash.
+- Sharing with a group (optional, off by default) uses only the group
+  identifiers the identity provider sent at sign-in. The application asks
+  nobody about membership and sends the provider no data about
+  transcriptions.
+- The email about a new share (optional, off by default) goes through your
+  SMTP server and holds only the name of the person sharing and a link to the
+  application – no file name and no text.
+- One place in the code decides (`core/access.py`). Without a share the server
+  answers 404 for somebody else's transcription, with too low a role 403.
+- A recipient only plays the recording, through an address bound to that
+  transcription. File addresses (download, audio extraction, other
+  transcriptions of the same file) stay with the owner. Playback transfers
+  the recording's data to the recipient's browser; a technically skilled
+  recipient can save it. "Playback only" means the application offers no
+  download, not that it can prevent one.
+- Summarization, tags and deletion stay with the owner. So the text of
+  a shared transcription reaches a language model or a cloud provider only as
+  the owner decided.
+- A recipient can export only when the owner allowed it for the share
+  (default: not allowed). An exported file is a copy outside the control of
+  the application; it carries the same AI notice as the owner's export and
+  every export by a recipient is in the audit log.
+- Retention follows the owner. Deleting a transcription deletes its shares; no
+  copy stays with the recipient.
+- A share record holds only who, to whom, which role and when. The audit log
+  records creation, change and end of a share, opening of a link, a recipient
+  opening, playing and editing (at most once per 30 minutes for a user and
+  a transcription) and every export by a recipient, without any text.
+- Administrators and people with access to the administration or the database
+  can see content regardless of sharing, as before.
+
+## The API { #api }
+
+The read API (`/api/v1/`, scope `read`) lets an application that holds a user's
+API key read that user's transcriptions and summaries, and transcriptions shared
+with the user when the share allows export. This is a data flow of its own: the
+content goes to wherever that application runs, for example to an AI assistant
+the user connected through MCP. Therefore:
+
+- the API is **off by default** (Site Settings → API) and every key has
+  explicit scopes (`read`, `upload`, `automation`, see
+  [below](#automation-key));
+- **secure mode for summaries blocks reading**: such an account cannot create a
+  `read` or `automation` key, and existing `read` and `automation` keys get
+  `403 secure mode`;
+- reading needs a **recent web sign-in** (30 days by default,
+  `api_read_sign_in_max_age_days`), so a key does not outlive a person's
+  removal from SSO by more than that period;
+- for the same reason, after that period the outgoing steps of automations
+  are refused for an owner who has not signed in: the email with the summary is
+  not sent and a Cloud-mode summary fails, neither is delivered later; a
+  summary in Automatic mode is made by the local model without a notice. Both
+  refusals (and a refused webhook signal) count toward one notice without content for each period without a
+  sign-in; if that one email cannot be delivered it is not repeated. The
+  notification email (`email_notification`) carries links only;
+- every read and every search is audited (`API Read`, `API Search`) with
+  identifiers, the key prefix and, for shared transcriptions, the share ids.
+  Text, summaries and the search query are never written to the audit log; for
+  a search only the length of the query is kept;
+- the administrator decides which export formats exist, and the AI notice
+  (`ai_disclosure`) travels with the content.
+
+## Webhooks { #webhooks }
+
+A **Call webhook** automation step (off until the administrator ticks the
+`webhook` channel and lists allowed hosts) sends a signal to a host on that list,
+typically Make, Zapier or Power Automate. What leaves:
+
+- **that a transcription of the user exists and when it finished**: the signal
+  carries identifiers (transcription, summary, automation, run, delivery), the
+  relative API paths, times and whether the transcript is incomplete. No text,
+  no summary, no file name, no automation or template name, not the server's
+  address;
+- nothing else leaves by itself: the content stays on the server until the
+  user's scenario reads it through the API with the user's own key, and then the
+  rules of [the API](#api) apply (secure mode, sign-in age, audit);
+- the signal goes only to a listed host, over HTTPS with certificate checks,
+  only to public addresses unless `automation_webhook_allow_private` is on; the
+  outgoing step stops for an owner who has not signed in within
+  `api_read_sign_in_max_age_days`, like the email with the summary.
+
+The endpoint URL often holds a credential of the outside service (path and
+query) and the signing secret proves the signal's origin, so both are stored
+encrypted with a key derived from `SECRET_KEY` and are never written to the
+audit log, `steps_snapshot` or logs; the user sees the URL only when typing it
+and the secret once. Rotating `SECRET_KEY` makes all endpoints unusable (they
+must be created again). Delivery rows hold status only and are deleted 30 days
+after their 7-day pick-up window.
+
+### What a leaked `automation` key reaches { #automation-key }
+
+The scenario that receives the signal reads the data with an `automation` key
+(scope **Read transcriptions announced by a webhook**). By default only an
+administrator creates such keys and hands them over; users create them
+themselves only when `automation_keys_self_service` is on, and never in secure
+mode for summaries ([Users → API keys](users.md#api-keys)). The key lives in an
+outside service, so assume it can leak. Whoever holds it reaches:
+
+- for **at most 7 days after each signal**, the detail and the content of the
+  owner's own transcriptions that a signal announced, whichever endpoint they
+  were announced to;
+- **only with the transcription id**: the key cannot list or search, upload, or
+  read jobs; shared transcriptions, ephemeral notes and other users'
+  transcriptions answer `404`, the same as an id that does not exist. Through
+  MCP it reads nothing;
+- the **current** record, not a frozen copy: the detail shows the title, tags,
+  speakers and the latest summary as they are at the time of the request, the
+  content the current revision.
+
+Secure mode for summaries and `api_read_sign_in_max_age_days` stop the key as
+they stop a `read` key; so does deactivating the owner's account. Deleting the
+endpoint or the automation does not end windows that are already open.
+
+- **One key:** the user revokes it in **Settings → API keys**, or you untick
+  **Is active** in the admin interface (API Keys).
+- **All `automation` keys at once:** untick the `webhook` channel in
+  [Site Settings → Automations](site-settings.md#automations) (emptying the
+  allowed host list or switching `automations_enabled` off works too). From the
+  next request every such key gets `403 automation disabled` on the detail and
+  the content of a transcription, and webhook steps stop as well. `/api/v1/me`
+  and `/api/v1/openapi.json` keep answering; they carry no transcription
+  content. Removing one host while others stay listed does not stop
+  the keys. Switching the API off stops every key.
+
+**The remaining exception (device jobs).** An `upload` key reads at
+`/api/v1/jobs/<id>` the result (transcript and, when there is one, summary) of
+the recordings uploaded with that same key. Secure mode for summaries, the
+sign-in age and the switch above do not apply to it; it reaches nothing the key
+did not upload itself. It stops when the key is revoked, the account is
+deactivated or the API is switched off.
+
 ## Retention and deletion
 
 - Administrators set default and maximum retention for files and transcripts,
@@ -85,6 +227,10 @@ before sending sensitive recordings.
   not reach into your backups, and it does not securely wipe disk blocks.
 - Audit log entries are deleted after a configurable period (default 730
   days). Transcript and summary text is never copied into the audit log.
+- The edit history of a transcription holds the earlier and the new wording of
+  every edit. It is stored with the transcription, deleted with it (also by
+  retention) and is not part of the audit log; the admin interface lists who
+  edited what and when, without the text.
 
 ## Network requirements
 
@@ -96,7 +242,8 @@ Outbound connections the **server** makes:
 | GitHub (`github.com`) | First use of local live transcription downloads the Silero VAD model code through `torch.hub` | The download is cached in `DATA_DIR/torch_cache`; afterwards no connection is needed |
 | Your Ollama server | Summaries | Required for summaries |
 | Your SMTP server | Emails | Leave SMTP unconfigured |
-| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | SSO sign-in, organization SharePoint links | Do not configure SSO / SharePoint |
+| Identity provider (`OIDC_ISSUER`, for Entra ID `login.microsoftonline.com`) | SSO sign-in: configuration document, signing keys, code-for-token exchange | Do not configure SSO |
+| Microsoft (`login.microsoftonline.com`, `graph.microsoft.com`) | Organization SharePoint links | Do not configure SharePoint |
 | URLs entered by users | "Upload by URL" | Private and internal addresses are refused by default |
 | Cloud providers | Only on the cloud path described above | Do not configure provider keys |
 

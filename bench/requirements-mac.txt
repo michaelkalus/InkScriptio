@@ -1,0 +1,10 @@
+# Apple silicon runners (meeting/scripts/run_mac.py). One virtualenv per tool, their pins clash:
+#   $BENCH_VENVS/venv-mlxw    : mlx-whisper==0.4.3 silero-vad==6.3 torch==2.8.0 numpy jiwer==4.0.0
+#   $BENCH_VENVS/venv-fermion : fermion-research[mlx]==0.2.22 (Phonon 2.5; mlx-audio 0.4.6)
+#   $BENCH_VENVS/venv-pmlx    : parakeet-mlx==0.8.2
+# The pins below are for venv-mlxw; install the other two with the single line above each.
+mlx-whisper==0.4.3
+silero-vad==6.3
+torch==2.8.0
+numpy==2.5.5
+jiwer==4.0.0

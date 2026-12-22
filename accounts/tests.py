@@ -64,7 +64,7 @@ class ApiKeyRequiredDecoratorTest(TestCase):
         kwargs = {}
         if auth_header is not None:
             kwargs['HTTP_AUTHORIZATION'] = auth_header
-        return self.factory.get('/api/device/ping', **kwargs)
+        return self.factory.get('/api/v1/me', **kwargs)
 
     def test_valid_key_calls_view_and_sets_user(self):
         response = _dummy_view(self._get(f'Bearer {self.plaintext}'))
@@ -133,7 +133,7 @@ class ApiKeyAdminTest(TestCase):
     def test_admin_create_generates_key_and_flashes_once(self):
         response = self.client.post(
             '/en/admin/accounts/apikey/add/',
-            {'owner': self.admin.pk, 'name': 'admin-made', 'is_active': 'on'},
+            {'owner': self.admin.pk, 'name': 'admin-made', 'scopes': ['upload'], 'is_active': 'on'},
             follow=True)
         self.assertEqual(response.status_code, 200)
         key = ApiKey.objects.get(name='admin-made')

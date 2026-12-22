@@ -1,0 +1,8 @@
+{% load i18n %}
+{# "Mine / Shared with me" above the lists; shown only to accounts that can share. #}
+<nav class="mb-6 flex gap-6 border-b border-stone-200 text-sm" aria-label="{% trans 'Transcription lists' %}">
+    <a href="{% url 'core:transcription_list' %}" {% if scope != 'shared' %}aria-current="page"{% endif %}
+       class="-mb-px border-b-2 py-2.5 {% if scope != 'shared' %}border-ink-600 font-medium text-ink-700{% else %}border-transparent text-stone-600 hover:text-ink-700{% endif %}">{% trans "My transcriptions" %}</a>
+    <a href="{% url 'core:shared_with_me' %}" {% if scope == 'shared' %}aria-current="page"{% endif %}
+       class="-mb-px border-b-2 py-2.5 {% if scope == 'shared' %}border-ink-600 font-medium text-ink-700{% else %}border-transparent text-stone-600 hover:text-ink-700{% endif %}">{% trans "Shared with me" %}</a>
+</nav>

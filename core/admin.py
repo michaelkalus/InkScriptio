@@ -1,10 +1,13 @@
 import logging
-import os
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from django.core.exceptions import PermissionDenied
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
 from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -12,15 +15,14 @@ from django.urls import path, reverse
 from django.utils.translation import gettext, gettext_lazy as _
 
 logger = logging.getLogger('inkscriptio')
+from accounts.backends import has_sso_identity  # noqa: E402
 from unfold.admin import ModelAdmin as UnfoldModelAdmin
 from unfold.admin import StackedInline as UnfoldStackedInline
 from unfold.forms import UserChangeForm, UserCreationForm
-from .models import MediaFile, Transcription, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
-from .admin_widgets import ModelListField
+from .models import MediaFile, Share, ShareGroup, Transcription, TranscriptionRevision, AIToolResult, SiteSettings, UserProfile, SummaryTemplate, TranscriptionLog, SummaryLog, LiveSession, Tag, Automation, AutomationStep, AutomationRun
+from .admin_widgets import DomainListField, ModelListField
 from . import languages as transcription_languages
-
-# Cloud model keys (everything else in WhisperModel is a local model).
-_CLOUD_MODEL_KEYS = ('openai-whisper', 'google-stt', 'elevenlabs-stt', 'deepgram-nova3')
+from .transcription_policy import CLOUD_MODELS as _CLOUD_MODEL_KEYS
 
 
 def _local_model_choices():
@@ -54,15 +56,185 @@ class MediaFileAdmin(UnfoldModelAdmin):
         return False
 
 
+def _transfer_page(model_admin, request, queryset, action, source=None):
+    """Second step of the two transfer actions: choose the new owner, then move.
+
+    `queryset` is what was ticked in the list (transcriptions, or one user as `source`).
+    """
+    from . import ownership
+    candidates = User.objects.filter(is_active=True).order_by('username')
+    site = SiteSettings.get()
+    if site.demo_user_id:
+        candidates = candidates.exclude(pk=site.demo_user_id)
+    if source is not None:
+        candidates = candidates.exclude(pk=source.pk)
+        count = Transcription.objects.filter(owner=source, is_ephemeral=False).count()
+    else:
+        count = queryset.count()
+
+    if request.POST.get('apply'):
+        chosen = request.POST.get('new_owner') or ''
+        new_owner = candidates.filter(pk=int(chosen)).first() if chosen.isdigit() else None
+        try:
+            if source is not None:
+                result = ownership.transfer_all(source, new_owner, request.user, request=request)
+            else:
+                result = ownership.transfer(
+                    list(queryset.values_list('pk', flat=True)), new_owner, request.user, request=request)
+        except ownership.TransferError as error:
+            model_admin.message_user(request, error.message, level=messages.ERROR)
+            return None
+        model_admin.message_user(request, gettext(
+            '%(moved)d transcriptions and %(files)d recordings moved to %(owner)s; '
+            '%(shares)d shares ended.') % {
+                'moved': result['moved'], 'files': result['files'], 'owner': new_owner.username,
+                'shares': result['shares_ended']})
+        skipped = sum(result['skipped'].values())
+        if skipped:
+            model_admin.message_user(request, gettext(
+                '%(count)d transcriptions stayed with their owner (still being processed, '
+                'run by an automation, sharing a recording with such a transcription, or device notes).'
+            ) % {'count': skipped}, level=messages.WARNING)
+        return None
+
+    return render(request, 'admin/core/transfer_ownership.html', {
+        **model_admin.admin_site.each_context(request),
+        'title': gettext('Transfer ownership'),
+        'opts': model_admin.model._meta,
+        'action': action,
+        'selected': [str(pk) for pk in queryset.values_list('pk', flat=True)],
+        'source': source,
+        'count': count,
+        'candidates': candidates,
+    })
+
+
 @admin.register(Transcription)
 class TranscriptionAdmin(UnfoldModelAdmin):
-    list_display = ['media_file', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
+    list_display = ['media_file', 'owner', 'status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
     list_filter = ['status', 'whisper_model', 'language', 'notify_on_completion', 'created_at']
-    search_fields = ['media_file__original_filename', 'text']
-    readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at']
+    search_fields = ['media_file__original_filename', 'text', 'owner__username']
+    readonly_fields = ['id', 'created_at', 'processing_started_at', 'completed_at',
+                       'revision', 'last_edited_by', 'last_edited_at']
+    actions = ['transfer_ownership']
 
     def has_add_permission(self, request):
         return False
+
+    def has_transfer_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('Transfer the selected transcriptions to another owner'),
+                  permissions=['transfer'])
+    def transfer_ownership(self, request, queryset):
+        return _transfer_page(self, request, queryset, 'transfer_ownership')
+
+
+@admin.register(TranscriptionRevision)
+class TranscriptionRevisionAdmin(UnfoldModelAdmin):
+    """Who edited which transcription and when. The changed text itself is not shown."""
+    list_display = ['transcription', 'number', 'author_name', 'kind', 'created_at']
+    list_filter = ['kind', 'created_at']
+    search_fields = ['author_name', 'author__username']
+    fields = ['transcription', 'number', 'author', 'author_name', 'kind', 'restored_from', 'created_at']
+    readonly_fields = fields
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
+from django.utils.translation import pgettext_lazy  # noqa: E402
+
+
+class ShareStateFilter(admin.SimpleListFilter):
+    """By the life of the share itself: neither ended nor expired, expired, ended.
+    A running share can still be suspended for other reasons (an account
+    deactivated, a switch off), which this list does not tell."""
+    title = _('State')
+    parameter_name = 'state'
+
+    def lookups(self, request, model_admin):
+        return [('current', pgettext_lazy('share state', 'Running')), ('expired', _('Expired')), ('ended', _('Ended'))]
+
+    def queryset(self, request, queryset):
+        from django.utils import timezone
+        now = timezone.now()
+        if self.value() == 'current':
+            return queryset.current()
+        if self.value() == 'expired':
+            return queryset.active().filter(expires_at__lte=now)
+        if self.value() == 'ended':
+            return queryset.filter(revoked_at__isnull=False)
+        return queryset
+
+
+@admin.register(Share)
+class ShareAdmin(UnfoldModelAdmin):
+    """Who shares which transcription with whom. Shares are made by owners; here they can only be ended."""
+    list_display = ['transcription', 'owner_name', 'scope', 'recipient', 'role', 'created_at',
+                    'expires_at', 'revoked_at']
+    list_filter = [ShareStateFilter, 'scope', 'role', 'created_at', 'revoked_at']
+    search_fields = ['recipient__username', 'recipient__email', 'transcription__owner__username',
+                     'group__name']
+    fields = ['transcription', 'scope', 'recipient', 'group', 'organization', 'role', 'include_summary',
+              'include_audio', 'allow_export', 'expires_at', 'opened_by', 'created_by', 'created_at',
+              'revoked_at', 'revoked_by']
+    readonly_fields = fields
+    actions = ['revoke_selected']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related(
+            'transcription', 'transcription__owner', 'recipient', 'group')
+
+    @admin.display(description=_('Owner'))
+    def owner_name(self, obj):
+        return obj.transcription.owner
+
+    @admin.display(description=_('Opened by'))
+    def opened_by(self, obj):
+        if obj.scope != Share.Scope.ORG:
+            return '-'
+        return ', '.join(str(member.user) for member in obj.members.select_related('user')) or '-'
+
+    def has_revoke_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('End the selected shares'), permissions=['revoke'])
+    def revoke_selected(self, request, queryset):
+        from .sharing import revoke
+        ended = sum(revoke(share, request.user, request=request, reason='admin')
+                    for share in queryset.select_related('transcription'))
+        self.message_user(request, gettext('%(count)d shares ended.') % {'count': ended})
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ShareGroup)
+class ShareGroupAdmin(UnfoldModelAdmin):
+    """Groups of the identity provider that owners may share transcriptions with."""
+    list_display = ['name', 'external_id', 'organization', 'created_at']
+    search_fields = ['name', 'external_id']
+    list_filter = ['organization']
+    fields = ['organization', 'name', 'external_id']
+
+    def get_readonly_fields(self, request, obj=None):
+        # Which directory group a row stands for is fixed once it exists:
+        # changing it would hand the existing shares to other people. For
+        # another group, add a new row (and delete this one, which ends its shares).
+        return ['organization', 'external_id'] if obj is not None else []
 
 
 @admin.register(TranscriptionLog)
@@ -107,7 +279,7 @@ class SummaryLogAdmin(UnfoldModelAdmin):
 class LiveSessionAdmin(UnfoldModelAdmin):
     list_display = ('id', 'owner', 'status', 'model_name', 'language', 'started_at', 'audio_duration_seconds')
     list_filter = ('status', 'strategy', 'model_name')
-    readonly_fields = ('id', 'started_at', 'stopped_at', 'completed_at', 'streaming_segments')
+    readonly_fields = ('id', 'started_at', 'last_seen_at', 'stopped_at', 'completed_at', 'streaming_segments')
     search_fields = ('owner__username',)
 
 
@@ -213,10 +385,42 @@ class SiteSettingsAdminForm(forms.ModelForm):
         label=_('Automation external channels'),
         help_text=_('Nothing checked = automations cannot send content anywhere'),
     )
+    automation_webhook_allowed_hosts = forms.CharField(
+        widget=forms.Textarea(attrs={'rows': 5}),
+        required=False,
+        label=_('Allowed webhook hosts'),
+        help_text=_('One host per line: an exact host (hook.eu2.make.com) or a leading wildcard '
+                    '(*.logic.azure.com, any sub-domain but not the bare domain). ASCII only, '
+                    'no scheme, path or port. Empty = webhooks are off.'),
+    )
+    # Closed list: only formats the export views can produce.
+    enabled_export_formats = forms.MultipleChoiceField(
+        choices=SiteSettings.EXPORT_FORMATS,
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+        label=_('Enabled export formats'),
+        help_text=SiteSettings._meta.get_field('enabled_export_formats').help_text,
+    )
+
+    sso_allowed_email_domains = DomainListField(
+        required=False,
+        label=_('Allowed email domains'),
+        help_text=SiteSettings._meta.get_field('sso_allowed_email_domains').help_text,
+    )
 
     class Meta:
         model = SiteSettings
         fields = '__all__'
+
+    def clean_sso_allowed_group_ids(self):
+        value = self.cleaned_data.get('sso_allowed_group_ids')
+        if value is None:
+            return []
+        if (not isinstance(value, list)
+                or not all(isinstance(item, str) and item.strip() and item == item.strip() for item in value)):
+            raise forms.ValidationError(
+                _('Enter a JSON list of non-empty strings without leading or trailing spaces, for example ["group-a", "group-b"].'))
+        return value
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -225,6 +429,27 @@ class SiteSettingsAdminForm(forms.ModelForm):
             self.fields['secure_mode_both'].initial = (
                 instance.secure_mode_transcription and instance.secure_mode_summarization
             )
+            self.initial['automation_webhook_allowed_hosts'] = '\n'.join(
+                instance.automation_webhook_allowed_hosts or [])
+
+    def clean_automation_webhook_allowed_hosts(self):
+        from core.automations.hosts import normalize_pattern
+        patterns, errors = [], []
+        for number, line in enumerate((self.cleaned_data.get('automation_webhook_allowed_hosts') or '').splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                pattern = normalize_pattern(line)
+            except forms.ValidationError as exc:
+                errors.append(forms.ValidationError(
+                    _('Line %(number)s: %(reason)s'),
+                    params={'number': number, 'reason': ' '.join(exc.messages)}))
+                continue
+            if pattern not in patterns:
+                patterns.append(pattern)
+        if errors:
+            raise forms.ValidationError(errors)
+        return patterns
 
 
 @admin.register(SiteSettings)
@@ -261,6 +486,12 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                            'supports every language: a model that cannot transcribe the '
                            'chosen language is refused with a message. See the language '
                            'table in the documentation.')
+        }),
+        (_('Export Formats'), {
+            'fields': ('enabled_export_formats',),
+            'description': _('Formats offered in the Export menu of a transcription and its summaries. '
+                             'Disabled formats are also refused by the export URLs. The switch '
+                             '"metadata formats only" in the AI Disclosure section narrows this list further.')
         }),
         (_('Organization-wide Limits'), {
             'fields': (
@@ -317,6 +548,7 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
         }),
         (_('Automations'), {
             'fields': ['automations_enabled', 'automation_external_channels',
+                       'automation_webhook_allowed_hosts', 'automation_webhook_allow_private',
                        'automation_summaries_per_hour'],
         }),
         (_('AI Disclosure (AI Act art. 50)'), {
@@ -325,21 +557,45 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
                 'ai_disclosure_summary_text',
                 'ai_disclosure_transcription_enabled',
                 'ai_disclosure_transcription_text',
+                'ai_disclosure_metadata_formats_only',
             ),
             'description': _('Notice that the text was created by AI. Added as a visible line to '
                            'TXT/PDF/DOCX exports and clipboard copies, and written to file metadata '
                            '(PDF Subject/Keywords/XMP, DOCX properties, WebVTT NOTE).')
         }),
-        (_('SSO / Azure AD'), {
+        (_('SSO (OpenID Connect)'), {
             'fields': (
                 'sso_enabled',
                 'sso_provider_name',
                 'sso_auto_create_users',
                 'sso_allowed_group_ids',
+                'sso_allowed_email_domains',
             ),
-            'description': _('Single Sign-On via Azure AD (OpenID Connect). '
-                           'Requires AZURE_SSO_CLIENT_ID, AZURE_SSO_CLIENT_SECRET, '
-                           'and AZURE_SSO_TENANT_ID to be set in .env')
+            'description': _('Single sign-on with an OpenID Connect provider (Entra ID, Google, Keycloak, '
+                           'AD FS and others). Requires OIDC_ISSUER, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET '
+                           'in .env (or the AZURE_SSO_* variables for Entra ID).')
+        }),
+        (_('API'), {
+            'fields': ('api_enabled', 'api_read_sign_in_max_age_days', 'mcp_enabled',
+                       'automation_keys_self_service'),
+        }),
+        (_('Sharing'), {
+            'fields': (
+                'sharing_enabled',
+                'sharing_max_role',
+                'sharing_recipient_lookup',
+                'sharing_org_links_enabled',
+                'sharing_org_link_max_role',
+                'sharing_groups_enabled',
+                'sharing_group_max_role',
+                'sharing_default_expiry_days',
+                'sharing_max_expiry_days',
+                'sharing_default_allow_export',
+                'sharing_email_notifications',
+            ),
+            'description': _('Sharing of transcriptions between users of the same organization. '
+                           'An account takes part only when it has an organization in its profile '
+                           '(SSO accounts get it at sign-in); the demo account never does.')
         }),
         (_('Demo Access'), {
             'fields': (
@@ -357,23 +613,33 @@ class SiteSettingsAdmin(UnfoldModelAdmin):
 
         if obj.sso_enabled:
             from django.conf import settings as django_settings
+
+            from accounts.oidc_claims import is_shared_issuer
             missing = []
+            if not getattr(django_settings, 'OIDC_ISSUER', ''):
+                missing.append('OIDC_ISSUER')
             if not getattr(django_settings, 'OIDC_RP_CLIENT_ID', ''):
-                missing.append('AZURE_SSO_CLIENT_ID')
+                missing.append('OIDC_CLIENT_ID')
             if not getattr(django_settings, 'OIDC_RP_CLIENT_SECRET', ''):
-                missing.append('AZURE_SSO_CLIENT_SECRET')
-            if not os.getenv('AZURE_SSO_TENANT_ID', ''):
-                missing.append('AZURE_SSO_TENANT_ID')
+                missing.append('OIDC_CLIENT_SECRET')
 
             if missing:
                 messages.warning(
                     request,
                     gettext(
                         'SSO is enabled but the following environment variables are not set: '
-                        '%(variables)s. The SSO button will NOT appear on the login page '
+                        '%(variables)s (Entra ID may use the AZURE_SSO_* variables instead). '
+                        'The SSO button will NOT appear on the login page '
                         'until these are configured in .env and the app is restarted.'
                     ) % {'variables': ', '.join(missing)}
                 )
+
+            if (is_shared_issuer(getattr(django_settings, 'OIDC_ISSUER', ''))
+                    and not obj.sso_allowed_email_domains):
+                messages.warning(
+                    request,
+                    gettext('The configured provider serves accounts of every organisation. '
+                            'Nobody can sign in until at least one allowed email domain is set.'))
 
     def has_add_permission(self, request):
         """Only allow one instance."""
@@ -682,13 +948,18 @@ class UserProfileInline(UnfoldStackedInline):
                 'secure_mode_summarization_enforced',
                 'max_retention_files_days',
                 'max_retention_transcriptions_days',
+                'organization',
                 'is_sso_user',
+                'sso_link_allowed',
             ),
             'classes': ('collapse',),
             'description': _('Admin-only overrides (user cannot change these)')
         }),
     )
     readonly_fields = ('is_sso_user',)
+
+
+sensitive_post_parameters_m = method_decorator(sensitive_post_parameters())
 
 
 class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
@@ -699,6 +970,18 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     list_display = ['username', 'email', 'first_name', 'last_name', 'auth_method', 'is_staff']
     list_filter = ['is_staff', 'is_superuser', 'is_active', 'profile__is_sso_user']
     inlines = [UserProfileInline]
+    actions = ['transfer_transcriptions']
+
+    def has_transfer_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    @admin.action(description=_('Transfer all transcriptions of the selected user to another owner'),
+                  permissions=['transfer'])
+    def transfer_transcriptions(self, request, queryset):
+        if queryset.count() != 1:
+            self.message_user(request, gettext('Select exactly one user.'), level=messages.ERROR)
+            return None
+        return _transfer_page(self, request, queryset, 'transfer_transcriptions', source=queryset.get())
 
     @admin.display(description=_('Auth'), ordering='profile__is_sso_user')
     def auth_method(self, obj):
@@ -730,9 +1013,29 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
         ]
         return custom_urls + super().get_urls()
 
+    @sensitive_post_parameters_m
+    def user_change_password(self, request, id, form_url=''):
+        """Django's password page, except for accounts linked to SSO.
+
+        The permission check comes first (same 403 as Django's own view), then the
+        identity check; every other guard stays in super().
+        """
+        user = self.get_object(request, unquote(id))
+        if user is not None:
+            if not self.has_change_permission(request, user):
+                raise PermissionDenied
+            if has_sso_identity(user):
+                messages.error(request, gettext('This account signs in through SSO; a password cannot be set.'))
+                return redirect(reverse('admin:auth_user_change', args=[user.pk]))
+        return super().user_change_password(request, id, form_url)
+
     def send_password_reset(self, request, id):
         """Send password reset email to a user."""
         user = User.objects.get(pk=id)
+
+        if has_sso_identity(user):
+            messages.error(request, gettext('User "%(username)s" signs in through SSO; a password reset is not possible.') % {'username': user.username})
+            return redirect(reverse('admin:auth_user_change', args=[id]))
 
         if not user.email:
             messages.error(request, gettext('User "%(username)s" has no email address.') % {'username': user.username})
@@ -759,7 +1062,7 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
     def change_view(self, request, object_id, form_url='', extra_context=None):
         extra_context = extra_context or {}
         user = User.objects.get(pk=object_id)
-        extra_context['show_password_reset_button'] = bool(user.email and user.has_usable_password())
+        extra_context['show_password_reset_button'] = bool(user.email and user.has_usable_password() and not has_sso_identity(user))
         extra_context['password_reset_url'] = reverse('admin:auth_user_send_password_reset', args=[object_id])
         return super().change_view(request, object_id, form_url, extra_context)
 
@@ -812,6 +1115,28 @@ class UserAdmin(BaseUserAdmin, UnfoldModelAdmin):
 # Re-register User with new admin
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
+
+
+def _guard_own_password_change(site):
+    """The admin's own password page refuses an account linked to SSO.
+
+    Same message as UserAdmin.user_change_password; the stored hash stays as it is.
+    The wrapper replaces the site's bound method, which get_urls() reads, so
+    password_change_done and the URL names stay as they are.
+    """
+    original = site.password_change
+
+    def password_change(request, extra_context=None):
+        user = request.user
+        if user.is_authenticated and has_sso_identity(user):
+            messages.error(request, gettext('This account signs in through SSO; a password cannot be set.'))
+            return redirect(reverse('admin:index'))
+        return original(request, extra_context)
+
+    site.password_change = password_change
+
+
+_guard_own_password_change(admin.site)
 
 
 class AutomationStepInline(UnfoldStackedInline):
