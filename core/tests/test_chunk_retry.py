@@ -589,8 +589,7 @@ class RetryViewTest(WiringBase):
         self.assert_refused(delay)
 
     @patch('core.tasks.retry_single_chunk.delay')
-    def test_offline_install_without_files_under_the_whisperx_key_can_retry(self, delay):
-        # Offline installs hold large-v3, and maybe only the worker sees it.
+    def test_retry_does_not_depend_on_model_files_visible_to_the_web_process(self, delay):
         with patch('core.transcription_policy.is_whisper_model_available', return_value=False):
             self.client.post(self.url)
         delay.assert_called_once()
