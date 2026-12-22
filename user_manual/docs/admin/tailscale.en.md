@@ -122,7 +122,7 @@ commands on this page.
 ### Single sign-on
 
 Local accounts work on the tailnet address without further setup. Sign-in
-through [Microsoft Entra ID](configuration.md#single-sign-on-microsoft-entra-id)
+through [Microsoft Entra ID](sso.md#microsoft-entra-id)
 sends the user back to the address they came from, so the tailnet address has
 to be registered too: in the App registration add a second redirect URI
 `https://inkscriptio.your-tailnet.ts.net/oidc/callback/` (type Web) next to
