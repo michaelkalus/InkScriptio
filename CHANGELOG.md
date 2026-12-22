@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Docker image build: the manual build step failed with `Pymdownx Highlight requires at least Pygments 2.20+`. The Dockerfile installs MkDocs with its newest dependencies and `requirements.txt` then put Pygments back to 2.19.2; Pygments is now 2.21.0 (which also covers the advisory fixed in 2.20.0). Version 0.8.0 does not build from scratch without this change
+
 ## [0.8.0] - 2026-12-22
 
 ### Breaking
