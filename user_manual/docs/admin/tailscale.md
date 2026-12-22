@@ -121,7 +121,7 @@ k příkazům na této stránce přidejte `--profile tailscale`.
 ### Jednotné přihlášení (SSO)
 
 Místní účty fungují na adrese v tailnetu bez dalšího nastavení. Přihlášení
-přes [Microsoft Entra ID](configuration.md#jednotne-prihlaseni-microsoft-entra-id)
+přes [Microsoft Entra ID](sso.md#microsoft-entra-id)
 vrací uživatele na adresu, ze které přišel, takže je nutné zaregistrovat i
 adresu v tailnetu: v registraci aplikace přidejte vedle adresy pro hlavní
 doménu druhou redirect URI
