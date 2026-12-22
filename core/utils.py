@@ -584,6 +584,9 @@ def is_whisper_model_available(model_size: str) -> bool:
     from core import apple_silicon
     if apple_silicon.is_macos_platform():
         return apple_silicon.is_model_available(model_size)
+    # Phonon runs only on a macOS worker
+    if model_size == 'phonon-2.5':
+        return False
 
     # NeMo placeholders: availability is resolved when the model loads
     if model_size in ['nvidia-parakeet', 'nvidia-canary-1b-v2']:

@@ -17,11 +17,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO_DIR="$(pwd)"
 VENV="${VENV:-$REPO_DIR/.venv-macos}"
+# shellcheck source=scripts/lib/macos_env.sh
+. "$REPO_DIR/scripts/lib/macos_env.sh"
 
-if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
-    echo "This worker is for macOS on Apple Silicon (arm64) only." >&2
-    exit 1
-fi
+require_apple_silicon
 if [ ! -x "$VENV/bin/celery" ]; then
     echo "Virtualenv not found: $VENV" >&2
     echo "Create it: python3.11 -m venv \"$VENV\" && \"$VENV/bin/pip\" install -r requirements-macos.txt" >&2
@@ -31,22 +30,6 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
     echo "ffmpeg not found - install it: brew install ffmpeg" >&2
     exit 1
 fi
-
-# Read a single KEY from .env without sourcing it (values may contain spaces or <>).
-# Follows the Compose .env rules that matter here: optional quotes, and an inline
-# " #" comment after an unquoted value.
-env_value() {
-    [ -f .env ] || return 0
-    local line val
-    line="$(grep -E "^[[:space:]]*(export[[:space:]]+)?$1=" .env | tail -n 1)" || return 0
-    val="${line#*=}"
-    case "$val" in
-        \"*) val="${val#\"}"; val="${val%%\"*}" ;;
-        \'*) val="${val#\'}"; val="${val%%\'*}" ;;
-        *) val="${val%%[[:space:]]#*}"; val="${val%"${val##*[![:space:]]}"}" ;;
-    esac
-    printf '%s' "$val"
-}
 
 # Point a redis:// URL from .env at the published host port; keep db and options
 host_redis_url() {
@@ -64,12 +47,7 @@ host_redis_url() {
     printf 'redis://%s127.0.0.1:%s%s' "$auth" "$REDIS_PORT" "$rest"
 }
 
-DATA_DIR="${DATA_DIR:-$(env_value DATA_DIR)}"
-DATA_DIR="${DATA_DIR:-./data}"
-case "$DATA_DIR" in
-    /*) ;;
-    *) DATA_DIR="$REPO_DIR/${DATA_DIR#./}" ;;
-esac
+load_data_dir
 
 # Containers reach postgres/redis by service name, the host via published ports
 export DB_HOST=127.0.0.1
@@ -110,6 +88,8 @@ else
     export PYANNOTE_CACHE="$PYANNOTE_MODELS_DIR"
 fi
 export MLX_MODELS_DIR="$DATA_DIR/models/mlx"
+# Optional Phonon 2.5, installed by scripts/setup_phonon.sh
+load_phonon_env
 
 # Apple Silicon backends (core/apple_silicon.py)
 export WHISPER_DEVICE=mps

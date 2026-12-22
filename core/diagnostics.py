@@ -331,6 +331,11 @@ def test_whisper_models():
     if canary_nemo_file and os.path.isfile(canary_nemo_file):
         extras.append('nvidia-canary-1b-v2')
 
+    # Phonon 2.5 (macOS worker only)
+    from core import apple_silicon
+    if apple_silicon.is_model_available('phonon-2.5'):
+        extras.append('phonon-2.5')
+
     # Pyannote (diarization)
     pyannote_dir = getattr(settings, 'PYANNOTE_MODELS_DIR', '')
     if pyannote_dir and os.path.isdir(pyannote_dir) and os.listdir(pyannote_dir):

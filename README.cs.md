@@ -110,6 +110,7 @@ Google Cloud Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 a Deepgram Nova-3.
 | WhisperX (`whisperx-large-v3`) | Lokální | 100 (časové značky slov pro 40) | Po slovech (zarovnané) | Ano | Doporučená výchozí volba s rozlišením mluvčích |
 | NVIDIA Parakeet TDT 0.6B v3 | Lokální | 25 evropských jazyků | Po slovech | Ne | Nejrychlejší změřený model; automatická detekce jazyka |
 | NVIDIA Canary 1B v2 | Lokální | 25 evropských jazyků | Po slovech | Ne | Používá jazyk zvolený při nahrání |
+| Phonon 2.5 | Lokální, jen macOS | 25 evropských jazyků | Po slovech | Ne | Volitelný; na Macu nejrychlejší, silný na formální řeč; automatická detekce jazyka |
 | Qwen3-ASR 1.7B | Lokální | 30 jazyků a čínské dialekty | Odhad podle délky vět | Ne | Model vrací jen text |
 | OpenAI Whisper API | Cloud | Vícejazyčný | Po segmentech | Ne | Volitelné |
 | Google Cloud STT (Chirp 3) | Cloud | Vícejazyčný | Po slovech | Ne | Volitelné; vyžaduje GCS bucket |
@@ -188,7 +189,7 @@ a další modely.
 |---|---|
 | Linux + GPU NVIDIA (Docker) | Podporováno. Vyvíjeno a provozováno na RTX 3060 12 GB |
 | Linux, pouze CPU (Docker) | Funguje s modely Whisper a s override souborem pro CPU; pomalé, pro toto vydání neověřeno testem |
-| macOS / Apple Silicon | Experimentální. Webová aplikace v Dockeru a nativní worker, který spouští Whisper a Parakeet na GPU Applu (MLX) a rozlišení mluvčích na MPS; Canary a Qwen3-ASR nejsou k dispozici. Změřeno na M2 Pro 16 GB, viz [macOS](user_manual/docs/admin/hardware.md#macos) |
+| macOS / Apple Silicon | Experimentální. Webová aplikace v Dockeru a nativní worker, který spouští Whisper a Parakeet na GPU Applu (MLX), Phonon 2.5 na CPU a rozlišení mluvčích na MPS; Canary a Qwen3-ASR nejsou k dispozici. Změřeno na M2 Pro 16 GB, viz [macOS](user_manual/docs/admin/hardware.md#macos) |
 | Windows | Netestováno |
 
 Orientační měření na RTX 3060 12 GB s 32minutovou českou nahrávkou:

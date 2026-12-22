@@ -115,6 +115,7 @@ Speech-to-Text (Chirp 3), ElevenLabs Scribe v2 and Deepgram Nova-3.
 | WhisperX (`whisperx-large-v3`) | Local | 100 (word timestamps for 40) | Word level (aligned) | Yes | Recommended default with diarization |
 | NVIDIA Parakeet TDT 0.6B v3 | Local | 25 European languages | Word level | No | Fastest measured backend; automatic language detection |
 | NVIDIA Canary 1B v2 | Local | 25 European languages | Word level | No | Uses the language selected at upload |
+| Phonon 2.5 | Local, macOS only | 25 European languages | Word level | No | Optional; fastest on a Mac, strong on formal speech; automatic language detection |
 | Qwen3-ASR 1.7B | Local | 30 languages and Chinese dialects | Estimated from sentence length | No | The model returns text only |
 | OpenAI Whisper API | Cloud | Multilingual | Segment level | No | Optional |
 | Google Cloud STT (Chirp 3) | Cloud | Multilingual | Word level | No | Optional; needs a GCS bucket |
@@ -193,7 +194,7 @@ additional models.
 |---|---|
 | Linux + NVIDIA GPU (Docker) | Supported. Developed and operated on an RTX 3060 12 GB |
 | Linux, CPU only (Docker) | Works with the Whisper models using the CPU override file; slow, not smoke-tested for this release |
-| macOS / Apple Silicon | Experimental. Docker for the web app plus a native worker that runs Whisper and Parakeet on the Apple GPU (MLX) and diarization on MPS; Canary and Qwen3-ASR are not available. Measured on an M2 Pro 16 GB, see [macOS](user_manual/docs/admin/hardware.en.md#macos) |
+| macOS / Apple Silicon | Experimental. Docker for the web app plus a native worker that runs Whisper and Parakeet on the Apple GPU (MLX), Phonon 2.5 on the CPU and diarization on MPS; Canary and Qwen3-ASR are not available. Measured on an M2 Pro 16 GB, see [macOS](user_manual/docs/admin/hardware.en.md#macos) |
 | Windows | Not tested |
 
 Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:

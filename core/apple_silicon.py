@@ -9,6 +9,8 @@ runs natively (see docs/macos.md) with WHISPER_DEVICE=mps:
   CTranslate2 only offers an experimental MPS backend that crashes on longer audio
   (IndexError) and is slower than CPU, so it is not used.
 - Parakeet TDT 0.6B v3 runs through parakeet-mlx (MLX port of the NeMo model).
+- Phonon 2.5 runs in a separate process on the CPU, where it is faster and needs far
+  less memory than on MLX (core/phonon.py); optional, see scripts/setup_phonon.sh.
 - Pyannote diarization runs through PyTorch MPS (run_diarization_only()).
 - Canary and Qwen3-ASR have no MLX port here and are not offered on macOS.
 
@@ -28,9 +30,12 @@ import os
 
 from django.conf import settings
 
+from core import phonon
+
 logger = logging.getLogger(__name__)
 
 PARAKEET_MODEL = 'nvidia-parakeet'
+PHONON_MODEL = phonon.MODEL_KEY
 WHISPERX_MODEL = 'whisperx-large-v3'
 
 # UI model key -> MLX model repository on Hugging Face
@@ -47,13 +52,13 @@ MLX_WHISPER_REPOS = {
 PARAKEET_MLX_REPO = 'mlx-community/parakeet-tdt-0.6b-v3'
 
 # Local models that work on a macOS worker; everything else is hidden there.
-MACOS_LOCAL_MODELS = frozenset(MLX_WHISPER_REPOS) | {PARAKEET_MODEL}
+MACOS_LOCAL_MODELS = frozenset(MLX_WHISPER_REPOS) | {PARAKEET_MODEL, PHONON_MODEL}
 
 # Local models with no Apple Silicon backend (cloud models are not affected)
 UNSUPPORTED_LOCAL_MODELS = frozenset({'nvidia-canary-1b-v2', 'qwen3-asr-1.7b', 'parakeet-ultra'})
 
 # Models that get pyannote diarization (same as on Linux: plain Whisper does not)
-_DIARIZED_MODELS = {WHISPERX_MODEL, PARAKEET_MODEL}
+_DIARIZED_MODELS = {WHISPERX_MODEL, PARAKEET_MODEL, PHONON_MODEL}
 
 # parakeet-mlx splits long audio itself. 2 min chunks keep peak memory at ~3 GB
 # (measured) - leaves room on a 16 GB Mac shared with the OS and the browser.
@@ -104,9 +109,16 @@ def repo_for(model_key: str) -> str:
 
 
 def is_model_available(model_key: str) -> bool:
-    """Supported on macOS and either downloadable or already in MLX_MODELS_DIR."""
+    """
+    Supported on macOS and either downloadable or already in MLX_MODELS_DIR.
+    Phonon is never downloaded by a job: it must be installed. The web container
+    sees its model directory only, the worker checks the runtime as well.
+    """
     if not is_supported(model_key):
         return False
+    if model_key == PHONON_MODEL:
+        return (is_macos_platform() and phonon.is_model_installed()
+                and (not is_mps_worker() or phonon.is_runtime_installed()))
     if not is_mps_worker() or not getattr(settings, 'WHISPER_LOCAL_FILES_ONLY', False):
         # Web container cannot see the worker's model cache; the worker downloads on demand.
         return True
@@ -272,6 +284,10 @@ def transcribe(transcription, audio_path: str):
         transcription.update_step("Processing with Parakeet (Apple Silicon)...")
         segments = transcribe_parakeet_mlx(audio_path)
         label = "Parakeet MLX"
+    elif model_key == PHONON_MODEL:
+        transcription.update_step("Processing with Phonon (Apple Silicon)...")
+        segments = phonon.transcribe(audio_path, check_cancel=lambda: _raise_if_cancelled(transcription))
+        label = "Phonon"
     else:
         transcription.update_step(f"Transcribing with Whisper {model_key} (Apple Silicon)...")
         segments = transcribe_mlx_whisper(

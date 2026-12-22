@@ -313,6 +313,11 @@ CANARY_MODELS_DIR = os.getenv('CANARY_MODELS_DIR', str(BASE_DIR / 'models' / 'ca
 # offered local models to those the macOS worker supports.
 LOCAL_WORKER_PLATFORM = os.getenv('LOCAL_WORKER_PLATFORM', '').strip().lower()
 MLX_MODELS_DIR = os.getenv('MLX_MODELS_DIR', str(BASE_DIR / 'models' / 'mlx'))
+# Phonon 2.5 on the macOS worker (core/phonon.py): own virtual environment and model
+# directory, both prepared by scripts/setup_phonon.sh. FERMION_DEVICE: cpu or mlx.
+PHONON_VENV = os.getenv('PHONON_VENV', '').strip() or str(BASE_DIR / '.venv-phonon')
+PHONON_MODELS_DIR = os.getenv('PHONON_MODELS_DIR', str(BASE_DIR / 'models' / 'phonon'))
+PHONON_DEVICE = os.getenv('FERMION_DEVICE', '').strip().lower() or 'cpu'
 
 # Optional shared GPU lock (hosts where other projects use the same GPU; see README)
 GPU_LOCK_DIR = os.getenv('GPU_LOCK_DIR', '')

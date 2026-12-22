@@ -72,6 +72,17 @@ Parakeet TDT 0.6B dotrénovaný firmou Moondream: stejná velikost a rychlost, n
 - Administrátor ho musí nejdřív připravit (`python scripts/download_parakeet_ultra_models.py`)
 - Podporuje live přepis: **Ne**
 
+### Phonon 2.5
+
+Parakeet TDT 0.6B v3, který přetrénovala a zmenšila firma Fermion Research. **Nabízí se jen na Macu** (Apple Silicon), kam ho administrátor nainstaloval.
+
+- Silný na **formální řeč**: na projevech z Poslanecké sněmovny byl nejpřesnější ze všech měřených modelů (chybovost slov 7,5 %, Whisper Turbo 8,8 %)
+- Slabší na **poradách** (11,1 % proti 7,2 % u Whisper Turbo na Macu) a na české audioknize (15,8 % proti 12,1 %); pro ně zvolte Whisper. Viz [Měření přesnosti](../admin/benchmark.md)
+- Nejrychlejší model na Macu: hodinová porada za necelou minutu, k tomu čas na rozlišení mluvčích
+- Jazyk nahrávky rozpozná sám (25 evropských jazyků), jazyk zvolený při nahrání se nepoužije
+- Dlouhé nahrávky zpracuje vcelku, bez dělení na úseky
+- Podporuje živý přepis: **Ne**
+
 ### NVIDIA Canary 1B v2
 
 Větší model stejné rodiny pro **25 evropských jazyků** včetně češtiny s časovými značkami na úrovni slov.
@@ -111,7 +122,7 @@ Pro soubory delší než **15 minut** aplikace automaticky nahrávku rozdělí n
 
 ## Live přepis
 
-Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR, Parakeet a Canary live přepis nepodporují.
+Pouze modely označené jako **Live capable** jsou dostupné při živém nahrávání. Jde o modely na bázi faster-whisper (Tiny až Large-v3, Turbo, WhisperX) a Deepgram Nova-3. Modely Qwen3-ASR, Parakeet, Phonon a Canary live přepis nepodporují.
 
 ## Pro administrátory: povolování modelů
 

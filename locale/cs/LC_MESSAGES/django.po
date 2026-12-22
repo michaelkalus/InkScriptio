@@ -4341,6 +4341,9 @@ msgstr "NVIDIA Canary 1B v2 (lokální)"
 msgid "Parakeet Ultra 0.6B (Local)"
 msgstr "Parakeet Ultra 0.6B (lokální)"
 
+msgid "Phonon 2.5 (Local)"
+msgstr "Phonon 2.5 (lokální)"
+
 # Multi-file upload
 msgid "Waiting"
 msgstr "Čeká"

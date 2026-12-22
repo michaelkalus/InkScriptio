@@ -178,6 +178,11 @@ pyannote in unified memory), so do not run a large Ollama model at the same
 time on a 16 GB Mac. Single runs. MLX Whisper decodes greedily (no beam
 search).
 
+Phonon 2.5 (CPU) took 4 min 4 s for the 58-minute synthetic meeting from
+[Measuring accuracy](benchmark.md), 14x faster than real time: 46 s of speech
+recognition, the rest diarization. The Phonon process needed 1.4 GB of memory.
+WER of the transcript was 11.4% from an AAC (m4a) file and 11.1% from WAV.
+
 <a id="load-benchmark"></a>
 ## Measuring load on your server
 
@@ -289,6 +294,7 @@ the CPU, roughly 3x to 13x slower (see [measurements](#mac-m2-pro)).
 | Whisper `tiny` to `large-v3`, `turbo` | Yes | mlx-whisper (GPU) |
 | WhisperX `large-v3` | Yes | mlx-whisper `large-v3` + pyannote diarization (GPU); no word alignment |
 | NVIDIA Parakeet TDT 0.6B v3 | Yes | parakeet-mlx (GPU) |
+| Phonon 2.5 | Yes, [optional](#phonon-macos) | fermion-research (CPU) |
 | NVIDIA Canary 1B v2, Qwen3-ASR 1.7B | No | Not offered, no MLX port |
 | Diarization (pyannote) | Yes | PyTorch MPS (GPU) |
 | Live transcription | Yes, slower | faster-whisper on the CPU in the `web` container |
@@ -326,8 +332,39 @@ Redis via `127.0.0.1`, `MEDIA_ROOT` and the model directories under
 The worker processes one job at a time in a single thread (`--pool=threads`)
 because Metal does not survive `fork()`. A thread cannot be killed: a
 cancelled transcription stops only when speech recognition ends, before
-diarization. Retrying a single failed part (chunk) is not available on a Mac;
+diarization (Phonon also stops during speech recognition). Retrying a single failed part (chunk) is not available on a Mac;
 transcribe the file again.
+
+<a id="phonon-macos"></a>
+**3. Phonon 2.5 (optional).** A fast model that is strong on formal speech and
+weaker on meetings (see [Models](../user/models.md)). Install it with:
+
+```bash
+scripts/setup_phonon.sh
+```
+
+The script creates a second virtual environment, `.venv-phonon` (1 GB), and
+downloads the model to `DATA_DIR/models/phonon` (0.3 GB). Then restart the
+worker; if a list is set under Enabled Models, tick `phonon-2.5` there. Until
+the model is installed it is not offered, and a transcription never downloads
+it.
+
+- **Why a second environment:** the Phonon runtime needs `transformers` 5 and
+  with it `huggingface-hub` 1.3 or newer, while pyannote.audio 3.4 in the
+  worker needs `huggingface-hub` 0.x. The worker starts Phonon as a separate
+  process, which returns all its memory when it ends and stops within seconds
+  when the transcription is cancelled during speech recognition.
+- **`FERMION_DEVICE`** in `.env` picks the engine: `cpu` (default) or `mlx`
+  (then run the setup script again). Keep `cpu`: on an M2 Pro with 16 GB, ten
+  minutes of audio took 9 s and 1.3 GB of memory on the CPU, but 15 s and
+  10.6 GB on MLX. MLX memory grows with the length of the recording, and an
+  hour-long recording filled the memory and then the disk with swap. On the CPU
+  a 2-hour recording needed 1.6 GB.
+- **`PHONON_VENV`** moves the environment elsewhere. Set it in `.env` so that
+  the script and the worker both see it, and keep it outside the repository,
+  otherwise it ends up in the Docker image.
+- **Licence:** Phonon 2.5, Fermion Research, CC-BY-4.0, based on NVIDIA
+  Parakeet TDT 0.6B v3. The runtime `fermion-research` is Apache-2.0.
 
 For Ollama, install the native macOS application, which does use the Apple
 GPU, and point `OLLAMA_BASE_URL` to `http://host.docker.internal:11434/v1`.
