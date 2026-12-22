@@ -1,9 +1,18 @@
 # Historie verzí
 
-## Připravuje se
+## 0.8.0 — prosinec 2026
 
 ### Přidáno
 
+- **Sdílení přepisů v organizaci** — dokončený přepis nasdílíte kolegovi jako **Čtenář** (čtení a přehrání) nebo **Editor** (i opravy textu), se shrnutími a nahrávkou nebo bez nich. Sdílení může mít konec platnosti a povolený export, role **Správce** smí sdílet dál a přepis lze sdílet i se skupinou z adresáře nebo odkazem pro celou organizaci. Seznam přepisů ukazuje, co právě sdílíte a s kým. Sdílení i jeho jednotlivé části zapíná administrátor. Viz [Sdílení přepisů](sharing.md)
+- **Historie úprav** — každá uložená změna věty, mluvčího nebo názvu se zaznamená s autorem, časem a zněním před úpravou a po ní. Změnu vrátíte tlačítkem **Obnovit dřívější znění**. Viz [Přepisy](transcriptions.md)
+- **Export titulků SRT a VTT** přímo z webu. Které formáty se nabízejí, určuje administrátor. Viz [Export](export.md)
+- **Webhooky v automatizacích** — krok **Zavolat webhook** pošle po dokončení přepisu podepsaný signál bez obsahu například do Make, Zapier nebo Power Automate. Scénář si pak přepis vyzvedne přes API klíčem s oprávněním `automation`, který čte jen to, co webhook ohlásil. Viz [Automatizace](automations.md#webhook-endpoints)
+- **E-mailové upozornění bez obsahu** — krok automatizace **Poslat upozornění e-mailem** pošle jen odkaz na přepis, ne text shrnutí
+- **Parakeet Ultra 0.6B** — nový lokální model, dotrénovaná varianta modelu Parakeet se stejnou rychlostí a v našem měření češtiny s vyšší přesností. Viz [Modely](models.md)
+- **Jednotné přihlášení přes libovolného poskytovatele OpenID Connect** (Entra ID, Google Workspace, Keycloak, AD FS a další). Nastavuje administrátor, viz [Jednotné přihlášení (SSO)](../admin/sso.md)
+- **Měření přesnosti modelů** — manuál obsahuje opakovatelné měření českého přepisu na audioknize, poradě a projevech ze Sněmovny, včetně postupu, jak změřit vlastní model. Viz [Měření přesnosti modelů](../admin/benchmark.md)
+- **Soukromý vzdálený přístup přes Tailscale** — volitelná součást instalace pro administrátory. Viz [Tailscale](../admin/tailscale.md)
 - **API: volba metody přepisu při nahrání** — `POST /api/v1/recordings` přijímá v `meta` nepovinná pole `model` a `strategy` (jen `local` nebo `cloud`); nastavení organizace má vždy přednost a nepovolená volba vrátí `400 transcription method not allowed`. Odpověď `201` nově uvádí použitý `model` a `strategy`. Viz [Metoda přepisu](api.md#metoda-prepisu)
 - **API verze 1 (`/api/v1/`)** — kromě nahrávání umí API vypsat vaše přepisy, hledat v nich na serveru a číst jejich obsah po stránkách, třeba pro AI asistenta (například Claude přes MCP). Klíče mají oprávnění `read` a `upload`, administrátor API zapíná hlavním vypínačem a zabezpečený režim pro shrnutí čtení blokuje. Čtení funguje, jen pokud jste se do webu přihlásili v posledních 30 dnech. Popis API je také strojově čitelný (`/api/v1/openapi.json`). Viz [API přístup](api.md)
 
@@ -15,6 +24,13 @@
 
 ### Změněno
 
+- **Nastavení je rozdělené do sekcí** s postranní nabídkou: Obecné, Přepis, Soukromí a data, Automatizace, Šablony shrnutí a API klíče. Každá sekce má vlastní tlačítko pro uložení. Šablony shrnutí se přesunuly do Nastavení
+- **Účet propojený s SSO se už nepřihlásí heslem**, a to ani administrátor. Organizace si proto ponechává jednoho místního správce bez SSO
+- **SSO účty se vážou na identitu u poskytovatele, ne na e-mailovou adresu.** Přihlášení přes SSO s adresou existujícího účtu, který s touto identitou není propojený, aplikace odmítne; propojení povoluje administrátor
+- **Relace SSO bez úspěšné kontroly u poskytovatele končí** po době nastavené administrátorem (výchozí 8 hodin), a když poskytovatel tichou kontrolu odmítne, aplikace vás odhlásí
+- **Úprava už nepřepíše změnu, kterou mezitím uložil někdo jiný** (nebo vy v jiném okně). Editor ukáže aktuální znění věty a zeptá se, které ponechat
+- **E-mail se shrnutím a cloudová shrnutí z automatizací** vyžadují, abyste se v posledních 30 dnech přihlásili do webu (dobu nastavuje administrátor). Jinak se krok přeskočí a přijde vám jedno upozornění bez obsahu
+- **E-maily z aplikace mají nový vzhled** shodný s aplikací
 - **Nahrávání přes API dodržuje povolené metody přepisu.** Výchozí metodu, kterou nelze použít (organizace ji nepovoluje, jde o cloud v zabezpečeném režimu nebo model není nainstalovaný), nahradí povolený lokální model, který daný jazyk umí. Dřív se nepovolený výchozí model použil tak, jak byl uložen; jen nenainstalovaný lokální model skončil úlohou, která selhala. Když žádný povolený lokální model daný jazyk neumí, nahrání skončí `400 no transcription method available`. Požadavek bez `model` a `strategy`, jehož výchozí metodu nelze použít a jehož výchozí model jazyk neumí, nyní projde s jiným povoleným lokálním modelem, který jazyk umí (dřív `400`); když takový není, chyba je nově `no transcription method available` místo hlášky o jazyku. Pole `model` a `strategy` v `meta` se dřív ignorovala, nyní se čtou. Firmware zařízení nemusí nic měnit, ledaže výchozí metodu účtu už nelze použít
 - **Cloudový přepis čekající ve frontě se před spuštěním znovu ověří.** Když mezitím administrátor zapnul zabezpečený režim nebo cloudový model vypnul, přepis skončí chybou a zvuk k poskytovateli neodejde
 - **Nahrávka ze živého přepisu bez živého textu** se přepíše jen povolenou metodou. Jinak nahrávku z relace spuštěné lokálně přepíše vždy povolený lokální model; nahrávku z relace spuštěné v cloudu přepíše vaše výchozí metoda, pokud je povolená a jazyk umí, jinak povolený lokální model. Když prohlížeč po ztracené odpovědi nahrávku odešle znovu, dostane stejnou odpověď jako poprvé a nic se neuloží dvakrát; když úlohu nelze zařadit do fronty, nahrání skončí chybou, nic se neuloží a lze ho zopakovat
@@ -27,8 +43,39 @@
 
 ### Opraveno
 
+- **Živý přepis po výpadku spojení.** Relace po ztraceném spojení zůstávala „aktivní" až dva dny, nešlo se znovu připojit ani spustit nový živý přepis. Místo se teď uvolní hned, živý text po obnovení spojení pokračuje a výsledný přepis vzniká z celé nahrávky
+- Stránka nahrávání už nezůstane viset na „Nahrávám", když vás aplikace před nahráním odhlásila: řekne, že se nahrávka nenahrála, a nabídne ji ke stažení
+- Tlačítko **Nová šablona** na stránce šablon shrnutí nic nedělalo a potvrzení smazání šablony se nezobrazovalo
+- Uložení Nastavení už nevypne vaši volbu e-mailových upozornění, když jsou upozornění vypnutá pro celý web; změna jazyka rozhraní stránku hned načte v novém jazyce
+- Opakování nepovedené části přepisu modelem WhisperX se řídí povolenými metodami přepisu
+- Datum smazání u přepisu se řídí dobou uchování jeho vlastníka
 - **Model Canary 1B v2 vynechával části porad.** Při rychlém střídání mluvčích model občas předčasně ukončil výstup a celé pasáže chyběly (na testovací poradě asi 7 z 58 minut), i když se přepis tvářil jako dokončený. Canary teď přepisuje krátké úseky řeči (nejvýš 20 s). Chybovost na testovací poradě klesla z 29,6 % na 12,5 % a přepis je asi dvakrát rychlejší. (issue #9)
 - Nahrání přes API, které server odmítne, už po sobě nenechá uložený soubor
+
+## 0.7.0 — prosinec 2026
+
+### Přidáno
+
+- **Automatizace** (**Nastavení → Automatizace**) — po dokončení přepisu aplikace sama vytvoří shrnutí podle zvolené šablony a může vám ho poslat e-mailem. Spuštění lze omezit štítky a zdrojem nahrávky, automatizace lze řetězit a každá má historii běhů. Viz [Automatizace](automations.md)
+- **Více souborů najednou** — přehled, formulář nahrání i stránka Soubory přijmou až 10 souborů naráz; každý má vlastní průběh a tlačítko **Zkusit znovu**
+- **Administrace v češtině** s přepínačem jazyka
+- **Verze aplikace** v patičce a na stránce **O aplikaci**
+- Štítky lze zadat už na stránce nahrávání a při vytváření přepisu ze souboru
+- Hledání v přepisu najde i jména mluvčích
+
+### Změněno
+
+- **Nový vzhled celé aplikace**: horní lišta s přehledem, přepisy a soubory, přehled s panelem pro nový přepis a frontou zpracování, detail přepisu se seskupením podle mluvčích, připnutým přehrávačem a postranním panelem
+- **Úprava přepisu** má stejné rozložení jako detail; věta se upravuje kliknutím přímo na místě
+- **macOS na Apple Silicon** (experimentálně) — lokální přepis na grafickém čipu Macu
+- Limit nahrávání zvýšen z 10 na 30 souborů za hodinu
+
+### Opraveno
+
+- Seznam přepisů neobnovoval stav zpracování
+- Zprávy o průběhu zpracování se českým uživatelům zobrazovaly anglicky
+- Část dlouhé nahrávky, pro kterou model nevrátil žádný text, se z přepisu tiše vynechala; nyní je v přepisu uvedena jako chybějící úsek
+- Část přepisu obnovená opakováním mohla z výsledného přepisu vypadnout
 
 ## 0.6.0 — prosinec 2026
 
