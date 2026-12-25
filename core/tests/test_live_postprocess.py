@@ -101,7 +101,7 @@ class FlagSegmentsTest(SimpleTestCase):
         self.assertEqual(self.flagged([24, 60]), ['next', 'late'])
 
     def test_values_that_are_not_times_are_ignored(self):
-        self.assertEqual(self.flagged([None, 'x', float('nan'), float('inf'), {}, [1]]), [])
+        self.assertEqual(self.flagged([None, 'x', float('nan'), float('inf'), 10 ** 400, -1, True, {}, [1]]), [])
         self.assertEqual(self.flagged('15'), [])
 
     def test_no_segments(self):
