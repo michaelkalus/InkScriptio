@@ -44,3 +44,4 @@ Při našem testu zařízení na jedno nabití nepřetržitě nahrávalo 8 h 15 
 - [Webový portál](portal.md): stahování, hledání a nastavení z prohlížeče.
 - [Soubory na SD kartě](configuration.md): nastavení bez portálu a jiný přepisovač.
 - [Řešení potíží](troubleshooting.md)
+- [Sestavení ze zdroje](build.md): vlastní firmware z GitHubu.

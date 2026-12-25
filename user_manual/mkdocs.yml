@@ -91,11 +91,15 @@ nav:
       - Webový portál: go/portal.md
       - Soubory na SD kartě: go/configuration.md
       - Řešení potíží: go/troubleshooting.md
+      - Sestavení ze zdroje: go/build.md
 
 markdown_extensions:
   - admonition
   - pymdownx.details
   - pymdownx.superfences
+  - pymdownx.keys
+  - pymdownx.tabbed:
+      alternate_style: true
   - attr_list
   - md_in_html
 
@@ -159,6 +163,7 @@ plugins:
             Webový portál: Web portal
             Soubory na SD kartě: Files on the SD card
             Řešení potíží: Troubleshooting
+            Sestavení ze zdroje: Building from source
             Začínáme: Getting started
             Přihlášení: Signing in
             První kroky: First steps

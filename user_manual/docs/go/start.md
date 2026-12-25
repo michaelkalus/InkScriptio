@@ -11,6 +11,8 @@ Než začnete, podívejte se, [co budete potřebovat](index.md#co-budete-potrebo
 
 Instalace po vás nechce žádné heslo ani token. První instalace smaže celou paměť zařízení včetně továrního programu, SD kartu nechá beze změny.
 
+Chcete firmware upravit nebo si ho sestavit sami? Postup je na stránce [Sestavení ze zdroje](build.md).
+
 ## 2. Připojte WiFi { #wifi }
 
 Nenastavené zařízení vytvoří vlastní síť **InkScriptio-Go-Setup**. Její heslo ukazuje na displeji na řádku `PW` a každý kus má jiné.

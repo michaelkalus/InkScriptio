@@ -47,3 +47,4 @@ In our test the device recorded continuously for 8 h 15 min on one charge with t
 - [Web portal](portal.md): downloads, search and settings in a browser.
 - [Files on the SD card](configuration.md): settings without the portal, and other transcription servers.
 - [Troubleshooting](troubleshooting.md)
+- [Building from source](build.md): your own firmware from GitHub.

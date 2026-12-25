@@ -11,6 +11,8 @@ Before you start, check [what you need](index.md#co-budete-potrebovat). Insert t
 
 The installation does not ask for any password or token. The first installation erases the device's whole memory, including the factory program. It does not touch the SD card.
 
+Want to change the firmware or build it yourself? See [Building from source](build.md).
+
 ## 2. Connect Wi-Fi { #wifi }
 
 A device that has not been set up creates its own network, **InkScriptio-Go-Setup**. The display shows its password on the `PW` line, and every unit has a different one.
