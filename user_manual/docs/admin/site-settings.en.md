@@ -145,8 +145,8 @@ Secure mode turns cloud processing off. It has two independent switches:
 |---|---|---|
 | `live_streaming_enabled` | on | Turns live transcription on or off for everyone. |
 | `max_concurrent_live_sessions` | 3 | The most live sessions that can run at the same time across all users. A further session is refused. |
-| `enabled_live_local_models` | empty | Local models offered for live transcription. Only `large-v3`, `turbo` and `whisperx-large-v3` can stream. Empty means all enabled local models that can. |
-| `enabled_live_cloud_models` | empty | Cloud models offered for live transcription. Only `deepgram-nova3` can stream. |
+| `enabled_live_local_models` | empty | Local models offered for live transcription. Only `large-v3`, `turbo` and `whisperx-large-v3` can stream. Empty means all enabled local models that can. A model must be enabled in `enabled_local_models` too, otherwise it is not offered and the page says so next to it. `large-v3` and `whisperx-large-v3` use the same model live, so users see one entry. |
+| `enabled_live_cloud_models` | empty | Cloud models offered for live transcription. Only `deepgram-nova3` can stream; it must be enabled in `enabled_cloud_models` too. |
 
 Each user can have one live session at a time, independent of the site limit.
 Local live transcription runs in the `web` container, which is why that

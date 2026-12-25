@@ -7932,3 +7932,9 @@ msgstr "Živý přepis byl ukončen nastavením vaší organizace. Nahrávání 
 
 msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr "Mluvčí se nepodařilo rozpoznat, přepis proto nemá označení mluvčích."
+
+msgid "not enabled in Enabled local models, will not be offered"
+msgstr "není zapnutý v poli Povolené lokální modely, nebude se nabízet"
+
+msgid "not enabled in Enabled cloud models, will not be offered"
+msgstr "není zapnutý v poli Povolené cloudové modely, nebude se nabízet"

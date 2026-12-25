@@ -5,8 +5,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The record page offers Whisper Large v3 once. `large-v3` and `whisperx-large-v3` load the same model live; the key behind the entry is `whisperx-large-v3` when it is enabled (it also assigns speakers when the whole recording is transcribed again), otherwise `large-v3`. Only live models that can start now are offered: the files are present and, for cloud, the model is enabled in general too
+- Site settings mark a live model that is missing from the general list of enabled models: "not enabled in Enabled local models, will not be offered"
+- CI runs the live and recording tests on PostgreSQL as well; SQLite ignores row locks
+
 ### Fixed
 
+- Live transcription with WhisperX was refused with "Model is not enabled for live transcription" when `large-v3`, which it loads, was not enabled on its own. Only the chosen model has to be enabled; the loaded one has to be available. The live text of such a session is kept as well
+- Speakers were never assigned after a live transcription on PostgreSQL (`FOR UPDATE cannot be applied to the nullable side of an outer join`); the transcription stayed without speaker labels
+- Flags set during a live transcription were lost once text was on the screen, and when sentences of one speaker were merged. Every flag is now sent as a recording time and marks the sentence spoken at that time
 - Docker image build: the manual build step failed with `Pymdownx Highlight requires at least Pygments 2.20+`. The Dockerfile installs MkDocs with its newest dependencies and `requirements.txt` then put Pygments back to 2.19.2; Pygments is now 2.21.0 (which also covers the advisory fixed in 2.20.0). Version 0.8.0 does not build from scratch without this change
 
 ## [0.8.0] - 2026-12-22

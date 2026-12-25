@@ -159,6 +159,8 @@ def _merge_speaker_segments(segments: list) -> list:
             # Same speaker - merge
             current["end"] = seg["end"]
             current["text"] = current["text"] + " " + seg["text"]
+            if seg.get("flagged"):
+                current["flagged"] = True
         else:
             # Different speaker - save current and start new
             merged.append(current)
@@ -176,8 +178,6 @@ def assign_speakers_to_segments(segments: list, diarize_df) -> list:
     Assign speakers to segments based on maximum time overlap (segment-level).
     Used by Qwen3-ASR which does not have word-level timestamps for Czech.
     """
-    import pandas as pd
-
     if diarize_df is None or len(diarize_df) == 0:
         return segments
 
@@ -2298,7 +2298,8 @@ def post_process_live_recording(self, transcription_id: str):
         from django.db import transaction
         from core import revisions
         with transaction.atomic():
-            transcription = (Transcription.objects.select_for_update()
+            # of=self: PostgreSQL refuses to lock the nullable media_file join.
+            transcription = (Transcription.objects.select_for_update(of=('self',))
                              .select_related('media_file').get(id=transcription_id))
             before_segments = transcription.segments or []
             segments = before_segments

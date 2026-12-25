@@ -39,6 +39,7 @@ class ModelChoiceCheckboxWidget(forms.Widget):
 
     def __init__(self, known_choices=(), attrs=None):
         self.known_choices = list(known_choices)
+        self.notes = {}  # model key -> short note shown next to it
         super().__init__(attrs)
 
     def value_from_datadict(self, data, files, name):
@@ -68,10 +69,12 @@ class ModelChoiceCheckboxWidget(forms.Widget):
             '',
             '<label class="inkscriptio-model-checkbox">'
             '<input type="checkbox" name="{}" value="{}"{}> '
-            '<span class="inkscriptio-model-label">{}</span> <code>{}</code>'
+            '<span class="inkscriptio-model-label">{}{}</span> <code>{}</code>'
             '</label>',
             (
-                (name, key, mark_safe(' checked') if key in selected_set else '', label, key)
+                (name, key, mark_safe(' checked') if key in selected_set else '', label,
+                 format_html('<small class="inkscriptio-model-note">{}</small>', self.notes[key])
+                 if key in self.notes else '', key)
                 for key, label in self.known_choices
             ),
         )

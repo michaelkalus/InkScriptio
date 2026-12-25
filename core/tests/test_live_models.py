@@ -1,7 +1,11 @@
+from unittest.mock import patch
+
 from django.test import TestCase
+from django.utils import translation
 from django.contrib.auth.models import User
 from core.models import MediaFile, Transcription, LiveSession, SiteSettings
 import uuid
+from core.streaming.live_models import offered_cloud, offered_local
 
 
 class MediaFileSourceTest(TestCase):
@@ -113,3 +117,47 @@ class SiteSettingsLiveModelChoicesTest(TestCase):
         choices = settings.get_live_local_model_choices()
         model_keys = [k for k, v in choices]
         self.assertEqual(set(model_keys), {'turbo', 'large-v3'})
+
+
+class OfferedLiveModelsTest(TestCase):
+    """The record page offers only what can start, and each loaded model once."""
+
+    def setUp(self):
+        self.site = SiteSettings.get()
+        self.missing = set()
+        patcher = patch('core.transcription_policy.is_whisper_model_available',
+                        side_effect=lambda key: key not in self.missing)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def local(self, **fields):
+        for name, value in fields.items():
+            setattr(self.site, name, value)
+        return [(key, str(label)) for key, label in offered_local(self.site)]
+
+    def test_large_v3_is_offered_once(self):
+        with translation.override('en'):
+            offered = self.local()
+        self.assertEqual(sorted(offered), [
+            ('turbo', 'Whisper Large v3 Turbo (Local - Recommended)'),
+            ('whisperx-large-v3', 'Whisper Large v3 (Local)'),
+        ])
+
+    def test_plain_large_v3_when_whisperx_is_not_enabled(self):
+        self.assertEqual([k for k, _ in self.local(enabled_local_models=['large-v3', 'turbo'])],
+                         ['large-v3', 'turbo'])
+
+    def test_order_follows_the_administrator(self):
+        self.assertEqual(
+            [k for k, _ in self.local(enabled_live_local_models=['large-v3', 'turbo', 'whisperx-large-v3'])],
+            ['whisperx-large-v3', 'turbo'])
+
+    def test_missing_files_are_not_offered(self):
+        self.missing = {'large-v3'}
+        self.assertEqual([k for k, _ in self.local()], ['turbo'])
+
+    def test_cloud_model_must_be_enabled_in_general(self):
+        self.site.enabled_live_cloud_models = ['deepgram-nova3']
+        self.assertEqual([k for k, _ in offered_cloud(self.site)], ['deepgram-nova3'])
+        self.site.enabled_cloud_models = ['openai-whisper']
+        self.assertEqual(offered_cloud(self.site), [])
