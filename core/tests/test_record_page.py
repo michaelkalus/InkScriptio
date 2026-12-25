@@ -46,3 +46,9 @@ class RecordPageSignedOutUploadTest(TestCase):
         self.assertIn('xhr.responseURL', html)
         self.assertIn('reject(new Error(i18n.signedOutDuringUpload))', html)
         self.assertNotIn('resolve(JSON.parse(xhr.responseText))', html)
+
+    def test_every_flag_is_sent_as_a_recording_time(self):
+        html = self._page('en')
+        body = html[html.index('flagCurrentMoment() {'):html.index('pauseRecording() {')]
+        self.assertIn('this.pendingFlagTimestamps.push(', body)
+        self.assertNotIn('else', body)

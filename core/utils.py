@@ -1,6 +1,7 @@
 """
 Utility functions for the core app.
 """
+import math
 import os
 import re
 import logging
@@ -1001,6 +1002,26 @@ def check_celery_worker_available(queue: str, timeout: float = 1.0) -> bool:
 def normalize_tag_name(name):
     """Normalize one tag name: no NUL characters, stripped, lowercased, max 50 chars."""
     return (name or '').replace('\x00', '').strip().lower()[:50]
+
+
+def flag_segments(segments, times):
+    """Flag, in place, the sentence spoken at each recording time (seconds).
+
+    In a gap between sentences the closest one is flagged. The times come from the
+    browser: anything that is not a finite number is ignored.
+    """
+    if not segments or not isinstance(times, list):
+        return
+
+    def distance(segment, moment):
+        start = segment.get('start') or 0
+        end = max(segment.get('end') or start, start)
+        return max(start - moment, moment - end, 0)
+
+    for moment in times:
+        if isinstance(moment, bool) or not isinstance(moment, (int, float)) or not math.isfinite(moment):
+            continue
+        min(segments, key=lambda segment: distance(segment, moment))['flagged'] = True
 
 
 def attach_tags_from_string(transcription, owner, raw):
