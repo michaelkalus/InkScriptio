@@ -17,7 +17,7 @@ Each device creates its own random password at first start. Once you set a diffe
 
 The list shows the newest recordings first. In it you can:
 
-- filter meetings and tasks,
+- filter by [type](#typy),
 - **search the transcripts**, with or without diacritics,
 - open a detail, read and copy the transcript,
 - download the audio (WAV) or the transcript (TXT),
@@ -37,6 +37,22 @@ The list shows the newest recordings first. In it you can:
 | Web portal | On | Once turned off, it can only be turned on in the [`device.txt`](configuration.md#device-txt) file on the card |
 
 The device restarts after saving. Settings cannot be saved while it is recording or uploading; try again in a moment.
+
+## Recording types { #typy }
+
+Under **Settings → Recording types** you can change the types to suit you. There can be up to 8 and at least one has to remain. You can delete `Meeting` and `Todo` too.
+
+- **Name** has 1 to 16 characters: letters without accents, digits, space, `-` and `_`.
+- **Keep the audio on the server:** when this is off, InkScriptio deletes the audio after a successful transcription. The audio on the SD card always stays.
+- **Add a type** adds a new row.
+- **Delete the type** marks the type for deletion, **Undo** cancels it.
+
+Changes apply only after you press **Save and restart**. They cannot be saved while the device is recording or uploading.
+
+A change applies only to new recordings; older ones keep their tag and their audio setting. Deleting a type deletes no recording: its recordings disappear from the list on the display, and in the portal you find them under **Other**.
+
+!!! note "The list of types is on the SD card"
+    On a new card `Meeting` and `Todo` are created again. Set up your own types again after changing the card.
 
 ## Server { #server }
 

@@ -15,7 +15,7 @@ Zvuk se průběžně ukládá na SD kartu (WAV, 16 kHz, mono). Zařízení nahr�
 
 Nahrávky se odesílají samy, jedna po druhé. Bez WiFi čekají na kartě. Když spojení vypadne a samo se neobnoví, zařízení uspěte podržením **+/KEY** a probuďte tlačítkem **PWR**.
 
-V InkScriptiu nahrávka dostane název podle [názvu zařízení](configuration.md#server-txt) a čísla, například `noter-01 rec_0074`, a [štítek podle režimu](controls.md#rezimy). Přepis se v zařízení uloží jako prostý text. Pozdější úpravy v InkScriptiu se do zařízení nepřenášejí.
+V InkScriptiu nahrávka dostane název podle [názvu zařízení](configuration.md#server-txt) a čísla, například `noter-01 rec_0074`, a [štítek podle typu](controls.md#typy). Přepis se v zařízení uloží jako prostý text. Pozdější úpravy v InkScriptiu se do zařízení nepřenášejí.
 
 ## Stavy nahrávek { #stavy }
 
@@ -41,7 +41,7 @@ Maže se **jen ze zařízení**. Co je na serveru, tam zůstane a smažete to v 
 
 | Složka na SD kartě | Obsah |
 |---|---|
-| `recordings` | Zvuk: `rec_0052.wav` (schůzky), `task_0007.wav` (úkoly) |
+| `recordings` | Zvuk: `rec_0052.wav`; úkoly ze staršího firmwaru `task_0007.wav` |
 | `transcripts` | Přepisy: `rec_0052.txt` |
 | `system` | Pomocné soubory zařízení |
 

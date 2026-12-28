@@ -17,7 +17,7 @@ Každé zařízení si při prvním spuštění vytvoří vlastní náhodné hes
 
 Seznam řadí nahrávky od nejnovější a jde v něm:
 
-- filtrovat schůzky a úkoly,
+- filtrovat podle [typu](#typy),
 - **hledat v přepisech**, i bez diakritiky,
 - otevřít detail, přečíst a zkopírovat přepis,
 - stáhnout zvuk (WAV) nebo přepis (TXT),
@@ -37,6 +37,22 @@ Seznam řadí nahrávky od nejnovější a jde v něm:
 | Webový portál | Zapnutý | Vypnutý portál zapnete už jen v souboru [`device.txt`](configuration.md#device-txt) na kartě |
 
 Po uložení se zařízení restartuje. Během nahrávání nebo odesílání nastavení uložit nejde, zkuste to za chvíli.
+
+## Typy nahrávek { #typy }
+
+V **Nastavení → Typy nahrávek** si typy upravíte podle sebe. Může jich být nejvýš 8 a aspoň jeden musí zůstat. Smazat jde i `Meeting` a `Todo`.
+
+- **Název** má 1 až 16 znaků: písmena bez diakritiky, číslice, mezera, `-` a `_`.
+- **Ukládat zvuk na serveru:** když volbu vypnete, InkScriptio zvuk po úspěšném přepisu smaže. Na SD kartě zůstane vždy.
+- **Přidat typ** přidá nový řádek.
+- **Smazat typ** označí typ ke smazání, **Vrátit** to zruší.
+
+Změny platí až po stisku **Uložit a restartovat**. Během nahrávání nebo odesílání uložit nejdou.
+
+Změna platí jen pro nové nahrávky, starší si nechají svůj štítek i volbu ukládání zvuku. Smazání typu nesmaže žádnou nahrávku: jeho nahrávky zmizí ze seznamu na displeji a v portálu je najdete pod **Ostatní**.
+
+!!! note "Seznam typů je na SD kartě"
+    Na nové kartě se vytvoří znovu `Meeting` a `Todo`. Vlastní typy pak nastavte znovu.
 
 ## Server { #server }
 

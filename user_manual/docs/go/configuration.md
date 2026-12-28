@@ -35,9 +35,9 @@ language=cs
 | `token` | [API klíč](start.md#api-klic) z InkScriptia |
 | `device_id` | Název zařízení, kterým začínají názvy nahrávek v InkScriptiu. Když ho nevyplníte, zařízení použije vlastní, například `go-3f9a`. Každému zařízení dejte jiný. |
 | `language` | Jazyk nahrávek, výchozí `cs` |
-| `tags` | Štítky navíc oddělené čárkou. Štítek režimu se přidává sám. |
+| `tags` | Štítky navíc oddělené čárkou. Štítek [typu nahrávky](controls.md#typy) se přidává sám. |
 | `notify_on_completion` | `true` = InkScriptio pošle po dokončení e-mail (výchozí) |
-| `delete_after_transcription` | `true` = InkScriptio po přepisu smaže svou kopii zvuku. Výchozí je `false`. |
+| `delete_after_transcription` | `true` = InkScriptio po přepisu smaže svou kopii zvuku. Výchozí je `false`. Platí jen jako výchozí volba typu `Meeting`, když se na kartě poprvé vytváří seznam typů. Potom se ukládání zvuku nastavuje u každého typu v [portálu](portal.md#typy). |
 
 ## Jiný přepisovač { #jiny-prepisovac }
 

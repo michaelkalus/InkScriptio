@@ -35,9 +35,9 @@ language=en
 | `token` | [API key](start.md#api-klic) from InkScriptio |
 | `device_id` | Device name, used at the start of recording names in InkScriptio. If you leave it out, the device uses its own, for example `go-3f9a`. Give each device a different one. |
 | `language` | Language of the recordings, default `cs` (Czech) |
-| `tags` | Extra tags separated by commas. The mode's tag is added automatically. |
+| `tags` | Extra tags separated by commas. The tag of the [recording type](controls.md#typy) is added automatically. |
 | `notify_on_completion` | `true` = InkScriptio sends an email when done (default) |
-| `delete_after_transcription` | `true` = InkScriptio deletes its copy of the audio after transcribing. The default is `false`. |
+| `delete_after_transcription` | `true` = InkScriptio deletes its copy of the audio after transcribing. The default is `false`. It only sets the initial choice for `Meeting` when the list of types is first created on the card. After that, keeping the audio is set for each type in the [portal](portal.md#typy). |
 
 ## Another transcription server { #jiny-prepisovac }
 

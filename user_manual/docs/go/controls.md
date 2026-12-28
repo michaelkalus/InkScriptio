@@ -10,33 +10,37 @@ Zařízení se ovládá dvěma tlačítky: **PWR** a **+/KEY**.
 | Otevřít menu, vybrat, zpět z detailu | krátce **PWR** |
 | Zpět na domovskou obrazovku | dvakrát **PWR** |
 | Další položka nebo další část textu | krátce **+/KEY** |
-| Přepnout schůzky a úkoly | dvakrát **+/KEY** |
+| Přepnout [typ nahrávky](#typy) | dvakrát **+/KEY** |
 | Uspat | podržet **+/KEY** |
 | Probudit | krátce **PWR** |
 
 - Když je displej zhasnutý, první krátký stisk ho jen rozsvítí. Podržení **PWR** spustí nebo ukončí nahrávání i potmě.
-- Během nahrávání nejde zařízení uspat ani přepnout režim.
+- Během nahrávání nejde zařízení uspat ani přepnout typ.
 - S připojeným USB kabelem se zařízení podržením **+/KEY** jen uspí, úplně se nevypne.
 
 ## Menu { #menu }
 
 | Položka | Co ukáže |
 |---|---|
-| **Nahravky** | Seznam 64 nejnovějších nahrávek zvoleného režimu a jejich přepisy |
+| **Nahravky** | Seznam 64 nejnovějších nahrávek zvoleného typu a jejich přepisy |
 | **Portal** | Adresu, jméno a heslo webového portálu, po stisku **+/KEY** QR kód |
 | **Info** | Verzi firmwaru |
 | **Zpet** | Domovskou obrazovku |
 
 V seznamu se posouváte tlačítkem **+/KEY** a **PWR** otevře přepis. Dlouhý text listujete **+/KEY**, konec označuje `[konec]`.
 
-## Režimy { #rezimy }
+## Typy nahrávek { #typy }
 
-| Režim | K čemu je | Štítek v InkScriptiu |
+Každá nahrávka má typ. Na začátku jsou připravené dva:
+
+| Typ | K čemu je | Zvuk na serveru |
 |---|---|---|
-| `MEETING` | Schůzky | `schuzka` |
-| `UKOLY` | Krátké mluvené úkoly a poznámky | `ukol` |
+| `Meeting` | Schůzky | Zůstane |
+| `Todo` | Krátké mluvené úkoly a poznámky | Po úspěšném přepisu se smaže |
 
-Nahrává se v obou stejně. Každý režim má na displeji vlastní seznam a nahrávky dostanou jiný štítek. Odesílání úkolů do úkolovníku zatím součástí není.
+Další typ vyberete dvojím stiskem **+/KEY**. Jeho název je nahoře na displeji, podle něj se řídí i seznam nahrávek a zařízení si ho pamatuje i po restartu. Název typu dostane nahrávka v InkScriptiu jako štítek, psaný malými písmeny.
+
+Vlastní typy přidáte v [portálu](portal.md#typy). Odesílání úkolů do úkolovníku zatím součástí není.
 
 ## Ukazatel mikrofonu { #mikrofon }
 

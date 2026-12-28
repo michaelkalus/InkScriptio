@@ -10,33 +10,37 @@ The device has two buttons to work with: **PWR** and **+/KEY**.
 | Open the menu, select, go back from a detail | press **PWR** |
 | Back to the home screen | press **PWR** twice |
 | Next item or next part of the text | press **+/KEY** |
-| Switch between meetings and tasks | press **+/KEY** twice |
+| Switch the [recording type](#typy) | press **+/KEY** twice |
 | Put to sleep | hold **+/KEY** |
 | Wake up | press **PWR** |
 
 - When the display is off, the first short press only turns it on. Holding **PWR** starts or stops recording even in the dark.
-- While recording, the device cannot be put to sleep or switched to the other mode.
+- While recording, the device cannot be put to sleep or switched to another type.
 - With the USB cable plugged in, holding **+/KEY** only puts the device to sleep; it does not switch off completely.
 
 ## Menu { #menu }
 
 | Item | What it shows |
 |---|---|
-| **Nahravky** (recordings) | The 64 newest recordings of the current mode and their transcripts |
+| **Nahravky** (recordings) | The 64 newest recordings of the selected type and their transcripts |
 | **Portal** | The web portal's address, user name and password, and a QR code after pressing **+/KEY** |
 | **Info** | The firmware version |
 | **Zpet** (back) | The home screen |
 
 In the list, **+/KEY** moves down and **PWR** opens the transcript. Page through a long text with **+/KEY**; `[konec]` marks the end.
 
-## Modes { #rezimy }
+## Recording types { #typy }
 
-| Mode | What it is for | Tag in InkScriptio |
+Every recording has a type. Two are ready to start with:
+
+| Type | What it is for | Audio on the server |
 |---|---|---|
-| `MEETING` | Meetings | `schuzka` |
-| `UKOLY` (tasks) | Short spoken tasks and notes | `ukol` |
+| `Meeting` | Meetings | Kept |
+| `Todo` | Short spoken tasks and notes | Deleted after a successful transcription |
 
-Recording works the same in both. Each mode has its own list on the display and its recordings get a different tag. Sending tasks to a task manager is not included yet.
+Press **+/KEY** twice to select the next type. Its name is at the top of the display, the list of recordings follows it, and the device remembers it after a restart. In InkScriptio the recording gets the name of the type as a tag, in lowercase.
+
+Add your own types in the [portal](portal.md#typy). Sending tasks to a task manager is not included yet.
 
 ## Microphone indicator { #mikrofon }
 

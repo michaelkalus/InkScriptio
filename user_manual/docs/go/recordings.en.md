@@ -15,7 +15,7 @@ Audio is saved to the SD card as you go (WAV, 16 kHz, mono). The device records 
 
 Recordings are sent automatically, one after another. Without Wi-Fi they wait on the card. If the connection drops and does not come back on its own, put the device to sleep by holding **+/KEY** and wake it with **PWR**.
 
-In InkScriptio the recording is named after the [device name](configuration.md#server-txt) and its number, for example `noter-01 rec_0074`, and gets a [tag based on the mode](controls.md#rezimy). The device saves the transcript as plain text. Later edits in InkScriptio are not copied to the device.
+In InkScriptio the recording is named after the [device name](configuration.md#server-txt) and its number, for example `noter-01 rec_0074`, and gets a [tag based on its type](controls.md#typy). The device saves the transcript as plain text. Later edits in InkScriptio are not copied to the device.
 
 ## Recording states { #stavy }
 
@@ -41,7 +41,7 @@ This deletes **only from the device**. Whatever is on the server stays there; de
 
 | Folder on the SD card | Contents |
 |---|---|
-| `recordings` | Audio: `rec_0052.wav` (meetings), `task_0007.wav` (tasks) |
+| `recordings` | Audio: `rec_0052.wav`; tasks made by older firmware `task_0007.wav` |
 | `transcripts` | Transcripts: `rec_0052.txt` |
 | `system` | The device's helper files |
 
