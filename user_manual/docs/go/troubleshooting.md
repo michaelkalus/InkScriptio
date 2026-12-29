@@ -54,9 +54,9 @@ Nejčastěji je řeč slabá nebo je kolem hluk. Dejte zařízení blíž k mluv
 - **Stahuje se jiný zvuk?** Detail nahrávky to ukáže. Počkejte, nebo zvolte **Zastavit stahování**.
 - **Máte stránku otevřenou dlouho?** Odkaz na zvuk mohl vypršet, načtěte ji znovu.
 
-## Displej ukazuje Chyba paměti { #chyba-pameti }
+## Displej ukazuje Memory error { #chyba-pameti }
 
-Zařízení neumí přečíst uložené nastavení. Nahrávky na kartě jsou v pořádku. Na [stránce instalace](https://inkscriptio.cz/cs/go) zvolte čistou instalaci a WiFi pak nastavte znovu.
+To znamená chybu paměti: zařízení neumí přečíst uložené nastavení, tedy ani zvolený jazyk, a proto je nadpis vždy anglicky. Nahrávky na kartě jsou v pořádku. Na [stránce instalace](https://inkscriptio.cz/cs/go) zvolte čistou instalaci a WiFi pak nastavte znovu.
 
 ## Displej ukazuje SOUBORY V KOŘENI { #soubory-v-koreni }
 
