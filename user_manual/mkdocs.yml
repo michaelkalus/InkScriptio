@@ -38,8 +38,8 @@ theme:
 
 # Czech is the default language (page.md); English pages are the page.en.md
 # files next to the Czech ones and are built into en/.
-# Two audiences: user/ for people who work in the application, admin/ for
-# people who install and operate it.
+# Three parts: user/ for people who work in the application, admin/ for
+# people who install and operate it, go/ for owners of the pocket recorder.
 # Nav titles are translated in plugins.i18n.languages[en].nav_translations.
 nav:
   # "/#" instead of "/": mkdocs-static-i18n 1.3 crashes on a bare "/" nav link.
@@ -83,11 +83,23 @@ nav:
       - Měření přesnosti: admin/benchmark.md
       - Provoz: admin/operations.md
       - Soukromí a tok dat: admin/privacy-and-data-flow.md
+  - InkScriptio Go:
+      - Přehled: go/index.md
+      - Začínáme: go/start.md
+      - Ovládání: go/controls.md
+      - Nahrávky a přepisy: go/recordings.md
+      - Webový portál: go/portal.md
+      - Soubory na SD kartě: go/configuration.md
+      - Řešení potíží: go/troubleshooting.md
+      - Sestavení ze zdroje: go/build.md
 
 markdown_extensions:
   - admonition
   - pymdownx.details
   - pymdownx.superfences
+  - pymdownx.keys
+  - pymdownx.tabbed:
+      alternate_style: true
   - attr_list
   - md_in_html
 
@@ -146,6 +158,12 @@ plugins:
             Měření přesnosti: Measuring accuracy
             Provoz: Operations
             Soukromí a tok dat: Privacy and data flow
+            Ovládání: Controls
+            Nahrávky a přepisy: Recordings and transcripts
+            Webový portál: Web portal
+            Soubory na SD kartě: Files on the SD card
+            Řešení potíží: Troubleshooting
+            Sestavení ze zdroje: Building from source
             Začínáme: Getting started
             Přihlášení: Signing in
             První kroky: First steps

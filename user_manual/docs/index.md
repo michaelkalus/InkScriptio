@@ -1,6 +1,6 @@
 # Dokumentace InkScriptio
 
-InkScriptio je aplikace pro přepis zvukových a video nahrávek na text, kterou si organizace provozuje na vlastním serveru. Dokumentace má dvě části podle toho, co s aplikací děláte.
+InkScriptio je aplikace pro přepis zvukových a video nahrávek na text, kterou si organizace provozuje na vlastním serveru. Dokumentace má části podle toho, co s aplikací děláte, a samostatnou část pro kapesní nahrávač InkScriptio Go.
 
 <div class="grid cards" markdown>
 
@@ -19,6 +19,14 @@ InkScriptio je aplikace pro přepis zvukových a video nahrávek na text, kterou
     Pro ty, kdo aplikaci instalují a provozují: instalace přes Docker Compose, konfigurace modelů, SSO a e-mailu, hardware, zálohy a aktualizace.
 
     [Instalace](admin/installation.md) · [Přehled pro správce](admin/index.md)
+
+-   **InkScriptio Go**
+
+    ---
+
+    Pro majitele kapesního nahrávače: instalace firmwaru, WiFi, ovládání, webový portál zařízení a řešení potíží.
+
+    [Začínáme](go/start.md) · [Přehled zařízení](go/index.md)
 
 </div>
 
