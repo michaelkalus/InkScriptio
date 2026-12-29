@@ -1,6 +1,6 @@
 # Webový portál zařízení
 
-Portál je webová stránka, která běží přímo v zařízení. Stáhnete z ní nahrávky a změníte nastavení.
+Portál je webová stránka, která běží přímo v zařízení. Přehrajete a stáhnete v ní nahrávky a změníte nastavení.
 
 ## Přihlášení { #prihlaseni }
 
@@ -20,8 +20,20 @@ Seznam řadí nahrávky od nejnovější a jde v něm:
 - filtrovat podle [typu](#typy),
 - **hledat v přepisech**, i bez diakritiky,
 - otevřít detail, přečíst a zkopírovat přepis,
+- [přehrát zvuk](#prehravani) přímo v prohlížeči,
 - stáhnout zvuk (WAV) nebo přepis (TXT),
 - [smazat nahrávku](recordings.md#mazani) nebo získat smazaný přepis znovu.
+
+## Přehrávání { #prehravani }
+
+Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její délku. V nahrávce můžete libovolně přetáčet, i když je dlouhá. Zvuk hraje v počítači nebo telefonu, ne v zařízení.
+
+- **Zařízení má přednost.** Když začnete nahrávat, uspíte ho nebo ho restartujete, zvuk se přestane načítat. Prohlížeč může ještě chvíli hrát to, co už má stažené. Pak stránku načtěte znovu.
+- **Při stahování se nepřehrává.** Zařízení posílá vždy jen jeden zvuk, a to i když stahuje někdo jiný. Detail nahrávky ukáže, co se stahuje a kolik procent je hotovo. Tlačítkem **Zastavit stahování** ho ukončíte.
+- **Odkaz na zvuk po čase vyprší:** pro přehrávání za 6 hodin, pro stažení za hodinu a vždy po restartu zařízení. Stačí načíst stránku znovu.
+
+!!! tip "Stahování na iPhonu"
+    Na iPhonu může stahování běžet dál, i když stránku zavřete. Když se jinde zvuk nenačítá, podívejte se do detailu nahrávky, jestli se něco nestahuje.
 
 ## Nastavení { #nastaveni }
 

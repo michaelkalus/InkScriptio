@@ -41,7 +41,14 @@ Pokud jste chybu opravili jen na serveru, například zvýšením limitu, smažt
 
 ## Přepis je prázdný nebo nesmyslný { #spatny-prepis }
 
-Nejčastěji je řeč slabá nebo je kolem hluk. Dejte zařízení blíž k mluvčím a sledujte [ukazatel mikrofonu](controls.md#mikrofon). Zvuk si stáhněte v portálu a poslechněte. Zkontrolujte i jazyk nahrávek v souboru [`server.txt`](configuration.md#server-txt).
+Nejčastěji je řeč slabá nebo je kolem hluk. Dejte zařízení blíž k mluvčím a sledujte [ukazatel mikrofonu](controls.md#mikrofon). Nahrávku si [přehrajte v portálu](portal.md#prehravani). Zkontrolujte i jazyk nahrávek v souboru [`server.txt`](configuration.md#server-txt).
+
+## Nahrávku nejde v portálu přehrát { #prehravani }
+
+- **Spí zařízení?** Probuďte ho tlačítkem **PWR** a stránku načtěte znovu.
+- **Právě nahrává?** Počkejte, až nahrávka skončí, a stránku načtěte znovu.
+- **Stahuje se jiný zvuk?** Detail nahrávky to ukáže. Počkejte, nebo zvolte **Zastavit stahování**.
+- **Máte stránku otevřenou dlouho?** Odkaz na zvuk mohl vypršet, načtěte ji znovu.
 
 ## Displej ukazuje Chyba pameti { #chyba-pameti }
 

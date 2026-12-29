@@ -1,6 +1,6 @@
 # The device's web portal
 
-The portal is a web page that runs on the device itself. Use it to download recordings and change settings. Its labels are in Czech.
+The portal is a web page that runs on the device itself. Use it to play and download recordings and change settings. Its labels are in Czech.
 
 ## Signing in { #prihlaseni }
 
@@ -20,8 +20,20 @@ The list shows the newest recordings first. In it you can:
 - filter by [type](#typy),
 - **search the transcripts**, with or without diacritics,
 - open a detail, read and copy the transcript,
+- [play the audio](#prehravani) right in the browser,
 - download the audio (WAV) or the transcript (TXT),
 - [delete a recording](recordings.md#mazani) or get a deleted transcript again.
+
+## Playback { #prehravani }
+
+The player is in the recording's detail, where you also find its length next to the date and size. You can jump anywhere in a recording, even a long one. The sound plays on your computer or phone, not on the device.
+
+- **The device goes first.** When you start recording, put it to sleep or restart it, the audio stops loading. The browser may keep playing what it has already loaded for a while. Then load the page again.
+- **No playback during a download.** The device sends only one audio file at a time, even when someone else is downloading. The recording's detail shows what is being downloaded and the percentage done. **Stop the download** ends it.
+- **Links to the audio expire:** after 6 hours for playback, after an hour for a download, and always when the device restarts. Just load the page again.
+
+!!! tip "Downloading on an iPhone"
+    On an iPhone a download may continue even after you close the page. If audio does not load elsewhere, check the recording's detail to see whether something is being downloaded.
 
 ## Settings (*Nastaveni*) { #nastaveni }
 

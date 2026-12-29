@@ -44,7 +44,7 @@ In our test the device recorded continuously for 8 h 15 min on one charge with t
 - [Getting started](start.md): installation, Wi-Fi, server and the first recording.
 - [Controls](controls.md): buttons, menu and display messages.
 - [Recordings and transcripts](recordings.md): uploading, states and deleting.
-- [Web portal](portal.md): downloads, search and settings in a browser.
+- [Web portal](portal.md): playback, downloads, search and settings in a browser.
 - [Files on the SD card](configuration.md): settings without the portal, and other transcription servers.
 - [Troubleshooting](troubleshooting.md)
 - [Building from source](build.md): your own firmware from GitHub.

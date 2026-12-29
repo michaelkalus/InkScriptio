@@ -41,7 +41,14 @@ If you fixed the problem only on the server, for example by raising the limit, d
 
 ## The transcript is empty or makes no sense { #spatny-prepis }
 
-Usually the speech is too quiet or there is noise around. Move the device closer to the speakers and watch the [microphone indicator](controls.md#mikrofon). Download the audio in the portal and listen to it. Also check the recording language in [`server.txt`](configuration.md#server-txt).
+Usually the speech is too quiet or there is noise around. Move the device closer to the speakers and watch the [microphone indicator](controls.md#mikrofon). [Play the recording in the portal](portal.md#prehravani). Also check the recording language in [`server.txt`](configuration.md#server-txt).
+
+## A recording does not play in the portal { #prehravani }
+
+- **Is the device asleep?** Wake it with **PWR** and load the page again.
+- **Is it recording?** Wait until the recording ends and load the page again.
+- **Is other audio being downloaded?** The recording's detail shows it. Wait, or choose **Stop the download**.
+- **Has the page been open for a long time?** The link to the audio may have expired; load the page again.
 
 ## The display says Chyba pameti { #chyba-pameti }
 
