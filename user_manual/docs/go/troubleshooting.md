@@ -11,9 +11,13 @@
 
 Nejčastěji je to kabelem, který umí jen nabíjet. Zkuste jiný a připojte ho přímo do počítače, ne přes rozbočovač. Spící zařízení se v seznamu také neukáže, probuďte ho tlačítkem **PWR**. Když se připojení nedaří ani tak, stránka instalace nabídne ruční nahrávací režim s postupem.
 
+## Zařízení mluví jiným jazykem { #jazyk }
+
+V portálu otevřete **Settings** (Nastavení), v poli **Language** vyberte jazyk a zvolte **Save and restart** (Uložit a restartovat). Podrobnosti jsou v části [Jazyk](portal.md#jazyk).
+
 ## Zařízení nevidí SD kartu { #sd-karta }
 
-Displej hlásí `CHYBI KARTA` nebo `KARTA NEJDE CIST`. Kartu vyndejte a znovu vložte, zařízení se pak samo restartuje. Karta musí být naformátovaná na **FAT32**. Karty větší než 32 GB bývají z obchodu ve formátu exFAT, který zařízení nepodporuje.
+Displej hlásí `CHYBÍ KARTA` nebo `KARTA NEJDE ČÍST`. Kartu vyndejte a znovu vložte, zařízení se pak samo restartuje. Karta musí být naformátovaná na **FAT32**. Karty větší než 32 GB bývají z obchodu ve formátu exFAT, který zařízení nepodporuje.
 
 !!! warning "Formátování smaže všechno na kartě"
     Nahrávky si předtím zkopírujte do počítače.
@@ -27,9 +31,9 @@ Displej hlásí `CHYBI KARTA` nebo `KARTA NEJDE CIST`. Kartu vyndejte a znovu vl
 
 ## Neznám heslo portálu { #heslo-portalu }
 
-Heslo ukazuje **MENU → Portal**. Když je tam `vlastni`, nastavil ho někdo ručně: v počítači smažte ze souboru `device.txt` na SD kartě řádek `web_pass=` a zařízení restartujte. Platit pak bude heslo z displeje.
+Heslo ukazuje **MENU → Portál**. Když je tam `vlastní`, nastavil ho někdo ručně: v počítači smažte ze souboru `device.txt` na SD kartě řádek `web_pass=` a zařízení restartujte. Platit pak bude heslo z displeje.
 
-## Přepis selhal { #prepis-selhal }
+## Chyba přepisu { #prepis-selhal }
 
 Nahrávka zůstává na kartě. Výpadky sítě a serveru zařízení opakuje samo, po opakovaném neúspěchu zhruba za hodinu. Když server nahrávku odmítne, zkontrolujte:
 
@@ -50,11 +54,11 @@ Nejčastěji je řeč slabá nebo je kolem hluk. Dejte zařízení blíž k mluv
 - **Stahuje se jiný zvuk?** Detail nahrávky to ukáže. Počkejte, nebo zvolte **Zastavit stahování**.
 - **Máte stránku otevřenou dlouho?** Odkaz na zvuk mohl vypršet, načtěte ji znovu.
 
-## Displej ukazuje Chyba pameti { #chyba-pameti }
+## Displej ukazuje Chyba paměti { #chyba-pameti }
 
 Zařízení neumí přečíst uložené nastavení. Nahrávky na kartě jsou v pořádku. Na [stránce instalace](https://inkscriptio.cz/cs/go) zvolte čistou instalaci a WiFi pak nastavte znovu.
 
-## Displej ukazuje SOUBORY V KORENI { #soubory-v-koreni }
+## Displej ukazuje SOUBORY V KOŘENI { #soubory-v-koreni }
 
 Na kartě jsou nahrávky ze staršího firmwaru, který je neukládal do složek. Zařízení je nemaže ani neodesílá. V počítači kartu nejdřív zálohujte a pak je přesuňte skriptem `sd-presun.sh` ze zdrojového kódu firmwaru.
 

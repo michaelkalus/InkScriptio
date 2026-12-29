@@ -15,11 +15,11 @@ Want to change the firmware or build it yourself? See [Building from source](bui
 
 ## 2. Connect Wi-Fi { #wifi }
 
-A device that has not been set up creates its own network, **InkScriptio-Go-Setup**. The display shows its password on the `PW` line, and every unit has a different one.
+A device that has not been set up creates its own network, **InkScriptio-Go-Setup**. The display shows its password on the `Password` line, and every unit has a different one.
 
 1. Connect a phone or computer to InkScriptio-Go-Setup.
 2. On a phone the setup page usually opens on its own. Otherwise open `http://192.168.4.1`.
-3. Tap your Wi-Fi, enter its password and choose **Ulozit a pripojit** (save and connect).
+3. Tap your Wi-Fi, enter its password and choose **Save and connect**. To use Czech instead of English, tap **Čeština** at the top of the page first.
 
 The device restarts and connects. The display then shows its IP address.
 
@@ -40,19 +40,19 @@ Create a separate key for each device. If you lose one, you revoke only that key
 
 1. On the device, open **MENU → Portal**: press **PWR** briefly, move to Portal with **+/KEY** and confirm with **PWR**. The display shows the address, the user name `admin` and the password.
 2. Open the address in a browser on the same Wi-Fi and sign in.
-3. Click **Server** and choose InkScriptio as the service (*Sluzba*).
-4. Fill in the server address (*Adresa*, starting with `https://`) and paste the API key as the token.
-5. Choose **Ulozit a restartovat** (save and restart).
+3. Click **Server** and choose InkScriptio as the **Service**.
+4. Fill in the server **Address** (starting with `https://`) and paste the API key as the token.
+5. Choose **Save and restart**.
 
 You can also use [another transcription server](configuration.md#jiny-prepisovac) instead of InkScriptio.
 
 ## 5. Make your first recording { #prvni-nahravka }
 
 1. Hold **PWR** until the display shows recording and a running timer.
-2. Say something. The microphone indicator should read `ZVUK DOBRY` (good sound).
+2. Say something. The microphone indicator should read `GOOD SOUND`.
 3. Hold **PWR** again to stop.
 
-The display goes through `UPLOAD`, `PREPIS` (transcribing) and `HOTOVO` (done). You then find the transcript in **MENU → Nahravky** (recordings).
+The display goes through `SENDING`, `TRANSCRIBING` and `DONE`. You then find the transcript in **MENU → Recordings**.
 
 ## Updating the firmware { #aktualizace }
 

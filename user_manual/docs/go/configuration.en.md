@@ -34,7 +34,7 @@ language=en
 | `url` | Server address |
 | `token` | [API key](start.md#api-klic) from InkScriptio |
 | `device_id` | Device name, used at the start of recording names in InkScriptio. If you leave it out, the device uses its own, for example `go-3f9a`. Give each device a different one. |
-| `language` | Language of the recordings, default `cs` (Czech) |
+| `language` | Language of the recordings, default `cs` (Czech). If you speak English, set `en`. The language of the display is set [elsewhere](portal.md#jazyk). |
 | `tags` | Extra tags separated by commas. The tag of the [recording type](controls.md#typy) is added automatically. |
 | `notify_on_completion` | `true` = InkScriptio sends an email when done (default) |
 | `delete_after_transcription` | `true` = InkScriptio deletes its copy of the audio after transcribing. The default is `false`. It only sets the initial choice for `Meeting` when the list of types is first created on the card. After that, keeping the audio is set for each type in the [portal](portal.md#typy). |
@@ -65,6 +65,7 @@ Tags, the completion email and deleting audio on the server are InkScriptio feat
 ## device.txt { #device-txt }
 
 ```ini
+ui_language=en
 orientation=left
 web_portal=on
 mic_gain=34.5
@@ -76,6 +77,7 @@ sleep_min=10
 
 | Key | Meaning |
 |---|---|
+| `ui_language` | Language of the display and the portal: `en` or `cs`. It takes priority over the choice in the portal. |
 | `orientation` | `left` (default) or `right` |
 | `web_portal` | `on` (default) or `off` |
 | `web_pass` | Your own portal password. Without this line the device's password from **MENU → Portal** applies. |

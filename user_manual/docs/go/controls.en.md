@@ -22,12 +22,12 @@ The device has two buttons to work with: **PWR** and **+/KEY**.
 
 | Item | What it shows |
 |---|---|
-| **Nahravky** (recordings) | The 64 newest recordings of the selected type and their transcripts |
+| **Recordings** | The 64 newest recordings of the selected type and their transcripts |
 | **Portal** | The web portal's address, user name and password, and a QR code after pressing **+/KEY** |
 | **Info** | The firmware version |
-| **Zpet** (back) | The home screen |
+| **Back** | The home screen |
 
-In the list, **+/KEY** moves down and **PWR** opens the transcript. Page through a long text with **+/KEY**; `[konec]` marks the end.
+In the list, **+/KEY** moves down and **PWR** opens the transcript. Page through a long text with **+/KEY**; `[end]` marks the end.
 
 ## Recording types { #typy }
 
@@ -46,24 +46,27 @@ Add your own types in the [portal](portal.md#typy). Sending tasks to a task mana
 
 | Message | Meaning |
 |---|---|
-| `ZVUK DOBRY` | Good: speech is loud enough |
-| `ZVUK SLABY` | Weak: move the device closer |
-| `TICHO?` | Silence: nothing has been heard for several seconds |
-| `MOC NAHLAS` | Too loud: the sound is distorted, move the device away |
+| `GOOD SOUND` | Speech is loud enough |
+| `WEAK SOUND` | Speech is quiet, move the device closer |
+| `NO SOUND?` | Nothing has been heard for several seconds |
+| `TOO LOUD` | The sound is distorted, move the device away |
 
 ## Display messages { #hlasky }
 
+These are the messages in English. You can switch the language of the display in the [portal](portal.md#jazyk).
+
 | Message | Meaning |
 |---|---|
-| `UPLOAD`, `PREPIS`, `HOTOVO` | Uploading, waiting for the transcript, transcript saved on the device |
-| `NA WEBU` | The server already has the recording, but the device did not download the text. Open it in InkScriptio. |
-| `CHYBA` | Error: uploading, transcribing or writing failed, see [Troubleshooting](troubleshooting.md#prepis-selhal) |
-| `LIMIT` | The server reports too many requests. The device tries again later on its own. |
-| `API VYP` | The API is disabled on the server; an administrator has to enable it |
-| `BUSY` | The device is working and cannot be put to sleep |
-| `CHYBI KARTA`, `KARTA NEJDE CIST` | SD card missing or unreadable; the device does not record without it |
-| `SLABA BATERIE` | Low battery: charge the device. At a very low voltage a running recording is saved on its own. |
-| `SOUBORY V KORENI` | The card holds recordings made by older firmware |
+| `SENDING`, `TRANSCRIBING`, `DONE` | Uploading, waiting for the transcript, transcript saved on the device |
+| `ON THE WEB` | The server already has the recording, but the device did not download the text. Open it in InkScriptio. |
+| `ERROR` | Uploading, transcribing or writing failed, see [Troubleshooting](troubleshooting.md#prepis-selhal) |
+| `SERVER LIMIT` | The server reports too many requests. The device tries again later on its own. |
+| `API OFF` | The API is disabled on the server; an administrator has to enable it |
+| `DEVICE IS BUSY` | The device cannot be put to sleep now, try again in a moment |
+| `NO NETWORK` | The device is not connected to Wi-Fi, recordings wait on the card |
+| `NO CARD`, `CARD UNREADABLE` | SD card missing or unreadable; the device does not record without it |
+| `LOW BATTERY` | Charge the device. At a very low voltage a running recording is saved on its own. |
+| `FILES IN ROOT` | The card holds recordings made by older firmware |
 
 ## Display and sleep { #uspani }
 

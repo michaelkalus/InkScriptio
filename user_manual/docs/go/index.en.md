@@ -5,8 +5,8 @@ InkScriptio Go is a pocket recorder for meetings and voice notes. It records to 
 !!! warning "Consent to recording"
     Before recording a meeting, inform all participants and obtain their consent. Check the rules that apply to you.
 
-!!! info "The device speaks Czech"
-    The display and the device's web portal are in Czech only for now. This guide quotes the Czech labels and explains them in English.
+!!! info "English and Czech"
+    The display and the device's web portal are in English or Czech. This guide quotes the English labels. If your device shows Czech, [switch the language](portal.md#jazyk).
 
 ## How it works
 

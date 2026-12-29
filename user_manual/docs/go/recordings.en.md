@@ -21,19 +21,19 @@ In InkScriptio the recording is named after the [device name](configuration.md#s
 
 | State | Meaning | What to do |
 |---|---|---|
-| Done | The transcript is on the device | Nothing |
-| *Ceka na prepis* | Waiting to be sent or for the server | Check Wi-Fi and the server, otherwise just wait |
-| *Prepis selhal* | Uploading or transcribing failed | See [Troubleshooting](troubleshooting.md#prepis-selhal) |
-| *Prepis je na webu* | The server has the recording, the device did not download the text | Open it in InkScriptio |
-| *Bez prepisu* | You deleted the transcript from the device, or a helper file is damaged | If you want it back, choose **Ziskat prepis znovu** (get the transcript again) in the portal's detail |
+| No label | The transcript is on the device | Nothing |
+| Waiting for transcription | Waiting to be sent or for the server | Check Wi-Fi and the server, otherwise just wait |
+| Transcription failed | Uploading or transcribing failed | See [Troubleshooting](troubleshooting.md#prepis-selhal) |
+| The transcript is on the web | The server has the recording, the device did not download the text | Open it in InkScriptio |
+| No transcript | You deleted the transcript from the device, or a helper file is damaged | If you want it back, choose **Get the transcript again** in the portal's detail |
 
 ## Deleting { #mazani }
 
-Delete in the portal, in the recording's detail, with **Smazat...**:
+Delete in the portal, in the recording's detail, with **Delete...**:
 
-- **Vse** (everything) deletes the audio and the transcript,
-- **Jen zvuk** (audio only) frees space on the card and keeps the transcript,
-- **Jen prepis** (transcript only) keeps the audio, which is not sent again on its own.
+- **Everything** deletes the audio and the transcript,
+- **Only the audio** frees space on the card and keeps the transcript,
+- **Only the transcript** keeps the audio, which is not sent again on its own.
 
 This deletes **only from the device**. Whatever is on the server stays there; delete it in InkScriptio. The portal does not let you delete a recording that is still waiting for its transcript.
 

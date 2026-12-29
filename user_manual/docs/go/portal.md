@@ -4,11 +4,11 @@ Portál je webová stránka, která běží přímo v zařízení. Přehrajete a
 
 ## Přihlášení { #prihlaseni }
 
-1. V zařízení otevřete **MENU → Portal**. Stiskem **+/KEY** zobrazíte QR kód s adresou.
+1. V zařízení otevřete **MENU → Portál**. Stiskem **+/KEY** zobrazíte QR kód s adresou.
 2. Adresu otevřete v prohlížeči. Počítač nebo telefon musí být ve stejné síti jako zařízení.
 3. Přihlaste se jménem `admin` a heslem z displeje.
 
-Každé zařízení si při prvním spuštění vytvoří vlastní náhodné heslo. Když si nastavíte jiné, displej ukáže jen `vlastni`.
+Každé zařízení si při prvním spuštění vytvoří vlastní náhodné heslo. Když si nastavíte jiné, displej ukáže jen `vlastní`.
 
 !!! warning "Spojení není šifrované"
     Portál běží přes HTTP. Používejte ho jen v síti, které věříte.
@@ -39,6 +39,7 @@ Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její 
 
 | Volba | Výchozí | Rozsah a význam |
 |---|---|---|
+| [Jazyk](#jazyk) | angličtina u nového zařízení | Čeština nebo angličtina |
 | Orientace displeje | Levák | Pravák otočí obraz o 180° |
 | Zisk mikrofonu | 34,5 dB | 0 až 42 dB. Vyšší zisk je hlasitější, ale přidá šum. |
 | Nejdelší nahrávka | 120 min | 10 až 240 min |
@@ -49,6 +50,12 @@ Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její 
 | Webový portál | Zapnutý | Vypnutý portál zapnete už jen v souboru [`device.txt`](configuration.md#device-txt) na kartě |
 
 Po uložení se zařízení restartuje. Během nahrávání nebo odesílání nastavení uložit nejde, zkuste to za chvíli.
+
+## Jazyk { #jazyk }
+
+Displej i portál umí česky a anglicky. Jazyk vyberete v **Nastavení → Jazyk** a potvrdíte **Uložit a restartovat**. Při prvním nastavování WiFi ho přepnete tlačítkem nahoře na stránce, bez restartu.
+
+Jazyk zařízení nemá vliv na přepisy. Jakou řečí se mluví v nahrávkách, určuje `language` v souboru [`server.txt`](configuration.md#server-txt).
 
 ## Typy nahrávek { #typy }
 
@@ -72,4 +79,4 @@ Vyberte službu, zadejte adresu a token. Uložený token portál z bezpečnostn�
 
 ## Změna WiFi { #zmena-wifi }
 
-Na stránce nastavení zvolte **Zmenit WiFi**, vyberte síť a zadejte heslo. Když se připojení nepovede, zařízení spustí znovu síť InkScriptio-Go-Setup. Pokud máte na kartě `wifi.txt`, má síť z něj přednost.
+Na stránce nastavení zvolte **Změnit WiFi**, vyberte síť a zadejte heslo. Když se připojení nepovede, zařízení spustí znovu síť InkScriptio-Go-Setup. Pokud máte na kartě `wifi.txt`, má síť z něj přednost.

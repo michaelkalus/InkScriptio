@@ -22,10 +22,10 @@ Zařízení se ovládá dvěma tlačítky: **PWR** a **+/KEY**.
 
 | Položka | Co ukáže |
 |---|---|
-| **Nahravky** | Seznam 64 nejnovějších nahrávek zvoleného typu a jejich přepisy |
-| **Portal** | Adresu, jméno a heslo webového portálu, po stisku **+/KEY** QR kód |
+| **Nahrávky** | Seznam 64 nejnovějších nahrávek zvoleného typu a jejich přepisy |
+| **Portál** | Adresu, jméno a heslo webového portálu, po stisku **+/KEY** QR kód |
 | **Info** | Verzi firmwaru |
-| **Zpet** | Domovskou obrazovku |
+| **Zpět** | Domovskou obrazovku |
 
 V seznamu se posouváte tlačítkem **+/KEY** a **PWR** otevře přepis. Dlouhý text listujete **+/KEY**, konec označuje `[konec]`.
 
@@ -46,24 +46,27 @@ Vlastní typy přidáte v [portálu](portal.md#typy). Odesílání úkolů do ú
 
 | Hláška | Co znamená |
 |---|---|
-| `ZVUK DOBRY` | Řeč je dost hlasitá |
-| `ZVUK SLABY` | Řeč je slabá, dejte zařízení blíž |
+| `ZVUK DOBRÝ` | Řeč je dost hlasitá |
+| `ZVUK SLABÝ` | Řeč je slabá, dejte zařízení blíž |
 | `TICHO?` | Několik sekund není nic slyšet |
 | `MOC NAHLAS` | Zvuk je přebuzený, dejte zařízení dál |
 
 ## Hlášky na displeji { #hlasky }
 
+Displeji můžete přepnout jazyk v [portálu](portal.md#jazyk). Tady jsou hlášky v češtině.
+
 | Hláška | Co znamená |
 |---|---|
-| `UPLOAD`, `PREPIS`, `HOTOVO` | Odesílání, čekání na přepis, přepis je v zařízení |
+| `ODESÍLÁM`, `PŘEPIS`, `HOTOVO` | Odesílání, čekání na přepis, přepis je v zařízení |
 | `NA WEBU` | Server nahrávku už má, text ale zařízení nestáhlo. Otevřete ho v InkScriptiu. |
 | `CHYBA` | Nahrání, přepis nebo zápis se nepovedl, viz [Řešení potíží](troubleshooting.md#prepis-selhal) |
-| `LIMIT` | Server hlásí příliš mnoho požadavků. Zařízení to zkusí později samo. |
-| `API VYP` | API je na serveru vypnuté, musí ho zapnout správce |
-| `BUSY` | Zařízení právě pracuje a nejde uspat |
-| `CHYBI KARTA`, `KARTA NEJDE CIST` | Bez čitelné SD karty se nenahrává |
-| `SLABA BATERIE` | Nabijte zařízení. Běžící nahrávka se při velmi nízkém napětí sama uloží. |
-| `SOUBORY V KORENI` | Na kartě jsou nahrávky ze staršího firmwaru |
+| `LIMIT SERVERU` | Server hlásí příliš mnoho požadavků. Zařízení to zkusí později samo. |
+| `API VYPNUTÉ` | API je na serveru vypnuté, musí ho zapnout správce |
+| `ZAŘÍZENÍ PRACUJE` | Zařízení teď nejde uspat, zkuste to za chvíli |
+| `BEZ SÍTĚ` | Zařízení není připojené k WiFi, nahrávky čekají na kartě |
+| `CHYBÍ KARTA`, `KARTA NEJDE ČÍST` | Bez čitelné SD karty se nenahrává |
+| `SLABÁ BATERIE` | Nabijte zařízení. Běžící nahrávka se při velmi nízkém napětí sama uloží. |
+| `SOUBORY V KOŘENI` | Na kartě jsou nahrávky ze staršího firmwaru |
 
 ## Displej a uspání { #uspani }
 

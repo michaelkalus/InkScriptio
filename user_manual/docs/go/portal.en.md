@@ -1,6 +1,6 @@
 # The device's web portal
 
-The portal is a web page that runs on the device itself. Use it to play and download recordings and change settings. Its labels are in Czech.
+The portal is a web page that runs on the device itself. Use it to play and download recordings and change settings.
 
 ## Signing in { #prihlaseni }
 
@@ -8,7 +8,7 @@ The portal is a web page that runs on the device itself. Use it to play and down
 2. Open the address in a browser. Your computer or phone has to be on the same network as the device.
 3. Sign in as `admin` with the password from the display.
 
-Each device creates its own random password at first start. Once you set a different one, the display shows only `vlastni` (custom).
+Each device creates its own random password at first start. Once you set a different one, the display shows only `your own`.
 
 !!! warning "The connection is not encrypted"
     The portal runs over HTTP. Use it only on a network you trust.
@@ -35,20 +35,29 @@ The player is in the recording's detail, where you also find its length next to 
 !!! tip "Downloading on an iPhone"
     On an iPhone a download may continue even after you close the page. If audio does not load elsewhere, check the recording's detail to see whether something is being downloaded.
 
-## Settings (*Nastaveni*) { #nastaveni }
+## Settings { #nastaveni }
 
 | Option | Default | Range and meaning |
 |---|---|---|
-| *Orientace displeje* (display orientation) | *Levak* (left-handed) | *Pravak* (right-handed) rotates the image by 180° |
-| *Zisk mikrofonu* (microphone gain) | 34.5 dB | 0 to 42 dB. A higher gain is louder but adds noise. |
-| *Nejdelsi nahravka* (longest recording) | 120 min | 10 to 240 min |
-| *Zhasnout displej pri nahravani* (display off while recording) | 15 s | 5 to 600 s, 0 = never |
-| *Zhasnout displej pri necinnosti* (display off when idle) | 60 s | 10 to 3600 s, 0 = never |
-| *Uspat pri necinnosti* (sleep when idle) | 10 min | 1 to 240 min, 0 = off |
-| *Nove heslo portalu* (new portal password) | the device's password | 8 to 47 characters, no spaces or diacritics |
+| [Language](#jazyk) | English on a new device | English or Czech |
+| Display orientation | Left-handed | Right-handed rotates the image by 180° |
+| Microphone gain | 34.5 dB | 0 to 42 dB. A higher gain is louder but adds noise. |
+| Longest recording | 120 min | 10 to 240 min |
+| Turn the display off while recording | 15 s | 5 to 600 s, 0 = never |
+| Turn the display off when idle | 60 s | 10 to 3600 s, 0 = never |
+| Sleep when idle | 10 min | 1 to 240 min, 0 = off |
+| New portal password | the device's password | 8 to 47 characters, no spaces or diacritics |
 | Web portal | On | Once turned off, it can only be turned on in the [`device.txt`](configuration.md#device-txt) file on the card |
 
 The device restarts after saving. Settings cannot be saved while it is recording or uploading; try again in a moment.
+
+## Language { #jazyk }
+
+The display and the portal can be in English or Czech. Choose the language in **Settings → Language** and confirm with **Save and restart**. When you set up Wi-Fi for the first time, switch it with the button at the top of the page, without a restart.
+
+If the portal is in Czech, open **Nastavení**, choose the language in the **Jazyk / Language** field and confirm with **Uložit a restartovat**.
+
+The device's language does not affect transcripts. The language spoken in the recordings is set by `language` in [`server.txt`](configuration.md#server-txt).
 
 ## Recording types { #typy }
 
@@ -72,4 +81,4 @@ Choose the service and enter the address and token. For security the portal neve
 
 ## Changing Wi-Fi { #zmena-wifi }
 
-On the settings page choose **Zmenit WiFi**, pick a network and enter its password. If the connection fails, the device starts the InkScriptio-Go-Setup network again. If the card holds a `wifi.txt`, the network in it takes priority.
+On the settings page choose **Change Wi-Fi**, pick a network and enter its password. If the connection fails, the device starts the InkScriptio-Go-Setup network again. If the card holds a `wifi.txt`, the network in it takes priority.

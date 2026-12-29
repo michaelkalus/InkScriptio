@@ -34,7 +34,7 @@ language=cs
 | `url` | Adresa serveru |
 | `token` | [API klíč](start.md#api-klic) z InkScriptia |
 | `device_id` | Název zařízení, kterým začínají názvy nahrávek v InkScriptiu. Když ho nevyplníte, zařízení použije vlastní, například `go-3f9a`. Každému zařízení dejte jiný. |
-| `language` | Jazyk nahrávek, výchozí `cs` |
+| `language` | Jazyk nahrávek, výchozí `cs`. Jazyk displeje se nastavuje [jinde](portal.md#jazyk). |
 | `tags` | Štítky navíc oddělené čárkou. Štítek [typu nahrávky](controls.md#typy) se přidává sám. |
 | `notify_on_completion` | `true` = InkScriptio pošle po dokončení e-mail (výchozí) |
 | `delete_after_transcription` | `true` = InkScriptio po přepisu smaže svou kopii zvuku. Výchozí je `false`. Platí jen jako výchozí volba typu `Meeting`, když se na kartě poprvé vytváří seznam typů. Potom se ukládání zvuku nastavuje u každého typu v [portálu](portal.md#typy). |
@@ -65,6 +65,7 @@ language=cs
 ## device.txt { #device-txt }
 
 ```ini
+ui_language=cs
 orientation=left
 web_portal=on
 mic_gain=34.5
@@ -76,9 +77,10 @@ sleep_min=10
 
 | Klíč | Význam |
 |---|---|
+| `ui_language` | Jazyk displeje a portálu: `cs`, nebo `en`. Má přednost před volbou v portálu. |
 | `orientation` | `left` (výchozí), nebo `right` |
 | `web_portal` | `on` (výchozí), nebo `off` |
-| `web_pass` | Vlastní heslo portálu. Bez tohoto řádku platí heslo zařízení z **MENU → Portal**. |
+| `web_pass` | Vlastní heslo portálu. Bez tohoto řádku platí heslo zařízení z **MENU → Portál**. |
 | `mic_gain` | Zisk mikrofonu v dB |
 | `rec_max_min` | Nejdelší nahrávka v minutách |
 | `rec_screen_s`, `idle_screen_s` | Zhasnutí displeje při nahrávání a při nečinnosti v sekundách |

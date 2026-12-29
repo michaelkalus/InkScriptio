@@ -21,19 +21,19 @@ V InkScriptiu nahrávka dostane název podle [názvu zařízení](configuration.
 
 | Stav | Co znamená | Co dělat |
 |---|---|---|
-| Hotovo | Přepis je v zařízení | Nic |
+| Bez označení | Přepis je v zařízení | Nic |
 | Čeká na přepis | Nahrávka čeká na odeslání nebo na server | Zkontrolujte WiFi a server, jinak jen počkejte |
-| Přepis selhal | Odeslání nebo přepis se nepovedl | Viz [Řešení potíží](troubleshooting.md#prepis-selhal) |
+| Chyba přepisu | Odeslání nebo přepis se nepovedl | Viz [Řešení potíží](troubleshooting.md#prepis-selhal) |
 | Přepis je na webu | Server nahrávku má, zařízení text nestáhlo | Otevřete ji v InkScriptiu |
-| Bez přepisu | Přepis jste v zařízení smazali nebo je poškozený pomocný soubor | V detailu v portálu případně zvolte **Ziskat prepis znovu** |
+| Bez přepisu | Přepis jste v zařízení smazali nebo je poškozený pomocný soubor | V detailu v portálu případně zvolte **Získat přepis znovu** |
 
 ## Mazání { #mazani }
 
 Mazat jde v portálu v detailu nahrávky tlačítkem **Smazat...**:
 
-- **Vse** smaže zvuk i přepis,
+- **Vše** smaže zvuk i přepis,
 - **Jen zvuk** uvolní místo na kartě a přepis nechá,
-- **Jen prepis** nechá zvuk, který se už sám znovu neodešle.
+- **Jen přepis** nechá zvuk, který se už sám znovu neodešle.
 
 Maže se **jen ze zařízení**. Co je na serveru, tam zůstane a smažete to v InkScriptiu. Nahrávku, která na přepis teprve čeká, portál smazat nedovolí.
 
