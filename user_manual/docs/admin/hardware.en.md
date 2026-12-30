@@ -8,7 +8,7 @@
 | Linux without GPU, Docker | Experimental | Whisper models on CPU with the CPU override file. Not smoke-tested for this release |
 | macOS Apple Silicon (M1 or newer), Docker + native worker | Experimental | Local transcription runs in a native worker on the Apple GPU (MLX, Metal): Whisper and Parakeet models, diarization on MPS. Measured on an M2 Pro, see [macOS](#macos) |
 | macOS Intel, Docker Desktop | Experimental | CPU only with the CPU override. Not smoke-tested for this release |
-| Windows | Not tested | WSL 2 with an NVIDIA GPU may work like Linux; nobody has verified it |
+| Windows 11 + NVIDIA GPU, Docker Desktop (WSL 2) | Tested | Tested on one computer with an RTX 5070 Ti, see [Windows](#windows) |
 
 "Experimental" means the configuration is provided and is expected to work, but
 it was not part of release testing. Reports are welcome.
@@ -258,6 +258,20 @@ python3 scripts/benchmark_load.py web --url http://localhost:8000 \
   transcription and adds noticeably to the processing time.
 - **Live transcription** is available with `large-v3`, `turbo` and
   `whisperx-large-v3` locally, or Deepgram Nova-3 in the cloud.
+
+## Windows
+
+Installation: [Windows](installation.md#windows). Tested in December 2026 on one
+computer: Windows 11 Pro, Ryzen 7 5700X, 32 GB RAM, RTX 5070 Ti 16 GB, Docker
+Desktop 4.103 with WSL 2, code and data on drive `C:`.
+
+- Worked: image build, sign-in, upload, transcription on the GPU with word
+  alignment and diarization, editing, export, administration, live
+  transcription, database backup and restore.
+- WhisperX `large-v3` with diarization: a 39-second recording in about 31 s, a
+  20-minute one in 2 min 20 s (synthetic Czech speech, one run each).
+- Not tested: Windows 10, NVIDIA Parakeet and Canary, Qwen3-ASR, summaries with
+  Ollama, the Tailscale profile, computers without an NVIDIA GPU.
 
 ## Running without an NVIDIA GPU
 

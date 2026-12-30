@@ -8,9 +8,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 
 - User manual: guide for the InkScriptio Go recorder (setup, controls, web portal with playback, languages, troubleshooting, building the firmware), in Czech and English
+- Windows 11 with Docker Desktop (WSL 2) and an NVIDIA GPU is tested; the installation guide has a Windows section (prerequisites, PowerShell commands, firewall, backup)
 
 ### Fixed
 
+- Containers did not start from a clone made with Git for Windows (`exec /app/docker/entrypoint.sh: no such file or directory`): Git converted the line endings to CRLF. `.gitattributes` now keeps LF on every platform
+- Installation guide: from other computers sign-in works only over HTTPS, the guide said `http://<host>:8000`
 - Docker image build: the manual build step failed with `Pymdownx Highlight requires at least Pygments 2.20+`. The Dockerfile installs MkDocs with its newest dependencies and `requirements.txt` then put Pygments back to 2.19.2; Pygments is now 2.21.0 (which also covers the advisory fixed in 2.20.0). Version 0.8.0 does not build from scratch without this change
 
 ## [0.8.0] - 2026-12-22

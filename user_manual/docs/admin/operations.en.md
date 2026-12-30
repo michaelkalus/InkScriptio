@@ -9,6 +9,9 @@ contains your secret key and passwords.
 
 ### Backup
 
+On Windows use the [commands for PowerShell](installation.md#windows); the
+redirection below damages the dump there.
+
 ```bash
 # Database (consistent snapshot while the application is running)
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > inkscriptio-$(date +%F).dump
@@ -190,6 +193,8 @@ It cannot be undone; take a backup first.
 |---|---|
 | `web` exits with `SECRET_KEY is missing or still a placeholder` | Set a real `SECRET_KEY` in `.env` |
 | No admin account after the first start, log says the password is a placeholder | Set `DJANGO_SUPERUSER_PASSWORD` and restart, or run `docker compose exec web python manage.py createsuperuser` |
+| Containers restart on Windows, log says `exec /app/docker/entrypoint.sh: no such file or directory` | The clone has Windows line endings (version 0.8.0 or older). Update to 0.8.1 or newer and clone again |
+| "CSRF verification failed" when signing in over `http://` from another computer | Use HTTPS, or `http://localhost:8000` on the server itself |
 | `could not select device driver "nvidia"` | The NVIDIA Container Toolkit is missing, or the host has no NVIDIA GPU (use `docker-compose.cpu.yml`) |
 | `CUDA failed with error out of memory` | Another process is using the GPU, or the chunk length is too large for the model. Lower **chunk duration** in Site Settings, or see "Sharing the GPU" in [Configuration](configuration.md#sharing-the-gpu-with-other-software) |
 | Transcript has no speakers | `WHISPERX_HF_TOKEN` is missing, or the pyannote model conditions were not accepted on Hugging Face |
