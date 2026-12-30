@@ -155,6 +155,9 @@ Dobré vědět:
   **Settings → General → Start Docker Desktop when you sign in to your
   computer**, kontejnery se pak spustí s ním. Do Windows se i tak musí někdo
   přihlásit, pro bezobslužný server proto použijte Linux.
+- S daty na disku `C:` se model pro první úlohu po spuštění načítá pomalu: živý
+  text se objevil asi po 45 s, Parakeet se načítal 75 s. Další úlohy jsou
+  rychlejší.
 - WSL 2 smí ve výchozím stavu použít polovinu paměti počítače. Limit změníte
   v Docker Desktopu nebo v souboru `%UserProfile%\.wslconfig`.
 

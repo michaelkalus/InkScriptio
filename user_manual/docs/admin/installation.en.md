@@ -155,6 +155,9 @@ Good to know:
   Desktop, turn on **Settings → General → Start Docker Desktop when you sign in
   to your computer**; the containers then start with it. Someone still has to
   sign in to Windows, so use Linux for an unattended server.
+- With the data on drive `C:`, the first job after a start loads its model
+  slowly: live text appeared after about 45 s, Parakeet needed 75 s to load.
+  Later jobs are faster.
 - By default WSL 2 may use half of the computer's memory. You can change the
   limit in Docker Desktop or in `%UserProfile%\.wslconfig`.
 
