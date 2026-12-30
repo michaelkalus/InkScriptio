@@ -18,12 +18,12 @@ InkScriptio umožňuje nahrávat zvuk přímo z vašeho mikrofonu v prohlížeč
 1. V horní liště klikněte na **Nahrávat** (ikona mikrofonu; na telefonu v menu ☰).
 2. Povolte prohlížeči přístup k mikrofonu.
 3. Vyberte **režim**: Nahrát pouze nebo Živý přepis.
-4. Pokud zvolíte Živý přepis, vyberte jazyk a model (doporučujeme **WhisperX** — lokálně dostupný a podporuje live přepis).
+4. Pokud zvolíte Živý přepis, vyberte jazyk a model (doporučujeme **Whisper Large v3** — běží lokálně a je nejpřesnější).
 5. Chcete-li zaznamenat i hlas ostatních účastníků online schůzky nebo zvuk přehrávaného videa, zaškrtněte **Zachytit i zvuk schůzky / systému** (viz [Zachycení zvuku schůzky](#zachyceni-zvuku-schuzky) níže).
 6. Klikněte na červené tlačítko **Start**.
 
 !!! info "Dostupné modely pro live přepis"
-    Živý přepis podporují pouze modely na bázi faster-whisper (WhisperX, Turbo, Large-v3 apod.) a cloudový Deepgram Nova-3. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
+    Živý přepis podporují pouze Whisper Large v3, Whisper Large v3 Turbo a cloudový Deepgram Nova-3. WhisperX používá živě stejný model jako Large v3, proto je v nabídce jen jedna položka **Whisper Large v3**. Modely Qwen3-ASR a Parakeet live přepis nepodporují.
 
 ## Zachycení zvuku schůzky
 
@@ -57,7 +57,7 @@ Chcete-li zaznamenat i zvuk schůzky, zaškrtněte před spuštěním přepína�
 ## Práce během nahrávání
 
 - **Sledování textu**: Jak mluvíte, text se postupně objevuje na obrazovce.
-- **Označování (Flags)**: Pokud slyšíte něco důležitého, klikněte na ikonu praporku. Tím místo označíte pro pozdější rychlé vyhledání.
+- **Označování (Flags)**: Pokud slyšíte něco důležitého, klikněte na ikonu praporku. Tím označíte větu, která v tu chvíli zazněla, pro pozdější rychlé vyhledání. Když konečný přepis vzniká znovu z celé nahrávky (například po výpadku spojení), značky se zatím nepřenesou.
 - **Pauza**: Nahrávání můžete dočasně přerušit a poté znovu spustit.
 - **Výpadek spojení**: Nahrávání pokračuje v prohlížeči a živý text se po obnovení spojení znovu rozběhne. Text z doby výpadku na obrazovce chybí, konečný přepis proto vznikne z celé nahrávky a je hotový o něco později.
 

@@ -173,3 +173,28 @@ class SiteSettingsAdminFormIntegrationTest(TestCase):
         html = str(form['enabled_cloud_models'])
         self.assertIn('value="google-stt"', html)
         self.assertNotIn('value="turbo"', html)
+
+
+class LiveModelHintTest(TestCase):
+    LOCAL = 'not enabled in Enabled local models, will not be offered'
+    CLOUD = 'not enabled in Enabled cloud models, will not be offered'
+
+    def html(self, field, **stored):
+        from core.admin import SiteSettingsAdminForm
+        site = SiteSettings.get()
+        for name, value in stored.items():
+            setattr(site, name, value)
+        return str(SiteSettingsAdminForm(instance=site)[field])
+
+    def test_live_model_missing_from_the_general_list_is_marked(self):
+        html = self.html('enabled_live_local_models', enabled_local_models=['turbo', 'whisperx-large-v3'])
+        self.assertEqual(html.count(self.LOCAL), 1)
+        row = html[html.index('value="large-v3"'):]
+        self.assertIn(self.LOCAL, row[:row.index('</label>')])
+
+    def test_cloud_model_is_marked(self):
+        html = self.html('enabled_live_cloud_models', enabled_cloud_models=['openai-whisper'])
+        self.assertEqual(html.count(self.CLOUD), 1)
+
+    def test_empty_general_list_means_all_models(self):
+        self.assertNotIn(self.LOCAL, self.html('enabled_live_local_models', enabled_local_models=[]))

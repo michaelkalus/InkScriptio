@@ -148,8 +148,8 @@ Secure mode vypíná cloudové zpracování. Má dva nezávislé přepínače:
 |---|---|---|
 | `live_streaming_enabled` | zapnuto | Zapíná nebo vypíná živý přepis pro všechny. |
 | `max_concurrent_live_sessions` | 3 | Nejvyšší počet živých relací, které mohou běžet současně napříč všemi uživateli. Další relace je odmítnuta. |
-| `enabled_live_local_models` | prázdné | Lokální modely nabízené pro živý přepis. Streamovat umí jen `large-v3`, `turbo` a `whisperx-large-v3`. Prázdné znamená všechny povolené lokální modely, které to umí. |
-| `enabled_live_cloud_models` | prázdné | Cloudové modely nabízené pro živý přepis. Streamovat umí jen `deepgram-nova3`. |
+| `enabled_live_local_models` | prázdné | Lokální modely nabízené pro živý přepis. Streamovat umí jen `large-v3`, `turbo` a `whisperx-large-v3`. Prázdné znamená všechny povolené lokální modely, které to umí. Model musí být povolený i v `enabled_local_models`, jinak se nenabídne a administrace to u něj napíše. `large-v3` a `whisperx-large-v3` používají živě stejný model, uživatel proto vidí jednu položku. |
+| `enabled_live_cloud_models` | prázdné | Cloudové modely nabízené pro živý přepis. Streamovat umí jen `deepgram-nova3`, který musí být povolený i v `enabled_cloud_models`. |
 
 Každý uživatel může mít v jednu chvíli jednu živou relaci, nezávisle na limitu
 organizace. Lokální živý přepis běží v kontejneru `web`, proto GPU potřebuje

@@ -1,7 +1,23 @@
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.contrib.auth.models import User
 from unittest.mock import patch, MagicMock
 from core.models import MediaFile, Transcription, LiveSession
+from core.utils import flag_segments
+
+
+class TwoSpeakers:
+    """Stands in for the diarization DataFrame (the light environment has no pandas)."""
+    rows = [{'start': 0.0, 'end': 1.55, 'speaker': 'SPEAKER_00'},
+            {'start': 1.55, 'end': 9.0, 'speaker': 'SPEAKER_01'}]
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, name):
+        return MagicMock(**{'nunique.return_value': len({row[name] for row in self.rows})})
+
+    def iterrows(self):
+        return enumerate(self.rows)
 
 
 class LivePostProcessTest(TestCase):
@@ -49,3 +65,46 @@ class LivePostProcessTest(TestCase):
         self.transcription.refresh_from_db()
         self.assertFalse(self.transcription.diarization_pending)
         self.assertEqual(self.transcription.status, 'completed')
+
+    def test_speakers_are_stored(self):
+        # On PostgreSQL this also covers the row lock: media_file is a nullable join.
+        from core.tasks import post_process_live_recording
+        self.transcription.segments = [
+            {'text': 'Hello world.', 'start': 0.0, 'end': 1.5},
+            {'text': 'How are you?', 'start': 1.6, 'end': 3.0},
+            {'text': 'Fine.', 'start': 3.1, 'end': 4.0, 'flagged': True},
+        ]
+        self.transcription.save()
+        with patch('core.tasks.run_diarization_only', return_value=TwoSpeakers()):
+            post_process_live_recording(str(self.transcription.id))
+        self.transcription.refresh_from_db()
+        self.assertFalse(self.transcription.diarization_pending)
+        self.assertEqual(
+            [(s['speaker'], s['text'], s.get('flagged', False)) for s in self.transcription.segments],
+            [('SPEAKER_00', 'Hello world.', False), ('SPEAKER_01', 'How are you? Fine.', True)])
+
+
+class FlagSegmentsTest(SimpleTestCase):
+    def flagged(self, times):
+        segments = [
+            {'text': 'long', 'start': 0.0, 'end': 20.0},
+            {'text': 'next', 'start': 20.5, 'end': 22.0},
+            {'text': 'late', 'start': 40.0, 'end': 41.0},
+        ]
+        flag_segments(segments, times)
+        return [s['text'] for s in segments if s.get('flagged')]
+
+    def test_the_sentence_spoken_at_that_time(self):
+        self.assertEqual(self.flagged([15]), ['long'])
+
+    def test_the_closest_sentence_in_a_gap(self):
+        self.assertEqual(self.flagged([24, 60]), ['next', 'late'])
+
+    def test_values_that_are_not_times_are_ignored(self):
+        self.assertEqual(self.flagged([None, 'x', float('nan'), float('inf'), 10 ** 400, -1, True, {}, [1]]), [])
+        self.assertEqual(self.flagged('15'), [])
+
+    def test_no_segments(self):
+        segments = []
+        flag_segments(segments, [1])
+        self.assertEqual(segments, [])

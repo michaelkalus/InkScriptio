@@ -88,6 +88,9 @@ services:
       RUN_MIGRATIONS: "false"
       # Uses the shared models; downloads after web under a lock (docker/entrypoint.sh)
       DOWNLOAD_MODELS: "true"
+      # WhisperX alignment models go to the shared volume. core/tasks.py sets the
+      # same path, but too late when a NeMo job has already imported huggingface_hub
+      HF_HUB_CACHE: ${HF_HUB_CACHE:-/app/models/pyannote}
     # --max-tasks-per-child: the worker process is replaced after 10 jobs, so GPU
     # memory that a model library does not give back cannot build up for weeks.
     command: celery -A inkscriptio worker -Q local_queue --concurrency=1 --max-tasks-per-child=10 -l info

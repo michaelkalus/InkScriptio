@@ -13,6 +13,7 @@
   <a href="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml"><img src="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="#hardware-and-platforms"><img src="https://img.shields.io/badge/platform-Linux%20%2B%20NVIDIA%20GPU-76b900" alt="Platform: Linux + NVIDIA GPU"></a>
   <a href="user_manual/docs/admin/hardware.en.md#macos"><img src="https://img.shields.io/badge/macOS%20%28Apple%20Silicon%29-experimental-dfb317?logo=apple" alt="macOS (Apple Silicon): experimental"></a>
+  <a href="user_manual/docs/admin/installation.en.md#windows"><img src="https://img.shields.io/badge/Windows%2011%20%28WSL%202%29-tested-0078d4" alt="Windows 11 (WSL 2): tested"></a>
   <img src="https://img.shields.io/badge/deploy-Docker%20Compose-2496ed" alt="Deploy: Docker Compose">
   <img src="https://img.shields.io/badge/python-3.11-3776ab" alt="Python 3.11">
   <img src="https://img.shields.io/badge/django-5.2-0c4b33" alt="Django 5.2">
@@ -146,7 +147,8 @@ Requirements: a Linux host with Docker and Docker Compose v2, an NVIDIA GPU with
 the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html),
 and internet access for the first model download. See
 [Hardware and platforms](user_manual/docs/admin/hardware.en.md) for details, for running
-without a GPU and for macOS on Apple Silicon.
+without a GPU and for macOS on Apple Silicon. On Windows 11 follow
+[Windows](user_manual/docs/admin/installation.en.md#windows): some commands differ.
 
 ```bash
 git clone https://github.com/michaelkalus/InkScriptio.git inkscriptio
@@ -195,7 +197,7 @@ additional models.
 | Linux + NVIDIA GPU (Docker) | Supported. Developed and operated on an RTX 3060 12 GB |
 | Linux, CPU only (Docker) | Works with the Whisper models using the CPU override file; slow, not smoke-tested for this release |
 | macOS / Apple Silicon | Experimental. Docker for the web app plus a native worker that runs Whisper and Parakeet on the Apple GPU (MLX), Phonon 2.5 on the CPU and diarization on MPS; Canary and Qwen3-ASR are not available. Measured on an M2 Pro 16 GB, see [macOS](user_manual/docs/admin/hardware.en.md#macos) |
-| Windows | Not tested |
+| Windows 11 + NVIDIA GPU (Docker Desktop, WSL 2) | Tested on one computer with an RTX 5070 Ti 16 GB, see [Windows](user_manual/docs/admin/installation.en.md#windows) |
 
 Reference measurements on an RTX 3060 12 GB with a 32-minute Czech recording:
 Parakeet TDT 0.6B transcribed it in about 12 s (about 95 s including

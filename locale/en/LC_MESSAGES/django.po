@@ -7238,3 +7238,9 @@ msgstr ""
 
 msgid "Speakers could not be identified, so the transcript has no speaker labels."
 msgstr ""
+
+msgid "not enabled in Enabled local models, will not be offered"
+msgstr ""
+
+msgid "not enabled in Enabled cloud models, will not be offered"
+msgstr ""

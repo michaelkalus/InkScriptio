@@ -495,19 +495,15 @@ class RecordUploadTest(PolicyWebBase):
         self.assertEqual(resp.status_code, 200, resp.content)
         self.batch_task.assert_called_once()
 
-    def test_live_text_of_a_local_session_needs_the_loaded_model(self):
-        # C9a: whisperx-large-v3 live text was made by large-v3; with large-v3 not
-        # allowed the live text is dropped and the stored key runs in batch.
+    def test_live_text_kept_when_only_the_chosen_model_is_enabled(self):
+        # whisperx-large-v3 loads large-v3 live; only the chosen key is authorised.
         self.site.enabled_local_models = [TURBO, PARAKEET, 'whisperx-large-v3']
         self.site.save()
         session = self.live_session(model='whisperx-large-v3')
         resp = self.post_recording(session_id=str(session.id))
         self.assertEqual(resp.status_code, 200, resp.content)
-        self.batch_task.assert_called_once()
-        self.live_task.assert_not_called()
-        t = Transcription.objects.get(owner=self.user)
-        self.assertEqual((t.whisper_model, t.processing_strategy, t.segments),
-                         ('whisperx-large-v3', LOCAL, []))
+        self.live_task.assert_called_once()
+        self.batch_task.assert_not_called()
 
     def test_live_text_kept_when_both_models_allowed(self):
         self.site.enabled_local_models = [TURBO, 'whisperx-large-v3', 'large-v3']

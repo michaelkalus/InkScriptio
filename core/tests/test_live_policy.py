@@ -1,7 +1,8 @@
 """The live WebSocket path follows the transcription method policy.
 
-Start goes through core.transcription_policy.check_method (for the chosen model
-and, for a local session, the model actually loaded). While a session runs the
+Start goes through core.transcription_policy.check_method (for the chosen
+model; for a local session the model actually loaded must be available).
+While a session runs the
 decision is repeated every RECHECK_SECONDS and before every control message; a
 session that is no longer allowed is ended at once and its recording is later
 transcribed in full by an allowed method.
@@ -190,9 +191,9 @@ class StartRefusedTest(LivePolicyBase):
         self.site_update(enabled_cloud_models=['openai-whisper'])
         self.refused(CLOUD_START, 'model_not_allowed')
 
-    def test_loaded_model_must_be_allowed(self):
-        self.site_update(enabled_local_models=['whisperx-large-v3'])
-        self.refused(dict(LOCAL_START, model='whisperx-large-v3'), 'model_not_allowed')
+    def test_loaded_model_missing_on_disk(self):
+        self.mocks[1].side_effect = lambda key: key != 'large-v3'
+        self.refused(dict(LOCAL_START, model='whisperx-large-v3'), 'model_missing')
 
     def test_local_model_missing_on_disk(self):
         self.mocks[1].return_value = False
@@ -261,6 +262,12 @@ class StartAllowedTest(LivePolicyBase):
         event = AuditEvent.objects.filter(event_type='live_start').get()
         self.assertEqual(event.details['loaded_model'], 'large-v3')
         self.assertEqual(event.details['model'], 'whisperx-large-v3')
+
+    def test_loaded_model_need_not_be_enabled(self):
+        # The administrator allows the chosen key; large-v3 is only what it loads.
+        self.site_update(enabled_local_models=['turbo', 'whisperx-large-v3'])
+        self.run_start(dict(LOCAL_START, model='whisperx-large-v3'))
+        self.create_engine.assert_awaited_once()
 
     def test_loaded_model_need_not_be_in_live_list(self):
         self.site_update(enabled_live_local_models=['whisperx-large-v3'])

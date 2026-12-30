@@ -2,7 +2,7 @@
 
 This part is for people who install and operate InkScriptio. People who use the application should read the [user guide](../user/index.md).
 
-InkScriptio runs as a set of containers (the web application, PostgreSQL, Redis and Celery workers for transcription and summaries). The supported and tested platform is Linux with an NVIDIA GPU and Docker Compose.
+InkScriptio runs as a set of containers (the web application, PostgreSQL, Redis and Celery workers for transcription and summaries). The supported platform is Linux with an NVIDIA GPU and Docker Compose; Windows 11 with Docker Desktop has been [tested](hardware.md#windows) too.
 
 ## Where to start
 

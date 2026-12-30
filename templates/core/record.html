@@ -610,11 +610,18 @@ function liveRecorder() {
         },
 
         flagCurrentMoment() {
+            // The server flags the sentence spoken at this time; the mark on
+            // the last visible sentence is only feedback for the user.
+            this.pendingFlagTimestamps.push(this.recordedSeconds());
             if (this.segments.length > 0) {
                 this.segments[this.segments.length - 1].flagged = true;
-            } else {
-                this.pendingFlagTimestamps.push(this.elapsedSeconds);
             }
+        },
+
+        // Recorded time in seconds (one decimal), pauses excluded
+        recordedSeconds() {
+            var now = this.state === 'paused' ? this.pauseStartedAt : Date.now();
+            return Math.max(0, Math.round((now - this.timerStartedAt - this.pausedDuration) / 100) / 10);
         },
 
         pauseRecording() {

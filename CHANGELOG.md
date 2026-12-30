@@ -5,6 +5,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-30
+
+### Added
+
+- User manual: guide for the InkScriptio Go recorder (setup, controls, web portal with playback, languages, troubleshooting, building the firmware), in Czech and English
+- Windows 11 with Docker Desktop (WSL 2) and an NVIDIA GPU is tested; the installation guide has a Windows section (prerequisites, PowerShell commands, firewall, backup)
+
+### Changed
+
+- The record page offers Whisper Large v3 once. `large-v3` and `whisperx-large-v3` load the same model live; the key behind the entry is `whisperx-large-v3` when it is enabled (it also assigns speakers when the whole recording is transcribed again), otherwise `large-v3`. Only live models that can start now are offered: the files are present and, for cloud, the model is enabled in general too
+- Site settings mark a live model that is missing from the general list of enabled models: "not enabled in Enabled local models, will not be offered"
+- CI runs the live and recording tests on PostgreSQL as well; SQLite ignores row locks
+
+### Fixed
+
+- Containers did not start from a clone made with Git for Windows (`exec /app/docker/entrypoint.sh: no such file or directory`): Git converted the line endings to CRLF. `.gitattributes` now keeps LF on every platform
+- The WhisperX alignment model (about 1.3 GB for Czech) was downloaded again after every update when a Parakeet or Canary job ran before the first WhisperX job: `huggingface_hub` had already fixed its cache inside the container. `docker-compose.yml` sets `HF_HUB_CACHE` for `celery-local`
+- `data/`, the default `DATA_DIR` with the database and recordings, was missing from `.gitignore`
+- Configuration guide: `OLLAMA_*` in `.env` apply only on the first start, later changes belong in Site Settings; how to create the model with Ollama in Docker
+- Installation guide: from other computers sign-in works only over HTTPS, the guide said `http://<host>:8000`
+- Live transcription with WhisperX was refused with "Model is not enabled for live transcription" when `large-v3`, which it loads, was not enabled on its own. Only the chosen model has to be enabled; the loaded one has to be available. The live text of such a session is kept as well
+- Speakers were never assigned after a live transcription on PostgreSQL (`FOR UPDATE cannot be applied to the nullable side of an outer join`); the transcription stayed without speaker labels
+- Flags set during a live transcription were lost once text was on the screen, and when sentences of one speaker were merged. Every flag is now sent as a recording time and marks the sentence spoken at that time
+- Docker image build: the manual build step failed with `Pymdownx Highlight requires at least Pygments 2.20+`. The Dockerfile installs MkDocs with its newest dependencies and `requirements.txt` then put Pygments back to 2.19.2; Pygments is now 2.21.0 (which also covers the advisory fixed in 2.20.0). Version 0.8.0 does not build from scratch without this change
+
 ## [0.8.0] - 2026-12-22
 
 ### Breaking
@@ -396,7 +421,8 @@ First release prepared for publication as open source (MIT).
 - GPU support (CUDA) for web and Celery containers
 - Automated daily cleanup of expired files and transcriptions
 
-[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/michaelkalus/InkScriptio/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/michaelkalus/InkScriptio/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/michaelkalus/InkScriptio/compare/v0.5.0...v0.6.0

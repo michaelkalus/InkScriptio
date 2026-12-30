@@ -431,6 +431,17 @@ class SiteSettingsAdminForm(forms.ModelForm):
             )
             self.initial['automation_webhook_allowed_hosts'] = '\n'.join(
                 instance.automation_webhook_allowed_hosts or [])
+            # A live model is offered only when it is enabled in general too
+            # (an empty general list enables every model).
+            for live_field, enabled, note in (
+                ('enabled_live_local_models', instance.enabled_local_models,
+                 _('not enabled in Enabled local models, will not be offered')),
+                ('enabled_live_cloud_models', instance.enabled_cloud_models,
+                 _('not enabled in Enabled cloud models, will not be offered')),
+            ):
+                field = self.fields[live_field]
+                field.widget.notes = {
+                    key: note for key, _label in field.known_choices if enabled and key not in enabled}
 
     def clean_automation_webhook_allowed_hosts(self):
         from core.automations.hosts import normalize_pattern

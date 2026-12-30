@@ -1,8 +1,9 @@
 # Instalace
 
 Tento návod nainstaluje InkScriptio pomocí Docker Compose na linuxový server
-s grafickou kartou NVIDIA, což je podporovaná a otestovaná platforma. Ostatní
-platformy popisuje stránka [Hardware a platformy](hardware.md).
+s grafickou kartou NVIDIA, což je podporovaná platforma. Na Windows si přečtěte
+i část [Windows](#windows). Ostatní platformy popisuje stránka
+[Hardware a platformy](hardware.md).
 
 ## 1. Předpoklady
 
@@ -65,7 +66,10 @@ prvním spuštění kontejner `web` automaticky:
 5. stáhne modely pyannote pro diarizaci, pokud je nastaven `WHISPERX_HF_TOKEN`,
 6. stáhne volitelné modely, které jste povolili pomocí `DOWNLOAD_*_MODEL=true`.
 
-Otevřete `http://<host>:8000` (port lze změnit proměnnou `WEB_PORT`).
+Na serveru otevřete `http://localhost:8000` (port lze změnit proměnnou
+`WEB_PORT`). Z jiných počítačů se přihlásíte jen přes
+[HTTPS](configuration.md#reverzni-proxy-a-https): přihlašovací cookies se přes
+prosté HTTP neposílají a přihlášení skončí chybou „CSRF verification failed“.
 
 ## 5. První přihlášení
 
@@ -93,6 +97,81 @@ Každé pole na stránce popisuje [Site Settings](site-settings.md).
 - [Shrnutí přes Ollamu](configuration.md#shrnuti-pres-ollamu)
 - [HTTPS za reverzní proxy](configuration.md#reverzni-proxy-a-https)
 - [Zálohy](operations.md#zalohovani-a-obnova)
+
+## Windows
+
+Na Windows běží kontejnery v Docker Desktopu, uvnitř WSL 2. Co bylo otestováno,
+uvádí stránka [Hardware a platformy](hardware.md#windows). Postupujte podle
+kroků výše s těmito rozdíly.
+
+**1. Instalace předpokladů.** Potřebujete aktuální ovladač NVIDIA pro Windows.
+NVIDIA Container Toolkit potřeba není a uvnitř WSL se žádný ovladač neinstaluje.
+V PowerShellu **jako správce** spusťte postupně:
+
+```powershell
+dism /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+winget install -e --id Microsoft.WSL
+winget install -e --id Git.Git
+winget install -e --id Docker.DockerDesktop
+```
+
+Restartujte počítač, otevřete Docker Desktop a potvrďte podmínky (přihlášení
+můžete přeskočit). Ve větších organizacích je Docker Desktop placený, ověřte si
+[jeho licenci](https://docs.docker.com/subscription/desktop-license/). Až
+ukáže **Engine running**, ověřte v novém okně PowerShellu GPU příkazem
+`docker run` z kroku 1.
+
+**2. Stažení kódu a úprava `.env`.** Příkazy z kroku 2 fungují i v PowerShellu.
+Klon může být na disku `C:`. Soubor upravíte příkazem `notepad .env`.
+
+**3. Spuštění.** Verze se v PowerShellu nastavuje jinak:
+
+```powershell
+$env:APP_VERSION = git describe --tags --always
+docker compose up -d --build
+docker compose logs -f web
+```
+
+Až log ukáže spuštění serveru, otevřete `http://localhost:8000`. Dokud se
+nestáhnou modely pro přepis, stránka neodpovídá; není to chyba. Brána Windows
+Firewall se zeptá na **Docker Desktop Backend**: **Povolit** zvolte jen tehdy,
+když se mají připojovat i jiné počítače (ty navíc potřebují
+[HTTPS](configuration.md#reverzni-proxy-a-https)).
+
+**4. Zálohování jinak.** Pro zálohu databáze nepoužívejte ve Windows PowerShellu
+5.1 přesměrování `>`: změní binární data a poškození se ukáže až při obnově.
+Soubor vytvořte v kontejneru a zkopírujte ven:
+
+```powershell
+docker compose exec -T postgres sh -c 'pg_dump -U $POSTGRES_USER -Fc -f /tmp/inkscriptio.dump $POSTGRES_DB'
+docker compose cp postgres:/tmp/inkscriptio.dump inkscriptio.dump
+docker compose exec -T postgres rm /tmp/inkscriptio.dump
+tar -C data -czf inkscriptio-media.tar.gz media
+```
+
+Pokud máte nastavenou proměnnou `DATA_DIR`, použijte místo `data` tuto složku.
+Obnova:
+
+```powershell
+docker compose stop web celery-local celery-summary celery-cloud celery-beat
+docker compose cp inkscriptio.dump postgres:/tmp/inkscriptio.dump
+docker compose exec -T postgres sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists /tmp/inkscriptio.dump'
+docker compose exec -T postgres rm /tmp/inkscriptio.dump
+tar -C data -xzf inkscriptio-media.tar.gz
+docker compose up -d
+```
+
+Dobré vědět:
+
+- Po restartu Windows se aplikace sama nespustí. V Docker Desktopu zapněte
+  **Settings → General → Start Docker Desktop when you sign in to your
+  computer**, kontejnery se pak spustí s ním. Do Windows se i tak musí někdo
+  přihlásit, pro bezobslužný server proto použijte Linux.
+- S daty na disku `C:` se model pro první úlohu po spuštění načítá pomalu: živý
+  text se objevil asi po 45 s, Parakeet se načítal 75 s. Další úlohy jsou
+  rychlejší.
+- WSL 2 smí ve výchozím stavu použít polovinu paměti počítače. Limit změníte
+  v souboru `%UserProfile%\.wslconfig`.
 
 ## Užitečné příkazy
 

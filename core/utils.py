@@ -1003,6 +1003,29 @@ def normalize_tag_name(name):
     return (name or '').replace('\x00', '').strip().lower()[:50]
 
 
+MAX_FLAG_SECONDS = 7 * 24 * 3600  # far longer than any recording
+
+
+def flag_segments(segments, times):
+    """Flag, in place, the sentence spoken at each recording time (seconds).
+
+    In a gap between sentences the closest one is flagged. The times come from the
+    browser: anything that is not a plausible number is ignored.
+    """
+    if not segments or not isinstance(times, list):
+        return
+
+    def distance(segment, moment):
+        start = segment.get('start') or 0
+        end = max(segment.get('end') or start, start)
+        return max(start - moment, moment - end, 0)
+
+    for moment in times:
+        if isinstance(moment, bool) or not isinstance(moment, (int, float)) or not 0 <= moment <= MAX_FLAG_SECONDS:
+            continue
+        min(segments, key=lambda segment: distance(segment, moment))['flagged'] = True
+
+
 def attach_tags_from_string(transcription, owner, raw):
     """Attach comma separated tags (lowercased, max 50 chars) to a transcription, creating them per owner.
 

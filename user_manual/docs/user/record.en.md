@@ -18,12 +18,12 @@ InkScriptio can record audio straight from your microphone in the browser. There
 1. Click **Record** (microphone icon) in the top bar (on a phone in the ☰ menu).
 2. Allow the browser to access your microphone.
 3. Choose the **mode**: Record Only or Live Transcription.
-4. If you choose Live Transcription, select the language and model (we recommend **WhisperX** — it runs locally and supports live transcription).
+4. If you choose Live Transcription, select the language and model (we recommend **Whisper Large v3** — it runs locally and is the most accurate).
 5. To also capture the voices of other participants in an online meeting, or the sound of a video being played, tick **Capture meeting / system audio** (see [Capturing meeting audio](#capturing-meeting-audio) below).
 6. Click the red **Start Recording** button.
 
 !!! info "Models available for live transcription"
-    Live transcription is supported only by faster-whisper based models (WhisperX, Turbo, Large-v3 and similar) and by the cloud model Deepgram Nova-3. Qwen3-ASR and Parakeet do not support live transcription.
+    Live transcription is supported only by Whisper Large v3, Whisper Large v3 Turbo and the cloud model Deepgram Nova-3. WhisperX uses the same model as Large v3 live, so the menu has a single entry, **Whisper Large v3**. Qwen3-ASR and Parakeet do not support live transcription.
 
 ## Capturing meeting audio
 
@@ -57,7 +57,7 @@ To capture the meeting audio as well, tick the **Capture meeting / system audio*
 ## Working while recording
 
 - **Following the text**: As you speak, the text gradually appears on screen.
-- **Flags**: When you hear something important, click the flag icon. This marks the spot so you can find it quickly later.
+- **Flags**: When you hear something important, click the flag icon. This marks the sentence spoken at that moment so you can find it quickly later. When the final transcription is made again from the complete recording (for example after a lost connection), the flags are not carried over yet.
 - **Pause**: You can pause the recording temporarily and then resume it.
 - **Lost connection**: Recording continues in the browser and the live text starts again once the connection is back. The text from the time of the outage is missing on screen, so the final transcription is made from the complete recording and takes a little longer.
 
