@@ -26,6 +26,7 @@ Local speech recognition, speaker diarization, live recording, Ollama summaries 
 </p>
 
 <p align="center">
+  <a href="https://demo.inkscriptio.cz/en/"><strong>Live demo</strong></a> ·
   <a href="user_manual/docs/admin/installation.en.md">Installation</a> ·
   <a href="user_manual/docs/admin/configuration.en.md">Configuration</a> ·
   <a href="user_manual/docs/admin/hardware.en.md">Hardware</a> ·

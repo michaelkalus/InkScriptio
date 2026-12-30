@@ -26,6 +26,7 @@ Lokální rozpoznávání řeči, rozlišení mluvčích, živé nahrávání, s
 </p>
 
 <p align="center">
+  <a href="https://demo.inkscriptio.cz/cs/"><strong>Živé demo</strong></a> ·
   <a href="user_manual/docs/admin/installation.md">Instalace</a> ·
   <a href="user_manual/docs/admin/configuration.md">Konfigurace</a> ·
   <a href="user_manual/docs/admin/hardware.md">Hardware</a> ·
