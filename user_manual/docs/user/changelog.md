@@ -1,6 +1,10 @@
 # Historie verzí
 
-## Připravuje se
+## 0.8.1 — prosinec 2026
+
+### Přidáno
+
+- **Windows 11** — instalace s Docker Desktopem a GPU NVIDIA je otestovaná a popsaná v [návodu pro správce](../admin/installation.md#windows)
 
 ### Změněno
 
@@ -8,6 +12,7 @@
 
 ### Opraveno
 
+- Verzi 0.8.0 nešlo nově nainstalovat, sestavení skončilo chybou
 - Živý přepis s WhisperX hlásil *Model is not enabled for live transcription*, i když ho administrátor povolil
 - Po živém přepisu se do textu nedoplnili mluvčí
 - Značky přidané během živého přepisu se neuložily. Teď označí větu, která v tu chvíli zazněla

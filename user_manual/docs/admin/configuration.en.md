@@ -99,6 +99,10 @@ docker compose --profile ollama up -d
 OLLAMA_BASE_URL=http://ollama:11434/v1
 ```
 
+**After the first start**, change the address and the models in **Admin → Site
+Settings**. The `OLLAMA_*` values in `.env` are read only once, when the
+application starts for the first time.
+
 **Models and context window.** Transcripts are long, so the model needs a
 context window larger than Ollama's default. The helper script pulls a base
 model and creates a variant with the context size you ask for:
@@ -112,6 +116,14 @@ python3 scripts/setup_ollama_model.py                    # list installed models
 ```ini
 OLLAMA_MODEL=qwen3-8b-24k          # default model
 OLLAMA_MODEL_LARGE=qwen3-8b-120k   # optional, used automatically for long transcripts
+```
+
+With Ollama in Docker the script cannot reach it. Create the model in the
+container instead:
+
+```bash
+docker compose exec ollama ollama pull qwen3:8b
+docker compose exec ollama sh -c 'echo FROM qwen3:8b > /tmp/m; echo PARAMETER num_ctx 24000 >> /tmp/m; ollama create qwen3-8b-24k -f /tmp/m'
 ```
 
 Any Ollama model can be used. Leave `OLLAMA_MODEL_LARGE` empty to always use

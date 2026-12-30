@@ -258,12 +258,13 @@ jednom počítači: Windows 11 Pro, Ryzen 7 5700X, 32 GB RAM, RTX 5070 Ti 16 GB,
 Docker Desktop 4.103 s WSL 2, kód i data na disku `C:`.
 
 - Fungovalo: sestavení image, přihlášení, nahrání, přepis na GPU se zarovnáním
-  slov a diarizací, úpravy, export, administrace, živý přepis, záloha a obnova
-  databáze.
+  slov a diarizací, úpravy, export, administrace, živý přepis s mluvčími, záloha
+  a obnova databáze, automatický start po restartu, NVIDIA Parakeet, shrnutí
+  přes Ollamu z profilu `ollama` (`qwen3:8b`, celý na GPU).
 - WhisperX `large-v3` s diarizací: 39sekundová nahrávka asi za 31 s,
   20minutová za 2 min 20 s (syntetická česká řeč, vždy jeden běh).
-- Neotestováno: Windows 10, NVIDIA Parakeet a Canary, Qwen3-ASR, shrnutí přes
-  Ollamu, profil Tailscale, počítače bez GPU NVIDIA.
+- Neotestováno: Windows 10, NVIDIA Canary, Qwen3-ASR, Ollama nainstalovaná přímo
+  ve Windows, profil Tailscale, počítače bez GPU NVIDIA.
 
 ## Provoz bez GPU NVIDIA
 

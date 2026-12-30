@@ -267,11 +267,13 @@ Desktop 4.103 with WSL 2, code and data on drive `C:`.
 
 - Worked: image build, sign-in, upload, transcription on the GPU with word
   alignment and diarization, editing, export, administration, live
-  transcription, database backup and restore.
+  transcription with speakers, database backup and restore, automatic start
+  after a restart, NVIDIA Parakeet, summaries with Ollama from the `ollama`
+  profile (`qwen3:8b`, entirely on the GPU).
 - WhisperX `large-v3` with diarization: a 39-second recording in about 31 s, a
   20-minute one in 2 min 20 s (synthetic Czech speech, one run each).
-- Not tested: Windows 10, NVIDIA Parakeet and Canary, Qwen3-ASR, summaries with
-  Ollama, the Tailscale profile, computers without an NVIDIA GPU.
+- Not tested: Windows 10, NVIDIA Canary, Qwen3-ASR, Ollama installed directly on
+  Windows, the Tailscale profile, computers without an NVIDIA GPU.
 
 ## Running without an NVIDIA GPU
 

@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-30
+
 ### Added
 
 - User manual: guide for the InkScriptio Go recorder (setup, controls, web portal with playback, languages, troubleshooting, building the firmware), in Czech and English
@@ -21,6 +23,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Containers did not start from a clone made with Git for Windows (`exec /app/docker/entrypoint.sh: no such file or directory`): Git converted the line endings to CRLF. `.gitattributes` now keeps LF on every platform
 - The WhisperX alignment model (about 1.3 GB for Czech) was downloaded again after every update when a Parakeet or Canary job ran before the first WhisperX job: `huggingface_hub` had already fixed its cache inside the container. `docker-compose.yml` sets `HF_HUB_CACHE` for `celery-local`
 - `data/`, the default `DATA_DIR` with the database and recordings, was missing from `.gitignore`
+- Configuration guide: `OLLAMA_*` in `.env` apply only on the first start, later changes belong in Site Settings; how to create the model with Ollama in Docker
 - Installation guide: from other computers sign-in works only over HTTPS, the guide said `http://<host>:8000`
 - Live transcription with WhisperX was refused with "Model is not enabled for live transcription" when `large-v3`, which it loads, was not enabled on its own. Only the chosen model has to be enabled; the loaded one has to be available. The live text of such a session is kept as well
 - Speakers were never assigned after a live transcription on PostgreSQL (`FOR UPDATE cannot be applied to the nullable side of an outer join`); the transcription stayed without speaker labels

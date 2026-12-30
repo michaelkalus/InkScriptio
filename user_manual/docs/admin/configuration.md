@@ -99,6 +99,10 @@ docker compose --profile ollama up -d
 OLLAMA_BASE_URL=http://ollama:11434/v1
 ```
 
+**Po prvním spuštění** měňte adresu a modely v **Admin → Site Settings**.
+Hodnoty `OLLAMA_*` z `.env` se čtou jen jednou, při úplně prvním spuštění
+aplikace.
+
 **Modely a kontextové okno.** Přepisy jsou dlouhé, takže model potřebuje větší
 kontextové okno, než je výchozí hodnota Ollamy. Pomocný skript stáhne základní
 model a vytvoří variantu s velikostí kontextu, kterou zadáte:
@@ -112,6 +116,13 @@ python3 scripts/setup_ollama_model.py                    # vypise nainstalovane 
 ```ini
 OLLAMA_MODEL=qwen3-8b-24k          # vychozi model
 OLLAMA_MODEL_LARGE=qwen3-8b-120k   # volitelne, pouzije se automaticky pro dlouhe prepisy
+```
+
+K Ollamě v Dockeru se skript nedostane. Model vytvořte přímo v kontejneru:
+
+```bash
+docker compose exec ollama ollama pull qwen3:8b
+docker compose exec ollama sh -c 'echo FROM qwen3:8b > /tmp/m; echo PARAMETER num_ctx 24000 >> /tmp/m; ollama create qwen3-8b-24k -f /tmp/m'
 ```
 
 Použít lze jakýkoli model Ollamy. Když necháte `OLLAMA_MODEL_LARGE` prázdné,
