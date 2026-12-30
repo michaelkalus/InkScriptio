@@ -1,1 +1,5 @@
+# Text files keep LF on every platform. Git for Windows converts them to CRLF
+# by default, and a CRLF docker/entrypoint.sh does not start in the container.
+* text=auto eol=lf
+
 VERSION export-subst
