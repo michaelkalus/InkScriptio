@@ -637,13 +637,12 @@ class LiveTranscriptionConsumer(AsyncWebsocketConsumer):
         if model not in [key for key, _label in live]:
             return 'model_not_allowed'
 
-        # The local engine may load another model than the chosen key: allow both.
-        loaded = _loaded_model(strategy, model)
-        if loaded != model:
-            try:
-                transcription_policy.check_method(user, loaded, policy_strategy, language, site)
-            except transcription_policy.MethodNotAllowed as e:
-                return e.reason
+        # The local engine may load another model than the chosen key. It is only a
+        # dependency: it must be available, not enabled by the administrator.
+        if strategy == LOCAL_STRATEGY:
+            from core.streaming.live_models import loaded_model_available
+            if not loaded_model_available(model):
+                return 'model_missing'
         return None
 
     def _limit_refusal(self, site_settings):

@@ -37,9 +37,9 @@ from .summary_service import SummaryNotAllowed, start_summary
 from .settings_nav import settings_context
 from .forms import ApiKeyCreateForm, GeneralSettingsForm, PrivacySettingsForm, TranscriptionSettingsForm, UploadForm
 from . import languages as transcription_languages
-from .streaming.live_models import loaded_model_name
+from .streaming.live_models import offered_cloud, offered_local
 from .transcription_policy import Method, MethodNotAllowed, check_method, is_local_model_enabled, resolve_method
-from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string
+from .utils import check_whisper_configuration, download_file_from_url, log_security_event, attach_tags_from_string, flag_segments
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils import translation
@@ -2507,9 +2507,9 @@ def record(request):
         messages.error(request, _('Live transcription is not enabled.'))
         return redirect('core:dashboard')
 
-    # Build model choices for the template (only live-capable models)
-    local_models = site_settings.get_live_local_model_choices()
-    cloud_models = site_settings.get_live_cloud_model_choices()
+    # Build model choices for the template (only live models that can start now)
+    local_models = offered_local(site_settings)
+    cloud_models = offered_cloud(site_settings)
 
     # Check if user is in secure mode (no cloud)
     is_secure = False
@@ -2605,23 +2605,6 @@ def record_upload(request):
         from django.contrib.auth import get_user_model
         return get_user_model().objects.select_related('profile').get(pk=request.user.pk)
 
-    def live_text_allowed(user, sess):
-        """True when live text made by this session may be kept.
-
-        A local session's text was made by the model the live engine loaded, which
-        may differ from the stored key (whisperx-large-v3 loads large-v3).
-        """
-        if sess.strategy != Transcription.Strategy.LOCAL:
-            return True
-        loaded = loaded_model_name(sess.model_name)
-        if loaded == sess.model_name:
-            return True
-        try:
-            check_method(user, loaded, sess.strategy, sess.language)
-        except MethodNotAllowed:
-            return False
-        return True
-
     # The browser reports a live connection that was cut off during the recording:
     # the live text has gaps, so the complete audio is transcribed instead and the
     # method is checked like for a session without live text.
@@ -2638,7 +2621,7 @@ def record_upload(request):
         """
         try:
             check_method(user, sess.model_name, sess.strategy, sess.language)
-            if sess.streaming_segments and not live_incomplete and live_text_allowed(user, sess):
+            if sess.streaming_segments and not live_incomplete:
                 return None, False, None
             return Method(sess.model_name, sess.strategy), False, None
         except MethodNotAllowed:
@@ -2791,26 +2774,12 @@ def record_upload(request):
         # (also the case for live text the browser reported as incomplete).
         streaming_segments = (session.streaming_segments or []) if method is None else []
 
-        # Parse pending flag timestamps from frontend and assign to nearest segments
-        pending_flag_timestamps_raw = request.POST.get('pending_flag_timestamps', '[]')
+        # Flags arrive as recording times
         try:
-            pending_flag_timestamps = json.loads(pending_flag_timestamps_raw)
-            if not isinstance(pending_flag_timestamps, list):
-                pending_flag_timestamps = []
-        except (ValueError, TypeError):
-            pending_flag_timestamps = []
-
-        if pending_flag_timestamps and streaming_segments:
-            for ts in pending_flag_timestamps:
-                try:
-                    ts_float = float(ts)
-                except (ValueError, TypeError):
-                    continue
-                nearest_idx = min(
-                    range(len(streaming_segments)),
-                    key=lambda i: abs(streaming_segments[i].get('start', 0) - ts_float)
-                )
-                streaming_segments[nearest_idx]['flagged'] = True
+            flag_times = json.loads(request.POST.get('pending_flag_timestamps', '[]'))
+        except (ValueError, TypeError, RecursionError):
+            flag_times = []
+        flag_segments(streaming_segments, flag_times)
 
         initial_text = ' '.join(seg.get('text', '') for seg in streaming_segments) if streaming_segments else ''
 
