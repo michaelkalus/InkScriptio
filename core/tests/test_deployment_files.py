@@ -16,5 +16,5 @@ class ComposeCacheTest(SimpleTestCase):
     def test_celery_local_keeps_alignment_models_in_the_shared_volume(self):
         text = (Path(settings.BASE_DIR) / 'docker-compose.yml').read_text(encoding='utf-8')
         service = text.split('\n  celery-local:\n')[1].split('\n  celery-summary:\n')[0]
-        self.assertIn('HF_HUB_CACHE: /app/models/pyannote', service)
+        self.assertIn('HF_HUB_CACHE: ${HF_HUB_CACHE:-/app/models/pyannote}', service)
         self.assertIn('/models/pyannote:/app/models/pyannote', service)

@@ -149,6 +149,18 @@ docker compose exec -T postgres rm /tmp/inkscriptio.dump
 tar -C data -czf inkscriptio-media.tar.gz media
 ```
 
+Pokud máte nastavenou proměnnou `DATA_DIR`, použijte místo `data` tuto složku.
+Obnova:
+
+```powershell
+docker compose stop web celery-local celery-summary celery-cloud celery-beat
+docker compose cp inkscriptio.dump postgres:/tmp/inkscriptio.dump
+docker compose exec -T postgres sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists /tmp/inkscriptio.dump'
+docker compose exec -T postgres rm /tmp/inkscriptio.dump
+tar -C data -xzf inkscriptio-media.tar.gz
+docker compose up -d
+```
+
 Dobré vědět:
 
 - Po restartu Windows se aplikace sama nespustí. V Docker Desktopu zapněte
@@ -159,7 +171,7 @@ Dobré vědět:
   text se objevil asi po 45 s, Parakeet se načítal 75 s. Další úlohy jsou
   rychlejší.
 - WSL 2 smí ve výchozím stavu použít polovinu paměti počítače. Limit změníte
-  v Docker Desktopu nebo v souboru `%UserProfile%\.wslconfig`.
+  v souboru `%UserProfile%\.wslconfig`.
 
 ## Užitečné příkazy
 

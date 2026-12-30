@@ -149,6 +149,17 @@ docker compose exec -T postgres rm /tmp/inkscriptio.dump
 tar -C data -czf inkscriptio-media.tar.gz media
 ```
 
+If you set `DATA_DIR`, use that folder instead of `data`. To restore:
+
+```powershell
+docker compose stop web celery-local celery-summary celery-cloud celery-beat
+docker compose cp inkscriptio.dump postgres:/tmp/inkscriptio.dump
+docker compose exec -T postgres sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists /tmp/inkscriptio.dump'
+docker compose exec -T postgres rm /tmp/inkscriptio.dump
+tar -C data -xzf inkscriptio-media.tar.gz
+docker compose up -d
+```
+
 Good to know:
 
 - After a restart of Windows the application does not start by itself. In Docker
@@ -159,7 +170,7 @@ Good to know:
   slowly: live text appeared after about 45 s, Parakeet needed 75 s to load.
   Later jobs are faster.
 - By default WSL 2 may use half of the computer's memory. You can change the
-  limit in Docker Desktop or in `%UserProfile%\.wslconfig`.
+  limit in `%UserProfile%\.wslconfig`.
 
 ## Useful commands
 
