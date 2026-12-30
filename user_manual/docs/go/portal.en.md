@@ -15,6 +15,8 @@ Each device creates its own random password at first start. Once you set a diffe
 
 ## Recordings { #nahravky }
 
+![The list of recordings in the portal with search and a filter by type](../assets/go/portal-recordings.en.webp){ width=560 }
+
 The list shows the newest recordings first. In it you can:
 
 - filter by [type](#typy),
@@ -25,6 +27,8 @@ The list shows the newest recordings first. In it you can:
 - [delete a recording](recordings.md#mazani) or get a deleted transcript again.
 
 ## Playback { #prehravani }
+
+![A recording's detail with the player, download buttons and transcript](../assets/go/portal-recording.en.webp){ width=560 }
 
 The player is in the recording's detail, where you also find its length next to the date and size. You can jump anywhere in a recording, even a long one. The sound plays on your computer or phone, not on the device.
 
@@ -37,11 +41,14 @@ The player is in the recording's detail, where you also find its length next to 
 
 ## Settings { #nastaveni }
 
+![The start of the Settings page](../assets/go/portal-settings.en.webp){ width=560 }
+
 | Option | Default | Range and meaning |
 |---|---|---|
 | [Language](#jazyk) | English on a new device | English or Czech |
 | Display orientation | Left-handed | Right-handed rotates the image by 180° |
 | Microphone gain | 34.5 dB | 0 to 42 dB. A higher gain is louder but adds noise. |
+| Recording boost | 15 dB | 1 to 24 dB, 0 = off. Helps with quiet speech, but makes background noise louder too. Applies to new recordings. |
 | Longest recording | 120 min | 10 to 240 min |
 | Turn the display off while recording | 15 s | 5 to 600 s, 0 = never |
 | Turn the display off when idle | 60 s | 10 to 3600 s, 0 = never |
@@ -60,6 +67,8 @@ If the portal is in Czech, open **Nastavení**, choose the language in the **Jaz
 The device's language does not affect transcripts. The language spoken in the recordings is set by `language` in [`server.txt`](configuration.md#server-txt).
 
 ## Recording types { #typy }
+
+![The Recording types page with the types Meeting and Todo](../assets/go/portal-types.en.webp){ width=560 }
 
 Under **Settings → Recording types** you can change the types to suit you. There can be up to 8 and at least one has to remain. You can delete `Meeting` and `Todo` too.
 

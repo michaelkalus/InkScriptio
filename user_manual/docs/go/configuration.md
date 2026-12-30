@@ -69,6 +69,7 @@ ui_language=cs
 orientation=left
 web_portal=on
 mic_gain=34.5
+rec_gain_db=15
 rec_max_min=120
 rec_screen_s=15
 idle_screen_s=60
@@ -82,6 +83,7 @@ sleep_min=10
 | `web_portal` | `on` (výchozí), nebo `off` |
 | `web_pass` | Vlastní heslo portálu. Bez tohoto řádku platí heslo zařízení z **MENU → Portál**. |
 | `mic_gain` | Zisk mikrofonu v dB |
+| `rec_gain_db` | Zesílení nahrávky v dB, `0` = vypnuto |
 | `rec_max_min` | Nejdelší nahrávka v minutách |
 | `rec_screen_s`, `idle_screen_s` | Zhasnutí displeje při nahrávání a při nečinnosti v sekundách |
 | `sleep_min` | Uspání při nečinnosti v minutách |

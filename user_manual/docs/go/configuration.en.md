@@ -69,6 +69,7 @@ ui_language=en
 orientation=left
 web_portal=on
 mic_gain=34.5
+rec_gain_db=15
 rec_max_min=120
 rec_screen_s=15
 idle_screen_s=60
@@ -82,6 +83,7 @@ sleep_min=10
 | `web_portal` | `on` (default) or `off` |
 | `web_pass` | Your own portal password. Without this line the device's password from **MENU → Portal** applies. |
 | `mic_gain` | Microphone gain in dB |
+| `rec_gain_db` | Recording boost in dB, `0` = off |
 | `rec_max_min` | Longest recording in minutes |
 | `rec_screen_s`, `idle_screen_s` | Display off while recording and when idle, in seconds |
 | `sleep_min` | Sleep when idle, in minutes |
