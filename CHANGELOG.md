@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- User manual: guide for the InkScriptio Go recorder (setup, controls, web portal with playback, languages, troubleshooting, building the firmware), in Czech and English
+
 ### Changed
 
 - The record page offers Whisper Large v3 once. `large-v3` and `whisperx-large-v3` load the same model live; the key behind the entry is `whisperx-large-v3` when it is enabled (it also assigns speakers when the whole recording is transcribed again), otherwise `large-v3`. Only live models that can start now are offered: the files are present and, for cloud, the model is enabled in general too

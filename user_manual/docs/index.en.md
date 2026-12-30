@@ -1,6 +1,6 @@
 # InkScriptio documentation
 
-InkScriptio is an application that turns audio and video recordings into text, and an organisation runs it on its own server. The documentation has two parts, depending on what you do with the application.
+InkScriptio is an application that turns audio and video recordings into text, and an organisation runs it on its own server. The documentation is split by what you do with the application, with a separate part for the InkScriptio Go pocket recorder.
 
 <div class="grid cards" markdown>
 
@@ -19,6 +19,14 @@ InkScriptio is an application that turns audio and video recordings into text, a
     For people who install and operate the application: installation with Docker Compose, configuring models, SSO and email, hardware, backups and upgrades.
 
     [Installation](admin/installation.md) · [Administration overview](admin/index.md)
+
+-   **InkScriptio Go**
+
+    ---
+
+    For owners of the pocket recorder: installing the firmware, Wi-Fi, controls, the device's web portal and troubleshooting.
+
+    [Getting started](go/start.md) · [Device overview](go/index.md)
 
 </div>
 
