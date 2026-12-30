@@ -20,6 +20,8 @@ Zařízení se ovládá dvěma tlačítky: **PWR** a **+/KEY**.
 
 ## Menu { #menu }
 
+![Menu zařízení s položkami Nahrávky, Portál, Info a Zpět](../assets/go/menu.webp){ width=320 }
+
 | Položka | Co ukáže |
 |---|---|
 | **Nahrávky** | Seznam 64 nejnovějších nahrávek zvoleného typu a jejich přepisy |
@@ -28,6 +30,8 @@ Zařízení se ovládá dvěma tlačítky: **PWR** a **+/KEY**.
 | **Zpět** | Domovskou obrazovku |
 
 V seznamu se posouváte tlačítkem **+/KEY** a **PWR** otevře přepis. Dlouhý text listujete **+/KEY**, konec označuje `[konec]`.
+
+![Přepis nahrávky otevřený na displeji](../assets/go/transcript.webp){ width=320 }
 
 ## Typy nahrávek { #typy }
 
