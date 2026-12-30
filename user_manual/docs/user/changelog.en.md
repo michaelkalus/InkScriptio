@@ -1,5 +1,17 @@
 # Version history
 
+## Unreleased
+
+### Changed
+
+- **Live recording offers Whisper Large v3 only once.** Two entries used the same model live. The menu lists only models that can start right away. See [Live recording](record.md)
+
+### Fixed
+
+- Live transcription with WhisperX answered *Model is not enabled for live transcription* although the administrator had enabled it
+- Speakers were not filled in after a live transcription
+- Flags added during a live transcription were not saved. They now mark the sentence spoken at that moment
+
 ## 0.8.0 — December 2026
 
 ### Added
