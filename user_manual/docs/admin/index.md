@@ -2,7 +2,7 @@
 
 Tato část je pro ty, kdo InkScriptio instalují a provozují. Uživatelům aplikace je určena [uživatelská příručka](../user/index.md).
 
-InkScriptio běží jako sada kontejnerů (webová aplikace, PostgreSQL, Redis a pracovní procesy Celery pro přepis a shrnutí). Podporovanou a testovanou platformou je Linux s grafickou kartou NVIDIA a Docker Compose.
+InkScriptio běží jako sada kontejnerů (webová aplikace, PostgreSQL, Redis a pracovní procesy Celery pro přepis a shrnutí). Podporovanou platformou je Linux s grafickou kartou NVIDIA a Docker Compose; [otestovaná](hardware.md#windows) jsou i Windows 11 s Docker Desktopem.
 
 ## Kde začít
 

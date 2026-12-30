@@ -1,7 +1,8 @@
 # Installation
 
 This guide installs InkScriptio with Docker Compose on a Linux host with an
-NVIDIA GPU, which is the supported and tested platform. For other platforms see
+NVIDIA GPU, which is the supported platform. On Windows, read the section
+[Windows](#windows) as well. For other platforms see
 [Hardware and platforms](hardware.md).
 
 ## 1. Prerequisites
@@ -65,7 +66,10 @@ while. On first start the `web` container automatically:
 5. downloads the pyannote diarization models if `WHISPERX_HF_TOKEN` is set,
 6. downloads the optional models you enabled with `DOWNLOAD_*_MODEL=true`.
 
-Open `http://<host>:8000` (the port is configurable with `WEB_PORT`).
+Open `http://localhost:8000` on the server (the port is configurable with
+`WEB_PORT`). From other computers you can sign in only over
+[HTTPS](configuration.md#reverse-proxy-and-https): the sign-in cookies are not
+sent over plain HTTP, and the sign-in ends with "CSRF verification failed".
 
 ## 5. First login
 
@@ -93,6 +97,80 @@ Every field on the page is described in [Site Settings](site-settings.md).
 - [Summaries with Ollama](configuration.md#summaries-with-ollama)
 - [HTTPS behind a reverse proxy](configuration.md#reverse-proxy-and-https)
 - [Backups](operations.md#backup-and-restore)
+
+## Windows
+
+On Windows the containers run in Docker Desktop, inside WSL 2. What was tested
+is listed under [Hardware and platforms](hardware.md#windows). Follow the steps
+above with these differences.
+
+**1. Install the prerequisites.** You need a current NVIDIA driver for Windows.
+The NVIDIA Container Toolkit is not needed, and no driver is installed inside
+WSL. In PowerShell **as administrator**, one command after the other:
+
+```powershell
+dism /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart
+winget install -e --id Microsoft.WSL
+winget install -e --id Git.Git
+winget install -e --id Docker.DockerDesktop
+```
+
+Restart the computer, open Docker Desktop and accept its terms (you can skip the
+sign-in). Docker Desktop needs a paid subscription in larger organizations;
+check [its licence](https://docs.docker.com/subscription/desktop-license/).
+When it shows **Engine running**, check the GPU with the `docker run` command
+from step 1 in a new PowerShell window.
+
+**2. Get the code and edit `.env`.** The commands from step 2 work in
+PowerShell. The clone may be on drive `C:`. Edit the file with `notepad .env`.
+
+**3. Start.** PowerShell sets the version differently:
+
+```powershell
+$env:APP_VERSION = git describe --tags --always
+docker compose up -d --build
+docker compose logs -f web
+```
+
+Open `http://localhost:8000` after the log shows the start of the server. Until
+the speech models are downloaded the page does not answer; that is not an error.
+Windows Firewall asks about **Docker Desktop Backend**: choose **Allow** only if
+other computers should connect (they also need
+[HTTPS](configuration.md#reverse-proxy-and-https)).
+
+**4. Back up differently.** Do not use `>` for the database dump in Windows
+PowerShell 5.1: it changes binary data, and the damage shows only when you
+restore. Write the file in the container and copy it out:
+
+```powershell
+docker compose exec -T postgres sh -c 'pg_dump -U $POSTGRES_USER -Fc -f /tmp/inkscriptio.dump $POSTGRES_DB'
+docker compose cp postgres:/tmp/inkscriptio.dump inkscriptio.dump
+docker compose exec -T postgres rm /tmp/inkscriptio.dump
+tar -C data -czf inkscriptio-media.tar.gz media
+```
+
+If you set `DATA_DIR`, use that folder instead of `data`. To restore:
+
+```powershell
+docker compose stop web celery-local celery-summary celery-cloud celery-beat
+docker compose cp inkscriptio.dump postgres:/tmp/inkscriptio.dump
+docker compose exec -T postgres sh -c 'pg_restore -U $POSTGRES_USER -d $POSTGRES_DB --clean --if-exists /tmp/inkscriptio.dump'
+docker compose exec -T postgres rm /tmp/inkscriptio.dump
+tar -C data -xzf inkscriptio-media.tar.gz
+docker compose up -d
+```
+
+Good to know:
+
+- After a restart of Windows the application does not start by itself. In Docker
+  Desktop, turn on **Settings → General → Start Docker Desktop when you sign in
+  to your computer**; the containers then start with it. Someone still has to
+  sign in to Windows, so use Linux for an unattended server.
+- With the data on drive `C:`, the first job after a start loads its model
+  slowly: live text appeared after about 45 s, Parakeet needed 75 s to load.
+  Later jobs are faster.
+- By default WSL 2 may use half of the computer's memory. You can change the
+  limit in `%UserProfile%\.wslconfig`.
 
 ## Useful commands
 

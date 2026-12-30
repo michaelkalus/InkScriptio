@@ -8,7 +8,7 @@
 | Linux bez GPU, Docker | Experimentální | Modely Whisper na CPU s překryvným souborem pro CPU. Pro toto vydání neprošlo zkušebním spuštěním |
 | macOS Apple Silicon (M1 a novější), Docker + nativní worker | Experimentální | Lokální přepis běží v nativním workeru na GPU Applu (MLX, Metal); modely Whisper a Parakeet, diarizace na MPS. Změřeno na M2 Pro, viz [macOS](#macos) |
 | macOS Intel, Docker Desktop | Experimentální | Pouze CPU s překryvným souborem pro CPU. Pro toto vydání neprošlo zkušebním spuštěním |
-| Windows | Netestováno | WSL 2 s GPU NVIDIA může fungovat stejně jako Linux; nikdo to neověřil |
+| Windows 11 + GPU NVIDIA, Docker Desktop (WSL 2) | Otestováno | Otestováno na jednom počítači s RTX 5070 Ti, viz [Windows](#windows) |
 
 „Experimentální“ znamená, že konfigurace je součástí projektu a měla by
 fungovat, ale nebyla součástí testování vydání. Zprávy o zkušenostech uvítáme.
@@ -250,6 +250,21 @@ python3 scripts/benchmark_load.py web --url http://localhost:8000 \
   prodlužuje dobu zpracování.
 - **Živý přepis** je dostupný lokálně s modely `large-v3`, `turbo`
   a `whisperx-large-v3`, nebo v cloudu s Deepgram Nova-3.
+
+## Windows
+
+Instalace: [Windows](installation.md#windows). Otestováno v prosinci 2026 na
+jednom počítači: Windows 11 Pro, Ryzen 7 5700X, 32 GB RAM, RTX 5070 Ti 16 GB,
+Docker Desktop 4.103 s WSL 2, kód i data na disku `C:`.
+
+- Fungovalo: sestavení image, přihlášení, nahrání, přepis na GPU se zarovnáním
+  slov a diarizací, úpravy, export, administrace, živý přepis s mluvčími, záloha
+  a obnova databáze, automatický start po restartu, NVIDIA Parakeet, shrnutí
+  přes Ollamu z profilu `ollama` (`qwen3:8b`, celý na GPU).
+- WhisperX `large-v3` s diarizací: 39sekundová nahrávka asi za 31 s,
+  20minutová za 2 min 20 s (syntetická česká řeč, vždy jeden běh).
+- Neotestováno: Windows 10, NVIDIA Canary, Qwen3-ASR, Ollama nainstalovaná přímo
+  ve Windows, profil Tailscale, počítače bez GPU NVIDIA.
 
 ## Provoz bez GPU NVIDIA
 

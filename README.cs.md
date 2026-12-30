@@ -13,6 +13,7 @@
   <a href="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml"><img src="https://github.com/michaelkalus/InkScriptio/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="#hardware-a-platformy"><img src="https://img.shields.io/badge/platforma-Linux%20%2B%20NVIDIA%20GPU-76b900" alt="Platforma: Linux + NVIDIA GPU"></a>
   <a href="user_manual/docs/admin/hardware.md#macos"><img src="https://img.shields.io/badge/macOS%20%28Apple%20Silicon%29-experiment%C3%A1ln%C3%AD-dfb317?logo=apple" alt="macOS (Apple Silicon): experimentální"></a>
+  <a href="user_manual/docs/admin/installation.md#windows"><img src="https://img.shields.io/badge/Windows%2011%20%28WSL%202%29-otestov%C3%A1no-0078d4" alt="Windows 11 (WSL 2): otestováno"></a>
   <img src="https://img.shields.io/badge/nasazen%C3%AD-Docker%20Compose-2496ed" alt="Nasazení: Docker Compose">
   <img src="https://img.shields.io/badge/python-3.11-3776ab" alt="Python 3.11">
   <img src="https://img.shields.io/badge/django-5.2-0c4b33" alt="Django 5.2">
@@ -141,7 +142,9 @@ Požadavky: linuxový server s Dockerem a Docker Compose v2, GPU NVIDIA
 s [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/install-guide.html)
 a přístup k internetu pro první stažení modelů. Podrobnosti, provoz bez GPU
 a macOS na Apple Silicon popisuje stránka
-[Hardware a platformy](user_manual/docs/admin/hardware.md).
+[Hardware a platformy](user_manual/docs/admin/hardware.md). Na Windows 11
+postupujte podle části [Windows](user_manual/docs/admin/installation.md#windows),
+některé příkazy se liší.
 
 ```bash
 git clone https://github.com/michaelkalus/InkScriptio.git inkscriptio
@@ -190,7 +193,7 @@ a další modely.
 | Linux + GPU NVIDIA (Docker) | Podporováno. Vyvíjeno a provozováno na RTX 3060 12 GB |
 | Linux, pouze CPU (Docker) | Funguje s modely Whisper a s override souborem pro CPU; pomalé, pro toto vydání neověřeno testem |
 | macOS / Apple Silicon | Experimentální. Webová aplikace v Dockeru a nativní worker, který spouští Whisper a Parakeet na GPU Applu (MLX), Phonon 2.5 na CPU a rozlišení mluvčích na MPS; Canary a Qwen3-ASR nejsou k dispozici. Změřeno na M2 Pro 16 GB, viz [macOS](user_manual/docs/admin/hardware.md#macos) |
-| Windows | Netestováno |
+| Windows 11 + GPU NVIDIA (Docker Desktop, WSL 2) | Otestováno na jednom počítači s RTX 5070 Ti 16 GB, viz [Windows](user_manual/docs/admin/installation.md#windows) |
 
 Orientační měření na RTX 3060 12 GB s 32minutovou českou nahrávkou:
 Parakeet TDT 0.6B ji přepsal přibližně za 12 s (asi 95 s včetně rozlišení

@@ -9,6 +9,9 @@ tajný klíč a hesla.
 
 ### Záloha
 
+Na Windows použijte [příkazy pro PowerShell](installation.md#windows),
+přesměrování v příkazu níže tam zálohu poškodí.
+
 ```bash
 # Databaze (konzistentni snimek za behu aplikace)
 docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > inkscriptio-$(date +%F).dump
@@ -190,6 +193,8 @@ provozem. Nelze ho vrátit zpět; nejdřív si udělejte zálohu.
 |---|---|
 | `web` skončí s hlášením `SECRET_KEY is missing or still a placeholder` | Nastavte v `.env` skutečný `SECRET_KEY` |
 | Po prvním spuštění neexistuje administrátorský účet, log hlásí zástupné heslo | Nastavte `DJANGO_SUPERUSER_PASSWORD` a restartujte, nebo spusťte `docker compose exec web python manage.py createsuperuser` |
+| Kontejnery se na Windows restartují a log hlásí `exec /app/docker/entrypoint.sh: no such file or directory` | Klon má konce řádků pro Windows (verze 0.8.0 nebo starší). Přejděte na 0.8.1 nebo novější a naklonujte znovu |
+| „CSRF verification failed“ při přihlášení přes `http://` z jiného počítače | Použijte HTTPS, nebo `http://localhost:8000` přímo na serveru |
 | `could not select device driver "nvidia"` | Chybí NVIDIA Container Toolkit, nebo server nemá GPU NVIDIA (použijte `docker-compose.cpu.yml`) |
 | `CUDA failed with error out of memory` | GPU používá jiný proces, nebo je délka chunku pro daný model příliš velká. Snižte **chunk duration** v Site Settings, nebo viz „Sdílení GPU“ v [Konfiguraci](configuration.md#sdileni-gpu-s-jinym-softwarem) |
 | Přepis nemá mluvčí | Chybí `WHISPERX_HF_TOKEN`, nebo nebyly na Hugging Face přijaty podmínky modelů pyannote |

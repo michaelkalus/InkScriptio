@@ -1,6 +1,10 @@
 # Version history
 
-## Unreleased
+## 0.8.1 — December 2026
+
+### Added
+
+- **Windows 11** — the installation with Docker Desktop and an NVIDIA GPU is tested and described in the [administrator guide](../admin/installation.md#windows)
 
 ### Changed
 
@@ -8,6 +12,7 @@
 
 ### Fixed
 
+- Version 0.8.0 could not be newly installed, the build ended with an error
 - Live transcription with WhisperX answered *Model is not enabled for live transcription* although the administrator had enabled it
 - Speakers were not filled in after a live transcription
 - Flags added during a live transcription were not saved. They now mark the sentence spoken at that moment
