@@ -4,7 +4,7 @@ The portal is a web page that runs on the device itself. Use it to play and down
 
 ## Signing in { #prihlaseni }
 
-1. On the device, open **MENU → Portal**. Press **+/KEY** to show a QR code with the address.
+1. On the device, open **MENU → Portal**. Press the bottom button to show a QR code with the address.
 2. Open the address in a browser. Your computer or phone has to be on the same network as the device.
 3. Sign in as `admin` with the password from the display.
 

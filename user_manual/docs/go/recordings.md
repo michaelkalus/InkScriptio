@@ -13,7 +13,7 @@ Zvuk se průběžně ukládá na SD kartu (WAV, 16 kHz, mono). Zařízení nahr�
 
 ## Odeslání a přepis { #odeslani }
 
-Nahrávky se odesílají samy, jedna po druhé. Bez WiFi čekají na kartě. Když spojení vypadne a samo se neobnoví, zařízení uspěte podržením **+/KEY** a probuďte tlačítkem **PWR**.
+Nahrávky se odesílají samy, jedna po druhé. Bez WiFi čekají na kartě. Když spojení vypadne a samo se neobnoví, zařízení uspěte podržením horního nebo dolního tlačítka a probuďte tlačítkem **PWR**.
 
 V InkScriptiu nahrávka dostane název podle [názvu zařízení](configuration.md#server-txt) a čísla, například `noter-01 rec_0074`, a [štítek podle typu](controls.md#typy). Přepis se v zařízení uloží jako prostý text. Pozdější úpravy v InkScriptiu se do zařízení nepřenášejí.
 

@@ -1,22 +1,31 @@
 # Ovládání
 
-Zařízení se ovládá dvěma tlačítky: **PWR** a **+/KEY**.
+Zařízení má na boku tři tlačítka. Prostřední **PWR** nahrává a potvrzuje, krajními se pohybujete nahoru a dolů.
 
 ## Tlačítka
 
-| Akce | Tlačítko |
-|---|---|
-| Spustit nebo ukončit nahrávání | podržet **PWR** |
-| Otevřít menu, vybrat, zpět z detailu | krátce **PWR** |
-| Zpět na domovskou obrazovku | dvakrát **PWR** |
-| Další položka nebo další část textu | krátce **+/KEY** |
-| Přepnout [typ nahrávky](#typy) | dvakrát **+/KEY** |
-| Uspat | podržet **+/KEY** |
-| Probudit | krátce **PWR** |
+Směr určuje poloha: horní tlačítko jde vždy nahoru, dolní dolů. Když v [portálu](portal.md#nastaveni) změníte orientaci displeje a zařízení otočíte, směry se otočí s ním.
 
+**Tlačítka vlevo** (výchozí orientace): nahoře **+/KEY**, uprostřed **PWR**, dole **BOOT**.
+
+![Zařízení s tlačítky vlevo, shora: +/KEY nahoru, PWR, BOOT dolů](../assets/go/buttons-left.webp){ width=480 }
+
+**Tlačítka vpravo**: nahoře **BOOT**, uprostřed **PWR**, dole **+/KEY**.
+
+![Zařízení s tlačítky vpravo, shora: BOOT nahoru, PWR, +/KEY dolů](../assets/go/buttons-right.webp){ width=480 }
+
+| Tlačítko | Krátký stisk | Dvojklik | Podržení |
+|---|---|---|---|
+| **Horní** | Nahoru: předchozí položka nebo stránka | Další [typ nahrávky](#typy) | Uspání |
+| **PWR** (prostřední) | Domovská obrazovka: otevře menu. Menu a seznam: vybere. Přepis, Portál a Info: zpět | Odkudkoli na domovskou obrazovku | Spustí nebo ukončí nahrávání |
+| **Dolní** | Dolů: další položka nebo stránka | Další [typ nahrávky](#typy) | Uspání |
+
+- Dvojklik přepíná typ i v menu a v seznamu; seznam pak ukáže nahrávky nového typu od začátku. Když se chcete posunout o víc položek, dělejte mezi stisky krátkou pauzu.
+- **PWR** také probouzí zařízení z uspání.
 - Když je displej zhasnutý, první krátký stisk ho jen rozsvítí. Podržení **PWR** spustí nebo ukončí nahrávání i potmě.
 - Během nahrávání nejde zařízení uspat ani přepnout typ.
-- S připojeným USB kabelem se zařízení podržením **+/KEY** jen uspí, úplně se nevypne.
+- S připojeným USB kabelem se zařízení podržením krajního tlačítka jen uspí, úplně se nevypne.
+- **BOOT** nedržte při připojování kabelu ani při restartu. Zařízení by se nespustilo a čekalo by na nahrání firmwaru; pomůže odpojit kabel a znovu ho připojit.
 
 ## Menu { #menu }
 
@@ -25,11 +34,11 @@ Zařízení se ovládá dvěma tlačítky: **PWR** a **+/KEY**.
 | Položka | Co ukáže |
 |---|---|
 | **Nahrávky** | Seznam 64 nejnovějších nahrávek zvoleného typu a jejich přepisy |
-| **Portál** | Adresu, jméno a heslo webového portálu, po stisku **+/KEY** QR kód |
+| **Portál** | Adresu, jméno a heslo webového portálu, po stisku dolního tlačítka QR kód |
 | **Info** | Verzi firmwaru |
 | **Zpět** | Domovskou obrazovku |
 
-V seznamu se posouváte tlačítkem **+/KEY** a **PWR** otevře přepis. Dlouhý text listujete **+/KEY**, konec označuje `[konec]`.
+V seznamu se posouváte horním a dolním tlačítkem a **PWR** otevře přepis. Stejně listujete dlouhým textem oběma směry, konec označuje `[konec]`.
 
 ![Přepis nahrávky otevřený na displeji](../assets/go/transcript.webp){ width=320 }
 
@@ -42,7 +51,7 @@ Každá nahrávka má typ. Na začátku jsou připravené dva:
 | `Meeting` | Schůzky | Zůstane |
 | `Todo` | Krátké mluvené úkoly a poznámky | Po úspěšném přepisu se smaže |
 
-Další typ vyberete dvojím stiskem **+/KEY**. Jeho název je nahoře na displeji, podle něj se řídí i seznam nahrávek a zařízení si ho pamatuje i po restartu. Název typu dostane nahrávka v InkScriptiu jako štítek, psaný malými písmeny.
+Další typ vyberete dvojím stiskem horního nebo dolního tlačítka. Jeho název je nahoře na displeji, podle něj se řídí i seznam nahrávek a zařízení si ho pamatuje i po restartu. Název typu dostane nahrávka v InkScriptiu jako štítek, psaný malými písmeny.
 
 Vlastní typy přidáte v [portálu](portal.md#typy). Odesílání úkolů do úkolovníku zatím součástí není.
 

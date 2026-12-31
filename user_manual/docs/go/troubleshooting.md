@@ -25,7 +25,7 @@ Displej hlásí `CHYBÍ KARTA` nebo `KARTA NEJDE ČÍST`. Kartu vyndejte a znovu
 ## WiFi se nepřipojí { #wifi }
 
 - Zařízení umí jen sítě 2,4 GHz.
-- Po delším výpadku WiFi se zařízení samo znovu připojit nemusí. Uspěte ho podržením **+/KEY** a probuďte tlačítkem **PWR**.
+- Po delším výpadku WiFi se zařízení samo znovu připojit nemusí. Uspěte ho podržením horního nebo dolního tlačítka a probuďte tlačítkem **PWR**.
 - Pokud máte na kartě `wifi.txt`, má přednost. Zkontrolujte, jestli v něm není stará síť.
 - Když displej ukazuje síť **InkScriptio-Go-Setup**, nastavte WiFi [znovu](start.md#wifi).
 
