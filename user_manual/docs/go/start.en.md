@@ -52,6 +52,8 @@ You can also use [another transcription server](configuration.md#jiny-prepisovac
 2. Say something. The microphone indicator should read `GOOD SOUND`.
 3. Hold **PWR** again to stop.
 
+![The display while recording: the running time, the microphone level and the message GOOD SOUND](../assets/go/recording.en.webp){ width=320 }
+
 The display goes through `SENDING`, `TRANSCRIBING` and `DONE`. You then find the transcript in **MENU → Recordings**.
 
 ## Updating the firmware { #aktualizace }

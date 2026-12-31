@@ -20,6 +20,8 @@ The device has two buttons to work with: **PWR** and **+/KEY**.
 
 ## Menu { #menu }
 
+![The device menu with Recordings, Portal, Info and Back](../assets/go/menu.en.webp){ width=320 }
+
 | Item | What it shows |
 |---|---|
 | **Recordings** | The 64 newest recordings of the selected type and their transcripts |
@@ -28,6 +30,8 @@ The device has two buttons to work with: **PWR** and **+/KEY**.
 | **Back** | The home screen |
 
 In the list, **+/KEY** moves down and **PWR** opens the transcript. Page through a long text with **+/KEY**; `[end]` marks the end.
+
+![A transcript open on the display](../assets/go/transcript.en.webp){ width=320 }
 
 ## Recording types { #typy }
 

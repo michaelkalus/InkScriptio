@@ -15,6 +15,8 @@ Každé zařízení si při prvním spuštění vytvoří vlastní náhodné hes
 
 ## Nahrávky { #nahravky }
 
+![Seznam nahrávek v portálu s hledáním a filtrem podle typu](../assets/go/portal-recordings.webp){ width=560 }
+
 Seznam řadí nahrávky od nejnovější a jde v něm:
 
 - filtrovat podle [typu](#typy),
@@ -25,6 +27,8 @@ Seznam řadí nahrávky od nejnovější a jde v něm:
 - [smazat nahrávku](recordings.md#mazani) nebo získat smazaný přepis znovu.
 
 ## Přehrávání { #prehravani }
+
+![Detail nahrávky s přehrávačem, tlačítky ke stažení a přepisem](../assets/go/portal-recording.webp){ width=560 }
 
 Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její délku. V nahrávce můžete libovolně přetáčet, i když je dlouhá. Zvuk hraje v počítači nebo telefonu, ne v zařízení.
 
@@ -37,11 +41,14 @@ Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její 
 
 ## Nastavení { #nastaveni }
 
+![Začátek stránky Nastavení](../assets/go/portal-settings.webp){ width=560 }
+
 | Volba | Výchozí | Rozsah a význam |
 |---|---|---|
 | [Jazyk](#jazyk) | angličtina u nového zařízení | Čeština nebo angličtina |
 | Orientace displeje | Levák | Pravák otočí obraz o 180° |
 | Zisk mikrofonu | 34,5 dB | 0 až 42 dB. Vyšší zisk je hlasitější, ale přidá šum. |
+| Zesílení nahrávky | 15 dB | 1 až 24 dB, 0 = vypnuto. Pomáhá u tiché řeči, zesílí ale i šum v pozadí. Platí pro nové nahrávky. |
 | Nejdelší nahrávka | 120 min | 10 až 240 min |
 | Zhasnout displej při nahrávání | 15 s | 5 až 600 s, 0 = nezhasínat |
 | Zhasnout displej při nečinnosti | 60 s | 10 až 3600 s, 0 = nezhasínat |
@@ -58,6 +65,8 @@ Displej i portál umí česky a anglicky. Jazyk vyberete v **Nastavení → Jazy
 Jazyk zařízení nemá vliv na přepisy. Jakou řečí se mluví v nahrávkách, určuje `language` v souboru [`server.txt`](configuration.md#server-txt).
 
 ## Typy nahrávek { #typy }
+
+![Stránka Typy nahrávek s typy Meeting a Todo](../assets/go/portal-types.webp){ width=560 }
 
 V **Nastavení → Typy nahrávek** si typy upravíte podle sebe. Může jich být nejvýš 8 a aspoň jeden musí zůstat. Smazat jde i `Meeting` a `Todo`.
 

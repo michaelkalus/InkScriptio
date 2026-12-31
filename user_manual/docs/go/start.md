@@ -53,6 +53,8 @@ Místo InkScriptia můžete použít i [jiný přepisovač](configuration.md#jin
 2. Něco řekněte. Ukazatel mikrofonu by měl hlásit `ZVUK DOBRÝ`.
 3. Dalším podržením **PWR** nahrávání ukončíte.
 
+![Displej při nahrávání: běžící čas, ukazatel mikrofonu a hláška ZVUK DOBRÝ](../assets/go/recording.webp){ width=320 }
+
 Displej postupně ukáže `ODESÍLÁM`, `PŘEPIS` a `HOTOVO`. Přepis pak najdete v **MENU → Nahrávky**.
 
 ## Aktualizace firmwaru { #aktualizace }
