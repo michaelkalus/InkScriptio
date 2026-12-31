@@ -53,6 +53,7 @@ The player is in the recording's detail, where you also find its length next to 
 | Turn the display off while recording | 15 s | 5 to 600 s, 0 = never |
 | Turn the display off when idle | 60 s | 10 to 3600 s, 0 = never |
 | Sleep when idle | 10 min | 1 to 240 min, 0 = off |
+| Lower button clicks | On | Lowers the click of a button in the recording. A bit of a word spoken exactly at that moment can be lost. Applies to new recordings. |
 | New portal password | the device's password | 8 to 47 characters, no spaces or diacritics |
 | Web portal | On | Once turned off, it can only be turned on in the [`device.txt`](configuration.md#device-txt) file on the card |
 

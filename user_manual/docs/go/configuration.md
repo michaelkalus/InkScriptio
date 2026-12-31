@@ -99,6 +99,7 @@ rec_max_min=120
 rec_screen_s=15
 idle_screen_s=60
 sleep_min=10
+click_filter=on
 ```
 
 | Klíč | Význam |
@@ -112,5 +113,6 @@ sleep_min=10
 | `rec_max_min` | Nejdelší nahrávka v minutách |
 | `rec_screen_s`, `idle_screen_s` | Zhasnutí displeje při nahrávání a při nečinnosti v sekundách |
 | `sleep_min` | Uspání při nečinnosti v minutách |
+| `click_filter` | Tlumení cvakání tlačítek v nahrávce: `on` (výchozí), nebo `off` |
 
 Rozsahy jsou stejné jako v [nastavení portálu](portal.md#nastaveni). Chybějící nebo neplatný řádek znamená výchozí hodnotu.
