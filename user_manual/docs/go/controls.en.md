@@ -14,17 +14,14 @@ The position decides the direction: the top button always goes up, the bottom on
 
 ![The device with the buttons on the right, from the top: BOOT up, PWR, +/KEY down](../assets/go/buttons-right.webp){ width=480 }
 
-| Action | Button |
-|---|---|
-| Start or stop recording | hold **PWR** |
-| Open the menu, select, go back from a detail | press **PWR** |
-| Back to the home screen | press **PWR** twice |
-| Previous item or previous part of the text | press the **top** button |
-| Next item or next part of the text | press the **bottom** button |
-| Switch the [recording type](#typy) | press the **top** or **bottom** button twice |
-| Put to sleep | hold the **top** or **bottom** button |
-| Wake up | press **PWR** |
+| Button | Press | Double-press | Hold |
+|---|---|---|---|
+| **Top** | Up: previous item or page | Next [recording type](#typy) | Sleep |
+| **PWR** (middle) | Home screen: open the menu. Menu and list: select. Transcript, Portal and Info: go back | Home screen from anywhere | Start or stop recording |
+| **Bottom** | Down: next item or page | Next [recording type](#typy) | Sleep |
 
+- A double-press switches the type in the menu and in the list too; the list then shows the recordings of the new type from the start. To move by several items, leave a short pause between the presses.
+- **PWR** also wakes the device from sleep.
 - When the display is off, the first short press only turns it on. Holding **PWR** starts or stops recording even in the dark.
 - While recording, the device cannot be put to sleep or switched to another type.
 - With the USB cable plugged in, holding the top or bottom button only puts the device to sleep; it does not switch off completely.
