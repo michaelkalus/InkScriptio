@@ -44,7 +44,7 @@ Create a separate key for each device. If you lose one, you revoke only that key
 4. Fill in the server **Address** (starting with `https://`) and paste the API key as the token.
 5. Choose **Save and restart**.
 
-You can also use [another transcription server](configuration.md#jiny-prepisovac) instead of InkScriptio.
+Instead of InkScriptio you can also use [another transcription server](configuration.md#jiny-prepisovac) or [OpenAI directly](configuration.md#openai).
 
 ## 5. Make your first recording { #prvni-nahravka }
 

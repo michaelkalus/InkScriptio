@@ -45,7 +45,7 @@ Pro každé zařízení vytvořte vlastní klíč. Když ho ztratíte, zrušíte
 4. Vyplňte adresu serveru (začíná `https://`) a jako token vložte API klíč.
 5. Zvolte **Uložit a restartovat**.
 
-Místo InkScriptia můžete použít i [jiný přepisovač](configuration.md#jiny-prepisovac).
+Místo InkScriptia můžete použít i [jiný přepisovač](configuration.md#jiny-prepisovac) nebo [přímo OpenAI](configuration.md#openai).
 
 ## 5. Pořiďte první nahrávku { #prvni-nahravka }
 
