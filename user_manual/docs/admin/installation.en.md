@@ -168,7 +168,8 @@ Good to know:
   sign in to Windows, so use Linux for an unattended server.
 - With the data on drive `C:`, the first job after a start loads its model
   slowly: live text appeared after about 45 s, Parakeet needed 75 s to load.
-  Later jobs are faster.
+  The NVIDIA models are loaded again for every job, which takes one to
+  three minutes, see [measurements](hardware.md#rtx-5070-ti).
 - By default WSL 2 may use half of the computer's memory. You can change the
   limit in `%UserProfile%\.wslconfig`.
 

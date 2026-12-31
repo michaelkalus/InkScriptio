@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- User manual: measurements on an RTX 5070 Ti 16 GB with Windows 11 (six models, hour-long recordings), including the cost of loading models from a Windows folder
+
 ## [0.8.1] - 2026-12-30
 
 ### Added

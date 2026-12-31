@@ -168,8 +168,9 @@ Dobré vědět:
   computer**, kontejnery se pak spustí s ním. Do Windows se i tak musí někdo
   přihlásit, pro bezobslužný server proto použijte Linux.
 - S daty na disku `C:` se model pro první úlohu po spuštění načítá pomalu: živý
-  text se objevil asi po 45 s, Parakeet se načítal 75 s. Další úlohy jsou
-  rychlejší.
+  text se objevil asi po 45 s, Parakeet se načítal 75 s. Modely
+  NVIDIA se načítají znovu pro každou úlohu, což trvá jednu až tři minuty, viz
+  [měření](hardware.md#rtx-5070-ti).
 - WSL 2 smí ve výchozím stavu použít polovinu paměti počítače. Limit změníte
   v souboru `%UserProfile%\.wslconfig`.
 
