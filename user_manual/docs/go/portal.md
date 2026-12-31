@@ -4,7 +4,7 @@ Portál je webová stránka, která běží přímo v zařízení. Přehrajete a
 
 ## Přihlášení { #prihlaseni }
 
-1. V zařízení otevřete **MENU → Portál**. Stiskem **+/KEY** zobrazíte QR kód s adresou.
+1. V zařízení otevřete **MENU → Portál**. Stiskem dolního tlačítka zobrazíte QR kód s adresou.
 2. Adresu otevřete v prohlížeči. Počítač nebo telefon musí být ve stejné síti jako zařízení.
 3. Přihlaste se jménem `admin` a heslem z displeje.
 

@@ -243,7 +243,7 @@ Active `border-b-2 border-ink-600 text-ink-600`, inactive `border-transparent te
 
 # InkScriptio Go
 
-The pocket recorder (Waveshare ESP32-S3-LCD-1.54: 240x240 IPS, buttons **PWR** and **+/KEY**, no touch). Same product, same ink, different medium: a small, always-dark screen read at a glance, and a phone-sized web portal served by the device itself, often with no internet.
+The pocket recorder (Waveshare ESP32-S3-LCD-1.54: 240x240 IPS, three side buttons: **PWR** in the middle, **+/KEY** and **BOOT** at the ends, up/down by position; no touch). Same product, same ink, different medium: a small, always-dark screen read at a glance, and a phone-sized web portal served by the device itself, often with no internet.
 
 Device code rules still apply: no diacritics in C source (UI strings are ASCII). Content shown on screen (titles, transcripts, SSIDs) may contain Czech letters, so fonts cover Latin-1 + Latin Extended-A.
 
