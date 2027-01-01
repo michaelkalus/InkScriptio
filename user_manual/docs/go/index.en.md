@@ -2,6 +2,8 @@
 
 InkScriptio Go is a pocket recorder for meetings and voice notes. It records to an SD card, sends the recording over Wi-Fi to a server you choose, and saves the finished transcript back on the device. It is open firmware for an off-the-shelf Waveshare board, so you set the device up yourself.
 
+![InkScriptio Go in a white case showing the home screen](../assets/go/home.webp){ width=320 }
+
 !!! warning "Consent to recording"
     Before recording a meeting, inform all participants and obtain their consent. Check the rules that apply to you.
 

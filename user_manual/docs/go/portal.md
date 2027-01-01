@@ -4,7 +4,7 @@ Portál je webová stránka, která běží přímo v zařízení. Přehrajete a
 
 ## Přihlášení { #prihlaseni }
 
-1. V zařízení otevřete **MENU → Portál**. Stiskem **+/KEY** zobrazíte QR kód s adresou.
+1. V zařízení otevřete **MENU → Portál**. Stiskem dolního tlačítka zobrazíte QR kód s adresou.
 2. Adresu otevřete v prohlížeči. Počítač nebo telefon musí být ve stejné síti jako zařízení.
 3. Přihlaste se jménem `admin` a heslem z displeje.
 
@@ -14,6 +14,8 @@ Každé zařízení si při prvním spuštění vytvoří vlastní náhodné hes
     Portál běží přes HTTP. Používejte ho jen v síti, které věříte.
 
 ## Nahrávky { #nahravky }
+
+![Seznam nahrávek v portálu s hledáním a filtrem podle typu](../assets/go/portal-recordings.webp){ width=560 }
 
 Seznam řadí nahrávky od nejnovější a jde v něm:
 
@@ -26,6 +28,8 @@ Seznam řadí nahrávky od nejnovější a jde v něm:
 
 ## Přehrávání { #prehravani }
 
+![Detail nahrávky s přehrávačem, tlačítky ke stažení a přepisem](../assets/go/portal-recording.webp){ width=560 }
+
 Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její délku. V nahrávce můžete libovolně přetáčet, i když je dlouhá. Zvuk hraje v počítači nebo telefonu, ne v zařízení.
 
 - **Zařízení má přednost.** Když začnete nahrávat, uspíte ho nebo ho restartujete, zvuk se přestane načítat. Prohlížeč může ještě chvíli hrát to, co už má stažené. Pak stránku načtěte znovu.
@@ -37,15 +41,19 @@ Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její 
 
 ## Nastavení { #nastaveni }
 
+![Začátek stránky Nastavení](../assets/go/portal-settings.webp){ width=560 }
+
 | Volba | Výchozí | Rozsah a význam |
 |---|---|---|
 | [Jazyk](#jazyk) | angličtina u nového zařízení | Čeština nebo angličtina |
 | Orientace displeje | Levák | Pravák otočí obraz o 180° |
 | Zisk mikrofonu | 34,5 dB | 0 až 42 dB. Vyšší zisk je hlasitější, ale přidá šum. |
+| Zesílení nahrávky | 15 dB | 1 až 24 dB, 0 = vypnuto. Pomáhá u tiché řeči, zesílí ale i šum v pozadí. Platí pro nové nahrávky. |
 | Nejdelší nahrávka | 120 min | 10 až 240 min |
 | Zhasnout displej při nahrávání | 15 s | 5 až 600 s, 0 = nezhasínat |
 | Zhasnout displej při nečinnosti | 60 s | 10 až 3600 s, 0 = nezhasínat |
 | Uspat při nečinnosti | 10 min | 1 až 240 min, 0 = vypnuto |
+| Tlumit cvakání tlačítek | Zapnuto | Ztlumí v nahrávce cvaknutí tlačítka. Kousek slova řečeného přesně v tu chvíli se může ztratit. Platí pro nové nahrávky. |
 | Nové heslo portálu | heslo zařízení | 8 až 47 znaků bez mezer a diakritiky |
 | Webový portál | Zapnutý | Vypnutý portál zapnete už jen v souboru [`device.txt`](configuration.md#device-txt) na kartě |
 
@@ -58,6 +66,8 @@ Displej i portál umí česky a anglicky. Jazyk vyberete v **Nastavení → Jazy
 Jazyk zařízení nemá vliv na přepisy. Jakou řečí se mluví v nahrávkách, určuje `language` v souboru [`server.txt`](configuration.md#server-txt).
 
 ## Typy nahrávek { #typy }
+
+![Stránka Typy nahrávek s typy Meeting a Todo](../assets/go/portal-types.webp){ width=560 }
 
 V **Nastavení → Typy nahrávek** si typy upravíte podle sebe. Může jich být nejvýš 8 a aspoň jeden musí zůstat. Smazat jde i `Meeting` a `Todo`.
 

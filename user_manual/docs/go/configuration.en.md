@@ -56,11 +56,36 @@ language=en
 | `url` | Without a path, `/v1/audio/transcriptions` is added. An address with a path, such as `http://192.168.1.20:8080/inference` for whisper.cpp, is used as it is. |
 | `allow_insecure_http` | `yes` allows unencrypted `http://`. Recordings and the token then travel in readable form, so use it only on your own network or a VPN. |
 | `token` | Optional |
-| `model` | Model name on the server, default `whisper-1` |
+| `model` | Model name on the server. Default `gpt-transcribe` for `api.openai.com`, `whisper-1` for other servers. |
 | `transcribe_timeout_s` | How long to wait for the transcript, 30 to 3600 s, default 600 |
 | `max_upload_mb` | Largest file to send in MB, `0` = no limit (default) |
 
 Tags, the completion email and deleting audio on the server are InkScriptio features and are not used here. With a paid service, keep in mind that a repeated attempt is charged again.
+
+### OpenAI { #openai }
+
+Recordings can also go straight to OpenAI, without a server of your own. The audio then leaves your network, and OpenAI charges for transcription by the length of the audio.
+
+1. Sign in at [platform.openai.com/api-keys](https://platform.openai.com/api-keys) and choose **Create new secret key**.
+2. Copy the key right away, because it is shown only once. Create a separate key for each device.
+3. Check that the account has [API credit](https://platform.openai.com/settings/organization/billing/overview). The API is billed separately from ChatGPT.
+4. In the [portal](portal.md), open **Server** and choose **Another transcription service (OpenAI API)**. Enter `https://api.openai.com` as the address and the key as the token, then choose **Save and restart**.
+
+The same settings in `server.txt`:
+
+```ini
+provider=openai
+url=https://api.openai.com
+token=YourOpenAIKey
+model=gpt-transcribe
+language=en
+max_upload_mb=23
+```
+
+!!! warning "About 13 minutes at most"
+    OpenAI accepts files up to 25 MB, which is about 13 minutes of a recording from the device. It rejects longer ones. With `max_upload_mb=23` the device does not send recordings longer than about 12.5 minutes at all. The recording stays on the card either way.
+
+If you already have `model=whisper-1` in the file, change it. OpenAI [shuts that model down](https://developers.openai.com/api/docs/deprecations) on February 26, 2027.
 
 ## device.txt { #device-txt }
 
@@ -69,10 +94,12 @@ ui_language=en
 orientation=left
 web_portal=on
 mic_gain=34.5
+rec_gain_db=15
 rec_max_min=120
 rec_screen_s=15
 idle_screen_s=60
 sleep_min=10
+click_filter=on
 ```
 
 | Key | Meaning |
@@ -82,8 +109,10 @@ sleep_min=10
 | `web_portal` | `on` (default) or `off` |
 | `web_pass` | Your own portal password. Without this line the device's password from **MENU → Portal** applies. |
 | `mic_gain` | Microphone gain in dB |
+| `rec_gain_db` | Recording boost in dB, `0` = off |
 | `rec_max_min` | Longest recording in minutes |
 | `rec_screen_s`, `idle_screen_s` | Display off while recording and when idle, in seconds |
 | `sleep_min` | Sleep when idle, in minutes |
+| `click_filter` | Lower button clicks in recordings: `on` (default) or `off` |
 
 The ranges are the same as in the [portal settings](portal.md#nastaveni). A missing or invalid line means the default value.

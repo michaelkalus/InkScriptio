@@ -24,7 +24,7 @@ A device that has not been set up creates its own network, **InkScriptio-Go-Setu
 The device restarts and connects. The display then shows its IP address.
 
 !!! tip "Connecting with a QR code"
-    On the device, open **MENU → Portal** and press **+/KEY**. The display shows a QR code for joining the network, and after another press a QR code with the page address.
+    On the device, open **MENU → Portal** and press the bottom button. The display shows a QR code for joining the network, and after another press a QR code with the page address.
 
 Prefer not to use a phone? Write the network to a [`wifi.txt`](configuration.md#wifi-txt) file on the card.
 
@@ -38,19 +38,21 @@ Create a separate key for each device. If you lose one, you revoke only that key
 
 ## 4. Set the server { #server }
 
-1. On the device, open **MENU → Portal**: press **PWR** briefly, move to Portal with **+/KEY** and confirm with **PWR**. The display shows the address, the user name `admin` and the password.
+1. On the device, open **MENU → Portal**: press **PWR** briefly, move to Portal with the bottom button and confirm with **PWR**. The display shows the address, the user name `admin` and the password.
 2. Open the address in a browser on the same Wi-Fi and sign in.
 3. Click **Server** and choose InkScriptio as the **Service**.
 4. Fill in the server **Address** (starting with `https://`) and paste the API key as the token.
 5. Choose **Save and restart**.
 
-You can also use [another transcription server](configuration.md#jiny-prepisovac) instead of InkScriptio.
+Instead of InkScriptio you can also use [another transcription server](configuration.md#jiny-prepisovac) or [OpenAI directly](configuration.md#openai).
 
 ## 5. Make your first recording { #prvni-nahravka }
 
 1. Hold **PWR** until the display shows recording and a running timer.
 2. Say something. The microphone indicator should read `GOOD SOUND`.
 3. Hold **PWR** again to stop.
+
+![The display while recording: the running time, the microphone level and the message GOOD SOUND](../assets/go/recording.en.webp){ width=320 }
 
 The display goes through `SENDING`, `TRANSCRIBING` and `DONE`. You then find the transcript in **MENU → Recordings**.
 

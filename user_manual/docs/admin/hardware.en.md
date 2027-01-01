@@ -136,7 +136,8 @@ speeches, see [Measuring accuracy](benchmark.md).
 The timings above are not accuracy results: the first 60-minute recording is
 synthesized speech, which is easier than a real meeting. Not measured yet:
 the smaller Whisper models, accuracy on meetings with several speakers,
-diarization error rate, concurrent load, and any other GPU.
+diarization error rate, concurrent load, and GPUs other than the RTX 3060
+and the [RTX 5070 Ti](#rtx-5070-ti).
 Contributions of reproducible measurements are welcome; please include the
 model, compute type, hardware, recording length and settings.
 
@@ -182,6 +183,58 @@ Phonon 2.5 (CPU) took 4 min 4 s for the 58-minute synthetic meeting from
 [Measuring accuracy](benchmark.md), 14x faster than real time: 46 s of speech
 recognition, the rest diarization. The Phonon process needed 1.4 GB of memory.
 WER of the transcript was 11.4% from an AAC (m4a) file and 11.1% from WAV.
+
+<a id="rtx-5070-ti"></a>
+### NVIDIA RTX 5070 Ti 16 GB on Windows 11
+
+Windows 11 Pro, Docker Desktop with WSL 2, Ryzen 7 5700X, 32 GB RAM, version
+0.8.1, December 2026. The same 60-minute audiobook as above and the clean
+58-minute synthetic meeting from [Measuring accuracy](benchmark.md), 10-minute
+chunks. Time of the whole job, model loading and diarization included (Whisper
+`turbo` does not diarize):
+
+| Model | Audiobook, models in the Windows folder (default) | Audiobook, models on the WSL 2 disk | Meeting, models on the WSL 2 disk | Audiobook on the RTX 3060 (Linux) | Peak GPU memory |
+|---|---|---|---|---|---|
+| Parakeet Ultra 0.6B | 2 min 37 s | 1 min 32 s | 1 min 36 s | 2 min 44 s | 7.7 GiB |
+| NVIDIA Parakeet TDT 0.6B v3 | 2 min 43 s | 1 min 36 s | 1 min 34 s | 2 min 40 s | 9.5 GiB |
+| NVIDIA Canary 1B v2 | 5 min 35 s | 2 min 50 s | 2 min 53 s | 4 min 42 s | 10.7 GiB |
+| Whisper `turbo` | 2 min 59 s | 2 min 53 s | 2 min 27 s | 2 min 9 s | 3.2 GiB |
+| WhisperX `large-v3` | 6 min 18 s | 4 min 11 s | 3 min 58 s | 9 min 1 s | 12.3 GiB |
+| Qwen3-ASR 1.7B | 22 min 39 s | 20 min 33 s | not measured | 13 min 12 s | 12.1 GiB |
+
+What the runs show:
+
+- **With the NVIDIA models, loading from the Windows folder takes longer than
+  the speech recognition itself.** The application loads these models from disk for
+  every job. From `DATA_DIR` on drive `C:` this took 62 to 79 s for the Parakeet
+  models and about 3 min for Canary; from the disk of WSL 2 it took 15 s and
+  25 s. For the second column we copied the models into the container by hand;
+  the installation has no setting for this.
+- **The card is fast where it can work continuously.** Parakeet recognized the
+  60 minutes in about 9 s. Diarization took about 65 s, of which the pass on the
+  card was 42 s and the rest loading and assigning speakers to the text; on the
+  RTX 3060 it took about 1 min 37 s.
+- **Whisper `turbo` and Qwen3-ASR were slower than on the RTX 3060**, although
+  the card is more powerful. Its average utilization was only about 25 %, and
+  with Qwen3-ASR one processor core ran at 100 %. We did not find out how much of
+  this is due to WSL 2 and how much to the processor or the libraries.
+- **The Windows power plan hardly matters:** between "Power saver" and "High
+  performance" the times of `turbo`, Parakeet, Parakeet Ultra and Canary differed
+  by less than 5 %. The first column was measured with "Power saver", the WSL 2
+  columns with "High performance".
+
+The two computers differ in the processor and the operating system too, so do
+not read the table as a comparison of the cards alone. The RTX 3060 times are
+older, and Canary has since got a different way of splitting speech. One run for
+each combination. Peak memory is the whole card in the higher of the runs,
+including about 0.6 GiB used by Windows.
+
+Accuracy matches the other machines: on the audiobook, scored as on
+[Measuring accuracy](benchmark.md) (WER `norm`), `turbo` 12.0 %, WhisperX 12.4 %,
+Parakeet Ultra 13.0 %, Canary 16.8 %, Parakeet v3 18.4 to 19.0 % and Qwen3-ASR
+60.4 %. On the meeting Qwen3-ASR ran for 34 min 38 s with the default setup and
+returned only about half of the text (WER 73.8 %), so do not use it for long
+Czech meetings.
 
 <a id="load-benchmark"></a>
 ## Measuring load on your server
@@ -272,7 +325,8 @@ Desktop 4.103 with WSL 2, code and data on drive `C:`.
   profile (`qwen3:8b`, entirely on the GPU).
 - WhisperX `large-v3` with diarization: a 39-second recording in about 31 s, a
   20-minute one in 2 min 20 s (synthetic Czech speech, one run each).
-- Not tested: Windows 10, NVIDIA Canary, Qwen3-ASR, Ollama installed directly on
+- Speed of six models on hour-long recordings: [measurements](#rtx-5070-ti).
+- Not tested: Windows 10, Ollama installed directly on
   Windows, the Tailscale profile, computers without an NVIDIA GPU.
 
 ## Running without an NVIDIA GPU

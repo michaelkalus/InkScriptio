@@ -25,7 +25,7 @@ The display says `NO CARD` or `CARD UNREADABLE`. Take the card out and insert it
 ## Wi-Fi does not connect { #wifi }
 
 - The device supports only 2.4 GHz networks.
-- After a longer Wi-Fi outage the device may not reconnect on its own. Put it to sleep by holding **+/KEY** and wake it with **PWR**.
+- After a longer Wi-Fi outage the device may not reconnect on its own. Put it to sleep by holding the top or bottom button and wake it with **PWR**.
 - If the card holds a `wifi.txt`, it takes priority. Check that it does not contain an old network.
 - If the display shows the **InkScriptio-Go-Setup** network, set up Wi-Fi [again](start.md#wifi).
 

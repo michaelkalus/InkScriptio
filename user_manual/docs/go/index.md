@@ -2,6 +2,8 @@
 
 InkScriptio Go je kapesní nahrávač schůzek a hlasových poznámek. Nahrává na SD kartu, nahrávku pošle přes WiFi na server, který si zvolíte, a hotový přepis uloží zpátky do zařízení. Je to otevřený firmware pro běžně prodávanou desku Waveshare, takže si zařízení připravíte sami.
 
+![InkScriptio Go v bílém krytu s domovskou obrazovkou](../assets/go/home.webp){ width=320 }
+
 !!! warning "Souhlas s nahráváním"
     Před nahráváním schůzky informujte všechny účastníky a získejte jejich souhlas. Ověřte si pravidla, která se na vás vztahují.
 

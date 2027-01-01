@@ -135,8 +135,8 @@ začátek úseku, viz [Měření přesnosti](benchmark.md).
 Časy výše nejsou výsledky přesnosti: první 60minutová nahrávka je syntetická
 řeč, která je snazší než skutečná schůzka. Zatím neměřeno: menší modely
 Whisper, přesnost na schůzkách s více mluvčími, chybovost diarizace,
-souběžná zátěž a jakákoli jiná GPU. Reprodukovatelná měření uvítáme; uveďte
-prosím model, typ výpočtu, hardware, délku nahrávky a nastavení.
+souběžná zátěž a jiné GPU než RTX 3060 a [RTX 5070 Ti](#rtx-5070-ti).
+Reprodukovatelná měření uvítáme; uveďte prosím model, typ výpočtu, hardware, délku nahrávky a nastavení.
 
 <a id="mac-m2-pro"></a>
 ### MacBook Pro M2 Pro, 16 GB
@@ -177,6 +177,56 @@ Phonon 2.5 (CPU) zpracoval 58minutovou syntetickou poradu z
 [Měření přesnosti](benchmark.md) za 4 min 4 s, tedy 14x rychleji než reálný
 čas: 46 s trvalo rozpoznání řeči, zbytek diarizace. Proces Phononu potřeboval
 1,4 GB paměti. WER přepisu byla 11,4 % ze souboru AAC (m4a) a 11,1 % z WAV.
+
+<a id="rtx-5070-ti"></a>
+### NVIDIA RTX 5070 Ti 16 GB na Windows 11
+
+Windows 11 Pro, Docker Desktop s WSL 2, Ryzen 7 5700X, 32 GB RAM, verze 0.8.1,
+prosinec 2026. Stejná 60minutová audiokniha jako výše a čistá 58minutová
+syntetická porada z [Měření přesnosti](benchmark.md), chunky po 10 minutách.
+Čas celé úlohy včetně načtení modelu a diarizace (Whisper `turbo` diarizaci
+nedělá):
+
+| Model | Audiokniha, modely ve složce Windows (výchozí) | Audiokniha, modely na disku WSL 2 | Porada, modely na disku WSL 2 | Audiokniha na RTX 3060 (Linux) | Špička paměti GPU |
+|---|---|---|---|---|---|
+| Parakeet Ultra 0.6B | 2 min 37 s | 1 min 32 s | 1 min 36 s | 2 min 44 s | 7,7 GiB |
+| NVIDIA Parakeet TDT 0.6B v3 | 2 min 43 s | 1 min 36 s | 1 min 34 s | 2 min 40 s | 9,5 GiB |
+| NVIDIA Canary 1B v2 | 5 min 35 s | 2 min 50 s | 2 min 53 s | 4 min 42 s | 10,7 GiB |
+| Whisper `turbo` | 2 min 59 s | 2 min 53 s | 2 min 27 s | 2 min 9 s | 3,2 GiB |
+| WhisperX `large-v3` | 6 min 18 s | 4 min 11 s | 3 min 58 s | 9 min 1 s | 12,3 GiB |
+| Qwen3-ASR 1.7B | 22 min 39 s | 20 min 33 s | neměřeno | 13 min 12 s | 12,1 GiB |
+
+Co z měření plyne:
+
+- **U modelů NVIDIA trvá načtení ze složky Windows déle než samotné rozpoznání
+  řeči.** Tyto modely načítá aplikace z disku pro každou úlohu. Z `DATA_DIR` na disku `C:`
+  to trvalo 62 až 79 s u modelů Parakeet a asi 3 min u Canary, z disku WSL 2
+  15 s a 25 s. Pro druhý sloupec jsme modely do kontejneru zkopírovali ručně,
+  instalace na to nemá nastavení.
+- **Kde karta může počítat bez přestávek, je rychlá.** Parakeet rozpoznal
+  60 minut řeči asi za 9 s. Diarizace trvala asi 65 s, z toho 42 s výpočet na
+  kartě a zbytek načtení a přiřazení mluvčích k textu; na RTX 3060 asi
+  1 min 37 s.
+- **Whisper `turbo` a Qwen3-ASR byly pomalejší než na RTX 3060**, i když je
+  karta výkonnější. Průměrně byla vytížená jen asi na 25 % a u Qwen3-ASR běželo
+  jedno jádro procesoru na 100 %. Jaký podíl na tom má WSL 2 a jaký procesor
+  nebo knihovny, jsme nezjistili.
+- **Režim napájení Windows téměř nerozhoduje:** mezi „Úsporným režimem“
+  a „Vysokým výkonem“ se časy modelů `turbo`, Parakeet, Parakeet Ultra a Canary
+  lišily o méně než 5 %. První sloupec je změřený v úsporném režimu, sloupce
+  s WSL 2 s vysokým výkonem.
+
+Počítače se liší i procesorem a operačním systémem, tabulku proto neberte jako
+srovnání samotných karet. Časy z RTX 3060 jsou starší a Canary od té doby dělí
+řeč jiným způsobem. Každá kombinace je změřená jednou. Špička paměti je za celou
+kartu ve vyšším z běhů, včetně asi 0,6 GiB, které používají Windows.
+
+Přesnost odpovídá ostatním strojům: na audioknize, vyhodnocené jako v
+[Měření přesnosti](benchmark.md) (WER `norm`), měl `turbo` 12,0 %, WhisperX
+12,4 %, Parakeet Ultra 13,0 %, Canary 16,8 %, Parakeet v3 18,4 až 19,0 %
+a Qwen3-ASR 60,4 %. Na poradě běžel Qwen3-ASR s výchozí instalací 34 min 38 s
+a vrátil jen asi polovinu textu (WER 73,8 %), na dlouhé české porady ho proto
+nepoužívejte.
 
 <a id="load-benchmark"></a>
 ## Měření zátěže na vlastním serveru
@@ -263,7 +313,8 @@ Docker Desktop 4.103 s WSL 2, kód i data na disku `C:`.
   přes Ollamu z profilu `ollama` (`qwen3:8b`, celý na GPU).
 - WhisperX `large-v3` s diarizací: 39sekundová nahrávka asi za 31 s,
   20minutová za 2 min 20 s (syntetická česká řeč, vždy jeden běh).
-- Neotestováno: Windows 10, NVIDIA Canary, Qwen3-ASR, Ollama nainstalovaná přímo
+- Rychlost šesti modelů na hodinových nahrávkách: [měření](#rtx-5070-ti).
+- Neotestováno: Windows 10, Ollama nainstalovaná přímo
   ve Windows, profil Tailscale, počítače bez GPU NVIDIA.
 
 ## Provoz bez GPU NVIDIA

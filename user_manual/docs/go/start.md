@@ -25,7 +25,7 @@ Nenastavené zařízení vytvoří vlastní síť **InkScriptio-Go-Setup**. Jej�
 Zařízení se restartuje a připojí. Jazyk můžete kdykoli změnit v [portálu](portal.md#jazyk). Na displeji pak uvidíte jeho IP adresu.
 
 !!! tip "Připojení přes QR kód"
-    V zařízení otevřete **MENU → Portál** a stiskněte **+/KEY**. Displej ukáže QR kód pro připojení k síti a po dalším stisku QR kód s adresou stránky.
+    V zařízení otevřete **MENU → Portál** a stiskněte dolní tlačítko. Displej ukáže QR kód pro připojení k síti a po dalším stisku QR kód s adresou stránky.
 
 Raději bez telefonu? Zapište síť na kartu do souboru [`wifi.txt`](configuration.md#wifi-txt).
 
@@ -39,19 +39,21 @@ Pro každé zařízení vytvořte vlastní klíč. Když ho ztratíte, zrušíte
 
 ## 4. Nastavte server { #server }
 
-1. V zařízení otevřete **MENU → Portál**: krátce stiskněte **PWR**, tlačítkem **+/KEY** přejděte na Portál a potvrďte **PWR**. Displej ukáže adresu, jméno `admin` a heslo.
+1. V zařízení otevřete **MENU → Portál**: krátce stiskněte **PWR**, dolním tlačítkem přejděte na Portál a potvrďte **PWR**. Displej ukáže adresu, jméno `admin` a heslo.
 2. Adresu otevřete v prohlížeči ve stejné WiFi a přihlaste se.
 3. Klikněte na **Server** a vyberte službu InkScriptio.
 4. Vyplňte adresu serveru (začíná `https://`) a jako token vložte API klíč.
 5. Zvolte **Uložit a restartovat**.
 
-Místo InkScriptia můžete použít i [jiný přepisovač](configuration.md#jiny-prepisovac).
+Místo InkScriptia můžete použít i [jiný přepisovač](configuration.md#jiny-prepisovac) nebo [přímo OpenAI](configuration.md#openai).
 
 ## 5. Pořiďte první nahrávku { #prvni-nahravka }
 
 1. Podržte **PWR**, dokud se na displeji neobjeví nahrávání a běžící čas.
 2. Něco řekněte. Ukazatel mikrofonu by měl hlásit `ZVUK DOBRÝ`.
 3. Dalším podržením **PWR** nahrávání ukončíte.
+
+![Displej při nahrávání: běžící čas, ukazatel mikrofonu a hláška ZVUK DOBRÝ](../assets/go/recording.webp){ width=320 }
 
 Displej postupně ukáže `ODESÍLÁM`, `PŘEPIS` a `HOTOVO`. Přepis pak najdete v **MENU → Nahrávky**.
 
