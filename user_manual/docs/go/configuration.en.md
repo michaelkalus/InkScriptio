@@ -99,6 +99,7 @@ rec_max_min=120
 rec_screen_s=15
 idle_screen_s=60
 sleep_min=10
+click_filter=on
 ```
 
 | Key | Meaning |
@@ -112,5 +113,6 @@ sleep_min=10
 | `rec_max_min` | Longest recording in minutes |
 | `rec_screen_s`, `idle_screen_s` | Display off while recording and when idle, in seconds |
 | `sleep_min` | Sleep when idle, in minutes |
+| `click_filter` | Lower button clicks in recordings: `on` (default) or `off` |
 
 The ranges are the same as in the [portal settings](portal.md#nastaveni). A missing or invalid line means the default value.

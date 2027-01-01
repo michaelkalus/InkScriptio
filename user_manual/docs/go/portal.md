@@ -53,6 +53,7 @@ Přehrávač je v detailu nahrávky, vedle data a velikosti tam najdete i její 
 | Zhasnout displej při nahrávání | 15 s | 5 až 600 s, 0 = nezhasínat |
 | Zhasnout displej při nečinnosti | 60 s | 10 až 3600 s, 0 = nezhasínat |
 | Uspat při nečinnosti | 10 min | 1 až 240 min, 0 = vypnuto |
+| Tlumit cvakání tlačítek | Zapnuto | Ztlumí v nahrávce cvaknutí tlačítka. Kousek slova řečeného přesně v tu chvíli se může ztratit. Platí pro nové nahrávky. |
 | Nové heslo portálu | heslo zařízení | 8 až 47 znaků bez mezer a diakritiky |
 | Webový portál | Zapnutý | Vypnutý portál zapnete už jen v souboru [`device.txt`](configuration.md#device-txt) na kartě |
 
